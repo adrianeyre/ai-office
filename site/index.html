@@ -1217,8 +1217,8 @@ pnpm dev</code></pre>
               </h3>
               <p>
                 <code>pnpm dev</code> starts the development Postgres in Docker,
-                applies the database migrations, then runs the server and the
-                web app together. Open
+                applies the database schema, then runs the server and the web
+                app together. Open
                 <a href="http://localhost:3045">http://localhost:3045</a>: on
                 the first run it asks you to create the Owner password.
               </p>
@@ -1450,7 +1450,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"</cod
                 <pre tabindex="0"><code>pnpm dev</code></pre>
                 <p>
                   This starts the development Postgres (<code>pnpm db:up</code>,
-                  on port 3048), applies pending migrations, then runs the
+                  on port 3048), applies the database schema, then runs the
                   server (port 3046) and the web app (port 3045, which proxies
                   <code>/api</code> and the AI Gateway's <code>/v1</code> to the
                   server) together. Open
@@ -1872,22 +1872,20 @@ pnpm sandbox:build claude   <span class="comment"># or only those your Agents' A
                 <h3><span class="step-number">12</span> Upgrade</h3>
                 <p>
                   When AI Office runs with docker compose, one command rebuilds
-                  and redeploys it from your clone, migrating its database on
-                  the way:
+                  and redeploys it from your clone:
                 </p>
                 <pre tabindex="0"><code>git switch main
 pnpm redeploy --pull   <span class="comment"># add --yes to skip the question</span></code></pre>
                 <p>
-                  It refuses uncommitted changes, says which database migrations
-                  will run (and stops before changing anything if none lead to
-                  the new schema), backs the database up with
-                  <code>pg_dump</code> to <code>~/ai-office-backups</code>,
-                  builds the images while the old app keeps serving, then swaps
-                  the new app in and waits until it is healthy. The app runs the
-                  migrations as it starts, in one transaction that is committed
-                  only if the result matches the new schema. If the new app
-                  never gets healthy and the database was left as it was, the
-                  previous image is put back. See
+                  It refuses uncommitted changes, stops before changing anything
+                  if the new version changes the database schema (AI Office is
+                  not in production yet, so it has no migrations), backs the
+                  database up with <code>pg_dump</code> to
+                  <code>~/ai-office-backups</code>, builds the images while the
+                  old app keeps serving, then swaps the new app in and waits
+                  until it is healthy. If the new app never gets healthy and the
+                  database was left as it was, the previous image is put back.
+                  See
                   <a
                     href="{{REPO_URL}}/blob/main/docs/guide/running.md#redeploying-pnpm-redeploy"
                     >Redeploying</a

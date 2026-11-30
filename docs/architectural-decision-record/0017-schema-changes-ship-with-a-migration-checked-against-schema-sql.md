@@ -1,5 +1,7 @@
 # Schema changes ship with a migration, checked against `schema.sql` before it is committed
 
+**Superseded by [ADR 0019](0019-no-migrations-until-production.md).**
+
 Until now AI Office had no migrations: the schema was one generated file, `packages/db/schema.sql`, applied to an empty database, and a database made from any other version was refused, to be recreated. That suited a project not yet in production. It no longer does: the Owner runs AI Office for real, and every schema change left the app's container restarting on a `SchemaMismatchError` until someone altered the database by hand or deleted its data. So **each change to `schema.sql` now ships with a hand-written SQL migration** in `packages/db/migrations`, and the app runs the ones a database needs as it starts. **`schema.sql` stays the one source of truth**: a migrated database is compared with a fresh one built from it, and committed only if they are the same.
 
 ## Considered Options

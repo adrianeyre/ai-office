@@ -1,5 +1,5 @@
 # Postgres for development: `pnpm dev` starts it (`pnpm db:up`) before
-# migrating, on 127.0.0.1:3048, with the credentials .env.example's
+# applying the schema, on 127.0.0.1:3048, with the credentials .env.example's
 # DATABASE_URL uses. `pnpm db:down` stops it; the data stays in the
 # `postgres-data` volume of the `ai-office-dev` project until
 # `docker compose -f docker-compose.dev.yml down --volumes`. The image is
