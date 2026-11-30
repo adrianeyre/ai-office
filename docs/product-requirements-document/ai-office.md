@@ -659,7 +659,7 @@ packages/
   gateway/       AI Gateway
   github/        GitHub App client
   communications/ Communications Agent, Connections, outbound queue
-  db/            Drizzle schema and migrations (Postgres)
+  db/            Drizzle schema, as one plain SQL schema (Postgres)
   events/        typed event schema and bus
   shared/        shared types and utilities
 docker/          compose stack, sandbox images per agent tool
@@ -674,7 +674,7 @@ TypeScript and React throughout.
 - **Workspace:** pnpm workspace, ESM, strict TypeScript, ESLint + Prettier, Vitest, Playwright.
 - **Server:**
   - Fastify, with Zod validation on every route. The schemas live in `packages/shared` and are shared with the web app.
-  - Drizzle with SQL migrations.
+  - Drizzle, with the schema as one generated SQL file (no migrations until AI Office is in production).
   - Passwords hashed with `@node-rs/argon2`.
   - Server-side sessions with HttpOnly, SameSite=Strict cookies.
   - `otplib` for TOTP.

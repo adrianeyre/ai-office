@@ -266,8 +266,8 @@ curl localhost:3045/health   # {"status":"ok","database":"up"}
 ```
 
 To upgrade it later, run `pnpm redeploy` (see
-[Redeploying](#redeploying-pnpm-redeploy)). It backs up, rebuilds,
-migrates, and rolls back if the new app fails.
+[Redeploying](#redeploying-pnpm-redeploy)). It backs up, rebuilds, and
+rolls back if the new app fails.
 
 - The app applies the database schema each time it starts (see
   [The database schema](#the-database-schema)), and waits for a healthy
@@ -397,29 +397,18 @@ curl localhost:3046/health   # {"status":"ok","database":"up"}
 The whole schema is one plain SQL file, `packages/db/schema.sql`, generated
 from `packages/db/src/schema.ts` and `packages/db/src/schema-extras.sql` (the
 events log's trigger and the rows a new database starts with) by
-`pnpm --filter @ai-office/db db:generate`. Don't edit it by hand. Each
-version of it is named by its sha256.
+`pnpm --filter @ai-office/db db:generate`. Don't edit it by hand. AI Office
+is not in production yet, so it has no database migrations
+([ADR 0019](../architectural-decision-record/0019-no-migrations-until-production.md)).
 
-`pnpm db:schema` (and the app's container, each time it starts) applies it,
-in one transaction:
+`pnpm db:schema` (and the app's container, each time it starts) applies it:
 
-- to an empty database, it runs the whole of `schema.sql` and records its
-  sha256 in `schema_meta` (`schema_hash`);
+- to an empty database, it runs the whole of `schema.sql` in one
+  transaction and records its sha256 in `schema_meta` (`schema_hash`);
 - to a database that already has this schema, it does nothing;
-- to a database made from an earlier version, it runs the migrations in
-  `packages/db/migrations` from that version to this one, then builds a
-  fresh copy of `schema.sql` in a scratch schema and compares the two. Only
-  if they are the same does it commit, with the new hash; otherwise it
-  names the differences and changes nothing;
-- to a database made from a version no migration starts from (one older
-  than the `0000_baseline` migration, say), it refuses, and says to
-  recreate the database. For the development Postgres that is
+- to a database made from a different version of the schema, it refuses,
+  and says to recreate the database. For the development Postgres that is
   `pnpm db:reset`, which deletes its data.
-
-So upgrading AI Office is rebuilding the image: the app migrates its
-database as it starts. A migration that fails leaves the database as it was,
-and the container exits (compose restarts it) until a fixed image is built
-([ADR 0017](../architectural-decision-record/0017-schema-changes-ship-with-a-migration-checked-against-schema-sql.md)).
 
 ### Redeploying: `pnpm redeploy`
 
@@ -430,9 +419,9 @@ go:
 1. It refuses a working tree with changes (everything in it is built into
    the image) or a branch other than `main`. `--pull` fast-forwards first.
 2. It compares the database's schema hash with this version's and says
-   what will happen: nothing, a fresh schema, or which migrations will run.
-   If no chain of migrations leads there, it stops before changing
-   anything.
+   what will happen: nothing, or a fresh schema. If the database was made
+   from a different schema, it stops before changing anything and says how
+   to make the database again (which deletes its data).
 3. It asks to go on (`--yes` skips the question), then backs the database
    up with `pg_dump` to `~/ai-office-backups` (`AI_OFFICE_BACKUP_DIR`),
    keeping the newest five (`AI_OFFICE_BACKUPS_KEPT`). `--skip-backup`
@@ -440,10 +429,9 @@ go:
 4. It builds any sandbox image not built yet, then the app's image, while
    the old app keeps serving. It keeps the old image as `ai-office:rollback`.
 5. It replaces the app and starts the sandbox relay, waiting until they are
-   healthy. The app migrates the database as it starts.
+   healthy. The app applies the schema to an empty database as it starts.
 6. If the new app never becomes healthy and the database was left as it
-   was, it puts `ai-office:rollback` back. If the database was migrated,
-   it doesn't touch it and prints how to restore the backup.
+   was, it puts `ai-office:rollback` back.
 
 `--allow-dirty` and `--allow-branch` override the checks in step 1.
 
