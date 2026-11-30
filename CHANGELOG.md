@@ -1,3 +1,16 @@
+## [2.0.0](https://github.com/adrianeyre/ai-office/compare/v1.17.0...v2.0.0) (2026-11-30)
+
+### ⚠ BREAKING CHANGES
+
+* **db:** a database made from a different schema.sql is no longer
+  migrated; it must be recreated (`pnpm db:reset` in development).
+
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+### Code Refactoring
+
+* **db:** drop the migrations; schema.sql is the whole schema again ([7f78745](https://github.com/adrianeyre/ai-office/commit/7f78745b1a600647b35920efa2ddbffa02347b18))
+
 ## [1.17.0](https://github.com/adrianeyre/ai-office/compare/v1.16.1...v1.17.0) (2026-11-27)
 
 ### Features
