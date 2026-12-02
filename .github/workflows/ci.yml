@@ -3,6 +3,14 @@
 # versions written here. Docker is available on ubuntu-latest, so
 # Testcontainers tests run here even though they skip in the Sandcastle
 # sandbox.
+#
+# Every check is its own job, and the long ones are split into shards, so
+# they all run side by side and the whole run takes minutes, not the half an
+# hour it took in one job: the unit and integration tests in eight shards
+# (Vitest's `--shard`), the end-to-end tests in three and the scenes in
+# eight (Playwright's). A shard's number reaches its command through the
+# environment, never through `${{ … }}` in `run:` (I1-6). `CI passed`
+# needs them all, so it is the one check to require.
 name: CI
 
 on:
@@ -18,12 +26,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Lint, typecheck, test
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
-    # The Sandcastle tests run every host-side git command through AI
-    # Office's guard (S1-2), a Node process each: over 20 minutes in all.
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,19 +56,91 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
       - name: Typecheck
         run: pnpm typecheck
 
+  # Vitest, a shard of the test files each, with coverage. Each shard sends
+  # its coverage to Codecov, which merges them; the upload needs the
+  # CODECOV_TOKEN secret, and a failed upload never fails the run.
+  test:
+    name: Test (${{ matrix.shard }}/8)
+    runs-on: ubuntu-latest
+    # The Sandcastle tests run every host-side git command through AI
+    # Office's guard (S1-2), a Node process each: the slowest shard's share.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
       - name: Test
-        run: pnpm test
+        run: pnpm test --coverage --shard="$SHARD/8"
+        env:
+          SHARD: ${{ matrix.shard }}
+
+      - name: Upload coverage
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: coverage/lcov.info
+          disable_search: true
+          flags: unit
+          name: test-${{ matrix.shard }}
+          fail_ci_if_error: false
 
   # Playwright against the built app and Postgres 18 (Testcontainers), in
-  # Chromium. A failed run uploads its traces, screenshots and report.
+  # Chromium, a shard of the tests each. A failed shard uploads its traces,
+  # screenshots and report.
   e2e:
-    name: End-to-end
+    name: End-to-end (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    # The end-to-end tests, then the scenes: over 20 minutes together.
-    timeout-minutes: 40
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,33 +164,34 @@ jobs:
         run: pnpm --filter @ai-office/e2e exec playwright install --with-deps chromium
 
       - name: End-to-end tests
-        run: pnpm e2e
-
-      # The 3D scenes' screenshot tests, drawn with SwiftShader: run even
-      # when an end-to-end test failed, so a scene's change is always seen.
-      - name: Scene screenshot tests
-        if: ${{ !cancelled() }}
-        run: pnpm scenes
+        run: pnpm e2e --shard="$SHARD/3"
+        env:
+          SHARD: ${{ matrix.shard }}
 
       - name: Upload traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.shard }}
           path: |
             e2e/test-results/
             e2e/playwright-report/
           retention-days: 14
           if-no-files-found: ignore
 
-  # The 3D Office's key scenes against their reference pictures (PRD §9,
-  # Visual), in headless Chromium with WebGL in software, so no GPU is
-  # needed. Needs no Docker. A failed run uploads the actual, expected and
-  # diff pictures.
+  # The 3D Office's key scenes and the Floor themes against their reference
+  # pictures (PRD §9, Visual), in headless Chromium with WebGL in software,
+  # so no GPU is needed. Needs no Docker. A theme takes over a minute and a
+  # half to draw, so eight shards keep each to two tests. A failed shard
+  # uploads the actual, expected and diff pictures.
   screenshots:
-    name: Screenshots
+    name: Screenshots (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -136,15 +215,36 @@ jobs:
         run: pnpm --filter @ai-office/e2e exec playwright install --with-deps chromium
 
       - name: Screenshot tests
-        run: pnpm scenes
+        run: pnpm scenes --shard="$SHARD/8"
+        env:
+          SHARD: ${{ matrix.shard }}
 
       - name: Upload differences
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: screenshot-differences
+          name: screenshot-differences-${{ matrix.shard }}
           path: |
             e2e/test-results/scenes/
             e2e/playwright-report/
           retention-days: 14
           if-no-files-found: ignore
+
+  # One check for the whole run, to require in a ruleset: it fails when any
+  # job above failed or was cancelled. It runs no code of its own.
+  ci-passed:
+    name: CI passed
+    if: ${{ always() }}
+    needs: [lint, typecheck, test, e2e, screenshots]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check every job passed
+        run: |
+          if [ "$RESULT" != "success" ]; then
+            echo "A job did not pass: $NEEDS"
+            exit 1
+          fi
+        env:
+          RESULT: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
+          NEEDS: ${{ toJSON(needs) }}
