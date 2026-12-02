@@ -1142,8 +1142,8 @@ picture to count.
   draws it, and a screenshot may differ from its baseline in at most
   0.2% of its pixels, a pixel counting as changed at a small difference
   of colour (`threshold` 0.1: birch parcels on an oak floor are close).
-  CI's end-to-end job runs them in a step of their own after the
-  end-to-end tests, even when one of those failed. They need Chromium
+  CI runs them with the key scenes in its **Screenshots** jobs, eight
+  shards side by side with the end-to-end tests. They need Chromium
   (`pnpm --filter @ai-office/e2e exec playwright install chromium`), and
   no Docker.
 - **After a change to how a scene looks**, take them again with `pnpm

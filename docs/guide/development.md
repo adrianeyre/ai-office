@@ -20,7 +20,7 @@ pnpm install
 | `pnpm dev`       | Starts the development Postgres (Docker), applies the schema, builds any sandbox image not built yet, then runs the server (restarts on change) and the Vite dev server together; see [Running in development](running.md#running-in-development) |
 | `pnpm lint`      | ESLint (type-aware) and a Prettier check                 |
 | `pnpm typecheck` | `tsc` for the root config and every workspace package    |
-| `pnpm test`      | Vitest, with each workspace package as its own project   |
+| `pnpm test`      | Vitest, with each workspace package as its own project; `pnpm test --coverage` also writes `coverage/lcov.info`, as CI does for Codecov |
 | `pnpm format`    | Prettier and `eslint --fix`, rewriting files in place    |
 | `pnpm build`     | Builds every package that has a build (the web app)      |
 | `pnpm db:schema` | Apply the schema to the database at `DATABASE_URL` if it is empty, or check it is the same schema if not |
@@ -153,8 +153,10 @@ screenshot tests, its `chromium` project, on a page of their own (see
 [the guide](web-app.md#screenshot-tests-of-the-3d-scenes));
 `--project=key-scenes` runs these alone. A failed
 comparison leaves the actual, expected and diff pictures in
-`e2e/test-results/scenes/`. CI's **Screenshots** job uploads them as
-the `screenshot-differences` artifact.
+`e2e/test-results/scenes/`. CI runs the scenes in eight
+**Screenshots** shards side by side (`pnpm scenes --shard=1/8` and so
+on); a failed shard uploads them as its `screenshot-differences-<n>`
+artifact.
 
 The workspace follows the layout in §8 of the PRD: `apps/server`,
 `apps/web`, and

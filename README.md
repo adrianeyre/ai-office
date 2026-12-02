@@ -1,5 +1,15 @@
 # AI Office
 
+[![CI](https://github.com/adrianeyre/ai-office/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adrianeyre/ai-office/actions/workflows/ci.yml?query=branch%3Amain)
+[![Coverage](https://codecov.io/gh/adrianeyre/ai-office/graph/badge.svg?branch=main)](https://codecov.io/gh/adrianeyre/ai-office)
+[![Release](https://github.com/adrianeyre/ai-office/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/adrianeyre/ai-office/actions/workflows/release.yml)
+[![Pages](https://github.com/adrianeyre/ai-office/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/adrianeyre/ai-office/actions/workflows/pages.yml)
+[![Latest release](https://img.shields.io/github/v/release/adrianeyre/ai-office?sort=semver)](https://github.com/adrianeyre/ai-office/releases/latest)
+[![Node](https://img.shields.io/badge/node-%3E%3D26-339933?logo=node.js&logoColor=white)](package.json)
+[![pnpm](https://img.shields.io/badge/pnpm-%3E%3D12-F69220?logo=pnpm&logoColor=white)](package.json)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
+[![semantic-release](https://img.shields.io/badge/semantic--release-conventionalcommits-e10079?logo=semantic-release)](https://github.com/semantic-release/semantic-release)
+
 A 3D office where AI agents work your GitHub issues. Each repository is a
 floor, each floor has a manager and a team of agents (coder, reviewer, QA,
 docs, designer), and you can click a monitor to see what an agent is doing,
