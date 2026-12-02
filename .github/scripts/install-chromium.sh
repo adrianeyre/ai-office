@@ -9,12 +9,33 @@
 # the install fails with "Unable to locate package fonts-unifont" and the
 # like. Each failed attempt is tried again; when no Ubuntu archive lists were
 # fetched at all, the main archive is added as a source first.
+#
+# The packages it downloads are kept in ~/.cache/apt-debs, which the
+# workflow caches (actions/cache) for the runner image: some runners' Ubuntu
+# mirror is slow (22 MB took over three and a half minutes in one run), and
+# apt installs a package from /var/cache/apt/archives without downloading it
+# when the same version is there.
 set -uo pipefail
 
 attempts=3
+debs="$HOME/.cache/apt-debs"
+
+if compgen -G "$debs/*.deb" >/dev/null; then
+  echo "Reusing $(ls "$debs"/*.deb | wc -l) cached packages."
+  sudo cp "$debs"/*.deb /var/cache/apt/archives/
+fi
+
+# Keeps what apt downloaded, for the cache to save.
+keep_debs() {
+  mkdir -p "$debs"
+  if compgen -G "/var/cache/apt/archives/*.deb" >/dev/null; then
+    cp /var/cache/apt/archives/*.deb "$debs"/
+  fi
+}
 
 for attempt in $(seq 1 "$attempts"); do
   if pnpm --filter @ai-office/e2e exec playwright install --with-deps chromium; then
+    keep_debs
     exit 0
   fi
   if [ "$attempt" -eq "$attempts" ]; then
