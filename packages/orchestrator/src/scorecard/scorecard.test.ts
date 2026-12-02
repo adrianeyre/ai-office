@@ -314,7 +314,9 @@ const cases: Case[] = [
       const other: AgentRecord = {
         ...coder,
         id: "web-shop-coder-2",
-        name: "Linus",
+        // Not one of the names a new Floor's Agents are given at random
+        // (agents/names.ts), which a second Agent may not share.
+        name: "Second coder",
         createdAt: new Date("2026-11-20T00:00:00.000Z"),
       };
       expect(await stores.agents.create(other)).toBe("created");
@@ -324,8 +326,8 @@ const cases: Case[] = [
       for (const event of worked(current, 4)) {
         await current.publish(event);
       }
-      // The coder's work stalled, so the watchdog gave it to Linus, whose
-      // work then failed once.
+      // The coder's work stalled, so the watchdog gave it to the second
+      // coder, whose work then failed once.
       await current.publish({
         type: "manager.decision",
         version: 1,
