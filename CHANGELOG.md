@@ -1,3 +1,9 @@
+## [2.0.1](https://github.com/adrianeyre/ai-office/compare/v2.0.0...v2.0.1) (2026-12-02)
+
+### Bug Fixes
+
+* **ci:** retry the Chromium install when a runner's apt misses the Ubuntu archive ([0f0f8dd](https://github.com/adrianeyre/ai-office/commit/0f0f8dd6471db8f386f046de96e394a180c074fc))
+
 ## [2.0.0](https://github.com/adrianeyre/ai-office/compare/v1.17.0...v2.0.0) (2026-11-30)
 
 ### ⚠ BREAKING CHANGES
