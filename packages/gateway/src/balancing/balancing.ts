@@ -16,7 +16,8 @@ import {
 //   on the account it started on for a window (5 hours by default), and
 //   starts each new session on the account that has used the least of its
 //   five-hour usage window for its weight, the one with the fewest
-//   sessions for its weight on a tie;
+//   sessions for its weight on a tie, then the one that has used the
+//   fewest tokens lately;
 // - `session_affinity` keeps a session on its account for as long as it
 //   is in use (each call renews the window), and starts each new session
 //   the same way, counting the sessions in use, then the one that has used
@@ -25,9 +26,9 @@ import {
 // the better priority the less used: the five-hour window, as the AI
 // Provider reports it, is what each account has really spent. It is
 // compared in bands of `usageBandPercent`, so accounts close in use tie and
-// sessions started together still spread out; it counts only when every
-// candidate reports a window, so an API key's sessions are counted as
-// before.
+// sessions started together still spread out; a candidate that reports
+// no window (an API key) counts as the mean of those that do, so one such
+// account does not stop the rest being compared.
 // - `least_used` sends each request to the account that has used the
 //   fewest tokens in the last five hours for its weight.
 // The draining strategies spend one account at a time, so they keep to the
@@ -160,25 +161,35 @@ export const usageBandPercent = 5;
 /**
  * How much of its five-hour window each candidate has used, in bands of
  * `usageBandPercent` (a window that has reset counts as unused), as a
- * load for `byWeightedLoad`; none when a candidate reports no window, so
- * what cannot be compared is not.
+ * load for `byWeightedLoad`. A candidate that reports no window (an API
+ * key, or a subscription its AI Provider gives only a weekly window) counts
+ * as the mean of those that do, neither ahead of them nor behind, so it
+ * does not stop the others being compared; none when no candidate reports
+ * one.
  */
 export function windowUsageLoads<C extends Candidate>(
   candidates: readonly C[],
   now: Date,
 ): ((candidate: C) => number)[] {
-  const known = candidates.every(
-    ({ fiveHourUtilization }) => fiveHourUtilization != null,
-  );
-  if (!known) {
+  const band = ({
+    fiveHourUtilization,
+    fiveHourResetsAt,
+  }: Candidate): number | undefined => {
+    if (fiveHourUtilization == null) {
+      return undefined;
+    }
+    return fiveHourResetsAt != null && fiveHourResetsAt <= now
+      ? 0
+      : Math.floor(fiveHourUtilization / usageBandPercent);
+  };
+  const known = candidates
+    .map(band)
+    .filter((used): used is number => used !== undefined);
+  if (known.length === 0) {
     return [];
   }
-  return [
-    ({ fiveHourUtilization, fiveHourResetsAt }) =>
-      fiveHourResetsAt != null && fiveHourResetsAt <= now
-        ? 0
-        : Math.floor((fiveHourUtilization ?? 0) / usageBandPercent),
-  ];
+  const mean = known.reduce((sum, used) => sum + used, 0) / known.length;
+  return [(candidate) => band(candidate) ?? mean];
 }
 
 function rankBy<C extends Candidate>(
@@ -286,11 +297,15 @@ export function createSessionTable(): SessionTable {
 /**
  * Sticks each session to one account for `windowMs` from when it started
  * there. A session whose account can no longer serve it starts again on
- * another. A request in no session goes where a new session would.
+ * another. A request in no session goes where a new session would: by
+ * five-hour window, then sessions, then (with `usage`) the tokens each
+ * account used lately for its weight, so a lone session that starts again
+ * each window does not go back to the first account every time.
  */
 export function sessionStrategy(
   sessions: SessionTable,
   windowMs: number,
+  usage?: UsageSource,
 ): Strategy {
   return strategy(
     "session",
@@ -303,6 +318,9 @@ export function sessionStrategy(
           candidates,
           ...windowUsageLoads(candidates, now),
           ({ id }) => sessions.sessionsOn(id, now),
+          ...(usage === undefined
+            ? []
+            : [({ id }: Candidate) => usage.used(id, now)]),
         ),
       ),
     (account, { sessionKey }, now, fellBack = false) => {
@@ -496,7 +514,7 @@ export function createLoadBalancer(
     const windowMs = sessionWindowMinutes * 60 * 1000;
     switch (name) {
       case "session":
-        return sessionStrategy(sessions, windowMs);
+        return sessionStrategy(sessions, windowMs, usage);
       case "session_affinity":
         return sessionAffinityStrategy(sessions, usage, windowMs);
       case "drain_soonest":
@@ -533,6 +551,11 @@ export interface Exclusion {
  * or undefined to keep it.
  */
 export interface RoutingChecks<C extends Candidate> {
+  /**
+   * Failing, its circuit open: checked first, so a session that moves off
+   * it is known to have fallen back and returns once it serves again.
+   */
+  readonly failing?: (candidate: C) => Exclusion | undefined;
   /** Exhausted for the request's model family, or rate-limited. */
   readonly capacity: (candidate: C) => Exclusion | undefined;
   /** Overloaded, at a usage pause threshold, or ahead of its pace. */
@@ -542,11 +565,11 @@ export interface RoutingChecks<C extends Candidate> {
 /**
  * Routes a request among `candidates`, the accounts that can serve it
  * (FR-38; a forced account is the caller's to honour first): the strategy
- * ranks them, then the model-capacity filter and usage throttling each
- * leave out what they must, and the first left serves (one not yet tried
+ * ranks them, then the failing check, the model-capacity filter and
+ * usage throttling each leave out what they must, and the first left serves (one not yet tried
  * for this request, if there is one). The strategy is told which. When a
- * check leaves none, the error says which: 429 for capacity, 529 for
- * throttling, with when the first it left out is back. Undefined when
+ * check leaves none, the error says which: 503 for failing, 429 for
+ * capacity, 529 for throttling, with when the first it left out is back. Undefined when
  * there are no candidates at all (the caller's 503).
  */
 export function route<C extends Candidate>(
@@ -562,6 +585,7 @@ export function route<C extends Candidate>(
   const ranked = balancer.rank(candidates, request, now);
   let left = ranked;
   for (const [check, status] of [
+    [checks.failing ?? (() => undefined), 503],
     [checks.capacity, 429],
     [checks.throttling, 529],
   ] as const) {

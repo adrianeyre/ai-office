@@ -2305,12 +2305,10 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
       // 429, throttling a 529; failing accounts, or none at all, a 503.
       const reasonOf = (account: AiAccountRecord) =>
         limitOf(account, at)?.reason;
+      const failingMessage =
+        "Every AI Account that can serve this request is failing; the AI Gateway is giving them a rest.";
       const allFailing = (serving: readonly AiAccountRecord[]) =>
-        new AccountsUnavailableError(
-          503,
-          "Every AI Account that can serve this request is failing; the AI Gateway is giving them a rest.",
-          soonest(serving, at),
-        );
+        new AccountsUnavailableError(503, failingMessage, soonest(serving, at));
       const pacing = throttling();
       const capacity = (
         account: AiAccountRecord,
@@ -2487,22 +2485,25 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
         }
         return undefined;
       }
-      const working = serving.filter(
-        (account) => reasonOf(account) !== "circuit_open",
-      );
-      if (working.length === 0) {
-        throw allFailing(serving);
-      }
       const familyOf = (account: AiAccountRecord) => {
         const model = sentTo(account);
         return model === undefined ? undefined : modelFamilyOf(model);
       };
+      // Failing accounts are left out after the strategy ranks them, not
+      // before, so a session moved off one is known to have fallen back,
+      // and returns to the better accounts once their circuit closes.
       const chosen = route(
         balancer,
-        working,
+        serving,
         { sessionKey: request.sessionKey ?? null, avoid: request.avoid ?? [] },
         at,
         {
+          failing: (account) => {
+            const limit = limitOf(account, at);
+            return limit?.reason === "circuit_open"
+              ? { message: failingMessage, until: limit.until }
+              : undefined;
+          },
           capacity: (account) => capacity(account, familyOf(account)),
           throttling: throttled,
         },
