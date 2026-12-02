@@ -7,7 +7,7 @@
 # Every check is its own job, and the long ones are split into shards, so
 # they all run side by side and the whole run takes minutes, not the half an
 # hour it took in one job: the unit and integration tests in eight shards
-# (Vitest's `--shard`), the end-to-end tests in three and the scenes in
+# (Vitest's `--shard`), the end-to-end tests in seven and the scenes in
 # eight (Playwright's). A shard's number reaches its command through the
 # environment, never through `${{ … }}` in `run:` (I1-6). `CI passed`
 # needs them all, so it is the one check to require.
@@ -131,16 +131,25 @@ jobs:
           fail_ci_if_error: false
 
   # Playwright against the built app and Postgres 18 (Testcontainers), in
-  # Chromium, a shard of the tests each. A failed shard uploads its traces,
-  # screenshots and report.
+  # Chromium, a shard of the tests each. The accessibility spec is half the
+  # suite's time in a sixth of its tests, so it has four shards of its own
+  # and the rest have three. A failed shard uploads its traces, screenshots
+  # and report.
   e2e:
-    name: End-to-end (${{ matrix.shard }}/3)
+    name: End-to-end (${{ matrix.suite }} ${{ matrix.shard }}/${{ matrix.shards }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        include:
+          - { suite: accessibility, shard: 1, shards: 4 }
+          - { suite: accessibility, shard: 2, shards: 4 }
+          - { suite: accessibility, shard: 3, shards: 4 }
+          - { suite: accessibility, shard: 4, shards: 4 }
+          - { suite: rest, shard: 1, shards: 3 }
+          - { suite: rest, shard: 2, shards: 3 }
+          - { suite: rest, shard: 3, shards: 3 }
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -164,15 +173,22 @@ jobs:
         run: .github/scripts/install-chromium.sh
 
       - name: End-to-end tests
-        run: pnpm e2e --shard="$SHARD/3"
+        run: |
+          if [ "$SUITE" = accessibility ]; then
+            pnpm e2e accessibility.spec --shard="$SHARD/$SHARDS"
+          else
+            pnpm e2e --grep-invert accessibility.spec --shard="$SHARD/$SHARDS"
+          fi
         env:
+          SUITE: ${{ matrix.suite }}
           SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ matrix.shards }}
 
       - name: Upload traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-traces-${{ matrix.shard }}
+          name: playwright-traces-${{ matrix.suite }}-${{ matrix.shard }}
           path: |
             e2e/test-results/
             e2e/playwright-report/
