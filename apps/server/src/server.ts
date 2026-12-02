@@ -188,6 +188,7 @@ import { createLogHub } from "./gateway-requests/log-hub.ts";
 import { createLogger } from "./logger.ts";
 import { resealWithCurrentKey } from "./reseal.ts";
 import { retentionTargets } from "./retention.ts";
+import type { VersionCheckOptions } from "./version/routes.ts";
 
 /** Where this process reaches its own AI Gateway, listening on `host`. */
 const ownGatewayUrl = (host: string, port: number): string => {
@@ -217,6 +218,12 @@ export interface OfficeOptions {
    * configured, without `SANDBOX_GATEWAY_URL`.
    */
   readonly sandboxRunner?: SandboxRunner;
+  /**
+   * How the version check finds the latest version, in place of asking
+   * GitHub. The end-to-end tests answer with the version they run, so a
+   * release on `main` while they run opens no "newer version" dialog.
+   */
+  readonly versionCheck?: VersionCheckOptions;
 }
 
 /**
@@ -1415,6 +1422,9 @@ export async function startOffice(
   const app = await buildApp({
     floorStops,
     logger,
+    ...(options.versionCheck === undefined
+      ? {}
+      : { versionCheck: options.versionCheck }),
     ...(setupToken === undefined ? {} : { setupToken }),
     // One entry point: the app's port serves the Gateway's `/v1` paths too.
     gateway,

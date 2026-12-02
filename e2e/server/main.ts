@@ -8,8 +8,15 @@
 // and effort) for the test and then fails it, as a sandbox that could not
 // run would. It is never part of AI Office itself.
 //
+// The version check never asks GitHub: it is answered with the version
+// in the root package.json, the one the web app was built with, so a
+// release on `main` while the tests run (CI's release job bumps it) opens
+// no "A newer version of AI Office is out" dialog over every page.
+//
 // It has its own tsconfig: it runs the server's code, which is Node's, and
 // the tests' (`../tsconfig.json`) also know the browser's.
+import { readFile } from "node:fs/promises";
+
 import { startOffice, type OfficeOptions } from "@ai-office/server";
 
 import {
@@ -42,7 +49,20 @@ const sandboxRunner: NonNullable<OfficeOptions["sandboxRunner"]> = {
   },
 };
 
-const office = await startOffice(process.env, { sandboxRunner });
+/** The root package.json, whose `version` the web app was built with. */
+const rootPackage = await readFile(
+  new URL("../../package.json", import.meta.url),
+  "utf8",
+);
+const { version } = JSON.parse(rootPackage) as { version: string };
+const versionCheck: NonNullable<OfficeOptions["versionCheck"]> = {
+  fetch: () => Promise.resolve(Response.json({ version })),
+};
+
+const office = await startOffice(process.env, {
+  sandboxRunner,
+  versionCheck,
+});
 office.notices.registerAction(testAction.id, () => Promise.resolve());
 
 const run = async (request: ControlRequest): Promise<ControlResult> => {
