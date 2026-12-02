@@ -706,8 +706,10 @@ in this order:
      started on for the session window (300 minutes by default, from 1
      minute to 7 days), and a new session starts on the account that has
      used the least of its five-hour usage window for its weight, the one
-     with the fewest sessions for its weight on a tie (see the note
-     below). A session is an Agent's sandbox run (its sandbox
+     with the fewest sessions for its weight on a tie, then the one that
+     has used the fewest tokens lately for its weight (see the note
+     below), so a lone session (one Owner tool) that starts afresh each
+     window does not go back to the same account every time. A session is an Agent's sandbox run (its sandbox
      sends `x-ai-office-session: <sandbox id>` with its model calls) or,
      for a request without one, the caller's Gateway Key. A session whose
      account is paused, or can no longer serve it, moves and starts a new
@@ -727,8 +729,11 @@ in this order:
      priority-1 account could take twice the sessions and still have used
      less. Windows are compared in 5% bands, so accounts close in use for
      their weight tie and new sessions spread across them. A window that
-     has reset counts as unused. When any account that could serve has no
-     window (an API key), sessions are counted alone.
+     has reset counts as unused. An account that could serve but reports
+     no five-hour window (an API key, or a subscription its AI Provider
+     gives only a weekly one) counts as the mean of those that do, so it
+     does not stop the others being compared; when none reports one,
+     sessions are counted alone.
    - **Drain soonest**: a new session starts on the account whose usage
      window resets first (the sooner of its five-hour and weekly resets,
      as its AI Provider reports them; see [Usage windows](#usage-windows-pause-thresholds-and-force-reset)),

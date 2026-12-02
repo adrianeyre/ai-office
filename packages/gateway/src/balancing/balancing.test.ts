@@ -187,13 +187,47 @@ describe("new sessions by what each account has spent", () => {
     expect(strategy.choose(accounts, session("a"), at(0))?.id).toBe("work");
   });
 
-  it("counts sessions alone when an account reports no window, such as an API key", () => {
+  it("counts an account that reports no window, such as an API key, as the mean of those that do", () => {
     const sessions = createSessionTable();
     const strategy = sessionStrategy(sessions, 5 * hour);
     sessions.set("a", "work", at(5 * hour));
     const accounts = [used(work, 0), used(team, null)];
-    expect(windowUsageLoads(accounts, at(0))).toEqual([]);
+    // Level with work's window, so sessions decide.
     expect(strategy.choose(accounts, session("b"), at(0))?.id).toBe("team");
+    const [load] = windowUsageLoads(
+      [used(work, 90), used(team, 10), used(spare, null)],
+      at(0),
+    );
+    expect(load?.(used(spare, null))).toBe(10);
+    expect(windowUsageLoads([used(work, null)], at(0))).toEqual([]);
+  });
+
+  it("still compares two accounts of one priority when a worse one reports no window", () => {
+    // Two subscriptions of priority 1, one nearly spent, beside one of
+    // priority 10 whose AI Provider reports only a weekly window.
+    const ultra: Candidate = { id: "ultra", priority: 10 };
+    const accounts = [used(work, 95), used(team, 1), used(ultra, null)];
+    const strategy = sessionStrategy(createSessionTable(), 5 * hour);
+    expect(strategy.choose(accounts, session("a"), at(0))?.id).toBe("team");
+  });
+
+  it("starts a lone session afresh each window on the account that used fewer tokens", () => {
+    // One Owner tool, one session: when its window ends it has no other
+    // sessions to weigh against, and the tie must not go to the first
+    // account every time.
+    const usage = createUsageTracker({ windowMs: 5 * hour });
+    const strategy = sessionStrategy(createSessionTable(), 5 * hour, usage);
+    expect(strategy.choose([work, team], session("mac"), at(0))?.id).toBe(
+      "work",
+    );
+    usage.record("work", 50_000, at(hour));
+    expect(
+      strategy.choose([work, team], session("mac"), at(5 * hour))?.id,
+    ).toBe("team");
+    usage.record("team", 80_000, at(6 * hour));
+    expect(
+      strategy.choose([work, team], session("mac"), at(10 * hour))?.id,
+    ).toBe("work");
   });
 
   it("starts session-affinity's new sessions the same way", () => {
@@ -487,12 +521,13 @@ describe("the load balancer", () => {
     expect(balancer.choose(all, session("ada:sbx-1"), at(29 * minute))).toBe(
       work,
     );
-    // Then chosen afresh: work and team have no other sessions.
+    // Then chosen afresh: work and team have no other sessions, and work
+    // has used more tokens lately.
     expect(balancer.choose(all, session("bea:sbx-2"), at(30 * minute))).toBe(
-      work,
+      team,
     );
     expect(balancer.choose(all, session("ada:sbx-1"), at(31 * minute))).toBe(
-      team,
+      work,
     );
   });
 
@@ -598,6 +633,46 @@ describe("the fallback back to a preferred account (FR-39)", () => {
       expect(serve("ada:sbx-1", at(31 * minute))).toBe("preferred");
     },
   );
+
+  it("moves a session off failing accounts as a fallback, so it returns once their circuit closes", () => {
+    const sessions = createSessionTable();
+    const balancer = createLoadBalancer({
+      settings: () => ({ strategy: "session", sessionWindowMinutes: 5 * 60 }),
+      sessions,
+    });
+    const closes = at(minute);
+    const serve = (now: Date) =>
+      route(balancer, [preferred, backup], { sessionKey: "mac" }, now, {
+        failing: ({ id }) =>
+          id === preferred.id && now < closes
+            ? { message: "Every AI Account is failing.", until: closes }
+            : undefined,
+        capacity: () => undefined,
+        throttling: () => undefined,
+      })?.id;
+    expect(serve(at(0))).toBe("backup");
+    expect(sessions.find("mac", at(0))?.fellBack).toBe(true);
+    // Not kept on the worse priority for the rest of the window.
+    expect(serve(closes)).toBe("preferred");
+  });
+
+  it("says every account is failing, and when the first is back, when the failing check leaves none", () => {
+    const back = at(minute);
+    const failing = () => ({ message: "All failing.", until: back });
+    expect(() =>
+      route(createLoadBalancer(), [preferred], { sessionKey: null }, at(0), {
+        failing,
+        capacity: () => undefined,
+        throttling: () => undefined,
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        status: 503,
+        message: "All failing.",
+        retryAt: back,
+      }),
+    );
+  });
 
   it("keeps a fallen-back session on its own account among those of its priority", () => {
     const sessions = createSessionTable();
