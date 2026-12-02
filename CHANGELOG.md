@@ -1,3 +1,9 @@
+## [2.0.2](https://github.com/adrianeyre/ai-office/compare/v2.0.1...v2.0.2) (2026-12-02)
+
+### Bug Fixes
+
+* **e2e:** answer the version check with the version under test ([a47c197](https://github.com/adrianeyre/ai-office/commit/a47c197f24667911dc68ed027e635b6cc8ac69d1))
+
 ## [2.0.1](https://github.com/adrianeyre/ai-office/compare/v2.0.0...v2.0.1) (2026-12-02)
 
 ### Bug Fixes
