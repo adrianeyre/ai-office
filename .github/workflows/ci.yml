@@ -161,7 +161,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Chromium
-        run: pnpm --filter @ai-office/e2e exec playwright install --with-deps chromium
+        run: .github/scripts/install-chromium.sh
 
       - name: End-to-end tests
         run: pnpm e2e --shard="$SHARD/3"
@@ -212,7 +212,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Chromium
-        run: pnpm --filter @ai-office/e2e exec playwright install --with-deps chromium
+        run: .github/scripts/install-chromium.sh
 
       - name: Screenshot tests
         run: pnpm scenes --shard="$SHARD/8"
