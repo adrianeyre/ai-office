@@ -1,8 +1,7 @@
 // `pnpm db:generate`: writes the whole schema as one plain SQL file,
 // `schema.sql`, from `src/schema.ts` (with `drizzle-kit export`) and the SQL
-// it cannot say (`src/schema-extras.sql`). AI Office is not in production
-// yet, so there are no migrations: after a change, recreate the development
-// database (`pnpm db:reset`).
+// it cannot say (`src/schema-extras.sql`). AI Office is in production, so a
+// change to it ships with a migration in `migrations/` (ADR 0020).
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";

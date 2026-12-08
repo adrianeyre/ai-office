@@ -360,8 +360,10 @@ Run it every night at 03:00 with `crontab -e`:
 ### Restoring a dump
 
 Into an empty database, before the app starts, from the same version of
-AI Office: the app checks the database's schema is the one it was built
-with (`schema_hash` in `schema_meta`), and refuses to start if not.
+AI Office or an earlier one: the app checks the database's schema version
+(`schema_hash` in `schema_meta`) and migrates a dump from an earlier
+version as it starts. It refuses to start on one older than the
+migrations' baseline.
 
 ```bash
 cd ~/ai-office
@@ -393,11 +395,12 @@ docker compose --profile tls start
 
 ## 10. Upgrade
 
-AI Office is not in production yet, so it has no database migrations
-([ADR 0019](../architectural-decision-record/0019-no-migrations-until-production.md)).
-A version that changes the schema needs the database made again, which
-deletes its data; the app refuses to start on a database made from a
-different schema.
+AI Office is in production, so a version that changes the schema ships
+with a migration
+([ADR 0020](../architectural-decision-record/0020-migrations-are-back-now-ai-office-is-in-production.md)).
+The app runs the migrations the database needs as it starts, and keeps
+your data. Only a database older than the migrations' baseline has to be
+made again, which deletes its data; the app refuses to start on one.
 
 ### With `pnpm redeploy` (recommended)
 
@@ -412,13 +415,14 @@ docker compose --profile tls up --detach --wait caddy   # only if Caddy isn't ru
 `pnpm redeploy` does the following, in order:
 
 1. Refuses to run on uncommitted changes.
-2. Stops before changing anything if the database was made from a
-   different schema, and says how to make it again.
+2. Stops before changing anything only if the database is older than the
+   migrations' baseline, and says how to make it again.
 3. Asks you to confirm (`--yes` skips this).
 4. Dumps the database to `~/ai-office-backups`, keeping the newest five.
 5. Builds any new sandbox images and the app's image while the old app
    keeps serving.
-6. Swaps in the app and the sandbox relay and waits until they're healthy.
+6. Swaps in the app and the sandbox relay, which migrates the database as
+   it starts, and waits until they're healthy.
 7. If the new app never becomes healthy and the database is unchanged, it
    puts the previous image back.
 
@@ -427,8 +431,9 @@ See [Redeploying](../guide/running.md#redeploying-pnpm-redeploy).
 ### By hand
 
 1. **Back up first:** `~/backup-ai-office.sh`.
-2. **Update and rebuild.** If the new version's schema differs from the
-   database's, the app exits, and `docker compose logs app` says why.
+2. **Update and rebuild.** The app migrates the database as it starts. If
+   a migration fails, it rolls back and the app exits;
+   `docker compose logs app` says why.
 
    ```bash
    cd ~/ai-office

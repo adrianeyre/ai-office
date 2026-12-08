@@ -85,9 +85,8 @@ function OutOfDate({ running, latest }: { running: string; latest: string }) {
       <h3>How to update</h3>
       <p>
         Where AI Office runs, pull the new version and rebuild it. AI Office is
-        not in production yet, so it has no database migrations: if the new
-        version changes the schema, the database must be made again, which
-        deletes its data.
+        in production, so if the new version changes the schema, it migrates the
+        database as it starts and keeps your data.
       </p>
       <pre className="version-check-commands">
         <code>{"git pull\ndocker compose up --build --detach --wait"}</code>

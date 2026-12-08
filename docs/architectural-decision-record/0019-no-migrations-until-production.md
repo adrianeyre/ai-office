@@ -1,6 +1,6 @@
 # No migrations until AI Office is in production
 
-**Supersedes [ADR 0017](0017-schema-changes-ship-with-a-migration-checked-against-schema-sql.md).**
+**Supersedes [ADR 0017](0017-schema-changes-ship-with-a-migration-checked-against-schema-sql.md). Superseded by [ADR 0020](0020-migrations-are-back-now-ai-office-is-in-production.md).**
 
 ADR 0017 had each change to `packages/db/schema.sql` ship with a hand-written SQL migration in `packages/db/migrations`, run as the app starts and checked against a fresh build of `schema.sql`. AI Office is not in production yet, and the Owner wants the schema in one place while it still changes from release to release. So **the migrations are removed, and `schema.sql` (generated from `src/schema.ts` and `src/schema-extras.sql`) is the whole schema** again: it is applied to an empty database, a database that already has it is left alone, and a database made from any other version is refused with a `SchemaMismatchError`, to be made again.
 

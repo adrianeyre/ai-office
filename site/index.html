@@ -1878,14 +1878,14 @@ pnpm sandbox:build claude   <span class="comment"># or only those your Agents' A
 pnpm redeploy --pull   <span class="comment"># add --yes to skip the question</span></code></pre>
                 <p>
                   It refuses uncommitted changes, stops before changing anything
-                  if the new version changes the database schema (AI Office is
-                  not in production yet, so it has no migrations), backs the
-                  database up with <code>pg_dump</code> to
-                  <code>~/ai-office-backups</code>, builds the images while the
-                  old app keeps serving, then swaps the new app in and waits
-                  until it is healthy. If the new app never gets healthy and the
-                  database was left as it was, the previous image is put back.
-                  See
+                  only if the database is too old to migrate (AI Office is in
+                  production, so each schema change ships with a migration and
+                  your data is kept), backs the database up with
+                  <code>pg_dump</code> to <code>~/ai-office-backups</code>,
+                  builds the images while the old app keeps serving, then swaps
+                  the new app in and waits until it is healthy. If the new app
+                  never gets healthy and the database was left as it was, the
+                  previous image is put back. See
                   <a
                     href="{{REPO_URL}}/blob/main/docs/guide/running.md#redeploying-pnpm-redeploy"
                     >Redeploying</a

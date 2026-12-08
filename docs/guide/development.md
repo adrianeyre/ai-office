@@ -50,16 +50,24 @@ set, so CI never skips them).
 
 ### Changing the schema
 
-AI Office is not in production yet, so its schema has no migrations
-([ADR 0019](../architectural-decision-record/0019-no-migrations-until-production.md)):
-it is one plain SQL file, `packages/db/schema.sql` (see
-[The database schema](running.md#the-database-schema)).
+AI Office is in production, so every schema change ships with a migration
+([ADR 0020](../architectural-decision-record/0020-migrations-are-back-now-ai-office-is-in-production.md)).
+The schema is one plain SQL file, `packages/db/schema.sql` (see
+[The database schema](running.md#the-database-schema)), and stays the one
+source of truth.
 
 1. Change `packages/db/src/schema.ts` (or `src/schema-extras.sql`, the
    trigger and starting rows it cannot say).
 2. `pnpm --filter @ai-office/db db:generate` writes `schema.sql` again.
-3. `pnpm db:reset` recreates the development database from it, which
-   deletes its data.
+3. `pnpm db:migration <name>` writes the next file in
+   `packages/db/migrations`: its `-- from:` and `-- to:` header, and the
+   change to `schema.sql` as comments. Write the SQL from them, including
+   any change to existing rows the new schema needs.
+4. `pnpm db:schema` migrates the development database, keeping its data.
+   The chain test fails if a change to `schema.sql` has no migration.
+
+Never edit a migration once it has been released, since databases have
+already run it: fix a mistake with the next one.
 
 ### End-to-end tests
 

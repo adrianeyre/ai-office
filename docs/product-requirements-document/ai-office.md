@@ -674,7 +674,7 @@ TypeScript and React throughout.
 - **Workspace:** pnpm workspace, ESM, strict TypeScript, ESLint + Prettier, Vitest, Playwright.
 - **Server:**
   - Fastify, with Zod validation on every route. The schemas live in `packages/shared` and are shared with the web app.
-  - Drizzle, with the schema as one generated SQL file (no migrations until AI Office is in production).
+  - Drizzle, with the schema as one generated SQL file, and a hand-written SQL migration for each change to it (ADR 0020).
   - Passwords hashed with `@node-rs/argon2`.
   - Server-side sessions with HttpOnly, SameSite=Strict cookies.
   - `otplib` for TOTP.
