@@ -1,3 +1,9 @@
+## [2.0.3](https://github.com/adrianeyre/ai-office/compare/v2.0.2...v2.0.3) (2026-12-02)
+
+### Bug Fixes
+
+* **gateway:** spread sessions across AI Accounts of one priority ([f3ea407](https://github.com/adrianeyre/ai-office/commit/f3ea407249c63f339d49915eefa0fead87e6aaa8))
+
 ## [2.0.2](https://github.com/adrianeyre/ai-office/compare/v2.0.1...v2.0.2) (2026-12-02)
 
 ### Bug Fixes
