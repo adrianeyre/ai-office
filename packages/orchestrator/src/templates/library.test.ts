@@ -192,6 +192,7 @@ const cases: Case[] = [
           testCommand: "pnpm theme-check",
           mergePolicy: "auto_merge",
           roundCap: 2,
+          stallDetection: false,
           requiredReviewers: ["brand-reviewer"],
         },
         labels: [
@@ -265,6 +266,7 @@ const cases: Case[] = [
       expect(added).toMatchObject({
         mergePolicy: "auto_merge",
         roundCap: 2,
+        stallDetection: false,
         setupCommand: "pnpm install",
         testCommand: "pnpm theme-check",
       });
@@ -471,7 +473,7 @@ const cases: Case[] = [
       ]);
       // Development itself is as it was.
       const plain = await floors.add("adrianeyre/web-shop");
-      expect(plain).toMatchObject({ roundCap: 3, theme: "office" });
+      expect(plain).toMatchObject({ roundCap: 10, theme: "office" });
       expect(await rolesOf(stores, plain.id)).toEqual([
         "manager",
         "coder",

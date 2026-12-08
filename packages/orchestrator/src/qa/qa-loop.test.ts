@@ -221,107 +221,117 @@ describe("QA", () => {
     ]);
   });
 
-  it("hands the pull request to the Owner at QA's Round Cap", async () => {
-    // QA finds something new each round, so it is not in conflict with the
-    // reviewers (FR-30): each failure is the coder's to fix, up to the cap.
-    setup = await scenario({
-      qa: [
-        { result: "fail" },
-        {
-          result: "fail",
-          finding: {
-            summary: "Removing a sku that is not there throws",
-            steps: "1. remove('z')\n2. It throws a TypeError",
+  it.each([true, false])(
+    "hands the pull request to the Owner at QA's Round Cap, stall detection on: %s",
+    async (stallDetection) => {
+      // QA finds something new each round, so it is not in conflict with the
+      // reviewers (FR-30): each failure is the coder's to fix, up to the cap.
+      setup = await scenario({
+        stallDetection,
+        qa: [
+          { result: "fail" },
+          {
+            result: "fail",
+            finding: {
+              summary: "Removing a sku that is not there throws",
+              steps: "1. remove('z')\n2. It throws a TypeError",
+            },
           },
-        },
-        {
-          result: "fail",
-          finding: {
-            summary: "An empty sku is added to the basket",
-            steps: "1. add('')\n2. size() is 1",
+          {
+            result: "fail",
+            finding: {
+              summary: "An empty sku is added to the basket",
+              steps: "1. add('')\n2. size() is 1",
+            },
           },
-        },
-      ],
-    });
-    const { model, grace, quinta } = setup;
-    model.answer(grace.id, approve(), approve(), approve());
-    model.answer(quinta.id, approve(), approve(), approve());
-    await setup.run();
+        ],
+      });
+      const { model, grace, quinta } = setup;
+      model.answer(grace.id, approve(), approve(), approve());
+      model.answer(quinta.id, approve(), approve(), approve());
+      await setup.run();
 
-    expect(setup.qaPrompts).toHaveLength(3);
-    expect(setup.prompts).toHaveLength(3);
-    expect(setup.prompts[2]).toContain(
-      "Known risks: One round of QA is left: if it still fails, the pull request goes to the Owner.",
-    );
-    expect(await labelsOf(setup, 1)).toEqual(["ai-office", "needs-human"]);
-    expect(await labelsOf(setup, 2)).toContain("needs-human");
-    const [notice, ...others] = await actionNotices(setup);
-    expect(others).toEqual([]);
-    expect(notice?.title).toBe(
-      "QA Round Cap reached: PR #2 (#1) still fails QA after 3 rounds.",
-    );
-    expect(notice?.links.map(({ label }) => label)).toEqual([
-      "Review round 1",
-      "QA round 1",
-      "Review round 2",
-      "QA round 2",
-      "Review round 3",
-      "QA round 3",
-    ]);
-  });
+      expect(setup.qaPrompts).toHaveLength(3);
+      expect(setup.prompts).toHaveLength(3);
+      expect(setup.prompts[2]).toContain(
+        "Known risks: One round of QA is left: if it still fails, the pull request goes to the Owner.",
+      );
+      expect(await labelsOf(setup, 1)).toEqual(["ai-office", "needs-human"]);
+      expect(await labelsOf(setup, 2)).toContain("needs-human");
+      const [notice, ...others] = await actionNotices(setup);
+      expect(others).toEqual([]);
+      expect(notice?.title).toBe(
+        "QA Round Cap reached: PR #2 (#1) still fails QA after 3 rounds.",
+      );
+      expect(notice?.links.map(({ label }) => label)).toEqual([
+        "Review round 1",
+        "QA round 1",
+        "Review round 2",
+        "QA round 2",
+        "Review round 3",
+        "QA round 3",
+      ]);
+    },
+  );
 
-  it("hands the pull request to the Owner at the overall cap on its rounds of review and QA", async () => {
-    // Review round 1 asks for changes; round 2 approves, QA fails; round 3
-    // approves, QA fails again: five rounds, the overall cap (3 + 3 - 1),
-    // though neither the Round Cap nor QA's was reached.
-    setup = await scenario({ qa: [{ result: "fail" }] });
-    const { model, grace, quinta } = setup;
-    model.answer(grace.id, approve(), approve(), approve());
-    model.answer(
-      quinta.id,
-      requestChanges("Add an add(sku) function."),
-      approve(),
-      approve(),
-    );
-    await setup.run();
+  it.each([true, false])(
+    "hands the pull request to the Owner at the overall cap on its rounds of review and QA, stall detection on: %s",
+    async (stallDetection) => {
+      // Review round 1 asks for changes; round 2 approves, QA fails; round 3
+      // approves, QA fails again: five rounds, the overall cap (3 + 3 - 1),
+      // though neither the Round Cap nor QA's was reached.
+      setup = await scenario({
+        stallDetection,
+        qa: [{ result: "fail" }],
+      });
+      const { model, grace, quinta } = setup;
+      model.answer(grace.id, approve(), approve(), approve());
+      model.answer(
+        quinta.id,
+        requestChanges("Add an add(sku) function."),
+        approve(),
+        approve(),
+      );
+      await setup.run();
 
-    expect(setup.prompts).toHaveLength(3);
-    expect(setup.qaPrompts).toHaveLength(2);
-    expect(await labelsOf(setup, 1)).toEqual(["ai-office", "needs-human"]);
-    expect(await labelsOf(setup, 2)).toContain("needs-human");
+      expect(setup.prompts).toHaveLength(3);
+      expect(setup.qaPrompts).toHaveLength(2);
+      expect(await labelsOf(setup, 1)).toEqual(["ai-office", "needs-human"]);
+      expect(await labelsOf(setup, 2)).toContain("needs-human");
 
-    const reviews = await setup.fake.repository(repository).listReviews(2);
-    const comments = await qaComments(setup);
-    const [notice, ...others] = await actionNotices(setup);
-    expect(others).toEqual([]);
-    expect(notice).toMatchObject({
-      title:
-        "Overall cap reached: PR #2 (#1) still fails after 5 rounds of review and QA.",
-      issue: { number: 1 },
-      pullRequest: { number: 2 },
-      links: [
-        {
-          label: "Review round 1",
-          url: reviews.find(({ body }) => body.includes("Changes requested"))
-            ?.htmlUrl,
-        },
-        { label: "Review round 2", url: expect.any(String) as string },
-        { label: "QA round 1", url: comments[0]?.htmlUrl },
-        { label: "Review round 3", url: expect.any(String) as string },
-        { label: "QA round 2", url: comments[1]?.htmlUrl },
-      ],
-    });
-    expect(workDone(setup)).toEqual([
-      "needs-work finished",
-      "needs-review finished",
-      "needs-work finished",
-      "needs-review finished",
-      "needs-qa finished",
-      "needs-work finished",
-      "needs-review finished",
-      "needs-qa finished",
-    ]);
-  });
+      const reviews = await setup.fake.repository(repository).listReviews(2);
+      const comments = await qaComments(setup);
+      const [notice, ...others] = await actionNotices(setup);
+      expect(others).toEqual([]);
+      expect(notice).toMatchObject({
+        title:
+          "Overall cap reached: PR #2 (#1) still fails after 5 rounds of review and QA.",
+        issue: { number: 1 },
+        pullRequest: { number: 2 },
+        links: [
+          {
+            label: "Review round 1",
+            url: reviews.find(({ body }) => body.includes("Changes requested"))
+              ?.htmlUrl,
+          },
+          { label: "Review round 2", url: expect.any(String) as string },
+          { label: "QA round 1", url: comments[0]?.htmlUrl },
+          { label: "Review round 3", url: expect.any(String) as string },
+          { label: "QA round 2", url: comments[1]?.htmlUrl },
+        ],
+      });
+      expect(workDone(setup)).toEqual([
+        "needs-work finished",
+        "needs-review finished",
+        "needs-work finished",
+        "needs-review finished",
+        "needs-qa finished",
+        "needs-work finished",
+        "needs-review finished",
+        "needs-qa finished",
+      ]);
+    },
+  );
 
   it("is skipped on a Floor without a QA Agent", async () => {
     setup = await scenario({ withQa: false });

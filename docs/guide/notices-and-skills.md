@@ -9,7 +9,11 @@ an **action** Notice, which may offer one-click actions, or an **info**
 Notice, which offers none. Each has a title, the Floor it is about (or
 none, for the whole Office) and links: the issue, the pull request, the CI
 run, the Agent, and up to ten more (`links`, each `{ label, url }`, such as
-each round of a Review Loop). A Notice about a conflict between Roles also
+each round of a Review Loop). A Review Loop can run up to 100 rounds, so a
+"Round Cap reached" or "Review Loop stalled" Notice links the latest ten,
+oldest first, and after more than ten its title says how many it shows:
+"Showing the latest 10 of 47 rounds." With ten or fewer, every round is
+linked and the title says nothing more. A Notice about a conflict between Roles also
 carries both sides (`positions`, each `{ label, text, url? }`, at most two,
 in the order they arose), which the board shows side by side. It stays on
 the Notice Board until the Owner dismisses it or takes one of its actions;

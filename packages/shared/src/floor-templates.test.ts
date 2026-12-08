@@ -24,6 +24,7 @@ const manifest = {
     testCommand: "pnpm theme-check",
     mergePolicy: "send_to_me",
     roundCap: 3,
+    stallDetection: true,
     requiredReviewers: ["brand-reviewer"],
   },
   manager: { planningGuidance: "", firstIssue: null },
@@ -40,6 +41,36 @@ const problems = (value: unknown): string[] => {
 };
 
 describe("a Floor Template's manifest", () => {
+  it("takes a Round Cap from 1 to 100, and stall detection on unless it says otherwise", () => {
+    const withCap = (roundCap: unknown) => ({
+      ...manifest,
+      settings: { ...manifest.settings, roundCap },
+    });
+    expect(problems(withCap(1))).toEqual([]);
+    expect(problems(withCap(100))).toEqual([]);
+    expect(problems(withCap(0))).toEqual([
+      "settings.roundCap: The Round Cap is at least 1.",
+    ]);
+    expect(problems(withCap(101))).toEqual([
+      "settings.roundCap: The Round Cap is at most 100.",
+    ]);
+    expect(
+      floorTemplateManifestSchema.parse(manifest).settings.stallDetection,
+    ).toBe(true);
+    expect(
+      floorTemplateManifestSchema.parse({
+        ...manifest,
+        settings: { ...manifest.settings, stallDetection: false },
+      }).settings.stallDetection,
+    ).toBe(false);
+    expect(
+      problems({
+        ...manifest,
+        settings: { ...manifest.settings, stallDetection: "no" },
+      }),
+    ).toHaveLength(1);
+  });
+
   it("takes a valid one, a label's description defaulting to none", () => {
     expect(floorTemplateManifestSchema.parse(manifest).labels).toEqual([
       { name: "product", color: "c2e0c6", description: "" },

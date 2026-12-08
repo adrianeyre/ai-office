@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { designRoundCap } from "../design/caps.ts";
 import type { QaReportRecord, VerdictRecord } from "../review/store.ts";
 import {
   everyRoundLinks,
@@ -45,8 +46,13 @@ const report = (round: number, minute: number): QaReportRecord => ({
 describe("the caps beyond the Round Cap", () => {
   it("give QA a Round Cap of 3, and a pull request one fewer than both caps' rounds", () => {
     expect(qaRoundCap).toBe(3);
+    // The designer's too, whatever the Floor's Round Cap.
+    expect(designRoundCap).toBe(3);
     expect(overallRoundCap(3)).toBe(5);
     expect(overallRoundCap(1)).toBe(3);
+    // The default Round Cap, 10, and the highest, 100.
+    expect(overallRoundCap(10)).toBe(12);
+    expect(overallRoundCap(100)).toBe(102);
   });
 
   it("count each round of review once, and each round of QA", () => {

@@ -20,7 +20,7 @@ settings:
   setupCommand: if [ -f package.json ]; then npm install; fi
   testCommand: npm run docs:build && npm run check:links && npm run check:examples
   mergePolicy: send_to_me
-  roundCap: 3
+  roundCap: 10
   requiredReviewers: [docs-reviewer]
 manager:
   planningGuidance: |-

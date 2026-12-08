@@ -816,7 +816,13 @@ export const floors = pgTable(
     testCommand: text("test_command").notNull().default(""),
     /** `send_to_me` (the default) or `auto_merge` (FR-29). */
     mergePolicy: text("merge_policy").notNull().default("send_to_me"),
-    roundCap: integer("round_cap").notNull().default(3),
+    /** The most rounds of its Review Loops (FR-28), from 1 to 100. */
+    roundCap: integer("round_cap").notNull().default(10),
+    /**
+     * Whether a stalled Review Loop goes to the Owner before the Round Cap
+     * (FR-28); off, every round below it goes back to the coder.
+     */
+    stallDetection: boolean("stall_detection").notNull().default(true),
     /**
      * Globs whose changes are never merged automatically (Scorecards PRD,
      * FR-122): the pull request goes to the Owner.
@@ -889,7 +895,10 @@ export const floors = pgTable(
       "floors_merge_policy",
       sql`${table.mergePolicy} IN ('send_to_me', 'auto_merge')`,
     ),
-    check("floors_round_cap", sql`${table.roundCap} >= 1`),
+    check(
+      "floors_round_cap",
+      sql`${table.roundCap} >= 1 AND ${table.roundCap} <= 100`,
+    ),
     check(
       "floors_changed_lines_limit",
       sql`${table.changedLinesLimit} IS NULL OR ${table.changedLinesLimit} >= 1`,

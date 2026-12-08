@@ -412,9 +412,11 @@ migration in `packages/db/migrations`
   records the new hash, all in one transaction. A migration that fails, or
   leaves the database different from `schema.sql`, rolls back, leaving the
   database untouched, and the error names each difference;
-- to a database older than the migrations' baseline, it refuses, and says
-  to recreate the database. For the development Postgres that is
-  `pnpm db:reset`, which deletes its data.
+- to a database older than the migrations' baseline (`0000_baseline.sql`:
+  the schema of release 2.0.0, unchanged up to 2.0.3), it refuses with a
+  `SchemaMismatchError`, and says to recreate the database. That is needed
+  once; every later schema change is migrated in place. For the development
+  Postgres it is `pnpm db:reset`, which deletes its data.
 
 ### Redeploying: `pnpm redeploy`
 

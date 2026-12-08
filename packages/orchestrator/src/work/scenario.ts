@@ -165,6 +165,13 @@ export interface ScenarioOptions {
   readonly design?: readonly DesignRun[];
   /** The Floor's Merge Policy; send to me, the default, otherwise. */
   readonly mergePolicy?: MergePolicy;
+  /**
+   * The Floor's Round Cap; 3 otherwise (the default before it was 10),
+   * which the scenarios are written against, so they reach it quickly.
+   */
+  readonly roundCap?: number;
+  /** Whether the Floor's stall detection is on, as it is by default. */
+  readonly stallDetection?: boolean;
   /** Further labels on issue #1, each added by the Owner unless `actor` says. */
   readonly issueLabels?: readonly {
     readonly name: string;
@@ -598,8 +605,11 @@ export async function scenario(
     options.design === undefined
       ? undefined
       : await agents.add("web-shop", { role: designerRole, name: "Dee" });
-  // The Round Cap is the default, 3.
+  // The Round Cap is 3 unless the scenario says, so loops reach it in a
+  // few rounds; stall detection is on, as by default.
   await stores.floors.update("web-shop", {
+    roundCap: options.roundCap ?? 3,
+    stallDetection: options.stallDetection ?? true,
     testCommand: "pnpm test",
     requiredReviewerAgentIds: [grace.id, quinta.id],
   });

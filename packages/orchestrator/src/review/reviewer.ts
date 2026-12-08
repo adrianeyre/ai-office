@@ -53,7 +53,12 @@ import {
 } from "./conflict.ts";
 import { commentableLines } from "./diff.ts";
 import { reviewersDiffLimit } from "./diff-limit.ts";
-import { createEscalation, reviewRoundLinks } from "./escalation.ts";
+import {
+  createEscalation,
+  reviewRoundCount,
+  reviewRoundLinks,
+  shownRoundsNote,
+} from "./escalation.ts";
 import { approvalHandoff, reviewersHandoff } from "./handoff.ts";
 import {
   diffLimitOf,
@@ -710,18 +715,20 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         return "conflict";
       }
       // A loop that is not converging goes to the Owner early, as at the
-      // cap, saying why.
-      const stall = await stalled(round, verdicts);
+      // cap, saying why; unless the Floor turned stall detection off, when
+      // neither the rules nor the Decision Model are asked, and every round
+      // below the Round Cap goes back to the coder.
+      const stall = floor.stallDetection
+        ? await stalled(round, verdicts)
+        : undefined;
       if (stall !== undefined) {
+        const history = await reviews.verdicts(floor.id, issue.number);
         await escalate({
           floor,
           issue,
           pullRequest,
-          reason: `Review Loop stalled: PR #${String(pullRequest.number)} (#${String(issue.number)}) escalated at round ${String(round.number)} of ${String(floor.roundCap)}: ${describeStall(stall, round.number - 1)}.`,
-          links: reviewRoundLinks(
-            await reviews.verdicts(floor.id, issue.number),
-            pullRequest.htmlUrl,
-          ),
+          reason: `Review Loop stalled: PR #${String(pullRequest.number)} (#${String(issue.number)}) escalated at round ${String(round.number)} of ${String(floor.roundCap)}: ${describeStall(stall, round.number - 1)}.${shownRoundsNote(reviewRoundCount(history))}`,
+          links: reviewRoundLinks(history, pullRequest.htmlUrl),
           agentId: from.agentId,
         });
         return "stalled";
@@ -761,16 +768,15 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
       return "changes_requested";
     }
 
-    // The Round Cap: the Owner takes it from here, with every round linked.
+    // The Round Cap: the Owner takes it from here, with the latest ten
+    // rounds linked, oldest first, saying so when there were more.
+    const history = await reviews.verdicts(floor.id, issue.number);
     await escalate({
       floor,
       issue,
       pullRequest,
-      reason: `Round Cap reached: PR #${String(pullRequest.number)} (#${String(issue.number)}) still has blocking comments after ${String(round.number)} ${round.number === 1 ? "round" : "rounds"}.`,
-      links: reviewRoundLinks(
-        await reviews.verdicts(floor.id, issue.number),
-        pullRequest.htmlUrl,
-      ),
+      reason: `Round Cap reached: PR #${String(pullRequest.number)} (#${String(issue.number)}) still has blocking comments after ${String(round.number)} ${round.number === 1 ? "round" : "rounds"}.${shownRoundsNote(reviewRoundCount(history))}`,
+      links: reviewRoundLinks(history, pullRequest.htmlUrl),
       agentId: from.agentId,
     });
     return "round_cap";

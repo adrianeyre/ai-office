@@ -72,6 +72,7 @@ settings:
   testCommand: pnpm theme-check
   mergePolicy: auto_merge
   roundCap: 2
+  stallDetection: false
   requiredReviewers: [brand-reviewer]
 manager:
   planningGuidance: Plan catalogue changes before the copy that describes them.

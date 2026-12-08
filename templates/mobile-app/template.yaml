@@ -19,7 +19,7 @@ settings:
   setupCommand: if [ -f package.json ]; then npm install; fi
   testCommand: npm run test:unit && npm run test:simulator
   mergePolicy: send_to_me
-  roundCap: 3
+  roundCap: 10
   requiredReviewers: [reviewer]
 manager:
   planningGuidance: |-

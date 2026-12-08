@@ -63,6 +63,18 @@ describe("the built-in Floor Templates", () => {
     expect(loaded).toEqual(files);
   });
 
+  it("every one has a Round Cap of 10, and stall detection on", async () => {
+    const templates = await loadFloorTemplates();
+    expect(templates).toHaveLength(11);
+    for (const template of templates) {
+      expect([
+        template.id,
+        template.settings.roundCap,
+        template.settings.stallDetection,
+      ]).toEqual([template.id, 10, true]);
+    }
+  });
+
   it("Development is the team and settings every Floor had before templates", async () => {
     const [development] = await loadFloorTemplates();
     expect(development).toMatchObject({
@@ -89,6 +101,7 @@ describe("the built-in Floor Templates", () => {
       testCommand: defaultFloorSettings.testCommand,
       mergePolicy: defaultFloorSettings.mergePolicy,
       roundCap: defaultFloorSettings.roundCap,
+      stallDetection: true,
       requiredReviewers: ["reviewer"],
     });
     // Its Manager has no instructions of its own, as before.
@@ -110,7 +123,8 @@ describe("the built-in Floor Templates", () => {
         setupCommand: "",
         testCommand: "",
         mergePolicy: "send_to_me",
-        roundCap: 3,
+        roundCap: 10,
+        stallDetection: true,
         requiredReviewers: [],
       },
     });
@@ -388,7 +402,8 @@ describe("the built-in Floor Templates", () => {
           .map((check) => (check.includes(" ") ? check : `npm run ${check}`))
           .join(" && "),
         mergePolicy: "send_to_me",
-        roundCap: 3,
+        roundCap: 10,
+        stallDetection: true,
         requiredReviewers: expected.requiredReviewers,
       });
       expect(template?.skills.map(({ name }) => name)).toEqual(expected.skills);
@@ -490,6 +505,7 @@ describe("loading templates from their files", () => {
         testCommand: "pnpm theme-check",
         mergePolicy: "auto_merge",
         roundCap: 2,
+        stallDetection: false,
         requiredReviewers: ["brand-reviewer"],
       },
       labels: [
@@ -560,6 +576,42 @@ labels: []
     expect(error.problems).toEqual([
       "settings.mergePolicy: The Merge Policy is send_to_me or auto_merge.",
       "settings.roundCap: The Round Cap is at least 1.",
+    ]);
+  });
+
+  it("takes a Round Cap of 100 and stall detection off, and refuses a Round Cap of 101", async () => {
+    const blank = (settings: string) => `name: Blank
+description: Only a Manager.
+icon: square
+theme: office
+roles: []
+settings:
+  setupCommand: ""
+  testCommand: ""
+  mergePolicy: send_to_me
+${settings}
+  requiredReviewers: []
+manager:
+  planningGuidance: ""
+  firstIssue: null
+labels: []
+`;
+    await folder.write({
+      "blank/template.yaml": blank("  roundCap: 100\n  stallDetection: false"),
+    });
+    const loaded = (await loadFloorTemplates(folder.root)).find(
+      ({ id }) => id === "blank",
+    );
+    expect(loaded?.settings).toMatchObject({
+      roundCap: 100,
+      stallDetection: false,
+    });
+
+    await folder.write({
+      "blank/template.yaml": blank("  roundCap: 101"),
+    });
+    expect((await failure()).problems).toEqual([
+      "settings.roundCap: The Round Cap is at most 100.",
     ]);
   });
 

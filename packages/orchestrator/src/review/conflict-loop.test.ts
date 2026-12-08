@@ -111,67 +111,73 @@ describe("conflicts between Roles", () => {
     ).toEqual([qa?.id, qa?.id]);
   });
 
-  it("escalates when the reviewers reject the coder's fix for what QA required", async () => {
-    // Round 1 approves; QA fails it; the coder's fix changes the basket,
-    // and Grace blocks that very change.
-    setup = await scenario({ qa: [{ result: "fail" }, { result: "pass" }] });
-    const { model, grace, quinta } = setup;
-    model.answer(
-      grace.id,
-      approve(),
-      blockOn(
-        "src/basket.ts",
-        "Do not change add(): shoppers buy two of a thing.",
-        "Keep add() as it was.",
-      ),
-      approve(),
-    );
-    model.answer(quinta.id, approve(), approve(), approve());
-    await setup.run();
+  it.each([true, false])(
+    "escalates when the reviewers reject the coder's fix for what QA required, stall detection on: %s",
+    async (stallDetection) => {
+      // Round 1 approves; QA fails it; the coder's fix changes the basket,
+      // and Grace blocks that very change.
+      setup = await scenario({
+        stallDetection,
+        qa: [{ result: "fail" }, { result: "pass" }],
+      });
+      const { model, grace, quinta } = setup;
+      model.answer(
+        grace.id,
+        approve(),
+        blockOn(
+          "src/basket.ts",
+          "Do not change add(): shoppers buy two of a thing.",
+          "Keep add() as it was.",
+        ),
+        approve(),
+      );
+      model.answer(quinta.id, approve(), approve(), approve());
+      await setup.run();
 
-    // The coder is not sent back a third time, and QA does not run again.
-    expect(setup.prompts).toHaveLength(2);
-    expect(setup.qaPrompts).toHaveLength(1);
-    expect(workDone(setup)).toEqual([
-      "needs-work finished",
-      "needs-review finished",
-      "needs-qa finished",
-      "needs-work finished",
-      "needs-review finished",
-    ]);
-    expect(await labelsOf(setup, 1)).toEqual(["ai-office", "needs-human"]);
-    expect(await labelsOf(setup, 2)).toContain("needs-human");
+      // The coder is not sent back a third time, and QA does not run again.
+      expect(setup.prompts).toHaveLength(2);
+      expect(setup.qaPrompts).toHaveLength(1);
+      expect(workDone(setup)).toEqual([
+        "needs-work finished",
+        "needs-review finished",
+        "needs-qa finished",
+        "needs-work finished",
+        "needs-review finished",
+      ]);
+      expect(await labelsOf(setup, 1)).toEqual(["ai-office", "needs-human"]);
+      expect(await labelsOf(setup, 2)).toContain("needs-human");
 
-    const [comment] = await qaComments(setup);
-    const [notice, ...others] = await actionNotices(setup);
-    expect(others).toEqual([]);
-    expect(notice).toMatchObject({
-      title:
-        "Review Loop conflict between Roles: in round 2, the reviewers rejected the fix QA required of PR #2 (#1) in QA round 1.",
-      pullRequest: { number: 2 },
-      links: [
-        { label: "Review round 1" },
-        { label: "QA round 1", url: comment?.htmlUrl },
+      const [comment] = await qaComments(setup);
+      const [notice, ...others] = await actionNotices(setup);
+      expect(others).toEqual([]);
+      expect(notice).toMatchObject({
+        title:
+          "Review Loop conflict between Roles: in round 2, the reviewers rejected the fix QA required of PR #2 (#1) in QA round 1.",
+        pullRequest: { number: 2 },
+        links: [
+          { label: "Review round 1" },
+          { label: "QA round 1", url: comment?.htmlUrl },
+          {
+            label: "Review round 2",
+            url: await reviewUrl(setup, 2, grace.id),
+          },
+        ],
+      });
+      // QA's requirement first, then the reviewers' rejection of it.
+      expect(notice?.positions).toEqual([
         {
-          label: "Review round 2",
+          label: "QA: failed in QA round 1",
+          text: "Adding the same sku twice fails, QA round 1.\n\nSteps to reproduce:\n1. add('a')\n2. add('a')\n3. The basket has two",
+          url: comment?.htmlUrl,
+        },
+        {
+          label: "Reviewers: changes requested in round 2",
+          text: `${grace.name}: Keep add() as it was.\n\n- src/basket.ts line 1 (${grace.name}): Do not change add(): shoppers buy two of a thing.`,
           url: await reviewUrl(setup, 2, grace.id),
         },
-      ],
-    });
-    // QA's requirement first, then the reviewers' rejection of it.
-    expect(notice?.positions).toEqual([
-      {
-        label: "QA: failed in QA round 1",
-        text: "Adding the same sku twice fails, QA round 1.\n\nSteps to reproduce:\n1. add('a')\n2. add('a')\n3. The basket has two",
-        url: comment?.htmlUrl,
-      },
-      {
-        label: "Reviewers: changes requested in round 2",
-        text: `${grace.name}: Keep add() as it was.\n\n- src/basket.ts line 1 (${grace.name}): Do not change add(): shoppers buy two of a thing.`,
-        url: await reviewUrl(setup, 2, grace.id),
-      },
-    ]);
-  });
+      ]);
+    },
+  );
 
   it("keeps looping when the reviewers' blocking comments after a QA failure are on something else", async () => {
     // Grace's blocking comment is on the README, which the coder's fix for

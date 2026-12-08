@@ -83,7 +83,8 @@ const cases: Case[] = [
         setupCommand: "",
         testCommand: "",
         mergePolicy: "send_to_me",
-        roundCap: 3,
+        roundCap: 10,
+        stallDetection: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
         tokenCaps: { daily: null, monthly: null },
@@ -245,6 +246,7 @@ const cases: Case[] = [
         name: "Web shop",
         mergePolicy: "auto_merge",
         roundCap: 5,
+        stallDetection: true,
         setupCommand: "pnpm install",
         testCommand: "pnpm test",
         tokenCaps: { daily: 2_000_000, monthly: null },
@@ -258,6 +260,7 @@ const cases: Case[] = [
         name: "Web shop",
         mergePolicy: "auto_merge",
         roundCap: 5,
+        stallDetection: true,
         setupCommand: "pnpm install",
         testCommand: "pnpm test",
         tokenCaps: { daily: 2_000_000, monthly: null },
@@ -420,7 +423,7 @@ const cases: Case[] = [
           floorErrorCodes.floorArchived,
         );
       }
-      expect((await floors.get("web-shop")).roundCap).toBe(3);
+      expect((await floors.get("web-shop")).roundCap).toBe(10);
       expect(await events()).toHaveLength(before);
     },
   ],
@@ -479,6 +482,7 @@ describe("Floors, kept in Postgres 18", () => {
         testCommand: "",
         mergePolicy: "send_to_me" as const,
         roundCap: 3,
+        stallDetection: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
         tokenCaps: { daily: null, monthly: null },

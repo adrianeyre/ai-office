@@ -689,14 +689,14 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
       ]);
       const fixes = setup.runs.slice(2);
       expect(fixes[0]?.prompt).toContain(
-        "## Review feedback to fix (after round 1 of 3)",
+        "## Review feedback to fix (after round 1 of 10)",
       );
       expect(fixes[0]?.prompt).toContain(
         `Give each coat an XL in ${productsFile}.`,
       );
       expect(fixes[0]?.prompt).not.toContain("## Work Roles taking turns");
       expect(fixes[1]?.prompt).toContain(
-        "## Review feedback to fix (after round 2 of 3)",
+        "## Review feedback to fix (after round 2 of 10)",
       );
       // A fix goes straight back to review: no turn for the other Role.
       const events = await setup.events();

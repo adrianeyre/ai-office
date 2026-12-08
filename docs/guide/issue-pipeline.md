@@ -706,7 +706,8 @@ verdict for the round:
 - **All approve, no blocking comments** (nits alone approve): the issue
   moves on to `needs-qa`, and QA's work is queued (below). A Floor without
   a QA Agent goes on to `needs-docs`, or `ready-to-merge`.
-- **Blocking comments, below the Floor's Round Cap** (3 by default): the
+- **Blocking comments, below the Floor's Round Cap** (from 1 to 100, 10
+  by default): the
   issue goes back to `needs-work` and the coder's fix is queued. The coder
   works on the same branch and pull request, from a prompt with the
   blocking comments only, quoted, and the reviewers' Handoff. When a Plan
@@ -717,8 +718,9 @@ verdict for the round:
   head commit.
 - **Blocking comments at the Round Cap:** the issue and its pull request
   are labelled `needs-human`, and an action Notice, "Round Cap reached",
-  links each round (a review from it, preferring one that asked for
-  changes).
+  links each of the latest ten rounds, oldest first (a review from it,
+  preferring one that asked for changes). After more than ten rounds, the
+  Notice says so: "Showing the latest 10 of 47 rounds."
 - **A stalled loop escalates early** (FR-28): from round 2, a round with
   blocking comments goes to the Owner as at the Round Cap, with a "Review
   Loop stalled" Notice saying why, when
@@ -737,6 +739,18 @@ verdict for the round:
   round converging (back to the coder), repeating or stalled (to the
   Owner, the Notice saying the Decision Model judged it so). When Jev
   cannot be asked, the rules judge.
+
+  **Stall detection can be turned off** per Floor (the Floor setting
+  `stallDetection`, on by default; **Stall detection** in Floor
+  Settings), for a Floor whose every round should run, such as one AI
+  Provider coding and another reviewing for up to 100 rounds. Off, a
+  round with blocking comments below the Round Cap always goes back to
+  the coder, even when its comments repeat the previous round's or the fix
+  barely changed anything: `stallOf` isn't consulted, Jev isn't asked (no
+  Gateway request is made for it), and no "Review Loop stalled" Notice is
+  raised. Everything else still escalates to the Owner as before: the
+  Round Cap, QA's Round Cap, the overall cap, conflicts between Roles and
+  Token Caps.
 - **A conflict between Roles escalates** (FR-30; [below](#conflicts-between-roles)):
   below the Round Cap, a round whose blocking comments reject the coder's
   fix for a QA failure goes to the Owner, before the stall rules are
@@ -816,7 +830,8 @@ Floor without a QA Agent skips the stage: approval moves the issue on to
 
 QA has its own **Round Cap of 3**, and an **overall cap per pull request**
 counts its rounds of review and QA together: one fewer than the two caps
-together (the Round Cap plus 2, so 5 by default). A QA failure at either
+together (the Round Cap plus 2, so 12 by default, and 102 at a Round Cap
+of 100). A QA failure at either
 labels the issue and pull request `needs-human` with an action Notice,
 "QA Round Cap reached" or "Overall cap reached", linking each round of
 review and QA in order. (A review can never reach the overall cap first:

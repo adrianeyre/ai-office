@@ -210,6 +210,7 @@ async function configure(source: Office): Promise<void> {
     testCommand: "pnpm test",
     mergePolicy: "auto_merge",
     roundCap: 4,
+    stallDetection: true,
     // Owner-only Paths and the changed-lines limit (Scorecards PRD, FR-122).
     ownerOnlyPaths: ["src/auth/**", "migrations/**"],
     changedLinesLimit: 500,

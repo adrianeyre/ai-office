@@ -187,6 +187,35 @@ describe("the Merge Policy's gate", () => {
     );
   });
 
+  it("holds back a pull request past a Round Cap above 10, or its overall cap", () => {
+    // Fourteen rounds of review, the last approved by both, and two of QA.
+    const rounds = (count: number): VerdictRecord[] =>
+      Array.from({ length: count }, (_, index) =>
+        index === count - 1
+          ? [approval(index + 1, "grace"), approval(index + 1, "quinta")]
+          : [rejection(index + 1, "grace"), approval(index + 1, "quinta")],
+      ).flat();
+    const long = { ...passing, verdicts: rounds(14) };
+    expect(heldBack({ ...long, roundCap: 15 })).toEqual([]);
+    expect(heldBack({ ...long, roundCap: 14 })).toEqual([]);
+    // At a Round Cap of 14 that was the last round; at 15, one is left.
+    expect(roundLeft({ ...long, roundCap: 14 })).toBe(false);
+    expect(roundLeft({ ...long, roundCap: 15 })).toBe(true);
+    expect(heldBack({ ...long, roundCap: 12 })).toEqual([
+      "its Review Loop ran 14 rounds, past the Round Cap of 12",
+      "it had 16 rounds of review and QA, past the overall cap of 14",
+    ]);
+    // Within a Round Cap of 100, but past its overall cap of 102.
+    const longest = {
+      ...passing,
+      verdicts: rounds(100),
+      reports: [qa(1), qa(2), qa(3)],
+    };
+    expect(heldBack({ ...longest, roundCap: 100 })).toEqual([
+      "it had 103 rounds of review and QA, past the overall cap of 102",
+    ]);
+  });
+
   it("holds back a pull request past any cap", () => {
     expect(heldBack({ ...passing, roundCap: 1 })).toEqual([
       "its Review Loop ran 2 rounds, past the Round Cap of 1",

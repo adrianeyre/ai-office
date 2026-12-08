@@ -20,6 +20,9 @@ import {
   environmentKeys,
   loadConfig,
 } from "../apps/server/src/config.ts";
+import { schemaFile, schemaHash } from "../packages/db/src/apply-schema.ts";
+import { loadMigrations } from "../packages/db/src/migrations.ts";
+import { deployPlan } from "./deploy-plan.ts";
 import { meetsMinimum } from "./minimum-version.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -387,6 +390,50 @@ describe("the tls profile", () => {
   });
 });
 
+describe("pnpm redeploy's plan for the database", () => {
+  const hash = (letter: string): string => letter.repeat(64);
+  const chain = [
+    { name: "0000_baseline.sql", from: undefined, to: hash("a"), sql: "" },
+    { name: "0001_one.sql", from: hash("a"), to: hash("b"), sql: "" },
+    { name: "0002_two.sql", from: hash("b"), to: hash("c"), sql: "" },
+  ];
+
+  it("creates the schema in an empty database, and leaves an up-to-date one", () => {
+    expect(deployPlan(undefined, hash("c"), chain).action).toBe("create");
+    expect(deployPlan(hash("c"), hash("c"), chain).action).toBe("unchanged");
+  });
+
+  it("migrates a database made from an earlier schema instead of stopping", () => {
+    expect(deployPlan(hash("a"), hash("c"), chain)).toEqual({
+      action: "migrate",
+      migrations: ["0001_one.sql", "0002_two.sql"],
+      message:
+        "The app will migrate the database as it starts, keeping its data, with: 0001_one.sql, 0002_two.sql.",
+    });
+    expect(deployPlan(hash("b"), hash("c"), chain)).toMatchObject({
+      action: "migrate",
+      migrations: ["0002_two.sql"],
+    });
+  });
+
+  it("stops, saying how to make the database again, only for one older than the baseline", () => {
+    const plan = deployPlan(hash("z"), hash("c"), chain);
+    expect(plan.action).toBe("stop");
+    expect(plan.message).toMatch(/older than the migrations' baseline/);
+    expect(plan.message).toContain("DROP SCHEMA public CASCADE");
+    expect(plan.message).toMatch(/needed once/);
+  });
+
+  it("migrates a database from the latest release to this working tree's schema with the real migrations", async () => {
+    const migrations = await loadMigrations();
+    const target = schemaHash(await readFile(schemaFile, "utf8"));
+    const [baseline] = migrations;
+    expect(baseline).toBeDefined();
+    const plan = deployPlan(baseline?.to, target, migrations);
+    expect(plan.action).toBe(migrations.length === 1 ? "unchanged" : "migrate");
+  });
+});
+
 describe("the Dockerfile", async () => {
   const dockerfile = await read("Dockerfile");
   const rootPackage = JSON.parse(await read("package.json")) as {
@@ -458,6 +505,11 @@ describe("the Dockerfile", async () => {
     }
     expect(dockerfile).toContain(
       "COPY packages/db/schema.sql packages/db/schema.sql\n",
+    );
+    // The migrations, which the schema step runs on a database made from an
+    // earlier schema.
+    expect(dockerfile).toContain(
+      "COPY packages/db/migrations packages/db/migrations\n",
     );
     // The built-in Floor Templates, which the server loads as it starts.
     expect(dockerfile).toContain("COPY templates templates\n");

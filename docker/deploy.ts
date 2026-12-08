@@ -15,7 +15,8 @@
 //      healthy. The app applies the schema to an empty database, or runs the
 //      migrations an older one needs, as it starts;
 //   6. if the new app never gets healthy and its database was left as it
-//      was, puts the previous image back.
+//      was, puts the previous image back. If the database was migrated, it
+//      prints how to restore the backup instead of doing it itself.
 //
 // Options: --pull, --skip-backup, --allow-dirty, --allow-branch (deploy a
 // branch other than main), --yes (no confirmation). AI_OFFICE_BACKUP_DIR
@@ -31,6 +32,8 @@ import { pipeline } from "node:stream/promises";
 import { parseArgs } from "node:util";
 
 import { schemaFile, schemaHash } from "../packages/db/src/apply-schema.ts";
+import { loadMigrations } from "../packages/db/src/migrations.ts";
+import { deployPlan } from "./deploy-plan.ts";
 
 const root = join(import.meta.dirname, "..");
 const appImage = "ai-office:local";
@@ -192,16 +195,11 @@ step("Checking the database schema");
 compose("up", "--detach", "--wait", "postgres");
 const target = schemaHash(await readFile(schemaFile, "utf8"));
 const current = databaseSchemaHash();
-let plan: string;
-if (current === undefined) {
-  plan = "The database is empty: the app will create the schema.";
-} else if (current === target) {
-  plan = "The schema is unchanged.";
-} else {
-  fail(
-    `The database was made from a different schema (${current}, this version's is ${target}), so the new app would refuse to start. Nothing was changed. AI Office has no migrations: to make the database again, which deletes its data, back it up if you want it, then:\n  docker compose stop app\n  docker compose exec -T postgres psql --username=ai_office --dbname=ai_office --command 'DROP SCHEMA public CASCADE; CREATE SCHEMA public'\nand run pnpm redeploy again.`,
-  );
+const planned = deployPlan(current, target, await loadMigrations());
+if (planned.action === "stop") {
+  fail(planned.message);
 }
+const plan = planned.message;
 console.log(plan);
 if (!(await confirm("Deploy?"))) {
   fail("Stopped; nothing was changed.");
@@ -227,7 +225,11 @@ step("Building the app image");
 compose("build", "app");
 
 // 5. Replace the app.
-step("Starting the new app (it applies the schema as it starts)");
+step(
+  planned.action === "migrate"
+    ? "Starting the new app (it migrates the database as it starts)"
+    : "Starting the new app (it applies the schema as it starts)",
+);
 try {
   compose("up", "--detach", "--wait", "app", "sandbox-relay");
 } catch {
@@ -249,7 +251,9 @@ try {
   fail(
     after === current
       ? "There was no previous image to roll back to. See the logs above."
-      : `The new app made the schema (${String(after)}) in the empty database but is unhealthy, so the previous image cannot simply be put back. See the logs above.`,
+      : current === undefined
+        ? `The new app made the schema (${String(after)}) in the empty database but is unhealthy, so the previous image cannot simply be put back. See the logs above.`
+        : `The database was migrated (to ${String(after)}) but the new app is unhealthy, so the previous image cannot simply be put back: migrations only go forward. To go back, check out the previous release, then:\n  docker compose stop app\n  docker compose exec -T postgres pg_restore --username=ai_office --dbname=ai_office --clean --if-exists < ${backup ?? "<your backup>"}\n  docker compose up --detach --build --wait app`,
   );
 }
 

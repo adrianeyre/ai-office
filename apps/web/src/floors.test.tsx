@@ -69,6 +69,7 @@ const floor = (overrides: Partial<Floor> = {}): Floor => ({
   testCommand: "",
   mergePolicy: "send_to_me",
   roundCap: 3,
+  stallDetection: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   tokenCaps: { daily: null, monthly: null },
@@ -1101,6 +1102,52 @@ describe("a Floor's own settings page", () => {
     expect(changes(calls).map(({ body }) => body)).toEqual([
       { mostAgents: 12, spinOffFromChat: false, hourlyStatusUpdates: false },
       { mostAgents: null },
+    ]);
+  });
+
+  it("sets the Round Cap from 1 to 100 and stall detection, saying what more rounds cost (FR-28)", async () => {
+    const { calls } = stubServer({ floors: [floor()] });
+    renderAt("/floor-settings/web-shop");
+    const settings = await card("Settings");
+    const roundCap = settings.getByLabelText<HTMLInputElement>("Round Cap");
+    expect(roundCap.max).toBe("100");
+    const stalls = settings.getByLabelText<HTMLInputElement>("Stall detection");
+    expect(stalls.checked).toBe(true);
+    // Under both: more rounds mean more tokens, and Token Caps still apply.
+    const cost = settings.getByText(/More rounds mean more tokens/);
+    expect(cost.textContent).toMatch(/Token Caps still\s+apply/);
+    expect(roundCap.getAttribute("aria-describedby")).toContain(cost.id);
+    expect(stalls.getAttribute("aria-describedby")).toContain(cost.id);
+
+    const save = settings.getByRole("button", { name: "Save settings" });
+    // Out of bounds is refused before it is sent.
+    for (const [value, problem] of [
+      ["101", "The Round Cap is at most 100."],
+      ["0", "The Round Cap is at least 1."],
+    ] as const) {
+      await userEvent.clear(roundCap);
+      await userEvent.type(roundCap, value);
+      await userEvent.click(save);
+      expect((await settings.findByRole("alert")).textContent).toContain(
+        problem,
+      );
+    }
+    expect(changes(calls)).toEqual([]);
+
+    await userEvent.clear(roundCap);
+    await userEvent.type(roundCap, "100");
+    await userEvent.click(stalls);
+    await userEvent.click(save);
+    expect((await settings.findByRole("status")).textContent).toBe("Saved.");
+    // Then stall detection alone, only it sent.
+    await userEvent.click(stalls);
+    await userEvent.click(save);
+    await vi.waitFor(() => {
+      expect(changes(calls)).toHaveLength(2);
+    });
+    expect(changes(calls).map(({ body }) => body)).toEqual([
+      { roundCap: 100, stallDetection: false },
+      { stallDetection: true },
     ]);
   });
 

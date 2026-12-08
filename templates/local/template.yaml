@@ -23,7 +23,7 @@ settings:
   setupCommand: if [ -f package.json ]; then npm install; fi
   testCommand: npm run check
   mergePolicy: send_to_me
-  roundCap: 3
+  roundCap: 10
   requiredReviewers: [local-reviewer]
 manager:
   planningGuidance: |-

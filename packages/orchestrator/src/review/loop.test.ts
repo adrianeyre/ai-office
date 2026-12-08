@@ -421,6 +421,88 @@ describe("the Review Loop", () => {
     ]);
   });
 
+  it("with stall detection off, sends a round that repeats the last back to the coder, escalating only at the Round Cap", async () => {
+    setup = await scenario({ stallDetection: false });
+    const { model, grace, quinta } = setup;
+    model.answer(grace.id, approve(), approve(), approve());
+    // Rounds 2 and 3 repeat round 1 word for word: the rules would stall
+    // round 2.
+    model.answer(
+      quinta.id,
+      requestChanges("Add an add(sku) function, as the issue asks."),
+      requestChanges("Add an add(sku) function, as the issue asks!"),
+      requestChanges("Add an add(sku) function, as the issue asks."),
+    );
+    await setup.run();
+
+    expect(setup.prompts).toHaveLength(3);
+    expect(setup.jev.requests).toEqual([]);
+    expect(await labelsOf(setup, 1)).toEqual(["ai-office", "needs-human"]);
+    expect(
+      (await setup.notices.open())
+        .filter(({ kind }) => kind === "action")
+        .map(({ title }) => title),
+    ).toEqual([
+      "Round Cap reached: PR #2 (#1) still has blocking comments after 3 rounds.",
+    ]);
+  });
+
+  it("with stall detection off, sends a fix that barely changed the diff back to the coder", async () => {
+    setup = await scenario({
+      stallDetection: false,
+      written: [
+        takes[0] ?? "",
+        "export const basket: readonly string[] = [];\n",
+        takes[2] ?? "",
+      ],
+    });
+    const { model, grace, quinta } = setup;
+    model.answer(grace.id, approve(), approve(), approve());
+    model.answer(
+      quinta.id,
+      requestChanges("Add an add(sku) function."),
+      requestChanges("The basket must not allow duplicate skus."),
+      approve(),
+    );
+    await setup.run();
+
+    expect(setup.prompts).toHaveLength(3);
+    expect(await labelsOf(setup, 1)).toEqual(["ai-office", "ready-to-merge"]);
+    expect(
+      (await setup.notices.open()).filter(({ title }) =>
+        title.startsWith("Review Loop stalled"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("with stall detection off and the Decision Model on, never asks Jev about the loop", async () => {
+    setup = await scenario({ decisionModel, stallDetection: false });
+    const { model, jev, grace, quinta, manager } = setup;
+    model.answer(grace.id, approve(), approve(), approve());
+    model.answer(
+      quinta.id,
+      requestChanges("Add an add(sku) function, as the issue asks."),
+      requestChanges("Add an add(sku) function, as the issue asks!"),
+      approve(),
+    );
+    // Were Jev asked, it would stall the loop.
+    jev.answer(manager.id, { progress: choice("stalled", 0.9) });
+    await setup.run();
+
+    expect(setup.prompts).toHaveLength(3);
+    expect(
+      jev.requests.filter(
+        ({ state }) => "previousRoundBlockingComments" in state,
+      ),
+    ).toEqual([]);
+    expect(await labelsOf(setup, 1)).toEqual(["ai-office", "ready-to-merge"]);
+    expect(
+      (await setup.notices.open())
+        .filter(({ kind }) => kind === "action")
+        .map(({ title }) => title),
+    ).toEqual(["PR #2 awaiting your approval"]);
+  });
+
   it("with the Decision Model on, blocks a coder whose tool call Jev judges unsafe, opening no pull request", async () => {
     setup = await scenario({
       decisionModel,

@@ -655,7 +655,8 @@ const scenario11 = (
       testCommand:
         "npm run check:theme && npm run check:links && npm run check:prices && npm run check:images && npm run check:accessibility",
       mergePolicy: "send_to_me",
-      roundCap: 3,
+      roundCap: 10,
+      stallDetection: true,
       requiredReviewerAgentIds: [setup.team("brand-reviewer").id],
     });
     // The brand reviewer on ChatGPT, as its Role suggests; the rest on Claude.
