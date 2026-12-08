@@ -21,7 +21,7 @@ ADR 0019 removed the migrations until AI Office went into production: a schema c
 - **Failure is safe.** The migrations, the comparison and the new hash run in one transaction, under the advisory lock. A migration that fails, or leaves the database different from `schema.sql`, rolls back. The container exits, the database is left untouched, and the error names each difference.
 - **Released migrations are never edited**, since databases have already run them. A mistake is fixed with the next migration.
 - **`pnpm redeploy` migrates.** It runs the migrations a database needs, instead of stopping when the schema differs.
-- **Docs go back to describing migrations.** These all say there are no migrations and need updating:
+- **Docs describe migrations again.** These were updated with this ADR, along with the README, the website, the web app's version check and code comments:
   - "Changing the schema" in `docs/guide/development.md`;
   - "The database schema" in `docs/guide/running.md`;
   - `docs/processes/deploying-to-ec2.md`;

@@ -60,13 +60,15 @@ pnpm redeploy --pull   # add --yes to skip the question
 ```
 
 `pnpm redeploy` refuses uncommitted changes and branches other than `main`.
-AI Office is not in production yet, so it has no database migrations: if
-the new version changes the schema, it stops before changing anything and
-says how to make the database again. Otherwise it:
+AI Office is in production, so a new version that changes the database
+schema ships with a migration, and your data is kept
+([ADR 0020](docs/architectural-decision-record/0020-migrations-are-back-now-ai-office-is-in-production.md)).
+It:
 
 1. backs the database up to `~/ai-office-backups`
 2. builds the images while the old app keeps serving
-3. swaps in the new app and waits until it's healthy
+3. swaps in the new app, which migrates the database as it starts, and
+   waits until it's healthy
 
 If the new app fails, the script puts the previous image back. See
 [Redeploying](docs/guide/running.md#redeploying-pnpm-redeploy).

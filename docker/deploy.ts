@@ -3,15 +3,17 @@
 //
 //   1. checks the working tree is clean (everything under it is built into
 //      the image) and, with --pull, fast-forwards it;
-//   2. works out what the database needs: nothing, or a fresh schema. AI
-//      Office is not in production yet and has no migrations (ADR 0019), so
-//      a database made from a different schema.sql stops it before anything
+//   2. works out what the database needs: nothing, a fresh schema, or the
+//      migrations from its version to this one's. AI Office is in production,
+//      so each schema change ships with a migration (ADR 0020); only a
+//      database older than the migrations' baseline stops it before anything
 //      changes, saying how to make the database again;
 //   3. backs the database up with pg_dump (unless --skip-backup);
 //   4. builds any sandbox image not built yet, and the app's image, while the
 //      running app keeps serving;
 //   5. replaces the app (and starts the sandbox relay), waiting for it to be
-//      healthy. The app applies the schema to an empty database as it starts;
+//      healthy. The app applies the schema to an empty database, or runs the
+//      migrations an older one needs, as it starts;
 //   6. if the new app never gets healthy and its database was left as it
 //      was, puts the previous image back.
 //

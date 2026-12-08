@@ -398,16 +398,22 @@ The whole schema is one plain SQL file, `packages/db/schema.sql`, generated
 from `packages/db/src/schema.ts` and `packages/db/src/schema-extras.sql` (the
 events log's trigger and the rows a new database starts with) by
 `pnpm --filter @ai-office/db db:generate`. Don't edit it by hand. AI Office
-is not in production yet, so it has no database migrations
-([ADR 0019](../architectural-decision-record/0019-no-migrations-until-production.md)).
+is in production, so each change to it ships with a hand-written SQL
+migration in `packages/db/migrations`
+([ADR 0020](../architectural-decision-record/0020-migrations-are-back-now-ai-office-is-in-production.md)).
 
 `pnpm db:schema` (and the app's container, each time it starts) applies it:
 
 - to an empty database, it runs the whole of `schema.sql` in one
   transaction and records its sha256 in `schema_meta` (`schema_hash`);
 - to a database that already has this schema, it does nothing;
-- to a database made from a different version of the schema, it refuses,
-  and says to recreate the database. For the development Postgres that is
+- to a database made from an earlier version in the migrations' chain, it
+  runs the migrations it needs, checks the result matches `schema.sql`, and
+  records the new hash, all in one transaction. A migration that fails, or
+  leaves the database different from `schema.sql`, rolls back, leaving the
+  database untouched, and the error names each difference;
+- to a database older than the migrations' baseline, it refuses, and says
+  to recreate the database. For the development Postgres that is
   `pnpm db:reset`, which deletes its data.
 
 ### Redeploying: `pnpm redeploy`
@@ -419,9 +425,10 @@ go:
 1. It refuses a working tree with changes (everything in it is built into
    the image) or a branch other than `main`. `--pull` fast-forwards first.
 2. It compares the database's schema hash with this version's and says
-   what will happen: nothing, or a fresh schema. If the database was made
-   from a different schema, it stops before changing anything and says how
-   to make the database again (which deletes its data).
+   what will happen: nothing, a fresh schema, or the migrations it needs.
+   Only if the database is older than the migrations' baseline does it stop
+   before changing anything and say how to make the database again (which
+   deletes its data).
 3. It asks to go on (`--yes` skips the question), then backs the database
    up with `pg_dump` to `~/ai-office-backups` (`AI_OFFICE_BACKUP_DIR`),
    keeping the newest five (`AI_OFFICE_BACKUPS_KEPT`). `--skip-backup`
@@ -429,7 +436,8 @@ go:
 4. It builds any sandbox image not built yet, then the app's image, while
    the old app keeps serving. It keeps the old image as `ai-office:rollback`.
 5. It replaces the app and starts the sandbox relay, waiting until they are
-   healthy. The app applies the schema to an empty database as it starts.
+   healthy. The app applies the schema to an empty database, or migrates an
+   older one, as it starts.
 6. If the new app never becomes healthy and the database was left as it
    was, it puts `ai-office:rollback` back.
 
