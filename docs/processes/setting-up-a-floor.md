@@ -310,8 +310,8 @@ The new Floor takes its name and default branch from GitHub, and its team,
 settings and labels from its template
 ([Floor Templates](../guide/floors-and-agents.md#floor-templates)). From
 Development, the default, it starts with a Manager, a coder, a reviewer
-and a QA Agent, and has the Merge Policy **Send to me**, a Round Cap of 3
-and plan approval on; from Blank, with a Manager only. The other
+and a QA Agent, and has the Merge Policy **Send to me**, a Round Cap of 10
+(with stall detection on) and plan approval on; from Blank, with a Manager only. The other
 templates run their checks as npm scripts or a tool's own commands:
 file the set-up issue their Manager suggests first ("Set up the store's
 checks", "Set up the infrastructure's checks", say), which makes them run

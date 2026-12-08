@@ -35,6 +35,7 @@ const floor = (id: string, name: string, archivedAt: string | null = null) =>
     testCommand: "",
     mergePolicy: "send_to_me",
     roundCap: 3,
+    stallDetection: true,
     ownerOnlyPaths: [],
     changedLinesLimit: null,
     tokenCaps: { daily: null, monthly: null },

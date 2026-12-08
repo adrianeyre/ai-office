@@ -5,6 +5,7 @@ import {
   floorSchema,
   floorSettingsUpdateSchema,
   mergePolicies,
+  maxRoundCap,
   mergePolicyLabels,
   type Floor,
   type FloorSettingsUpdate,
@@ -67,6 +68,8 @@ interface FormValues {
   testCommand: string;
   mergePolicy: MergePolicy;
   roundCap: string;
+  /** Whether a stalled Review Loop goes to the Owner early (FR-28). */
+  stallDetection: boolean;
   /** Owner-only Paths (FR-122): one glob a line. */
   ownerOnlyPaths: string;
   /** The changed-lines limit (FR-122): blank for none. */
@@ -99,6 +102,7 @@ const formValues = (floor: Floor): FormValues => ({
   testCommand: floor.testCommand,
   mergePolicy: floor.mergePolicy,
   roundCap: String(floor.roundCap),
+  stallDetection: floor.stallDetection,
   ownerOnlyPaths: floor.ownerOnlyPaths.join("\n"),
   changedLinesLimit: text(floor.changedLinesLimit),
   freshStartThreshold: String(floor.freshStartThreshold),
@@ -134,6 +138,7 @@ function settingsUpdate(
     "setupCommand",
     "testCommand",
     "mergePolicy",
+    "stallDetection",
     "planApproval",
     "spinOffFromChat",
     "hourlyStatusUpdates",
@@ -366,17 +371,46 @@ function SettingsForm({
         <Field
           id="floor-round-cap"
           label="Round Cap"
-          hint="Review Loop rounds before the pull request goes to you."
+          hint={`Review Loop rounds before the pull request goes to you, from 1 to ${String(maxRoundCap)}.`}
         >
           <Input
             id="floor-round-cap"
             type="number"
             min={1}
-            max={10}
-            aria-describedby="floor-round-cap-hint"
+            max={maxRoundCap}
+            aria-describedby="floor-round-cap-hint floor-review-cost-hint"
             {...register("roundCap")}
           />
         </Field>
+        <div className="space-y-1 self-end pb-2">
+          <div className="flex items-center gap-2">
+            <input
+              id="floor-stall-detection"
+              type="checkbox"
+              className="size-4"
+              aria-describedby="floor-stall-detection-hint floor-review-cost-hint"
+              {...register("stallDetection")}
+            />
+            <Label htmlFor="floor-stall-detection">Stall detection</Label>
+          </div>
+          <p
+            id="floor-stall-detection-hint"
+            className="text-xs text-muted-foreground"
+          >
+            A Review Loop whose rounds repeat themselves, or whose fixes barely
+            change anything, goes to you before the Round Cap. Off, every round
+            below the Round Cap goes back to the coder; the caps, conflicts
+            between Roles and Token Caps still send it to you.
+          </p>
+        </div>
+        <p
+          id="floor-review-cost-hint"
+          className="text-xs text-muted-foreground sm:col-span-2"
+        >
+          More rounds mean more tokens: each round is another review and another
+          fix. The Floor&apos;s and its Agents&apos; Token Caps still apply,
+          however high the Round Cap or with stall detection off.
+        </p>
         <div className="space-y-2">
           <Label htmlFor="floor-owner-only-paths">Owner-only Paths</Label>
           <textarea

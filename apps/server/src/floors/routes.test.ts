@@ -160,7 +160,8 @@ const cases: Case[] = [
         setupCommand: "",
         testCommand: "",
         mergePolicy: "send_to_me",
-        roundCap: 3,
+        roundCap: 10,
+        stallDetection: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
         tokenCaps: { daily: null, monthly: null },
@@ -316,7 +317,8 @@ const cases: Case[] = [
         setupCommand: "pnpm install --frozen-lockfile",
         testCommand: "pnpm test",
         mergePolicy: "auto_merge",
-        roundCap: 4,
+        roundCap: 100,
+        stallDetection: false,
         tokenCaps: { daily: 1_500_000, monthly: 30_000_000 },
         concurrencyLimit: 1,
         priority: 7,
@@ -334,7 +336,8 @@ const cases: Case[] = [
         setupCommand: "pnpm install --frozen-lockfile",
         testCommand: "pnpm test",
         mergePolicy: "auto_merge",
-        roundCap: 4,
+        roundCap: 100,
+        stallDetection: false,
         tokenCaps: { daily: 1_500_000, monthly: 30_000_000 },
         concurrencyLimit: 1,
         priority: 7,
@@ -369,6 +372,7 @@ const cases: Case[] = [
             "testCommand",
             "mergePolicy",
             "roundCap",
+            "stallDetection",
             "ownerOnlyPaths",
             "changedLinesLimit",
             "tokenCaps",
@@ -389,7 +393,9 @@ const cases: Case[] = [
       for (const payload of [
         {},
         { roundCap: 0 },
+        { roundCap: 101 },
         { roundCap: 2.5 },
+        { stallDetection: "off" },
         { mergePolicy: "yolo" },
         { name: "  " },
         { tokenCaps: { daily: -1, monthly: null } },
@@ -429,7 +435,11 @@ const cases: Case[] = [
       });
       expect(
         (await request(setup, "GET", "/api/floors/web-shop")).json(),
-      ).toMatchObject({ roundCap: 3, defaultBranch: "main" });
+      ).toMatchObject({
+        roundCap: 10,
+        stallDetection: true,
+        defaultBranch: "main",
+      });
     },
   ],
   [

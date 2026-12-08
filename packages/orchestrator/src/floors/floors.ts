@@ -452,6 +452,7 @@ export function createFloors(options: FloorsOptions): Floors {
                 testCommand: template.settings.testCommand,
                 mergePolicy: template.settings.mergePolicy,
                 roundCap: template.settings.roundCap,
+                stallDetection: template.settings.stallDetection,
               }),
           requiredReviewerAgentIds: team
             .filter(

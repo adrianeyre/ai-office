@@ -211,8 +211,12 @@ The repeated cycle of reviewer Agents reviewing a pull request and the coder Age
 _Avoid_: Review cycle, ping-pong
 
 **Round Cap**:
-The maximum number of rounds a Review Loop may run before the pull request is handed to the Owner.
+The maximum number of rounds a Review Loop may run before the pull request is handed to the Owner: set per Floor, from 1 to 100, 10 by default.
 _Avoid_: Iteration limit, max retries
+
+**Stall detection**:
+A Floor setting, on by default, that hands a Review Loop to the Owner before the Round Cap when it stops converging: its blocking comments mostly repeat the previous round's, or the fix barely changed the diff. Off, every round below the Round Cap goes back to the coder; the other caps, conflicts between Roles and Token Caps still escalate.
+_Avoid_: Loop detection, early stop
 
 **Merge Policy**:
 A Floor's rule for what happens when a pull request passes its Review Loop: merge automatically, or send it to the Owner via a Notice. Overridable per issue.

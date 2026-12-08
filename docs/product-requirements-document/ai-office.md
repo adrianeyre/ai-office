@@ -95,7 +95,7 @@ AI Office makes the whole system visible, bounded and controllable, and makes it
 ### 6.2 Floors and repositories
 
 - **FR-6:** The Owner installs the AI Office GitHub App on chosen repositories. Adding a Floor means picking one of those repositories and a Floor Template (§6.18). Each Floor is exactly one repository, and each repository is at most one Floor.
-- **FR-7:** Each Floor's settings are: name (what the Office shows for the Floor everywhere; it starts as the repository's name, the Owner may rename it, 1 to 60 characters and unique among the Floors in use whatever its case, and the Floor's id and addresses keep the repository's name), default branch, setup and test commands, Merge Policy, Round Cap, Token Cap overrides, concurrency limit, required reviewer Agents, plan approval (on or off), "Most Agents" (FR-10) and "Manager spins off work from chat" (FR-24).
+- **FR-7:** Each Floor's settings are: name (what the Office shows for the Floor everywhere; it starts as the repository's name, the Owner may rename it, 1 to 60 characters and unique among the Floors in use whatever its case, and the Floor's id and addresses keep the repository's name), default branch, setup and test commands, Merge Policy, Round Cap, stall detection (on or off), Token Cap overrides, concurrency limit, required reviewer Agents, plan approval (on or off), "Most Agents" (FR-10) and "Manager spins off work from chat" (FR-24).
 - **FR-8:** Issue intake:
   - Only open issues labelled `ai-office`, or named by the Owner to the Manager, are picked up.
   - By default AI Office checks every 60 seconds. GitHub webhooks are an option when the instance is reachable.
@@ -229,9 +229,9 @@ AI Office makes the whole system visible, bounded and controllable, and makes it
 ### 6.6 Review Loop and Merge Policy
 
 - **FR-27:** Each Floor names one or more required reviewer Agents, which may use different AI Providers. Each round, every required reviewer reviews the latest diff. The coder fixes `blocking` comments only. The loop ends when every required reviewer approves with no blocking comments remaining.
-- **FR-28:** The Round Cap defaults to 3, set per Floor. QA has its own Round Cap, and there is also an overall cap per pull request across all stages.
-  - Reaching any cap labels the pull request `needs-human` and raises an action Notice.
-  - A round whose blocking comments mostly repeat the previous round's, or whose diff barely changes, escalates early.
+- **FR-28:** The Round Cap is set per Floor, from 1 to 100, and defaults to 10. QA has its own Round Cap (3), and there is also an overall cap per pull request across all stages (the Round Cap plus 2).
+  - Reaching any cap labels the pull request `needs-human` and raises an action Notice. It links the latest ten rounds, and says how many it shows out of the total when there were more.
+  - A round whose blocking comments mostly repeat the previous round's, or whose diff barely changes, escalates early (stall detection), unless the Floor has turned stall detection off. Off, every round below the Round Cap goes back to the coder; the caps, conflicts between Roles and Token Caps still escalate.
 - **FR-29:** The Merge Policy is set per Floor; the default is **send to me**. It can be overridden per issue with the labels `ai-office:auto-merge` and `ai-office:manual`.
   - **Auto-merge:** when every required reviewer approves, no blocking comments remain, CI passes and every cap was respected, the GitHub App merges and a Notice records it.
   - **Send to me:** an action Notice links to the pull request for the Owner to approve and merge.
@@ -774,7 +774,7 @@ Settled during design review (2026-10-08):
   - Templated messages, with optional Digests written by a model.
   - Outbound only. Two-way Connections are future work.
 - **Review and merge:**
-  - Review Loop with blocking vs nit; Round Cap 3 by default; stall detection.
+  - Review Loop with blocking vs nit; Round Cap 10 by default (1 to 100); stall detection, which a Floor can turn off.
   - Reviewers make model calls without a sandbox. QA, coder, docs and designer Agents work in Sandcastle sandboxes on named branches that AI Office pushes.
   - Merge Policy per Floor: "send to me" by default, or auto-merge gated on reviewers, CI and caps. Overridable per issue by label.
 - **GitHub:** a GitHub App acts. Commits are authored as the configurable Owner identity (default `adrianeyre`) with an `Agent:` trailer ([ADR 0002](../architectural-decision-record/0002-github-app-acts-commits-authored-as-owner.md)).

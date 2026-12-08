@@ -52,7 +52,8 @@ test("edits each of a Floor's settings, and they are kept", async ({
   await settings.getByLabel("Setup command").fill("pnpm install");
   await settings.getByLabel("Test command").fill("pnpm test");
   await settings.getByLabel("Merge Policy").selectOption("auto_merge");
-  await settings.getByLabel("Round Cap").fill("5");
+  await settings.getByLabel("Round Cap").fill("100");
+  await settings.getByLabel("Stall detection").uncheck();
   await settings.getByLabel("Daily Token Cap").fill("2000000");
   await settings.getByLabel("Monthly Token Cap").fill("40000000");
   await settings.getByLabel("Concurrency limit").fill("2");
@@ -77,7 +78,8 @@ test("edits each of a Floor's settings, and they are kept", async ({
   );
   await expect(settings.getByLabel("Test command")).toHaveValue("pnpm test");
   await expect(settings.getByLabel("Merge Policy")).toHaveValue("auto_merge");
-  await expect(settings.getByLabel("Round Cap")).toHaveValue("5");
+  await expect(settings.getByLabel("Round Cap")).toHaveValue("100");
+  await expect(settings.getByLabel("Stall detection")).not.toBeChecked();
   await expect(settings.getByLabel("Daily Token Cap")).toHaveValue("2000000");
   await expect(settings.getByLabel("Monthly Token Cap")).toHaveValue(
     "40000000",

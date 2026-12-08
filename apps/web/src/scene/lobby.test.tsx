@@ -96,6 +96,7 @@ const floor = (id: string, name: string) => ({
   testCommand: "",
   mergePolicy: "send_to_me" as const,
   roundCap: 3,
+  stallDetection: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   tokenCaps: { daily: null, monthly: null },

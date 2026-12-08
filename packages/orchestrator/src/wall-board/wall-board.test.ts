@@ -192,7 +192,7 @@ async function run(
   });
   expect(await board.floorBoard("web-shop")).toEqual({
     floorId: "web-shop",
-    roundCap: 3,
+    roundCap: 10,
     qaRoundCap: 3,
     issues: [
       {

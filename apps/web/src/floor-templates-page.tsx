@@ -6,6 +6,7 @@ import {
   floorThemes,
   importFloorTemplateFromGitRequestSchema,
   mergePolicies,
+  maxRoundCap,
   mergePolicyLabels,
   saveFloorTemplateRequestSchema,
   updateFloorTemplateRequestSchema,
@@ -187,6 +188,8 @@ function TemplateContents({ template }: { template: FloorTemplateDetail }) {
           <dd>{mergePolicyLabels[settings.mergePolicy]}</dd>
           <dt className="text-muted-foreground">Round Cap</dt>
           <dd>{settings.roundCap}</dd>
+          <dt className="text-muted-foreground">Stall detection</dt>
+          <dd>{settings.stallDetection ? "On" : "Off"}</dd>
           <dt className="text-muted-foreground">Required reviewers</dt>
           <dd>{reviewers === "" ? "None" : reviewers}</dd>
           <dt className="text-muted-foreground">3D theme</dt>
@@ -313,6 +316,7 @@ interface FormValues {
   readonly testCommand: string;
   readonly mergePolicy: MergePolicy;
   readonly roundCap: string;
+  readonly stallDetection: boolean;
   readonly requiredReviewers: readonly string[];
   readonly planningGuidance: string;
   readonly suggestFirstIssue: boolean;
@@ -338,6 +342,7 @@ const valuesOf = (template: FloorTemplateDetail): FormValues => ({
   testCommand: template.settings.testCommand,
   mergePolicy: template.settings.mergePolicy,
   roundCap: String(template.settings.roundCap),
+  stallDetection: template.settings.stallDetection,
   requiredReviewers: template.settings.requiredReviewers,
   planningGuidance: template.manager.planningGuidance,
   suggestFirstIssue: template.manager.firstIssue !== null,
@@ -361,6 +366,7 @@ const partsOf = (values: FormValues) => ({
     testCommand: values.testCommand,
     mergePolicy: values.mergePolicy,
     roundCap: Number(values.roundCap),
+    stallDetection: values.stallDetection,
     requiredReviewers: [...values.requiredReviewers],
   },
   manager: {
@@ -670,12 +676,25 @@ function TemplateForm({
             id={id("round-cap")}
             type="number"
             min={1}
+            max={maxRoundCap}
             value={values.roundCap}
             onChange={(event) => {
               set({ roundCap: event.target.value });
             }}
           />
         </Field>
+        <div className="flex items-center gap-2 self-end pb-2">
+          <input
+            id={id("stall-detection")}
+            type="checkbox"
+            className="size-4"
+            checked={values.stallDetection}
+            onChange={(event) => {
+              set({ stallDetection: event.target.checked });
+            }}
+          />
+          <Label htmlFor={id("stall-detection")}>Stall detection</Label>
+        </div>
         <div className="space-y-2 sm:col-span-2">
           <p className="text-sm font-medium">Required reviewers</p>
           {reviewerChoices.length === 0 ? (

@@ -211,7 +211,8 @@ const cases: Case[] = [
         setupCommand: "",
         testCommand: "",
         mergePolicy: "send_to_me",
-        roundCap: 3,
+        roundCap: 10,
+        stallDetection: true,
         requiredReviewerAgentIds: [],
       });
       const [manager, ...others] = await stores.agents.list(floor.id);
@@ -239,7 +240,9 @@ const cases: Case[] = [
         setupCommand: "pnpm install",
         testCommand: "pnpm theme-check",
         mergePolicy: "auto_merge",
+        // The template's own Round Cap and stall detection, as saved.
         roundCap: 2,
+        stallDetection: false,
         planApproval: true,
       });
 
@@ -413,11 +416,13 @@ const cases: Case[] = [
         testCommand: "pnpm test",
         mergePolicy: "send_to_me",
         roundCap: 4,
+        stallDetection: true,
       });
       expect(changed).toMatchObject({
         testCommand: "pnpm test",
         mergePolicy: "send_to_me",
         roundCap: 4,
+        stallDetection: true,
         template: { id: "corner-shop", name: "Corner shop" },
       });
       const agents = createAgents({

@@ -616,6 +616,7 @@ export function createFloorTemplateLibrary(
             testCommand: floor.testCommand,
             mergePolicy: floor.mergePolicy,
             roundCap: floor.roundCap,
+            stallDetection: floor.stallDetection,
             requiredReviewers: reviewers,
           },
           manager: {

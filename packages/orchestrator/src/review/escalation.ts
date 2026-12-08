@@ -18,6 +18,21 @@ const title = (text: string): string =>
   text.length <= 200 ? text : `${text.slice(0, 199)}…`;
 
 /**
+ * How many rounds a Notice's links show, after its reason, when it cannot
+ * link them all: " Showing the latest 10 of 47 rounds." Empty for ten or
+ * fewer, which are all linked.
+ */
+export function shownRoundsNote(rounds: number): string {
+  return rounds > maxLinks
+    ? ` Showing the latest ${String(maxLinks)} of ${String(rounds)} rounds.`
+    : "";
+}
+
+/** The rounds of review an issue's verdicts were given in. */
+export const reviewRoundCount = (history: readonly VerdictRecord[]): number =>
+  new Set(history.map(({ round }) => round)).size;
+
+/**
  * A link to each round of review, the latest ten: a review from it,
  * preferring one that asked for changes.
  */

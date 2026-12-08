@@ -42,7 +42,8 @@ test("adds a Floor from Floor Settings", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByLabel("Default branch")).toHaveValue("main");
   await expect(page.getByLabel("Merge Policy")).toHaveValue("send_to_me");
-  await expect(page.getByLabel("Round Cap")).toHaveValue("3");
+  await expect(page.getByLabel("Round Cap")).toHaveValue("10");
+  await expect(page.getByLabel("Stall detection")).toBeChecked();
   await expect(page.getByLabel("Setup command")).toHaveValue("");
   await expect(page.getByLabel("Test command")).toHaveValue("");
   await expect(

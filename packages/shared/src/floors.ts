@@ -101,6 +101,12 @@ export const changedLinesLimitSchema = z
   .max(1_000_000, { error: "The changed-lines limit is at most 1,000,000." })
   .nullable();
 
+/** The most rounds a Floor's Round Cap allows (FR-28). */
+export const maxRoundCap = 100;
+
+/** A new Floor's Round Cap, and every built-in Floor Template's. */
+export const defaultRoundCap = 10;
+
 /** A Floor's settings (FR-7), with their limits. */
 export const floorSettingsSchema = z.object({
   name: z
@@ -131,7 +137,16 @@ export const floorSettingsSchema = z.object({
     .number({ error: "The Round Cap is a whole number of rounds." })
     .int({ error: "The Round Cap is a whole number of rounds." })
     .min(1, { error: "The Round Cap is at least 1." })
-    .max(10, { error: "The Round Cap is at most 10." }),
+    .max(maxRoundCap, {
+      error: `The Round Cap is at most ${String(maxRoundCap)}.`,
+    }),
+  /**
+   * Whether a Review Loop that stalls goes to the Owner before the Round Cap
+   * (FR-28): by the stall rules, or the Decision Model while it is on. Off,
+   * every round below the Round Cap goes back to the coder; the caps,
+   * conflicts between Roles and Token Caps still escalate.
+   */
+  stallDetection: z.boolean(),
   /**
    * Paths whose changes the Merge Policy never merges automatically
    * (Scorecards PRD, FR-122): the pull request goes to the Owner.
@@ -192,7 +207,8 @@ export const defaultFloorSettings = {
   setupCommand: "",
   testCommand: "",
   mergePolicy: "send_to_me",
-  roundCap: 3,
+  roundCap: defaultRoundCap,
+  stallDetection: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   tokenCaps: { daily: null, monthly: null },

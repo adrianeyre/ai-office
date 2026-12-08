@@ -10,7 +10,7 @@ settings:
   setupCommand: ""
   testCommand: ""
   mergePolicy: send_to_me
-  roundCap: 3
+  roundCap: 10
   requiredReviewers: []
 manager:
   planningGuidance: >-

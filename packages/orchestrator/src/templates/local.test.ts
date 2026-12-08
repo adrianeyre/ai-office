@@ -39,7 +39,7 @@ describe("the Local Floor Template", () => {
     expect(lintFloorTemplate(await local(), await readGlossary())).toEqual([]);
   });
 
-  it("sends its changes to the Owner, with a Round Cap of 3 and the local reviewer required", async () => {
+  it("sends its changes to the Owner, with a Round Cap of 10 and the local reviewer required", async () => {
     const template = await local();
     expect(template).toMatchObject({
       name: "Local",
@@ -51,7 +51,8 @@ describe("the Local Floor Template", () => {
       setupCommand: "if [ -f package.json ]; then npm install; fi",
       testCommand: "npm run check",
       mergePolicy: "send_to_me",
-      roundCap: 3,
+      roundCap: 10,
+      stallDetection: true,
       requiredReviewers: ["local-reviewer"],
     });
   });
@@ -114,7 +115,8 @@ describe("the Local Floor Template", () => {
       theme: "office",
       testCommand: "npm run check",
       mergePolicy: "send_to_me",
-      roundCap: 3,
+      roundCap: 10,
+      stallDetection: true,
     });
     const team = await stores.agents.list(floor.id);
     expect(

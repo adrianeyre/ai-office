@@ -20,7 +20,7 @@ settings:
   setupCommand: if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
   testCommand: dbt deps && dbt seed --target ci && dbt run --target ci && dbt test --target ci && sqlfluff lint models
   mergePolicy: send_to_me
-  roundCap: 3
+  roundCap: 10
   requiredReviewers: [data-reviewer]
 manager:
   planningGuidance: |-

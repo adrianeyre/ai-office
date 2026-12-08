@@ -73,6 +73,8 @@ export {
   type FloorStopState,
   floorNameSchema,
   maxFloorNameLength,
+  maxRoundCap,
+  defaultRoundCap,
   sameFloorName,
   floorSchema,
   floorSettingsSchema,

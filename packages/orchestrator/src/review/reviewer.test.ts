@@ -526,37 +526,81 @@ describe("the reviewer flow", () => {
     ]);
   });
 
-  it("puts the round back in the queue when a reviewer is refused at its Token Cap", async () => {
-    const setup = await setUp();
-    const { model, grace, quinta, paused } = setup;
-    model.answer(grace.id, answer(approval));
-    model.answer(
-      quinta.id,
-      new ModelCallError(403, "Quinta has reached its daily Token Cap."),
-    );
-    // The Gateway's refusal pauses Quinta.
-    const complete = model.complete.bind(model);
-    model.complete = async (request, signal) => {
-      if (request.agentId === quinta.id) {
-        paused.add(quinta.id);
-      }
-      return complete(request, signal);
-    };
+  it.each([true, false])(
+    "puts the round back in the queue when a reviewer is refused at its Token Cap, stall detection on: %s",
+    async (stallDetection) => {
+      const setup = await setUp();
+      await setup.stores.floors.update("web-shop", { stallDetection });
+      const { model, grace, quinta, paused } = setup;
+      model.answer(grace.id, answer(approval));
+      model.answer(
+        quinta.id,
+        new ModelCallError(403, "Quinta has reached its daily Token Cap."),
+      );
+      // The Gateway's refusal pauses Quinta.
+      const complete = model.complete.bind(model);
+      model.complete = async (request, signal) => {
+        if (request.agentId === quinta.id) {
+          paused.add(quinta.id);
+        }
+        return complete(request, signal);
+      };
 
-    const work = await setup.review();
-    expect(work.status).toBe("queued");
-    expect(await setup.notices.open()).toEqual([]);
-    expect(await setup.labels()).toEqual(["ai-office", "needs-review"]);
-    const events = await setup.events();
-    expect(
-      events
-        .filter(
-          (event) =>
-            event.type === "agent.status_changed" &&
-            event.agentId === quinta.id,
-        )
-        .at(-1),
-    ).toMatchObject({ status: "capped", issue: 1 });
+      const work = await setup.review();
+      expect(work.status).toBe("queued");
+      expect(await setup.notices.open()).toEqual([]);
+      expect(await setup.labels()).toEqual(["ai-office", "needs-review"]);
+      const events = await setup.events();
+      expect(
+        events
+          .filter(
+            (event) =>
+              event.type === "agent.status_changed" &&
+              event.agentId === quinta.id,
+          )
+          .at(-1),
+      ).toMatchObject({ status: "capped", issue: 1 });
+    },
+  );
+
+  it("at a Round Cap above 10, links the latest 10 rounds in its Notice, saying how many there were", async () => {
+    const setup = await setUp();
+    const { model, grace, quinta, stores } = setup;
+    await stores.floors.update("web-shop", { roundCap: 12 });
+    // Eleven rounds already, each on an earlier head commit.
+    for (let round = 1; round <= 11; round += 1) {
+      for (const [agentId, verdict] of [
+        [grace.id, approval],
+        [quinta.id, changesRequested],
+      ] as const) {
+        await stores.reviews.recordVerdict({
+          floorId: "web-shop",
+          issue: 1,
+          pullRequest: 2,
+          round,
+          agentId,
+          headSha: String(round % 10).repeat(40),
+          verdict,
+          reviewUrl: `https://github.com/${repository}/pull/2#review-${String(round)}-${agentId}`,
+          createdAt: new Date(Date.UTC(2026, 9, 9, 9, round)),
+        });
+      }
+    }
+    model.answer(grace.id, answer(approval));
+    model.answer(quinta.id, answer(changesRequested));
+    expect((await setup.review()).status).toBe("finished");
+
+    const actions = (await setup.notices.open()).filter(
+      ({ kind }) => kind === "action",
+    );
+    expect(actions.map(({ title: text }) => text)).toEqual([
+      "Round Cap reached: PR #2 (#1) still has blocking comments after 12 rounds. Showing the latest 10 of 12 rounds.",
+    ]);
+    // The latest ten, oldest first.
+    expect(actions[0]?.links.map(({ label }) => label)).toEqual(
+      Array.from({ length: 10 }, (_, index) => `Round ${String(index + 3)}`),
+    );
+    expect(await setup.labels()).toEqual(["ai-office", "needs-human"]);
   });
 
   it("raises an action Notice when no required reviewer can review", async () => {

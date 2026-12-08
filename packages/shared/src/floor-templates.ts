@@ -153,6 +153,8 @@ export const templateSettingsSchema = z.strictObject({
     error: "The Merge Policy is send_to_me or auto_merge.",
   }),
   roundCap: floorSettingsSchema.shape.roundCap,
+  /** Whether stalled Review Loops escalate early (FR-28); on if left out. */
+  stallDetection: floorSettingsSchema.shape.stallDetection.default(true),
   /**
    * The template's review-Stage Roles whose Agents are the Floor's
    * required reviewers (FR-27).

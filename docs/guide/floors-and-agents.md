@@ -24,8 +24,8 @@ labels AI Office creates, and what intake picks up.
   `web-shop-2` for another owner's `web-shop`), its name and default branch
   from GitHub. Its team, setup and test commands, Merge Policy, Round Cap
   and required reviewers come from its Floor Template. From Development,
-  the default, its Merge Policy is "send to me", its Round Cap 3 and its
-  setup and test commands empty. Plan approval is on, "Most Agents" is 8,
+  the default, its Merge Policy is "send to me", its Round Cap 10, stall
+  detection on, and its setup and test commands empty. Plan approval is on, "Most Agents" is 8,
   "Manager spins off work from chat" is on, and it overrides no Token Cap
   or concurrency limit, whatever the template.
 - Settings (PRD FR-7) are changed with `PATCH /api/floors/:floorId`. A new
@@ -47,6 +47,15 @@ labels AI Office creates, and what intake picks up.
   `config.changed`, so open pages show the new name at once, and the
   Activity Feed lists it under **Floors**. The configuration export
   carries each Floor's name, and importing one renames a Floor here.
+- **Round Cap** (FR-28, `roundCap`) is how many rounds a Review Loop may
+  have before the pull request goes to the Owner: a whole number from 1
+  to 100, 10 by default. **Stall detection** (`stallDetection`, on by
+  default), beside it, sends a Review Loop that stalls to the Owner
+  before the Round Cap; off, every round below the Round Cap goes back to
+  the coder, while the caps, conflicts between Roles and Token Caps still
+  escalate (see [the Review Loop](issue-pipeline.md#the-review-loop)).
+  More rounds mean more tokens: the Floor's and its Agents' Token Caps
+  still apply, and Floor Settings says so under both fields.
 - **Most Agents** (FR-10, `mostAgents`) caps how many Agents the Floor
   has besides its Manager, the Owner's and Contractors alike: a whole
   number from 1 (at most 1,000), or **No limit** (`null`). Lowering it
@@ -148,7 +157,7 @@ The built-in templates are:
 
 | Template | Its team besides the Manager | Its settings |
 | --- | --- | --- |
-| **Development** (the default) | a coder, a reviewer (its required reviewer) and a QA Agent, in the built-in Roles | Merge Policy "send to me", Round Cap 3, no setup or test command, no labels; the Manager has no instructions of its own |
+| **Development** (the default) | a coder, a reviewer (its required reviewer) and a QA Agent, in the built-in Roles | Merge Policy "send to me", Round Cap 10, stall detection on, no setup or test command, no labels; the Manager has no instructions of its own |
 | **Blank** | none: the Owner adds Agents in any Role in Floor Settings | as Development's, with no required reviewer; the Manager's instructions say the Floor has no team yet |
 | **Online store** | a merchandiser, a copywriter and a storefront developer (work), a brand reviewer (review, its required reviewer) and store QA | checks: theme check, links, prices, images and accessibility; Skills `product-data` and `store-checks`; theme `stockroom` |
 | **Website & marketing** | a web developer, a copywriter and an SEO specialist (work), and a conversion reviewer (review, its required reviewer) | checks: build, links and Lighthouse; Skills `site-checks` and `seo-basics`; theme `studio` |
@@ -158,7 +167,7 @@ The built-in templates are:
 | **Data & analytics** | an analytics engineer (work), a data reviewer (review, its required reviewer) and data-quality QA | checks: `dbt test` and `sqlfluff lint` on the sample data's `ci` target; Skill `dbt-checks`; theme `observatory` |
 | **Infrastructure** | a platform engineer (work), a security reviewer (review, its required reviewer) and plan QA | checks: `terraform fmt`, `validate`, `plan` from no state, and checkov's policy checks, never an apply; Skill `terraform-checks`; theme `data-centre` |
 | **Mobile app** | a mobile developer (work), the built-in reviewer (its required reviewer) and device-test QA | checks: unit and simulator tests; Skill `mobile-checks`; theme `device-lab` |
-| **Local** | a local coder (work), a local reviewer (review, its required reviewer) and local QA, each suggesting the Ollama AI Provider and the one shared Model `qwen3.6:27b` | Merge Policy "send to me", Round Cap 3; checks: one `npm run check` its first issue sets up; the Manager plans small issues that name their files, with explicit acceptance criteria, one change per pull request; never acts on a production service or a package registry; theme `office` |
+| **Local** | a local coder (work), a local reviewer (review, its required reviewer) and local QA, each suggesting the Ollama AI Provider and the one shared Model `qwen3.6:27b` | Merge Policy "send to me", Round Cap 10; checks: one `npm run check` its first issue sets up; the Manager plans small issues that name their files, with explicit acceptance criteria, one change per pull request; never acts on a production service or a package registry; theme `office` |
 
 #### Online store, Website & marketing and Content & blog
 
@@ -188,7 +197,7 @@ scenario 11). They share their settings' shape:
   template's Skill (`store-checks`, `site-checks`, `content-checks`) says
   how each check is set up and run.
 - **All three send each pull request to the Owner** (Merge Policy "send
-  to me", Round Cap 3).
+  to me", Round Cap 10).
 - **Their Roles and Stages.** The reviewers (brand, conversion, editor)
   suggest ChatGPT, so each pull request is reviewed by another AI
   Provider than the one that wrote it; the rest suggest Claude. Store QA
@@ -214,7 +223,7 @@ scenario 11). They share their settings' shape:
 #### Documentation, Design system, Data & analytics, Infrastructure and Mobile app
 
 These five (PRD FR-100) are built the same way as the three above: one
-Agent in each Role, the Merge Policy "send to me", Round Cap 3, no
+Agent in each Role, the Merge Policy "send to me", Round Cap 10, no
 labels, reviewers suggesting ChatGPT and the rest Claude, and a first
 set-up issue the Manager suggests filing first. What differs:
 
@@ -311,7 +320,9 @@ settings:
   setupCommand: ""
   testCommand: ""
   mergePolicy: send_to_me        # or auto_merge
-  roundCap: 3                    # 1 to 10
+  roundCap: 10                   # 1 to 100
+  stallDetection: true           # optional, true if left out: false sends every
+                                 # round below the Round Cap back to the coder
   requiredReviewers: [reviewer]  # review-Stage Roles it starts Agents in
 manager:
   planningGuidance: ""           # how its Manager plans this kind of work
@@ -483,6 +494,86 @@ one).
   `POST /api/floor-templates/import` (`{bundle, name?}`) and
   `…/import/git` (`{url, ref?, path?, name?}`); and `POST …/:id/review`
   (`{digest}`).
+
+#### Claude codes, ChatGPT reviews
+
+A Floor can have one AI Provider write the code and another review it,
+round after round, before the Owner is asked: Claude codes and ChatGPT
+reviews, say. Set it up with Floor Settings, or with a template of your
+own:
+
+- **The team.** A coder on Claude, and one reviewer on ChatGPT as the
+  Floor's only required reviewer. From Development, open the reviewer
+  Agent in the Agent editor and change its AI Provider to ChatGPT (the
+  ChatGPT AI Provider needs an AI Account to serve it), then check it is
+  the one required reviewer in Floor Settings. Every round, the ChatGPT
+  reviewer reviews the latest diff, and the Claude coder fixes its
+  blocking comments.
+- **Rounds.** Raise the **Round Cap** as high as 100. The pull request
+  goes to the Owner when the reviewer still has blocking comments at the
+  Round Cap, or sooner if anything else escalates it.
+- **Stall detection.** Leave it on to have a loop that keeps repeating
+  itself, or whose fixes barely change anything, sent to the Owner early.
+  Turn it off if every round up to the Round Cap should run: then only
+  the Round Cap, QA's Round Cap, the overall cap, a conflict between
+  Roles or a Token Cap sends it to the Owner.
+- **Merging.** Choose the Merge Policy: **Send to me** (`send_to_me`) to
+  merge each approved pull request yourself, or **Auto-merge**
+  (`auto_merge`) to have AI Office merge it once the reviewer approves,
+  CI passes and every cap was respected.
+- **The reviewer's Token Caps.** Each round is another review, so a
+  Round Cap of 100 can mean many reviews of a large diff. Set the
+  reviewer's own daily and monthly Token Caps in the Agent editor (or the
+  Floor's, for every Agent on it): they apply whatever the Round Cap, and
+  a reviewer at its cap pauses the loop until the cap resets or is
+  raised. See [Token Caps](#token-accounting-and-token-caps).
+
+As a template of your own, its `template.yaml`:
+
+```yaml
+name: Claude codes, ChatGPT reviews
+description: Claude writes each change; ChatGPT reviews it, for up to 100 rounds.
+icon: code
+theme: office
+roles:
+  - role: coder                  # the built-in coder, on Claude
+    count: 1
+  - role: chatgpt-reviewer       # roles/chatgpt-reviewer.md, below
+    count: 1
+settings:
+  setupCommand: ""
+  testCommand: ""
+  mergePolicy: send_to_me        # or auto_merge
+  roundCap: 100
+  stallDetection: false          # every round up to the Round Cap runs
+  requiredReviewers: [chatgpt-reviewer]
+manager:
+  planningGuidance: ""
+  firstIssue: null
+labels: []
+```
+
+with `roles/coder.md` copied from Development's, and
+`roles/chatgpt-reviewer.md` a review-Stage Role that suggests ChatGPT:
+
+```markdown
+---
+name: chatgpt-reviewer
+stage: review
+description: Reviews a pull request's diff against its issue and gives a verdict.
+skills: []
+deskDressing: printouts
+aiProvider: ChatGPT
+model: null
+---
+
+Review the pull request's diff against its issue. Mark as blocking only
+what must change before it merges, and give everything else as nits.
+```
+
+Import the folder as a bundle or from Git (above), then add a Floor from
+it. A Floor added from it starts with a Round Cap of 100 and stall
+detection off, and both can be changed in Floor Settings afterwards.
 
 ## Agents
 

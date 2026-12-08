@@ -694,6 +694,8 @@ const cases: Case[] = [
     "a Review Loop with one round left before its Round Cap is escalated, once",
     async (setup) => {
       const { manager } = setup;
+      // A Round Cap of 3, so round 2 leaves one round.
+      await setup.stores.floors.update("web-shop", { roundCap: 3 });
       const issue = setup.openIssue("Add a basket");
       const review = (round: number, kind: "approve" | "changes_requested") =>
         setup.stores.reviews.recordVerdict({

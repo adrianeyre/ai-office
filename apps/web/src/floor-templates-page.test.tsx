@@ -79,6 +79,7 @@ const development: FloorTemplateDetail = {
     testCommand: "",
     mergePolicy: "send_to_me",
     roundCap: 3,
+    stallDetection: true,
     requiredReviewers: ["reviewer"],
   },
   manager: { planningGuidance: "", firstIssue: null },
@@ -438,6 +439,52 @@ describe("the Floor Templates page", () => {
       },
     });
     expect(await screen.findByText(/^Saved My shop\./)).toBeTruthy();
+  });
+
+  it("takes a Round Cap from 1 to 100 and stall detection in the editor, refusing 0 and 101", async () => {
+    const { sent } = stubServer();
+    const user = userEvent.setup();
+    renderAt("/general-settings/templates?template=my-shop");
+    const form = within(
+      await screen.findByRole("form", { name: "Edit My shop" }),
+    );
+    const roundCap = form.getByLabelText<HTMLInputElement>("Round Cap");
+    expect(roundCap.max).toBe("100");
+    const stalls = form.getByLabelText<HTMLInputElement>("Stall detection");
+    expect(stalls.checked).toBe(true);
+    const save = form.getByRole("button", { name: "Save My shop" });
+    for (const [value, problem] of [
+      ["101", "The Round Cap is at most 100."],
+      ["0", "The Round Cap is at least 1."],
+    ] as const) {
+      await user.clear(roundCap);
+      await user.type(roundCap, value);
+      await user.click(save);
+      expect((await form.findByRole("alert")).textContent).toContain(problem);
+    }
+    expect(sent).toEqual([]);
+
+    await user.clear(roundCap);
+    await user.type(roundCap, "100");
+    await user.click(stalls);
+    await user.click(save);
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]).toEqual({
+      method: "PATCH",
+      url: "/api/floor-templates/my-shop",
+      body: {
+        settings: {
+          setupCommand: "",
+          testCommand: "",
+          mergePolicy: "send_to_me",
+          roundCap: 100,
+          stallDetection: false,
+          requiredReviewers: ["reviewer"],
+        },
+      },
+    });
   });
 
   it("shows an imported template's full contents and clashes, and enables it once read", async () => {
