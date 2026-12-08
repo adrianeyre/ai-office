@@ -1,3 +1,10 @@
+## [2.1.0](https://github.com/adrianeyre/ai-office/compare/v2.0.3...v2.1.0) (2026-12-08)
+
+### Features
+
+* **db:** migrate the database in place as AI Office starts; a database from before 2.0.0 is recreated once (`pnpm db:reset`), then every schema change keeps its data ([cf83529](https://github.com/adrianeyre/ai-office/commit/cf835293d9f6c76ea9d35f1461443ae0923f58eb)), closes [#71](https://github.com/adrianeyre/ai-office/issues/71)
+* **floors:** the Round Cap can be 1 to 100 and defaults to 10 (Floors still at the old default of 3 move to 10, other values are kept); stall detection can be turned off per Floor, and is on for every existing Floor ([ce61d67](https://github.com/adrianeyre/ai-office/commit/ce61d67c6e227f09e75e8ab41330be7e11c91e6c)), closes [#70](https://github.com/adrianeyre/ai-office/issues/70)
+
 ## [2.0.3](https://github.com/adrianeyre/ai-office/compare/v2.0.2...v2.0.3) (2026-12-02)
 
 ### Bug Fixes
