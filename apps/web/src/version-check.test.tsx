@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   StartupVersionCheck,
   VersionCard,
+  VersionCheckDialog,
   forgetStartupVersionCheck,
   today,
   versionCheckedOnKey,
@@ -114,6 +115,31 @@ describe("Admin's version section", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(opener);
+  });
+
+  it("says an upgrade migrates the database, without saying to make it again", async () => {
+    stubServer({ version: "9.0.0" });
+    renderWithQueries(
+      <VersionCheckDialog open onClose={() => undefined} running="2.0.3" />,
+    );
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/is out of date\./);
+    expect(
+      within(dialog).getByText(/migrates the database as it starts/),
+    ).toBeTruthy();
+    expect(within(dialog).queryByText(/must be made again/)).toBeNull();
+  });
+
+  it("says a database from before the migrations' baseline must be made again once", async () => {
+    stubServer({ version: "9.0.0" });
+    renderWithQueries(
+      <VersionCheckDialog open onClose={() => undefined} running="1.17.0" />,
+    );
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/is out of date\./);
+    expect(
+      within(dialog).getByText(/older than 2\.0\.0.*must be made again/s),
+    ).toBeTruthy();
   });
 
   it("says a newer version is out, and how to update to it", async () => {

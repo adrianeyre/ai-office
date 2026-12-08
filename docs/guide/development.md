@@ -64,7 +64,13 @@ source of truth.
    change to `schema.sql` as comments. Write the SQL from them, including
    any change to existing rows the new schema needs.
 4. `pnpm db:schema` migrates the development database, keeping its data.
-   The chain test fails if a change to `schema.sql` has no migration.
+   The chain test (`packages/db/src/migrations.test.ts`) fails if the
+   migrations aren't one unbroken chain from `0000_baseline.sql` ending at
+   today's `schema.sql`, so a change to `schema.sql` can't be merged
+   without its migration. `pnpm --filter @ai-office/db test` also runs each
+   migration on a database made from the baseline and checks the result
+   matches `schema.sql` (`migrations-upgrade.test.ts`); add a test there for
+   any rows your migration changes.
 
 Never edit a migration once it has been released, since databases have
 already run it: fix a mistake with the next one.

@@ -181,8 +181,8 @@ export interface OfficeSettingsStore {
 /**
  * Where the currency is kept: `schema_meta`, as JSON, under this key. It
  * has no column of its own in `office_settings`, so that adding it did not
- * change the schema (which had no migrations then, under ADR 0019; since
- * ADR 0020 a schema change ships with one).
+ * change the schema, before schema changes shipped with a migration (ADR
+ * 0020).
  */
 export const currencySettingKey = "setting:currency";
 

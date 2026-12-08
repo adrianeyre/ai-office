@@ -1572,6 +1572,7 @@ export {
   latestPackageUrl,
   latestVersionSchema,
   maxVersionLength,
+  migrationsBaselineVersion,
   releasePageOf,
   releaseRepository,
   releasesUrl,

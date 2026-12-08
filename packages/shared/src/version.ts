@@ -81,6 +81,13 @@ function parts(version: string): { numbers: number[]; pre: string | null } {
 }
 
 /**
+ * The first release whose database the migrations start from (ADR 0020):
+ * the schema of 2.0.0, unchanged up to 2.0.3, is their baseline. A database
+ * made by an earlier release must be made again once.
+ */
+export const migrationsBaselineVersion = "2.0.0";
+
+/**
  * `a` against `b`, both such as `1.2.3` or `1.2.3-rc.1`: negative if `a`
  * is older, positive if newer, 0 if the same. A pre-release is older than
  * its release.

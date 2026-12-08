@@ -2,6 +2,7 @@ import {
   changelogUrl,
   compareVersions,
   latestVersionSchema,
+  migrationsBaselineVersion,
   releasePageOf,
   releaseRepository,
 } from "@ai-office/shared";
@@ -84,10 +85,18 @@ function OutOfDate({ running, latest }: { running: string; latest: string }) {
       </p>
       <h3>How to update</h3>
       <p>
-        Where AI Office runs, pull the new version and rebuild it. AI Office is
-        in production, so if the new version changes the schema, it migrates the
-        database as it starts and keeps your data.
+        Where AI Office runs, pull the new version and rebuild it. If the new
+        version changes the database schema, it migrates the database as it
+        starts and keeps your data.
       </p>
+      {compareVersions(running, migrationsBaselineVersion) < 0 ? (
+        <p>
+          AI Office {running} is older than {migrationsBaselineVersion}, the
+          first version whose database can be migrated, so this once the
+          database must be made again, which deletes its data. After that, every
+          upgrade keeps it.
+        </p>
+      ) : null}
       <pre className="version-check-commands">
         <code>{"git pull\ndocker compose up --build --detach --wait"}</code>
       </pre>

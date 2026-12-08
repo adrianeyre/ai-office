@@ -399,8 +399,9 @@ AI Office is in production, so a version that changes the schema ships
 with a migration
 ([ADR 0020](../architectural-decision-record/0020-migrations-are-back-now-ai-office-is-in-production.md)).
 The app runs the migrations the database needs as it starts, and keeps
-your data. Only a database older than the migrations' baseline has to be
-made again, which deletes its data; the app refuses to start on one.
+your data. Only a database older than the migrations' baseline (made by a
+release before 2.0.0) has to be made again, once, which deletes its data;
+the app refuses to start on one.
 
 ### With `pnpm redeploy` (recommended)
 

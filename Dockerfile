@@ -54,8 +54,9 @@ COPY . .
 RUN pnpm build
 
 # Only what the server needs at run time: its production dependencies, the
-# TypeScript sources Node runs directly, the database schema, the built-in Floor
-# Templates, the pricing table and the web build.
+# TypeScript sources Node runs directly, the database schema and its
+# migrations, the built-in Floor Templates, the pricing table and the web
+# build.
 FROM manifests AS runtime
 ENV NODE_ENV=production
 # git, for the clones Agents and the Manager chat work in, and the Docker
@@ -71,6 +72,7 @@ COPY apps/server/src apps/server/src
 COPY packages/communications/src packages/communications/src
 COPY packages/db/src packages/db/src
 COPY packages/db/schema.sql packages/db/schema.sql
+COPY packages/db/migrations packages/db/migrations
 COPY templates templates
 COPY packages/events/src packages/events/src
 COPY packages/gateway/src packages/gateway/src
@@ -86,7 +88,8 @@ USER node
 # too; the Gateway's own port, 3047, is the sandboxes' way in and never
 # published.
 EXPOSE 3045
-# The schema is applied to an empty database (or checked against one that
-# has it) before the server starts; if that fails, the container exits and
-# compose restarts it.
+# The schema is applied to an empty database (or one made from an earlier
+# schema is migrated, or one that has it checked) before the server starts;
+# if that fails, the container exits, the database untouched, and compose
+# restarts it.
 CMD ["sh", "-c", "node packages/db/src/apply-schema-cli.ts && exec node apps/server/src/main.ts"]
