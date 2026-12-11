@@ -118,6 +118,10 @@ _Avoid_: Roadmap, schedule
 The meeting-room step where the Manager presents a Plan and each assigned Agent acknowledges it once.
 _Avoid_: Meeting, standup, briefing
 
+**Plan Check**:
+The Floor's reviewer Agents checking a Manager's Plan before its Kickoff, for a Batch of three or more issues or one with a large issue: its order, dependencies, gaps and whether a smaller Plan would do. The Manager revises once and the findings stay beside the Plan. It never adds a wait for the Owner.
+_Avoid_: Plan review (the review Stage is something else), plan audit
+
 **Wrap-up**:
 The closing meeting-room step that presents a Batch's results.
 _Avoid_: Retro, meeting, debrief
@@ -137,6 +141,14 @@ _Avoid_: Command, macro, plugin, prompt
 **Built-in Skill**:
 A Skill AI Office brings to every Floor, such as `/grilling` or `/pr`: some start a Grilling Session, the rest load their instructions into the Manager chat. Most are adapted from Matt Pocock's skills.
 _Avoid_: System skill, default skill
+
+**Sweep**:
+A Built-in Skill that audits a Floor's repository for one kind of upkeep, such as low-value tests, code health, CI or code worth sharing, and files what it finds as issues that no Agent works until the Owner hands them over.
+_Avoid_: Audit, scan, health check
+
+**Verification Skill**:
+A repository's own Skill that says how to start and drive its app, which QA Agents follow in place of their general instructions when the repository has one.
+_Avoid_: Control skill, test harness
 
 **Grilling Session**:
 A Manager conversation, started with `/grilling` or another Built-in Skill that starts one, that interviews the Owner in rounds of questions with recommended answers until they share an understanding, then produces documents, GitHub issues or both.
@@ -210,13 +222,25 @@ _Avoid_: Budget, quota, spend limit
 The repeated cycle of reviewer Agents reviewing a pull request and the coder Agent fixing blocking comments, until all reviewers approve or the Round Cap is reached.
 _Avoid_: Review cycle, ping-pong
 
+**Proof**:
+What a blocking review comment carries to show it is right: a failing test or command with the result it expects, run on a throwaway copy of the coder's work, or a citation of an approved Guideline or an Acceptance Criterion. Required only on Floors with Proofs required turned on.
+_Avoid_: Evidence, repro
+
+**Unproven comment**:
+A blocking review comment whose Proof is missing, didn't show the failure it claims, or couldn't run. It stays on the pull request, marked as unproven, but does not send it back to the coder.
+_Avoid_: Soft comment, nit, advisory
+
 **Round Cap**:
 The maximum number of rounds a Review Loop may run before the pull request is handed to the Owner: set per Floor, from 1 to 100, 10 by default.
 _Avoid_: Iteration limit, max retries
 
 **Stall detection**:
-A Floor setting, on by default, that hands a Review Loop to the Owner before the Round Cap when it stops converging: its blocking comments mostly repeat the previous round's, or the fix barely changed the diff. Off, every round below the Round Cap goes back to the coder; the other caps, conflicts between Roles and Token Caps still escalate.
+A Floor setting, on by default, that notices when a Review Loop stops converging before the Round Cap: its blocking comments mostly repeat the previous round's, or the fix barely changed the diff. The first stall gives the Loop a Premise Round; a second hands it to the Owner. Off, every round below the Round Cap goes back to the coder; the other caps, conflicts between Roles and Token Caps still escalate.
 _Avoid_: Loop detection, early stop
+
+**Premise Round**:
+The one round of a Review Loop, after it first stalls, in which the coder writes down the assumption its failed fixes shared and tests it directly before fixing again or answering the reviewer. Only a second stall hands the pull request to the Owner. It counts toward the Round Cap.
+_Avoid_: Retry, reset round
 
 **Merge Policy**:
 A Floor's rule for what happens when a pull request passes its Review Loop: merge automatically, or send it to the Owner via a Notice. Overridable per issue.
