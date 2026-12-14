@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Draft |
+| **Status** | Built: both releases, issues #75 to #83 (2026-12-14) |
 | **Label** | `prd:proofs-plan-checks-and-sweeps` |
 | **Date** | 2026-12-11 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

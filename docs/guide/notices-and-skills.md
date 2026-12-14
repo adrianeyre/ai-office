@@ -726,6 +726,53 @@ so ("Adapted from Matt Pocock's skills, MIT") beside his licence
   `grillingSkillNames` (those that start a session) and
   `instructionSkillNames`.
 
+#### Writing Skills, Sweeps and the Verification Skill
+
+These seven Built-in Skills are AI Office's own, written for it, in
+`packages/orchestrator/src/skills/built-in/<name>/` (Proofs, Plan Checks
+and Sweeps PRD, FR-142 to FR-151):
+
+| Skill | Runs as | What it is for |
+| ----- | ------- | -------------- |
+| `/technical-writing` | Instructions | A writing standard for docs, READMEs, pull request bodies and commit messages: the kind of document, short active sentences, one instruction per step, the Floor's glossary terms, plain English |
+| `/unslop` | Instructions | Rewriting prose without the habits of machine-written text, keeping its facts and meaning |
+| `/test-audit` | A Sweep | Tests that check nothing a user could observe, duplicate tests and test-only code |
+| `/code-health` | A Sweep | The repository's own checks (types, lint, dead code, dependency age), read into the worst problems |
+| `/ci-audit` | A Sweep | GitHub Actions workflows: the slowest path, missing caches, jobs that could run in parallel and costly runners |
+| `/shared-code` | A Sweep | Repeated code worth one shared function or module, where sharing makes it simpler |
+| `/verification-skill` | One issue and its Batch | Writes the repository's own `verify` Skill, which QA then follows |
+
+- **The writing Skills.** The docs Stage's prompt tells its Agents to
+  follow `/technical-writing` and then check their text with `/unslop`,
+  and both are mounted into its sandbox. The writer Roles in the built-in
+  Floor Templates (technical writer, writer, editor and copywriter) list
+  both in their Skills. In the Manager chat they load their instructions,
+  as any `/name` does.
+- **A Sweep.** Running one in the Manager chat (or from a
+  [Recurring Goal](batches-and-memory.md#recurring-goals)) has the
+  Manager look at the repository for its kind of problem, sending at most
+  one read-only research Contractor, and file what it finds as issues.
+  Each issue says what it found, where, why it matters and the smallest
+  fix. A run files at most 10 issues, each labelled only
+  `sweep:<name>` (intake makes the four labels on each Floor), so no
+  Agent starts work on one until the Owner hands it over. An issue whose
+  title matches an open issue with the same label is not filed again.
+  A Sweep never changes the repository, and starts no Batch and no Agent
+  work. Each run is a `sweep.ran` event in the Activity Feed, saying what
+  it filed, how many it did not file again, and why a failed run failed.
+  Without a GitHub App, the Manager says it cannot run Sweeps there.
+- **The Verification Skill.** `/verification-skill` files one issue,
+  "Add a Verification Skill", and starts a Batch whose coder opens a
+  pull request adding `.agents/skills/verify/SKILL.md`: how to start the
+  app, seed it, sign in and walk its main flows. If the repository has a
+  `verify` Skill already, the issue asks the coder to update it, keeping
+  what still holds. The Skill names the environment variables it needs
+  (`E2E_USER`, say) and never their values: a line that looks like a
+  secret stops the run before anything is pushed. Like every change to
+  `.agents/skills/`, its pull request goes to the Owner even on a Floor
+  whose Merge Policy merges by itself. Once merged, QA
+  [follows it](issue-pipeline.md#qa).
+
 ### Available Skills
 
 The **Available Skills** list (PRD FR-73; `apps/web/src/available-skills.tsx`)

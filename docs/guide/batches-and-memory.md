@@ -365,6 +365,48 @@ panel (`Whiteboard` in `apps/web/src/whiteboard.tsx`).
   approves it, answering the same. Without the GitHub App, both answer
   `503 github_not_configured`.
 
+### The Plan Check
+
+Before the Kickoff, a Batch of three or more issues, or one with an issue
+whose Size is large (from its `size:` label or its triage), gets a **Plan
+Check** (Proofs, Plan Checks and Sweeps PRD, FR-164 to FR-169;
+`packages/orchestrator/src/batches/plan-check.ts`). It runs for every
+kind of Batch: commands, chat Goals, Recurring Goals and Specs. A Batch
+of one or two small or medium issues gets none.
+
+1. **The reviewers check it.** Each of the Floor's required reviewers is
+   asked once, with its own Gateway Key (so the call counts against its
+   Token Caps), given the Plan, its issues' titles and bodies, and the
+   Floor's Guidelines as the Manager gets them. Each answers with at most
+   5 findings, each a kind and a few sentences:
+   - **order:** something is planned before what it depends on;
+   - **dependency:** a dependency is missing or wrong;
+   - **gap:** the Plan doesn't cover part of what its issues ask;
+   - **assignment:** an Agent is wrong for the issue, by Role or Size;
+   - **smaller:** fewer or smaller issues would do the same.
+
+   The prompt says never to suggest more scope than the issues ask. A
+   malformed finding is left out. A reviewer that fails, or takes longer
+   than 2 minutes, is left out; when none answers, the Plan goes ahead
+   unchecked.
+2. **The Manager revises once.** Given every finding, numbered, the
+   Manager answers its Plan again with a decision on each: accepted or
+   declined, with a one-line reason. There is no second check. The
+   revision is the Plan the Kickoff presents. A revision that can't be
+   kept leaves the Plan as it was, each finding declined saying why.
+3. **No new wait.** A Plan that stands approved (a chat Goal's, say)
+   starts its Kickoff straight after the revision. One that waits for the
+   Owner (a Recurring Goal's) waits as before, with its findings beside
+   it.
+
+The whiteboard shows the Plan Check beside the Plan: each finding with
+its reviewer, its kind, and whether the Manager accepted or declined it,
+and why; or, when no reviewer answered, that the Plan is unchecked. The
+Plan in the Manager chat lists them the same way. The check is kept with
+the Batch (`batches.plan_check`), and is a `plan.checked` event in the
+Activity Feed: the reviewers asked and those that answered, the
+findings, those accepted, and whether it went unchecked.
+
 ### The Kickoff
 
 Once the Manager has drafted a Batch's Plan, it holds the **Kickoff**
@@ -508,13 +550,28 @@ the Owner.
   info Notice saying why. Three in a row turn the Recurring Goal off, with
   an action Notice linking the card, until the Owner turns it on again,
   which forgets its failures.
+- **A Sweep as a Recurring Goal** (Proofs, Plan Checks and Sweeps PRD,
+  FR-148). **Add a Sweep** on the card lists the four
+  [Sweeps](notices-and-skills.md#writing-skills-sweeps-and-the-verification-skill)
+  (`/test-audit`, `/code-health`, `/ci-audit` and `/shared-code`) and
+  saves the one chosen as a Recurring Goal, weekly on Monday at 09:00
+  unless the Owner changes its schedule there or later. Its words are the
+  Sweep's command, and it is marked **Sweep** on the card. Its runs file
+  `sweep:<name>` issues and propose no Plan, so there is no "Plan
+  awaiting approval" Notice: a run ends `filed`, and no Agent starts any
+  of them until the Owner hands them over. A run never files an issue
+  again while one of the same title and label is still open, and one
+  that would file nothing new is skipped. The per-run Token Cap, skips
+  and failures work as for any Recurring Goal, and configuration export
+  and import keep the Sweep it runs.
 - **Events** (FR-141). Every change is an Activity Feed event
   (`recurring_goal.added`, `.changed`, `.removed`), and so is every run
   (`recurring_goal.run_started`, `.run_skipped`, `.run_finished`,
-  `.run_failed`).
+  `.run_failed`); a Sweep's run is also a `sweep.ran` event.
 - **API** (the Owner's session only): `GET` and `POST
   /api/floors/:floorId/recurring-goals` (`{name, words, schedule:
-  {frequency, days, time}, tokenCap, enabled}`, with the Office's
+  {frequency, days, time}, tokenCap, enabled, sweep}`, `sweep` null for a
+  Goal in the Owner's words, with the Office's
   `timeZone` in the answer), `PATCH` and `DELETE
   /api/floors/:floorId/recurring-goals/:id`, and `POST
   /api/floors/:floorId/recurring-goals/:id/run`. They are kept in

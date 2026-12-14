@@ -275,9 +275,17 @@ an Agent.
   and estimated cost of the Gateway requests naming the issue, by Agent
   and Model as Analytics attributes them, summed while the requests are
   kept (with what deleted ones used, by the day); and the issue's
-  [Size](issue-pipeline.md#size) from its triage. A piece of work that
-  ends again (handed to the Owner, then merged) is recorded afresh, in
-  place of what it had.
+  [Size](issue-pipeline.md#size) from its triage. For a reviewer it also
+  keeps (Proofs, Plan Checks and Sweeps PRD, FR-170 to FR-172) its
+  blocking comments posted [Unproven](issue-pipeline.md#proofs) and
+  those whose Proofs held, and the [Plan Check](batches-and-memory.md#the-plan-check)
+  findings it raised on the issue's Batch and the Manager accepted
+  (counted on the Batch's first issue alone, so a Batch's findings count
+  once). For a work Agent it keeps the
+  [Premise Rounds](issue-pipeline.md#the-review-loop) it was given and
+  how many ended without a second stall. Records kept before these
+  counts existed count none. A piece of work that ends again (handed to
+  the Owner, then merged) is recorded afresh, in place of what it had.
 - **Kept on its own.** The records have their own retention rule,
   **Scorecard records** in General Settings' **Retention** card (365 days by
   default, at least 90), and a row in **Storage** (see
@@ -288,11 +296,15 @@ an Agent.
   ended in the page's range, each with its chart and its table view:
   - **Work, QA and docs**: issues merged, mean Review Loop rounds until
     approval, QA rounds failed, stalls and failures, issues handed to the
-    Owner, and tokens and estimated cost per merged issue. An issue's own
+    Owner, Premise Rounds given and those that ended without a second
+    stall, and tokens and estimated cost per merged issue. An issue's own
     course (its outcome, rounds and QA) counts once in a group however
     many of its rows the group holds.
-  - **Reviewers**: rounds reviewed, blocking comments, and blocking
-    comments per round.
+  - **Reviewers**: rounds reviewed, blocking comments, blocking comments
+    per round, Unproven comments per round, the share of Proofs that held
+    (held over held and Unproven), and Plan Check findings raised and
+    accepted. With nothing to count, a column shows zero, or "none" for a
+    share or a per-round figure.
 - **By Agent, Role, Model, Floor or Size**, chosen beside it and kept in
   the address (`?scorecard=model`); until one is chosen it follows the
   page's own "by" when that is Agent, Model or Floor, and is by Agent
