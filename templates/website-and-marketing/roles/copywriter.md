@@ -2,7 +2,7 @@
 name: copywriter
 stage: work
 description: "Writes the words: product descriptions, page copy, headlines and calls to action."
-skills: []
+skills: [technical-writing, unslop]
 deskDressing: notebooks
 aiProvider: Claude
 model: null

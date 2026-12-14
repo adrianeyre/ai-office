@@ -148,6 +148,12 @@ export const floorSettingsSchema = z.object({
    */
   stallDetection: z.boolean(),
   /**
+   * Whether each blocking review comment must carry a Proof that holds to
+   * send the pull request back (Proofs, Plan Checks and Sweeps PRD,
+   * FR-152; ADR 0021). Off, every blocking comment blocks, as before.
+   */
+  proofsRequired: z.boolean(),
+  /**
    * Paths whose changes the Merge Policy never merges automatically
    * (Scorecards PRD, FR-122): the pull request goes to the Owner.
    */
@@ -209,6 +215,7 @@ export const defaultFloorSettings = {
   mergePolicy: "send_to_me",
   roundCap: defaultRoundCap,
   stallDetection: true,
+  proofsRequired: false,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   tokenCaps: { daily: null, monthly: null },

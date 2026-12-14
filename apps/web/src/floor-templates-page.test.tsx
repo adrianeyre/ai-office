@@ -80,6 +80,7 @@ const development: FloorTemplateDetail = {
     mergePolicy: "send_to_me",
     roundCap: 3,
     stallDetection: true,
+    proofsRequired: false,
     requiredReviewers: ["reviewer"],
   },
   manager: { planningGuidance: "", firstIssue: null },

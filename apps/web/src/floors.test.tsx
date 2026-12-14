@@ -70,6 +70,7 @@ const floor = (overrides: Partial<Floor> = {}): Floor => ({
   mergePolicy: "send_to_me",
   roundCap: 3,
   stallDetection: true,
+  proofsRequired: false,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   tokenCaps: { daily: null, monthly: null },

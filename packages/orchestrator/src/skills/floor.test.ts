@@ -804,11 +804,17 @@ describe("a Floor's Skills", () => {
           ({ name }) => name,
         ),
       ).toEqual(["brand-voice", "pdf"]);
+      // The docs Stage is given the built-in writing Skills too (FR-144).
       expect(
         (await floorSkills.forSandbox("web-shop", "docs", clone)).skills.map(
-          ({ name }) => name,
+          ({ name, source }) => `${name} (${source})`,
         ),
-      ).toEqual(["brand-voice", "release-notes"]);
+      ).toEqual([
+        "brand-voice (repository)",
+        "release-notes (office)",
+        "technical-writing (built-in)",
+        "unslop (built-in)",
+      ]);
       // A reviewer and the Manager work in no sandbox.
       expect(
         (await floorSkills.forSandbox("web-shop", "reviewer", clone)).skills,

@@ -24,6 +24,7 @@ settings:
   testCommand: terraform fmt -check -recursive && terraform init -input=false -backend=false && terraform validate && terraform plan -input=false -lock=false -refresh=false && checkov --directory . --quiet
   mergePolicy: send_to_me
   roundCap: 10
+  proofsRequired: true
   requiredReviewers: [security-reviewer]
 manager:
   planningGuidance: |-

@@ -6,6 +6,7 @@ import {
   roleErrorCodes,
   roleIdOf,
   updateRoleRequestSchema,
+  writingSkillNames,
   type CreateRoleRequest,
   type FloorTemplate,
   type RoleErrorCode,
@@ -176,14 +177,19 @@ export function createRoleLibrary(options: RoleLibraryOptions): RoleLibrary {
         role.id !== except && role.name.toLowerCase() === name.toLowerCase(),
     );
 
-  /** Refuses Skills the office Skill library does not have. */
+  /**
+   * Refuses Skills the office Skill library does not have, but for the
+   * built-in writing Skills, which a Role may list to have them in its
+   * sandboxes (Proofs, Plan Checks and Sweeps PRD, FR-144).
+   */
   const checkSkills = async (skills: readonly string[]): Promise<void> => {
     if (skills.length === 0) {
       return;
     }
-    const known = new Set(
-      (await options.skills.list()).map(({ name }) => name),
-    );
+    const known = new Set([
+      ...(await options.skills.list()).map(({ name }) => name),
+      ...writingSkillNames,
+    ]);
     const missing = skills.filter((skill) => !known.has(skill));
     if (missing.length > 0) {
       throw new RoleError(

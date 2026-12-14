@@ -21,6 +21,7 @@ settings:
   testCommand: dbt deps && dbt seed --target ci && dbt run --target ci && dbt test --target ci && sqlfluff lint models
   mergePolicy: send_to_me
   roundCap: 10
+  proofsRequired: true
   requiredReviewers: [data-reviewer]
 manager:
   planningGuidance: |-

@@ -172,6 +172,8 @@ export interface ScenarioOptions {
   readonly roundCap?: number;
   /** Whether the Floor's stall detection is on, as it is by default. */
   readonly stallDetection?: boolean;
+  /** Whether blocking comments need Proofs (FR-152); off by default. */
+  readonly proofsRequired?: boolean;
   /** Further labels on issue #1, each added by the Owner unless `actor` says. */
   readonly issueLabels?: readonly {
     readonly name: string;
@@ -610,6 +612,7 @@ export async function scenario(
   await stores.floors.update("web-shop", {
     roundCap: options.roundCap ?? 3,
     stallDetection: options.stallDetection ?? true,
+    proofsRequired: options.proofsRequired ?? false,
     testCommand: "pnpm test",
     requiredReviewerAgentIds: [grace.id, quinta.id],
   });

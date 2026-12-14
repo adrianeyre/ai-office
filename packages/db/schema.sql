@@ -159,6 +159,7 @@ CREATE TABLE "batches" (
 	"wrap_up" jsonb,
 	"chat_message_id" bigint,
 	"one_pull_request" boolean DEFAULT false NOT NULL,
+	"plan_check" jsonb,
 	CONSTRAINT "batches_status" CHECK ("batches"."status" IN ('awaiting_approval', 'in_progress', 'finished')),
 	CONSTRAINT "batches_issues" CHECK (cardinality("batches"."issues") BETWEEN 1 AND 50),
 	CONSTRAINT "batches_started" CHECK (("batches"."status" = 'awaiting_approval') = ("batches"."started_at" IS NULL)),
@@ -310,6 +311,7 @@ CREATE TABLE "floors" (
 	"merge_policy" text DEFAULT 'send_to_me' NOT NULL,
 	"round_cap" integer DEFAULT 10 NOT NULL,
 	"stall_detection" boolean DEFAULT true NOT NULL,
+	"proofs_required" boolean DEFAULT false NOT NULL,
 	"owner_only_paths" text[] DEFAULT '{}' NOT NULL,
 	"changed_lines_limit" integer,
 	"daily_token_cap" bigint,
@@ -570,6 +572,7 @@ CREATE TABLE "handoffs" (
 	"changed" text NOT NULL,
 	"to_check" text NOT NULL,
 	"risks" text NOT NULL,
+	"premise_round" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "handoffs_stage" CHECK ("handoffs"."stage" IN ('needs-work', 'needs-review', 'needs-qa', 'needs-docs', 'ready-to-merge', 'needs-human')),
 	CONSTRAINT "handoffs_issue" CHECK ("handoffs"."issue" > 0)
@@ -976,7 +979,7 @@ CREATE TABLE "recurring_goal_runs" (
 	"batch_id" bigint,
 	"issues" integer[] DEFAULT '{}' NOT NULL,
 	"tokens" bigint DEFAULT 0 NOT NULL,
-	CONSTRAINT "recurring_goal_runs_outcome" CHECK ("recurring_goal_runs"."outcome" IN ('running', 'planned', 'skipped', 'failed') AND ("recurring_goal_runs"."outcome" = 'running') = ("recurring_goal_runs"."finished_at" IS NULL)),
+	CONSTRAINT "recurring_goal_runs_outcome" CHECK ("recurring_goal_runs"."outcome" IN ('running', 'planned', 'filed', 'skipped', 'failed') AND ("recurring_goal_runs"."outcome" = 'running') = ("recurring_goal_runs"."finished_at" IS NULL)),
 	CONSTRAINT "recurring_goal_runs_tokens" CHECK ("recurring_goal_runs"."tokens" >= 0)
 );
 
@@ -989,6 +992,7 @@ CREATE TABLE "recurring_goals" (
 	"days" integer[] NOT NULL,
 	"time" text NOT NULL,
 	"token_cap" bigint,
+	"sweep" text,
 	"enabled" boolean NOT NULL,
 	"failures" integer DEFAULT 0 NOT NULL,
 	"next_run_at" timestamp with time zone,
@@ -998,7 +1002,8 @@ CREATE TABLE "recurring_goals" (
 	CONSTRAINT "recurring_goals_words" CHECK (length("recurring_goals"."words") BETWEEN 1 AND 2000),
 	CONSTRAINT "recurring_goals_schedule" CHECK ((("recurring_goals"."frequency" = 'daily' AND cardinality("recurring_goals"."days") = 0) OR ("recurring_goals"."frequency" = 'weekly' AND cardinality("recurring_goals"."days") BETWEEN 1 AND 7 AND "recurring_goals"."days" <@ ARRAY[0, 1, 2, 3, 4, 5, 6])) AND "recurring_goals"."time" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
 	CONSTRAINT "recurring_goals_token_cap" CHECK ("recurring_goals"."token_cap" IS NULL OR "recurring_goals"."token_cap" > 0),
-	CONSTRAINT "recurring_goals_failures" CHECK ("recurring_goals"."failures" >= 0)
+	CONSTRAINT "recurring_goals_failures" CHECK ("recurring_goals"."failures" >= 0),
+	CONSTRAINT "recurring_goals_sweep" CHECK ("recurring_goals"."sweep" IS NULL OR "recurring_goals"."sweep" IN ('test-audit', 'code-health', 'ci-audit', 'shared-code'))
 );
 
 CREATE TABLE "repository_skill_reviews" (
@@ -1090,6 +1095,12 @@ CREATE TABLE "scorecard_records" (
 	"failures" integer DEFAULT 0 NOT NULL,
 	"rounds_reviewed" integer DEFAULT 0 NOT NULL,
 	"blocking_comments" integer DEFAULT 0 NOT NULL,
+	"unproven_comments" integer DEFAULT 0 NOT NULL,
+	"proofs_held" integer DEFAULT 0 NOT NULL,
+	"plan_findings_raised" integer DEFAULT 0 NOT NULL,
+	"plan_findings_accepted" integer DEFAULT 0 NOT NULL,
+	"premise_rounds" integer DEFAULT 0 NOT NULL,
+	"premise_rounds_resolved" integer DEFAULT 0 NOT NULL,
 	"input_tokens" bigint DEFAULT 0 NOT NULL,
 	"output_tokens" bigint DEFAULT 0 NOT NULL,
 	"estimated_cost_usd" double precision DEFAULT 0 NOT NULL,
@@ -1098,7 +1109,7 @@ CREATE TABLE "scorecard_records" (
 	CONSTRAINT "scorecard_records_outcome" CHECK ("scorecard_records"."outcome" IN ('merged', 'closed', 'handed_to_owner')),
 	CONSTRAINT "scorecard_records_stage" CHECK ("scorecard_records"."stage" IN ('work', 'review', 'qa', 'docs')),
 	CONSTRAINT "scorecard_records_size" CHECK ("scorecard_records"."size" IS NULL OR "scorecard_records"."size" IN ('small', 'medium', 'large')),
-	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
+	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
 );
 
 CREATE TABLE "sessions" (

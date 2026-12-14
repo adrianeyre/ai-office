@@ -21,6 +21,7 @@ settings:
   testCommand: npm run docs:build && npm run check:links && npm run check:examples
   mergePolicy: send_to_me
   roundCap: 10
+  proofsRequired: false
   requiredReviewers: [docs-reviewer]
 manager:
   planningGuidance: |-

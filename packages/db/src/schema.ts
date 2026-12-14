@@ -824,6 +824,12 @@ export const floors = pgTable(
      */
     stallDetection: boolean("stall_detection").notNull().default(true),
     /**
+     * Whether each blocking review comment needs a Proof that holds to
+     * send the pull request back (Proofs, Plan Checks and Sweeps PRD,
+     * FR-152; ADR 0021); off, every blocking comment blocks.
+     */
+    proofsRequired: boolean("proofs_required").notNull().default(false),
+    /**
      * Globs whose changes are never merged automatically (Scorecards PRD,
      * FR-122): the pull request goes to the Owner.
      */
@@ -1684,6 +1690,11 @@ export const handoffs = pgTable(
     changed: text("changed").notNull(),
     toCheck: text("to_check").notNull(),
     risks: text("risks").notNull(),
+    /**
+     * The reviewers' Handoff back to the coder makes its next round a
+     * Premise Round (Proofs, Plan Checks and Sweeps PRD, FR-160).
+     */
+    premiseRound: boolean("premise_round").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -2657,6 +2668,12 @@ export const batches = pgTable(
     ),
     /** Its issues go in one pull request, from one branch (ADR 0010). */
     onePullRequest: boolean("one_pull_request").notNull().default(false),
+    /**
+     * Its Plan Check (Proofs, Plan Checks and Sweeps PRD, FR-164 to
+     * FR-169): the reviewers asked, their findings and the Manager's
+     * decision on each; null when its Plan had none.
+     */
+    planCheck: jsonb("plan_check"),
   },
   (table) => [
     index("batches_floor_idx").on(table.floorId, table.id),
@@ -3194,6 +3211,25 @@ export const scorecardRecords = pgTable(
     /** As a reviewer: rounds reviewed, and its blocking comments. */
     roundsReviewed: integer("rounds_reviewed").notNull().default(0),
     blockingComments: integer("blocking_comments").notNull().default(0),
+    /**
+     * As a reviewer (Proofs, Plan Checks and Sweeps PRD, FR-170, FR-172):
+     * its blocking comments posted as Unproven, those whose Proofs held,
+     * and the Plan Check findings it raised and the Manager accepted.
+     */
+    unprovenComments: integer("unproven_comments").notNull().default(0),
+    proofsHeld: integer("proofs_held").notNull().default(0),
+    planFindingsRaised: integer("plan_findings_raised").notNull().default(0),
+    planFindingsAccepted: integer("plan_findings_accepted")
+      .notNull()
+      .default(0),
+    /**
+     * As a work Agent (FR-171): the Premise Rounds it was given, and those
+     * that ended without a second stall.
+     */
+    premiseRounds: integer("premise_rounds").notNull().default(0),
+    premiseRoundsResolved: integer("premise_rounds_resolved")
+      .notNull()
+      .default(0),
     inputTokens: bigint("input_tokens", { mode: "number" })
       .notNull()
       .default(0),
@@ -3224,7 +3260,7 @@ export const scorecardRecords = pgTable(
     ),
     check(
       "scorecard_records_counts",
-      sql`${table.issue} > 0 AND (${table.roundsToApproval} IS NULL OR ${table.roundsToApproval} > 0) AND ${table.qaRoundsFailed} >= 0 AND ${table.stalls} >= 0 AND ${table.failures} >= 0 AND ${table.roundsReviewed} >= 0 AND ${table.blockingComments} >= 0 AND ${table.inputTokens} >= 0 AND ${table.outputTokens} >= 0 AND ${table.estimatedCostUsd} >= 0`,
+      sql`${table.issue} > 0 AND (${table.roundsToApproval} IS NULL OR ${table.roundsToApproval} > 0) AND ${table.qaRoundsFailed} >= 0 AND ${table.stalls} >= 0 AND ${table.failures} >= 0 AND ${table.roundsReviewed} >= 0 AND ${table.blockingComments} >= 0 AND ${table.unprovenComments} >= 0 AND ${table.proofsHeld} >= 0 AND ${table.planFindingsAccepted} >= 0 AND ${table.planFindingsAccepted} <= ${table.planFindingsRaised} AND ${table.premiseRoundsResolved} >= 0 AND ${table.premiseRoundsResolved} <= ${table.premiseRounds} AND ${table.inputTokens} >= 0 AND ${table.outputTokens} >= 0 AND ${table.estimatedCostUsd} >= 0`,
     ),
   ],
 );
@@ -3253,6 +3289,12 @@ export const recurringGoals = pgTable(
     days: integer("days").array().notNull(),
     time: text("time").notNull(),
     tokenCap: bigint("token_cap", { mode: "number" }),
+    /**
+     * The Sweep it runs (Proofs, Plan Checks and Sweeps PRD, FR-148), such
+     * as `test-audit`: it files issues and proposes no Plan. Null for a
+     * Goal in the Owner's words.
+     */
+    sweep: text("sweep"),
     enabled: boolean("enabled").notNull(),
     failures: integer("failures").notNull().default(0),
     nextRunAt: timestamp("next_run_at", { withTimezone: true }),
@@ -3281,12 +3323,18 @@ export const recurringGoals = pgTable(
       sql`${table.tokenCap} IS NULL OR ${table.tokenCap} > 0`,
     ),
     check("recurring_goals_failures", sql`${table.failures} >= 0`),
+    check(
+      "recurring_goals_sweep",
+      sql`${table.sweep} IS NULL OR ${table.sweep} IN ('test-audit', 'code-health', 'ci-audit', 'shared-code')`,
+    ),
   ],
 );
 
 // Each run of a Recurring Goal (FR-140, FR-141): `running` until it ends,
 // then `planned` (it filed issues and proposed its Batch's Plan, which
-// waits for the Owner), `skipped` or `failed`, with why (`reason`); the
+// waits for the Owner), `filed` (a Sweep's run, which files issues and
+// proposes no Plan; Proofs, Plan Checks and Sweeps PRD, FR-148), `skipped`
+// or `failed`, with why (`reason`); the
 // issues it filed, which later runs never file again while they are
 // open (FR-139); its Manager chat message; and the tokens it used.
 // Deleting a Recurring Goal deletes its runs.
@@ -3317,7 +3365,7 @@ export const recurringGoalRuns = pgTable(
     index("recurring_goal_runs_goal_idx").on(table.goalId, table.id),
     check(
       "recurring_goal_runs_outcome",
-      sql`${table.outcome} IN ('running', 'planned', 'skipped', 'failed') AND (${table.outcome} = 'running') = (${table.finishedAt} IS NULL)`,
+      sql`${table.outcome} IN ('running', 'planned', 'filed', 'skipped', 'failed') AND (${table.outcome} = 'running') = (${table.finishedAt} IS NULL)`,
     ),
     check("recurring_goal_runs_tokens", sql`${table.tokens} >= 0`),
   ],

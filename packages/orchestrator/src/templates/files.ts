@@ -5,6 +5,7 @@ import {
   floorTemplateManifestFileName,
   floorTemplateRolesFolder,
   floorTemplateSkillsFolder,
+  isWritingSkillName,
   parseFloorTemplateManifest,
   parseRoleDocument,
   skillFileName,
@@ -171,8 +172,13 @@ export function floorTemplateFromFiles(
     if (twin !== undefined) {
       fail(file, [`"${twin.id}" is called "${twin.name}" too.`]);
     }
+    // The built-in writing Skills are AI Office's, on every Floor
+    // (Proofs, Plan Checks and Sweeps PRD, FR-144): a Role lists them
+    // without the template shipping them.
     const missing = role.skills.filter(
-      (skill) => !skills.some(({ name }) => name === skill),
+      (skill) =>
+        !isWritingSkillName(skill) &&
+        !skills.some(({ name }) => name === skill),
     );
     if (missing.length > 0) {
       fail(file, [

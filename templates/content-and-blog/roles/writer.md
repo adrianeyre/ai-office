@@ -2,7 +2,7 @@
 name: writer
 stage: work
 description: "Writes and revises posts and pages: drafts, rewrites and series, from an outline or the issue's notes."
-skills: [content-checks]
+skills: [content-checks, technical-writing, unslop]
 deskDressing: books
 aiProvider: Claude
 model: null

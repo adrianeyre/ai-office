@@ -145,6 +145,7 @@ const settingsOf = (floor: FloorSettings): FloorSettings => ({
   mergePolicy: floor.mergePolicy,
   roundCap: floor.roundCap,
   stallDetection: floor.stallDetection,
+  proofsRequired: floor.proofsRequired,
   ownerOnlyPaths: floor.ownerOnlyPaths,
   changedLinesLimit: floor.changedLinesLimit,
   tokenCaps: floor.tokenCaps,

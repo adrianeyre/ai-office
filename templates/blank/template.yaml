@@ -11,6 +11,7 @@ settings:
   testCommand: ""
   mergePolicy: send_to_me
   roundCap: 10
+  proofsRequired: false
   requiredReviewers: []
 manager:
   planningGuidance: >-

@@ -70,6 +70,8 @@ interface FormValues {
   roundCap: string;
   /** Whether a stalled Review Loop goes to the Owner early (FR-28). */
   stallDetection: boolean;
+  /** Whether blocking review comments need a Proof (FR-152; ADR 0021). */
+  proofsRequired: boolean;
   /** Owner-only Paths (FR-122): one glob a line. */
   ownerOnlyPaths: string;
   /** The changed-lines limit (FR-122): blank for none. */
@@ -103,6 +105,7 @@ const formValues = (floor: Floor): FormValues => ({
   mergePolicy: floor.mergePolicy,
   roundCap: String(floor.roundCap),
   stallDetection: floor.stallDetection,
+  proofsRequired: floor.proofsRequired,
   ownerOnlyPaths: floor.ownerOnlyPaths.join("\n"),
   changedLinesLimit: text(floor.changedLinesLimit),
   freshStartThreshold: String(floor.freshStartThreshold),
@@ -139,6 +142,7 @@ function settingsUpdate(
     "testCommand",
     "mergePolicy",
     "stallDetection",
+    "proofsRequired",
     "planApproval",
     "spinOffFromChat",
     "hourlyStatusUpdates",
@@ -400,7 +404,31 @@ function SettingsForm({
             A Review Loop whose rounds repeat themselves, or whose fixes barely
             change anything, goes to you before the Round Cap. Off, every round
             below the Round Cap goes back to the coder; the caps, conflicts
-            between Roles and Token Caps still send it to you.
+            between Roles and Token Caps still send it to you. With it on, the
+            first stall gives the coder one Premise Round to test the
+            assumption its fixes shared; a second goes to you.
+          </p>
+        </div>
+        <div className="space-y-1 sm:col-span-2">
+          <div className="flex items-center gap-2">
+            <input
+              id="floor-proofs-required"
+              type="checkbox"
+              className="size-4"
+              aria-describedby="floor-proofs-required-hint"
+              {...register("proofsRequired")}
+            />
+            <Label htmlFor="floor-proofs-required">Proofs required</Label>
+          </div>
+          <p
+            id="floor-proofs-required-hint"
+            className="text-xs text-muted-foreground"
+          >
+            A blocking review comment sends the pull request back only with a
+            Proof that holds: a command or test that shows the failure, run on
+            a throwaway copy of the coder&rsquo;s work, or a citation of a
+            Guideline or Acceptance Criterion. Without one it is posted as
+            Unproven and blocks nothing. Off, every blocking comment blocks.
           </p>
         </div>
         <p

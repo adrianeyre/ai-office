@@ -24,6 +24,7 @@ settings:
   testCommand: npm run check
   mergePolicy: send_to_me
   roundCap: 10
+  proofsRequired: false
   requiredReviewers: [local-reviewer]
 manager:
   planningGuidance: |-

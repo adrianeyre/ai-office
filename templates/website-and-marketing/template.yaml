@@ -23,6 +23,7 @@ settings:
   testCommand: npm run build && npm run check:links && npm run check:lighthouse
   mergePolicy: send_to_me
   roundCap: 10
+  proofsRequired: false
   requiredReviewers: [conversion-reviewer]
 manager:
   planningGuidance: |-

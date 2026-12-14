@@ -483,6 +483,7 @@ describe("Floors, kept in Postgres 18", () => {
         mergePolicy: "send_to_me" as const,
         roundCap: 3,
         stallDetection: true,
+        proofsRequired: false,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
         tokenCaps: { daily: null, monthly: null },

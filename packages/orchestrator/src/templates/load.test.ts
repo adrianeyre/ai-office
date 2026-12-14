@@ -7,6 +7,7 @@ import {
   defaultTeamRoles,
   managerInstructionsOf,
   managerRole,
+  writingSkillNames,
 } from "@ai-office/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -26,6 +27,9 @@ import {
 // under `templates/`: every file there passes the schema, Development is
 // the team and settings every Floor had before templates, and Blank is a
 // Manager only. A broken file fails the load with its path.
+
+/** The writing Skills, which the writer Roles list (FR-144). */
+const writing = [...writingSkillNames];
 
 /** Every file under `dir`, relative to it, with `/`. */
 async function everyFile(dir: string): Promise<string[]> {
@@ -145,7 +149,7 @@ describe("the built-in Floor Templates", () => {
       theme: "stockroom",
       team: [
         ["merchandiser", "merchandiser", "work", "Claude", ["product-data"]],
-        ["copywriter", "copywriter", "work", "Claude", []],
+        ["copywriter", "copywriter", "work", "Claude", writing],
         [
           "storefront-developer",
           "storefront developer",
@@ -181,7 +185,7 @@ describe("the built-in Floor Templates", () => {
       theme: "studio",
       team: [
         ["web-developer", "web developer", "work", "Claude", ["site-checks"]],
-        ["copywriter", "copywriter", "work", "Claude", []],
+        ["copywriter", "copywriter", "work", "Claude", writing],
         ["seo-specialist", "SEO specialist", "work", "Claude", ["seo-basics"]],
         ["conversion-reviewer", "conversion reviewer", "review", "ChatGPT", []],
       ],
@@ -197,9 +201,9 @@ describe("the built-in Floor Templates", () => {
       icon: "pen-line",
       theme: "editorial",
       team: [
-        ["writer", "writer", "work", "Claude", ["content-checks"]],
+        ["writer", "writer", "work", "Claude", ["content-checks", ...writing]],
         ["seo-specialist", "SEO specialist", "work", "Claude", ["seo-basics"]],
-        ["editor", "editor", "review", "ChatGPT", []],
+        ["editor", "editor", "review", "ChatGPT", writing],
         [
           "fact-checker",
           "fact-checker",
@@ -225,7 +229,7 @@ describe("the built-in Floor Templates", () => {
           "technical writer",
           "work",
           "Claude",
-          ["docs-checks", "runnable-examples"],
+          ["docs-checks", "runnable-examples", ...writing],
         ],
         ["docs-reviewer", "docs reviewer", "review", "ChatGPT", []],
         [

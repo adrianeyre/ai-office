@@ -269,6 +269,40 @@ const cases: Case[] = [
     },
   ],
   [
+    "/unslop and /technical-writing, AI Office's own, load their instructions as other instruction Skills do (FR-142 to FR-144)",
+    async (stores) => {
+      const s = await setUp(stores);
+      s.model.says("Here it is, rewritten.");
+      const unslop = await s.chat.send("web-shop", "/unslop the README intro");
+      expect(unslop.message.skill).toEqual({
+        name: "unslop",
+        source: "built-in",
+        arguments: "the README intro",
+        chosenBy: "owner",
+      });
+      await s.answerTo(unslop.message.id);
+      const first = s.model.requests[0]?.system ?? "";
+      const loaded = section(first, "Skills loaded in this conversation") ?? "";
+      expect(loaded).toContain("### /unslop");
+      // Its own `##` headings end the section here, so the whole prompt.
+      expect(first).toContain("**Reflexive lists of three.**");
+
+      s.model.says("Here is the guide.");
+      const writing = await s.chat.send(
+        "web-shop",
+        "/technical-writing a how-to for the basket",
+      );
+      expect(writing.message.skill?.name).toBe("technical-writing");
+      await s.answerTo(writing.message.id);
+      expect(s.model.requests[1]?.system).toContain(
+        "### /technical-writing (built into AI Office)",
+      );
+      expect(s.model.requests[1]?.system).toContain(
+        "## 3. One instruction per step",
+      );
+    },
+  ],
+  [
     "a repository Skill overrides the office's of its name",
     async (stores) => {
       const s = await setUp(stores);
@@ -299,7 +333,7 @@ const cases: Case[] = [
       expect(reply).toMatchObject({
         kind: "hint",
         replyTo: message.id,
-        text: 'There is no Skill /release-note on this Floor. Did you mean "/release-notes"? Its Skills are /code-review, /codebase-design, /diagnosing-bugs, /domain-modeling, /grill-with-docs, /grilling, /guidelines, /pdf, /pr, /prototype, /release-notes, /research, /spec, /tdd, /to-spec, /to-tickets and /wayfinder.',
+        text: 'There is no Skill /release-note on this Floor. Did you mean "/release-notes"? Its Skills are /ci-audit, /code-health, /code-review, /codebase-design, /diagnosing-bugs, /domain-modeling, /grill-with-docs, /grilling, /guidelines, /pdf, /pr, /prototype, /release-notes, /research, /shared-code, /spec, /tdd, /technical-writing, /test-audit, /to-spec, /to-tickets, /unslop, /verification-skill and /wayfinder.',
       });
       expect(s.model.requests).toEqual([]);
       // The Floor answers its next message: nothing is held.

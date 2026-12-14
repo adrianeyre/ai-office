@@ -3,6 +3,7 @@ import type { GitHubApp } from "@ai-office/github";
 import {
   floorErrorCodes,
   isSandboxRole,
+  isWritingSkillName,
   managerRole,
   sandboxStages,
   sandboxRoles,
@@ -102,11 +103,38 @@ export function resolveFloorSkills(
 }
 
 /**
+ * The built-in writing Skills (Proofs, Plan Checks and Sweeps PRD,
+ * FR-144) a sandbox of `stage` is given, as Skills of its own: both in the
+ * docs Stage, whose prompt tells its Agents to follow `/technical-writing`
+ * and check with `/unslop`, and those its Role lists in any other Stage.
+ * They are the only built-in Skills a sandbox is given.
+ */
+export function writingSkillsFor(
+  stage: string,
+  listed: readonly string[],
+): ResolvedSkill[] {
+  return builtInSkills
+    .filter(
+      ({ name }) =>
+        isWritingSkillName(name) && (stage === "docs" || listed.includes(name)),
+    )
+    .map(({ name, description, files }) => ({
+      name,
+      description,
+      source: "built-in" as const,
+      folder: null,
+      overridesOffice: false,
+      files,
+    }));
+}
+
+/**
  * The Floor's Skills with AI Office's own built-in Skills (FR-77, FR-83b).
  * Those that start a Grilling Session (such as `/grilling`) take the place
  * of any office or repository Skill of their name; the others (such as
  * `/pr`) give way to one, so a Floor's own version wins. They are the
- * Manager's: a sandbox is never given them.
+ * Manager's: a sandbox is given only the writing Skills
+ * (`writingSkillsFor`).
  */
 export function withBuiltInSkills(
   skills: readonly ResolvedSkill[],
@@ -492,8 +520,8 @@ export function createFloorSkills(options: FloorSkillsOptions): FloorSkills {
     async forSandbox(floorId, role, clone) {
       // Every library Role whose Stage works in sandboxes is given Skills,
       // not only the built-in ones the Floor admin toggles.
-      const stage =
-        role === managerRole ? undefined : (await roles.get(role))?.stage;
+      const record = role === managerRole ? undefined : await roles.get(role);
+      const stage = record?.stage;
       if (stage === undefined || !sandboxStages.includes(stage)) {
         return { skills: [], ignored: [] };
       }
@@ -504,10 +532,19 @@ export function createFloorSkills(options: FloorSkillsOptions): FloorSkills {
       ]);
       // Only those the Owner reviewed, as the clone has them (P1-10).
       const { reviewed } = await reviewedOf(floorId, office, repository.skills);
+      const resolved = resolveFloorSkills(office, reviewed);
       return {
-        skills: resolveFloorSkills(office, reviewed).filter(({ name }) =>
-          skillOnFor(settings, name, role),
-        ),
+        skills: [
+          ...resolved,
+          // The writing Skills (FR-144), for the docs Stage, whose prompt
+          // names them, and for any Role that lists them; unless the
+          // Floor has a Skill of their name, which wins.
+          ...writingSkillsFor(stage, record?.skills ?? []).filter(
+            ({ name }) => !resolved.some((skill) => skill.name === name),
+          ),
+        ]
+          .filter(({ name }) => skillOnFor(settings, name, role))
+          .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
         ignored: repository.ignored,
       };
     },
