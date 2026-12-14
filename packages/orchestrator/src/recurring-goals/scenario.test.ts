@@ -310,6 +310,80 @@ const made = async (setup: Setup, input = weeklyGaps): Promise<number> =>
 
 const cases: Case[] = [
   [
+    "a run's Plan of three issues gets a Plan Check, and still waits for the Owner, with its findings beside it",
+    async (setup) => {
+      const { model, manager, stores } = setup;
+      const floor = await stores.floors.get("web-shop");
+      const [reviewerId] = floor?.requiredReviewerAgentIds ?? [];
+      if (reviewerId === undefined) {
+        throw new Error("The Floor has no required reviewer.");
+      }
+      const id = await made(setup);
+      model.answer(
+        manager.id,
+        filing("Test the basket", "Test the prices", "Test the footer"),
+        // Its one revision, deciding the reviewer's finding.
+        JSON.stringify({
+          summary: "Three test gaps, the basket first.",
+          issues: [1, 2, 3].map((issue) => ({
+            issue,
+            dependsOn: [],
+            files: [],
+            agent: null,
+            note: "",
+          })),
+          decisions: [
+            {
+              finding: 1,
+              accepted: false,
+              reason: "Each test stands alone.",
+            },
+          ],
+        }),
+      );
+      model.answer(
+        reviewerId,
+        JSON.stringify({
+          findings: [
+            {
+              kind: "smaller",
+              text: "The prices and the basket share a test file.",
+            },
+          ],
+        }),
+      );
+      await setup.run(id);
+
+      const [batch] = await stores.batches.open("web-shop");
+      expect(batch?.status).toBe("awaiting_approval");
+      expect(setup.ofType("batch.approved")).toEqual([]);
+      expect(batch?.planCheck).toMatchObject({
+        unchecked: false,
+        findings: [
+          {
+            agentId: reviewerId,
+            kind: "smaller",
+            accepted: false,
+            reason: "Each test stands alone.",
+          },
+        ],
+      });
+      expect(setup.ofType("plan.checked")).toEqual([
+        expect.objectContaining({
+          batchId: batch?.id,
+          findings: 1,
+          accepted: 0,
+        }),
+      ]);
+      expect(
+        (await setup.notices.open()).map(({ kind, title }) => [kind, title]),
+      ).toContainEqual([
+        "action",
+        `Plan awaiting approval on web-shop: Batch ${String(batch?.id)}, 3 issues`,
+      ]);
+    },
+  ],
+  [
     "a run files issues by the chat request's path and proposes a Plan that waits for the Owner, with an action Notice",
     async (setup) => {
       const { github, model, manager, stores, goals } = setup;
