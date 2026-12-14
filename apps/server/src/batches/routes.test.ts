@@ -196,6 +196,7 @@ const cases: [string, (stores: OfficeStores) => Promise<void>][] = [
         started: [1],
         onePullRequest: false,
         chatMessageId: null,
+        planCheck: null,
         plan: {
           batchId: first.id,
           version: 2,

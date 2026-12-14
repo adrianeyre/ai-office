@@ -853,6 +853,7 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
       });
 
       // 4. The chat answers with the Plan, and what started.
+      const reviewerName = batch?.planCheck?.reviewers[0]?.name ?? "";
       expect(reply).toMatchObject({
         kind: "command",
         command: { kind: "complete", issues: [1, 2, 3, 4, 5, 6, 7] },
@@ -876,6 +877,9 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
           "Left out:",
           "#6: it is closed.",
           "#7: someone else opened it: label it ai-office yourself to include it.",
+          "",
+          // Its reviewer, given no answer here, left the Plan unchecked.
+          `Plan Check: none of ${reviewerName} answered, so the Plan is unchecked.`,
           "",
           "Plan approval is off for this Floor, so work has started on #1, #3 and #5. #2 starts once #1 is closed. #4 starts once #2 is closed.",
         ].join("\n"),
@@ -923,12 +927,13 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
       expect(
         (await setup.stores.batches.started(batchId)).map(({ issue }) => issue),
       ).toEqual([1, 3, 5, 2, 4]);
-      // No request was ever made for anything but the Plan, triage, and
-      // each assigned coder's one acknowledgement at the Kickoff.
+      // No request was ever made for anything but the Plan, its Plan Check
+      // (the reviewer's one call), triage, and each assigned coder's one
+      // acknowledgement at the Kickoff.
       expect(setup.model.requestsOf(manager.id)).toHaveLength(6);
       expect(setup.model.requestsOf(ada.id)).toHaveLength(1);
       expect(setup.model.requestsOf(alan.id)).toHaveLength(1);
-      expect(setup.model.requests).toHaveLength(8);
+      expect(setup.model.requests).toHaveLength(9);
     },
   ],
   [

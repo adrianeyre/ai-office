@@ -157,6 +157,8 @@ describe("a Sweep's run", () => {
         ],
       }),
     );
+    // Only what the run does: not the Floor's own Agents, made above.
+    events.splice(0);
     const result = await run();
 
     expect(result.outcome).toBe("filed");
