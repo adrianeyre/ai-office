@@ -651,7 +651,8 @@ const recurringGoalRunSkipped = event("recurring_goal.run_skipped", {
 /** A run filed its issues and proposed a Plan, which waits for the Owner. */
 const recurringGoalRunFinished = event("recurring_goal.run_finished", {
   ...recurringGoalRunShape,
-  batchId: z.number().int().positive(),
+  /** The Batch whose Plan it proposed; null for a Sweep's run (FR-148). */
+  batchId: z.number().int().positive().nullable(),
   issues: z.array(issue).max(maxCommandIssues),
   tokens: count,
 });

@@ -709,7 +709,9 @@ export function describeEvent(
     case "recurring_goal.run_skipped":
       return `The Recurring Goal "${event.name}" skipped a run: ${recurringGoalSkipText[event.reason]}.`;
     case "recurring_goal.run_finished":
-      return `The Recurring Goal "${event.name}" filed ${event.issues.length === 0 ? "no new issues" : event.issues.map((number) => `#${String(number)}`).join(", ")} and proposed Batch ${String(event.batchId)}'s Plan, which waits for the Owner's approval.`;
+      return event.batchId === null
+        ? `The Recurring Goal "${event.name}" ran its Sweep and filed ${event.issues.map((number) => `#${String(number)}`).join(", ")}, which wait for the Owner: it proposed no Plan.`
+        : `The Recurring Goal "${event.name}" filed ${event.issues.length === 0 ? "no new issues" : event.issues.map((number) => `#${String(number)}`).join(", ")} and proposed Batch ${String(event.batchId)}'s Plan, which waits for the Owner's approval.`;
     case "recurring_goal.run_failed":
       return `The Recurring Goal "${event.name}" failed: ${event.reason}.${event.turnedOff ? " It turned itself off." : ""}`;
     case "sweep.ran": {

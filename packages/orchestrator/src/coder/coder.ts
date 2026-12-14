@@ -1,6 +1,10 @@
 import type { EventBus } from "@ai-office/events";
 import type { GitHubApp, Issue, Repository } from "@ai-office/github";
-import type { GitIdentity } from "@ai-office/shared";
+import {
+  secretLikeLines,
+  verifySkillPath,
+  type GitIdentity,
+} from "@ai-office/shared";
 
 import {
   pauseReason,
@@ -235,6 +239,31 @@ async function changedFiles(
   return [...files];
 }
 
+/**
+ * The lines of the repository's `verify` Skill, as the run left it, that
+ * look like they hold a secret (FR-150); none when the run did not change it.
+ */
+export async function verifySkillSecrets(
+  run: Pick<SandboxRun, "workspace" | "commits">,
+  files: readonly string[],
+  signal: AbortSignal,
+): Promise<number[]> {
+  const changed = files.find(
+    (file) => file.toLowerCase() === verifySkillPath.toLowerCase(),
+  );
+  const last = run.commits.at(-1);
+  if (changed === undefined || last === undefined) {
+    return [];
+  }
+  // As the run's last commit has it: what would be pushed.
+  const text = await runGit(
+    "read the verify Skill",
+    ["show", `${last}:${changed}`],
+    { cwd: run.workspace, signal },
+  ).catch(() => "");
+  return secretLikeLines(text);
+}
+
 export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
   const { floors, github, pipeline, notices, events } = options;
   const now = options.now ?? (() => new Date());
@@ -275,6 +304,24 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
       `Worked by ${agentTrailer(trailer).replace(/^Agent: /, "")} in AI Office${liveView}.`,
       "",
     ].join("\n");
+  };
+
+  /**
+   * A repository's `verify` Skill names environment variables, never their
+   * values (FR-150): one that looks like it holds a secret is never pushed.
+   */
+  const refuseSecrets = async (
+    agent: AgentRecord,
+    run: SandboxRun,
+    files: readonly string[],
+    signal: AbortSignal,
+  ): Promise<void> => {
+    const secrets = await verifySkillSecrets(run, files, signal);
+    if (secrets.length > 0) {
+      throw new AgentBlockedError(
+        `${agent.name}'s ${verifySkillPath} looks like it holds a secret (line ${secrets.join(", ")}): a verify Skill names the environment variables to set, never their values, so nothing was pushed.`,
+      );
+    }
   };
 
   const pushRun = createPushRun(options);
@@ -319,6 +366,7 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
         `${agent.name} finished without committing anything.`,
       );
     }
+    await refuseSecrets(agent, run, files, signal);
     // Before review, onto the work merged since it began (FR-25.5); never a
     // shared branch, whose earlier issues were approved as they are.
     const published = await push(
@@ -474,6 +522,7 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
         `${agent.name} finished without committing anything.`,
       );
     }
+    await refuseSecrets(agent, run, files, signal);
     const published = await push(floor, agent, trailer, issue, run, signal);
     await options.reviews?.recordHandoff({
       floorId: floor.id,

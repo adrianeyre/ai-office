@@ -212,3 +212,48 @@ describe("parseQaReport, for an issue filed from no Spec", () => {
     });
   });
 });
+
+describe("the report on the repository's verify Skill (FR-151)", () => {
+  const report = (verification: string[]) =>
+    [
+      "<qa-report>",
+      "Result: fail",
+      "Summary: Signing in fails.",
+      "Verification:",
+      ...verification,
+      "Steps:",
+      "1. Sign in",
+      "</qa-report>",
+    ].join("\n");
+
+  it("says whether QA followed it and lists each step that failed", () => {
+    expect(
+      parseQaReport(
+        report(["followed", "- Sign in: the page never loads", "- Checkout"]),
+        undefined,
+        true,
+      )?.verification,
+    ).toEqual({
+      followed: true,
+      why: "",
+      failedSteps: ["Sign in: the page never loads", "Checkout"],
+    });
+    expect(
+      parseQaReport(
+        report(["Not followed: the dev server needs Docker"]),
+        undefined,
+        true,
+      )?.verification,
+    ).toEqual({
+      followed: false,
+      why: "the dev server needs Docker",
+      failedSteps: [],
+    });
+  });
+
+  it("reads no Verification part where QA was not asked to follow one", () => {
+    const parsed = parseQaReport(report(["followed"]));
+    expect(parsed?.verification).toBeUndefined();
+    expect(parsed?.summary).toBe("Signing in fails.\nVerification:\nfollowed");
+  });
+});

@@ -29,6 +29,7 @@ import { createFakeModel, type FakeModel } from "../models/fake-model.ts";
 import { createNotices, type Notices } from "../notices/notices.ts";
 import { createPipeline } from "../pipeline/pipeline.ts";
 import { databaseStores, memoryStores, type OfficeStores } from "../stores.ts";
+import { createSweeps } from "../sweeps/sweeps.ts";
 import { createWorkQueue } from "../work/queue.ts";
 import {
   databaseWorkQueueStore,
@@ -91,6 +92,7 @@ const weeklyGaps: RecurringGoalInput = {
   schedule: { frequency: "weekly", days: [1], time: "09:00" },
   tokenCap: null,
   enabled: true,
+  sweep: null,
 };
 
 interface Setup {
@@ -226,7 +228,15 @@ async function setUp(
     now,
   });
   const usage = { tokens: 0 };
+  const sweeps = createSweeps({
+    models: model,
+    github,
+    issues: managerChatIssues(github),
+    requests,
+    events: bus,
+  });
   const goals = createRecurringGoals({
+    sweeps,
     store: stores.recurringGoals,
     floors: stores.floors,
     agents: stores.agents,
@@ -617,6 +627,98 @@ const cases: Case[] = [
           await stores.recurringGoals.get("web-shop", id)
         )?.nextRunAt?.toISOString(),
       ).toBe("2026-12-07T09:00:00.000Z");
+    },
+  ],
+  [
+    "a Sweep run as a Recurring Goal files sweep: issues, proposes no Plan and raises no Plan Notice; its next run files none of them again",
+    async (setup) => {
+      const { github, model, manager, stores, goals } = setup;
+      const id = await made(setup, {
+        name: "Weekly code health",
+        words: "/code-health",
+        schedule: { frequency: "weekly", days: [1], time: "09:00" },
+        tokenCap: null,
+        enabled: true,
+        sweep: "code-health",
+      });
+      const found = (title: string) => ({
+        title,
+        found: `${title}: the type checker reports it.`,
+        where: "src/basket.ts",
+        why: "It hides a bug.",
+        fix: "Type it.",
+      });
+      const sweepAnswer = (...titles: string[]) =>
+        `${chatRequestFence}\n${JSON.stringify({ decision: "file", message: "Two problems worth fixing.", issues: titles.map(found) })}\n\`\`\``;
+      model.answer(
+        manager.id,
+        sweepAnswer("Type the basket's total", "Remove the unused price helper"),
+      );
+      await setup.run(id);
+
+      const filed = (
+        await github.repository(webShop).listIssues({ state: "all" })
+      ).sort((a, b) => a.number - b.number);
+      expect(filed.map(({ title }) => title)).toEqual([
+        "Type the basket's total",
+        "Remove the unused price helper",
+      ]);
+      // Labelled sweep:code-health only: never ai-office, so they wait.
+      expect(filed.map(({ labels }) => labels)).toEqual([
+        ["sweep:code-health"],
+        ["sweep:code-health"],
+      ]);
+      // No Plan, no Batch, no Plan Notice, no work.
+      expect(await stores.batches.open("web-shop")).toEqual([]);
+      expect(setup.ofType("batch.planned")).toEqual([]);
+      expect(
+        (await setup.notices.open()).filter(({ title }) =>
+          title.startsWith("Plan awaiting approval"),
+        ),
+      ).toEqual([]);
+      expect(
+        setup
+          .ofType("issue.label_changed")
+          .filter(({ to }) => to === "needs-work"),
+      ).toEqual([]);
+      expect((await goals.list("web-shop"))[0]?.lastRun).toMatchObject({
+        outcome: "filed",
+        batchId: null,
+        issues: filed.map(({ number }) => number),
+      });
+      expect(setup.ofType("sweep.ran")).toEqual([
+        expect.objectContaining({
+          sweep: "code-health",
+          by: "recurring_goal",
+          outcome: "filed",
+          filed: filed.map(({ number }) => number),
+          recurringGoalId: id,
+        }),
+      ]);
+      expect(setup.ofType("recurring_goal.run_finished")).toEqual([
+        expect.objectContaining({ batchId: null }),
+      ]);
+
+      // The next run is told of them, and files neither again.
+      model.answer(
+        manager.id,
+        sweepAnswer("Type the basket's total", "Remove the unused price helper"),
+      );
+      await setup.run(id);
+      expect(
+        model.requestsOf(manager.id).at(-1)?.system,
+      ).toContain("Type the basket's total");
+      expect(
+        await github.repository(webShop).listIssues({ state: "all" }),
+      ).toHaveLength(2);
+      expect((await goals.list("web-shop"))[0]?.lastRun).toMatchObject({
+        outcome: "skipped",
+      });
+      expect(setup.ofType("sweep.ran").at(-1)).toMatchObject({
+        outcome: "nothing_new",
+        filed: [],
+        notFiledAgain: 2,
+      });
     },
   ],
 ];

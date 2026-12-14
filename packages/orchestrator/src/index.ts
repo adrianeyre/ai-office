@@ -617,6 +617,7 @@ export {
 export { SkillError } from "./skills/errors.ts";
 export {
   createFloorSkills,
+  repositoryVerifySkill,
   resolveFloorSkills,
   type AvailableSkills,
   type FloorSkills,
@@ -1292,3 +1293,22 @@ export {
   type HourlyStatusUpdates,
   type HourlyStatusUpdatesOptions,
 } from "./manager/hourly-status-updates.ts";
+export {
+  createSweeps,
+  sweepIssueBody,
+  sweepIssuesToFile,
+  sweepNote,
+  sweepSystem,
+  type SweepIssueFiler,
+  type SweepResult,
+  type SweepRunInput,
+  type Sweeps,
+  type SweepsOptions,
+} from "./sweeps/sweeps.ts";
+export {
+  createVerificationSkill,
+  verificationIssue,
+  verificationRole,
+  type VerificationSkillOptions,
+  type VerificationSkillRun,
+} from "./verification/verification-skill.ts";

@@ -14,7 +14,11 @@ import type {
 import { createFloorSkills } from "../skills/floor.ts";
 import type { SkillRecord } from "../skills/store.ts";
 import { databaseStores, memoryStores, type OfficeStores } from "../stores.ts";
-import { createManagerChat, type ManagerChatUpdate } from "./chat.ts";
+import {
+  createManagerChat,
+  type ManagerChatOptions,
+  type ManagerChatUpdate,
+} from "./chat.ts";
 import { floorChatSkills } from "./chat-skills.ts";
 
 // Skills in the Manager chat, end to end (PRD FR-74, FR-24): a Floor whose
@@ -93,7 +97,10 @@ function scriptedModel() {
   };
 }
 
-async function setUp(stores: OfficeStores) {
+async function setUp(
+  stores: OfficeStores,
+  more: Pick<ManagerChatOptions, "sweeps" | "verification"> = {},
+) {
   const github = createFakeGitHub();
   github.installRepository(repository);
   // The repository's pdf overrides the office's; its brand-voice is its own.
@@ -157,6 +164,7 @@ async function setUp(stores: OfficeStores) {
     redactor: createRedactor(),
     now: () => new Date(Date.UTC(2026, 9, 10, 12, 0, tick++)),
     skills: floorChatSkills(floorSkills),
+    ...more,
   });
   const updates: ManagerChatUpdate[] = [];
   chat.subscribe("web-shop", (update) => updates.push(update));
@@ -300,6 +308,62 @@ const cases: Case[] = [
       expect(s.model.requests[1]?.system).toContain(
         "## 3. One instruction per step",
       );
+    },
+  ],
+  [
+    "a Sweep and /verification-skill run in plain code, reaching no model, rather than loading instructions (FR-145, FR-149)",
+    async (stores) => {
+      const swept: string[] = [];
+      const verified: number[] = [];
+      const s = await setUp(stores, {
+        sweeps: {
+          run: async (input) => {
+            swept.push(`${input.sweep} by ${input.by}`);
+            await input.say("plan", "Filed 2 issues, labelled sweep:test-audit.");
+            return { outcome: "filed", filed: [4, 5], notFiledAgain: [] };
+          },
+        },
+        verification: async (input) => {
+          verified.push(input.message.id);
+          await input.say("plan", "Filing Add a Verification Skill.");
+        },
+      });
+      const audit = await s.chat.send("web-shop", "/test-audit");
+      expect(audit.message.skill).toMatchObject({
+        name: "test-audit",
+        source: "built-in",
+        chosenBy: "owner",
+      });
+      expect((await s.answerTo(audit.message.id)).text).toBe(
+        "Filed 2 issues, labelled sweep:test-audit.",
+      );
+      expect(swept).toEqual(["test-audit by owner"]);
+
+      const verify = await s.chat.send("web-shop", "/verification-skill");
+      await s.answerTo(verify.message.id);
+      expect(verified).toEqual([verify.message.id]);
+      expect(s.model.requests).toEqual([]);
+
+      // The Manager is never offered them to choose itself.
+      s.model.says("Hello.");
+      await s.answerTo((await s.chat.send("web-shop", "Hi")).message.id);
+      const system = s.model.requests[0]?.system ?? "";
+      expect(system).toContain("- release-notes: ");
+      expect(system).not.toContain("- test-audit: ");
+      expect(system).not.toContain("- verification-skill: ");
+    },
+  ],
+  [
+    "a Sweep cannot run where Sweeps are not set up, and says so",
+    async (stores) => {
+      const s = await setUp(stores);
+      const { message, reply } = await s.chat.send("web-shop", "/ci-audit");
+      expect(reply).toMatchObject({
+        kind: "hint",
+        replyTo: message.id,
+        text: expect.stringContaining("cannot run Sweeps here"),
+      });
+      expect(s.model.requests).toEqual([]);
     },
   ],
   [

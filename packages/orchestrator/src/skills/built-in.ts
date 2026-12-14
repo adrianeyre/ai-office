@@ -154,3 +154,9 @@ export function grillingSkillInstructionsOf(
 /** The instructions `/name` runs for the session-starting Skill `skill`. */
 export const sessionSkillInstructions = (skill: GrillingSkillName): string =>
   grillingSkillInstructionsOf(skill) ?? grillingSkillInstructions;
+
+/** A built-in Skill's instructions, as `SKILL.md` gives them below its frontmatter. */
+export function builtInSkillInstructions(name: string): string | undefined {
+  const found = builtInSkills.find((skill) => skill.name === name);
+  return found === undefined ? undefined : instructionsOf(found);
+}

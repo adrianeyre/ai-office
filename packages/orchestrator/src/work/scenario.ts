@@ -230,6 +230,8 @@ export interface ScenarioOptions {
   readonly decisionModel?: DecisionModelSettings;
   /** A command the coder runs with its Bash tool first, each run. */
   readonly coderCommand?: string;
+  /** Further files the coder writes beside `src/basket.ts`, each run. */
+  readonly coderFiles?: Readonly<Record<string, string>>;
   /**
    * The Floor's Guidelines, as the Owner approved them (Guidelines PRD,
    * FR-105): given them, every flow chooses each task's. None otherwise.
@@ -715,6 +717,9 @@ export async function scenario(
     mounted.push(await mountedMemory("coder", mounts));
     if (options.coderCommand !== undefined) {
       context.print(bash(options.coderCommand));
+    }
+    for (const [path, text] of Object.entries(options.coderFiles ?? {})) {
+      await writeFileIn(context.sh, path, text);
     }
     await coding(context, prompts.length, written, {
       memory: options.proposals?.coder,

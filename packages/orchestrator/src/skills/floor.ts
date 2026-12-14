@@ -4,6 +4,7 @@ import {
   floorErrorCodes,
   isSandboxRole,
   isWritingSkillName,
+  verifySkillName,
   managerRole,
   sandboxStages,
   sandboxRoles,
@@ -550,3 +551,14 @@ export function createFloorSkills(options: FloorSkillsOptions): FloorSkills {
     },
   };
 }
+
+/**
+ * Whether a Floor's repository has a `verify` Skill of its own (FR-151),
+ * as the Floor resolves its Skills: one the Owner reviewed. An office
+ * Skill of that name does not count, nor does a built-in one.
+ */
+export const repositoryVerifySkill =
+  (skills: Pick<FloorSkills, "get">) =>
+  async (floorId: string): Promise<boolean> =>
+    (await skills.get(floorId, verifySkillName).catch(() => undefined))
+      ?.source === "repository";

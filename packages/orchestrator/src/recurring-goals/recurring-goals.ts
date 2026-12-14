@@ -12,6 +12,7 @@ import {
   type RecurringGoalInput,
   type RecurringGoalSkipReason,
   type RecurringGoalUpdate,
+  type SweepName,
 } from "@ai-office/shared";
 
 import { modelOf } from "../agents/agents.ts";
@@ -28,6 +29,7 @@ import {
 } from "../manager/requests.ts";
 import type { ModelClient, ModelMessage } from "../models/client.ts";
 import type { Notices } from "../notices/notices.ts";
+import type { Sweeps } from "../sweeps/sweeps.ts";
 import type {
   RecurringGoalRecord,
   RecurringGoalRunRecord,
@@ -129,6 +131,12 @@ export interface RecurringGoalsOptions {
     ChatRequests,
     "workRoles" | "canResearch" | "batch" | "research"
   >;
+  /**
+   * Runs a Sweep (FR-148), for a Recurring Goal that runs one: its issues
+   * are filed labelled `sweep:<name>`, and no Plan is proposed. Without
+   * it, such a run fails.
+   */
+  readonly sweeps?: Pick<Sweeps, "run">;
   /** Lets a run's research Contractor go, once it has filed (FR-138). */
   readonly release: (floorId: string, agentId: string) => Promise<unknown>;
   /** The Manager's model calls, through the AI Gateway as the Manager. */
@@ -226,6 +234,7 @@ export function createRecurringGoals(
       schedule: { ...goal.schedule, days: [...goal.schedule.days] },
       tokenCap: goal.tokenCap,
       enabled: goal.enabled,
+      sweep: goal.sweep,
       failures: goal.failures,
       createdAt: goal.createdAt.toISOString(),
       nextRunAt: goal.nextRunAt?.toISOString() ?? null,
@@ -531,6 +540,88 @@ export function createRecurringGoals(
     }
   };
 
+  /**
+   * A Sweep's run (FR-148): the Sweep files its issues labelled
+   * `sweep:<name>` and proposes no Plan, under the run's Token Cap, its
+   * one research Contractor let go once it has filed. Throws a
+   * `RunFailure`.
+   */
+  const sweepWork = async (input: {
+    readonly floor: FloorRecord;
+    readonly manager: AgentRecord;
+    readonly goal: RecurringGoalRecord;
+    readonly sweep: SweepName;
+    readonly started: Date;
+    readonly researchers: AgentRecord[];
+  }): Promise<{ issues: readonly number[] }> => {
+    const { floor, manager, goal, sweep, started, researchers } = input;
+    const sweeps = options.sweeps;
+    if (sweeps === undefined) {
+      throw new RunFailure("Sweeps cannot run here");
+    }
+    const cap = goal.tokenCap ?? (await options.officeTokenCap());
+    const used = async () =>
+      (await options.tokensUsed?.(
+        [manager.id, ...researchers.map(({ id }) => id)],
+        started,
+      )) ?? 0;
+    const overCap = () =>
+      new RunFailure(`it reached its per-run Token Cap of ${tokensText(cap)}`);
+    if ((await used()) >= cap) {
+      throw overCap();
+    }
+    const message = await options.chat.keep(floor.id, `/${sweep}`);
+    const say = (kind: "plan" | "progress" | "error", text: string) =>
+      options.chat.say(floor.id, kind, text, message.id);
+    const controller = new AbortController();
+    // Its tokens are read every few seconds while it runs.
+    const watch = setInterval(() => {
+      void used().then((tokens) => {
+        if (tokens >= cap) {
+          controller.abort(overCap());
+        }
+      }, report);
+    }, capPollMs);
+    try {
+      const result = await sweeps.run({
+        floor,
+        manager,
+        sweep,
+        by: "recurring_goal",
+        message: { id: message.id, text: `/${sweep}` },
+        say,
+        signal: controller.signal,
+        recurringGoalId: goal.id,
+        onResearcher: (agent) => {
+          researchers.push(agent);
+        },
+      });
+      if (controller.signal.reason instanceof RunFailure) {
+        throw new RunFailure(controller.signal.reason.message, result.filed);
+      }
+      if (result.outcome === "failed") {
+        throw new RunFailure(
+          `its Sweep failed: ${result.reason ?? "it could not file"}`,
+          result.filed,
+        );
+      }
+      return { issues: result.filed };
+    } finally {
+      clearInterval(watch);
+      for (const researcher of researchers.splice(0)) {
+        try {
+          await options.release(floor.id, researcher.id);
+          await say(
+            "progress",
+            `${researcher.name} left: the run has filed its issues.`,
+          );
+        } catch (error) {
+          report(error);
+        }
+      }
+    }
+  };
+
   /** A failed run: its Notice, and the third in a row turns it off. */
   const failed = async (
     floor: FloorRecord,
@@ -693,6 +784,61 @@ export function createRecurringGoals(
       return remember(...agents);
     };
     try {
+      if (goal.sweep !== null) {
+        const swept = await sweepWork({
+          floor,
+          manager,
+          goal,
+          sweep: goal.sweep,
+          started,
+          researchers,
+        });
+        const used = await tokens();
+        await store.update(floor.id, goal.id, { failures: 0 }, now());
+        await store.endRun(
+          run.id,
+          swept.issues.length === 0
+            ? {
+                outcome: "skipped",
+                reason: recurringGoalSkipText.nothing_new,
+                batchId: null,
+                issues: [],
+                tokens: used,
+              }
+            : {
+                outcome: "filed",
+                reason: "",
+                batchId: null,
+                issues: swept.issues,
+                tokens: used,
+              },
+          now(),
+        );
+        await events.publish(
+          swept.issues.length === 0
+            ? {
+                type: "recurring_goal.run_skipped",
+                version: 1,
+                floorId: floor.id,
+                recurringGoalId: goal.id,
+                name: goal.name,
+                runId: run.id,
+                reason: "nothing_new",
+              }
+            : {
+                type: "recurring_goal.run_finished",
+                version: 1,
+                floorId: floor.id,
+                recurringGoalId: goal.id,
+                name: goal.name,
+                runId: run.id,
+                batchId: null,
+                issues: [...swept.issues],
+                tokens: used,
+              },
+        );
+        return;
+      }
       const planned = await work({
         floor,
         manager,

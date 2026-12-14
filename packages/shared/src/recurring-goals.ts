@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { defaultTimeZone, isTimeZone } from "./people.ts";
 import { addDays, dayIn, weekdayOf } from "./status-update.ts";
+import { sweepSkillNames } from "./built-in-skills.ts";
+import { sweepNameSchema } from "./sweeps.ts";
 import { tokenCapSchema } from "./token-caps.ts";
 
 // Recurring Goals (Scorecards PRD, FR-136 to FR-141; ADR 0018): a Goal the
@@ -114,6 +116,12 @@ export const recurringGoalInputSchema = z.strictObject({
    */
   tokenCap: tokenCapSchema.default(null),
   enabled: z.boolean().default(true),
+  /**
+   * The Sweep it runs (FR-148), such as `test-audit`, instead of working
+   * its words as a Goal: its runs file issues labelled `sweep:<name>` and
+   * propose no Plan. Null for a Goal.
+   */
+  sweep: sweepNameSchema.nullable().default(null),
 });
 export type RecurringGoalInput = z.infer<typeof recurringGoalInputSchema>;
 
@@ -125,6 +133,7 @@ export const recurringGoalUpdateSchema = z
     schedule: recurringGoalScheduleSchema,
     tokenCap: tokenCapSchema,
     enabled: z.boolean(),
+    sweep: sweepNameSchema.nullable(),
   })
   .partial()
   .refine((update) => Object.keys(update).length > 0, {
@@ -136,6 +145,8 @@ export type RecurringGoalUpdate = z.infer<typeof recurringGoalUpdateSchema>;
 export const recurringGoalRunOutcomes = [
   "running",
   "planned",
+  /** A Sweep's run that filed issues, proposing no Plan (FR-148). */
+  "filed",
   "skipped",
   "failed",
 ] as const;
@@ -192,6 +203,8 @@ export const recurringGoalSchema = z.object({
   }),
   tokenCap: z.number().int().positive().nullable(),
   enabled: z.boolean(),
+  /** The Sweep it runs, or null for a Goal (FR-148). */
+  sweep: z.enum(sweepSkillNames).nullable(),
   /** Its failed runs in a row; three turn it off (FR-140). */
   failures: z.number().int().min(0),
   createdAt: z.iso.datetime({ offset: true }),

@@ -33,6 +33,19 @@ const input: QaPromptInput = {
 };
 
 describe("qaPrompt", () => {
+  it("tells QA to follow the repository's verify Skill, and report on it, only when the repository has one (FR-151)", () => {
+    const prompt = qaPrompt({ ...input, verifySkill: true });
+    expect(prompt).toContain("## The repository's verify Skill");
+    expect(prompt).toContain("Follow it, step by step, as well as running the tests.");
+    expect(prompt).toContain(
+      "    Verification: followed, or not followed and why; then each of its steps that failed, a line each starting with -",
+    );
+    // Without one, or with only an office Skill of that name, as it was.
+    expect(qaPrompt({ ...input, verifySkill: false })).toBe(qaPrompt(input));
+    expect(qaPrompt(input)).not.toContain("verify Skill");
+    expect(qaPrompt(input)).not.toContain("Verification:");
+  });
+
   it("asks for the tests, missing tests, a web UI with Playwright, and a report", () => {
     const prompt = qaPrompt(input);
     expect(prompt).toContain(
