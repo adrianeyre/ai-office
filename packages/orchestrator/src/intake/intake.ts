@@ -13,6 +13,7 @@ import {
   guidelineLabel,
   roleLabel,
   sizeLabels,
+  sweepLabels,
   type IntakeSettings,
   type PipelineStage,
   type Role,
@@ -274,6 +275,11 @@ export function createIntake(options: IntakeOptions): Intake {
       }
       // The labels that force an issue's Size (Scorecards PRD, FR-132).
       for (const label of sizeLabels) {
+        await repository.ensureLabel(label);
+      }
+      // The labels of the issues each Sweep files (Proofs, Plan Checks and
+      // Sweeps PRD, FR-146).
+      for (const label of sweepLabels) {
         await repository.ensureLabel(label);
       }
       labelled.add(floor.id);

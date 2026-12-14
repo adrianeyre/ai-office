@@ -7,6 +7,7 @@ import {
   type OfficeEvent,
 } from "@ai-office/events";
 import { createFakeGitHub, type FakeGitHub } from "@ai-office/github/testing";
+import type { PlanCheck } from "@ai-office/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { AgentRecord } from "../agents/store.ts";
@@ -38,6 +39,8 @@ interface Setup {
   readonly reviewer: AgentRecord;
   /** What the request history holds of each issue's Gateway requests. */
   readonly usage: Map<number, IssueUsage[]>;
+  /** Each issue's Batch's Plan Check, and whether it is the Batch's first. */
+  readonly planChecks: Map<number, { first: boolean; check: PlanCheck }>;
   /** The clock, which the test moves on. */
   readonly clock: { now: Date };
   publish(event: OfficeEvent): Promise<void>;
@@ -72,6 +75,7 @@ async function setUp(
     throw new Error("A new Floor has a coder and a reviewer.");
   }
   const usage = new Map<number, IssueUsage[]>();
+  const planChecks = new Map<number, { first: boolean; check: PlanCheck }>();
   const clock = { now: new Date("2026-11-20T10:00:00.000Z") };
   const recorder = createScorecardRecorder({
     store: stores.scorecards,
@@ -83,6 +87,7 @@ async function setUp(
     usage: (_floorId, issue) => Promise.resolve(usage.get(issue) ?? []),
     sizeOf: async (floorId, issue) =>
       (await stores.triage.get(floorId, issue))?.size ?? null,
+    planCheckOf: (_floorId, issue) => Promise.resolve(planChecks.get(issue)),
     github: fake,
     now: () => clock.now,
   });
@@ -95,6 +100,7 @@ async function setUp(
     coder,
     reviewer,
     usage,
+    planChecks,
     clock,
     publish: async (event) => {
       await bus.publish(event);
@@ -254,6 +260,12 @@ const cases: Case[] = [
         roundsToApproval: 2,
         qaRoundsFailed: 1,
         contractor: false,
+        unprovenComments: 0,
+        proofsHeld: 0,
+        planFindingsRaised: 0,
+        planFindingsAccepted: 0,
+        premiseRounds: 0,
+        premiseRoundsResolved: 0,
         endedAt: current.clock.now,
       };
       expect(recorded).toEqual([
@@ -303,6 +315,140 @@ const cases: Case[] = [
           estimatedCostUsd: 0.12,
         },
       ]);
+    },
+  ],
+
+  [
+    "records Proofs that held and Unproven comments, Premise Rounds and whether they ended without a second stall, and a Batch's Plan Check findings on its first issue alone",
+    async (stores, bus) => {
+      current = await setUp(stores, bus);
+      const { coder, reviewer } = current;
+      for (const issue of [4, 5]) {
+        for (const event of worked(current, issue)) {
+          await current.publish(event);
+        }
+      }
+      // Round 1 on #4: one blocking comment whose Proof held, one posted
+      // Unproven as a nit.
+      await current.stores.reviews.recordVerdict({
+        floorId: "web-shop",
+        issue: 4,
+        pullRequest: 12,
+        round: 1,
+        agentId: reviewer.id,
+        headSha: sha,
+        verdict: {
+          verdict: "changes_requested",
+          summary: "One problem.",
+          comments: [
+            {
+              severity: "blocking",
+              path: "src/basket.ts",
+              line: 1,
+              body: "Total is wrong.",
+              proof: {
+                kind: "command",
+                command: "pnpm test",
+                expected: "expected 90",
+              },
+              proofResult: { outcome: "held", output: "expected 90" },
+            },
+            {
+              severity: "nit",
+              path: "src/basket.ts",
+              line: 2,
+              body: "No test.",
+              unproven: "missing",
+            },
+          ],
+        },
+        reviewUrl: `${url}#review-1`,
+        createdAt: new Date("2026-11-20T01:00:00.000Z"),
+      });
+      // #4 had a Premise Round, and stalled no more; #5 stalled again.
+      const premise = (
+        issue: number,
+        outcome: "tested" | "stalled_again",
+      ): OfficeEvent => ({
+        type: "review.premise_round",
+        version: 1,
+        floorId: "web-shop",
+        agentId: coder.id,
+        issue,
+        pullRequest: 12,
+        round: 3,
+        outcome,
+        premise: "save() is called once per request.",
+        command: "pnpm test probe",
+        output: "save called twice",
+      });
+      await current.publish(premise(4, "tested"));
+      await current.publish(premise(5, "tested"));
+      await current.publish(premise(5, "stalled_again"));
+      // #4 and #5 were one Batch, #4 first: its findings count on #4.
+      const check: PlanCheck = {
+        reviewers: [
+          { agentId: reviewer.id, name: reviewer.name, answered: true },
+        ],
+        findings: [
+          {
+            agentId: reviewer.id,
+            reviewer: reviewer.name,
+            kind: "order",
+            text: "#5 builds on #4.",
+            accepted: true,
+            reason: "Reordered.",
+          },
+          {
+            agentId: reviewer.id,
+            reviewer: reviewer.name,
+            kind: "smaller",
+            text: "#5 could go.",
+            accepted: false,
+            reason: "It is needed.",
+          },
+        ],
+        unchecked: false,
+      };
+      current.planChecks.set(4, { first: true, check });
+      current.planChecks.set(5, { first: false, check });
+      await current.publish(merged(4));
+      await current.publish(merged(5));
+
+      const recorded = await current.recorded();
+      const counts = (issue: number, agentId: string) => {
+        const entry = recorded.find(
+          (row) => row.issue === issue && row.agentId === agentId,
+        );
+        return {
+          unprovenComments: entry?.unprovenComments,
+          proofsHeld: entry?.proofsHeld,
+          planFindingsRaised: entry?.planFindingsRaised,
+          planFindingsAccepted: entry?.planFindingsAccepted,
+          premiseRounds: entry?.premiseRounds,
+          premiseRoundsResolved: entry?.premiseRoundsResolved,
+        };
+      };
+      expect(counts(4, reviewer.id)).toEqual({
+        unprovenComments: 1,
+        proofsHeld: 1,
+        planFindingsRaised: 2,
+        planFindingsAccepted: 1,
+        premiseRounds: 0,
+        premiseRoundsResolved: 0,
+      });
+      expect(counts(5, reviewer.id)).toMatchObject({
+        planFindingsRaised: 0,
+        planFindingsAccepted: 0,
+      });
+      expect(counts(4, coder.id)).toMatchObject({
+        premiseRounds: 1,
+        premiseRoundsResolved: 1,
+      });
+      expect(counts(5, coder.id)).toMatchObject({
+        premiseRounds: 1,
+        premiseRoundsResolved: 0,
+      });
     },
   ],
 
@@ -580,6 +726,12 @@ describe("the Scorecard's records", () => {
       failures: 0,
       roundsReviewed: 0,
       blockingComments: 0,
+      unprovenComments: 0,
+      proofsHeld: 0,
+      planFindingsRaised: 0,
+      planFindingsAccepted: 0,
+      premiseRounds: 0,
+      premiseRoundsResolved: 0,
       inputTokens: 1,
       outputTokens: 1,
       estimatedCostUsd: 0,
@@ -621,6 +773,12 @@ describe("adding the records up", () => {
     failures: 0,
     roundsReviewed: 0,
     blockingComments: 0,
+    unprovenComments: 0,
+    proofsHeld: 0,
+    planFindingsRaised: 0,
+    planFindingsAccepted: 0,
+    premiseRounds: 0,
+    premiseRoundsResolved: 0,
     inputTokens: 0,
     outputTokens: 0,
     estimatedCostUsd: 0,
@@ -646,6 +804,9 @@ describe("adding the records up", () => {
       roundsToApproval: 2,
       qaRoundsFailed: 1,
       stalls: 1,
+      // A Premise Round, after which it did not stall again.
+      premiseRounds: 1,
+      premiseRoundsResolved: 1,
       inputTokens: 1800,
       outputTokens: 200,
       estimatedCostUsd: 1,
@@ -691,6 +852,12 @@ describe("adding the records up", () => {
       stage: "review",
       roundsReviewed: 2,
       blockingComments: 3,
+      // Three blocking comments whose Proofs held, and one Unproven; two
+      // Plan Check findings, one accepted.
+      proofsHeld: 3,
+      unprovenComments: 1,
+      planFindingsRaised: 2,
+      planFindingsAccepted: 1,
       inputTokens: 200,
       estimatedCostUsd: 0.1,
     }),
@@ -711,6 +878,8 @@ describe("adding the records up", () => {
         stalls: 1,
         failures: 2,
         handedToOwner: 1,
+        premiseRounds: 1,
+        premiseRoundsResolved: 1,
         tokens: 4000,
         estimatedCostUsd: 1.8,
         tokensPerMergedIssue: 2000,
@@ -726,9 +895,40 @@ describe("adding the records up", () => {
         roundsReviewed: 3,
         blockingComments: 3,
         blockingPerRound: 1,
+        unprovenComments: 1,
+        unprovenPerRound: 0.33,
+        proofsHeld: 3,
+        proofsHeldShare: 0.75,
+        planFindingsRaised: 2,
+        planFindingsAccepted: 1,
         tokens: 300,
         estimatedCostUsd: 0.15,
       },
+    ]);
+  });
+
+  it("breaks the Proof, Premise Round and Plan Check counts down by Role, Model, Floor and Size like the rest", () => {
+    for (const by of ["role", "model", "floor", "size"] as const) {
+      const { work, review } = scorecardOf(rows, by, names);
+      expect(work.reduce((total, item) => total + item.premiseRounds, 0)).toBe(
+        1,
+      );
+      expect(review.reduce((total, item) => total + item.proofsHeld, 0)).toBe(
+        3,
+      );
+      expect(
+        review.reduce((total, item) => total + item.planFindingsAccepted, 0),
+      ).toBe(1);
+    }
+    expect(
+      scorecardOf(rows, "size", names).work.map(({ key, premiseRounds }) => [
+        key,
+        premiseRounds,
+      ]),
+    ).toEqual([
+      ["small", 0],
+      ["medium", 1],
+      ["large", 0],
     ]);
   });
 
@@ -793,6 +993,14 @@ describe("adding the records up", () => {
     expect(review[0]).toMatchObject({
       roundsReviewed: 0,
       blockingPerRound: null,
+      unprovenPerRound: null,
+      proofsHeldShare: null,
+      planFindingsRaised: 0,
+      planFindingsAccepted: 0,
+    });
+    expect(work[0]).toMatchObject({
+      premiseRounds: 0,
+      premiseRoundsResolved: 0,
     });
   });
 

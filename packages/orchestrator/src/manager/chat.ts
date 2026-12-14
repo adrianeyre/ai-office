@@ -10,7 +10,9 @@ import {
   grillingDraftsIssues,
   grillingSourcePaths,
   grillingWritesDocuments,
+  builtInSkillAction,
   isGrillingSkillName,
+  isSweepName,
   isSandboxRole,
   issueDraftsProblem,
   managerChatErrorCodes,
@@ -112,6 +114,8 @@ import {
   specStanding,
 } from "../grilling/spec.ts";
 import { grillingSkillInstructions } from "../grilling/skill.ts";
+import type { Sweeps } from "../sweeps/sweeps.ts";
+import type { VerificationSkillRun } from "../verification/verification-skill.ts";
 import type { GrillingStore } from "../grilling/store.ts";
 import type { TaskGuidelines } from "../guidelines/tasks.ts";
 import type { PromptBudgetOf } from "../memory/budget.ts";
@@ -530,6 +534,16 @@ export interface ManagerChatOptions {
    * the Manager only talks and takes typed commands.
    */
   readonly requests?: ChatRequests;
+  /**
+   * Runs a Sweep (FR-145): `/test-audit`, `/code-health`, `/ci-audit` or
+   * `/shared-code`. Without it, they cannot be run here.
+   */
+  readonly sweeps?: Pick<Sweeps, "run">;
+  /**
+   * Runs `/verification-skill` (FR-149): files the issue "Add a
+   * Verification Skill" and starts its Batch. Without it, it cannot run.
+   */
+  readonly verification?: (input: VerificationSkillRun) => Promise<void>;
   /**
    * The files and images the Owner attaches (FR-24): bound to the message
    * that sends them, and given to the Model with it. Without it, a message
@@ -1328,8 +1342,11 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
           asked.skill === null && session === undefined && !goal
             ? (await skillsOf(floor.id).catch(() => noSkills)).skills.filter(
                 ({ name, source }) =>
-                  !(source === "built-in" && isGrillingSkillName(name)) &&
-                  !loaded.some((skill) => skill.name === name),
+                  !(
+                    source === "built-in" &&
+                    (isGrillingSkillName(name) ||
+                      builtInSkillAction(name) !== undefined)
+                  ) && !loaded.some((skill) => skill.name === name),
               )
             : [];
         const workRoles =
@@ -3631,6 +3648,79 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
           busy.delete(floorId);
           return { message, reply: outcome };
         }
+      }
+      // A Sweep (FR-145): run in plain code, filing issues and starting
+      // no work; and `/verification-skill` (FR-149), filing one issue and
+      // starting its Batch.
+      const action =
+        ran?.source === "built-in" && noSkill === undefined
+          ? builtInSkillAction(ran.name)
+          : undefined;
+      if (action !== undefined && ran !== undefined) {
+        const say = async (
+          kind: "plan" | "progress" | "error",
+          said: string,
+        ): Promise<void> => {
+          await keep({
+            floorId,
+            kind,
+            text: said,
+            command: null,
+            replyTo: message.id,
+            agentId: manager.id,
+            model: null,
+          });
+        };
+        const cannot =
+          action === "sweep"
+            ? options.sweeps === undefined
+              ? `${manager.name} cannot run Sweeps here: no GitHub App is set up.`
+              : undefined
+            : options.verification === undefined
+              ? `${manager.name} cannot start work here: no sandbox runner is set up.`
+              : undefined;
+        if (cannot !== undefined) {
+          try {
+            const reply = await keep({
+              floorId,
+              kind: "hint",
+              text: cannot,
+              command: null,
+              replyTo: message.id,
+              agentId: manager.id,
+              model: null,
+            });
+            return { message, reply };
+          } finally {
+            busy.delete(floorId);
+          }
+        }
+        const name = ran.name;
+        return inBackground(async (controller) => {
+          try {
+            if (action === "sweep" && isSweepName(name)) {
+              await options.sweeps?.run({
+                floor,
+                manager,
+                sweep: name,
+                by: "owner",
+                message: { id: message.id, text: message.text },
+                say,
+                signal: controller.signal,
+              });
+            } else if (action === "verification") {
+              await options.verification?.({
+                floor,
+                manager,
+                message: { id: message.id, text: message.text },
+                say,
+                signal: controller.signal,
+              });
+            }
+          } finally {
+            busy.delete(floorId);
+          }
+        });
       }
       // The Model answers within a session that runs, with it in its prompt.
       const inSession =

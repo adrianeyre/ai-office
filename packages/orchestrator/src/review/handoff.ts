@@ -1,3 +1,9 @@
+import {
+  unprovenReasonText,
+  type Proof,
+  type ProofResult,
+} from "@ai-office/shared";
+
 import type { Rebase } from "../git/publish.ts";
 import { withoutProposals } from "../memory/memory.ts";
 import type { HandoffSummary, VerdictRecord } from "./store.ts";
@@ -59,6 +65,10 @@ export interface BlockingComment {
   readonly path: string;
   readonly line: number;
   readonly body: string;
+  /** Its Proof, on a Floor that requires Proofs (FR-152). */
+  readonly proof?: Proof;
+  /** What its Proof showed, with its output, masked and cut. */
+  readonly proofResult?: ProofResult;
 }
 
 /** The blocking comments of a round's verdicts, in order. */
@@ -69,17 +79,53 @@ export const blockingComments = (
   verdicts.flatMap(({ agentId, verdict }) =>
     verdict.comments
       .filter(({ severity }) => severity === "blocking")
-      .map(({ path, line, body }) => ({
+      .map(({ path, line, body, proof, proofResult }) => ({
         reviewer: nameOf(agentId),
         path,
         line,
         body,
+        ...(proof === undefined ? {} : { proof }),
+        ...(proofResult === undefined ? {} : { proofResult }),
       })),
   );
 
 /** One blocking comment on one line. */
 export const describeComment = (comment: BlockingComment): string =>
   `${comment.path} line ${String(comment.line)} (${comment.reviewer}): ${comment.body}`;
+
+/** A Proof in a line: what it ran or cites. */
+export const describeProof = (proof: Proof): string =>
+  proof.kind === "command"
+    ? `the command \`${proof.command}\`, whose output shows "${proof.expected}"`
+    : proof.kind === "test"
+      ? `the test ${proof.path}, run with \`${proof.command}\`, whose output shows "${proof.expected}"`
+      : proof.guideline !== undefined
+        ? `the Guideline "${proof.guideline}": "${proof.quote}"`
+        : `Acceptance Criterion ${proof.criterion ?? ""}: "${proof.quote}"`;
+
+/**
+ * A blocking comment's Proof and what it showed, for the coder fixing it
+ * (FR-158): the command or citation, its output, and a Test Proof's test,
+ * offered to add to the branch.
+ */
+export function proofLines(comment: BlockingComment): string[] {
+  const { proof, proofResult } = comment;
+  if (proof === undefined) {
+    return [];
+  }
+  return [
+    `Proof: ${describeProof(proof)}.`,
+    ...(proofResult === undefined || proofResult.output.trim() === ""
+      ? []
+      : ["Its output:", proofResult.output.trim()]),
+    ...(proof.kind === "test"
+      ? [
+          `The reviewer's test, which shows the failure: you may add it to the branch as ${proof.path}, so it passes once the fix is in.`,
+          proof.content.trim(),
+        ]
+      : []),
+  ];
+}
 
 const names = (list: readonly string[]): string =>
   list.length <= 1
@@ -164,7 +210,11 @@ export function reviewersHandoff(input: {
     ),
     check: part(
       `Fix ${blocking.length === 1 ? "this blocking comment" : `these ${String(blocking.length)} blocking comments`}, and only ${blocking.length === 1 ? "it" : "them"}: ${blocking
-        .map(describeComment)
+        .map((comment) =>
+          comment.proof === undefined
+            ? describeComment(comment)
+            : `${describeComment(comment)} (Proof: ${describeProof(comment.proof)}${comment.proof.kind === "test" ? "; its test is offered to add" : ""})`,
+        )
         .join("; ")}`,
     ),
     risks: part(
@@ -186,8 +236,14 @@ export function approvalHandoff(input: {
   readonly coder: HandoffSummary | undefined;
 }): HandoffSummary {
   const nits = input.verdicts.flatMap(({ agentId, verdict }) =>
-    verdict.comments.map((comment) => ({
-      ...comment,
+    verdict.comments.map(({ path, line, body, unproven }): BlockingComment => ({
+      path,
+      line,
+      // An Unproven comment says so, and why (FR-156).
+      body:
+        unproven === undefined
+          ? body
+          : `${body} (Unproven: ${unprovenReasonText[unproven]})`,
       reviewer: input.nameOf(agentId),
     })),
   );
@@ -207,5 +263,57 @@ export function approvalHandoff(input: {
           : ` Nits left aside: ${nits.map(describeComment).join("; ")}`
       }`,
     ),
+  };
+}
+
+/** What the coder said in its Premise Round (FR-162). */
+export interface Premise {
+  /** What it believes about the blocking comments. */
+  readonly premise: string;
+  /** The command it ran to test that directly. */
+  readonly command: string;
+  /** What the command printed. */
+  readonly output: string;
+}
+
+/** The most of a premise kept, and of its command. */
+const maxPremise = 1000;
+const maxPremiseCommand = 2000;
+
+/**
+ * The last `<premise>` block in the coder's text, from its `Premise:`,
+ * `Command:` and `Output:` lines (each running to the next); undefined
+ * when there is none, or it states no premise.
+ */
+export function parsePremise(text: string | null): Premise | undefined {
+  const blocks = [...(text ?? "").matchAll(/<premise>([\s\S]*?)<\/premise>/gi)];
+  const last = blocks.at(-1)?.[1];
+  if (last === undefined) {
+    return undefined;
+  }
+  const found: Partial<Record<"premise" | "command" | "output", string>> = {};
+  let current: keyof typeof found | undefined;
+  for (const line of last.split("\n")) {
+    const start = /^\s*[-*]?\s*(premise|command|output)\s*:\s*(.*)$/i.exec(
+      line,
+    );
+    if (start !== null) {
+      current = start[1]?.toLowerCase() as keyof typeof found;
+      found[current] = start[2] ?? "";
+    } else if (current !== undefined) {
+      found[current] = `${found[current] ?? ""}\n${line}`;
+    }
+  }
+  const premise = (found.premise ?? "").trim();
+  if (premise === "") {
+    return undefined;
+  }
+  return {
+    premise: premise.slice(0, maxPremise),
+    command: (found.command ?? "")
+      .trim()
+      .replace(/^`+|`+$/g, "")
+      .slice(0, maxPremiseCommand),
+    output: (found.output ?? "").trim().replace(/^```\w*\n?|\n?```$/g, ""),
   };
 }

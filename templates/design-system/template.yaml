@@ -25,6 +25,7 @@ settings:
   testCommand: npm run test:components && npm run test:visual && npm run check:contrast
   mergePolicy: send_to_me
   roundCap: 10
+  proofsRequired: true
   requiredReviewers: [accessibility-reviewer]
 manager:
   planningGuidance: |-

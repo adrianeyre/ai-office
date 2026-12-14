@@ -5,8 +5,10 @@ import {
 } from "@ai-office/db";
 import {
   recurringGoalFrequencies,
+  isSweepName,
   recurringGoalRunOutcomes,
   type RecurringGoalRunOutcome,
+  type SweepName,
   type RecurringGoalSchedule,
 } from "@ai-office/shared";
 import { and, desc, eq, isNotNull, lte, sql } from "drizzle-orm";
@@ -26,6 +28,8 @@ export interface RecurringGoalRecord {
   /** Null for the office's daily Token Cap. */
   readonly tokenCap: number | null;
   readonly enabled: boolean;
+  /** The Sweep it runs (FR-148); null for a Goal, whose words are worked. */
+  readonly sweep: SweepName | null;
   /** Its failed runs in a row. */
   readonly failures: number;
   /** When it next comes round; null while it is off. */
@@ -37,7 +41,7 @@ export interface RecurringGoalRecord {
 /** What the Owner writes of a Recurring Goal, and what AI Office keeps. */
 export type RecurringGoalFields = Pick<
   RecurringGoalRecord,
-  "name" | "words" | "schedule" | "tokenCap" | "enabled"
+  "name" | "words" | "schedule" | "tokenCap" | "enabled" | "sweep"
 >;
 
 /** One run of a Recurring Goal. */
@@ -247,6 +251,7 @@ const toGoal = (row: GoalRow): RecurringGoalRecord => ({
   },
   tokenCap: row.tokenCap,
   enabled: row.enabled,
+  sweep: row.sweep !== null && isSweepName(row.sweep) ? row.sweep : null,
   failures: row.failures,
   nextRunAt: row.nextRunAt,
   createdAt: row.createdAt,
@@ -335,6 +340,7 @@ export function databaseRecurringGoalStore(db: Database): RecurringGoalStore {
             time: fields.schedule.time,
             tokenCap: fields.tokenCap,
             enabled: fields.enabled,
+            sweep: fields.sweep,
             nextRunAt: fields.nextRunAt,
             createdAt: at,
             updatedAt: at,

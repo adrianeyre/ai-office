@@ -7,6 +7,7 @@ import {
   defaultTeamRoles,
   managerInstructionsOf,
   managerRole,
+  writingSkillNames,
 } from "@ai-office/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -26,6 +27,9 @@ import {
 // under `templates/`: every file there passes the schema, Development is
 // the team and settings every Floor had before templates, and Blank is a
 // Manager only. A broken file fails the load with its path.
+
+/** The writing Skills, which the writer Roles list (FR-144). */
+const writing = [...writingSkillNames];
 
 /** Every file under `dir`, relative to it, with `/`. */
 async function everyFile(dir: string): Promise<string[]> {
@@ -75,6 +79,22 @@ describe("the built-in Floor Templates", () => {
     }
   });
 
+  it("requires Proofs on Development, Mobile app, Infrastructure, Design system and Data and analytics, and on no other (FR-152)", async () => {
+    const templates = await loadFloorTemplates();
+    expect(
+      templates
+        .filter(({ settings }) => settings.proofsRequired)
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual([
+      "data-and-analytics",
+      "design-system",
+      "development",
+      "infrastructure",
+      "mobile-app",
+    ]);
+  });
+
   it("Development is the team and settings every Floor had before templates", async () => {
     const [development] = await loadFloorTemplates();
     expect(development).toMatchObject({
@@ -102,6 +122,7 @@ describe("the built-in Floor Templates", () => {
       mergePolicy: defaultFloorSettings.mergePolicy,
       roundCap: defaultFloorSettings.roundCap,
       stallDetection: true,
+      proofsRequired: true,
       requiredReviewers: ["reviewer"],
     });
     // Its Manager has no instructions of its own, as before.
@@ -125,6 +146,7 @@ describe("the built-in Floor Templates", () => {
         mergePolicy: "send_to_me",
         roundCap: 10,
         stallDetection: true,
+        proofsRequired: false,
         requiredReviewers: [],
       },
     });
@@ -145,7 +167,7 @@ describe("the built-in Floor Templates", () => {
       theme: "stockroom",
       team: [
         ["merchandiser", "merchandiser", "work", "Claude", ["product-data"]],
-        ["copywriter", "copywriter", "work", "Claude", []],
+        ["copywriter", "copywriter", "work", "Claude", writing],
         [
           "storefront-developer",
           "storefront developer",
@@ -181,7 +203,7 @@ describe("the built-in Floor Templates", () => {
       theme: "studio",
       team: [
         ["web-developer", "web developer", "work", "Claude", ["site-checks"]],
-        ["copywriter", "copywriter", "work", "Claude", []],
+        ["copywriter", "copywriter", "work", "Claude", writing],
         ["seo-specialist", "SEO specialist", "work", "Claude", ["seo-basics"]],
         ["conversion-reviewer", "conversion reviewer", "review", "ChatGPT", []],
       ],
@@ -197,9 +219,9 @@ describe("the built-in Floor Templates", () => {
       icon: "pen-line",
       theme: "editorial",
       team: [
-        ["writer", "writer", "work", "Claude", ["content-checks"]],
+        ["writer", "writer", "work", "Claude", ["content-checks", ...writing]],
         ["seo-specialist", "SEO specialist", "work", "Claude", ["seo-basics"]],
-        ["editor", "editor", "review", "ChatGPT", []],
+        ["editor", "editor", "review", "ChatGPT", writing],
         [
           "fact-checker",
           "fact-checker",
@@ -225,7 +247,7 @@ describe("the built-in Floor Templates", () => {
           "technical writer",
           "work",
           "Claude",
-          ["docs-checks", "runnable-examples"],
+          ["docs-checks", "runnable-examples", ...writing],
         ],
         ["docs-reviewer", "docs reviewer", "review", "ChatGPT", []],
         [
@@ -404,6 +426,15 @@ describe("the built-in Floor Templates", () => {
         mergePolicy: "send_to_me",
         roundCap: 10,
         stallDetection: true,
+        // Proofs are on where a failure can be shown by running something.
+        proofsRequired: (
+          [
+            "data-and-analytics",
+            "design-system",
+            "infrastructure",
+            "mobile-app",
+          ] as string[]
+        ).includes(expected.id),
         requiredReviewers: expected.requiredReviewers,
       });
       expect(template?.skills.map(({ name }) => name)).toEqual(expected.skills);

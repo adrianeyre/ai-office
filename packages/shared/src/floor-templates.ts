@@ -156,6 +156,11 @@ export const templateSettingsSchema = z.strictObject({
   /** Whether stalled Review Loops escalate early (FR-28); on if left out. */
   stallDetection: floorSettingsSchema.shape.stallDetection.default(true),
   /**
+   * Whether a new Floor from it needs a Proof on each blocking review
+   * comment (Proofs, Plan Checks and Sweeps PRD, FR-152); off if left out.
+   */
+  proofsRequired: floorSettingsSchema.shape.proofsRequired.default(false),
+  /**
    * The template's review-Stage Roles whose Agents are the Floor's
    * required reviewers (FR-27).
    */

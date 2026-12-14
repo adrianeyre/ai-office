@@ -1,3 +1,5 @@
+import { technicalWritingSkillName, unslopSkillName } from "@ai-office/shared";
+
 import {
   command,
   commitRules,
@@ -77,6 +79,16 @@ export interface DocsPromptInput {
   readonly budget?: PromptBudget;
 }
 
+/**
+ * How the docs Stage writes (Proofs, Plan Checks and Sweeps PRD, FR-144):
+ * to the `/technical-writing` standard, then checked with `/unslop`, both
+ * mounted with its Skills.
+ */
+export const writingLines: readonly string[] = [
+  `- Write to the standard of the \`${technicalWritingSkillName}\` Skill, which is among your Skills: the right kind of document, short active sentences, one instruction per step, the repository's glossary terms and plain English.`,
+  `- Then check what you wrote with the \`${unslopSkillName}\` Skill, which is among your Skills too, and fix what it finds, keeping every fact.`,
+];
+
 export function docsPrompt(input: DocsPromptInput): string {
   const { floor, agent, issue, branch, role } = input;
   const number = String(issue.number);
@@ -123,6 +135,8 @@ export function docsPrompt(input: DocsPromptInput): string {
     "",
     `1. Read what the branch changes from \`${since}\`:${command(`git diff ${since}...HEAD`)}`,
     ...roleLines(role),
+    "",
+    ...writingLines,
     "",
     "## How to work",
     "",

@@ -5,6 +5,7 @@ import {
   coderHandoff,
   maxHandoffPart,
   parseHandoff,
+  parsePremise,
   reviewersHandoff,
 } from "./handoff.ts";
 import type { VerdictRecord } from "./store.ts";
@@ -199,5 +200,41 @@ describe("approvalHandoff", () => {
       check: "add()",
       risks: "No tests. Nits left aside: a.ts line 2 (Grace): Rename it.",
     });
+  });
+});
+
+describe("parsePremise", () => {
+  it("reads the last premise block's premise, command and output", () => {
+    expect(
+      parsePremise(
+        [
+          "Done.",
+          "<premise>",
+          "Premise: an earlier guess.",
+          "</premise>",
+          "<premise>",
+          "Premise: save() is called once per request.",
+          "Command: `pnpm test probe`",
+          "Output: ```",
+          "save called",
+          "save called",
+          "```",
+          "</premise>",
+          "<handoff>",
+          "Changed: the caller.",
+          "</handoff>",
+        ].join("\n"),
+      ),
+    ).toEqual({
+      premise: "save() is called once per request.",
+      command: "pnpm test probe",
+      output: "save called\nsave called",
+    });
+  });
+
+  it("is undefined without a block, or with no premise in it", () => {
+    expect(parsePremise(null)).toBeUndefined();
+    expect(parsePremise("Done.")).toBeUndefined();
+    expect(parsePremise("<premise>\nCommand: ls\n</premise>")).toBeUndefined();
   });
 });

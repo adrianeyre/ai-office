@@ -721,9 +721,9 @@ verdict for the round:
   links each of the latest ten rounds, oldest first (a review from it,
   preferring one that asked for changes). After more than ten rounds, the
   Notice says so: "Showing the latest 10 of 47 rounds."
-- **A stalled loop escalates early** (FR-28): from round 2, a round with
-  blocking comments goes to the Owner as at the Round Cap, with a "Review
-  Loop stalled" Notice saying why, when
+- **A stalled loop gets a Premise Round, then escalates** (FR-28;
+  Proofs, Plan Checks and Sweeps PRD, FR-160 to FR-163): from round 2, a
+  round with blocking comments has stalled when
   - its blocking comments mostly repeat the previous round's: more than
     half of them are on a file a blocking comment of the previous round
     was on, sharing at least 60% of its words; or
@@ -736,9 +736,31 @@ verdict for the round:
   the [Decision Model](ai-gateway.md#the-decision-model) is on, Jev judges
   in their place (FR-17), with the Manager's Gateway Key: given both
   rounds' blocking comments and the lines the fix changed, it judges the
-  round converging (back to the coder), repeating or stalled (to the
-  Owner, the Notice saying the Decision Model judged it so). When Jev
-  cannot be asked, the rules judge.
+  round converging (back to the coder), repeating or stalled (the Notice
+  saying the Decision Model judged it so). When Jev cannot be asked, the
+  rules judge.
+
+  **The first stall** in a Review Loop doesn't go to the Owner. The work
+  goes back to the coder as its one **Premise Round**: the reviewers'
+  Handoff says so, and the App comments on the pull request, "**Premise
+  Round** in AI Office", saying why. The coder's prompt has a "The
+  Premise Round" section asking it, before it changes any code, to state
+  its premise (what it believes about the blocking comments), test it
+  directly with one command, and then fix the comments or rebut them with
+  what the test showed. It ends with a `<premise>` block (`Premise:`,
+  `Command:`, `Output:`), which AI Office comments on the pull request,
+  adds to its Handoff, and gives the reviewers of the next round with the
+  command and its output (masked, at most 4,000 characters). The
+  Premise Round counts toward the Round Cap and the overall cap: one that
+  reaches the Round Cap escalates as reaching the cap does.
+
+  **A second stall** in the same Review Loop goes to the Owner as at the
+  Round Cap, with a "Review Loop stalled again after its Premise Round"
+  Notice. It says why, quotes the coder's premise, and shows the premise,
+  command and output beside the links to each round. Each Premise Round
+  is a `review.premise_round` event in the Activity Feed: `tested` when
+  the coder delivers it, and `stalled_again` when the next round stalls
+  again.
 
   **Stall detection can be turned off** per Floor (the Floor setting
   `stallDetection`, on by default; **Stall detection** in Floor
@@ -747,14 +769,60 @@ verdict for the round:
   round with blocking comments below the Round Cap always goes back to
   the coder, even when its comments repeat the previous round's or the fix
   barely changed anything: `stallOf` isn't consulted, Jev isn't asked (no
-  Gateway request is made for it), and no "Review Loop stalled" Notice is
-  raised. Everything else still escalates to the Owner as before: the
+  Gateway request is made for it), there is no Premise Round, and no
+  "Review Loop stalled" Notice is raised. Everything else still escalates to the Owner as before: the
   Round Cap, QA's Round Cap, the overall cap, conflicts between Roles and
   Token Caps.
 - **A conflict between Roles escalates** (FR-30; [below](#conflicts-between-roles)):
   below the Round Cap, a round whose blocking comments reject the coder's
   fix for a QA failure goes to the Owner, before the stall rules are
   checked.
+
+#### Proofs
+
+A Floor can require **Proofs** for blocking comments (the Floor setting
+`proofsRequired`; **Proofs required** in Floor Settings; Proofs, Plan
+Checks and Sweeps PRD, FR-152 to FR-159; ADR 0021). Existing Floors start
+with it off. A new Floor from the Development, Mobile app,
+Infrastructure, Design system or Data and analytics template starts with
+it on, and from the others off. Floor configuration export and import
+keep it. With it off, nothing below happens.
+
+With it on, the reviewer's prompt has a "Proofs" section, and every
+blocking comment needs one of three Proofs:
+
+- **Command:** a shell command, and the text its output must contain to
+  show the failure.
+- **Test:** a test file to add, the command that runs it, and the text
+  its output must contain.
+- **Citation:** a Guideline by name, or one of the issue's Acceptance
+  Criteria by id, with the words it quotes. It holds when the Guideline is
+  one the reviewer was given, or the criterion is the issue's, and the
+  quoted words are in it.
+
+Command and Test Proofs run on a **throwaway copy** of the coder's work
+(`createSandboxProofRunner`): a clone of the pull request's head commit
+made with a read-only token, with no Git remote, in its own sandbox whose
+environment has no GitHub token. A Test Proof's file is written only
+inside the copy. A Proof never changes the branch. Each Proof has at most
+5 minutes, and a round's Proofs at most 15 minutes together. A Proof
+**holds** when its output contains the expected text. It **didn't hold**
+when it ran and the text wasn't there. It **couldn't run** when it timed
+out, its command wasn't found (exit status 127, or "command not found"),
+or the sandbox failed.
+
+A blocking comment whose Proof is missing, didn't hold or couldn't run is
+posted as an **Unproven** nit, saying why ("Unproven: the Proof didn't
+show the failure"), and blocks nothing. A round left with no blocking
+comment approves. A proven comment is posted as "Blocking, proven", with
+the Proof's output. The coder gets each proven comment with its Proof and
+output; a Test Proof's test is offered as a regression test the coder may
+add to the branch. When every Proof in a round couldn't run, the Owner
+gets an action Notice, "Proofs couldn't run on web-shop PR #12: check the
+sandbox". Each Proof is an event in the Activity Feed
+(`review.proof_held`, `review.proof_failed` or
+`review.proof_could_not_run`), with its output cut to 4,000 characters
+and masked.
 
 **Handoffs** (FR-26) carry a short structured summary, never a transcript:
 what changed, what to check, and known risks. They are kept in `handoffs`,
@@ -816,6 +884,14 @@ Floor without a QA Agent skips the stage: approval moves the issue on to
    none. If the answer has no valid block either, the Agent is blocked
    ("Agent blocked: … gave no QA result …, even when asked again"), and
    the issue stays at `needs-qa`.
+   **The repository's `verify` Skill.** When the repository has its own
+   `.agents/skills/verify/SKILL.md` (written by
+   [`/verification-skill`](notices-and-skills.md#writing-skills-sweeps-and-the-verification-skill),
+   say), QA's prompt tells it to follow that Skill to start, seed and
+   exercise the app. Its report then says, under `Verification:`, whether
+   it followed it, and lists any step that failed, each on a `- ` line.
+   The App's comment on the pull request shows the same. With no `verify`
+   Skill, or only an office one, the prompt and the report are unchanged.
 3. **Tests it added are pushed** as the coder's commits are (as the Owner,
    with its `Agent:` trailer), and the App comments the result on the
    pull request ("**QA passed**" or "**QA failed**", with the steps). Each

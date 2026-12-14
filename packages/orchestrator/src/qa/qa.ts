@@ -113,6 +113,11 @@ import { parseQaReport, type QaCriterion, type QaReport } from "./report.ts";
 // it was.
 
 export interface QaFlowOptions {
+  /**
+   * Whether the Floor's repository has a `verify` Skill of its own, which
+   * QA's sandbox is given (FR-151): QA then follows it. Without it, none.
+   */
+  readonly verifySkill?: (floorId: string) => Promise<boolean>;
   readonly floors: FloorStore;
   readonly agents: AgentStore;
   readonly github: GitHubApp;
@@ -240,6 +245,25 @@ export function qaCommentOf(
           "### Acceptance Criteria",
           "",
           ...report.criteria.map(criterionLine),
+        ]),
+    ...(report.verification === undefined
+      ? []
+      : [
+          "",
+          "### The repository's verify Skill",
+          "",
+          report.verification.followed
+            ? "Followed."
+            : `Not followed${report.verification.why === "" ? "." : `: ${report.verification.why}`}`,
+          ...(report.verification.failedSteps.length === 0
+            ? report.verification.followed
+              ? ["", "Every step passed."]
+              : []
+            : [
+                "",
+                "Steps that failed:",
+                ...report.verification.failedSteps.map((step) => `- ${step}`),
+              ]),
         ]),
     ...(added === 0
       ? []
@@ -579,9 +603,13 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
     });
     // The Spec it was filed from, as the Owner approved it (FR-116).
     const spec = await options.specs?.(floor.id, issue.number);
-    // Its report, with each criterion's result for an issue from a Spec.
+    // The repository's own verify Skill, which QA follows (FR-151).
+    const verifySkill =
+      (await options.verifySkill?.(floor.id).catch(() => false)) === true;
+    // Its report, with each criterion's result for an issue from a Spec,
+    // and whether it followed the verify Skill, where there is one.
     const parse = (text: string | null): QaReport | undefined =>
-      parseQaReport(text, spec?.criteria);
+      parseQaReport(text, spec?.criteria, verifySkill);
     let run: SandboxRun | undefined;
     try {
       run = await options.runner.run({
@@ -619,6 +647,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
           ...(handed === undefined ? {} : { handoff: handed.summary }),
           ...(guidelines === undefined ? {} : { guidelines }),
           ...(spec === undefined ? {} : { spec }),
+          ...(verifySkill ? { verifySkill } : {}),
           ...(memory === undefined ? {} : { memory }),
           ...(agentMemory === undefined ? {} : { agentMemory }),
           ...(budget === undefined ? {} : { budget }),
@@ -667,7 +696,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
           issue: issue.number,
           pullRequest: pullRequest.number,
           tag: "qa-report",
-          form: qaReportFormFor(spec),
+          form: qaReportFormFor(spec, verifySkill),
           lastText: run.lastText,
           parse,
           signal,

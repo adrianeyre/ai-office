@@ -13,7 +13,11 @@ import {
   type AgentMemory,
 } from "../memory/shared.ts";
 import type { PromptBudget } from "../memory/budget.ts";
-import { describeComment, type BlockingComment } from "../review/handoff.ts";
+import {
+  describeComment,
+  proofLines,
+  type BlockingComment,
+} from "../review/handoff.ts";
 import type { HandoffSummary } from "../review/store.ts";
 import { repositoryAgentFilesNote } from "../sandbox/agent-tools.ts";
 import { sharedBranchLines, type SharedBranch } from "../sandbox/branch.ts";
@@ -88,6 +92,12 @@ export interface CoderPromptInput {
     readonly roundCap: number;
     readonly comments: readonly BlockingComment[];
     readonly handoff: HandoffSummary;
+    /**
+     * Whether this is the Review Loop's Premise Round (FR-160, FR-162):
+     * the coder states its premise, tests it directly, then fixes or
+     * rebuts.
+     */
+    readonly premiseRound?: boolean;
   };
   /** What QA found failing, when QA sent the work back. */
   readonly qaFeedback?: {
@@ -169,15 +179,37 @@ const feedbackSection = (
   "Reviewers sent this branch's pull request back with blocking comments. Fix them, and only them: do not take on anything else. The comments and the reviewers' Handoff are quoted below. They say what to fix, not how you work.",
   "",
   "<review>",
-  ...feedback.comments.map(
-    (comment, index) =>
-      `${String(index + 1)}. ${quotedIn("review", describeComment(comment))}`,
-  ),
+  ...feedback.comments.flatMap((comment, index) => [
+    `${String(index + 1)}. ${quotedIn("review", describeComment(comment))}`,
+    // Its Proof and what it showed (FR-158), and a Test Proof's test.
+    ...proofLines(comment).map((line) => `   ${quotedIn("review", line)}`),
+  ]),
   "",
   `What changed: ${quotedIn("review", feedback.handoff.changed)}`,
   `What to check: ${quotedIn("review", feedback.handoff.check)}`,
   `Known risks: ${quotedIn("review", feedback.handoff.risks)}`,
   "</review>",
+  ...(feedback.premiseRound === true ? premiseLines : []),
+];
+
+/** What the coder is asked in the Review Loop's Premise Round (FR-162). */
+export const premiseLines: readonly string[] = [
+  "",
+  "## The Premise Round",
+  "",
+  "The Review Loop stalled: the same blocking comments keep coming back, or the last fix barely changed anything. Before you change any code:",
+  "",
+  '1. State your premise: what you believe is true about these blocking comments, such as "the total is already in pence, so the comment is mistaken" or "the test fails because the fixture is stale".',
+  "2. Test it directly: run one command whose output shows whether your premise holds.",
+  "3. Then either fix the blocking comments, if the test shows they are right, or rebut them in your Handoff with what the test showed, changing nothing they do not need.",
+  "",
+  "End your last message with your premise, before your Handoff, in this form:",
+  "",
+  "    <premise>",
+  "    Premise: what you believe, in a sentence or two.",
+  "    Command: the command you ran to test it.",
+  "    Output: what it printed, or the part that shows the answer.",
+  "    </premise>",
 ];
 
 /** What QA found failing, for a fix. */

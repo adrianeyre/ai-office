@@ -55,6 +55,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "manager.action_refused": "Manager refused",
   "manager.issue_filed": "Manager filed an issue",
   "batch.planned": "Plan drafted",
+  "plan.checked": "Plan checked",
   "batch.approved": "Plan approved",
   "batch.started": "Batch started",
   "batch.kickoff_started": "Kickoff started",
@@ -85,6 +86,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "recurring_goal.run_skipped": "Recurring Goal run skipped",
   "recurring_goal.run_finished": "Recurring Goal run finished",
   "recurring_goal.run_failed": "Recurring Goal run failed",
+  "sweep.ran": "Sweep ran",
   "sandbox.started": "Sandbox started",
   "sandbox.stopped": "Sandbox stopped",
   "sandbox.text": "Agent output",
@@ -102,6 +104,10 @@ export const eventTypeLabels: Record<EventType, string> = {
   "pull_request.merged": "Pull request merged",
   "pull_request.held_back": "Pull request held back",
   "review.posted": "Review posted",
+  "review.proof_held": "Proof held",
+  "review.proof_failed": "Proof didn't hold",
+  "review.proof_could_not_run": "Proof couldn't run",
+  "review.premise_round": "Premise Round",
   "qa.reported": "QA result",
   "design.reported": "Design review",
   handoff: "Handoff",
@@ -196,6 +202,7 @@ export const eventTypeGroups: readonly {
     label: "Batches",
     types: [
       "batch.planned",
+      "plan.checked",
       "batch.approved",
       "batch.started",
       "batch.kickoff_started",
@@ -247,6 +254,7 @@ export const eventTypeGroups: readonly {
       "recurring_goal.run_failed",
     ],
   },
+  { label: "Sweeps", types: ["sweep.ran"] },
   {
     label: "Sandboxes",
     types: [
@@ -268,6 +276,10 @@ export const eventTypeGroups: readonly {
       "grilling.documents_written",
       "grilling.pull_request_opened",
       "review.posted",
+      "review.proof_held",
+      "review.proof_failed",
+      "review.proof_could_not_run",
+      "review.premise_round",
       "qa.reported",
       "design.reported",
       "pull_request.merged",
@@ -525,6 +537,10 @@ export function describeEvent(
       return `${agent(event.agentId)} was refused "${event.action}"${
         event.issue === undefined ? "" : ` on #${String(event.issue)}`
       }: a Manager may never merge, change repository settings or raise a cap.`;
+    case "plan.checked":
+      return event.unchecked
+        ? `No reviewer answered the Plan Check of Batch ${String(event.batchId)}, so its Plan went ahead unchecked.`
+        : `${String(event.answered)} of ${String(event.reviewers)} reviewers checked Batch ${String(event.batchId)}'s Plan: ${String(event.findings)} ${event.findings === 1 ? "finding" : "findings"}, ${String(event.accepted)} accepted by ${agent(event.agentId)} in version ${String(event.planVersion)}.`;
     case "batch.planned":
       return `${agent(event.agentId)} ${
         event.editedFrom === undefined
@@ -693,9 +709,25 @@ export function describeEvent(
     case "recurring_goal.run_skipped":
       return `The Recurring Goal "${event.name}" skipped a run: ${recurringGoalSkipText[event.reason]}.`;
     case "recurring_goal.run_finished":
-      return `The Recurring Goal "${event.name}" filed ${event.issues.length === 0 ? "no new issues" : event.issues.map((number) => `#${String(number)}`).join(", ")} and proposed Batch ${String(event.batchId)}'s Plan, which waits for the Owner's approval.`;
+      return event.batchId === null
+        ? `The Recurring Goal "${event.name}" ran its Sweep and filed ${event.issues.map((number) => `#${String(number)}`).join(", ")}, which wait for the Owner: it proposed no Plan.`
+        : `The Recurring Goal "${event.name}" filed ${event.issues.length === 0 ? "no new issues" : event.issues.map((number) => `#${String(number)}`).join(", ")} and proposed Batch ${String(event.batchId)}'s Plan, which waits for the Owner's approval.`;
     case "recurring_goal.run_failed":
       return `The Recurring Goal "${event.name}" failed: ${event.reason}.${event.turnedOff ? " It turned itself off." : ""}`;
+    case "sweep.ran": {
+      const by =
+        event.by === "owner" ? "the Owner ran" : "a Recurring Goal ran";
+      const notAgain =
+        event.notFiledAgain === 0
+          ? ""
+          : ` ${String(event.notFiledAgain)} it found ${event.notFiledAgain === 1 ? "is" : "are"} open already, so ${event.notFiledAgain === 1 ? "it was" : "they were"} not filed again.`;
+      if (event.outcome === "failed") {
+        return `The /${event.sweep} Sweep ${by} failed: ${event.reason ?? "no reason given"}.`;
+      }
+      return event.outcome === "nothing_new"
+        ? `The /${event.sweep} Sweep ${by} filed nothing new.${notAgain}`
+        : `The /${event.sweep} Sweep ${by} filed ${event.filed.map((number) => `#${String(number)}`).join(", ")}, labelled sweep:${event.sweep}, for the Owner to hand over.${notAgain}`;
+    }
     case "hook.added":
       return `The Owner added the Hook "${event.name}": ${hookTriggerText({
         trigger: event.trigger,
@@ -839,6 +871,22 @@ export function describeEvent(
     }
     case "review.posted":
       return `${agent(event.agentId)} reviewed pull request #${String(event.pullRequest)} for #${String(event.issue)} (round ${String(event.round)}): ${reviewVerdictLabels[event.verdict].toLowerCase()}, with ${String(event.blocking)} blocking ${event.blocking === 1 ? "comment" : "comments"} and ${String(event.nits)} ${event.nits === 1 ? "nit" : "nits"}.`;
+    case "review.proof_held":
+    case "review.proof_failed":
+    case "review.proof_could_not_run": {
+      const what = `${agent(event.agentId)}'s ${event.kind === "test" ? "Test" : "Command"} Proof on ${event.path} line ${String(event.line)} of pull request #${String(event.pullRequest)} for #${String(event.issue)} (round ${String(event.round)})`;
+      if (event.type === "review.proof_held") {
+        return `${what} held: \`${event.command}\` showed the failure, so the comment blocks.`;
+      }
+      if (event.type === "review.proof_failed") {
+        return `${what} didn't hold: \`${event.command}\` didn't show the failure, so the comment is Unproven.`;
+      }
+      return `${what} couldn't run (${event.reason === "timed_out" ? "it timed out" : event.reason === "command_not_found" ? "its command was not found" : "the sandbox could not make the copy"}), so the comment is Unproven.`;
+    }
+    case "review.premise_round":
+      return event.outcome === "tested"
+        ? `${agent(event.agentId)} worked a Premise Round on pull request #${String(event.pullRequest)} for #${String(event.issue)} (round ${String(event.round)}): ${event.premise === "" ? "it wrote no premise" : `"${event.premise}"`}.`
+        : `The Review Loop on pull request #${String(event.pullRequest)} for #${String(event.issue)} stalled again after its Premise Round (round ${String(event.round)}), so it went to the Owner.`;
     case "qa.reported":
       return `${agent(event.agentId)} checked pull request #${String(event.pullRequest)} for #${String(event.issue)} (QA round ${String(event.round)}): ${event.result === "pass" ? "passed" : "failed"}.`;
     case "design.reported":

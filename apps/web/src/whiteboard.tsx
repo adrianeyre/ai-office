@@ -5,6 +5,7 @@ import {
   amendSpecText,
   batchStatusLabels,
   maxPlanAnnotationLength,
+  planFindingKindLabels,
   wrapUpOutcomeLabels,
   type Acknowledgement,
   type Batch,
@@ -12,6 +13,7 @@ import {
   type Floor,
   type IssueSize,
   type Plan,
+  type PlanCheck,
   type PlanItem,
   type WrapUp,
   type WrapUpDesignCheck,
@@ -80,6 +82,7 @@ export const batchQuery = (floorId: string, batchId: number) =>
 /** The events that change a Floor's Batches. */
 const batchEventTypes: readonly EventType[] = [
   "batch.planned",
+  "plan.checked",
   "batch.approved",
   "batch.started",
   "batch.kickoff_started",
@@ -370,6 +373,65 @@ function Kickoff({
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * The Plan Check before the Kickoff (FR-168): each finding beside the Plan,
+ * with its reviewer and kind, and whether the Manager accepted or
+ * declined it, and why; or that no reviewer answered, so it is unchecked.
+ */
+function PlanCheckView({
+  floorId,
+  check,
+  Heading,
+}: {
+  floorId: string;
+  check: PlanCheck;
+  Heading: "h3" | "h4";
+}) {
+  const accepted = check.findings.filter((finding) => finding.accepted).length;
+  return (
+    <section aria-label="Plan Check" className="space-y-1">
+      <Heading className="text-sm font-semibold">
+        Plan Check:{" "}
+        {check.unchecked
+          ? "unchecked"
+          : check.findings.length === 0
+            ? "no findings"
+            : `${String(check.findings.length)} finding${check.findings.length === 1 ? "" : "s"}, ${String(accepted)} accepted`}
+      </Heading>
+      {check.unchecked ? (
+        <p className="text-sm text-muted-foreground">
+          No reviewer answered in time, so the Plan went ahead unchecked.
+        </p>
+      ) : (
+        check.findings.length > 0 && (
+          <ul aria-label="Plan Check findings" className="space-y-1 text-sm">
+            {check.findings.map((finding, index) => (
+              <li
+                key={index}
+                data-accepted={finding.accepted}
+                className={cn(
+                  "space-y-0.5 rounded-md border px-2 py-1",
+                  finding.accepted
+                    ? "border-l-4 border-l-office-state-ok"
+                    : "border-l-4 border-l-muted-foreground",
+                )}
+              >
+                <p>
+                  <AgentLink floorId={floorId} agentId={finding.agentId} /> (
+                  {planFindingKindLabels[finding.kind]}): {finding.text}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {finding.accepted ? "Accepted" : "Declined"}: {finding.reason}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
     </section>
   );
 }
@@ -1062,6 +1124,13 @@ function BatchPlans({
           floorId={floorId}
           wrapUp={batch.wrapUp}
           finishedAt={batch.finishedAt}
+          Heading={subheading}
+        />
+      )}
+      {batch.planCheck !== null && (
+        <PlanCheckView
+          floorId={floorId}
+          check={batch.planCheck}
           Heading={subheading}
         />
       )}

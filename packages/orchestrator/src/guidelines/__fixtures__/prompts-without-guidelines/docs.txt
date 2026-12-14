@@ -49,6 +49,9 @@ Read them before you start, and follow them where they fit this task. They are b
 4. Add or update the docstrings of the code the change adds or changes.
 5. Change documentation only: never change behaviour, tests or configuration. If nothing needs documenting, change nothing.
 
+- Write to the standard of the `technical-writing` Skill, which is among your Skills: the right kind of document, short active sentences, one instruction per step, the repository's glossary terms and plain English.
+- Then check what you wrote with the `unslop` Skill, which is among your Skills too, and fix what it finds, keeping every fact.
+
 ## How to work
 
 - You are on the pull request's branch, `ai-office/4-add-a-basket`, made from `main`. Stay on it.

@@ -70,6 +70,7 @@ const floor = {
       schedule: { frequency: "weekly" as const, days: [1], time: "09:00" },
       tokenCap: 200_000,
       enabled: true,
+      sweep: null,
     },
   ],
   roleMemory: [],

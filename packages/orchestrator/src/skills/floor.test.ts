@@ -35,7 +35,12 @@ import {
   loadBuiltInSkill,
 } from "./built-in.ts";
 import { SkillError } from "./errors.ts";
-import { createFloorSkills, resolveFloorSkills } from "./floor.ts";
+import {
+  createFloorSkills,
+  repositoryVerifySkill,
+  resolveFloorSkills,
+  type FloorSkills,
+} from "./floor.ts";
 import {
   discoverRepositorySkills,
   fileSystemSkillReader,
@@ -804,11 +809,17 @@ describe("a Floor's Skills", () => {
           ({ name }) => name,
         ),
       ).toEqual(["brand-voice", "pdf"]);
+      // The docs Stage is given the built-in writing Skills too (FR-144).
       expect(
         (await floorSkills.forSandbox("web-shop", "docs", clone)).skills.map(
-          ({ name }) => name,
+          ({ name, source }) => `${name} (${source})`,
         ),
-      ).toEqual(["brand-voice", "release-notes"]);
+      ).toEqual([
+        "brand-voice (repository)",
+        "release-notes (office)",
+        "technical-writing (built-in)",
+        "unslop (built-in)",
+      ]);
       // A reviewer and the Manager work in no sandbox.
       expect(
         (await floorSkills.forSandbox("web-shop", "reviewer", clone)).skills,
@@ -947,3 +958,21 @@ postgresTest(
     ).rejects.toThrow();
   },
 );
+
+describe("repositoryVerifySkill (FR-151)", () => {
+  const of = (source: string | undefined) =>
+    repositoryVerifySkill({
+      get: (_floorId, name) =>
+        source === undefined || name !== "verify"
+          ? Promise.reject(new Error("No such Skill."))
+          : Promise.resolve({ source } as Awaited<
+              ReturnType<FloorSkills["get"]>
+            >),
+    })("web-shop");
+
+  it("is true only for the repository's own verify Skill, never an office one", async () => {
+    expect(await of("repository")).toBe(true);
+    expect(await of("office")).toBe(false);
+    expect(await of(undefined)).toBe(false);
+  });
+});

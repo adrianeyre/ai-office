@@ -144,6 +144,7 @@ const toRecord = (row: FloorRow): FloorRecord => ({
   mergePolicy: row.mergePolicy === "auto_merge" ? "auto_merge" : "send_to_me",
   roundCap: row.roundCap,
   stallDetection: row.stallDetection,
+  proofsRequired: row.proofsRequired,
   ownerOnlyPaths: row.ownerOnlyPaths,
   changedLinesLimit: row.changedLinesLimit,
   tokenCaps: { daily: row.dailyTokenCap, monthly: row.monthlyTokenCap },

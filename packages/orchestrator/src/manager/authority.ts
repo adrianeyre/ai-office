@@ -3,6 +3,9 @@ import {
   intakeLabel,
   isManagerAction,
   pipelineLabels,
+  sweepLabel,
+  sweepLabels,
+  type SweepName,
   type ManagerAction,
   type PipelineStage,
 } from "@ai-office/shared";
@@ -181,6 +184,15 @@ export interface ManagerChatIssues {
    * the note on it. Nothing else: no other label, no branch, no merge.
    */
   file(repository: string, issue: ChatIssue): Promise<Issue>;
+  /**
+   * Files a Sweep's issue on `repository` (FR-146), labelled only
+   * `sweep:<name>`: never `ai-office`, so it waits for the Owner, who
+   * labels it to have it worked. Comments the note on it.
+   */
+  fileSweep(
+    repository: string,
+    issue: ChatIssue & { readonly sweep: SweepName },
+  ): Promise<Issue>;
 }
 
 /**
@@ -202,6 +214,21 @@ export function managerChatIssues(app: GitHubApp): ManagerChatIssues {
         title,
         body,
         labels: [intakeLabel],
+      });
+      await client.createComment(issue.number, note);
+      return issue;
+    },
+    async fileSweep(repository, { title, body, note, sweep }) {
+      assertManagerMayForChat("file_issue");
+      const client = app.repository(repository);
+      const swept = sweepLabels.find(({ name }) => name === sweepLabel(sweep));
+      if (swept !== undefined) {
+        await client.ensureLabel(swept);
+      }
+      const issue = await client.createIssue({
+        title,
+        body,
+        labels: [sweepLabel(sweep)],
       });
       await client.createComment(issue.number, note);
       return issue;

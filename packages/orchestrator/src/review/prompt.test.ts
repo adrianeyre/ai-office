@@ -53,6 +53,20 @@ const input: ReviewerPromptInput = {
 };
 
 describe("the reviewer's prompt", () => {
+  it("explains Proofs only on a Floor that requires them (FR-153)", () => {
+    const on = reviewerPrompt({ ...input, proofsRequired: true }).system;
+    expect(on).toContain("## Proofs");
+    expect(on).toContain('"kind":"command"');
+    expect(on).toContain('"kind":"test"');
+    expect(on).toContain('"kind":"citation"');
+    expect(on).toContain("is posted as Unproven, as a nit: it blocks nothing");
+    // Off, the prompt is exactly as it was.
+    expect(reviewerPrompt({ ...input, proofsRequired: false })).toEqual(
+      reviewerPrompt(input),
+    );
+    expect(reviewerPrompt(input).system).not.toContain("Proof");
+  });
+
   it("asks for one JSON verdict, with blocking and nit comments on files and lines", () => {
     const { system } = reviewerPrompt(input);
     expect(system).toContain(

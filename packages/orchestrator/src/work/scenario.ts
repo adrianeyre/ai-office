@@ -70,6 +70,7 @@ import { createNotices, type Notices } from "../notices/notices.ts";
 import { createOfficeSettings } from "../office/settings.ts";
 import { createPipeline } from "../pipeline/pipeline.ts";
 import { createQaFlow } from "../qa/qa.ts";
+import type { ProofRunner } from "../review/proofs.ts";
 import { createReviewFlow } from "../review/reviewer.ts";
 import type { RoleRecord } from "../roles/store.ts";
 import {
@@ -172,6 +173,10 @@ export interface ScenarioOptions {
   readonly roundCap?: number;
   /** Whether the Floor's stall detection is on, as it is by default. */
   readonly stallDetection?: boolean;
+  /** Whether blocking comments need Proofs (FR-152); off by default. */
+  readonly proofsRequired?: boolean;
+  /** Runs reviewers' Command and Test Proofs (FR-155); none otherwise. */
+  readonly proofRunner?: ProofRunner;
   /** Further labels on issue #1, each added by the Owner unless `actor` says. */
   readonly issueLabels?: readonly {
     readonly name: string;
@@ -228,6 +233,8 @@ export interface ScenarioOptions {
   readonly decisionModel?: DecisionModelSettings;
   /** A command the coder runs with its Bash tool first, each run. */
   readonly coderCommand?: string;
+  /** Further files the coder writes beside `src/basket.ts`, each run. */
+  readonly coderFiles?: Readonly<Record<string, string>>;
   /**
    * The Floor's Guidelines, as the Owner approved them (Guidelines PRD,
    * FR-105): given them, every flow chooses each task's. None otherwise.
@@ -383,7 +390,7 @@ const writeFileIn = async (
 
 /** Each coder run commits the next of `written` and hands it on. */
 const coding = async (
-  { print, sh }: FakeAgentContext,
+  { print, sh, prompt }: FakeAgentContext,
   run: number,
   written: readonly string[],
   proposed?: Proposing,
@@ -400,6 +407,16 @@ const coding = async (
     say(
       [
         "Done.",
+        // Asked for its premise in the Premise Round, it states and tests one.
+        ...(prompt.includes("## The Premise Round")
+          ? [
+              "<premise>",
+              "Premise: add(sku) already exists, so the comment is mistaken.",
+              "Command: grep -n add src/basket.ts",
+              "Output: 1:export const add = (sku: string) => sku;",
+              "</premise>",
+            ]
+          : []),
         "<handoff>",
         `Changed: The basket, take ${String(run)}.`,
         "Check: src/basket.ts adds what it is given.",
@@ -610,6 +627,7 @@ export async function scenario(
   await stores.floors.update("web-shop", {
     roundCap: options.roundCap ?? 3,
     stallDetection: options.stallDetection ?? true,
+    proofsRequired: options.proofsRequired ?? false,
     testCommand: "pnpm test",
     requiredReviewerAgentIds: [grace.id, quinta.id],
   });
@@ -712,6 +730,9 @@ export async function scenario(
     mounted.push(await mountedMemory("coder", mounts));
     if (options.coderCommand !== undefined) {
       context.print(bash(options.coderCommand));
+    }
+    for (const [path, text] of Object.entries(options.coderFiles ?? {})) {
+      await writeFileIn(context.sh, path, text);
     }
     await coding(context, prompts.length, written, {
       memory: options.proposals?.coder,
@@ -846,6 +867,9 @@ export async function scenario(
       {
         "needs-work": createCoderFlow(sandboxFlow),
         "needs-review": createReviewFlow({
+          ...(options.proofRunner === undefined
+            ? {}
+            : { proofs: options.proofRunner }),
           floors: stores.floors,
           agents: stores.agents,
           github: stageGitHub,

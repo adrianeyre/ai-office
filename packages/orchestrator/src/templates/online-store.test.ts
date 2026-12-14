@@ -740,10 +740,13 @@ const scenario11 = (
       expect(prompt).toContain(template.settings.testCommand);
     }
     // Every office Skill is on for every Role until the Owner turns one off
-    // (FR-75), so each sandbox has both of the template's.
-    for (const each of setup.runs) {
-      expect(each.skills).toEqual(["product-data", "store-checks"]);
-    }
+    // (FR-75), so each sandbox has both of the template's; the copywriter,
+    // whose Role lists the writing Skills, has those too (FR-144).
+    expect(setup.runs.map(({ skills }) => skills)).toEqual([
+      ["product-data", "store-checks"],
+      ["product-data", "store-checks", "technical-writing", "unslop"],
+      ["product-data", "store-checks"],
+    ]);
 
     // One branch, holding both Roles' commits, each with its Agent's
     // trailer.

@@ -117,13 +117,18 @@ describe("a Recurring Goal as the Owner writes it", () => {
     schedule: { frequency: "weekly", days: [1], time: "09:00" },
   };
 
-  it("is on, at the office's Token Cap, unless the Owner says", () => {
+  it("is on, at the office's Token Cap, and in the Owner's words (no Sweep), unless the Owner says", () => {
     expect(recurringGoalInputSchema.parse(goal)).toEqual({
       ...goal,
       schedule: { frequency: "weekly", days: [1], time: "09:00" },
       tokenCap: null,
       enabled: true,
+      sweep: null,
     });
+    expect(
+      recurringGoalInputSchema.parse({ ...goal, sweep: "ci-audit" }).sweep,
+    ).toBe("ci-audit");
+    expect(problems({ ...goal, sweep: "deploy" })).toHaveLength(1);
   });
 
   it("needs a day for a weekly one, none for a daily one, and a time on a 24-hour clock", () => {

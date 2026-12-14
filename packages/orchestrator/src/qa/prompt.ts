@@ -83,6 +83,14 @@ export interface QaPromptInput {
    * from no Spec.
    */
   readonly spec?: IssueSpec;
+  /**
+   * Whether the repository has a `verify` Skill of its own, mounted in the
+   * sandbox (Proofs, Plan Checks and Sweeps PRD, FR-151): QA then follows
+   * it, and says in its report whether it did and which steps failed. An
+   * office Skill of that name does not count. Without it, the prompt is
+   * as it was.
+   */
+  readonly verifySkill?: boolean;
   /** The repository's memory, redacted, if it has any (FR-53). */
   readonly memory?: string;
   /** The office-wide and Role memory mounted in its sandbox (FR-54, FR-55). */
@@ -103,27 +111,50 @@ export const qaReportForm: readonly string[] = [
   "</qa-report>",
 ];
 
+/** The part of QA's report on the repository's `verify` Skill (FR-151). */
+export const qaVerificationForm: readonly string[] = [
+  "Verification: followed, or not followed and why; then each of its steps that failed, a line each starting with -",
+];
+
 /**
  * The form of QA's report on an issue: with each Acceptance Criterion's
- * result, for an issue filed from a Spec (FR-116); as it was otherwise.
+ * result, for an issue filed from a Spec (FR-116), and with whether it
+ * followed the repository's `verify` Skill, when there is one (FR-151);
+ * as it was otherwise.
  */
 export function qaReportFormFor(
   spec: IssueSpec | undefined,
+  verifySkill = false,
 ): readonly string[] {
-  if (spec === undefined) {
+  const [open = "", result = "", summary = "", ...rest] = qaReportForm;
+  if (spec === undefined && !verifySkill) {
     return qaReportForm;
   }
-  const [open = "", result = "", summary = "", ...rest] = qaReportForm;
   return [
     open,
     result,
     summary,
-    "Criteria: every Acceptance Criterion's id, then pass or fail, a line each, such as:",
-    "R1.1 pass",
-    "R1.2 fail",
+    ...(spec === undefined
+      ? []
+      : [
+          "Criteria: every Acceptance Criterion's id, then pass or fail, a line each, such as:",
+          "R1.1 pass",
+          "R1.2 fail",
+        ]),
+    ...(verifySkill ? qaVerificationForm : []),
     ...rest,
   ];
 }
+
+/** What QA is told of the repository's `verify` Skill (FR-151). */
+export const verifySkillLines: readonly string[] = [
+  "",
+  "## The repository's verify Skill",
+  "",
+  "The repository has a `verify` Skill of its own, which your sandbox has: it says how to set the product up, start it, sign in, walk its main flows and tell that each worked. Follow it, step by step, as well as running the tests. It names the environment variables to sign in with: use them, and never print their values.",
+  "",
+  "In your report, say under `Verification:` whether you followed it (and if not, why), and list each of its steps that failed.",
+];
 
 export function qaPrompt(input: QaPromptInput): string {
   const { floor, agent, issue, branch, round, role } = input;
@@ -163,6 +194,7 @@ export function qaPrompt(input: QaPromptInput): string {
           "</handoff>",
         ]),
     ...withMountedGuidelines(input.guidelines),
+    ...(input.verifySkill === true ? verifySkillLines : []),
     ...(input.memory === undefined
       ? []
       : ["", ...memorySection(input.memory, input.budget?.repositoryMemory)]),
@@ -194,7 +226,9 @@ export function qaPrompt(input: QaPromptInput): string {
       ? "Pass only when every test passes and the change does what the issue asks. End your last message with your report, in this form:"
       : "Pass only when every test passes, every Acceptance Criterion passes its own test, and the change does what the issue asks. End your last message with your report, in this form:",
     "",
-    ...qaReportFormFor(input.spec).map((line) => `    ${line}`),
+    ...qaReportFormFor(input.spec, input.verifySkill === true).map(
+      (line) => `    ${line}`,
+    ),
     "",
     ...proposingMemory("report"),
     ...withRoleProposals(input.agentMemory, "report"),

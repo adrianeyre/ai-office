@@ -9,6 +9,7 @@ import {
   defaultIntakeSettings,
   pipelineLabels,
   sizeLabels,
+  sweepLabels,
   type IntakeSettings,
 } from "@ai-office/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -234,9 +235,20 @@ describe("issue intake", () => {
     const { github, intake } = await setUp();
     expect(github.labels(webShop)).toEqual([]);
     await intake.poll();
-    // The pipeline's labels, and the three that force a Size (FR-132).
+    // The pipeline's labels, the three that force a Size (FR-132), and
+    // the four Sweeps' (Proofs, Plan Checks and Sweeps PRD, FR-146).
     expect(github.labels(webShop)).toEqual(
-      [...pipelineLabels, ...sizeLabels].map((label) => ({ ...label })),
+      [...pipelineLabels, ...sizeLabels, ...sweepLabels].map((label) => ({
+        ...label,
+      })),
+    );
+    expect(github.labels(webShop).map(({ name }) => name)).toEqual(
+      expect.arrayContaining([
+        "sweep:test-audit",
+        "sweep:code-health",
+        "sweep:ci-audit",
+        "sweep:shared-code",
+      ]),
     );
     // Labels the repository already has are left as they are.
     expect(github.labels(blog)).toEqual([]);

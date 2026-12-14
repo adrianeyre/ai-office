@@ -40,6 +40,9 @@ import {
   createChatReports,
   createChatRepositoryFiles,
   createChatRequests,
+  createSandboxProofRunner,
+  createSweeps,
+  createVerificationSkill,
   createChatTasks,
   createContractorDepartures,
   makeWorkDir,
@@ -71,6 +74,7 @@ import {
   createReviewFlow,
   renameRetiredLabels,
   createFloorSkills,
+  repositoryVerifySkill,
   floorChatSkills,
   createSandboxFactFinder,
   createGrillingDocuments,
@@ -1060,6 +1064,17 @@ export async function startOffice(
     usage: (floorId, issue) => requestStore.issueUsage(floorId, issue),
     sizeOf: async (floorId, issue) =>
       (await stores.triage.get(floorId, issue))?.size ?? null,
+    // The newest Batch holding the issue: its Plan Check counts on its
+    // first issue alone (FR-172).
+    planCheckOf: async (floorId, issue) => {
+      const batch = (await stores.batches.list(floorId, 100)).find(
+        ({ issues }) => issues.includes(issue),
+      );
+      if (batch?.planCheck == null) {
+        return undefined;
+      }
+      return { first: batch.issues[0] === issue, check: batch.planCheck };
+    },
     github,
     onError: (error) => {
       logger.warn(
@@ -1193,6 +1208,22 @@ export async function startOffice(
       managerChat.tasksChanged(floorId);
     },
   });
+  // The Sweeps (FR-145 to FR-148): the Manager audits the repository,
+  // changing nothing, and files what it finds labelled `sweep:<name>`, in
+  // no Batch; and `/verification-skill` (FR-149), which files one issue
+  // and starts its Batch by the chat request's path.
+  const sweeps = createSweeps({
+    models,
+    defaultModels: () => aiProviders.defaultModels(),
+    github,
+    issues: managerChatIssues(github),
+    requests: chatRequests,
+    events,
+  });
+  const verificationSkill = createVerificationSkill({
+    requests: chatRequests,
+    github,
+  });
   // The repository's files the Manager chat's `@` mentions offer and read
   // (FR-24), through the GitHub App, which only reads them.
   const chatFiles = createChatRepositoryFiles({
@@ -1250,6 +1281,8 @@ export async function startOffice(
     // The Owner's requests become Batches the Manager files and staffs with
     // Contractors (ADR 0004), as above.
     requests: chatRequests,
+    sweeps,
+    verification: verificationSkill,
     report: (floorId, replyTo) => statusReports.write(floorId, { replyTo }),
     carryOut: (floorId, command) => {
       // "stop" calls off the Batch the latest chat request started (ADR 0012).
@@ -1384,6 +1417,8 @@ export async function startOffice(
     agents: stores.agents,
     batches: stores.batches,
     requests: chatRequests,
+    // A Recurring Goal may run a Sweep instead (FR-148).
+    sweeps,
     release: (floorId, agentId) => agents.release(floorId, agentId),
     models,
     defaultModels: () => aiProviders.defaultModels(),
@@ -1662,6 +1697,22 @@ export async function startOffice(
                 },
               }),
               "needs-review": createReviewFlow({
+                // Proofs (FR-155): each on a throwaway copy of the pull
+                // request's head, in a sandbox of the coder's image with
+                // no GitHub token, deleted afterwards, never pushed.
+                ...(gatewayUrl === undefined
+                  ? {}
+                  : {
+                      proofs: createSandboxProofRunner({
+                        github,
+                        sandbox: (environment) =>
+                          dockerSandbox({ network })(
+                            environment,
+                            "Claude Code",
+                          ),
+                        workDir: join(workDir, "proofs"),
+                      }),
+                    }),
                 floors: stores.floors,
                 agents: workingAgents,
                 issueSize: async (floorId, issue) =>
@@ -1701,6 +1752,9 @@ export async function startOffice(
               }),
               // QA (PRD FR-28) checks what the reviewers approved, in a sandbox.
               "needs-qa": createQaFlow({
+                // QA follows the repository's own verify Skill (FR-151):
+                // one the Owner reviewed, never an office Skill of its name.
+                verifySkill: repositoryVerifySkill(floorSkills),
                 floors: stores.floors,
                 agents: workingAgents,
                 github: stageGitHub,

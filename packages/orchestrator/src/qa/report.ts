@@ -39,6 +39,53 @@ export interface QaReport {
    * Spec, in the issue's order; none for an issue from no Spec.
    */
   readonly criteria?: readonly QaCriterion[];
+  /**
+   * Whether it followed the repository's `verify` Skill, and the steps
+   * that failed (FR-151): only when it was asked to follow one.
+   */
+  readonly verification?: QaVerification;
+}
+
+/** What QA said of the repository's `verify` Skill (FR-151). */
+export interface QaVerification {
+  readonly followed: boolean;
+  /** Why not, when it did not follow it; empty otherwise. */
+  readonly why: string;
+  /** Each step that failed, as QA wrote it. */
+  readonly failedSteps: readonly string[];
+}
+
+/** The most failed steps a report keeps. */
+const maxFailedSteps = 20;
+
+/** What a report's `Verification:` part says (FR-151). */
+export function verificationOf(text: string): QaVerification {
+  const lines = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  const [first = "", ...rest] = lines;
+  const notFollowed =
+    /^\W*(not followed|did not follow|didn't follow|no\b)/i.test(first);
+  const followed = !notFollowed && /^\W*(followed|yes)\b/i.test(first);
+  const failedSteps = [first, ...rest]
+    .flatMap((line) => {
+      const step = /^[-*]\s+(.+)$/.exec(line)?.[1]?.trim();
+      return step === undefined || step === "" ? [] : [part(step)];
+    })
+    .slice(0, maxFailedSteps);
+  return {
+    followed,
+    why: followed
+      ? ""
+      : part(
+          first.replace(
+            /^\W*(not followed|did not follow|didn't follow|no)\W*/i,
+            "",
+          ),
+        ),
+    failedSteps,
+  };
 }
 
 const part = (text: string): string => {
@@ -99,6 +146,7 @@ export function criteriaOf(
 export function parseQaReport(
   text: string | null,
   criteria?: readonly string[],
+  verifySkill = false,
 ): QaReport | undefined {
   const blocks = [
     ...(text ?? "").matchAll(/<qa-report>([\s\S]*?)<\/qa-report>/gi),
@@ -109,14 +157,19 @@ export function parseQaReport(
   }
   const block = withoutProposals(last);
   const found: Partial<
-    Record<"result" | "summary" | "criteria" | "steps", string>
+    Record<"result" | "summary" | "criteria" | "verification" | "steps", string>
   > = {};
   let current: keyof typeof found | undefined;
-  // `Criteria:` is a part only of the report on an issue from a Spec.
-  const parts =
-    criteria === undefined
-      ? /^\s*[-*]?\s*(result|summary|steps)\s*:\s*(.*)$/i
-      : /^\s*[-*]?\s*(result|summary|criteria|steps)\s*:\s*(.*)$/i;
+  // `Criteria:` is a part only of the report on an issue from a Spec, and
+  // `Verification:` only where QA was asked to follow a verify Skill.
+  const names = [
+    "result",
+    "summary",
+    ...(criteria === undefined ? [] : ["criteria"]),
+    ...(verifySkill ? ["verification"] : []),
+    "steps",
+  ].join("|");
+  const parts = new RegExp(`^\\s*[-*]?\\s*(${names})\\s*:\\s*(.*)$`, "i");
   for (const line of block.split("\n")) {
     const start = parts.exec(line);
     if (start !== null) {
@@ -149,5 +202,8 @@ export function parseQaReport(
     summary: part(found.summary ?? "") || "No summary given.",
     steps: result === "pass" || /^none\.?$/i.test(steps) ? "" : steps,
     ...(fared === undefined ? {} : { criteria: fared }),
+    ...(verifySkill
+      ? { verification: verificationOf(found.verification ?? "") }
+      : {}),
   };
 }

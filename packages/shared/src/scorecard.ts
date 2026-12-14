@@ -81,6 +81,18 @@ export const scorecardRecordSchema = z.object({
   /** As a reviewer: the rounds it reviewed, and its blocking comments. */
   roundsReviewed: count,
   blockingComments: count,
+  /**
+   * As a reviewer (Proofs, Plan Checks and Sweeps PRD, FR-170): its
+   * blocking comments posted Unproven, those whose Proofs held, and its
+   * Plan Check findings raised and accepted.
+   */
+  unprovenComments: count.default(0),
+  proofsHeld: count.default(0),
+  planFindingsRaised: count.default(0),
+  planFindingsAccepted: count.default(0),
+  /** As a work Agent (FR-171): Premise Rounds given, and ended without a second stall. */
+  premiseRounds: count.default(0),
+  premiseRoundsResolved: count.default(0),
   // What its requests on the issue used, with this Model.
   inputTokens: count,
   outputTokens: count,
@@ -140,6 +152,9 @@ export const scorecardWorkItemSchema = z.object({
   stalls: count,
   failures: count,
   handedToOwner: count,
+  /** Premise Rounds given (FR-171), and those that ended without a second stall. */
+  premiseRounds: count.default(0),
+  premiseRoundsResolved: count.default(0),
   tokens: count,
   estimatedCostUsd: z.number().min(0),
   /** Tokens and estimated cost per merged issue; null with none merged. */
@@ -155,6 +170,21 @@ export const scorecardReviewItemSchema = z.object({
   blockingComments: count,
   /** Blocking comments per round reviewed; null with none reviewed. */
   blockingPerRound: z.number().min(0).nullable(),
+  /**
+   * Unproven comments (FR-170): in all, and per round reviewed (null with
+   * none reviewed).
+   */
+  unprovenComments: count.default(0),
+  unprovenPerRound: z.number().min(0).nullable().default(null),
+  /**
+   * The share of its blocking comments with a Proof whose Proof held, from
+   * 0 to 1: held over held and Unproven; null with neither.
+   */
+  proofsHeld: count.default(0),
+  proofsHeldShare: z.number().min(0).max(1).nullable().default(null),
+  /** Plan Check findings it raised, and those the Manager accepted. */
+  planFindingsRaised: count.default(0),
+  planFindingsAccepted: count.default(0),
   tokens: count,
   estimatedCostUsd: z.number().min(0),
 });

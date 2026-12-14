@@ -20,6 +20,7 @@ settings:
   testCommand: npm run test:unit && npm run test:simulator
   mergePolicy: send_to_me
   roundCap: 10
+  proofsRequired: true
   requiredReviewers: [reviewer]
 manager:
   planningGuidance: |-

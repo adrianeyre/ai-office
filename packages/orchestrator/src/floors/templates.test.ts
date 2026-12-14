@@ -153,10 +153,13 @@ const cases: Case[] = [
       const after = await setup.floors().add("adrianeyre/blog", "development");
       const events = await setup.events();
 
-      // The same settings and template, and the reviewer required.
-      expect(await setUpOf(stores, after)).toEqual(
-        await setUpOf(stores, before),
-      );
+      // The same settings and template, and the reviewer required; only
+      // Proofs are new, and on for Development (FR-152).
+      expect(await setUpOf(stores, after)).toEqual({
+        ...(await setUpOf(stores, before)),
+        proofsRequired: true,
+      });
+      expect(before.proofsRequired).toBe(false);
       expect(after.template).toEqual({
         id: "development",
         name: "Development",
@@ -194,9 +197,10 @@ const cases: Case[] = [
 
       // Added without a choice, a Floor is Development's too.
       const unchosen = await setup.floors().add("adrianeyre/corner-shop");
-      expect(await setUpOf(stores, unchosen)).toEqual(
-        await setUpOf(stores, before),
-      );
+      expect(await setUpOf(stores, unchosen)).toEqual({
+        ...(await setUpOf(stores, before)),
+        proofsRequired: true,
+      });
       expect(await teamOf(stores, unchosen.id)).toEqual(team);
     },
   ],

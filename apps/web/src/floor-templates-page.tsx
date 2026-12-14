@@ -190,6 +190,8 @@ function TemplateContents({ template }: { template: FloorTemplateDetail }) {
           <dd>{settings.roundCap}</dd>
           <dt className="text-muted-foreground">Stall detection</dt>
           <dd>{settings.stallDetection ? "On" : "Off"}</dd>
+          <dt className="text-muted-foreground">Proofs required</dt>
+          <dd>{settings.proofsRequired ? "On" : "Off"}</dd>
           <dt className="text-muted-foreground">Required reviewers</dt>
           <dd>{reviewers === "" ? "None" : reviewers}</dd>
           <dt className="text-muted-foreground">3D theme</dt>
@@ -317,6 +319,8 @@ interface FormValues {
   readonly mergePolicy: MergePolicy;
   readonly roundCap: string;
   readonly stallDetection: boolean;
+  /** Whether a new Floor from it needs Proofs (FR-152). */
+  readonly proofsRequired: boolean;
   readonly requiredReviewers: readonly string[];
   readonly planningGuidance: string;
   readonly suggestFirstIssue: boolean;
@@ -343,6 +347,7 @@ const valuesOf = (template: FloorTemplateDetail): FormValues => ({
   mergePolicy: template.settings.mergePolicy,
   roundCap: String(template.settings.roundCap),
   stallDetection: template.settings.stallDetection,
+  proofsRequired: template.settings.proofsRequired,
   requiredReviewers: template.settings.requiredReviewers,
   planningGuidance: template.manager.planningGuidance,
   suggestFirstIssue: template.manager.firstIssue !== null,
@@ -367,6 +372,7 @@ const partsOf = (values: FormValues) => ({
     mergePolicy: values.mergePolicy,
     roundCap: Number(values.roundCap),
     stallDetection: values.stallDetection,
+    proofsRequired: values.proofsRequired,
     requiredReviewers: [...values.requiredReviewers],
   },
   manager: {
@@ -694,6 +700,18 @@ function TemplateForm({
             }}
           />
           <Label htmlFor={id("stall-detection")}>Stall detection</Label>
+        </div>
+        <div className="flex items-center gap-2 self-end pb-2">
+          <input
+            id={id("proofs-required")}
+            type="checkbox"
+            className="size-4"
+            checked={values.proofsRequired}
+            onChange={(event) => {
+              set({ proofsRequired: event.target.checked });
+            }}
+          />
+          <Label htmlFor={id("proofs-required")}>Proofs required</Label>
         </div>
         <div className="space-y-2 sm:col-span-2">
           <p className="text-sm font-medium">Required reviewers</p>

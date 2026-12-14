@@ -2,7 +2,7 @@
 name: technical writer
 stage: work
 description: "Writes and revises the docs: guides, tutorials, how-tos and reference pages, with their code examples."
-skills: [docs-checks, runnable-examples]
+skills: [docs-checks, runnable-examples, technical-writing, unslop]
 deskDressing: books
 aiProvider: Claude
 model: null

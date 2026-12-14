@@ -1,6 +1,9 @@
 import {
+  builtInSkillAction,
   floorSkillDetailSchema,
   isMattPocockSkill,
+  isSweepName,
+  sweepLabel,
   parseSkillDocument,
   skillFileName,
   startsGrillingSession,
@@ -98,9 +101,13 @@ function whereFrom(
     return (
       <>
         Built into AI Office, on every Floor.{" "}
-        {startsGrillingSession(skill.name)
-          ? "Running it starts a Grilling Session with the Manager."
-          : "Running it loads its instructions into the Manager chat; an office or repository Skill of its name takes its place."}
+        {builtInSkillAction(skill.name) === "sweep" && isSweepName(skill.name)
+          ? `A Sweep: running it has the Manager audit the repository, changing nothing, and file at most 10 issues labelled ${sweepLabel(skill.name)}, which wait for you.`
+          : builtInSkillAction(skill.name) === "verification"
+            ? "Running it files one issue and works it as a Batch with a coder, who writes the repository's verify Skill; its pull request always comes to you to merge."
+            : startsGrillingSession(skill.name)
+              ? "Running it starts a Grilling Session with the Manager."
+              : "Running it loads its instructions into the Manager chat; an office or repository Skill of its name takes its place."}
         {isMattPocockSkill(skill.name) && (
           <>
             {" "}

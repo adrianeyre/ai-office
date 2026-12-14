@@ -54,7 +54,7 @@ async function addFloor(
 
 describe("upgrading a database from the previous release", () => {
   postgresTest(
-    "keeps its Floors and data, moves Round Caps of 3 to 10, keeps the rest, and turns stall detection on",
+    "keeps its Floors and data, moves Round Caps of 3 to 10, keeps the rest, turns stall detection on and Proofs required off",
     async ({ database }) => {
       const { db } = database;
       await madeByThePreviousRelease(db);
@@ -72,34 +72,43 @@ describe("upgrading a database from the previous release", () => {
       const outcome = await applySchema(db);
       expect(outcome).toMatchObject({
         action: "migrated",
-        migrations: ["0001_round_cap_100_and_stall_detection.sql"],
+        migrations: [
+          "0001_round_cap_100_and_stall_detection.sql",
+          "0002_proofs_plan_checks_and_sweeps.sql",
+        ],
       });
 
+      // Every existing Floor has Proofs required off (Proofs, Plan Checks
+      // and Sweeps PRD, FR-152; ADR 0020).
       const floors = await db.execute<{
         id: string;
         round_cap: number;
         stall_detection: boolean;
+        proofs_required: boolean;
         merge_policy: string;
       }>(
-        sql`SELECT id, round_cap, stall_detection, merge_policy FROM floors ORDER BY id`,
+        sql`SELECT id, round_cap, stall_detection, proofs_required, merge_policy FROM floors ORDER BY id`,
       );
       expect(floors.rows).toEqual([
         {
           id: "at-five",
           round_cap: 5,
           stall_detection: true,
+          proofs_required: false,
           merge_policy: "auto_merge",
         },
         {
           id: "at-old-default",
           round_cap: 10,
           stall_detection: true,
+          proofs_required: false,
           merge_policy: "auto_merge",
         },
         {
           id: "at-one",
           round_cap: 1,
           stall_detection: true,
+          proofs_required: false,
           merge_policy: "auto_merge",
         },
       ]);

@@ -117,6 +117,7 @@ export const configurationFloorSchema = floorSettingsSchema
     spinOffFromChat: z.boolean().default(true),
     hourlyStatusUpdates: z.boolean().default(true),
     stallDetection: z.boolean().default(true),
+    proofsRequired: z.boolean().default(false),
     ownerOnlyPaths: ownerOnlyPathsSchema.default([]),
     changedLinesLimit: changedLinesLimitSchema.default(null),
     id: z

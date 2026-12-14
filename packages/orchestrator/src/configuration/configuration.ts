@@ -14,6 +14,7 @@ import {
   nextRecurringRun,
   describeSkill,
   effortsOf,
+  isWritingSkillName,
   looksLikeSecret,
   managerRole,
   maxRoleMemoryEntries,
@@ -145,6 +146,7 @@ const settingsOf = (floor: FloorSettings): FloorSettings => ({
   mergePolicy: floor.mergePolicy,
   roundCap: floor.roundCap,
   stallDetection: floor.stallDetection,
+  proofsRequired: floor.proofsRequired,
   ownerOnlyPaths: floor.ownerOnlyPaths,
   changedLinesLimit: floor.changedLinesLimit,
   tokenCaps: floor.tokenCaps,
@@ -267,6 +269,7 @@ export function createConfiguration(
         schedule: { ...goal.schedule, days: [...goal.schedule.days] },
         tokenCap: goal.tokenCap,
         enabled: goal.enabled,
+        sweep: goal.sweep,
       }),
     ),
     // Its Hooks as the Owner made them (FR-121): never their runs.
@@ -608,7 +611,10 @@ export function createConfiguration(
         );
         continue;
       }
-      const missing = role.skills.filter((skill) => !skillNames.has(skill));
+      // AI Office's writing Skills are built in everywhere (FR-144).
+      const missing = role.skills.filter(
+        (skill) => !skillNames.has(skill) && !isWritingSkillName(skill),
+      );
       if (missing.length > 0) {
         problems.push(
           `The Role ${role.name} gives its Agents ${missing.join(", ")}, which neither the Skill library here nor the document has.`,
@@ -1215,7 +1221,7 @@ export function createConfiguration(
           continue;
         }
         const differs = (
-          ["name", "words", "schedule", "tokenCap", "enabled"] as const
+          ["name", "words", "schedule", "tokenCap", "enabled", "sweep"] as const
         ).filter((field) => stable(current[field]) !== stable(goal[field]));
         if (differs.length > 0) {
           step("recurring_goal", subject, "change", differs, async () => {

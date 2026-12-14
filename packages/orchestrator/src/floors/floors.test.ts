@@ -85,6 +85,8 @@ const cases: Case[] = [
         mergePolicy: "send_to_me",
         roundCap: 10,
         stallDetection: true,
+        // Proofs (FR-152): off without a template that turns them on.
+        proofsRequired: false,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
         tokenCaps: { daily: null, monthly: null },
@@ -483,6 +485,7 @@ describe("Floors, kept in Postgres 18", () => {
         mergePolicy: "send_to_me" as const,
         roundCap: 3,
         stallDetection: true,
+        proofsRequired: false,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
         tokenCaps: { daily: null, monthly: null },

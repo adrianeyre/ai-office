@@ -211,6 +211,8 @@ async function configure(source: Office): Promise<void> {
     mergePolicy: "auto_merge",
     roundCap: 4,
     stallDetection: true,
+    // Proofs (Proofs, Plan Checks and Sweeps PRD, FR-152).
+    proofsRequired: true,
     // Owner-only Paths and the changed-lines limit (Scorecards PRD, FR-122).
     ownerOnlyPaths: ["src/auth/**", "migrations/**"],
     changedLinesLimit: 500,
@@ -284,6 +286,7 @@ async function configure(source: Office): Promise<void> {
       schedule: { frequency: "weekly" as const, days: [1, 4], time: "09:00" },
       tokenCap: 200_000,
       enabled: true,
+      sweep: null,
       nextRunAt: new Date("2026-10-12T08:00:00.000Z"),
     },
     {
@@ -292,6 +295,8 @@ async function configure(source: Office): Promise<void> {
       schedule: { frequency: "daily" as const, days: [], time: "07:30" },
       tokenCap: null,
       enabled: false,
+      // A Sweep run on a schedule (FR-148).
+      sweep: "code-health" as const,
       nextRunAt: null,
     },
   ]) {
@@ -626,6 +631,9 @@ const cases: Case[] = [
         "migrations/**",
       ]);
       expect(floor("web-shop")?.changedLinesLimit).toBe(500);
+      // Proofs (FR-152): on for it, off for a Floor that never set it.
+      expect(floor("web-shop")?.proofsRequired).toBe(true);
+      expect(floor("blog")?.proofsRequired).toBe(false);
       // Recurring Goals (FR-136), without their runs or next run.
       expect(floor("web-shop")?.recurringGoals).toEqual([
         {
@@ -634,6 +642,7 @@ const cases: Case[] = [
           schedule: { frequency: "weekly", days: [1, 4], time: "09:00" },
           tokenCap: 200_000,
           enabled: true,
+          sweep: null,
         },
         {
           name: "Daily dependency check",
@@ -641,6 +650,7 @@ const cases: Case[] = [
           schedule: { frequency: "daily", days: [], time: "07:30" },
           tokenCap: null,
           enabled: false,
+          sweep: "code-health",
         },
       ]);
       expect(floor("blog")?.recurringGoals).toEqual([]);

@@ -25,6 +25,7 @@ const floor = {
   mergePolicy: "send_to_me" as const,
   roundCap: 3,
   stallDetection: true,
+  proofsRequired: false,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   tokenCaps: { daily: null, monthly: null },
@@ -49,6 +50,7 @@ const weeklyGaps: RecurringGoal = {
   schedule: { frequency: "weekly", days: [1], time: "09:00" },
   tokenCap: 200_000,
   enabled: true,
+  sweep: null,
   failures: 0,
   createdAt: "2026-11-20T09:00:00.000Z",
   nextRunAt: "2026-11-30T09:00:00.000Z",
@@ -251,6 +253,62 @@ describe("the Recurring Goals card", () => {
           schedule: { frequency: "weekly", days: [1, 4], time: "08:30" },
           tokenCap: 150_000,
           enabled: true,
+          sweep: null,
+        },
+        csrf: "csrf-token-1",
+      },
+    ]);
+  });
+
+  it("adds a Sweep from the four, weekly on Monday at 09:00 unless the Owner changes it, and says its runs file issues and propose no Plan", async () => {
+    const { requests } = stubServer([]);
+    renderCard();
+    expect(await screen.findByText("No Recurring Goals yet.")).toBeDefined();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Add a Sweep" }));
+    const form = within(screen.getByRole("form", { name: "Add a Sweep" }));
+    const sweep = form.getByLabelText("Sweep");
+    expect(
+      within(sweep)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["/test-audit", "/code-health", "/ci-audit", "/shared-code"]);
+    // Weekly, on Monday at 09:00, to start with.
+    expect(form.getByLabelText<HTMLSelectElement>("Comes round").value).toBe(
+      "weekly",
+    );
+    expect(form.getByLabelText<HTMLInputElement>("Monday").checked).toBe(true);
+    expect(form.getByLabelText<HTMLInputElement>("At").value).toBe("09:00");
+    expect(form.getByLabelText<HTMLInputElement>("Name").value).toBe(
+      "Weekly /test-audit",
+    );
+    expect(form.queryByLabelText("Goal")).toBeNull();
+    // The name follows the Sweep chosen; the schedule is the Owner's.
+    await user.selectOptions(sweep, "ci-audit");
+    expect(form.getByLabelText<HTMLInputElement>("Name").value).toBe(
+      "Weekly /ci-audit",
+    );
+    expect(
+      form.getByText(/files issues labelled sweep:ci-audit/),
+    ).toBeDefined();
+    expect(form.getByText(/proposes no Plan/)).toBeDefined();
+    await user.click(form.getByLabelText("Friday"));
+    await user.clear(form.getByLabelText("At"));
+    await user.type(form.getByLabelText("At"), "07:00");
+    await user.click(form.getByRole("button", { name: "Add Sweep" }));
+    const added = await item("Weekly /ci-audit");
+    expect(within(added).getByText("Sweep")).toBeDefined();
+    expect(requests).toEqual([
+      {
+        method: "POST",
+        url: "/api/floors/web-shop/recurring-goals",
+        body: {
+          name: "Weekly /ci-audit",
+          words: "/ci-audit",
+          schedule: { frequency: "weekly", days: [1, 5], time: "07:00" },
+          tokenCap: null,
+          enabled: true,
+          sweep: "ci-audit",
         },
         csrf: "csrf-token-1",
       },
@@ -308,6 +366,7 @@ describe("the Recurring Goals card", () => {
           words: "Find modules without tests and file an issue for each.",
           schedule: { frequency: "daily", days: [], time: "09:00" },
           tokenCap: null,
+          sweep: null,
         },
       ],
       ["PATCH", "/api/floors/web-shop/recurring-goals/1", { enabled: false }],

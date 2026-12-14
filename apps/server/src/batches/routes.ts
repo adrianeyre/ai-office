@@ -80,6 +80,7 @@ const batchBody = (
   })),
   finishedAt: batch.finishedAt?.toISOString() ?? null,
   wrapUp: batch.wrapUp,
+  planCheck: batch.planCheck,
 });
 
 /** A Batch's id from the address, if it is one. */

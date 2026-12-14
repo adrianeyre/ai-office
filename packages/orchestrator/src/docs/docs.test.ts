@@ -41,6 +41,17 @@ describe("the docs Agent's prompt", () => {
     expect(prompt).not.toContain("## The Handoff you take");
   });
 
+  it("tells its Agents to follow /technical-writing, then check their text with /unslop, in that order (FR-144)", () => {
+    const prompt = docsPrompt(input);
+    const writing = prompt.indexOf("`technical-writing` Skill");
+    const unslop = prompt.indexOf("`unslop` Skill");
+    expect(writing).toBeGreaterThan(prompt.indexOf("## What to do"));
+    expect(unslop).toBeGreaterThan(writing);
+    expect(prompt).toContain(
+      "- Then check what you wrote with the `unslop` Skill, which is among your Skills too, and fix what it finds, keeping every fact.",
+    );
+  });
+
   it("quotes the issue and the Handoff it takes so neither can close its quote", () => {
     const prompt = docsPrompt({
       ...input,

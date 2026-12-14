@@ -1,4 +1,8 @@
-import { reviewVerdictSchema, type ReviewVerdict } from "@ai-office/shared";
+import {
+  provenReviewVerdictSchema,
+  reviewVerdictSchema,
+  type ReviewVerdict,
+} from "@ai-office/shared";
 
 // Reading a reviewer's answer as a verdict (PRD FR-20): one JSON object
 // that `reviewVerdictSchema` accepts (and, with `parseAnswer`, any other
@@ -81,7 +85,13 @@ export function parseAnswer<Value>(
   };
 }
 
-export function parseVerdict(text: string): ParsedVerdict {
-  const parsed = parseAnswer(text, reviewVerdictSchema);
+/**
+ * Reads a reviewer's verdict; on a Floor that requires Proofs (FR-153),
+ * with each blocking comment's Proof.
+ */
+export function parseVerdict(text: string, proofs = false): ParsedVerdict {
+  const parsed = proofs
+    ? parseAnswer(text, provenReviewVerdictSchema)
+    : parseAnswer(text, reviewVerdictSchema);
   return parsed.ok ? { ok: true, verdict: parsed.value } : parsed;
 }

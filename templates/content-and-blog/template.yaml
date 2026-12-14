@@ -23,6 +23,7 @@ settings:
   testCommand: npm run check:markdown && npm run check:links && npm run check:spelling
   mergePolicy: send_to_me
   roundCap: 10
+  proofsRequired: false
   requiredReviewers: [editor]
 manager:
   planningGuidance: |-

@@ -775,7 +775,7 @@ export interface ChatRequestsOptions {
   readonly agentStore: Pick<AgentStore, "setContractor">;
   readonly roles: Pick<RoleStore, "list">;
   /** The Manager's narrow path for filing its chat's issues. */
-  readonly issues: ManagerChatIssues;
+  readonly issues: Pick<ManagerChatIssues, "file">;
   readonly batches: Pick<Batches, "create" | "describe">;
   /**
    * The open issues of a Floor's repository (ADR 0012), which the Manager
@@ -878,6 +878,12 @@ export interface RequestInput<Decision> {
   readonly signal: AbortSignal;
   /** A Recurring Goal's run, rather than the Owner's chat message. */
   readonly recurring?: RecurringRequest;
+  /**
+   * Plain code wrote the decision for a built-in Skill the Owner ran by
+   * name (`/verification-skill`, FR-149), not the Model: it is what they
+   * asked for, so neither the fence nor the binding check is asked.
+   */
+  readonly chosen?: true;
 }
 
 export interface ChatRequests {
@@ -1140,7 +1146,8 @@ export function createChatRequests(options: ChatRequestsOptions): ChatRequests {
       // own words (P2-3): first by plain rules on the files its new issues
       // name, then by the binding check. Existing issues are the Owner's
       // own, and are not fenced again.
-      const fenced = fencedPaths(decision, ownerWords);
+      const fenced =
+        input.chosen === true ? [] : fencedPaths(decision, ownerWords);
       if (fenced.length > 0) {
         await say(
           "error",
@@ -1159,13 +1166,16 @@ export function createChatRequests(options: ChatRequestsOptions): ChatRequests {
           title,
         ]),
       );
-      const refused = await unbound(
-        input,
-        existing.map((number) => {
-          const title = titles.get(number);
-          return title === undefined ? { number } : { number, title };
-        }),
-      );
+      const refused =
+        input.chosen === true
+          ? undefined
+          : await unbound(
+              input,
+              existing.map((number) => {
+                const title = titles.get(number);
+                return title === undefined ? { number } : { number, title };
+              }),
+            );
       if (refused !== undefined) {
         await say("error", refused);
         return undefined;

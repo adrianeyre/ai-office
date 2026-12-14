@@ -42,6 +42,12 @@ import {
   contractorKinds,
   daySchema,
   statusUpdateTriggers,
+  maxProofCommandLength,
+  maxProofOutput,
+  maxSweepIssues,
+  sweepOutcomes,
+  sweepRunners,
+  sweepSkillNames,
 } from "@ai-office/shared";
 import { z } from "zod";
 
@@ -314,6 +320,24 @@ const batchPlanned = event("batch.planned", {
    * they were filed (FR-115); absent for any other Batch, and on replans.
    */
   specSessionId: z.number().int().positive().optional(),
+});
+// A Plan Check (Proofs, Plan Checks and Sweeps PRD, FR-164 to FR-169):
+// the Floor's required reviewers checked a Batch's Plan before its Kickoff,
+// and the Manager revised it once, accepting or declining each finding.
+// `unchecked` when no reviewer answered, so the Plan went ahead as drafted.
+const planChecked = event("plan.checked", {
+  floorId,
+  batchId,
+  /** The Floor's Manager. */
+  agentId,
+  /** The version of the Plan its Kickoff presents: the revision, if any. */
+  planVersion: z.number().int().positive(),
+  /** The reviewers asked, and how many answered in time. */
+  reviewers: count,
+  answered: count,
+  findings: count,
+  accepted: count,
+  unchecked: z.boolean(),
 });
 // The Owner approves a Batch's Plan on the whiteboard (FR-25.3), or by
 // asking for its work in the Manager chat (ADR 0004, ADR 0012), or by
@@ -627,7 +651,8 @@ const recurringGoalRunSkipped = event("recurring_goal.run_skipped", {
 /** A run filed its issues and proposed a Plan, which waits for the Owner. */
 const recurringGoalRunFinished = event("recurring_goal.run_finished", {
   ...recurringGoalRunShape,
-  batchId: z.number().int().positive(),
+  /** The Batch whose Plan it proposed; null for a Sweep's run (FR-148). */
+  batchId: z.number().int().positive().nullable(),
   issues: z.array(issue).max(maxCommandIssues),
   tokens: count,
 });
@@ -641,6 +666,22 @@ const recurringGoalRunFailed = event("recurring_goal.run_failed", {
   failures: count,
   turnedOff: z.boolean(),
   tokens: count,
+});
+// Sweeps (Proofs, Plan Checks and Sweeps PRD, FR-145 to FR-148): each run
+// of one, by the Owner in the Manager chat or by a Recurring Goal, with the
+// issues it filed (labelled `sweep:<name>`, in no Batch) and how many it
+// did not file again because an open issue of its label has that title.
+const sweepRan = event("sweep.ran", {
+  floorId,
+  sweep: z.enum(sweepSkillNames),
+  by: z.enum(sweepRunners),
+  outcome: z.enum(sweepOutcomes),
+  filed: z.array(issue).max(maxSweepIssues),
+  notFiledAgain: count,
+  /** Why it failed, for a failed run. */
+  reason: z.string().min(1).max(500).optional(),
+  /** The Recurring Goal that ran it, when one did. */
+  recurringGoalId: recurringGoalId.optional(),
 });
 // Office-wide and Role memory (PRD FR-54, FR-55, FR-56): the Owner edits
 // the office-wide memory; Agents propose Role memory in their Handoffs, the
@@ -939,6 +980,55 @@ const reviewPosted = event("review.posted", {
   url: z.url(),
 });
 
+// Proofs (Proofs, Plan Checks and Sweeps PRD, FR-152 to FR-159; ADR
+// 0021): each Command or Test Proof a blocking comment carried, run on a
+// throwaway copy of the pull request's head in the coder's sandbox, with
+// its command and the first 4,000 characters of its output, masked where
+// it looks like a credential.
+const proofShape = {
+  floorId,
+  /** The reviewer whose comment it proves. */
+  agentId,
+  issue,
+  pullRequest: issue,
+  round: z.number().int().positive(),
+  kind: z.enum(["command", "test"]),
+  /** The file and line its comment is on. */
+  path: z.string().min(1).max(500),
+  line: z.number().int().positive(),
+  command: z.string().min(1).max(maxProofCommandLength),
+  output: z.string().max(maxProofOutput),
+};
+/** Its output contained the text it expected: the comment blocks. */
+const reviewProofHeld = event("review.proof_held", proofShape);
+/** It ran and its output did not: the comment is Unproven. */
+const reviewProofFailed = event("review.proof_failed", proofShape);
+/**
+ * It couldn't run: it timed out, its command was not found, or the
+ * sandbox could not make the copy. The comment is Unproven.
+ */
+const reviewProofCouldNotRun = event("review.proof_could_not_run", {
+  ...proofShape,
+  reason: z.enum(["timed_out", "command_not_found", "no_copy"]),
+});
+// Premise Rounds (FR-160 to FR-163): the round a stalled Review Loop gives
+// its coder to test the assumption its fixes shared, before a second stall
+// hands it to the Owner. `tested` once the coder delivers it, with the
+// premise it wrote, the command that tested it and that command's output;
+// `stalled_again` when the round after it stalls too, quoting the premise.
+const reviewPremiseRound = event("review.premise_round", {
+  floorId,
+  /** The coder given it. */
+  agentId,
+  issue,
+  pullRequest: issue,
+  /** The Premise Round's round of the Review Loop. */
+  round: z.number().int().positive(),
+  outcome: z.enum(["tested", "stalled_again"]),
+  premise: z.string().max(1000),
+  command: z.string().max(maxProofCommandLength),
+  output: z.string().max(maxProofOutput),
+});
 // QA (PRD FR-28): the QA Agent's result for a round of QA, commented on
 // the pull request by the GitHub App.
 const qaReported = event("qa.reported", {
@@ -1296,6 +1386,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   contractorKept,
   contractorLeft,
   batchPlanned,
+  planChecked,
   batchApproved,
   batchStarted,
   batchKickoffStarted,
@@ -1326,6 +1417,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   recurringGoalRunSkipped,
   recurringGoalRunFinished,
   recurringGoalRunFailed,
+  sweepRan,
   sandboxStarted,
   sandboxStopped,
   sandboxText,
@@ -1343,6 +1435,10 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   pullRequestMerged,
   pullRequestHeldBack,
   reviewPosted,
+  reviewProofHeld,
+  reviewProofFailed,
+  reviewProofCouldNotRun,
+  reviewPremiseRound,
   qaReported,
   designReported,
   handoff,

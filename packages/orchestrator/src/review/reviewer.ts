@@ -9,6 +9,8 @@ import type {
 import {
   createRedactor,
   reviewVerdictLabels,
+  unprovenReasonText,
+  type Guideline,
   type IssueSize,
   type Redactor,
   type ReviewVerdict,
@@ -82,6 +84,14 @@ import {
   type Stall,
 } from "./stall.ts";
 import type { WorkTurns } from "../work/turns.ts";
+import {
+  checkProofs,
+  proofBudget,
+  proofsCouldNotRun,
+  provenVerdict,
+  type ProofBudget,
+  type ProofRunner,
+} from "./proofs.ts";
 import { parseVerdict } from "./verdict.ts";
 
 // The reviewer flow (PRD FR-20, FR-27; ADR 0002): work queued at
@@ -214,6 +224,12 @@ export interface ReviewFlowOptions {
    * reviewed on their Batch's pull request, each its own work.
    */
   readonly batchBranches?: BatchBranches;
+  /**
+   * Runs Command and Test Proofs on a throwaway copy of the pull request's
+   * head (FR-155), on a Floor that requires Proofs. Without it, each such
+   * Proof couldn't run.
+   */
+  readonly proofs?: ProofRunner;
   /** Told of what went wrong after the work was done or given up. */
   readonly onError?: (error: unknown) => void;
 }
@@ -229,7 +245,12 @@ export type RoundOutcome =
   /** Blocking comments that repeat, or a fix that barely changed: to the Owner early. */
   | "stalled"
   /** Blocking comments on the coder's fix for what QA required: to the Owner. */
-  | "conflict";
+  | "conflict"
+  /**
+   * The loop's first stall, with stall detection on (FR-160): back to the
+   * coder, who states its premise and tests it before fixing or rebutting.
+   */
+  | "premise_round";
 
 /** A reviewer whose answers were not verdicts, twice. */
 export class InvalidVerdictError extends Error {
@@ -263,7 +284,19 @@ const title = (text: string): string =>
   text.length <= 200 ? text : `${text.slice(0, 199)}…`;
 
 const severityLabel = (comment: VerdictComment): string =>
-  comment.severity === "blocking" ? "Blocking" : "Nit";
+  comment.unproven !== undefined
+    ? `Unproven (${unprovenReasonText[comment.unproven]})`
+    : comment.severity === "blocking"
+      ? comment.proofResult?.outcome === "held"
+        ? "Blocking, proven"
+        : "Blocking"
+      : "Nit";
+
+/** A comment's text as posted: with its Proof's output, when it has one. */
+const postedBody = (comment: VerdictComment): string =>
+  comment.proofResult === undefined || comment.proofResult.output.trim() === ""
+    ? comment.body
+    : `${comment.body}\n\n${comment.proof?.kind === "citation" ? "Citation" : "Proof output"}:\n\n\`\`\`\n${comment.proofResult.output.trim().replaceAll("```", "ʼʼʼ")}\n\`\`\``;
 
 /**
  * The review as posted: the verdict, its reviewer and summary in the body,
@@ -294,13 +327,21 @@ export function reviewOf(
     (comment) => !inline.includes(comment),
   );
   const count = (severity: VerdictComment["severity"]) =>
-    verdict.comments.filter((comment) => comment.severity === severity).length;
+    verdict.comments.filter(
+      (comment) =>
+        comment.severity === severity && comment.unproven === undefined,
+    ).length;
+  const unproven = verdict.comments.filter(
+    (comment) => comment.unproven !== undefined,
+  ).length;
   const body = [
     `**${reviewVerdictLabels[verdict.verdict]}** by ${agent.name} (reviewer, ${agent.aiProvider} ${agent.model}) in AI Office.`,
     "",
     verdict.summary,
     "",
-    `Blocking: ${String(count("blocking"))} · Nits: ${String(count("nit"))}`,
+    `Blocking: ${String(count("blocking"))} · Nits: ${String(count("nit"))}${
+      unproven === 0 ? "" : ` · Unproven: ${String(unproven)}`
+    }`,
     ...(elsewhere.length === 0
       ? []
       : [
@@ -309,7 +350,7 @@ export function reviewOf(
           "",
           ...elsewhere.map(
             (comment) =>
-              `- **${severityLabel(comment)}** \`${comment.path}\` line ${String(comment.line)}: ${comment.body}`,
+              `- **${severityLabel(comment)}** \`${comment.path}\` line ${String(comment.line)}: ${postedBody(comment)}`,
           ),
         ]),
   ].join("\n");
@@ -318,7 +359,7 @@ export function reviewOf(
     comments: inline.map((comment) => ({
       path: comment.path,
       line: comment.line,
-      body: `**${severityLabel(comment)}:** ${comment.body}`,
+      body: `**${severityLabel(comment)}:** ${postedBody(comment)}`,
     })),
   };
 }
@@ -401,6 +442,8 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
     /** The repository's memory, if it has any. */
     readonly memory: string | undefined;
     readonly defaults: DefaultModels | undefined;
+    /** The round's 15 minutes for Proofs, on a Floor that requires them. */
+    readonly proofs: ProofBudget | undefined;
     readonly signal: AbortSignal;
   }
 
@@ -409,7 +452,14 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
     round: Round,
     agent: AgentRecord,
     model: string,
-  ): Promise<ReviewVerdict> => {
+  ): Promise<{
+    readonly verdict: ReviewVerdict;
+    /** What a Citation may name (FR-154): the Guidelines and criteria it was given. */
+    readonly given: {
+      readonly guidelines: readonly Guideline[];
+      readonly criteria: readonly string[];
+    };
+  }> => {
     const { floor, issue, pullRequest } = round;
     // Its Role as the library has it now, and that Role's memory.
     const role = await roleOfAgent(library, agent);
@@ -441,6 +491,7 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         ...(round.since === undefined ? {} : { since: round.since }),
       },
       round: { number: round.number, cap: floor.roundCap },
+      ...(floor.proofsRequired ? { proofsRequired: true } : {}),
       ...(round.handoff === undefined ? {} : { handoff: round.handoff }),
       ...(round.memory === undefined ? {} : { memory: round.memory }),
       ...(agentMemory === undefined ? {} : { agentMemory }),
@@ -471,20 +522,89 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         },
         round.signal,
       );
+    const given = {
+      guidelines: guidelines?.followed ?? [],
+      criteria: spec?.criteria ?? [],
+    };
     const first = await ask();
-    const parsed = parseVerdict(first.text);
+    const parsed = parseVerdict(first.text, floor.proofsRequired);
     if (parsed.ok) {
-      return parsed.verdict;
+      return { verdict: parsed.verdict, given };
     }
     messages.push(
       { role: "assistant", content: first.text },
       { role: "user", content: retryMessage(parsed.problem) },
     );
-    const second = parseVerdict((await ask()).text);
+    const second = parseVerdict((await ask()).text, floor.proofsRequired);
     if (second.ok) {
-      return second.verdict;
+      return { verdict: second.verdict, given };
     }
     throw new InvalidVerdictError(agent, second.problem);
+  };
+
+  /**
+   * A verdict with its Proofs checked (FR-154 to FR-156): each Command or
+   * Test Proof's result is an Activity Feed event, its output masked and
+   * cut to 4,000 characters.
+   */
+  const proven = async (
+    round: Round,
+    agent: AgentRecord,
+    verdict: ReviewVerdict,
+    given: {
+      readonly guidelines: readonly Guideline[];
+      readonly criteria: readonly string[];
+    },
+    budget: ProofBudget,
+  ): Promise<ReviewVerdict> => {
+    const { floor, issue, pullRequest } = round;
+    const checked = await checkProofs({
+      verdict,
+      runner: options.proofs,
+      floor,
+      pullRequest: {
+        number: pullRequest.number,
+        branch: pullRequest.head.name,
+        headSha: pullRequest.head.sha,
+      },
+      given,
+      budget,
+      redactor,
+      signal: round.signal,
+    });
+    for (const { index, proof, result, reason } of checked) {
+      const comment = verdict.comments[index];
+      if (proof.kind === "citation" || comment === undefined) {
+        continue;
+      }
+      const shape = {
+        version: 1 as const,
+        floorId: floor.id,
+        agentId: agent.id,
+        issue: issue.number,
+        pullRequest: pullRequest.number,
+        round: round.number,
+        kind: proof.kind,
+        path: comment.path,
+        line: comment.line,
+        command: redactor.redactText(proof.command).slice(0, 2000),
+        output: result.output,
+      };
+      await events
+        .publish(
+          result.outcome === "held"
+            ? { type: "review.proof_held", ...shape }
+            : result.outcome === "did_not_hold"
+              ? { type: "review.proof_failed", ...shape }
+              : {
+                  type: "review.proof_could_not_run",
+                  ...shape,
+                  reason: reason ?? "no_copy",
+                },
+        )
+        .catch(report);
+    }
+    return provenVerdict(verdict, checked);
   };
 
   /** One reviewer reviews, the App posts its verdict, and it is kept. */
@@ -494,7 +614,13 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
   ): Promise<VerdictRecord> => {
     const { floor, issue, pullRequest } = round;
     const model = modelOf(agent, round.defaults) ?? "";
-    const verdict = await verdictOf(round, agent, model);
+    const asked = await verdictOf(round, agent, model);
+    // On a Floor that requires Proofs, each blocking comment's is checked
+    // before it is posted, and one unproven is posted as a nit (FR-156).
+    const verdict =
+      round.proofs === undefined
+        ? asked.verdict
+        : await proven(round, agent, asked.verdict, asked.given, round.proofs);
     const posted = reviewOf(
       { name: agent.name, aiProvider: agent.aiProvider, model },
       verdict,
@@ -629,6 +755,101 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
     return reviewConflictOf({ current: verdicts, previous, qa, fixed });
   };
 
+  /** The coder's premise in the issue's Premise Round, as it tested it. */
+  const premiseOf = async (
+    floor: FloorRecord,
+    issue: number,
+  ): Promise<
+    | {
+        readonly agentId: string;
+        readonly premise: string;
+        readonly command: string;
+        readonly output: string;
+      }
+    | undefined
+  > => {
+    const [tested] = (
+      await events.history({
+        filter: { floorId: floor.id, issue, types: ["review.premise_round"] },
+        limit: 20,
+      })
+    ).flatMap(({ event }) =>
+      event.type === "review.premise_round" && event.outcome === "tested"
+        ? [event]
+        : [],
+    );
+    return tested;
+  };
+
+  /**
+   * Starts the Review Loop's one Premise Round (FR-160 to FR-162): the
+   * reviewers' Handoff back to the coder says so, the pull request's
+   * timeline says why, and the coder's next run states its premise, tests
+   * it directly, and fixes or rebuts.
+   */
+  const premiseRound = async (
+    round: Round,
+    verdicts: readonly VerdictRecord[],
+    nameOf: (agentId: string) => string,
+    fromAgentId: string,
+    stall: Stall,
+  ): Promise<void> => {
+    const { floor, issue, pullRequest } = round;
+    const why = describeStall(stall, round.number - 1);
+    await options.turns?.sendBack(
+      floor.id,
+      issue.number,
+      verdicts.flatMap(({ verdict }) =>
+        verdict.comments
+          .filter(({ severity }) => severity === "blocking")
+          .map(({ path }) => path),
+      ),
+    );
+    const handoff = reviewersHandoff({
+      round: round.number,
+      roundCap: floor.roundCap,
+      verdicts,
+      nameOf,
+    });
+    await reviews.recordHandoff({
+      floorId: floor.id,
+      issue: issue.number,
+      stage: "needs-work",
+      fromAgentId,
+      summary: {
+        ...handoff,
+        changed:
+          `${handoff.changed} The Review Loop stalled (${why}), so this is its Premise Round.`.slice(
+            0,
+            2000,
+          ),
+      },
+      premiseRound: true,
+      createdAt: now(),
+    });
+    await github
+      .repository(floor.repository)
+      .createComment(
+        pullRequest.number,
+        redactor.redactText(
+          [
+            `**Premise Round** in AI Office, after round ${String(round.number)} of ${String(floor.roundCap)}.`,
+            "",
+            `The Review Loop stalled: ${why}. Before fixing again, the coder states its premise, what it believes about the blocking comments, tests it directly with a command, and then fixes them or rebuts them with what the test showed. Its next round counts toward the Round Cap; a second stall goes to the Owner.`,
+          ].join("\n"),
+        ),
+      )
+      .catch(report);
+    await pipeline.move(floor, issue.number, "needs-work", {
+      agentId: fromAgentId,
+    });
+    await options.queue?.enqueue({
+      floorId: floor.id,
+      issue: issue.number,
+      stage: "needs-work",
+    });
+  };
+
   /**
    * Ends the round (FR-27, FR-28): on to QA when every reviewer approved,
    * back to the coder below the Round Cap, or to the Owner at it.
@@ -722,13 +943,55 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         ? await stalled(round, verdicts)
         : undefined;
       if (stall !== undefined) {
+        // The loop's first stall starts its one Premise Round (FR-160,
+        // FR-161): the coder states what it believes, tests it directly,
+        // then fixes or rebuts. Its next round counts toward the Round Cap.
+        if ((await reviews.premiseRounds(floor.id, issue.number)) === 0) {
+          await premiseRound(round, verdicts, nameOf, from.agentId, stall);
+          return "premise_round";
+        }
+        // A second stall: the Owner takes it, with the coder's premise.
+        const premise = await premiseOf(floor, issue.number);
+        await events
+          .publish({
+            type: "review.premise_round",
+            version: 1,
+            floorId: floor.id,
+            agentId: premise?.agentId ?? from.agentId,
+            issue: issue.number,
+            pullRequest: pullRequest.number,
+            round: round.number,
+            outcome: "stalled_again",
+            premise: premise?.premise ?? "",
+            command: premise?.command ?? "",
+            output: premise?.output ?? "",
+          })
+          .catch(report);
         const history = await reviews.verdicts(floor.id, issue.number);
         await escalate({
           floor,
           issue,
           pullRequest,
-          reason: `Review Loop stalled: PR #${String(pullRequest.number)} (#${String(issue.number)}) escalated at round ${String(round.number)} of ${String(floor.roundCap)}: ${describeStall(stall, round.number - 1)}.${shownRoundsNote(reviewRoundCount(history))}`,
+          reason: `Review Loop stalled again after its Premise Round: PR #${String(pullRequest.number)} (#${String(issue.number)}) escalated at round ${String(round.number)} of ${String(floor.roundCap)}: ${describeStall(stall, round.number - 1)}. The coder's premise: "${(premise?.premise ?? "none stated").replaceAll(/\s+/g, " ").trim()}".${shownRoundsNote(reviewRoundCount(history))}`,
           links: reviewRoundLinks(history, pullRequest.htmlUrl),
+          // The premise in full, as the coder tested it (FR-163).
+          positions: [
+            {
+              label: "Coder: its Premise Round",
+              text: (premise === undefined
+                ? "The coder stated no premise."
+                : [
+                    `Premise: ${premise.premise}`,
+                    ...(premise.command === ""
+                      ? []
+                      : [`Command: ${premise.command}`]),
+                    ...(premise.output === ""
+                      ? []
+                      : [`Output: ${premise.output}`]),
+                  ].join("\n")
+              ).slice(0, 1500),
+            },
+          ],
           agentId: from.agentId,
         });
         return "stalled";
@@ -936,6 +1199,7 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         handoff: handed?.summary,
         memory: await options.memory?.read(floor),
         defaults: await options.defaultModels?.(),
+        proofs: floor.proofsRequired ? proofBudget() : undefined,
         signal,
       };
       // An approval counts only for a pull request the reviewer is shown
@@ -987,6 +1251,25 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
             fresh.find(({ agentId }) => agentId === agent.id) ?? done(agent),
         )
         .filter((verdict) => verdict !== undefined);
+      // Every Command and Test Proof of the round couldn't run: the
+      // sandbox, not the reviewers, is likely at fault (FR-157).
+      if (floor.proofsRequired && proofsCouldNotRun(fresh)) {
+        await notices
+          .raise({
+            kind: "action",
+            title: `Proofs couldn't run on ${floor.name} PR #${String(pullRequest.number)}: check the sandbox`,
+            floorId: floor.id,
+            issue: {
+              number: issue.number,
+              url: issue.htmlUrl,
+            },
+            pullRequest: {
+              number: pullRequest.number,
+              url: pullRequest.htmlUrl,
+            },
+          })
+          .catch(report);
+      }
       await conclude(round, reviewers, verdicts);
       await settled("idle");
       return "finished";
