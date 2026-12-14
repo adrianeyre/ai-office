@@ -44,6 +44,7 @@ const floor = {
   mergePolicy: "send_to_me",
   roundCap: 3,
   stallDetection: true,
+  proofsRequired: false,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   tokenCaps: { daily: null, monthly: null },
@@ -143,6 +144,7 @@ function initialBatches(): BatchDetail[] {
     {
       batch: {
         id: 3,
+        planCheck: null,
         floorId: "web-shop",
         issues: [8, 9],
         status: "finished",
@@ -214,6 +216,29 @@ function initialBatches(): BatchDetail[] {
     {
       batch: {
         id: 2,
+        // A Recurring Goal's Plan waits for the Owner with its Plan Check.
+        planCheck: {
+          reviewers: [{ agentId: "ada", name: "Ada", answered: true }],
+          findings: [
+            {
+              agentId: "ada",
+              reviewer: "Ada",
+              kind: "order",
+              text: "#2 builds on #1's basket, but could start first.",
+              accepted: true,
+              reason: "#2 now waits for #1.",
+            },
+            {
+              agentId: "ada",
+              reviewer: "Ada",
+              kind: "smaller",
+              text: "#3 could go with #1.",
+              accepted: false,
+              reason: "They change different files.",
+            },
+          ],
+          unchecked: false,
+        },
         floorId: "web-shop",
         issues: [1, 2, 3],
         status: "awaiting_approval",
@@ -251,6 +276,12 @@ function initialBatches(): BatchDetail[] {
     {
       batch: {
         id: 1,
+        // No reviewer answered its Plan Check in time.
+        planCheck: {
+          reviewers: [{ agentId: "ada", name: "Ada", answered: false }],
+          findings: [],
+          unchecked: true,
+        },
         floorId: "web-shop",
         issues: [7],
         status: "in_progress",
@@ -305,6 +336,7 @@ function storeBatches(): BatchDetail[] {
     {
       batch: {
         id: 2,
+        planCheck: null,
         floorId: "web-shop",
         issues: [4, 5],
         status: "awaiting_approval",
@@ -675,6 +707,26 @@ describe("the whiteboard", () => {
     expect(
       acknowledgements.map((entry) => entry.getAttribute("data-response")),
     ).toEqual(["ok", "concern"]);
+    // The Plan Check's findings beside the Plan: who raised each, its kind,
+    // and what the Manager did, and why.
+    expect(
+      screen.getByRole("heading", {
+        name: "Plan Check: 2 findings, 1 accepted",
+      }),
+    ).toBeTruthy();
+    const findings = within(
+      screen.getByRole("list", { name: "Plan Check findings" }),
+    ).getAllByRole("listitem");
+    await waitFor(() => {
+      expect(findings.map((entry) => entry.textContent)).toEqual([
+        "Ada (Order): #2 builds on #1's basket, but could start first.Accepted: #2 now waits for #1.",
+        "Ada (Smaller): #3 could go with #1.Declined: They change different files.",
+      ]);
+    });
+    expect(
+      findings.map((entry) => entry.getAttribute("data-accepted")),
+    ).toEqual(["true", "false"]);
+    expect(streams.some((url) => url.includes("plan.checked"))).toBe(true);
     expect(screen.queryByRole("region", { name: "Wrap-up" })).toBeNull();
 
     await user.click(
@@ -783,6 +835,14 @@ describe("the whiteboard", () => {
     ).toBe(
       "One pull request Its issues are worked one after another on one branch, ai-office/batch-1, and merge together once every one is ready to merge.",
     );
+    expect(
+      screen.getByRole("heading", { name: "Plan Check: unchecked" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "No reviewer answered in time, so the Plan went ahead unchecked.",
+      ),
+    ).toBeTruthy();
     expect(planIssues()).toEqual([
       expect.stringContaining("#7 Old work (started)"),
     ]);

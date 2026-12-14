@@ -4,14 +4,17 @@ import {
   recurringGoalListSchema,
   recurringGoalsCardId,
   scheduleText,
+  sweepSkillNames,
+  sweepSummaries,
   weekdayNames,
   type Floor,
   type RecurringGoal,
   type RecurringGoalFrequency,
   type RecurringGoalRun,
+  type SweepName,
 } from "@ai-office/shared";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { Pencil, Play, Plus, ScanSearch, Trash2 } from "lucide-react";
 import { useId, useState, type SyntheticEvent } from "react";
 import type { z } from "zod";
 
@@ -42,6 +45,11 @@ import { sessionQuery } from "./session.ts";
 // runs one now here, and sees each one's last and next run. One that
 // turned itself off after three failed runs says so, and the action Notice
 // it raised links here, by `#recurring-goals`.
+//
+// **Add a Sweep** (Proofs, Plan Checks and Sweeps PRD, FR-148) saves one
+// of the four Sweeps as a Recurring Goal, weekly by default and on any
+// schedule the Owner chooses: its runs file `sweep:<name>` issues, never
+// one still open from before, and propose no Plan.
 
 /** `GET /api/floors/:floorId/recurring-goals`. */
 export const recurringGoalsQuery = (floorId: string) =>
@@ -68,15 +76,27 @@ interface Draft {
   time: string;
   /** Empty for the office's daily Token Cap. */
   tokenCap: string;
+  /** The Sweep it runs; null for a Goal in the Owner's words. */
+  sweep: SweepName | null;
 }
 
-const draftOf = (goal: RecurringGoal | undefined): Draft => ({
-  name: goal?.name ?? "",
-  words: goal?.words ?? "",
+/** A Sweep's Recurring Goal's name and words, as first added. */
+const sweepGoal = (sweep: SweepName) => ({
+  name: `Weekly /${sweep}`,
+  words: `/${sweep}`,
+});
+
+const draftOf = (
+  goal: RecurringGoal | undefined,
+  sweep: SweepName | null = null,
+): Draft => ({
+  name: goal?.name ?? (sweep === null ? "" : sweepGoal(sweep).name),
+  words: goal?.words ?? (sweep === null ? "" : sweepGoal(sweep).words),
   frequency: goal?.schedule.frequency ?? "weekly",
   days: [...(goal?.schedule.days ?? [1])],
   time: goal?.schedule.time ?? "09:00",
   tokenCap: goal?.tokenCap == null ? "" : String(goal.tokenCap),
+  sweep: goal?.sweep ?? sweep,
 });
 
 /** What the form sends, as `recurringGoalInputSchema` takes it. */
@@ -90,6 +110,7 @@ const inputOf = (draft: Draft, enabled: boolean) => ({
   },
   tokenCap: draft.tokenCap.trim() === "" ? null : Number(draft.tokenCap),
   enabled,
+  sweep: draft.sweep,
 });
 
 const when = new Intl.DateTimeFormat("en-GB", {
@@ -132,17 +153,21 @@ function Problems({ problems }: { problems: readonly string[] }) {
 function GoalForm({
   floor,
   goal,
+  sweep,
   onSaved,
   onCancel,
 }: {
   floor: Floor;
   goal?: RecurringGoal;
+  /** Adds a Sweep, this one to start with. */
+  sweep?: SweepName;
   onSaved: (next: GoalList) => void;
   onCancel: () => void;
 }) {
   const id = useId();
   const { data: session } = useQuery(sessionQuery);
-  const [draft, setDraft] = useState<Draft>(() => draftOf(goal));
+  const [draft, setDraft] = useState<Draft>(() => draftOf(goal, sweep));
+  const sweeping = draft.sweep !== null;
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const set = <Key extends keyof Draft>(key: Key, value: Draft[Key]) => {
@@ -176,6 +201,7 @@ function GoalForm({
                 words: parsed.data.words,
                 schedule: parsed.data.schedule,
                 tokenCap: parsed.data.tokenCap,
+                sweep: parsed.data.sweep,
               },
               session?.csrfToken,
             );
@@ -199,7 +225,11 @@ function GoalForm({
     <form
       noValidate
       aria-label={
-        goal === undefined ? "Add a Recurring Goal" : `Edit ${goal.name}`
+        goal !== undefined
+          ? `Edit ${goal.name}`
+          : sweeping
+            ? "Add a Sweep"
+            : "Add a Recurring Goal"
       }
       className="grid gap-3 rounded-md border p-3"
       onSubmit={(event) => void submit(event)}
@@ -215,25 +245,62 @@ function GoalForm({
           }}
         />
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-words`}>Goal</Label>
-        <textarea
-          id={`${id}-words`}
-          rows={3}
-          value={draft.words}
-          maxLength={2000}
-          placeholder="Find modules without tests and file an issue for each."
-          className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
-          aria-describedby={`${id}-words-hint`}
-          onChange={(event) => {
-            set("words", event.target.value);
-          }}
-        />
-        <p id={`${id}-words-hint`} className="text-xs text-muted-foreground">
-          What you would type after /goal. The Manager works it as your Goal
-          each time it comes round, and its Plan waits for your approval.
-        </p>
-      </div>
+      {draft.sweep !== null ? (
+        <div className="grid gap-2">
+          <Label htmlFor={`${id}-sweep`}>Sweep</Label>
+          <select
+            id={`${id}-sweep`}
+            className={selectClass}
+            value={draft.sweep}
+            aria-describedby={`${id}-sweep-hint`}
+            onChange={(event) => {
+              const chosen = event.target.value as SweepName;
+              const before = draft.sweep;
+              setDraft((current) => ({
+                ...current,
+                sweep: chosen,
+                words: sweepGoal(chosen).words,
+                // A name still as first given follows the Sweep chosen.
+                name:
+                  before !== null && current.name === sweepGoal(before).name
+                    ? sweepGoal(chosen).name
+                    : current.name,
+              }));
+            }}
+          >
+            {sweepSkillNames.map((name) => (
+              <option key={name} value={name}>
+                /{name}
+              </option>
+            ))}
+          </select>
+          <p id={`${id}-sweep-hint`} className="text-xs text-muted-foreground">
+            Looks at {sweepSummaries[draft.sweep]}. Each run files issues
+            labelled sweep:{draft.sweep}, never one still open from before, and
+            proposes no Plan: no Agent starts them until you hand them over.
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-2">
+          <Label htmlFor={`${id}-words`}>Goal</Label>
+          <textarea
+            id={`${id}-words`}
+            rows={3}
+            value={draft.words}
+            maxLength={2000}
+            placeholder="Find modules without tests and file an issue for each."
+            className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+            aria-describedby={`${id}-words-hint`}
+            onChange={(event) => {
+              set("words", event.target.value);
+            }}
+          />
+          <p id={`${id}-words-hint`} className="text-xs text-muted-foreground">
+            What you would type after /goal. The Manager works it as your Goal
+            each time it comes round, and its Plan waits for your approval.
+          </p>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="grid gap-2">
           <Label htmlFor={`${id}-frequency`}>Comes round</Label>
@@ -317,7 +384,11 @@ function GoalForm({
           pending={busy}
           disabled={busy || session === undefined}
         >
-          {goal === undefined ? "Add Recurring Goal" : `Save ${goal.name}`}
+          {goal !== undefined
+            ? `Save ${goal.name}`
+            : sweeping
+              ? "Add Sweep"
+              : "Add Recurring Goal"}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
@@ -335,6 +406,8 @@ const runText = (run: RecurringGoalRun, timeZone: string): string => {
       return `Running since ${at}.`;
     case "planned":
       return `${at}: filed ${run.issues.length === 0 ? "no issues" : run.issues.map((issue) => `#${String(issue)}`).join(", ")}, and proposed a Plan.`;
+    case "filed":
+      return `${at}: filed ${run.issues.length === 0 ? "no issues" : run.issues.map((issue) => `#${String(issue)}`).join(", ")}, and started no work.`;
     case "skipped":
       return `${at}: skipped, as ${run.reason}.`;
     case "failed":
@@ -397,6 +470,7 @@ function GoalItem({
     >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium">{goal.name}</h3>
+        {goal.sweep !== null && <Badge tone="info">Sweep</Badge>}
         {goal.enabled ? (
           <Badge tone="success">On</Badge>
         ) : (
@@ -526,7 +600,9 @@ function GoalItem({
                 void act(
                   () => sendJson("POST", `${url}/run`, {}, session?.csrfToken),
                   `${goal.name} did not run.`,
-                  `${goal.name} is running: the Manager chat follows it, and its Plan waits on the whiteboard.`,
+                  goal.sweep === null
+                    ? `${goal.name} is running: the Manager chat follows it, and its Plan waits on the whiteboard.`
+                    : `${goal.name} is running: the Manager chat follows it, and the issues it files wait for you.`,
                 )
               }
             >
@@ -562,8 +638,11 @@ export function RecurringGoalsCard({ floor }: { floor: Floor }) {
   const queryClient = useQueryClient();
   const query = recurringGoalsQuery(floor.id);
   const { data: list, error } = useQuery(query);
-  /** The Recurring Goal being edited, "new" while one is added, or none. */
-  const [editing, setEditing] = useState<number | "new" | null>(null);
+  /**
+   * The Recurring Goal being edited, "new" while one is added, "sweep"
+   * while a Sweep is, or none.
+   */
+  const [editing, setEditing] = useState<number | "new" | "sweep" | null>(null);
   const archived = floor.archivedAt !== null;
 
   const changed = (next: GoalList) => {
@@ -635,9 +714,11 @@ export function RecurringGoalsCard({ floor }: { floor: Floor }) {
                 )}
               </ul>
             )}
-            {editing === "new" ? (
+            {editing === "new" || editing === "sweep" ? (
               <GoalForm
+                key={editing}
                 floor={floor}
+                {...(editing === "sweep" ? { sweep: sweepSkillNames[0] } : {})}
                 onSaved={(next) => {
                   changed(next);
                   setEditing(null);
@@ -648,7 +729,7 @@ export function RecurringGoalsCard({ floor }: { floor: Floor }) {
               />
             ) : (
               !archived && (
-                <div>
+                <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
                     onClick={() => {
@@ -657,6 +738,15 @@ export function RecurringGoalsCard({ floor }: { floor: Floor }) {
                   >
                     <Plus aria-hidden />
                     Add a Recurring Goal
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setEditing("sweep");
+                    }}
+                  >
+                    <ScanSearch aria-hidden />
+                    Add a Sweep
                   </Button>
                 </div>
               )

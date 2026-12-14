@@ -52,6 +52,7 @@ const wrapUp: WrapUp = {
 
 const batch: BatchRecord = {
   id: 4,
+  planCheck: null,
   floorId: "web-shop",
   issues: [12],
   status: "finished",

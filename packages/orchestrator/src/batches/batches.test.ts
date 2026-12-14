@@ -455,6 +455,199 @@ const usageOf = (
 
 const cases: [string, (setup: Setup) => Promise<void>][] = [
   [
+    "a Plan Check (scenario 5): the required reviewer finds #2 planned before the basket it builds on, and the Manager reorders the Plan, declining a second finding with its reason, before the Kickoff",
+    async (setup) => {
+      const { manager, alan, ada } = setup;
+      await openIssues(setup);
+      await turnPlanApprovalOff(setup);
+      const floor = await setup.stores.floors.get("web-shop");
+      const [reviewerId] = floor?.requiredReviewerAgentIds ?? [];
+      const reviewer = (await setup.stores.agents.list("web-shop")).find(
+        ({ id }) => id === reviewerId,
+      );
+      if (reviewer === undefined) {
+        throw new Error("The Floor has no required reviewer.");
+      }
+      const item = (
+        issue: number,
+        dependsOn: number[],
+        files: string[],
+        agent: string | null,
+      ) => ({ issue, dependsOn, files, agent, note: "" });
+      // The Manager's draft puts #2 first, though it builds on #1.
+      setup.model.answer(
+        manager.id,
+        JSON.stringify({
+          summary: "Five small changes.",
+          issues: [
+            item(2, [], ["src/checkout.ts"], null),
+            item(1, [], ["src/basket.ts"], alan.name),
+            item(3, [], ["src/wish-list.ts"], ada.name),
+            item(4, [], ["src/pay.ts"], null),
+            item(5, [], ["src/footer.tsx"], null),
+          ],
+        }),
+        // Its one revision: #2 after #1, and a decision on each finding.
+        JSON.stringify({
+          summary: "The basket first: its total builds on it.",
+          issues: [
+            item(1, [], ["src/basket.ts"], alan.name),
+            item(2, [1], ["src/checkout.ts"], null),
+            item(3, [], ["src/wish-list.ts"], ada.name),
+            item(4, [], ["src/pay.ts"], null),
+            item(5, [], ["src/footer.tsx"], null),
+          ],
+          decisions: [
+            {
+              finding: 1,
+              accepted: true,
+              reason: "Reordered: #2 now waits for #1.",
+            },
+            {
+              finding: 2,
+              accepted: false,
+              reason: "They change different files and ship separately.",
+            },
+          ],
+        }),
+        setup.clear(),
+        setup.clear(),
+        setup.clear(),
+        setup.clear(),
+      );
+      // Two findings, and a malformed one, which is left out.
+      setup.model.answer(
+        reviewer.id,
+        JSON.stringify({
+          findings: [
+            {
+              kind: "order",
+              text: "#2 shows the basket's total, so it builds on #1, but is planned before it.",
+            },
+            { kind: "wider", text: "Add a loyalty scheme too." },
+            {
+              kind: "smaller",
+              text: "#5 is small enough to go with #4.",
+            },
+          ],
+        }),
+      );
+
+      const { reply } = await setup.chat.send(
+        "web-shop",
+        "complete issues 1 to 5",
+      );
+
+      // The reviewer was asked once, with the Plan and the issues, and
+      // told never to widen the Batch.
+      const asked = setup.model.requestsOf(reviewer.id);
+      expect(asked).toHaveLength(1);
+      expect(asked[0]?.system).toContain(
+        "Never suggest more scope than the issues ask",
+      );
+      expect(asked[0]?.messages[0]?.content).toContain("1. #2 ");
+      expect(asked[0]?.messages[0]?.content).toContain('<issue number="1">');
+      // The Manager revised once, given both findings.
+      const revision = setup.model.requestsOf(manager.id)[1];
+      expect(revision?.messages[0]?.content).toContain("## The Plan Check");
+      expect(revision?.messages[0]?.content).toContain(
+        `1. ${reviewer.name} (order): #2 shows the basket's total`,
+      );
+
+      // The revision is the Plan the Kickoff presents, and work started
+      // without waiting.
+      const [batch] = await setup.stores.batches.list("web-shop", 10);
+      const plans = await setup.stores.batches.plans(batch?.id ?? 0);
+      expect(plans).toHaveLength(1);
+      expect(plans[0]?.items.map(({ issue }) => issue)).toEqual([
+        1, 2, 3, 4, 5,
+      ]);
+      expect(batch?.status).toBe("in_progress");
+      expect(batch?.planCheck).toEqual({
+        reviewers: [
+          { agentId: reviewer.id, name: reviewer.name, answered: true },
+        ],
+        findings: [
+          {
+            agentId: reviewer.id,
+            reviewer: reviewer.name,
+            kind: "order",
+            text: "#2 shows the basket's total, so it builds on #1, but is planned before it.",
+            accepted: true,
+            reason: "Reordered: #2 now waits for #1.",
+          },
+          {
+            agentId: reviewer.id,
+            reviewer: reviewer.name,
+            kind: "smaller",
+            text: "#5 is small enough to go with #4.",
+            accepted: false,
+            reason: "They change different files and ship separately.",
+          },
+        ],
+        unchecked: false,
+      });
+      expect(
+        setup.events.find(({ type }) => type === "plan.checked"),
+      ).toMatchObject({
+        batchId: batch?.id,
+        agentId: manager.id,
+        planVersion: 1,
+        reviewers: 1,
+        answered: 1,
+        findings: 2,
+        accepted: 1,
+        unchecked: false,
+      });
+      const types = setup.events.map(({ type }) => type);
+      expect(types.indexOf("plan.checked")).toBeLessThan(
+        types.indexOf("batch.kickoff_started"),
+      );
+      // The chat lists the findings, and what the Manager did.
+      expect(reply?.text).toContain(
+        [
+          "Plan Check findings:",
+          `- ${reviewer.name} (Order): #2 shows the basket's total, so it builds on #1, but is planned before it. Accepted: Reordered: #2 now waits for #1.`,
+          `- ${reviewer.name} (Smaller): #5 is small enough to go with #4. Declined: They change different files and ship separately.`,
+        ].join("\n"),
+      );
+    },
+  ],
+  [
+    "a Batch of two issues needs no Plan Check, unless one is large",
+    async (setup) => {
+      const { manager, alan, ada } = setup;
+      await openIssues(setup);
+      await turnPlanApprovalOff(setup);
+      const plan = JSON.stringify({
+        summary: "Two small changes.",
+        issues: [
+          {
+            issue: 1,
+            dependsOn: [],
+            files: ["src/basket.ts"],
+            agent: alan.name,
+            note: "",
+          },
+          {
+            issue: 3,
+            dependsOn: [],
+            files: ["src/wish-list.ts"],
+            agent: ada.name,
+            note: "",
+          },
+        ],
+      });
+      setup.model.answer(manager.id, plan, setup.clear(), setup.clear());
+      await setup.chat.send("web-shop", "complete issues 1 and 3");
+      const [first] = await setup.stores.batches.list("web-shop", 10);
+      expect(first?.planCheck).toBeNull();
+      expect(setup.events.some(({ type }) => type === "plan.checked")).toBe(
+        false,
+      );
+    },
+  ],
+  [
     '"complete issues 1 to 7": the Manager drafts a Plan, kept with all its fields, and with plan approval off work starts at once',
     async (setup) => {
       const { ada, alan, manager } = setup;
@@ -511,6 +704,13 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
         wrapUp: null,
         chatMessageId: null,
         onePullRequest: false,
+        // Five issues: a Plan Check, which its reviewer, given no answer
+        // here, left unchecked.
+        planCheck: {
+          reviewers: [expect.objectContaining({ answered: false })],
+          findings: [],
+          unchecked: true,
+        },
       });
       const batchId = batch?.id ?? 0;
       expect(await setup.stores.batches.plans(batchId)).toEqual([

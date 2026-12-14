@@ -8,8 +8,10 @@ import {
   whiteboardPath,
   type IntakeSettings,
   type IssueSize,
+  type PlanCheck,
   type PlanDraft,
   type PlanEdit,
+  type PlanRevision,
   type PlanLeftOut,
   type Redactor,
   type TokenUsageRow,
@@ -33,6 +35,7 @@ import type { IssueSpec, IssueSpecOf } from "../grilling/issue-spec.ts";
 import type { TaskGuidelines } from "../guidelines/tasks.ts";
 import type { RepositoryMemory } from "../memory/memory.ts";
 import type { ModelClient, ModelMessage } from "../models/client.ts";
+import type { ParsedAnswer } from "../review/verdict.ts";
 import { NoticeError, type Notices } from "../notices/notices.ts";
 import type { NoticeRecord } from "../notices/store.ts";
 import { positionOf, type Pipeline } from "../pipeline/pipeline.ts";
@@ -46,6 +49,20 @@ import {
   parseDesignCheck,
 } from "./design-check.ts";
 import { BatchError } from "./errors.ts";
+import {
+  decidedFindings,
+  needsPlanCheck,
+  parsePlanCheck,
+  parsePlanRevision,
+  planCheckLines,
+  planCheckPrompt,
+  planCheckTimeoutMs,
+  planInLines,
+  revisionSection,
+  sizeFromLabels,
+  within,
+  type RaisedFinding,
+} from "./plan-check.ts";
 import {
   acknowledgementTokens,
   kickoffPrompt,
@@ -457,6 +474,8 @@ export interface BatchesOptions {
    */
   readonly usage?: (from: Date, to: Date) => Promise<TokenUsageRow[]>;
   readonly now?: () => Date;
+  /** How long a reviewer has to answer a Plan Check; two minutes. */
+  readonly planCheckTimeoutMs?: number;
   /** How often to look for issues to start; a minute. */
   readonly intervalMs?: number;
   /** Told when an issue could not be started, or a check failed. */
@@ -465,6 +484,8 @@ export interface BatchesOptions {
 
 /** The most tokens the Manager's Plan may use. */
 const maxAnswerTokens = 8192;
+/** The most tokens a reviewer's Plan Check may use. */
+const maxPlanCheckTokens = 2048;
 /** The most tokens the Manager's design check may use. */
 const maxDesignCheckTokens = 4096;
 /** The longest title a chat answer quotes. */
@@ -704,7 +725,17 @@ export function createBatches(options: BatchesOptions): Batches {
     team: PlanTeam,
     leftOut: readonly PlanLeftOut[],
     replanning?: Replanning,
-  ): Promise<{ plan: PlanContent; fallback?: string }> => {
+    check?: {
+      /** The Plan the reviewers checked. */
+      readonly plan: PlanContent;
+      readonly findings: readonly RaisedFinding[];
+      readonly nameOf: (agentId: string | null) => string;
+    },
+  ): Promise<{
+    plan: PlanContent;
+    fallback?: string;
+    decisions?: PlanRevision["decisions"];
+  }> => {
     const named: PlanIssue[] = issues.map(({ number, title }) => ({
       number,
       title,
@@ -787,15 +818,42 @@ export function createBatches(options: BatchesOptions): Batches {
             },
           }),
     });
-    const messages: ModelMessage[] = [{ role: "user", content: prompt.user }];
+    // Revising once after a Plan Check (FR-166): the Plan it drafted, and
+    // each finding to accept or decline.
+    const user =
+      check === undefined
+        ? prompt.user
+        : [
+            prompt.user.trimEnd(),
+            "",
+            "## Your Plan, as the reviewers checked it",
+            "",
+            ...planInLines(check.plan, check.nameOf),
+            "",
+            ...revisionSection(check.findings),
+            "",
+          ].join("\n");
+    const messages: ModelMessage[] = [{ role: "user", content: user }];
+    let decisions: PlanRevision["decisions"] | undefined;
     const read = (text: string) => {
-      const parsed = parsePlanDraft(text);
-      if (!parsed.ok) {
-        return parsed;
+      let parsedDraft: ParsedAnswer<PlanDraft>;
+      if (check === undefined) {
+        parsedDraft = parsePlanDraft(text);
+      } else {
+        const revision = parsePlanRevision(text, check.findings.length);
+        if (!revision.ok) {
+          return revision;
+        }
+        const { decisions: given, ...rest } = revision.value;
+        decisions = given;
+        parsedDraft = { ok: true, value: rest };
+      }
+      if (!parsedDraft.ok) {
+        return parsedDraft;
       }
       return replanning === undefined
-        ? planFromDraft(parsed.value, named, team, leftOut)
-        : replanFromDraft(parsed.value, replanning.kept, team, leftOut);
+        ? planFromDraft(parsedDraft.value, named, team, leftOut)
+        : replanFromDraft(parsedDraft.value, replanning.kept, team, leftOut);
     };
     const ask = () =>
       models.complete({
@@ -815,12 +873,154 @@ export function createBatches(options: BatchesOptions): Batches {
         );
         planned = read((await ask()).text);
       }
+      if (check !== undefined) {
+        // A revision that cannot be kept leaves the checked Plan as it was.
+        return planned.ok
+          ? {
+              plan: planned.value,
+              ...(decisions === undefined ? {} : { decisions }),
+            }
+          : {
+              plan: check.plan,
+              fallback: `${manager.name} gave no valid revision: ${planned.problem}`,
+            };
+      }
       return planned.ok
         ? { plan: planned.value }
         : byRules(`${manager.name} gave no valid Plan: ${planned.problem}`);
     } catch (error) {
+      if (check !== undefined) {
+        return {
+          plan: check.plan,
+          fallback: `${manager.name} could not be asked to revise: ${reasonOf(error)}`,
+        };
+      }
       return byRules(`${manager.name} could not be asked: ${reasonOf(error)}`);
     }
+  };
+
+  /**
+   * A Plan Check (FR-164 to FR-169), for a Batch of three or more issues
+   * or one with a large issue: each required reviewer is asked once, given
+   * two minutes; then the Manager revises the Plan once, accepting or
+   * declining each finding with a reason. Undefined when none is needed.
+   */
+  const planCheck = async (
+    floor: FloorRecord,
+    manager: AgentRecord,
+    issues: readonly Issue[],
+    team: PlanTeam,
+    leftOut: readonly PlanLeftOut[],
+    drafted: PlanContent,
+  ): Promise<{ plan: PlanContent; check: PlanCheck } | undefined> => {
+    const sizes = await Promise.all(
+      issues.map(async ({ number, labels }) => ({
+        size:
+          sizeFromLabels(labels) ??
+          (await options.triage?.size(floor.id, number).catch(() => null)) ??
+          null,
+      })),
+    );
+    if (!needsPlanCheck(sizes)) {
+      return undefined;
+    }
+    const onFloor = await options.agents.list(floor.id);
+    const reviewers = floor.requiredReviewerAgentIds
+      .map((id) => onFloor.find((agent) => agent.id === id))
+      .filter(
+        (agent): agent is AgentRecord => agent !== undefined && agent.enabled,
+      );
+    if (reviewers.length === 0) {
+      return undefined;
+    }
+    const defaults = await options.defaultModels?.();
+    const nameOf = (agentId: string | null): string =>
+      onFloor.find(({ id }) => id === agentId)?.name ?? "no coder yet";
+    const timeoutMs = options.planCheckTimeoutMs ?? planCheckTimeoutMs;
+    const answers = await Promise.all(
+      reviewers.map(async (reviewer) => {
+        const model = modelOf(reviewer, defaults);
+        if (model === undefined) {
+          return { reviewer, findings: undefined };
+        }
+        const guidelines = await options.guidelines
+          ?.forTask({ floor, task: "plan", agentId: reviewer.id })
+          .catch(() => undefined);
+        const prompt = planCheckPrompt({
+          floor,
+          reviewer,
+          manager,
+          plan: drafted,
+          nameOf,
+          issues,
+          ...(guidelines === undefined ? {} : { guidelines }),
+        });
+        try {
+          // With its own Gateway Key, so it counts against its Token Caps.
+          const reply = await within(
+            models.complete({
+              agentId: reviewer.id,
+              model,
+              system: prompt.system,
+              messages: [{ role: "user", content: prompt.user }],
+              maxTokens: maxPlanCheckTokens,
+            }),
+            timeoutMs,
+          );
+          const parsed = parsePlanCheck(reply.text);
+          return {
+            reviewer,
+            findings: parsed.ok
+              ? parsed.value.map((finding) => ({
+                  ...finding,
+                  text: redactor.redactText(finding.text),
+                  agentId: reviewer.id,
+                  reviewer: reviewer.name,
+                }))
+              : undefined,
+          };
+        } catch {
+          return { reviewer, findings: undefined };
+        }
+      }),
+    );
+    const raised = answers.flatMap(({ findings }) => findings ?? []);
+    const unchecked = answers.every(({ findings }) => findings === undefined);
+    let plan = drafted;
+    let decisions: PlanRevision["decisions"] | undefined;
+    let otherwise = `${manager.name} gave no decision on it.`;
+    if (raised.length > 0) {
+      const revised = await draft(
+        floor,
+        manager,
+        issues,
+        team,
+        leftOut,
+        undefined,
+        {
+          plan: drafted,
+          findings: raised,
+          nameOf,
+        },
+      );
+      plan = revised.plan;
+      decisions = revised.decisions;
+      if (revised.fallback !== undefined) {
+        otherwise = `The Plan was kept as it was: ${revised.fallback}.`;
+      }
+    }
+    return {
+      plan,
+      check: {
+        reviewers: answers.map(({ reviewer, findings }) => ({
+          agentId: reviewer.id,
+          name: reviewer.name,
+          answered: findings !== undefined,
+        })),
+        findings: decidedFindings(raised, decisions, otherwise),
+        unchecked,
+      },
+    };
   };
 
   /**
@@ -2117,6 +2317,17 @@ export function createBatches(options: BatchesOptions): Batches {
         : settled?.ok
           ? { plan: settled.value }
           : await draft(floor, manager, issues, team, leftOut);
+    // A Plan Check before the Kickoff (FR-164): the Manager's revision, if
+    // any, is the Plan the Kickoff presents.
+    const checked = await planCheck(
+      floor,
+      manager,
+      issues,
+      team,
+      leftOut,
+      drafted.plan,
+    );
+    const planned = checked?.plan ?? drafted.plan;
     // The chat request stands as the Plan's approval (ADR 0004), as do a
     // Spec's confirmed tasks, unless the Owner edited its drafts since
     // (FR-115).
@@ -2136,8 +2347,9 @@ export function createBatches(options: BatchesOptions): Batches {
         createdAt: now(),
         chatMessageId: request?.messageId ?? null,
         onePullRequest,
+        planCheck: checked?.check ?? null,
       },
-      onePullRequest ? oneAtATime(drafted.plan) : drafted.plan,
+      onePullRequest ? oneAtATime(planned) : planned,
     );
     await events.publish({
       type: "batch.planned",
@@ -2152,6 +2364,23 @@ export function createBatches(options: BatchesOptions): Batches {
       // which a Hook may watch (FR-118), approved already or not.
       ...(spec === undefined ? {} : { specSessionId: spec.sessionId }),
     });
+    if (checked !== undefined) {
+      await events.publish({
+        type: "plan.checked",
+        version: 1,
+        floorId: floor.id,
+        batchId: batch.id,
+        agentId: manager.id,
+        planVersion: plan.version,
+        reviewers: checked.check.reviewers.length,
+        answered: checked.check.reviewers.filter(({ answered }) => answered)
+          .length,
+        findings: checked.check.findings.length,
+        accepted: checked.check.findings.filter(({ accepted }) => accepted)
+          .length,
+        unchecked: checked.check.unchecked,
+      });
+    }
     // The chat request is the Plan's approval, recorded as the Owner's
     // (ADR 0012), as the whiteboard's is; a Recurring Goal's is not.
     if (request !== undefined && !awaitsOwner) {
@@ -2291,6 +2520,7 @@ export function createBatches(options: BatchesOptions): Batches {
       }.`,
       "",
       ...planLines(plan, nameOf),
+      ...planCheckLines(batch.planCheck),
       ...(batch.onePullRequest ? [onePullRequestLine(batch.id), ""] : []),
     ];
     // A Spec's drafts the Owner edited after confirming its tasks (FR-115).

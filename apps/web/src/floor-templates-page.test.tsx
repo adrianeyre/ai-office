@@ -482,6 +482,7 @@ describe("the Floor Templates page", () => {
           mergePolicy: "send_to_me",
           roundCap: 100,
           stallDetection: false,
+          proofsRequired: false,
           requiredReviewers: ["reviewer"],
         },
       },

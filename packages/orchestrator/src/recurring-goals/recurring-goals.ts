@@ -1000,7 +1000,7 @@ export function createRecurringGoals(
         ) as Partial<RecurringGoalRecord>),
       };
       const fields = (
-        ["name", "words", "schedule", "tokenCap", "enabled"] as const
+        ["name", "words", "schedule", "tokenCap", "enabled", "sweep"] as const
       ).filter(
         (field) =>
           update[field] !== undefined &&

@@ -364,6 +364,94 @@ export const wrapUpSchema = z.object({
 });
 export type WrapUp = z.infer<typeof wrapUpSchema>;
 
+/**
+ * A Plan Check (Proofs, Plan Checks and Sweeps PRD, FR-164 to FR-169): the
+ * kinds of finding a required reviewer may raise on a Batch's Plan before
+ * its Kickoff. Never more scope than the issues ask.
+ */
+export const planFindingKinds = [
+  "order",
+  "dependency",
+  "gap",
+  "assignment",
+  "smaller",
+] as const;
+export type PlanFindingKind = (typeof planFindingKinds)[number];
+
+/** What each kind of finding means, for the prompt and the whiteboard. */
+export const planFindingKindLabels: Record<PlanFindingKind, string> = {
+  order: "Order",
+  dependency: "Dependency",
+  gap: "Gap",
+  assignment: "Assignment",
+  smaller: "Smaller",
+};
+
+/** The most findings one reviewer's Plan Check keeps. */
+export const maxPlanFindings = 5;
+/** The longest finding kept: a few sentences. */
+export const maxPlanFindingLength = 600;
+/** The longest reason the Manager gives for accepting or declining one. */
+export const maxPlanDecisionReasonLength = 300;
+
+/** One finding as a reviewer must answer it. */
+export const planFindingAnswerSchema = z.strictObject({
+  kind: z.enum(planFindingKinds),
+  text: z.string().trim().min(1).max(maxPlanFindingLength),
+});
+export type PlanFindingAnswer = z.infer<typeof planFindingAnswerSchema>;
+
+/**
+ * A reviewer's answer: its findings, read one by one so a malformed one is
+ * left out rather than spoiling the rest.
+ */
+export const planCheckAnswerSchema = z.object({
+  findings: z.array(z.unknown()).max(50),
+});
+
+/** The Manager's decision on one finding, by its number in the list. */
+export const planDecisionAnswerSchema = z.strictObject({
+  finding: z.number().int().positive(),
+  accepted: z.boolean(),
+  reason: z.string().trim().min(1).max(maxPlanDecisionReasonLength),
+});
+export type PlanDecisionAnswer = z.infer<typeof planDecisionAnswerSchema>;
+
+/** The Manager's revision: its Plan again, with a decision on each finding. */
+export const planRevisionSchema = planDraftSchema.extend({
+  decisions: z.array(planDecisionAnswerSchema).max(50),
+});
+export type PlanRevision = z.infer<typeof planRevisionSchema>;
+
+/** A finding as AI Office keeps it, with what the Manager did about it. */
+export const planFindingSchema = z.object({
+  /** The reviewer Agent that raised it, and its name then. */
+  agentId: z.string(),
+  reviewer: z.string(),
+  kind: z.enum(planFindingKinds),
+  text: z.string(),
+  accepted: z.boolean(),
+  /** The Manager's one-line reason. */
+  reason: z.string(),
+});
+export type PlanFinding = z.infer<typeof planFindingSchema>;
+
+/** A Batch's Plan Check: who was asked, who answered, what they found. */
+export const planCheckSchema = z.object({
+  reviewers: z.array(
+    z.object({
+      agentId: z.string(),
+      name: z.string(),
+      /** Whether it answered in time; left out otherwise. */
+      answered: z.boolean(),
+    }),
+  ),
+  findings: z.array(planFindingSchema),
+  /** No reviewer answered: the Plan went ahead unchecked. */
+  unchecked: z.boolean(),
+});
+export type PlanCheck = z.infer<typeof planCheckSchema>;
+
 /** A Batch, with its latest Plan. */
 export const batchSchema = z.object({
   id: z.number().int().positive(),
@@ -396,6 +484,11 @@ export const batchSchema = z.object({
   finishedAt: z.iso.datetime({ offset: true }).nullable(),
   /** Its Wrap-up's results; null until it finishes. */
   wrapUp: wrapUpSchema.nullable(),
+  /**
+   * Its Plan Check before the Kickoff (FR-164 to FR-169); null for a Batch
+   * that needed none.
+   */
+  planCheck: planCheckSchema.nullable().default(null),
 });
 export type Batch = z.infer<typeof batchSchema>;
 

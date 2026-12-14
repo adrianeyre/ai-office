@@ -11,6 +11,7 @@ import {
   kickoffResponses,
   planDrafters,
   planSchema,
+  planCheckSchema,
   wrapUpSchema,
   type Acknowledger,
   type BatchStatus,
@@ -19,6 +20,7 @@ import {
   type PlanItem,
   type PlanLeftOut,
   type PlanOverlap,
+  type PlanCheck,
   type WrapUp,
 } from "@ai-office/shared";
 import {
@@ -59,6 +61,8 @@ export interface NewBatch {
    * pull request (ADR 0010); false (or absent) for one each.
    */
   readonly onePullRequest?: boolean;
+  /** Its Plan Check before the Kickoff (FR-164); null (or absent) for none. */
+  readonly planCheck?: PlanCheck | null;
 }
 
 export interface BatchRecord extends NewBatch {
@@ -71,6 +75,7 @@ export interface BatchRecord extends NewBatch {
   readonly finishedAt: Date | null;
   /** Its Wrap-up's results; null until it finishes. */
   readonly wrapUp: WrapUp | null;
+  readonly planCheck: PlanCheck | null;
 }
 
 /** An assigned Agent's acknowledgement of the Plan at the Kickoff. */
@@ -208,6 +213,7 @@ export function memoryBatchStore(): BatchStore & {
         ...batch,
         chatMessageId: batch.chatMessageId ?? null,
         onePullRequest: batch.onePullRequest ?? false,
+        planCheck: batch.planCheck ?? null,
         issues: [...batch.issues],
         id: nextId,
         startedAt: batch.status === "in_progress" ? batch.createdAt : null,
@@ -393,6 +399,8 @@ const batchOf = (row: BatchRow): BatchRecord => ({
   wrapUp: row.wrapUp === null ? null : wrapUpSchema.parse(row.wrapUp),
   chatMessageId: row.chatMessageId,
   onePullRequest: row.onePullRequest,
+  planCheck:
+    row.planCheck === null ? null : planCheckSchema.parse(row.planCheck),
 });
 
 type AcknowledgementRow = typeof batchAcknowledgements.$inferSelect;
@@ -472,6 +480,7 @@ export function databaseBatchStore(db: Database): BatchStore {
             startedAt: batch.status === "in_progress" ? batch.createdAt : null,
             chatMessageId: batch.chatMessageId ?? null,
             onePullRequest: batch.onePullRequest ?? false,
+            planCheck: batch.planCheck ?? null,
           })
           .returning();
         if (row === undefined) {
