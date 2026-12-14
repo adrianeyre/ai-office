@@ -79,6 +79,22 @@ describe("the built-in Floor Templates", () => {
     }
   });
 
+  it("requires Proofs on Development, Mobile app, Infrastructure, Design system and Data and analytics, and on no other (FR-152)", async () => {
+    const templates = await loadFloorTemplates();
+    expect(
+      templates
+        .filter(({ settings }) => settings.proofsRequired)
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual([
+      "data-and-analytics",
+      "design-system",
+      "development",
+      "infrastructure",
+      "mobile-app",
+    ]);
+  });
+
   it("Development is the team and settings every Floor had before templates", async () => {
     const [development] = await loadFloorTemplates();
     expect(development).toMatchObject({
@@ -106,6 +122,7 @@ describe("the built-in Floor Templates", () => {
       mergePolicy: defaultFloorSettings.mergePolicy,
       roundCap: defaultFloorSettings.roundCap,
       stallDetection: true,
+      proofsRequired: true,
       requiredReviewers: ["reviewer"],
     });
     // Its Manager has no instructions of its own, as before.
@@ -129,6 +146,7 @@ describe("the built-in Floor Templates", () => {
         mergePolicy: "send_to_me",
         roundCap: 10,
         stallDetection: true,
+        proofsRequired: false,
         requiredReviewers: [],
       },
     });
@@ -408,6 +426,15 @@ describe("the built-in Floor Templates", () => {
         mergePolicy: "send_to_me",
         roundCap: 10,
         stallDetection: true,
+        // Proofs are on where a failure can be shown by running something.
+        proofsRequired: (
+          [
+            "data-and-analytics",
+            "design-system",
+            "infrastructure",
+            "mobile-app",
+          ] as string[]
+        ).includes(expected.id),
         requiredReviewers: expected.requiredReviewers,
       });
       expect(template?.skills.map(({ name }) => name)).toEqual(expected.skills);

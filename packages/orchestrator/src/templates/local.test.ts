@@ -53,6 +53,7 @@ describe("the Local Floor Template", () => {
       mergePolicy: "send_to_me",
       roundCap: 10,
       stallDetection: true,
+      proofsRequired: false,
       requiredReviewers: ["local-reviewer"],
     });
   });

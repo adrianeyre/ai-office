@@ -1312,3 +1312,15 @@ export {
   type VerificationSkillOptions,
   type VerificationSkillRun,
 } from "./verification/verification-skill.ts";
+export {
+  checkProofs,
+  citationHolds,
+  createSandboxProofRunner,
+  proofBudget,
+  proofOutcomeOf,
+  proofOutput,
+  proofsCouldNotRun,
+  provenVerdict,
+  type ProofRun,
+  type ProofRunner,
+} from "./review/proofs.ts";

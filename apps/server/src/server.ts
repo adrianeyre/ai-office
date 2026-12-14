@@ -40,6 +40,7 @@ import {
   createChatReports,
   createChatRepositoryFiles,
   createChatRequests,
+  createSandboxProofRunner,
   createSweeps,
   createVerificationSkill,
   createChatTasks,
@@ -1685,6 +1686,19 @@ export async function startOffice(
                 },
               }),
               "needs-review": createReviewFlow({
+                // Proofs (FR-155): each on a throwaway copy of the pull
+                // request's head, in a sandbox of the coder's image with
+                // no GitHub token, deleted afterwards, never pushed.
+                ...(gatewayUrl === undefined
+                  ? {}
+                  : {
+                      proofs: createSandboxProofRunner({
+                        github,
+                        sandbox: (environment) =>
+                          dockerSandbox({ network })(environment, "Claude Code"),
+                        workDir: join(workDir, "proofs"),
+                      }),
+                    }),
                 floors: stores.floors,
                 agents: workingAgents,
                 issueSize: async (floorId, issue) =>

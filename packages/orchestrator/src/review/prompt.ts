@@ -73,6 +73,12 @@ export interface ReviewerPromptInput {
   };
   /** The round of the Review Loop, and the Floor's Round Cap. */
   readonly round: { readonly number: number; readonly cap: number };
+  /**
+   * Whether the Floor requires Proofs (FR-152, FR-153): the reviewer is
+   * then told to give each blocking comment one Proof. Off, the prompt is
+   * as it was.
+   */
+  readonly proofsRequired?: boolean;
   /** The coder's Handoff for this round (FR-26), if it left one. */
   readonly handoff?: HandoffSummary;
   readonly files: readonly PullRequestFile[];
@@ -229,6 +235,20 @@ const answerShape = JSON.stringify({
   ],
 });
 
+/** What a reviewer is told of Proofs, on a Floor that requires them (FR-153). */
+export const proofLines: readonly string[] = [
+  "",
+  "## Proofs",
+  "",
+  "This Floor requires a Proof for each blocking comment. Give each one a `proof`, one of these, and AI Office checks it before the comment counts:",
+  "",
+  `- A Command Proof: ${JSON.stringify({ kind: "command", command: "pnpm test src/basket.test.ts", expected: "Expected 2, received 3" })}. AI Office runs the command in a sandbox on a throwaway copy of the pull request's head; the Proof holds when its output contains \`expected\`.`,
+  `- A Test Proof: ${JSON.stringify({ kind: "test", path: "src/basket.proof.test.ts", content: "…the test file…", command: "pnpm vitest run src/basket.proof.test.ts", expected: "AssertionError" })}. AI Office adds the test file to the copy, then runs the command, as for a Command Proof. If it holds, the coder is offered the test.`,
+  `- A Citation: ${JSON.stringify({ kind: "citation", guideline: "tech", quote: "…what the Guideline says…", diff: "…the part of the diff it breaks…" })}, naming one of the Guidelines above by name, or one of the issue's Acceptance Criteria by number as \`criterion\` (such as "R2.3") instead of \`guideline\`. It holds when that Guideline or Criterion says what you quote.`,
+  "",
+  "Each Proof has 5 minutes, and a round's Proofs 15 minutes in all. A blocking comment whose Proof is missing, does not hold or cannot run is posted as Unproven, as a nit: it blocks nothing. Nits carry no Proof.",
+];
+
 export function reviewerPrompt(input: ReviewerPromptInput): ReviewerPrompt {
   const { floor, agent, issue, pullRequest, role } = input;
   const number = String(issue.number);
@@ -262,6 +282,7 @@ export function reviewerPrompt(input: ReviewerPromptInput): ReviewerPrompt {
     "- `path` is a file the pull request changes, as the diff names it, and `line` a line of its new version that the diff shows.",
     `- Make at most ${String(maxReviewComments)} comments, each about one thing. Leave \`comments\` empty when there is nothing to say.`,
     "- Never put a credential, a token or a secret in your answer.",
+    ...(input.proofsRequired === true ? proofLines : []),
     ...(extra === ""
       ? []
       : ["", "## The Owner's instructions for you", "", extra]),

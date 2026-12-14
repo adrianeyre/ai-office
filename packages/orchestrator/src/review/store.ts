@@ -6,7 +6,7 @@ import {
   type Database,
 } from "@ai-office/db";
 import {
-  verdictCommentSchema,
+  keptVerdictCommentSchema,
   type DesignResult,
   type PipelineStage,
   type QaResult,
@@ -391,7 +391,7 @@ export function databaseReviewLoopStore(db: Database): ReviewLoopStore {
         verdict: {
           verdict: row.verdict === "approve" ? "approve" : "changes_requested",
           summary: row.summary,
-          comments: verdictCommentSchema.array().parse(row.comments),
+          comments: keptVerdictCommentSchema.array().parse(row.comments),
         },
         reviewUrl: row.reviewUrl,
         createdAt: row.createdAt,

@@ -70,6 +70,7 @@ import { createNotices, type Notices } from "../notices/notices.ts";
 import { createOfficeSettings } from "../office/settings.ts";
 import { createPipeline } from "../pipeline/pipeline.ts";
 import { createQaFlow } from "../qa/qa.ts";
+import type { ProofRunner } from "../review/proofs.ts";
 import { createReviewFlow } from "../review/reviewer.ts";
 import type { RoleRecord } from "../roles/store.ts";
 import {
@@ -174,6 +175,8 @@ export interface ScenarioOptions {
   readonly stallDetection?: boolean;
   /** Whether blocking comments need Proofs (FR-152); off by default. */
   readonly proofsRequired?: boolean;
+  /** Runs reviewers' Command and Test Proofs (FR-155); none otherwise. */
+  readonly proofRunner?: ProofRunner;
   /** Further labels on issue #1, each added by the Owner unless `actor` says. */
   readonly issueLabels?: readonly {
     readonly name: string;
@@ -854,6 +857,9 @@ export async function scenario(
       {
         "needs-work": createCoderFlow(sandboxFlow),
         "needs-review": createReviewFlow({
+          ...(options.proofRunner === undefined
+            ? {}
+            : { proofs: options.proofRunner }),
           floors: stores.floors,
           agents: stores.agents,
           github: stageGitHub,
