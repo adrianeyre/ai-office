@@ -1,8 +1,5 @@
 import { createFakeGitHub } from "@ai-office/github/testing";
-import {
-  verificationIssueTitle,
-  verifySkillPath,
-} from "@ai-office/shared";
+import { verificationIssueTitle, verifySkillPath } from "@ai-office/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { AgentRecord } from "../agents/store.ts";
@@ -85,8 +82,8 @@ describe("running /verification-skill", () => {
         role: "Coder",
       }),
     ]);
-    expect(batch?.decision.resolved).toEqual([
-      { kind: "library", role: expect.objectContaining({ id: "coder" }) },
+    expect(batch?.decision.resolved).toMatchObject([
+      { kind: "library", role: { id: "coder" } },
     ]);
     expect(batch?.decision.issues[0]?.body).toContain(
       `Add the repository's \`verify\` Skill at \`${verifySkillPath}\`.`,
@@ -139,7 +136,9 @@ describe("the coder writing the verify Skill", () => {
     setup.model.answer(setup.quinta.id, approve());
     await setup.run();
 
-    const pullRequest = await setup.fake.repository(repository).getPullRequest(2);
+    const pullRequest = await setup.fake
+      .repository(repository)
+      .getPullRequest(2);
     const files = await setup.fake
       .repository(repository)
       .listPullRequestFiles(2);
@@ -170,7 +169,9 @@ describe("the coder writing the verify Skill", () => {
     expect(await client.listPullRequests({ state: "all" })).toEqual([]);
     for (const { name } of await client.listBranches("")) {
       expect(
-        await client.getFileContent(verifySkillPath, name).catch(() => undefined),
+        await client
+          .getFileContent(verifySkillPath, name)
+          .catch(() => undefined),
       ).toBeUndefined();
     }
     expect(

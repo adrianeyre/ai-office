@@ -498,10 +498,11 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
           ? handed
           : {
               ...handed,
-              check: `${handed.check}\nIts Premise Round: ${premise === undefined ? "it stated no premise." : `it believes ${premise.premise.replaceAll(/\s+/g, " ")}; it ran \`${premise.command}\`, which printed: ${premise.output.replaceAll(/\s+/g, " ").slice(0, 600)}`}`.slice(
-                0,
-                2000,
-              ),
+              check:
+                `${handed.check}\nIts Premise Round: ${premise === undefined ? "it stated no premise." : `it believes ${premise.premise.replaceAll(/\s+/g, " ")}; it ran \`${premise.command}\`, which printed: ${premise.output.replaceAll(/\s+/g, " ").slice(0, 600)}`}`.slice(
+                  0,
+                  2000,
+                ),
             },
       createdAt: now(),
     });

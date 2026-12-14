@@ -344,7 +344,7 @@ export function createSweeps(options: SweepsOptions): Sweeps {
       if (decision.decision === "file") {
         return decision;
       }
-      if (!research || options.requests === undefined) {
+      if (!research) {
         messages = [
           ...messages,
           { role: "assistant", content: text },
@@ -447,9 +447,7 @@ export function createSweeps(options: SweepsOptions): Sweeps {
               "",
               `Not filed again, as ${refused.length === 1 ? "it is" : "they are"} open already: ${refused.map(({ number }) => `#${String(number)}`).join(", ")}.`,
             ]),
-        ...(failure === undefined
-          ? []
-          : ["", `Filing stopped: ${failure}`]),
+        ...(failure === undefined ? [] : ["", `Filing stopped: ${failure}`]),
       ];
       await say(failure === undefined ? "plan" : "error", lines.join("\n"));
       const numbers = filed.map(({ number }) => number);

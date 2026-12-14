@@ -199,7 +199,7 @@ export const premiseLines: readonly string[] = [
   "",
   "The Review Loop stalled: the same blocking comments keep coming back, or the last fix barely changed anything. Before you change any code:",
   "",
-  "1. State your premise: what you believe is true about these blocking comments, such as \"the total is already in pence, so the comment is mistaken\" or \"the test fails because the fixture is stale\".",
+  '1. State your premise: what you believe is true about these blocking comments, such as "the total is already in pence, so the comment is mistaken" or "the test fails because the fixture is stale".',
   "2. Test it directly: run one command whose output shows whether your premise holds.",
   "3. Then either fix the blocking comments, if the test shows they are right, or rebut them in your Handoff with what the test showed, changing nothing they do not need.",
   "",

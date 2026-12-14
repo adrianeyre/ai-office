@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 
-import type { GitHubApp, InstallationToken, Repository } from "@ai-office/github";
+import type {
+  GitHubApp,
+  InstallationToken,
+  Repository,
+} from "@ai-office/github";
 import {
   createRedactor,
   maxProofOutput,
@@ -108,7 +112,8 @@ export function proofOutput(
 }
 
 /** Whether output says its command was not found, as shells say it. */
-const notFound = /(?:command not found|: not found$|No such file or directory$)/im;
+const notFound =
+  /(?:command not found|: not found$|No such file or directory$)/im;
 
 /**
  * What a Command or Test Proof's run showed (FR-155): it held when its
@@ -127,7 +132,10 @@ export function proofOutcomeOf(
   if (wanted !== "" && run.output.includes(wanted)) {
     return { outcome: "held" };
   }
-  if (run.exitCode === 127 || (run.exitCode !== 0 && notFound.test(run.output))) {
+  if (
+    run.exitCode === 127 ||
+    (run.exitCode !== 0 && notFound.test(run.output))
+  ) {
     return { outcome: "could_not_run", reason: "command_not_found" };
   }
   return { outcome: "did_not_hold" };
@@ -135,7 +143,10 @@ export function proofOutcomeOf(
 
 /** Text as compared for a quote: its words, whatever their case. */
 const words = (text: string): string =>
-  text.replaceAll(/[\s>*_`#-]+/g, " ").trim().toLowerCase();
+  text
+    .replaceAll(/[\s>*_`#-]+/g, " ")
+    .trim()
+    .toLowerCase();
 
 /**
  * Whether a Citation holds (FR-154): it names a Guideline the review was
@@ -206,27 +217,25 @@ export function provenVerdict(
   verdict: ReviewVerdict,
   checked: readonly CheckedProof[],
 ): ReviewVerdict {
-  const comments = verdict.comments.map(
-    (comment, index): VerdictComment => {
-      if (comment.severity !== "blocking") {
-        return comment;
-      }
-      const found = checked.find((check) => check.index === index);
-      if (found === undefined) {
-        return { ...comment, severity: "nit", unproven: "missing" };
-      }
-      if (found.result.outcome === "held") {
-        return { ...comment, proofResult: found.result };
-      }
-      const unproven: UnprovenReason = found.result.outcome;
-      return {
-        ...comment,
-        severity: "nit",
-        proofResult: found.result,
-        unproven,
-      };
-    },
-  );
+  const comments = verdict.comments.map((comment, index): VerdictComment => {
+    if (comment.severity !== "blocking") {
+      return comment;
+    }
+    const found = checked.find((check) => check.index === index);
+    if (found === undefined) {
+      return { ...comment, severity: "nit", unproven: "missing" };
+    }
+    if (found.result.outcome === "held") {
+      return { ...comment, proofResult: found.result };
+    }
+    const unproven: UnprovenReason = found.result.outcome;
+    return {
+      ...comment,
+      severity: "nit",
+      proofResult: found.result,
+      unproven,
+    };
+  });
   const blocking = comments.some(({ severity }) => severity === "blocking");
   return {
     ...verdict,
@@ -328,13 +337,11 @@ export async function checkProofs(input: {
           timeoutMs,
           signal: input.signal,
         })
-        .catch(
-          (error: unknown): ProofRun => ({
-            status: "could_not_run",
-            reason: "no_copy",
-            output: `No copy could be made: ${error instanceof Error ? error.message : String(error)}`,
-          }),
-        );
+        .catch((error: unknown): ProofRun => ({
+          status: "could_not_run",
+          reason: "no_copy",
+          output: `No copy could be made: ${error instanceof Error ? error.message : String(error)}`,
+        }));
     }
     const { outcome, reason } = proofOutcomeOf(run, proof.expected);
     checked.push({
@@ -447,13 +454,11 @@ export function createSandboxProofRunner(
             return await Promise.race([
               sandbox
                 .exec(`${proof.command} 2>&1`)
-                .then(
-                  ({ stdout, stderr, exitCode }): ProofRun => ({
-                    status: "ran",
-                    exitCode,
-                    output: `${stdout}${stderr}`,
-                  }),
-                ),
+                .then(({ stdout, stderr, exitCode }): ProofRun => ({
+                  status: "ran",
+                  exitCode,
+                  output: `${stdout}${stderr}`,
+                })),
               timedOut,
             ]);
           } finally {

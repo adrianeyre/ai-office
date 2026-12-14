@@ -652,7 +652,10 @@ const cases: Case[] = [
         `${chatRequestFence}\n${JSON.stringify({ decision: "file", message: "Two problems worth fixing.", issues: titles.map(found) })}\n\`\`\``;
       model.answer(
         manager.id,
-        sweepAnswer("Type the basket's total", "Remove the unused price helper"),
+        sweepAnswer(
+          "Type the basket's total",
+          "Remove the unused price helper",
+        ),
       );
       await setup.run(id);
 
@@ -702,12 +705,15 @@ const cases: Case[] = [
       // The next run is told of them, and files neither again.
       model.answer(
         manager.id,
-        sweepAnswer("Type the basket's total", "Remove the unused price helper"),
+        sweepAnswer(
+          "Type the basket's total",
+          "Remove the unused price helper",
+        ),
       );
       await setup.run(id);
-      expect(
-        model.requestsOf(manager.id).at(-1)?.system,
-      ).toContain("Type the basket's total");
+      expect(model.requestsOf(manager.id).at(-1)?.system).toContain(
+        "Type the basket's total",
+      );
       expect(
         await github.repository(webShop).listIssues({ state: "all" }),
       ).toHaveLength(2);

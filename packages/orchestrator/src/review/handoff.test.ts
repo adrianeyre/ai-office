@@ -235,8 +235,6 @@ describe("parsePremise", () => {
   it("is undefined without a block, or with no premise in it", () => {
     expect(parsePremise(null)).toBeUndefined();
     expect(parsePremise("Done.")).toBeUndefined();
-    expect(
-      parsePremise("<premise>\nCommand: ls\n</premise>"),
-    ).toBeUndefined();
+    expect(parsePremise("<premise>\nCommand: ls\n</premise>")).toBeUndefined();
   });
 });

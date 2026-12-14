@@ -405,8 +405,8 @@ function SettingsForm({
             change anything, goes to you before the Round Cap. Off, every round
             below the Round Cap goes back to the coder; the caps, conflicts
             between Roles and Token Caps still send it to you. With it on, the
-            first stall gives the coder one Premise Round to test the
-            assumption its fixes shared; a second goes to you.
+            first stall gives the coder one Premise Round to test the assumption
+            its fixes shared; a second goes to you.
           </p>
         </div>
         <div className="space-y-1 sm:col-span-2">
@@ -425,8 +425,8 @@ function SettingsForm({
             className="text-xs text-muted-foreground"
           >
             A blocking review comment sends the pull request back only with a
-            Proof that holds: a command or test that shows the failure, run on
-            a throwaway copy of the coder&rsquo;s work, or a citation of a
+            Proof that holds: a command or test that shows the failure, run on a
+            throwaway copy of the coder&rsquo;s work, or a citation of a
             Guideline or Acceptance Criterion. Without one it is posted as
             Unproven and blocks nothing. Off, every blocking comment blocks.
           </p>

@@ -326,7 +326,14 @@ describe("the sandbox Proof runner", () => {
     await git(seed, "add", "-A");
     await git(seed, "commit", "--quiet", "-m", "basket");
     await git(seed, "checkout", "--quiet", "-b", "ai-office/1-add-a-basket");
-    await git(seed, "push", "--quiet", remote, "main", "ai-office/1-add-a-basket");
+    await git(
+      seed,
+      "push",
+      "--quiet",
+      remote,
+      "main",
+      "ai-office/1-add-a-basket",
+    );
     const head = await git(seed, "rev-parse", "HEAD");
     const branchesBefore = await git(remote, "branch", "--list");
 
@@ -359,12 +366,13 @@ describe("the sandbox Proof runner", () => {
             commands.push(command);
             const { stdout, stderr } = await exec("sh", ["-c", command], {
               cwd: options.cwd,
-            }).catch(
-              (error: { stdout?: string; stderr?: string; code?: number }) => ({
-                stdout: error.stdout ?? "",
-                stderr: error.stderr ?? "",
-              }),
-            );
+            }).catch((error: unknown) => {
+              const failed = error as { stdout?: string; stderr?: string };
+              return {
+                stdout: failed.stdout ?? "",
+                stderr: failed.stderr ?? "",
+              };
+            });
             return { stdout, stderr, exitCode: 0 };
           },
           close: () => Promise.resolve({}),
@@ -383,7 +391,8 @@ describe("the sandbox Proof runner", () => {
       proof: {
         kind: "test",
         path: "test/total.proof.sh",
-        content: "grep 'total: 3' basket.txt && echo 'Expected 2, received 3'\n",
+        content:
+          "grep 'total: 3' basket.txt && echo 'Expected 2, received 3'\n",
         command:
           "sh test/total.proof.sh; git add -A; git commit --quiet -m proof; git push origin HEAD:ai-office/1-add-a-basket",
         expected: "Expected 2, received 3",

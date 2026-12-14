@@ -927,9 +927,7 @@ export function createBatches(options: BatchesOptions): Batches {
     const onFloor = await options.agents.list(floor.id);
     const reviewers = floor.requiredReviewerAgentIds
       .map((id) => onFloor.find((agent) => agent.id === id))
-      .filter(
-        (agent): agent is AgentRecord => agent !== undefined && agent.enabled,
-      );
+      .filter((agent): agent is AgentRecord => agent?.enabled === true);
     if (reviewers.length === 0) {
       return undefined;
     }

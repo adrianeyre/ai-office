@@ -103,9 +103,7 @@ export function createVerificationSkill(
 
   return async (input) => {
     const { floor, manager, message, say, signal } = input;
-    const role = verificationRole(
-      await options.requests.workRoles(floor.id),
-    );
+    const role = verificationRole(await options.requests.workRoles(floor.id));
     if (role === undefined) {
       await say(
         "error",

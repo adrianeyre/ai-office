@@ -236,18 +236,16 @@ export function approvalHandoff(input: {
   readonly coder: HandoffSummary | undefined;
 }): HandoffSummary {
   const nits = input.verdicts.flatMap(({ agentId, verdict }) =>
-    verdict.comments.map(
-      ({ path, line, body, unproven }): BlockingComment => ({
-        path,
-        line,
-        // An Unproven comment says so, and why (FR-156).
-        body:
-          unproven === undefined
-            ? body
-            : `${body} (Unproven: ${unprovenReasonText[unproven]})`,
-        reviewer: input.nameOf(agentId),
-      }),
-    ),
+    verdict.comments.map(({ path, line, body, unproven }): BlockingComment => ({
+      path,
+      line,
+      // An Unproven comment says so, and why (FR-156).
+      body:
+        unproven === undefined
+          ? body
+          : `${body} (Unproven: ${unprovenReasonText[unproven]})`,
+      reviewer: input.nameOf(agentId),
+    })),
   );
   return {
     changed: part(

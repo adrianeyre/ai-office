@@ -818,10 +818,11 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
       fromAgentId,
       summary: {
         ...handoff,
-        changed: `${handoff.changed} The Review Loop stalled (${why}), so this is its Premise Round.`.slice(
-          0,
-          2000,
-        ),
+        changed:
+          `${handoff.changed} The Review Loop stalled (${why}), so this is its Premise Round.`.slice(
+            0,
+            2000,
+          ),
       },
       premiseRound: true,
       createdAt: now(),

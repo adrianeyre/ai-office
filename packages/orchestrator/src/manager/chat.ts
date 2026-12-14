@@ -1346,8 +1346,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
                     source === "built-in" &&
                     (isGrillingSkillName(name) ||
                       builtInSkillAction(name) !== undefined)
-                  ) &&
-                  !loaded.some((skill) => skill.name === name),
+                  ) && !loaded.some((skill) => skill.name === name),
               )
             : [];
         const workRoles =

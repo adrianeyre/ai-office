@@ -319,7 +319,10 @@ const cases: Case[] = [
         sweeps: {
           run: async (input) => {
             swept.push(`${input.sweep} by ${input.by}`);
-            await input.say("plan", "Filed 2 issues, labelled sweep:test-audit.");
+            await input.say(
+              "plan",
+              "Filed 2 issues, labelled sweep:test-audit.",
+            );
             return { outcome: "filed", filed: [4, 5], notFiledAgain: [] };
           },
         },
@@ -358,11 +361,8 @@ const cases: Case[] = [
     async (stores) => {
       const s = await setUp(stores);
       const { message, reply } = await s.chat.send("web-shop", "/ci-audit");
-      expect(reply).toMatchObject({
-        kind: "hint",
-        replyTo: message.id,
-        text: expect.stringContaining("cannot run Sweeps here"),
-      });
+      expect(reply).toMatchObject({ kind: "hint", replyTo: message.id });
+      expect(reply?.text).toContain("cannot run Sweeps here");
       expect(s.model.requests).toEqual([]);
     },
   ],

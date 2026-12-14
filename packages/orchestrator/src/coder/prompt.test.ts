@@ -227,9 +227,7 @@ describe("the coder's prompt", () => {
     expect(premise.indexOf("## The Premise Round")).toBeGreaterThan(
       premise.indexOf("</review>"),
     );
-    expect(coderPrompt({ ...input, feedback })).not.toContain(
-      "Premise Round",
-    );
+    expect(coderPrompt({ ...input, feedback })).not.toContain("Premise Round");
   });
 
   it("names the work Roles taking turns, whose turn it is, and the Handoff before, quoted; and asks for a Handoff to the next Role", () => {

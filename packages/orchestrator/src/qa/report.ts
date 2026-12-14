@@ -65,9 +65,8 @@ export function verificationOf(text: string): QaVerification {
     .map((line) => line.trim())
     .filter((line) => line !== "");
   const [first = "", ...rest] = lines;
-  const notFollowed = /^\W*(not followed|did not follow|didn't follow|no\b)/i.test(
-    first,
-  );
+  const notFollowed =
+    /^\W*(not followed|did not follow|didn't follow|no\b)/i.test(first);
   const followed = !notFollowed && /^\W*(followed|yes)\b/i.test(first);
   const failedSteps = [first, ...rest]
     .flatMap((line) => {
@@ -79,7 +78,12 @@ export function verificationOf(text: string): QaVerification {
     followed,
     why: followed
       ? ""
-      : part(first.replace(/^\W*(not followed|did not follow|didn't follow|no)\W*/i, "")),
+      : part(
+          first.replace(
+            /^\W*(not followed|did not follow|didn't follow|no)\W*/i,
+            "",
+          ),
+        ),
     failedSteps,
   };
 }
@@ -153,10 +157,7 @@ export function parseQaReport(
   }
   const block = withoutProposals(last);
   const found: Partial<
-    Record<
-      "result" | "summary" | "criteria" | "verification" | "steps",
-      string
-    >
+    Record<"result" | "summary" | "criteria" | "verification" | "steps", string>
   > = {};
   let current: keyof typeof found | undefined;
   // `Criteria:` is a part only of the report on an issue from a Spec, and

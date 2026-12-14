@@ -251,8 +251,7 @@ const toGoal = (row: GoalRow): RecurringGoalRecord => ({
   },
   tokenCap: row.tokenCap,
   enabled: row.enabled,
-  sweep:
-    row.sweep !== null && isSweepName(row.sweep) ? row.sweep : null,
+  sweep: row.sweep !== null && isSweepName(row.sweep) ? row.sweep : null,
   failures: row.failures,
   nextRunAt: row.nextRunAt,
   createdAt: row.createdAt,

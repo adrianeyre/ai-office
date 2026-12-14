@@ -76,7 +76,9 @@ const proofText = (what: string, max: number) =>
     .string({ error: `A Proof gives ${what}.` })
     .trim()
     .min(1, { error: `A Proof gives ${what}.` })
-    .max(max, { error: `A Proof's ${what} is at most ${String(max)} characters.` });
+    .max(max, {
+      error: `A Proof's ${what} is at most ${String(max)} characters.`,
+    });
 
 /**
  * What a blocking comment carries to show it is right, on a Floor with
@@ -117,7 +119,10 @@ export const proofSchema = z.discriminatedUnion(
         /** The Guideline's name, such as `tech`. */
         guideline: proofText("the Guideline's name", 100).optional(),
         /** The Acceptance Criterion's number, such as `R2.3`. */
-        criterion: proofText("the Acceptance Criterion's number", 20).optional(),
+        criterion: proofText(
+          "the Acceptance Criterion's number",
+          20,
+        ).optional(),
         /** What the Guideline or Criterion says, quoted. */
         quote: proofText("the quote", 2000),
         /** The part of the diff that breaks it. */

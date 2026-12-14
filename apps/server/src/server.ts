@@ -1216,7 +1216,7 @@ export async function startOffice(
     models,
     defaultModels: () => aiProviders.defaultModels(),
     github,
-    issues: { fileSweep: managerChatIssues(github).fileSweep },
+    issues: managerChatIssues(github),
     requests: chatRequests,
     events,
   });

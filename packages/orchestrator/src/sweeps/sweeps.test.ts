@@ -50,10 +50,7 @@ describe("sweepIssuesToFile", () => {
     const many = Array.from({ length: 12 }, (_, index) =>
       found(`Problem ${String(index + 1)}`),
     );
-    const { file } = sweepIssuesToFile(
-      [found("Problem 1"), ...many],
-      [],
-    );
+    const { file } = sweepIssuesToFile([found("Problem 1"), ...many], []);
     expect(file).toHaveLength(10);
     expect(file.map(({ title }) => title)).toEqual(
       Array.from({ length: 10 }, (_, index) => `Problem ${String(index + 1)}`),
@@ -140,8 +137,7 @@ describe("a Sweep's run", () => {
   };
 
   it("files the issues labelled sweep:<name>, starts no Batch and no work, and is an Activity Feed event", async () => {
-    const { github, stores, model, manager, events, said, run } =
-      await setUp();
+    const { github, stores, model, manager, events, said, run } = await setUp();
     // An open issue of the label already, and one of the same title asked for.
     const earlier = github.createIssue(webShop, {
       title: "Test the basket",
@@ -174,20 +170,18 @@ describe("a Sweep's run", () => {
     expect(filed).toHaveLength(9);
     expect(
       filed.every(
-        ({ labels }) =>
-          labels.length === 1 && labels[0] === "sweep:test-audit",
+        ({ labels }) => labels.length === 1 && labels[0] === "sweep:test-audit",
       ),
     ).toBe(true);
     expect(await stores.batches.open("web-shop")).toEqual([]);
     // No Agent was added or given work.
     expect(
       events.filter(
-        ({ type }) => type === "agent.created" || type === "agent.queue_changed",
+        ({ type }) =>
+          type === "agent.created" || type === "agent.queue_changed",
       ),
     ).toEqual([]);
-    expect(events.filter(({ type }) => type.startsWith("batch."))).toEqual(
-      [],
-    );
+    expect(events.filter(({ type }) => type.startsWith("batch."))).toEqual([]);
     expect(events.filter(({ type }) => type === "sweep.ran")).toEqual([
       expect.objectContaining({
         sweep: "test-audit",
@@ -215,9 +209,9 @@ describe("a Sweep's run", () => {
     );
     const result = await run();
     expect(result.outcome).toBe("failed");
-    expect(
-      model.requestsOf(manager.id)[1]?.messages.at(-1)?.content,
-    ).toContain("File at most 10 issues in one run of a Sweep.");
+    expect(model.requestsOf(manager.id)[1]?.messages.at(-1)?.content).toContain(
+      "File at most 10 issues in one run of a Sweep.",
+    );
     expect(events.at(-1)).toMatchObject({
       type: "sweep.ran",
       outcome: "failed",
