@@ -1,3 +1,14 @@
+## [2.2.0](https://github.com/adrianeyre/ai-office/compare/v2.1.0...v2.2.0) (2026-12-14)
+
+### Features
+
+* Plan Checks before a Batch's Kickoff, and Sweeps as Recurring Goals from the Recurring Goals card ([4c21a94](https://github.com/adrianeyre/ai-office/commit/4c21a94869fc85520219b1795fdae0c609011fbe))
+* Premise Round on a Review Loop's first stall, the coder testing its premise before a second stall goes to the Owner ([79d832a](https://github.com/adrianeyre/ai-office/commit/79d832aa73f2cc890f9ba40ff1338487b7563f43))
+* Proofs for blocking comments, checked on a throwaway copy before they count ([00bb64f](https://github.com/adrianeyre/ai-office/commit/00bb64f9216124b88e8ea5ab31565d285cecc0b0))
+* Scorecard counts Unproven comments, Proofs that held, Plan Check findings and Premise Rounds ([7824f85](https://github.com/adrianeyre/ai-office/commit/7824f85d5b6b6d05024660e160d04a5b4c7948da))
+* Sweeps, Sweep Recurring Goals and /verification-skill, with QA following the repository's verify Skill ([8083f2e](https://github.com/adrianeyre/ai-office/commit/8083f2e9cae6495fb64b1e7cc784d0b588ba519b))
+* writing Skills, Sweep and verification Skill folders, Proofs setting, events and migration ([dd0ed34](https://github.com/adrianeyre/ai-office/commit/dd0ed34e16a557385bb905aff722d05348c6fb03))
+
 ## [2.1.0](https://github.com/adrianeyre/ai-office/compare/v2.0.3...v2.1.0) (2026-12-08)
 
 ### Features
