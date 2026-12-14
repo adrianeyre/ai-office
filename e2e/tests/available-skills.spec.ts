@@ -153,7 +153,8 @@ test("autocompletes /name in the Manager chat from the Floor's Skills (#93)", as
   await page.getByRole("link", { name: "web-shop", exact: true }).click();
   await page.getByRole("link", { name: "Chat with the Manager" }).click();
   const box = page.getByRole("textbox", { name: /^Message / });
-  await box.fill("/");
+  // The list shows at most eight, so narrow it to find /grilling.
+  await box.fill("/gr");
   const options = page
     .getByRole("listbox", { name: "Skills to run" })
     .getByRole("option");
@@ -167,6 +168,7 @@ test("autocompletes /name in the Manager chat from the Floor's Skills (#93)", as
     "/release-notes Writes release notes.",
     /^\/research /,
     /^\/code-review /,
+    /^\/shared-code /,
   ]);
   await expect(options.nth(0)).toHaveAttribute("aria-selected", "true");
   await box.press("ArrowDown");
