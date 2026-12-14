@@ -245,6 +245,8 @@ function scorecardFor(url: URL) {
       stalls: 0,
       failures: 1,
       handedToOwner: 1,
+      premiseRounds: 2,
+      premiseRoundsResolved: 1,
       tokens: 1_400_000,
       estimatedCostUsd: 12.74,
       tokensPerMergedIssue: 100_000,
@@ -275,8 +277,24 @@ function scorecardFor(url: URL) {
       roundsReviewed: 40,
       blockingComments: 24,
       blockingPerRound: 0.6,
+      unprovenComments: 8,
+      unprovenPerRound: 0.2,
+      proofsHeld: 12,
+      proofsHeldShare: 0.6,
+      planFindingsRaised: 5,
+      planFindingsAccepted: 3,
       tokens: 500_000,
       estimatedCostUsd: 2,
+    },
+    // A reviewer with nothing to count yet: zero, or none.
+    {
+      ...group("rosa", "Rosa"),
+      issues: 1,
+      roundsReviewed: 0,
+      blockingComments: 0,
+      blockingPerRound: null,
+      tokens: 0,
+      estimatedCostUsd: 0,
     },
   ].filter(({ key }) => agentId === null || key === agentId);
   return { by, work, review };
@@ -623,8 +641,22 @@ describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => 
         ),
     ).toEqual([
       [],
-      ["Ada", "15", "14", "1.2", "1", "0", "1", "1", "100K", "$0.91"],
-      ["Linus", "24", "21", "1.6", "2", "3", "0", "3", "95.2K", "$0.34"],
+      ["Ada", "15", "14", "1.2", "1", "0", "1", "1", "2", "1", "100K", "$0.91"],
+      // None given: zero.
+      [
+        "Linus",
+        "24",
+        "21",
+        "1.6",
+        "2",
+        "3",
+        "0",
+        "3",
+        "0",
+        "0",
+        "95.2K",
+        "$0.34",
+      ],
     ]);
     // The Analytics range, as every widget uses it.
     const scorecard = asked.find(
@@ -648,7 +680,7 @@ describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => 
       within(bars)
         .getAllByRole("listitem")
         .map(({ textContent }) => textContent),
-    ).toEqual(["Grace40"]);
+    ).toEqual(["Grace40", "Rosa0"]);
     const table = card.getByRole("table", {
       name: "The Scorecard by Agent: reviewers",
     });
@@ -656,7 +688,31 @@ describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => 
       within(table)
         .getAllByRole("cell")
         .map(({ textContent }) => textContent),
-    ).toEqual(["Grace", "30", "40", "24", "0.6", "500K", "$2.00"]);
+    ).toEqual([
+      "Grace",
+      "30",
+      "40",
+      "24",
+      "0.6",
+      "0.2",
+      "60%",
+      "5",
+      "3",
+      "500K",
+      "$2.00",
+      // Nothing reviewed: none, and zero.
+      "Rosa",
+      "1",
+      "0",
+      "0",
+      "–",
+      "none",
+      "none",
+      "0",
+      "0",
+      "0",
+      "$0",
+    ]);
   });
 
   it("breaks the Scorecard down by Agent, Role, Model, Floor or Size, keeping it in the address", async () => {

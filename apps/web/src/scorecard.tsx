@@ -192,7 +192,7 @@ function WorkScorecard(input: ScorecardWidgetsInput) {
   return (
     <ScorecardCard
       title="Scorecard: work, QA and docs"
-      description="How the work that ended in this range turned out: issues merged, Review Loop rounds until approval, QA rounds failed, stalls and failures, hand-offs to you, and what each merged issue cost. Work counts toward the Model that served it."
+      description="How the work that ended in this range turned out: issues merged, Review Loop rounds until approval, QA rounds failed, stalls and failures, Premise Rounds given and how many ended without a second stall, hand-offs to you, and what each merged issue cost. Work counts toward the Model that served it."
       fetching={isFetching}
       controls={
         <ScorecardControls
@@ -249,6 +249,8 @@ function WorkScorecard(input: ScorecardWidgetsInput) {
               "Stalls",
               "Failures",
               "Handed to you",
+              "Premise Rounds",
+              "Ended without a second stall",
               "Tokens an issue",
               "Cost an issue",
             ]}
@@ -261,6 +263,8 @@ function WorkScorecard(input: ScorecardWidgetsInput) {
               wholeFormat.format(item.stalls),
               wholeFormat.format(item.failures),
               wholeFormat.format(item.handedToOwner),
+              wholeFormat.format(item.premiseRounds),
+              wholeFormat.format(item.premiseRoundsResolved),
               item.tokensPerMergedIssue === null
                 ? dash
                 : compact(item.tokensPerMergedIssue),
@@ -273,6 +277,12 @@ function WorkScorecard(input: ScorecardWidgetsInput) {
   );
 }
 
+/** A share, such as 0.75, as a whole percentage. */
+const percentFormat = new Intl.NumberFormat("en-GB", {
+  style: "percent",
+  maximumFractionDigits: 0,
+});
+
 /** Reviewers (FR-129): a chart of rounds reviewed, and its table. */
 function ReviewScorecard(input: ScorecardWidgetsInput) {
   const { from, to, by, agentId } = input;
@@ -284,7 +294,7 @@ function ReviewScorecard(input: ScorecardWidgetsInput) {
   return (
     <ScorecardCard
       title="Scorecard: reviewers"
-      description="The rounds each reviewed in the work that ended in this range, and its blocking comments per round."
+      description="The rounds each reviewed in the work that ended in this range, its blocking comments and Unproven comments per round, the share of its Proofs that held, and the Plan Check findings it raised and the Manager accepted."
       fetching={isFetching}
       controls={null}
     >
@@ -327,6 +337,10 @@ function ReviewScorecard(input: ScorecardWidgetsInput) {
               "Rounds reviewed",
               "Blocking comments",
               "Blocking a round",
+              "Unproven a round",
+              "Proofs held",
+              "Plan Check findings",
+              "Findings accepted",
               "Tokens",
               "Estimated cost",
             ]}
@@ -336,6 +350,14 @@ function ReviewScorecard(input: ScorecardWidgetsInput) {
               wholeFormat.format(item.roundsReviewed),
               wholeFormat.format(item.blockingComments),
               tenths(item.blockingPerRound),
+              item.unprovenPerRound === null
+                ? "none"
+                : tenths(item.unprovenPerRound),
+              item.proofsHeldShare === null
+                ? "none"
+                : percentFormat.format(item.proofsHeldShare),
+              wholeFormat.format(item.planFindingsRaised),
+              wholeFormat.format(item.planFindingsAccepted),
               compact(item.tokens),
               formatTotal(item.estimatedCostUsd, money),
             ])}

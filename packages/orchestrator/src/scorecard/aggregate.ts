@@ -21,7 +21,11 @@ import type { ScorecardEntry } from "./store.ts";
 //   many of its rows the group holds: two coders on one issue, or one
 //   coder's requests served by two Models.
 // - **Reviewers** (FR-129): the rounds reviewed and the blocking comments
-//   per round.
+//   per round; and (Proofs, Plan Checks and Sweeps PRD, FR-170) the
+//   Unproven comments per round, the share of Proofs that held, and the
+//   Plan Check findings raised and accepted.
+// - **Premise Rounds** (FR-171): for work Agents, those given, and those
+//   that ended without a second stall.
 //
 // Work counts toward the Model that actually served it: each row is one
 // Model's share of an Agent's requests.
@@ -110,7 +114,17 @@ const costOf = (rows: readonly ScorecardEntry[]): number =>
 
 const sum = (
   rows: readonly ScorecardEntry[],
-  field: "stalls" | "failures" | "roundsReviewed" | "blockingComments",
+  field:
+    | "stalls"
+    | "failures"
+    | "roundsReviewed"
+    | "blockingComments"
+    | "unprovenComments"
+    | "proofsHeld"
+    | "planFindingsRaised"
+    | "planFindingsAccepted"
+    | "premiseRounds"
+    | "premiseRoundsResolved",
 ): number => rows.reduce((total, row) => total + row[field], 0);
 
 const mean = (values: readonly number[]): number | null =>
@@ -149,6 +163,8 @@ export function workItemOf(
     failures: sum(rows, "failures"),
     handedToOwner: issues.filter(({ outcome }) => outcome === "handed_to_owner")
       .length,
+    premiseRounds: sum(rows, "premiseRounds"),
+    premiseRoundsResolved: sum(rows, "premiseRoundsResolved"),
     tokens,
     estimatedCostUsd: cost,
     tokensPerMergedIssue: merged === 0 ? null : Math.round(tokens / merged),
@@ -163,6 +179,10 @@ export function reviewItemOf(
 ): ScorecardReviewItem {
   const rounds = sum(rows, "roundsReviewed");
   const blocking = sum(rows, "blockingComments");
+  const unproven = sum(rows, "unprovenComments");
+  const held = sum(rows, "proofsHeld");
+  const perRound = (value: number): number | null =>
+    rounds === 0 ? null : Math.round((value / rounds) * 100) / 100;
   return {
     key: group.key,
     label: group.label,
@@ -170,8 +190,16 @@ export function reviewItemOf(
     issues: issuesOf(rows).length,
     roundsReviewed: rounds,
     blockingComments: blocking,
-    blockingPerRound:
-      rounds === 0 ? null : Math.round((blocking / rounds) * 100) / 100,
+    blockingPerRound: perRound(blocking),
+    unprovenComments: unproven,
+    unprovenPerRound: perRound(unproven),
+    proofsHeld: held,
+    proofsHeldShare:
+      held + unproven === 0
+        ? null
+        : Math.round((held / (held + unproven)) * 100) / 100,
+    planFindingsRaised: sum(rows, "planFindingsRaised"),
+    planFindingsAccepted: sum(rows, "planFindingsAccepted"),
     tokens: tokensOf(rows),
     estimatedCostUsd: costOf(rows),
   };

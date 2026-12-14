@@ -1064,6 +1064,17 @@ export async function startOffice(
     usage: (floorId, issue) => requestStore.issueUsage(floorId, issue),
     sizeOf: async (floorId, issue) =>
       (await stores.triage.get(floorId, issue))?.size ?? null,
+    // The newest Batch holding the issue: its Plan Check counts on its
+    // first issue alone (FR-172).
+    planCheckOf: async (floorId, issue) => {
+      const batch = (await stores.batches.list(floorId, 100)).find(
+        ({ issues }) => issues.includes(issue),
+      );
+      if (batch?.planCheck == null) {
+        return undefined;
+      }
+      return { first: batch.issues[0] === issue, check: batch.planCheck };
+    },
     github,
     onError: (error) => {
       logger.warn(
@@ -1695,7 +1706,10 @@ export async function startOffice(
                       proofs: createSandboxProofRunner({
                         github,
                         sandbox: (environment) =>
-                          dockerSandbox({ network })(environment, "Claude Code"),
+                          dockerSandbox({ network })(
+                            environment,
+                            "Claude Code",
+                          ),
                         workDir: join(workDir, "proofs"),
                       }),
                     }),

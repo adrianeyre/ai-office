@@ -3,6 +3,7 @@ import type { GitHubApp } from "@ai-office/github";
 import {
   managerRole,
   type IssueSize,
+  type PlanCheck,
   type ScorecardOutcome,
   type Stage,
 } from "@ai-office/shared";
@@ -33,7 +34,15 @@ import type { ScorecardEntry, ScorecardStore } from "./store.ts";
 // - the tokens and estimated cost of the Gateway requests naming the
 //   issue, by Agent and Model, as Analytics attribute them: summed while
 //   the requests are kept, from what the request history still holds;
-// - the issue's Size from its triage.
+// - the issue's Size from its triage;
+// - for reviewers (Proofs, Plan Checks and Sweeps PRD, FR-170, FR-172),
+//   their blocking comments posted Unproven and those whose Proofs held,
+//   and the Plan Check findings each raised on the issue's Batch and the
+//   Manager accepted, counted on the Batch's first issue alone, so a
+//   Batch's findings count once;
+// - for work Agents (FR-171), the Premise Rounds each was given
+//   (`review.premise_round`, tested) and those that ended without a second
+//   stall.
 //
 // A piece of work that ends again (handed to the Owner, then merged) is
 // recorded afresh, in place of what it had.
@@ -68,6 +77,16 @@ export interface ScorecardRecorderOptions {
     floorId: string,
     issue: number,
   ) => Promise<IssueSize | null | undefined>;
+  /**
+   * The Plan Check of the Batch an issue was in, and whether the issue is
+   * that Batch's first; none for an issue in no Batch, or one unchecked.
+   */
+  readonly planCheckOf?: (
+    floorId: string,
+    issue: number,
+  ) => Promise<
+    { readonly first: boolean; readonly check: PlanCheck } | undefined
+  >;
   /** For the sweep for issues closed without being merged. */
   readonly github?: GitHubApp;
   readonly now?: () => Date;
@@ -224,7 +243,7 @@ export function createScorecardRecorder(
       filter: {
         floorId,
         issue,
-        types: [...workedTypes, "manager.decision"],
+        types: [...workedTypes, "manager.decision", "review.premise_round"],
       },
       limit: 5000,
     });
@@ -232,11 +251,17 @@ export function createScorecardRecorder(
     const workers = new Set<string>();
     const stalls = new Map<string, number>();
     const failures = new Map<string, number>();
+    const premiseGiven = new Map<string, number>();
+    const stalledAgain = new Map<string, number>();
     // Oldest first: the Agents in the order they took the work up.
     for (const { event } of history.toReversed()) {
       const worker = workerOf(event);
       if (worker !== undefined) {
         workers.add(worker);
+      }
+      if (event.type === "review.premise_round") {
+        const tally = event.outcome === "tested" ? premiseGiven : stalledAgain;
+        tally.set(event.agentId, (tally.get(event.agentId) ?? 0) + 1);
       }
       if (
         event.type === "manager.decision" &&
@@ -249,6 +274,14 @@ export function createScorecardRecorder(
       }
     }
     for (const { agentId } of usage) {
+      workers.add(agentId);
+    }
+    // A Batch's Plan Check findings, on its first issue alone.
+    const planned = await options
+      .planCheckOf?.(floorId, issue)
+      .catch(() => undefined);
+    const findings = planned?.first === true ? planned.check.findings : [];
+    for (const { agentId } of findings) {
       workers.add(agentId);
     }
     const info = await agentInfo(floorId, [...workers]);
@@ -272,6 +305,9 @@ export function createScorecardRecorder(
         continue;
       }
       const own = verdicts.filter((verdict) => verdict.agentId === agentId);
+      const comments = own.flatMap(({ verdict }) => verdict.comments);
+      const raised = findings.filter((finding) => finding.agentId === agentId);
+      const given = premiseGiven.get(agentId) ?? 0;
       // Each Model that served it, the most tokens first: the Agent's own
       // counts go on the first.
       const models = [
@@ -332,6 +368,23 @@ export function createScorecardRecorder(
                   ).length,
                 0,
               )
+            : 0,
+          unprovenComments: first
+            ? comments.filter(({ unproven }) => unproven !== undefined).length
+            : 0,
+          proofsHeld: first
+            ? comments.filter(
+                ({ severity, proofResult }) =>
+                  severity === "blocking" && proofResult?.outcome === "held",
+              ).length
+            : 0,
+          planFindingsRaised: first ? raised.length : 0,
+          planFindingsAccepted: first
+            ? raised.filter(({ accepted }) => accepted).length
+            : 0,
+          premiseRounds: first ? given : 0,
+          premiseRoundsResolved: first
+            ? Math.max(0, given - (stalledAgain.get(agentId) ?? 0))
             : 0,
           inputTokens: sums.inputTokens,
           outputTokens: sums.outputTokens,

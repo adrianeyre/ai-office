@@ -34,6 +34,22 @@ export interface ScorecardEntry {
   readonly failures: number;
   readonly roundsReviewed: number;
   readonly blockingComments: number;
+  /**
+   * As a reviewer (Proofs, Plan Checks and Sweeps PRD, FR-170, FR-172): its
+   * blocking comments posted Unproven, and those whose Proofs held; the
+   * Plan Check findings it raised on the issue's Batch, and those the
+   * Manager accepted (on the Batch's first issue alone).
+   */
+  readonly unprovenComments: number;
+  readonly proofsHeld: number;
+  readonly planFindingsRaised: number;
+  readonly planFindingsAccepted: number;
+  /**
+   * As a work Agent (FR-171): the Premise Rounds it was given, and those
+   * that ended without a second stall.
+   */
+  readonly premiseRounds: number;
+  readonly premiseRoundsResolved: number;
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly estimatedCostUsd: number;
@@ -122,6 +138,12 @@ const toEntry = (row: Row): ScorecardEntry => ({
   failures: row.failures,
   roundsReviewed: row.roundsReviewed,
   blockingComments: row.blockingComments,
+  unprovenComments: row.unprovenComments,
+  proofsHeld: row.proofsHeld,
+  planFindingsRaised: row.planFindingsRaised,
+  planFindingsAccepted: row.planFindingsAccepted,
+  premiseRounds: row.premiseRounds,
+  premiseRoundsResolved: row.premiseRoundsResolved,
   inputTokens: row.inputTokens,
   outputTokens: row.outputTokens,
   estimatedCostUsd: row.estimatedCostUsd,
