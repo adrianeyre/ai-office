@@ -245,7 +245,12 @@ export type RoundOutcome =
   /** Blocking comments that repeat, or a fix that barely changed: to the Owner early. */
   | "stalled"
   /** Blocking comments on the coder's fix for what QA required: to the Owner. */
-  | "conflict";
+  | "conflict"
+  /**
+   * The loop's first stall, with stall detection on (FR-160): back to the
+   * coder, who states its premise and tests it before fixing or rebutting.
+   */
+  | "premise_round";
 
 /** A reviewer whose answers were not verdicts, twice. */
 export class InvalidVerdictError extends Error {
@@ -750,6 +755,100 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
     return reviewConflictOf({ current: verdicts, previous, qa, fixed });
   };
 
+  /** The coder's premise in the issue's Premise Round, as it tested it. */
+  const premiseOf = async (
+    floor: FloorRecord,
+    issue: number,
+  ): Promise<
+    | {
+        readonly agentId: string;
+        readonly premise: string;
+        readonly command: string;
+        readonly output: string;
+      }
+    | undefined
+  > => {
+    const [tested] = (
+      await events.history({
+        filter: { floorId: floor.id, issue, types: ["review.premise_round"] },
+        limit: 20,
+      })
+    ).flatMap(({ event }) =>
+      event.type === "review.premise_round" && event.outcome === "tested"
+        ? [event]
+        : [],
+    );
+    return tested;
+  };
+
+  /**
+   * Starts the Review Loop's one Premise Round (FR-160 to FR-162): the
+   * reviewers' Handoff back to the coder says so, the pull request's
+   * timeline says why, and the coder's next run states its premise, tests
+   * it directly, and fixes or rebuts.
+   */
+  const premiseRound = async (
+    round: Round,
+    verdicts: readonly VerdictRecord[],
+    nameOf: (agentId: string) => string,
+    fromAgentId: string,
+    stall: Stall,
+  ): Promise<void> => {
+    const { floor, issue, pullRequest } = round;
+    const why = describeStall(stall, round.number - 1);
+    await options.turns?.sendBack(
+      floor.id,
+      issue.number,
+      verdicts.flatMap(({ verdict }) =>
+        verdict.comments
+          .filter(({ severity }) => severity === "blocking")
+          .map(({ path }) => path),
+      ),
+    );
+    const handoff = reviewersHandoff({
+      round: round.number,
+      roundCap: floor.roundCap,
+      verdicts,
+      nameOf,
+    });
+    await reviews.recordHandoff({
+      floorId: floor.id,
+      issue: issue.number,
+      stage: "needs-work",
+      fromAgentId,
+      summary: {
+        ...handoff,
+        changed: `${handoff.changed} The Review Loop stalled (${why}), so this is its Premise Round.`.slice(
+          0,
+          2000,
+        ),
+      },
+      premiseRound: true,
+      createdAt: now(),
+    });
+    await github
+      .repository(floor.repository)
+      .createComment(
+        pullRequest.number,
+        redactor.redactText(
+          [
+            `**Premise Round** in AI Office, after round ${String(round.number)} of ${String(floor.roundCap)}.`,
+            "",
+            `The Review Loop stalled: ${why}. Before fixing again, the coder states its premise, what it believes about the blocking comments, tests it directly with a command, and then fixes them or rebuts them with what the test showed. Its next round counts toward the Round Cap; a second stall goes to the Owner.`,
+          ].join("\n"),
+        ),
+      )
+      .catch(report);
+    await pipeline.move(floor, issue.number, "needs-work", {
+      agentId: fromAgentId,
+    });
+    await options.queue?.enqueue({
+      floorId: floor.id,
+      issue: issue.number,
+      stage: "needs-work",
+    });
+  };
+
   /**
    * Ends the round (FR-27, FR-28): on to QA when every reviewer approved,
    * back to the coder below the Round Cap, or to the Owner at it.
@@ -843,13 +942,55 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         ? await stalled(round, verdicts)
         : undefined;
       if (stall !== undefined) {
+        // The loop's first stall starts its one Premise Round (FR-160,
+        // FR-161): the coder states what it believes, tests it directly,
+        // then fixes or rebuts. Its next round counts toward the Round Cap.
+        if ((await reviews.premiseRounds(floor.id, issue.number)) === 0) {
+          await premiseRound(round, verdicts, nameOf, from.agentId, stall);
+          return "premise_round";
+        }
+        // A second stall: the Owner takes it, with the coder's premise.
+        const premise = await premiseOf(floor, issue.number);
+        await events
+          .publish({
+            type: "review.premise_round",
+            version: 1,
+            floorId: floor.id,
+            agentId: premise?.agentId ?? from.agentId,
+            issue: issue.number,
+            pullRequest: pullRequest.number,
+            round: round.number,
+            outcome: "stalled_again",
+            premise: premise?.premise ?? "",
+            command: premise?.command ?? "",
+            output: premise?.output ?? "",
+          })
+          .catch(report);
         const history = await reviews.verdicts(floor.id, issue.number);
         await escalate({
           floor,
           issue,
           pullRequest,
-          reason: `Review Loop stalled: PR #${String(pullRequest.number)} (#${String(issue.number)}) escalated at round ${String(round.number)} of ${String(floor.roundCap)}: ${describeStall(stall, round.number - 1)}.${shownRoundsNote(reviewRoundCount(history))}`,
+          reason: `Review Loop stalled again after its Premise Round: PR #${String(pullRequest.number)} (#${String(issue.number)}) escalated at round ${String(round.number)} of ${String(floor.roundCap)}: ${describeStall(stall, round.number - 1)}. The coder's premise: "${(premise?.premise ?? "none stated").replaceAll(/\s+/g, " ").trim()}".${shownRoundsNote(reviewRoundCount(history))}`,
           links: reviewRoundLinks(history, pullRequest.htmlUrl),
+          // The premise in full, as the coder tested it (FR-163).
+          positions: [
+            {
+              label: "Coder: its Premise Round",
+              text: (premise === undefined
+                ? "The coder stated no premise."
+                : [
+                    `Premise: ${premise.premise}`,
+                    ...(premise.command === ""
+                      ? []
+                      : [`Command: ${premise.command}`]),
+                    ...(premise.output === ""
+                      ? []
+                      : [`Output: ${premise.output}`]),
+                  ].join("\n")
+              ).slice(0, 1500),
+            },
+          ],
           agentId: from.agentId,
         });
         return "stalled";

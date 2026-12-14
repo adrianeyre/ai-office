@@ -91,6 +91,19 @@ async function run(stores: OfficeStores): Promise<void> {
     (await reviews.latestHandoff("web-shop", 1, "needs-work"))?.summary.changed,
   ).toBe("Back to the coder.");
 
+  // A Review Loop's Premise Round is a needs-work Handoff flagged as one.
+  expect(await reviews.premiseRounds("web-shop", 1)).toBe(0);
+  await reviews.recordHandoff({
+    ...handoff(7, "Stalled, so this is its Premise Round."),
+    stage: "needs-work",
+    premiseRound: true,
+  });
+  expect(await reviews.premiseRounds("web-shop", 1)).toBe(1);
+  expect(await reviews.premiseRounds("web-shop", 9)).toBe(0);
+  expect(
+    (await reviews.latestHandoff("web-shop", 1, "needs-work"))?.premiseRound,
+  ).toBe(true);
+
   // QA's results, one per round.
   const report = (round: number, result: "pass" | "fail", minute: number) => ({
     floorId: "web-shop",

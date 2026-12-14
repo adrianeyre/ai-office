@@ -12,7 +12,7 @@ import {
   type QaResult,
   type ReviewVerdict,
 } from "@ai-office/shared";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 
 // Where the Review Loop keeps what it needs across rounds and restarts
 // (PRD FR-26 to FR-28): each reviewer's verdict in each round, in the
@@ -90,6 +90,12 @@ export interface HandoffRecord {
   readonly stage: PipelineStage;
   readonly fromAgentId: string;
   readonly summary: HandoffSummary;
+  /**
+   * The reviewers' Handoff that starts a Premise Round (Proofs, Plan
+   * Checks and Sweeps PRD, FR-160): the coder states its premise, tests it
+   * directly, then fixes or rebuts. False, or absent, otherwise.
+   */
+  readonly premiseRound?: boolean;
   readonly createdAt: Date;
 }
 
@@ -113,6 +119,8 @@ export interface ReviewLoopStore {
     issue: number,
     stage: PipelineStage,
   ): Promise<HandoffRecord | undefined>;
+  /** How many Premise Rounds the issue's Review Loop has started (FR-161). */
+  premiseRounds(floorId: string, issue: number): Promise<number>;
 }
 
 const copyVerdict = (record: VerdictRecord): VerdictRecord => ({
@@ -226,6 +234,15 @@ export function memoryReviewLoopStore(): ReviewLoopStore & {
           : { ...latest, summary: { ...latest.summary } },
       );
     },
+    premiseRounds: (floorId, issue) =>
+      Promise.resolve(
+        handed.filter(
+          (handoff) =>
+            handoff.floorId === floorId &&
+            handoff.issue === issue &&
+            handoff.premiseRound === true,
+        ).length,
+      ),
   };
 }
 
@@ -407,8 +424,23 @@ export function databaseReviewLoopStore(db: Database): ReviewLoopStore {
         changed: handoff.summary.changed,
         toCheck: handoff.summary.check,
         risks: handoff.summary.risks,
+        premiseRound: handoff.premiseRound === true,
         createdAt: handoff.createdAt,
       });
+    },
+
+    async premiseRounds(floorId, issue) {
+      const [row] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(handoffs)
+        .where(
+          and(
+            eq(handoffs.floorId, floorId),
+            eq(handoffs.issue, issue),
+            eq(handoffs.premiseRound, true),
+          ),
+        );
+      return row?.count ?? 0;
     },
 
     async latestHandoff(floorId, issue, stage) {
@@ -436,6 +468,7 @@ export function databaseReviewLoopStore(db: Database): ReviewLoopStore {
               check: row.toCheck,
               risks: row.risks,
             },
+            ...(row.premiseRound ? { premiseRound: true } : {}),
             createdAt: row.createdAt,
           };
     },

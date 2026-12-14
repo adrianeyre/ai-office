@@ -92,6 +92,12 @@ export interface CoderPromptInput {
     readonly roundCap: number;
     readonly comments: readonly BlockingComment[];
     readonly handoff: HandoffSummary;
+    /**
+     * Whether this is the Review Loop's Premise Round (FR-160, FR-162):
+     * the coder states its premise, tests it directly, then fixes or
+     * rebuts.
+     */
+    readonly premiseRound?: boolean;
   };
   /** What QA found failing, when QA sent the work back. */
   readonly qaFeedback?: {
@@ -183,6 +189,27 @@ const feedbackSection = (
   `What to check: ${quotedIn("review", feedback.handoff.check)}`,
   `Known risks: ${quotedIn("review", feedback.handoff.risks)}`,
   "</review>",
+  ...(feedback.premiseRound === true ? premiseLines : []),
+];
+
+/** What the coder is asked in the Review Loop's Premise Round (FR-162). */
+export const premiseLines: readonly string[] = [
+  "",
+  "## The Premise Round",
+  "",
+  "The Review Loop stalled: the same blocking comments keep coming back, or the last fix barely changed anything. Before you change any code:",
+  "",
+  "1. State your premise: what you believe is true about these blocking comments, such as \"the total is already in pence, so the comment is mistaken\" or \"the test fails because the fixture is stale\".",
+  "2. Test it directly: run one command whose output shows whether your premise holds.",
+  "3. Then either fix the blocking comments, if the test shows they are right, or rebut them in your Handoff with what the test showed, changing nothing they do not need.",
+  "",
+  "End your last message with your premise, before your Handoff, in this form:",
+  "",
+  "    <premise>",
+  "    Premise: what you believe, in a sentence or two.",
+  "    Command: the command you ran to test it.",
+  "    Output: what it printed, or the part that shows the answer.",
+  "    </premise>",
 ];
 
 /** What QA found failing, for a fix. */

@@ -1,9 +1,11 @@
 import type { EventBus } from "@ai-office/events";
 import type { GitHubApp, Issue, Repository } from "@ai-office/github";
 import {
+  createRedactor,
   secretLikeLines,
   verifySkillPath,
   type GitIdentity,
+  type Redactor,
 } from "@ai-office/shared";
 
 import {
@@ -60,6 +62,8 @@ import {
 import type { ReviewLoopStore } from "../review/store.ts";
 import { qaRoundCap } from "../qa/caps.ts";
 import { qaFailedHandoff } from "../qa/handoff.ts";
+import { parsePremise } from "../review/handoff.ts";
+import { proofOutput } from "../review/proofs.ts";
 import { designRoundCap } from "../design/caps.ts";
 import { designChangesHandoff } from "../design/handoff.ts";
 import type { SandboxRun, SandboxRunner } from "../sandbox/runner.ts";
@@ -121,6 +125,8 @@ import { coderPrompt, type CoderPromptInput } from "./prompt.ts";
 // their reviewers approved as they are, stay as they are.
 
 export interface CoderFlowOptions {
+  /** Removes credentials from what is posted on GitHub and published. */
+  readonly redactor?: Redactor;
   readonly floors: FloorStore;
   readonly agents: AgentStore;
   readonly github: GitHubApp;
@@ -266,6 +272,7 @@ export async function verifySkillSecrets(
 
 export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
   const { floors, github, pipeline, notices, events } = options;
+  const redactor = options.redactor ?? createRedactor();
   const now = options.now ?? (() => new Date());
   const report = (error: unknown): void => {
     options.onError?.(error);
@@ -357,6 +364,8 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
     signal: AbortSignal,
     files: readonly string[],
     batch: BatchBranch | undefined,
+    /** The Premise Round's round, when this run is its fix (FR-162). */
+    premiseRound?: number,
   ): Promise<{
     readonly pullRequest: { readonly number: number; readonly url: string };
     readonly opened: boolean;
@@ -425,21 +434,75 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
         branch: run.branch,
       });
     }
+    // The Premise Round's premise, as the coder tested it (FR-162): on the
+    // pull request's timeline, in the Activity Feed, and in its Handoff.
+    const premise =
+      premiseRound === undefined ? undefined : parsePremise(run.lastText);
+    if (premiseRound !== undefined) {
+      const tested = {
+        premise: redactor.redactText(
+          premise?.premise ?? "The coder stated no premise.",
+        ),
+        command: redactor.redactText(premise?.command ?? "").slice(0, 2000),
+        output: proofOutput(premise?.output ?? "", redactor),
+      };
+      await events
+        .publish({
+          type: "review.premise_round",
+          version: 1,
+          ...subject,
+          pullRequest: pullRequest.number,
+          round: premiseRound,
+          outcome: "tested",
+          ...tested,
+        })
+        .catch(report);
+      await client
+        .createComment(
+          pullRequest.number,
+          [
+            `**Premise Round**: ${agent.name}'s premise, tested before its fix.`,
+            "",
+            `> ${tested.premise.replaceAll("\n", "\n> ")}`,
+            "",
+            ...(tested.command === ""
+              ? ["It ran no command to test it."]
+              : [
+                  `It ran \`${tested.command.replaceAll("`", "'")}\`:`,
+                  "",
+                  "```",
+                  tested.output.replaceAll("```", "ʼʼʼ"),
+                  "```",
+                ]),
+          ].join("\n"),
+        )
+        .catch(report);
+    }
+    const handed = coderHandoff({
+      text: run.lastText,
+      subjects: published.subjects,
+      issue,
+      fixing,
+      ...(fixingQa === undefined ? {} : { fixingQa }),
+      ...(fixingDesign === undefined ? {} : { fixingDesign }),
+      ...(published.rebase === undefined ? {} : { rebase: published.rebase }),
+    });
     // The coder's Handoff, which the reviewers take with the next round.
     await options.reviews?.recordHandoff({
       floorId: floor.id,
       issue: issue.number,
       stage: "needs-review",
       fromAgentId: agent.id,
-      summary: coderHandoff({
-        text: run.lastText,
-        subjects: published.subjects,
-        issue,
-        fixing,
-        ...(fixingQa === undefined ? {} : { fixingQa }),
-        ...(fixingDesign === undefined ? {} : { fixingDesign }),
-        ...(published.rebase === undefined ? {} : { rebase: published.rebase }),
-      }),
+      summary:
+        premiseRound === undefined
+          ? handed
+          : {
+              ...handed,
+              check: `${handed.check}\nIts Premise Round: ${premise === undefined ? "it stated no premise." : `it believes ${premise.premise.replaceAll(/\s+/g, " ")}; it ran \`${premise.command}\`, which printed: ${premise.output.replaceAll(/\s+/g, " ").slice(0, 600)}`}`.slice(
+                0,
+                2000,
+              ),
+            },
       createdAt: now(),
     });
     await keepProposals(
@@ -680,7 +743,13 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
       stage: "needs-work",
       summary: handoff,
     });
-    return { round, roundCap: floor.roundCap, comments, handoff };
+    return {
+      round,
+      roundCap: floor.roundCap,
+      comments,
+      handoff,
+      ...(handed?.premiseRound === true ? { premiseRound: true } : {}),
+    };
   };
 
   /**
@@ -1017,6 +1086,7 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
         signal,
         files,
         batch,
+        feedback?.premiseRound === true ? feedback.round + 1 : undefined,
       );
       void progress?.finish({
         outcome: "pull_request",

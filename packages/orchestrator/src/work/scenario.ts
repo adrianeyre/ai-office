@@ -390,7 +390,7 @@ const writeFileIn = async (
 
 /** Each coder run commits the next of `written` and hands it on. */
 const coding = async (
-  { print, sh }: FakeAgentContext,
+  { print, sh, prompt }: FakeAgentContext,
   run: number,
   written: readonly string[],
   proposed?: Proposing,
@@ -407,6 +407,16 @@ const coding = async (
     say(
       [
         "Done.",
+        // Asked for its premise in the Premise Round, it states and tests one.
+        ...(prompt.includes("## The Premise Round")
+          ? [
+              "<premise>",
+              "Premise: add(sku) already exists, so the comment is mistaken.",
+              "Command: grep -n add src/basket.ts",
+              "Output: 1:export const add = (sku: string) => sku;",
+              "</premise>",
+            ]
+          : []),
         "<handoff>",
         `Changed: The basket, take ${String(run)}.`,
         "Check: src/basket.ts adds what it is given.",

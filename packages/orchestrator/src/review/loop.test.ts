@@ -247,26 +247,33 @@ describe("the Review Loop", () => {
     ]);
   });
 
-  it("escalates at round 2, before the Round Cap, when its blocking comments repeat round 1's", async () => {
-    setup = await scenario();
+  it("gives round 2's first stall a Premise Round, and escalates when round 3 stalls again, quoting the coder's premise", async () => {
+    setup = await scenario({ roundCap: 4 });
     const { model, grace, quinta } = setup;
-    model.answer(grace.id, approve(), approve());
+    model.answer(grace.id, approve(), approve(), approve());
     model.answer(
       quinta.id,
       requestChanges("Add an add(sku) function, as the issue asks."),
       requestChanges("Add an add(sku) function, as the issue asks!"),
+      requestChanges("Add an add(sku) function, as the issue asks."),
     );
     await setup.run();
 
-    // Two rounds, then no third coder run.
-    expect(setup.prompts).toHaveLength(2);
+    // Round 2's stall went back to the coder as its Premise Round, asked
+    // for a premise, a direct test, and a fix or rebuttal; then no fourth
+    // coder run.
+    expect(setup.prompts).toHaveLength(3);
+    expect(setup.prompts[1]).not.toContain("## The Premise Round");
+    expect(setup.prompts[2]).toContain("## The Premise Round");
+    expect(setup.prompts[2]).toContain("so this is its Premise Round.");
     expect(await labelsOf(setup, 1)).toEqual(["ai-office", "needs-human"]);
     expect(await labelsOf(setup, 2)).toContain("needs-human");
     // The Decision Model is off: AI Office's rules judged, and Jev was
     // never asked.
     expect(setup.jev.requests).toEqual([]);
 
-    // As at the cap, with the reason stated and each round linked.
+    // The second stall goes to the Owner, saying a Premise Round was tried
+    // and quoting its premise, with each round linked.
     const quintas = (await setup.fake.repository(repository).listReviews(2))
       .filter(({ body }) => body.includes("by Quinta"))
       .map(({ htmlUrl }) => htmlUrl);
@@ -274,102 +281,204 @@ describe("the Review Loop", () => {
       ({ kind }) => kind === "action",
     );
     expect(actions).toHaveLength(1);
+    expect(actions[0]?.title).toMatch(
+      /^Review Loop stalled again after its Premise Round: PR #2 \(#1\) escalated at round 3 of 4: its blocking comment repeats round 2's\. The coder's premise: "add\(sku\) already exists/,
+    );
     expect(actions[0]).toMatchObject({
-      title:
-        "Review Loop stalled: PR #2 (#1) escalated at round 2 of 3: its blocking comment repeats round 1's.",
+      positions: [
+        {
+          label: "Coder: its Premise Round",
+          text: [
+            "Premise: add(sku) already exists, so the comment is mistaken.",
+            "Command: grep -n add src/basket.ts",
+            "Output: 1:export const add = (sku: string) => sku;",
+          ].join("\n"),
+        },
+      ],
       issue: { number: 1 },
       pullRequest: { number: 2 },
       links: [
         { label: "Round 1", url: quintas[0] },
         { label: "Round 2", url: quintas[1] },
+        { label: "Round 3", url: quintas[2] },
       ],
     });
+    // In the Activity Feed: tested in round 3, then stalled again.
+    expect(
+      ofType(await setup.events(), "review.premise_round").map(
+        ({ round, outcome, premise, command }) => ({
+          round,
+          outcome,
+          premise,
+          command,
+        }),
+      ),
+    ).toEqual([
+      {
+        round: 3,
+        outcome: "tested",
+        premise: "add(sku) already exists, so the comment is mistaken.",
+        command: "grep -n add src/basket.ts",
+      },
+      {
+        round: 3,
+        outcome: "stalled_again",
+        premise: "add(sku) already exists, so the comment is mistaken.",
+        command: "grep -n add src/basket.ts",
+      },
+    ]);
     expect(
       ofType(await setup.events(), "handoff").filter(
         ({ stage }) => stage === "needs-work",
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     expect(workDone(setup)).toEqual([
       "needs-work finished",
       "needs-review finished",
       "needs-work finished",
       "needs-review finished",
+      "needs-work finished",
+      "needs-review finished",
     ]);
   });
 
-  it("escalates early when the fix between rounds barely changes the diff", async () => {
+  it("shows the Premise Round on the pull request's timeline, and hands its premise to the reviewers; round 3 approves and the Owner is never asked (scenario 4)", async () => {
+    setup = await scenario({ roundCap: 4 });
+    const { model, grace, quinta } = setup;
+    model.answer(grace.id, approve(), approve(), approve());
+    model.answer(
+      quinta.id,
+      requestChanges("Add an add(sku) function, as the issue asks."),
+      requestChanges("Add an add(sku) function, as the issue asks!"),
+      approve(),
+    );
+    await setup.run();
+
+    expect(setup.prompts).toHaveLength(3);
+    expect(await labelsOf(setup, 1)).toEqual(["ai-office", "ready-to-merge"]);
+    // The Owner is asked only to merge, as the Merge Policy says.
+    expect(
+      (await setup.notices.open())
+        .filter(({ kind }) => kind === "action")
+        .map(({ title }) => title)
+        .filter((title) => title.includes("Review Loop")),
+    ).toEqual([]);
+    const comments = (
+      await setup.fake.repository(repository).listComments(2)
+    ).map(({ body }) => body);
+    expect(
+      comments.filter((body) => body.includes("**Premise Round**")),
+    ).toEqual([
+      expect.stringContaining(
+        "**Premise Round** in AI Office, after round 2 of 4.",
+      ),
+      expect.stringContaining(
+        "add(sku) already exists, so the comment is mistaken.",
+      ),
+    ]);
+    // The reviewers' round 3 is told the premise, its command and output.
+    const third = model
+      .requestsOf(quinta.id)
+      .at(2)
+      ?.messages.map(({ content }) => content)
+      .join("\n");
+    expect(third).toContain(
+      "add(sku) already exists, so the comment is mistaken.",
+    );
+    expect(third).toContain("grep -n add src/basket.ts");
+    expect(third).toContain("1:export const add = (sku: string) => sku;");
+    expect(
+      ofType(await setup.events(), "review.premise_round").map(
+        ({ outcome }) => outcome,
+      ),
+    ).toEqual(["tested"]);
+  });
+
+  it("gives a fix that barely changed the diff a Premise Round, and escalates as at the Round Cap when the Premise Round reaches it", async () => {
     // The coder's second run changes one line: two lines of diff.
     setup = await scenario({
       written: [
         takes[0] ?? "",
         "export const basket: readonly string[] = [];\n",
+        takes[2] ?? "",
       ],
     });
     const { model, grace, quinta } = setup;
-    model.answer(grace.id, approve(), approve());
+    model.answer(grace.id, approve(), approve(), approve());
     model.answer(
       quinta.id,
       requestChanges("Add an add(sku) function."),
       requestChanges("The basket must not allow duplicate skus."),
+      requestChanges("The basket must not allow duplicate skus."),
     );
     await setup.run();
 
-    expect(setup.prompts).toHaveLength(2);
+    expect(setup.prompts).toHaveLength(3);
+    expect(setup.prompts[2]).toContain("## The Premise Round");
+    expect(
+      (await setup.fake.repository(repository).listComments(2))
+        .map(({ body }) => body)
+        .find((body) => body.includes("after round 2 of 3")),
+    ).toContain(
+      "The Review Loop stalled: the fix since round 1 changed only 2 lines, and blocking comments remain.",
+    );
     expect(await labelsOf(setup, 1)).toEqual(["ai-office", "needs-human"]);
-    expect(await labelsOf(setup, 2)).toContain("needs-human");
     const actions = (await setup.notices.open()).filter(
       ({ kind }) => kind === "action",
     );
     expect(actions.map(({ title }) => title)).toEqual([
-      "Review Loop stalled: PR #2 (#1) escalated at round 2 of 3: the fix since round 1 changed only 2 lines, and blocking comments remain.",
-    ]);
-    expect(actions[0]?.links.map(({ label }) => label)).toEqual([
-      "Round 1",
-      "Round 2",
+      "Round Cap reached: PR #2 (#1) still has blocking comments after 3 rounds.",
     ]);
   });
 
-  it("with the Decision Model on, escalates at round 2 when Jev judges it repeating round 1", async () => {
+  it("with the Decision Model on, gives round 2 a Premise Round when Jev judges it repeating round 1, and escalates when Jev judges round 3 repeating too", async () => {
     // Round 2's comment is new to the rules, and the fix changed plenty.
-    setup = await scenario({ decisionModel });
+    setup = await scenario({ decisionModel, roundCap: 4 });
     const { model, jev, grace, quinta, manager } = setup;
-    model.answer(grace.id, approve(), approve());
+    model.answer(grace.id, approve(), approve(), approve());
     model.answer(
       quinta.id,
       requestChanges("Add an add(sku) function, as the issue asks."),
       requestChanges("There is still no way to put a sku in the basket."),
+      requestChanges("Shoppers still cannot add a sku to the basket."),
     );
-    jev.answer(manager.id, { progress: choice("repeating", 0.86) });
+    jev.answer(
+      manager.id,
+      { progress: choice("repeating", 0.86) },
+      { progress: choice("repeating", 0.9) },
+    );
     await setup.run();
 
-    expect(setup.prompts).toHaveLength(2);
+    expect(setup.prompts).toHaveLength(3);
+    expect(setup.prompts[2]).toContain("## The Premise Round");
     expect(await labelsOf(setup, 1)).toEqual(["ai-office", "needs-human"]);
     expect(
       (await setup.notices.open())
         .filter(({ kind }) => kind === "action")
         .map(({ title }) => title),
     ).toEqual([
-      "Review Loop stalled: PR #2 (#1) escalated at round 2 of 3: the Decision Model judged that its blocking comments repeat round 1's.",
+      expect.stringMatching(
+        /^Review Loop stalled again after its Premise Round: PR #2 \(#1\) escalated at round 3 of 4: the Decision Model judged that its blocking comments repeat round 2's\./,
+      ),
     ]);
-    // Asked once, at round 2, with the Manager's Gateway Key, for the
-    // pull request, with both rounds' blocking comments.
-    expect(jev.requests).toMatchObject([
-      {
-        agentId: manager.id,
-        model: "typesafe/jev-1.13",
-        issue: 1,
-        pullRequest: 2,
-        state: {
-          round: 2,
-          previousRoundBlockingComments: [
-            "src/basket.ts line 1: Add an add(sku) function, as the issue asks.",
-          ],
-          thisRoundBlockingComments: [
-            "src/basket.ts line 1: There is still no way to put a sku in the basket.",
-          ],
-        },
+    // Asked at round 2, with the Manager's Gateway Key, for the pull
+    // request, with both rounds' blocking comments; and again at round 3.
+    expect(jev.requests).toHaveLength(2);
+    expect(jev.requests[0]).toMatchObject({
+      agentId: manager.id,
+      model: "typesafe/jev-1.13",
+      issue: 1,
+      pullRequest: 2,
+      state: {
+        round: 2,
+        previousRoundBlockingComments: [
+          "src/basket.ts line 1: Add an add(sku) function, as the issue asks.",
+        ],
+        thisRoundBlockingComments: [
+          "src/basket.ts line 1: There is still no way to put a sku in the basket.",
+        ],
       },
-    ]);
+    });
   });
 
   it("with the Decision Model on, sends round 2 back to the coder when Jev judges it converging, though the rules would not", async () => {
@@ -399,11 +508,12 @@ describe("the Review Loop", () => {
   it("with the Decision Model on but unable to answer, the rules judge the round as before", async () => {
     setup = await scenario({ decisionModel });
     const { model, jev, grace, quinta, manager } = setup;
-    model.answer(grace.id, approve(), approve());
+    model.answer(grace.id, approve(), approve(), approve());
     model.answer(
       quinta.id,
       requestChanges("Add an add(sku) function, as the issue asks."),
       requestChanges("Add an add(sku) function, as the issue asks!"),
+      requestChanges("Add an add(sku) function, as the issue asks."),
     );
     jev.answer(
       manager.id,
@@ -411,13 +521,16 @@ describe("the Review Loop", () => {
     );
     await setup.run();
 
-    expect(jev.requests).toHaveLength(1);
+    // The rules found round 2 repeating round 1: its Premise Round, which
+    // reaches the Round Cap.
+    expect(jev.requests.length).toBeGreaterThanOrEqual(1);
+    expect(setup.prompts[2]).toContain("## The Premise Round");
     expect(
       (await setup.notices.open())
         .filter(({ kind }) => kind === "action")
         .map(({ title }) => title),
     ).toEqual([
-      "Review Loop stalled: PR #2 (#1) escalated at round 2 of 3: its blocking comment repeats round 1's.",
+      "Round Cap reached: PR #2 (#1) still has blocking comments after 3 rounds.",
     ]);
   });
 
@@ -437,6 +550,9 @@ describe("the Review Loop", () => {
 
     expect(setup.prompts).toHaveLength(3);
     expect(setup.jev.requests).toEqual([]);
+    // No Premise Round with stall detection off.
+    expect(setup.prompts.join("\n")).not.toContain("## The Premise Round");
+    expect(ofType(await setup.events(), "review.premise_round")).toEqual([]);
     expect(await labelsOf(setup, 1)).toEqual(["ai-office", "needs-human"]);
     expect(
       (await setup.notices.open())

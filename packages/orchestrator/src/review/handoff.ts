@@ -267,3 +267,55 @@ export function approvalHandoff(input: {
     ),
   };
 }
+
+/** What the coder said in its Premise Round (FR-162). */
+export interface Premise {
+  /** What it believes about the blocking comments. */
+  readonly premise: string;
+  /** The command it ran to test that directly. */
+  readonly command: string;
+  /** What the command printed. */
+  readonly output: string;
+}
+
+/** The most of a premise kept, and of its command. */
+const maxPremise = 1000;
+const maxPremiseCommand = 2000;
+
+/**
+ * The last `<premise>` block in the coder's text, from its `Premise:`,
+ * `Command:` and `Output:` lines (each running to the next); undefined
+ * when there is none, or it states no premise.
+ */
+export function parsePremise(text: string | null): Premise | undefined {
+  const blocks = [...(text ?? "").matchAll(/<premise>([\s\S]*?)<\/premise>/gi)];
+  const last = blocks.at(-1)?.[1];
+  if (last === undefined) {
+    return undefined;
+  }
+  const found: Partial<Record<"premise" | "command" | "output", string>> = {};
+  let current: keyof typeof found | undefined;
+  for (const line of last.split("\n")) {
+    const start = /^\s*[-*]?\s*(premise|command|output)\s*:\s*(.*)$/i.exec(
+      line,
+    );
+    if (start !== null) {
+      current = start[1]?.toLowerCase() as keyof typeof found;
+      found[current] = start[2] ?? "";
+    } else if (current !== undefined) {
+      found[current] = `${found[current] ?? ""}\n${line}`;
+    }
+  }
+  const premise = (found.premise ?? "").trim();
+  if (premise === "") {
+    return undefined;
+  }
+  return {
+    premise: premise.slice(0, maxPremise),
+    command: (found.command ?? "")
+      .trim()
+      .replace(/^`+|`+$/g, "")
+      .slice(0, maxPremiseCommand),
+    output: (found.output ?? "").trim().replace(/^```\w*\n?|\n?```$/g, ""),
+  };
+}

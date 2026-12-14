@@ -195,6 +195,43 @@ describe("the coder's prompt", () => {
     );
   });
 
+  it("asks for a premise, a direct test of it, and a fix or rebuttal in the Premise Round only (FR-161)", () => {
+    const feedback = {
+      round: 2,
+      roundCap: 4,
+      comments: [
+        {
+          reviewer: "Quinta",
+          path: "src/basket.ts",
+          line: 1,
+          body: "Add add(sku).",
+        },
+      ],
+      handoff: {
+        changed: "Round 2 of 4: Quinta requested changes.",
+        check: "Fix this blocking comment.",
+        risks: "No nits were made.",
+      },
+    };
+    const premise = coderPrompt({
+      ...input,
+      feedback: { ...feedback, premiseRound: true },
+    });
+    expect(premise).toContain("## The Premise Round");
+    expect(premise).toContain("1. State your premise");
+    expect(premise).toContain("2. Test it directly");
+    expect(premise).toContain("3. Then either fix the blocking comments");
+    expect(premise).toContain(
+      "    <premise>\n    Premise: what you believe, in a sentence or two.\n    Command: the command you ran to test it.\n    Output: what it printed, or the part that shows the answer.\n    </premise>",
+    );
+    expect(premise.indexOf("## The Premise Round")).toBeGreaterThan(
+      premise.indexOf("</review>"),
+    );
+    expect(coderPrompt({ ...input, feedback })).not.toContain(
+      "Premise Round",
+    );
+  });
+
   it("names the work Roles taking turns, whose turn it is, and the Handoff before, quoted; and asks for a Handoff to the next Role", () => {
     const roles = ["merchandiser", "copywriter", "SEO specialist"];
     const first = coderPrompt({ ...input, turns: { roles, turn: 0 } });
