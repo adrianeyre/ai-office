@@ -4,6 +4,11 @@ export {
   type EventBusOptions,
   type EventListener,
 } from "./bus.ts";
+export {
+  changedBy,
+  currentChangedBy,
+  type ChangedBySource,
+} from "./changed-by.ts";
 export * from "./schema.ts";
 export {
   databaseEventStore,

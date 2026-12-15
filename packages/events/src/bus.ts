@@ -1,5 +1,6 @@
 import { createRedactor, type Redactor } from "@ai-office/shared";
 
+import { currentChangedBy } from "./changed-by.ts";
 import {
   matchesFilter,
   officeEventSchema,
@@ -13,7 +14,9 @@ import type { EventHistoryQuery, EventStore } from "./store.ts";
 // redacts it (PRD FR-5: central redaction on the bus), appends it to the
 // log, and only then delivers it to subscribers, so nothing is seen that
 // was not stored. Events are published one at a time, so ids are stored,
-// committed and delivered in the same order.
+// committed and delivered in the same order. A `config.changed` event that
+// does not say who made the change is given the `by` of whoever is
+// changing settings as it is published (`changed-by.ts`).
 
 export type EventListener = (stored: StoredEvent) => void | Promise<void>;
 
@@ -87,7 +90,19 @@ export function createEventBus(options: EventBusOptions): EventBus {
 
   return {
     publish(event) {
-      const published = previous.then(() => storeAndDeliver(event));
+      // Who changed a setting is read now, in the publisher's context,
+      // and looked up in turn.
+      const by =
+        event.type === "config.changed" && event.by === undefined
+          ? currentChangedBy()
+          : undefined;
+      const published = previous.then(async () =>
+        storeAndDeliver(
+          event.type === "config.changed" && by !== undefined
+            ? { ...event, by: await by() }
+            : event,
+        ),
+      );
       previous = published.catch(() => undefined);
       return published;
     },
