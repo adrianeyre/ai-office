@@ -1324,3 +1324,23 @@ export {
   type ProofRun,
   type ProofRunner,
 } from "./review/proofs.ts";
+export {
+  createFloorSecrets,
+  FloorSecretError,
+  type FloorSecrets,
+  type FloorSecretsOptions,
+  type FloorSecretValueOnFloor,
+} from "./floor-secrets/secrets.ts";
+export {
+  databaseFloorSecretStore,
+  memoryFloorSecretStore,
+  type FloorSecretChanges,
+  type FloorSecretRecord,
+  type FloorSecretStore,
+} from "./floor-secrets/store.ts";
+export {
+  floorSecretEnvironment,
+  isReservedEnvironmentName,
+  type FloorSecretValue,
+  type SandboxStage,
+} from "./sandbox/environment.ts";

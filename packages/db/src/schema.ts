@@ -3021,6 +3021,41 @@ export const githubConnections = pgTable(
   ],
 );
 
+// Floor Secrets (Steering work in flight PRD, FR-190, FR-191; ADR 0023):
+// named values the Owner gives a Floor, which its sandboxes at the Stages
+// each is ticked for (`work`, `qa`) get in their environment. The value is
+// sealed with ENCRYPTION_KEY for its own row and never read back by the
+// API. A name is an environment variable's, one per Floor.
+export const floorSecrets = pgTable(
+  "floor_secrets",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    name: text("name").notNull(),
+    value: text("value").notNull(),
+    stages: text("stages").array().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("floor_secrets_floor_name_unique").on(
+      table.floorId,
+      table.name,
+    ),
+    check(
+      "floor_secrets_name",
+      sql`${table.name} ~ '^[A-Z_][A-Z0-9_]*$' AND length(${table.name}) <= 128`,
+    ),
+    check("floor_secrets_value_sealed", sql`${table.value} LIKE 'aio1:%'`),
+    check(
+      "floor_secrets_stages",
+      sql`cardinality(${table.stages}) > 0 AND ${table.stages} <@ ARRAY['work', 'qa']::text[]`,
+    ),
+  ],
+);
+
 // Connections (PRD FR-91, FR-93): each outbound integration the Owner set
 // up. Its credentials (a webhook's address and signing secret, a token, a
 // password) are one JSON value sealed with ENCRYPTION_KEY, never read back

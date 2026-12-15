@@ -265,6 +265,19 @@ CREATE TABLE "events" (
 	CONSTRAINT "events_version_positive" CHECK ("events"."version" >= 1)
 );
 
+CREATE TABLE "floor_secrets" (
+	"id" text PRIMARY KEY NOT NULL,
+	"floor_id" text NOT NULL,
+	"name" text NOT NULL,
+	"value" text NOT NULL,
+	"stages" text[] NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	"updated_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "floor_secrets_name" CHECK ("floor_secrets"."name" ~ '^[A-Z_][A-Z0-9_]*$' AND length("floor_secrets"."name") <= 128),
+	CONSTRAINT "floor_secrets_value_sealed" CHECK ("floor_secrets"."value" LIKE 'aio1:%'),
+	CONSTRAINT "floor_secrets_stages" CHECK (cardinality("floor_secrets"."stages") > 0 AND "floor_secrets"."stages" <@ ARRAY['work', 'qa']::text[])
+);
+
 CREATE TABLE "floor_skill_toggles" (
 	"floor_id" text NOT NULL,
 	"skill_name" text NOT NULL,
@@ -1198,6 +1211,7 @@ ALTER TABLE "connection_deliveries" ADD CONSTRAINT "connection_deliveries_connec
 ALTER TABLE "design_reviews" ADD CONSTRAINT "design_reviews_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "direct_chat_messages" ADD CONSTRAINT "direct_chat_messages_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "direct_chat_messages" ADD CONSTRAINT "direct_chat_messages_reply_to_direct_chat_messages_id_fk" FOREIGN KEY ("reply_to") REFERENCES "public"."direct_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "floor_secrets" ADD CONSTRAINT "floor_secrets_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "floor_skill_toggles" ADD CONSTRAINT "floor_skill_toggles_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "floor_stops" ADD CONSTRAINT "floor_stops_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "gateway_keys" ADD CONSTRAINT "gateway_keys_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE no action ON UPDATE no action;
@@ -1263,6 +1277,7 @@ CREATE INDEX "events_occurred_at_idx" ON "events" USING btree ("occurred_at");
 CREATE INDEX "events_floor_id_idx" ON "events" USING btree ("floor_id","id");
 CREATE INDEX "events_issue_idx" ON "events" USING btree ("floor_id","issue","id");
 CREATE INDEX "events_agent_ids_idx" ON "events" USING gin ("agent_ids");
+CREATE UNIQUE INDEX "floor_secrets_floor_name_unique" ON "floor_secrets" USING btree ("floor_id","name");
 CREATE UNIQUE INDEX "floor_templates_name_unique" ON "floor_templates" USING btree (lower("name"));
 CREATE UNIQUE INDEX "gateway_keys_one_per_agent" ON "gateway_keys" USING btree ("agent_id") WHERE "gateway_keys"."revoked_at" IS NULL;
 CREATE UNIQUE INDEX "gateway_keys_owner_tool_name" ON "gateway_keys" USING btree ("name") WHERE "gateway_keys"."kind" = 'owner_tool' AND "gateway_keys"."revoked_at" IS NULL;

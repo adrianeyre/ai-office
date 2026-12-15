@@ -13,7 +13,10 @@ import {
   outboundProxyPasswordContext,
   webhookSecretContext,
 } from "@ai-office/orchestrator";
-import { githubConnectionSecretContext } from "@ai-office/shared";
+import {
+  floorSecretValueContext,
+  githubConnectionSecretContext,
+} from "@ai-office/shared";
 import type { Encryptor } from "@ai-office/shared/crypto";
 import { sql } from "drizzle-orm";
 
@@ -116,6 +119,12 @@ export const sealedColumns: readonly SealedColumn[] = [
     key: "id",
     column: "credentials",
     context: connectionCredentialsContext,
+  },
+  {
+    table: "floor_secrets",
+    key: "id",
+    column: "value",
+    context: floorSecretValueContext,
   },
   {
     table: "google_sign_in",

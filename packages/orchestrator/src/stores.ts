@@ -164,6 +164,11 @@ import {
   type GitHubConnectionStore,
 } from "./github-connections/store.ts";
 import {
+  databaseFloorSecretStore,
+  memoryFloorSecretStore,
+  type FloorSecretStore,
+} from "./floor-secrets/store.ts";
+import {
   databaseOfficeSettingsStore,
   memoryOfficeSettingsStore,
   type OfficeSettingsStore,
@@ -232,6 +237,8 @@ export interface OfficeStores {
   readonly storage: StorageStore;
   /** The GitHub Apps and access tokens the Owner added (ADR 0011). */
   readonly githubConnections: GitHubConnectionStore;
+  /** Each Floor's Floor Secrets, their values sealed (ADR 0023). */
+  readonly floorSecrets: FloorSecretStore;
 }
 
 /**
@@ -245,7 +252,8 @@ export interface OfficeStores {
  * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`, `manager_decisions`, `batches`,
  * `plans`, `batch_issues`, `issue_work_turns`, `memory_proposals`,
  * `memory_curations`,
- * `office_memory`, `role_memory` and `github_connections` tables; and the
+ * `office_memory`, `role_memory`, `github_connections` and `floor_secrets`
+ * tables; and the
  * storage the histories take.
  */
 export const databaseStores = (db: Database): OfficeStores => ({
@@ -282,6 +290,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   officeMemory: databaseOfficeMemoryStore(db),
   storage: databaseStorageStore(db),
   githubConnections: databaseGitHubConnectionStore(db),
+  floorSecrets: databaseFloorSecretStore(db),
 });
 
 /** Office settings, Floors, Agents, Notices, caps, Skills and chats in memory: for tests. */
@@ -312,6 +321,7 @@ export function memoryStores(): OfficeStores & {
   readonly memory: ReturnType<typeof memoryMemoryStore>;
   readonly officeMemory: ReturnType<typeof memoryOfficeMemoryStore>;
   readonly githubConnections: ReturnType<typeof memoryGitHubConnectionStore>;
+  readonly floorSecrets: ReturnType<typeof memoryFloorSecretStore>;
 } {
   const officeMemory = memoryOfficeMemoryStore();
   // As in the database: a Role an Agent fills stays, and a deleted Role's
@@ -360,5 +370,6 @@ export function memoryStores(): OfficeStores & {
     officeMemory,
     storage: memoryStorageStore(),
     githubConnections: memoryGitHubConnectionStore(),
+    floorSecrets: memoryFloorSecretStore(),
   };
 }

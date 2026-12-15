@@ -49,6 +49,7 @@ import {
   workingAgentStore,
   createConfiguration,
   createAiProviders,
+  createFloorSecrets,
   createGitHubConnections,
   createGitHubWebhooks,
   createContextUsage,
@@ -90,6 +91,7 @@ import {
   type Branches,
   type ContextUsage,
   type FreshStarts,
+  type FloorSecrets,
   type GitHubConnections,
   type DirectChats,
   type ChatRepositoryFiles,
@@ -177,6 +179,7 @@ import { registerAnalyticsRoutes } from "./analytics/routes.ts";
 import { registerDirectChatRoutes } from "./direct-chats/routes.ts";
 import { directChatUsageOf } from "./direct-chats/usage.ts";
 import { registerGuidelineRoutes } from "./guidelines/routes.ts";
+import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
@@ -270,6 +273,12 @@ export interface AppOptions {
    * with no GitHub to keep up to date.
    */
   readonly githubConnections?: GitHubConnections;
+  /**
+   * Each Floor's Floor Secrets (ADR 0023), whose values the server's
+   * sandboxes get and its redactor hides. Made from `stores` when not
+   * given (in tests).
+   */
+  readonly floorSecrets?: FloorSecrets;
   /**
    * Where office settings, Floors, Agents and Notices live. The server
    * passes their tables; without them (in tests) they are kept in memory.
@@ -1003,6 +1012,19 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       store: stores.guidelines,
       ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
     }),
+  });
+  // Each Floor's Floor Secrets (ADR 0023): set only by the Owner, in the
+  // Floor admin's Secrets card; their values are never sent back.
+  registerFloorSecretRoutes(app, {
+    secrets:
+      options.floorSecrets ??
+      createFloorSecrets({
+        store: stores.floorSecrets,
+        floors: stores.floors,
+        encryptor: options.auth.encryptor,
+        events,
+        now,
+      }),
   });
   // Each Floor's Hooks (FR-121, ADR 0016): made and changed only by the
   // Owner, in the Floor admin's Hooks card.
