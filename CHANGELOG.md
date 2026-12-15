@@ -1,3 +1,9 @@
+## [2.3.1](https://github.com/adrianeyre/ai-office/compare/v2.3.0...v2.3.1) (2026-12-15)
+
+### Bug Fixes
+
+* **ci:** turn off packages.microsoft.com when the Chromium install fails ([0ff50a5](https://github.com/adrianeyre/ai-office/commit/0ff50a571531e816753a28e47ec2a56c7d18ea3e))
+
 ## [2.3.0](https://github.com/adrianeyre/ai-office/compare/v2.2.0...v2.3.0) (2026-12-15)
 
 ### Features
