@@ -5,6 +5,7 @@ import {
   amendSpecText,
   batchStatusLabels,
   maxPlanAnnotationLength,
+  maxPlanChangeRequestLength,
   planFindingKindLabels,
   wrapUpOutcomeLabels,
   type Acknowledgement,
@@ -24,6 +25,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  MessageSquareReply,
   RotateCcw,
   Trash2,
   Undo2,
@@ -50,7 +52,9 @@ import { sessionQuery } from "./session.ts";
 // current and past, each with every version. The latest version of a Plan
 // awaiting approval can be edited here (move its issues up and down, drop
 // some, write a note on any) and saved, and the Manager replans it as the
-// next version; or approved, and its work starts in its order. An issue
+// next version; or the Owner can ask for changes in a note (Steering work
+// in flight PRD, FR-188), which the Manager replans against as the next
+// version, showing the note; or approved, and its work starts in its order. An issue
 // the Plan gives several work Roles shows them in the order they take
 // turns on its branch, and they can be reordered or removed too (FR-25
 // (1)). The Kickoff's acknowledgements fill it in as each assigned Agent
@@ -83,6 +87,7 @@ export const batchQuery = (floorId: string, batchId: number) =>
 const batchEventTypes: readonly EventType[] = [
   "batch.planned",
   "plan.checked",
+  "plan.changes_requested",
   "batch.approved",
   "batch.started",
   "batch.kickoff_started",
@@ -113,7 +118,29 @@ function versionText(plan: Plan): string {
   const by = plan.draftedBy === "rules" ? " by AI Office's rules" : "";
   return plan.editedFrom === null
     ? `drafted${by}`
-    : `replanned${by} after your edits to version ${String(plan.editedFrom)}`;
+    : plan.changesRequested === null
+      ? `replanned${by} after your edits to version ${String(plan.editedFrom)}`
+      : `replanned${by} after you asked for changes to version ${String(plan.editedFrom)}`;
+}
+
+/** The note a version answers, when the Owner asked for changes to the one before. */
+function ChangesRequested({ plan }: { plan: Plan }) {
+  if (plan.changesRequested === null || plan.editedFrom === null) {
+    return null;
+  }
+  return (
+    <figure
+      aria-label="The changes you asked for"
+      className="space-y-1 rounded-md border-l-2 border-primary bg-muted/50 p-2 text-sm"
+    >
+      <figcaption className="text-xs text-muted-foreground">
+        You asked for changes to version {plan.editedFrom}:
+      </figcaption>
+      <blockquote className="whitespace-pre-wrap break-words">
+        {plan.changesRequested}
+      </blockquote>
+    </figure>
+  );
 }
 
 function IssueLink({
@@ -780,7 +807,10 @@ function PlanEditor({
   const { data: session } = useQuery(sessionQuery);
   const [rows, setRows] = useState<Row[]>(() => rowsOf(plan));
   const [busy, setBusy] = useState<"replanning" | "approving" | null>(null);
+  /** The note asking for changes; null while its box is closed. */
+  const [request, setRequest] = useState<string | null>(null);
   const hintId = useId();
+  const requestId = useId();
   const { batch } = detail;
   const archived = floor?.archivedAt != null;
 
@@ -810,8 +840,11 @@ function PlanEditor({
     }
   };
 
-  const send = async (path: "plan" | "approve", body: unknown) => {
-    setBusy(path === "plan" ? "replanning" : "approving");
+  const send = async (
+    path: "plan" | "request-changes" | "approve",
+    body: unknown,
+  ) => {
+    setBusy(path === "approve" ? "approving" : "replanning");
     onProblem(null);
     const response = await postJson(
       `${batchesUrl(floorId)}/${String(batch.id)}/${path}`,
@@ -832,7 +865,9 @@ function PlanEditor({
           refused.problems?.join(" ") ??
           (path === "plan"
             ? "Your edits were not saved."
-            : "The Plan was not approved."),
+            : path === "request-changes"
+              ? "Your request for changes was not sent."
+              : "The Plan was not approved."),
       );
       await queryClient.invalidateQueries(batchQuery(floorId, batch.id));
     }
@@ -840,6 +875,7 @@ function PlanEditor({
   };
 
   const disabled = busy !== null || session === undefined || archived;
+  const note = request?.trim() ?? "";
   return (
     <div className="space-y-3">
       <p>{plan.summary}</p>
@@ -993,6 +1029,20 @@ function PlanEditor({
         <Button
           type="button"
           size="sm"
+          variant="outline"
+          aria-expanded={request !== null}
+          aria-controls={requestId}
+          disabled={disabled || edited}
+          onClick={() => {
+            setRequest(request === null ? "" : null);
+          }}
+        >
+          <MessageSquareReply aria-hidden />
+          Request changes
+        </Button>
+        <Button
+          type="button"
+          size="sm"
           variant={edited ? "outline" : "default"}
           aria-describedby={hintId}
           disabled={disabled || edited}
@@ -1002,6 +1052,56 @@ function PlanEditor({
           Approve Plan
         </Button>
       </div>
+      {request !== null && !edited && (
+        <form
+          id={requestId}
+          aria-label="Request changes"
+          className="space-y-2 rounded-md border p-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send("request-changes", { version: plan.version, note });
+          }}
+        >
+          <Label htmlFor={`${requestId}-note`} className="text-xs">
+            What should the Manager change?
+          </Label>
+          <textarea
+            id={`${requestId}-note`}
+            value={request}
+            maxLength={maxPlanChangeRequestLength}
+            rows={3}
+            disabled={disabled}
+            placeholder="Split #4, it's two changes."
+            aria-describedby={`${requestId}-hint`}
+            onChange={(event) => {
+              setRequest(event.target.value);
+            }}
+            className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs"
+          />
+          <p id={`${requestId}-hint`} className="text-xs text-muted-foreground">
+            The Manager replans against your note as the next version, for you
+            to approve. {request.length} of{" "}
+            {maxPlanChangeRequestLength.toLocaleString("en-GB")} characters.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" disabled={disabled || note === ""}>
+              <RotateCcw aria-hidden />
+              Ask the Manager to replan
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy !== null}
+              onClick={() => {
+                setRequest(null);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
       <p id={hintId} className="text-xs text-muted-foreground">
         {edited
           ? "Save or undo your edits before approving."
@@ -1117,6 +1217,7 @@ function BatchPlans({
         <p className="text-xs text-muted-foreground">
           Version {plan.version}, {versionText(plan)}, {when(plan.createdAt)}.
         </p>
+        <ChangesRequested plan={plan} />
       </header>
       {batch.wrapUp !== null && batch.finishedAt !== null && (
         <WrapUpView

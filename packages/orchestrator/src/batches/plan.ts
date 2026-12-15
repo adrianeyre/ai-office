@@ -575,6 +575,30 @@ export function replanFromDraft(
 }
 
 /**
+ * Checks the Manager's replan against the changes the Owner asked for
+ * (FR-188): every issue of the Batch once, in any order, as
+ * `planFromDraft` checks a draft. Completes it with the Owner's
+ * annotations; or says what is wrong.
+ */
+export function requestedFromDraft(
+  draft: PlanDraft,
+  issues: readonly EditedIssue[],
+  team: PlanTeam,
+  leftOut: readonly PlanLeftOut[],
+): ParsedAnswer<PlanContent> {
+  const checked = planFromDraft(draft, issues, team, leftOut);
+  return checked.ok
+    ? {
+        ok: true,
+        value: {
+          ...checked.value,
+          items: annotated(checked.value.items, issues),
+        },
+      }
+    : checked;
+}
+
+/**
  * AI Office's own replan of the Owner's edits to `previous`, for when the
  * Manager's Model gives none (FR-17): the issues the Owner kept, in their
  * order, each keeping its likely files, coder (while still one of the

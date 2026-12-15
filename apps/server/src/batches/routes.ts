@@ -13,6 +13,7 @@ import {
   batchErrorCodes,
   floorErrorCodes,
   planApprovalSchema,
+  planChangeRequestSchema,
   planEditSchema,
   type ApiError,
   type Batch,
@@ -31,8 +32,9 @@ import { sendFloorError } from "../floors/routes.ts";
 // Manager chat. A Plan awaiting approval is edited and approved on the
 // Floor's whiteboard (FR-25.3, FR-58): the Owner's edits are replanned by
 // the Manager as the next version, and approving the latest version starts
-// the work. Both name the version they were made on, and answer the Batch
-// with every version of its Plan. A Batch carries its Kickoff's
+// the work. The Owner can instead send it back with a note (FR-188), which
+// the Manager replans against as the next version. Each names the version
+// it was made on, and answers the Batch with every version of its Plan. A Batch carries its Kickoff's
 // acknowledgements and, once it has finished, its Wrap-up's results
 // (FR-25.2, FR-25.6). Every route needs a signed-in session.
 
@@ -104,8 +106,9 @@ export function registerBatchRoutes(
   options: {
     readonly batches: BatchStore;
     readonly floors: FloorStore;
-    /** Edits and approves Plans; absent without the GitHub App. */
-    readonly plans?: Pick<Batches, "edit" | "approve"> | undefined;
+    /** Edits, sends back and approves Plans; absent without the GitHub App. */
+    readonly plans?:
+      Pick<Batches, "edit" | "requestChanges" | "approve"> | undefined;
     /** Each issue's triage, for its Size (Scorecards PRD, FR-134). */
     readonly triage?: Pick<TriageStore, "get">;
   },
@@ -177,7 +180,7 @@ export function registerBatchRoutes(
     batchId: string,
     reply: FastifyReply,
     work: (
-      plans: Pick<Batches, "edit" | "approve">,
+      plans: Pick<Batches, "edit" | "requestChanges" | "approve">,
       batchId: number,
     ) => Promise<unknown>,
   ): Promise<FastifyReply | BatchDetail> => {
@@ -255,6 +258,24 @@ export function registerBatchRoutes(
       const { floorId, batchId } = request.params;
       const answer = await change(floorId, batchId, reply, (edit, id) =>
         edit.edit(floorId, id, parsed.data),
+      );
+      return "batch" in answer ? reply.code(201).send(answer) : answer;
+    },
+  );
+
+  // The Owner sends the Plan back with a note: the Manager replans against
+  // it as the next version, which still awaits approval (FR-188).
+  app.post<{ Params: FloorParams & { readonly batchId: string } }>(
+    "/api/floors/:floorId/batches/:batchId/request-changes",
+    { config: { access: "owner" } },
+    async (request, reply) => {
+      const parsed = planChangeRequestSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return sendInvalidRequest(reply, parsed.error);
+      }
+      const { floorId, batchId } = request.params;
+      const answer = await change(floorId, batchId, reply, (plans, id) =>
+        plans.requestChanges(floorId, id, parsed.data),
       );
       return "batch" in answer ? reply.code(201).send(answer) : answer;
     },

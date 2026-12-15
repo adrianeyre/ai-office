@@ -56,6 +56,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "manager.issue_filed": "Manager filed an issue",
   "batch.planned": "Plan drafted",
   "plan.checked": "Plan checked",
+  "plan.changes_requested": "Changes requested",
   "batch.approved": "Plan approved",
   "batch.started": "Batch started",
   "batch.kickoff_started": "Kickoff started",
@@ -203,6 +204,7 @@ export const eventTypeGroups: readonly {
     types: [
       "batch.planned",
       "plan.checked",
+      "plan.changes_requested",
       "batch.approved",
       "batch.started",
       "batch.kickoff_started",
@@ -541,11 +543,15 @@ export function describeEvent(
       return event.unchecked
         ? `No reviewer answered the Plan Check of Batch ${String(event.batchId)}, so its Plan went ahead unchecked.`
         : `${String(event.answered)} of ${String(event.reviewers)} reviewers checked Batch ${String(event.batchId)}'s Plan: ${String(event.findings)} ${event.findings === 1 ? "finding" : "findings"}, ${String(event.accepted)} accepted by ${agent(event.agentId)} in version ${String(event.planVersion)}.`;
+    case "plan.changes_requested":
+      return `The Owner asked ${agent(event.agentId)} for changes to version ${String(event.planVersion)} of Batch ${String(event.batchId)}'s Plan: "${event.note}"`;
     case "batch.planned":
       return `${agent(event.agentId)} ${
         event.editedFrom === undefined
           ? "drafted"
-          : `replanned the Owner's edits to version ${String(event.editedFrom)} as`
+          : event.changesRequested === true
+            ? `replanned the changes the Owner asked for to version ${String(event.editedFrom)} as`
+            : `replanned the Owner's edits to version ${String(event.editedFrom)} as`
       } version ${String(event.planVersion)} of Batch ${String(event.batchId)}'s Plan${
         event.draftedBy === "rules" ? ", by AI Office's rules" : ""
       }${

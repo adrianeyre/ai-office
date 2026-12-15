@@ -101,10 +101,16 @@ export interface PlanContent {
   readonly leftOut: readonly PlanLeftOut[];
   /** The version the Owner edited, which this one replans; none (or null) otherwise. */
   readonly editedFrom?: number | null;
+  /**
+   * The note the Owner sent `editedFrom` back with, which this one replans
+   * against (redacted; FR-188); none (or null) otherwise.
+   */
+  readonly changesRequested?: string | null;
 }
 
 export interface PlanRecord extends PlanContent {
   readonly editedFrom: number | null;
+  readonly changesRequested: string | null;
   readonly batchId: number;
   readonly version: number;
   /** The Floor's Manager, whose Plan it is. */
@@ -135,12 +141,16 @@ export interface BatchStore {
   list(floorId: string, limit: number): Promise<BatchRecord[]>;
   /** The Batches awaiting approval or in progress, oldest first: a Floor's, or every Floor's. */
   open(floorId?: string): Promise<BatchRecord[]>;
-  /** Keeps the next version of a Batch's Plan. */
+  /**
+   * Keeps the next version of a Batch's Plan. With `planCheck`, the
+   * Batch's Plan Check is now that version's (null: it needed none).
+   */
   addPlan(
     batchId: number,
     plan: PlanContent,
     agentId: string,
     at: Date,
+    planCheck?: PlanCheck | null,
   ): Promise<PlanRecord>;
   /** A Batch's Plans, oldest version first. */
   plans(batchId: number): Promise<PlanRecord[]>;
@@ -199,6 +209,7 @@ export function memoryBatchStore(): BatchStore & {
     structuredClone({
       ...plan,
       editedFrom: plan.editedFrom ?? null,
+      changesRequested: plan.changesRequested ?? null,
       batchId,
       version,
       agentId,
@@ -268,15 +279,22 @@ export function memoryBatchStore(): BatchStore & {
       );
     },
 
-    addPlan(batchId, plan, agentId, at) {
+    addPlan(batchId, plan, agentId, at, planCheck) {
       const kept = versions.get(batchId);
-      if (kept === undefined) {
+      const record = records.get(batchId);
+      if (kept === undefined || record === undefined) {
         return Promise.reject(
           new Error(`There is no Batch ${String(batchId)}.`),
         );
       }
       const next = planOf(batchId, plan, agentId, kept.length + 1, at);
       kept.push(next);
+      if (planCheck !== undefined) {
+        records.set(batchId, {
+          ...record,
+          planCheck: structuredClone(planCheck),
+        });
+      }
       return Promise.resolve(copyPlan(next));
     },
 
@@ -441,6 +459,7 @@ const planOf = (row: PlanRow): PlanRecord => ({
   parallel: parallelSchema.parse(row.parallel),
   leftOut: leftOutSchema.parse(row.leftOut),
   editedFrom: row.editedFrom,
+  changesRequested: row.changesRequested,
   createdAt: row.createdAt,
 });
 
@@ -461,6 +480,7 @@ const planValues = (
   parallel: plan.parallel,
   leftOut: plan.leftOut,
   editedFrom: plan.editedFrom ?? null,
+  changesRequested: plan.changesRequested ?? null,
   createdAt: at,
 });
 
@@ -540,7 +560,7 @@ export function databaseBatchStore(db: Database): BatchStore {
       return rows.map(batchOf);
     },
 
-    addPlan: (batchId, plan, agentId, at) =>
+    addPlan: (batchId, plan, agentId, at, planCheck) =>
       db.transaction(async (tx) => {
         // One version at a time per Batch: its row is locked meanwhile.
         await tx.execute(
@@ -558,6 +578,12 @@ export function databaseBatchStore(db: Database): BatchStore {
           .returning();
         if (row === undefined) {
           throw new Error("The Plan was not stored.");
+        }
+        if (planCheck !== undefined) {
+          await tx
+            .update(batches)
+            .set({ planCheck })
+            .where(eq(batches.id, batchId));
         }
         return planOf(row);
       }),

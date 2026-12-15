@@ -481,6 +481,75 @@ const cases: Case[] = [
     },
   ],
   [
+    "the Owner asks for changes to a run's Plan, as to any Plan: the Manager replans against the note, and the new version still waits for the Owner (FR-188)",
+    async (setup) => {
+      const { model, manager, stores } = setup;
+      const id = await made(setup);
+      model.answer(manager.id, filing("Test the basket", "Test the prices"));
+      await setup.run(id);
+      const [batch] = await stores.batches.open("web-shop");
+      const first = await stores.batches.latestPlan(batch?.id ?? 0);
+      if (batch === undefined || first === undefined) {
+        throw new Error("No Plan was proposed.");
+      }
+      const [one, two] = first.items.map(({ issue }) => issue);
+      if (one === undefined || two === undefined) {
+        throw new Error("The Plan is not as expected.");
+      }
+      // The Manager's replan: the prices first, as the Owner asks.
+      model.answer(
+        manager.id,
+        JSON.stringify({
+          summary: "The prices first, as you asked.",
+          issues: [two, one].map((issue) => ({
+            issue,
+            dependsOn: [],
+            files: [],
+            agent: null,
+            note: "",
+          })),
+        }),
+      );
+      const changed = await setup.batches.requestChanges("web-shop", batch.id, {
+        version: first.version,
+        note: "Test the prices first.",
+      });
+      expect(changed.plan).toMatchObject({
+        version: first.version + 1,
+        editedFrom: first.version,
+        changesRequested: "Test the prices first.",
+      });
+      expect(changed.plan.items.map(({ issue }) => issue)).toEqual([two, one]);
+      expect(setup.ofType("plan.changes_requested")).toEqual([
+        expect.objectContaining({
+          batchId: batch.id,
+          planVersion: first.version,
+          note: "Test the prices first.",
+        }),
+      ]);
+      // Still the Owner's to approve: nothing started, no approval.
+      expect((await stores.batches.get(batch.id))?.status).toBe(
+        "awaiting_approval",
+      );
+      expect(setup.ofType("batch.approved")).toEqual([]);
+      expect(
+        setup
+          .ofType("issue.label_changed")
+          .filter(({ to }) => to === "needs-work"),
+      ).toEqual([]);
+      // Approving the new version starts it.
+      const approved = await setup.batches.approve(
+        "web-shop",
+        batch.id,
+        changed.plan.version,
+      );
+      expect(approved.started.length).toBeGreaterThan(0);
+      expect(setup.ofType("batch.approved")).toEqual([
+        expect.objectContaining({ planVersion: changed.plan.version }),
+      ]);
+    },
+  ],
+  [
     "an issue an earlier run filed, still open, is not filed again: the Manager is told of it, and plain code refuses it",
     async (setup) => {
       const { github, model, manager, stores } = setup;

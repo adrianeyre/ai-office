@@ -2732,7 +2732,9 @@ export const batchAcknowledgements = pgTable(
 // which issues run at once, and `left_out` the issues named that the Batch
 // leaves out, with why: each as `@ai-office/shared`'s `planSchema` has it.
 // A version the Manager replanned after the Owner edited the Plan on the
-// whiteboard names the version edited (`edited_from`), an earlier one.
+// whiteboard names the version edited (`edited_from`), an earlier one; one
+// replanned after the Owner sent that version back with a note keeps the
+// note (`changes_requested`, redacted; Steering work in flight PRD, FR-188).
 export const plans = pgTable(
   "plans",
   {
@@ -2751,6 +2753,8 @@ export const plans = pgTable(
     leftOut: jsonb("left_out").notNull(),
     /** The version the Owner edited, which this one replans; null if none. */
     editedFrom: integer("edited_from"),
+    /** The Owner's note sending `edited_from` back, which this answers; null if none. */
+    changesRequested: text("changes_requested"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -2760,6 +2764,10 @@ export const plans = pgTable(
     check(
       "plans_edited_from",
       sql`${table.editedFrom} IS NULL OR (${table.editedFrom} > 0 AND ${table.editedFrom} < ${table.version})`,
+    ),
+    check(
+      "plans_changes_requested",
+      sql`${table.changesRequested} IS NULL OR ${table.editedFrom} IS NOT NULL`,
     ),
   ],
 );

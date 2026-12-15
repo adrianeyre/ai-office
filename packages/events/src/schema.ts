@@ -18,6 +18,7 @@ import {
   acknowledgers,
   kickoffResponses,
   maxKickoffConcernLength,
+  maxPlanChangeRequestLength,
   managerActions,
   qaResults,
   designResults,
@@ -316,6 +317,11 @@ const batchPlanned = event("batch.planned", {
   /** The version the Owner edited on the whiteboard, which this replans. */
   editedFrom: z.number().int().positive().optional(),
   /**
+   * The Owner sent version `editedFrom` back with a note, which this
+   * replans against (FR-188); absent for any other version.
+   */
+  changesRequested: z.literal(true).optional(),
+  /**
    * The `/spec` Grilling Session whose issues the Batch was made for, as
    * they were filed (FR-115); absent for any other Batch, and on replans.
    */
@@ -338,6 +344,19 @@ const planChecked = event("plan.checked", {
   findings: count,
   accepted: count,
   unchecked: z.boolean(),
+});
+// The Owner sends a Plan awaiting approval back from the whiteboard with a
+// note (Steering work in flight PRD, FR-188): the Manager replans against
+// it as the next version (`batch.planned`), which still awaits approval.
+const planChangesRequested = event("plan.changes_requested", {
+  floorId,
+  batchId,
+  /** The Floor's Manager, who replans. */
+  agentId,
+  /** The version sent back. */
+  planVersion: z.number().int().positive(),
+  /** The Owner's note, redacted. */
+  note: z.string().min(1).max(maxPlanChangeRequestLength),
 });
 // The Owner approves a Batch's Plan on the whiteboard (FR-25.3), or by
 // asking for its work in the Manager chat (ADR 0004, ADR 0012), or by
@@ -1387,6 +1406,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   contractorLeft,
   batchPlanned,
   planChecked,
+  planChangesRequested,
   batchApproved,
   batchStarted,
   batchKickoffStarted,

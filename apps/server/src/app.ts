@@ -421,10 +421,11 @@ export interface AppOptions {
    */
   readonly directChats?: DirectChats;
   /**
-   * Edits and approves Batches' Plans on the whiteboard (FR-25.3). Batches
-   * need the GitHub App; without it, those routes answer 503.
+   * Edits, sends back and approves Batches' Plans on the whiteboard
+   * (FR-25.3, FR-188). Batches need the GitHub App; without it, those
+   * routes answer 503.
    */
-  readonly plans?: Pick<Batches, "edit" | "approve">;
+  readonly plans?: Pick<Batches, "edit" | "requestChanges" | "approve">;
   /**
    * The office-wide and Role memory (FR-54, FR-55). Made from `stores` and
    * `redactor` when not given.

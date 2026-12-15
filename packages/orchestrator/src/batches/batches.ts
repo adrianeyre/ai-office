@@ -8,6 +8,8 @@ import {
   whiteboardPath,
   type IntakeSettings,
   type IssueSize,
+  maxPlanChangeRequestLength,
+  type PlanChangeRequest,
   type PlanCheck,
   type PlanDraft,
   type PlanEdit,
@@ -78,6 +80,7 @@ import {
   replanByRules,
   replanFromDraft,
   replanMidBatch,
+  requestedFromDraft,
   type BatchChange,
   type EditedIssue,
   type PlanIssue,
@@ -313,6 +316,16 @@ export interface Batches {
    */
   edit(floorId: string, batchId: number, edit: PlanEdit): Promise<PlanChange>;
   /**
+   * Sends a Batch's Plan awaiting approval back with the Owner's note
+   * (Steering work in flight PRD, FR-188): the Manager replans against it
+   * as the next version, which shows the note and still awaits approval.
+   */
+  requestChanges(
+    floorId: string,
+    batchId: number,
+    request: PlanChangeRequest,
+  ): Promise<PlanChange>;
+  /**
    * Approves `version` of a Batch's Plan, its latest: the Batch's work
    * starts, each issue once the issues it depends on are done.
    */
@@ -394,6 +407,11 @@ interface Replanning {
   readonly kept: readonly EditedIssue[];
   /** The issues the Owner dropped from the Batch. */
   readonly dropped: readonly number[];
+  /**
+   * The note the Owner sent the version back with (redacted), asking for
+   * changes (FR-188): the replan may then put the issues in any order.
+   */
+  readonly request?: string;
 }
 
 /** The action on a "Plan awaiting approval" Notice: open the whiteboard. */
@@ -815,6 +833,9 @@ export function createBatches(options: BatchesOptions): Batches {
                 };
               }),
               dropped: replanning.dropped,
+              ...(replanning.request === undefined
+                ? {}
+                : { request: replanning.request }),
             },
           }),
     });
@@ -851,9 +872,12 @@ export function createBatches(options: BatchesOptions): Batches {
       if (!parsedDraft.ok) {
         return parsedDraft;
       }
-      return replanning === undefined
-        ? planFromDraft(parsedDraft.value, named, team, leftOut)
-        : replanFromDraft(parsedDraft.value, replanning.kept, team, leftOut);
+      if (replanning === undefined) {
+        return planFromDraft(parsedDraft.value, named, team, leftOut);
+      }
+      return replanning.request === undefined
+        ? replanFromDraft(parsedDraft.value, replanning.kept, team, leftOut)
+        : requestedFromDraft(parsedDraft.value, replanning.kept, team, leftOut);
     };
     const ask = () =>
       models.complete({
@@ -1893,6 +1917,197 @@ export function createBatches(options: BatchesOptions): Batches {
     });
 
   /**
+   * The Owner sends `request.version` of a Plan awaiting approval back with
+   * a note (FR-188): recorded as `plan.changes_requested`, then replanned
+   * by the Manager against the note as the next version, which keeps it.
+   * The Plan Check runs on that version as it would on any Plan (FR-164).
+   * Nothing starts: the Batch still awaits approval.
+   */
+  const requestChanges = (
+    floorId: string,
+    batchId: number,
+    request: PlanChangeRequest,
+  ): Promise<PlanChange> =>
+    onBatch(batchId, async () => {
+      const floor = await floorOf(floorId);
+      const { batch, plan } = await awaitingApproval(
+        floor,
+        batchId,
+        request.version,
+      );
+      const refuse = (message: string) =>
+        new BatchError(batchErrorCodes.invalidPlanEdit, message);
+      const written = request.note.trim();
+      if (written === "") {
+        throw refuse("Say what to change: the note is empty.");
+      }
+      if (written.length > maxPlanChangeRequestLength) {
+        throw refuse(
+          `A note is at most ${String(maxPlanChangeRequestLength)} characters.`,
+        );
+      }
+      const note = shorten(
+        redactor.redactText(written).trim(),
+        maxPlanChangeRequestLength,
+      );
+      const { manager, ...members } = await teamOf(
+        floor,
+        batch.chatMessageId !== null,
+      );
+      await events.publish({
+        type: "plan.changes_requested",
+        version: 1,
+        floorId: floor.id,
+        batchId: batch.id,
+        agentId: manager.id,
+        planVersion: plan.version,
+        note,
+      });
+      // Every issue stays, with the Owner's annotations and its work Roles;
+      // the Manager may reorder them as the note asks.
+      const kept: EditedIssue[] = plan.items.map((item) => {
+        const roles = item.roles ?? [];
+        return {
+          number: item.issue,
+          title: item.title,
+          annotation: item.annotation ?? "",
+          ...(roles.length === 0 ? {} : { roles }),
+        };
+      });
+      const numbers = kept.map(({ number }) => number);
+      const team = await planTeam(members, floor.id, numbers);
+      const replanning: Replanning = {
+        previous: plan,
+        kept,
+        dropped: [],
+        request: note,
+      };
+      let issues: Issue[] | undefined;
+      let drafted: { plan: PlanContent; fallback?: string };
+      try {
+        // Read again, as for the Owner's edits (P1-5).
+        const repository = github.repository(floor.repository);
+        const { ownerLogin } = await options.settings();
+        const read = await Promise.all(
+          numbers.map(async (number) => {
+            const issue = await approvedIssue(repository, number, ownerLogin);
+            return {
+              ...issue,
+              title: redactor.redactText(issue.title),
+              body: redactor.redactText(issue.body),
+            };
+          }),
+        );
+        issues = read;
+        drafted = await draft(
+          floor,
+          manager,
+          read,
+          team,
+          plan.leftOut,
+          replanning,
+        );
+      } catch (error) {
+        const fallback = `${manager.name} could not read the issues: ${reasonOf(error)}`;
+        drafted = {
+          plan: replanByRules(plan, kept, team, plan.leftOut, fallback),
+          fallback,
+        };
+      }
+      // AI Office's rules can't answer a note: they keep the version as it
+      // was, and say so.
+      if (
+        drafted.fallback !== undefined &&
+        drafted.plan.draftedBy === "rules"
+      ) {
+        drafted = {
+          ...drafted,
+          plan: {
+            ...drafted.plan,
+            summary: `AI Office's rules kept version ${String(plan.version)} as it was (${drafted.fallback}). The changes you asked for need the Manager: ask again once it can answer, or edit the Plan yourself.`,
+          },
+        };
+      }
+      // The Plan Check, when this version needs one; a revision keeps the
+      // Owner's annotations.
+      const checked =
+        issues === undefined
+          ? undefined
+          : await planCheck(
+              floor,
+              manager,
+              issues,
+              team,
+              plan.leftOut,
+              drafted.plan,
+            );
+      const planned: PlanContent =
+        checked === undefined
+          ? drafted.plan
+          : {
+              ...checked.plan,
+              items: checked.plan.items.map((item) => {
+                const annotation = kept.find(
+                  ({ number }) => number === item.issue,
+                )?.annotation;
+                return annotation === undefined || annotation === ""
+                  ? item
+                  : { ...item, annotation };
+              }),
+            };
+      const content: PlanContent = {
+        ...planned,
+        editedFrom: plan.version,
+        changesRequested: note,
+      };
+      // The Batch's Plan Check is now this version's, or none.
+      const replanned = await store.addPlan(
+        batch.id,
+        batch.onePullRequest ? oneAtATime(content) : content,
+        manager.id,
+        now(),
+        checked?.check ?? null,
+      );
+      await events.publish({
+        type: "batch.planned",
+        version: 1,
+        floorId: floor.id,
+        batchId: batch.id,
+        planVersion: replanned.version,
+        agentId: manager.id,
+        draftedBy: replanned.draftedBy,
+        issues: replanned.items.map(({ issue }) => issue),
+        editedFrom: plan.version,
+        changesRequested: true,
+      });
+      if (checked !== undefined) {
+        await events.publish({
+          type: "plan.checked",
+          version: 1,
+          floorId: floor.id,
+          batchId: batch.id,
+          agentId: manager.id,
+          planVersion: replanned.version,
+          reviewers: checked.check.reviewers.length,
+          answered: checked.check.reviewers.filter(({ answered }) => answered)
+            .length,
+          findings: checked.check.findings.length,
+          accepted: checked.check.findings.filter(({ accepted }) => accepted)
+            .length,
+          unchecked: checked.check.unchecked,
+        });
+      }
+      const after = await store.get(batch.id);
+      return {
+        batch: after ?? batch,
+        plan: replanned,
+        ...(drafted.fallback === undefined
+          ? {}
+          : { fallback: drafted.fallback }),
+      };
+    });
+
+  /**
    * The Floor's open Batch holding `issues` in its latest Plan, the newest
    * if more than one does; or why there is none.
    */
@@ -2664,6 +2879,7 @@ export function createBatches(options: BatchesOptions): Batches {
       );
     },
     edit,
+    requestChanges,
     approve,
     change,
     async changeCommand(floorId, requested) {
