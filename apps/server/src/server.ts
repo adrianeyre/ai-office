@@ -33,6 +33,7 @@ import {
   createDesignFlow,
   createDocsFlow,
   createIntake,
+  createOwnerComments,
   withApprovedIssues,
   createManagerChat,
   createManagerChatSessions,
@@ -1524,6 +1525,9 @@ export async function startOffice(
           mergeFlow.ciChanged(floorId);
         },
       },
+      ownerComments: {
+        received: (floor, comment) => ownerComments.received(floor, comment),
+      },
     },
     webDistDir: config.webDistDir,
     ...(config.trustProxy === undefined
@@ -2104,6 +2108,30 @@ export async function startOffice(
       );
     },
   });
+  // Owner Comments (ADR 0022): read from webhook deliveries and intake's
+  // poll alike, acted on once. For now each is recorded and given 👀.
+  const ownerComments = createOwnerComments({
+    github,
+    events,
+    store: stores.ownerComments,
+    settings: () => officeSettings.intakeSettings(),
+    triage: stores.triage,
+    // A one-pull-request Batch's pull request is for the issue being
+    // worked on its branch: the last to start.
+    batchIssue: async (floorId: string, batchId: number) => {
+      const batch = await stores.batches.get(batchId);
+      return batch?.floorId === floorId
+        ? (await stores.batches.started(batchId)).at(-1)?.issue
+        : undefined;
+    },
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "An Owner Comment could not be acted on.",
+      );
+    },
+  });
   // Issue intake (PRD FR-8) needs the GitHub App.
   const intake = createIntake({
     floors: stores.floors,
@@ -2117,6 +2145,8 @@ export async function startOffice(
     held: (floorId: string) => batches.held(floorId),
     // Each round reads each Floor's Guidelines (ADR 0014).
     guidelines: guidelineApprovals,
+    // And the comments written since, for Owner Comments (ADR 0022).
+    ownerComments,
     onReport: (report) => {
       const log = logger.child({ component: "intake" });
       for (const { floorId, issue } of report.pickedUp) {

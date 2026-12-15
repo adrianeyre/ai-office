@@ -568,3 +568,137 @@ describe("a labelled-issue webhook, with intake running", () => {
     expect(queue.items).toEqual([]);
   });
 });
+
+describe("comment deliveries (Owner Comments, ADR 0022)", () => {
+  const issueComment = (action: string, body = "@ai-office GBP") => ({
+    action,
+    repository: { full_name: webShop },
+    issue: { number: 4 },
+    comment: {
+      id: 71,
+      node_id: "IC_71",
+      user: { login: "adrianeyre" },
+      body,
+      created_at: "2026-12-15T09:00:00Z",
+      html_url:
+        "https://github.com/adrianeyre/web-shop/issues/4#issuecomment-71",
+    },
+  });
+
+  async function withOwnerComments() {
+    const stores = memoryStores();
+    const bus = createEventBus({ store: memoryEventStore() });
+    const github = createFakeGitHub();
+    github.installRepository(webShop);
+    await createFloors({ store: stores.floors, github, events: bus }).add(
+      webShop,
+    );
+    const received: { floorId: string; id: number; body: string }[] = [];
+    const webhooks = createGitHubWebhooks({
+      store: stores.office,
+      floors: stores.floors,
+      encryptor,
+      events: bus,
+      targets: {
+        ownerComments: {
+          received(floor, comment) {
+            received.push({
+              floorId: floor.id,
+              id: comment.id,
+              body: comment.body,
+            });
+            return Promise.resolve(undefined);
+          },
+        },
+      },
+    });
+    await webhooks.setSettings({ enabled: true, secret });
+    return { webhooks, received };
+  }
+
+  it("hands a comment written, a review submitted and an inline comment written to Owner Comments, with the text as GitHub signed it", async () => {
+    const { webhooks, received } = await withOwnerComments();
+    expect(
+      await webhooks.receive(
+        delivery("issue_comment", issueComment("created")),
+      ),
+    ).toEqual({
+      status: "accepted",
+      floorId: "web-shop",
+      started: ["owner-comment"],
+    });
+    await webhooks.receive(
+      delivery("pull_request_review", {
+        action: "submitted",
+        repository: { full_name: webShop },
+        pull_request: { number: 14 },
+        review: {
+          id: 72,
+          node_id: "PRR_72",
+          user: { login: "adrianeyre" },
+          body: "@ai-office split it",
+          submitted_at: "2026-12-15T09:01:00Z",
+          html_url:
+            "https://github.com/adrianeyre/web-shop/pull/14#pullrequestreview-72",
+        },
+      }),
+    );
+    await webhooks.receive(
+      delivery("pull_request_review_comment", {
+        action: "created",
+        repository: { full_name: webShop },
+        pull_request: { number: 14 },
+        comment: {
+          id: 73,
+          node_id: "PRRC_73",
+          user: { login: "adrianeyre" },
+          body: "@ai-office use formatPrice",
+          path: "src/price.ts",
+          line: 12,
+          created_at: "2026-12-15T09:01:00Z",
+          html_url:
+            "https://github.com/adrianeyre/web-shop/pull/14#discussion_r73",
+        },
+      }),
+    );
+    expect(received).toEqual([
+      { floorId: "web-shop", id: 71, body: "@ai-office GBP" },
+      { floorId: "web-shop", id: 72, body: "@ai-office split it" },
+      { floorId: "web-shop", id: 73, body: "@ai-office use formatPrice" },
+    ]);
+  });
+
+  it("starts nothing for an edit or a deletion of a comment", async () => {
+    const { webhooks, received } = await withOwnerComments();
+    for (const action of ["edited", "deleted"]) {
+      expect(
+        await webhooks.receive(
+          delivery("issue_comment", issueComment(action, "@ai-office EUR")),
+        ),
+      ).toEqual({ status: "accepted", floorId: "web-shop", started: [] });
+    }
+    expect(received).toEqual([]);
+  });
+
+  it("refuses a forged comment delivery: unsigned, or signed with another secret", async () => {
+    const { webhooks, received } = await withOwnerComments();
+    const signed = delivery("issue_comment", issueComment("created"));
+    for (const forged of [
+      { ...signed, signature: undefined },
+      delivery(
+        "issue_comment",
+        issueComment("created"),
+        "not-the-app-webhook-secret-000",
+      ),
+      {
+        ...signed,
+        body: Buffer.from(
+          JSON.stringify(issueComment("created", "@ai-office merge now")),
+        ),
+      },
+    ]) {
+      expect(await webhooks.receive(forged)).toEqual({ status: "refused" });
+    }
+    expect(received).toEqual([]);
+  });
+});

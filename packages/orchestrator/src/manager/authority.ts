@@ -127,7 +127,7 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
   issueVersions: (issue) => client.issueVersions(issue),
 
   createComment: (issue, body) => client.createComment(issue, body),
-  listComments: (issue) => client.listComments(issue),
+  listComments: (issue, options) => client.listComments(issue, options),
   updateComment: (commentId, body) => client.updateComment(commentId, body),
 
   getBranch: (name) => client.getBranch(name),
@@ -152,6 +152,11 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
 
   createReview: refuse("github_create_review"),
   listReviews: (pullRequest) => client.listReviews(pullRequest),
+  listReviewComments: (pullRequest, options) =>
+    client.listReviewComments(pullRequest, options),
+  commentAsCreated: (nodeId) => client.commentAsCreated(nodeId),
+  // Only AI Office acknowledges an Owner Comment (ADR 0022).
+  react: refuse("github_react"),
   mergePullRequest: refuse("merge"),
 
   listCheckRuns: (ref) => client.listCheckRuns(ref),
