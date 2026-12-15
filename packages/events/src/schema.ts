@@ -1,6 +1,7 @@
 import {
   aiAccountLimitReasons,
   connectionTypes,
+  floorSecretStages,
   issuePriorities,
   issueSizes,
   maxCommandIssues,
@@ -1185,6 +1186,18 @@ const configChanged = event("config.changed", {
   floorId: floorId.optional(),
   agentId: agentId.optional(),
   keys: z.array(z.string().min(1)).min(1),
+  /**
+   * A Floor Secret added, changed (its value, its Stages or both) or
+   * deleted (FR-195): its name and the Stages it is (or was) ticked for,
+   * never its value.
+   */
+  floorSecret: z
+    .object({
+      name: z.string().min(1),
+      stages: z.array(z.enum(floorSecretStages)).min(1),
+      change: z.enum(["added", "changed", "deleted"]),
+    })
+    .optional(),
 });
 
 // Connections (PRD FR-93, FR-94): each one added, changed or removed, and
