@@ -159,6 +159,54 @@ them.
   Template saved from the Floor, and an import never sets one. After
   moving AI Office, add them again.
 
+#### The push guard
+
+AI Office, not the Agent, pushes each branch. Before it pushes a coder's,
+a work Contractor's, QA's, a designer's or a docs Agent's branch, it reads
+what the branch's new commits add and looks for the value of each of the
+Floor's Secrets, whatever Stages it is ticked for (FR-193). It looks in:
+
+- every line each new commit adds, even in a commit a later one undoes;
+- every file, text or not: a file Git or the repository's
+  `.gitattributes` call binary is read as text;
+- a value split across lines: each run of added lines is read as one,
+  without its whitespace and without a backslash that ends a line;
+- each file's path, and each new commit's message;
+- what a merge commit adds to the branch it was made on.
+
+Values shorter than 8 characters are not looked for: they would match
+ordinary text. A value the Agent changes, such as encoding it, is not
+recognised. The guard catches a value copied by mistake; it does not stop
+an Agent set on leaking one, so use test-only credentials.
+
+A match pushes nothing. The issue goes to `needs-human`, and an action
+Notice names each secret and the file it is in, never the value: "Push
+refused on #4: Floor Secret TEST_DATABASE_URL is in
+test/fixtures/database.json. Take the value out of the branch, then move
+the issue on." A value in a commit message is "in a commit message". It
+is a `push.refused_secret` event too, with the branch, and each secret's
+name and file. Take the value out of the branch's history (not only its
+last commit), then move the issue back to `needs-work` on GitHub. A
+branch with no secret's value in it is pushed exactly as before.
+
+#### Redaction
+
+Every Floor Secret's value is redacted, as AI Account credentials are,
+from everything AI Office writes: the Activity Feed (an Agent's terminal
+recording included), its logs, Notices, what Connections are sent, and
+the request and response bodies request history stores. The request sent
+to the Model is not changed: the Agent's Model sees what the Agent read
+(FR-194).
+
+- A value is registered as it is added or changed, and every Floor's
+  when AI Office starts. A value replaced or deleted stays redacted until
+  AI Office restarts. What was written before then stays redacted: request
+  history's bodies are redacted before they are sealed.
+- The redactor ignores values shorter than 4 characters. Values of 4 to
+  7 characters are redacted, but not looked for in a push.
+- A value split across lines is caught by the push guard, not by
+  redaction.
+
 ### Floor Templates
 
 Adding a Floor means picking a Floor Template (PRD FR-6, FR-97): the

@@ -92,6 +92,7 @@ import {
   type FakeAgentContext,
 } from "../sandbox/fake-sandbox.ts";
 import { gitBackedGitHub, gitIn } from "../sandbox/git-backed-github.ts";
+import type { FloorSecretValue } from "../sandbox/environment.ts";
 import { createSandboxRunner } from "../sandbox/runner.ts";
 import type { SkillMount } from "../sandbox/skills.ts";
 import { memoryStores, type OfficeStores } from "../stores.ts";
@@ -258,6 +259,16 @@ export interface ScenarioOptions {
   readonly guidelines?: readonly ApprovedGuideline[];
   /** Issue #1's title and body; "Add a basket!" otherwise. */
   readonly issue?: { readonly title: string; readonly body: string };
+  /**
+   * The Floor's Secrets (ADR 0023): set in its work and QA sandboxes as
+   * ticked, and looked for in every push (FR-193). None otherwise.
+   */
+  readonly floorSecrets?: readonly FloorSecretValue[];
+  /**
+   * A shell command the coder, or QA, runs in its sandbox each run before
+   * it commits, such as writing a fixture from its environment.
+   */
+  readonly shell?: { readonly coder?: string; readonly qa?: string };
 }
 
 /** The Guidelines a sandbox had mounted, by file name, run by run. */
@@ -739,6 +750,9 @@ export async function scenario(
     if (context.prompt.includes("a QA Agent in AI Office")) {
       qaPrompts.push(context.prompt);
       mounted.push(await mountedMemory("qa", mounts));
+      if (options.shell?.qa !== undefined) {
+        await context.sh(options.shell.qa);
+      }
       const run = qaPrompts.length;
       await checking(
         context,
@@ -763,6 +777,9 @@ export async function scenario(
     for (const [path, text] of Object.entries(options.coderFiles ?? {})) {
       await writeFileIn(context.sh, path, text);
     }
+    if (options.shell?.coder !== undefined) {
+      await context.sh(options.shell.coder);
+    }
     await coding(context, prompts.length, written, {
       memory: options.proposals?.coder,
       role: options.roleProposals?.coder,
@@ -777,6 +794,12 @@ export async function scenario(
     client: jev,
     agents: stores.agents,
   });
+  // The Floor's Secrets, for its sandboxes and the push guard.
+  const floorSecretValues = options.floorSecrets;
+  const floorSecrets =
+    floorSecretValues === undefined
+      ? {}
+      : { floorSecrets: () => Promise.resolve(floorSecretValues) };
   const runner = createSandboxRunner({
     github,
     events: bus,
@@ -789,6 +812,7 @@ export async function scenario(
       Promise.resolve({ url: "http://gateway:4000", key: gatewayKey }),
     workDir: join(root, "work"),
     cloneUrl: () => remote,
+    ...floorSecrets,
   });
   const model = createFakeModel();
   const holder: { queue?: WorkQueue } = {};
@@ -853,6 +877,7 @@ export async function scenario(
     ...guidelines,
     specs,
     whyOf,
+    ...floorSecrets,
   };
   // The Merge Policy waits for CI on its own clock: each wait passes at
   // once, and the checks given finish during the first.

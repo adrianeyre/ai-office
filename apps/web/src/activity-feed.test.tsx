@@ -1131,6 +1131,28 @@ describe("event text", () => {
     );
   });
 
+  it("says a push was refused for a Floor Secret, naming it and the file, never a value (FR-193)", () => {
+    expect(
+      describeEvent(
+        {
+          type: "push.refused_secret",
+          version: 1,
+          floorId: "web-shop",
+          agentId: "ada",
+          issue: 2,
+          branch: "ai-office/2-integration-tests",
+          found: [
+            { name: "TEST_DATABASE_URL", file: "test/fixtures/db.json" },
+            { name: "TEST_DATABASE_URL", file: null },
+          ],
+        },
+        { agent: () => "Ada" },
+      ),
+    ).toBe(
+      "ai-office/2-integration-tests not pushed for #2, by Ada: Floor Secret TEST_DATABASE_URL is in test/fixtures/db.json; Floor Secret TEST_DATABASE_URL is in a commit message. Handed to the Owner.",
+    );
+  });
+
   it("links an opened pull request to itself on GitHub", () => {
     const opened: OfficeEvent = {
       type: "pull_request.opened",

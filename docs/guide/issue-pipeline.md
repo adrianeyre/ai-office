@@ -765,6 +765,9 @@ default branch, was rebased onto it (and at which commit), or conflicted
 (in which files). If anything fails (the sandbox, a run with no commits, a
 refused push), the issue is let go at `needs-work`, the Agent's status
 becomes `blocked`, and an action Notice, "Agent blocked", says why.
+A branch holding the value of one of the Floor's Secrets is never pushed:
+the issue goes to `needs-human` instead, with its own Notice and a
+`push.refused_secret` event (see [the push guard](floors-and-agents.md#the-push-guard)).
 
 ### Why this work exists
 

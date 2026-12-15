@@ -335,7 +335,9 @@ caller, the AI Provider's request id, its headers and the answer's
   the answer the caller got are kept in `gateway_request_bodies`, each
   sealed with `ENCRYPTION_KEY` for its own request (context
   `gateway_request.body:<id>:request` or `…:response`), up to 1 MiB each.
-  They are redacted as they are read back. Turned off, no bodies are kept
+  They are redacted before they are sealed, Floor Secrets included, and
+  again as they are read back; what the Model was sent is not changed.
+  Turned off, no bodies are kept
   from the next request on (`GET` and `PUT /api/office/request-bodies` with
   `{"store"}`). Bodies are deleted after 7 days, and requests after 90,
   unless the Owner sets other periods (see

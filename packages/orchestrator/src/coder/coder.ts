@@ -31,7 +31,8 @@ import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import { runGit } from "../git/command.ts";
 import { agentTrailer, type TrailerAgent } from "../git/identity.ts";
 import type { Published } from "../git/publish.ts";
-import { createPushRun } from "../git/push-run.ts";
+import { createPushRun, type PushSecretsOf } from "../git/push-run.ts";
+import { SecretInPushError } from "../git/secret-scan.ts";
 import type { Notices } from "../notices/notices.ts";
 import {
   keepGuidelineProposal,
@@ -154,6 +155,11 @@ export interface CoderFlowOptions {
   readonly scratchDir: string;
   /** Where to push a repository; its GitHub page plus `.git` by default. */
   readonly pushUrl?: (repository: Repository) => string;
+  /**
+   * Each Floor's Secrets, opened (ADR 0023): a branch holding any one's
+   * value is not pushed (FR-193). None looked for without it.
+   */
+  readonly floorSecrets?: PushSecretsOf;
   /** AI Office's address, for links to an Agent's live view. */
   readonly publicUrl?: string;
   /** Where the review round is queued once the pull request is ready. */
@@ -1180,6 +1186,10 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
       const reason = reasonOf(error);
       void progress?.finish({ outcome: "blocked", reason });
       await status(floor, agent, issue.number, "blocked", reason).catch(report);
+      // A push refused for a Floor Secret raised its own Notice (FR-193).
+      if (error instanceof SecretInPushError) {
+        return "failed";
+      }
       await notices
         .raise({
           kind: "action",

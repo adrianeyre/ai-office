@@ -821,6 +821,12 @@ export async function startOffice(
     floors: stores.floors,
     encryptor,
     events,
+    // Each value is redacted once this process holds it (FR-194), and
+    // stays redacted after it is changed or deleted, until AI Office
+    // restarts.
+    onSecret: (value) => {
+      redactor.register(value);
+    },
     onUnreadable: ({ floorId, name }, error) => {
       logger.warn(
         { err: error, floorId, name },
@@ -828,6 +834,13 @@ export async function startOffice(
       );
     },
   });
+  // Every Floor's, at start, before anything is written that could
+  // hold one.
+  await floorSecrets.allValues().catch((error: unknown) => {
+    logger.warn({ err: error }, "The Floor Secrets could not be read.");
+  });
+  // The push guard (FR-193): every Floor Secret of a push's Floor.
+  const pushSecrets = (floorId: string) => floorSecrets.values(floorId);
   // The sandboxes' work directory, where everything the GitHub App clones,
   // publishes or imports is made: taken only as this user's own directory,
   // never through a link (pen-testing I2-4), or AI Office does not start.
@@ -1714,6 +1727,8 @@ export async function startOffice(
           executeByStage(
             {
               "needs-work": createCoderFlow({
+                // Removes credentials and Floor Secrets from what it posts.
+                redactor,
                 floors: stores.floors,
                 agents: workingAgents,
                 github: stageGitHub,
@@ -1725,6 +1740,7 @@ export async function startOffice(
                   officeSettings.floorGitIdentity(floorId),
                 defaultModels: () => aiProviders.defaultModels(),
                 scratchDir: workDir,
+                floorSecrets: pushSecrets,
                 publicUrl: config.publicUrl,
                 // Its review round, once the pull request is ready.
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
@@ -1823,6 +1839,7 @@ export async function startOffice(
                   officeSettings.floorGitIdentity(floorId),
                 defaultModels: () => aiProviders.defaultModels(),
                 scratchDir: workDir,
+                floorSecrets: pushSecrets,
                 reviews: stores.reviews,
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
                 progress,
@@ -1857,6 +1874,7 @@ export async function startOffice(
                   officeSettings.floorGitIdentity(floorId),
                 defaultModels: () => aiProviders.defaultModels(),
                 scratchDir: workDir,
+                floorSecrets: pushSecrets,
                 reviews: stores.reviews,
                 // The Merge Policy's work, once it is ready to merge.
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
@@ -1895,6 +1913,7 @@ export async function startOffice(
                   officeSettings.floorGitIdentity(floorId),
                 defaultModels: () => aiProviders.defaultModels(),
                 scratchDir: workDir,
+                floorSecrets: pushSecrets,
                 reviews: stores.reviews,
                 // Docs', or the Merge Policy's work, or the coder's changes.
                 queue: { enqueue: (work) => workQueue.enqueue(work) },

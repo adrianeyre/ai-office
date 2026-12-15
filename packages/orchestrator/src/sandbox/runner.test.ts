@@ -20,6 +20,7 @@ import {
   type OfficeEvent,
 } from "@ai-office/events";
 import { readOnlyPermissions } from "@ai-office/github";
+import { createRedactor } from "@ai-office/shared";
 import { createFakeGitHub, type FakeGitHub } from "@ai-office/github/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -266,6 +267,51 @@ describe("the sandbox runner", () => {
     expect(qa?.env).not.toHaveProperty("STRIPE_TEST_KEY");
     expect(docs?.env).not.toHaveProperty("TEST_DATABASE_URL");
     expect(docs?.env).not.toHaveProperty("STRIPE_TEST_KEY");
+  });
+
+  it("keeps a Floor Secret's value the Agent prints out of its terminal recording, as the office's redactor does (FR-194)", async () => {
+    const databaseUrl = "postgres://tester:s3cret-pass@db.example.test/app";
+    // As AI Office registers each Floor Secret it opens.
+    const redactor = createRedactor();
+    redactor.register(databaseUrl);
+    const eventStore = memoryEventStore();
+    const events = createEventBus({ store: eventStore, redactor });
+    const prints: FakeAgent = async (context) => {
+      const url = (await context.sh('printf %s "$TEST_DATABASE_URL"')).stdout;
+      context.print(say(`Connecting to ${url} for the tests.`));
+      context.print(bash(`psql "${url}" -c 'select 1'`));
+      await works(context);
+    };
+    setup = await setUp(prints, {
+      events,
+      floorSecrets: () =>
+        Promise.resolve([
+          {
+            name: "TEST_DATABASE_URL",
+            value: databaseUrl,
+            stages: ["work"] as const,
+          },
+        ]),
+    });
+    await setup.runner.run({ ...setup.task, stage: "work" });
+    // The sandbox had the value; the recording does not.
+    expect(setup.sandbox.sandboxes[0]?.env["TEST_DATABASE_URL"]).toBe(
+      databaseUrl,
+    );
+    const recorded = eventStore.events.map(({ event }) => event);
+    expect(recorded).toContainEqual(
+      expect.objectContaining({
+        type: "sandbox.text",
+        text: "Connecting to [REDACTED] for the tests.",
+      }),
+    );
+    expect(recorded).toContainEqual(
+      expect.objectContaining({
+        type: "sandbox.tool_call",
+        args: expect.stringContaining("[REDACTED]") as unknown,
+      }),
+    );
+    expect(JSON.stringify(recorded)).not.toContain(databaseUrl);
   });
 
   it("gives each sandbox a read-only token of its own, and revokes it as the sandbox stops, finished or failed (W1-3)", async () => {

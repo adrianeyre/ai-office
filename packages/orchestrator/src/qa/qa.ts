@@ -30,7 +30,8 @@ import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import { AgentBlockedError } from "../coder/coder.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import type { TrailerAgent } from "../git/identity.ts";
-import { createPushRun } from "../git/push-run.ts";
+import { createPushRun, type PushSecretsOf } from "../git/push-run.ts";
+import { SecretInPushError } from "../git/secret-scan.ts";
 import type { IntakeQueue } from "../intake/intake.ts";
 import type { ModelClient } from "../models/client.ts";
 import type { Notices } from "../notices/notices.ts";
@@ -141,6 +142,11 @@ export interface QaFlowOptions {
   readonly scratchDir: string;
   /** Where to push a repository; its GitHub page plus `.git` by default. */
   readonly pushUrl?: (repository: Repository) => string;
+  /**
+   * Each Floor's Secrets, opened (ADR 0023): a branch holding any one's
+   * value is not pushed (FR-193). None looked for without it.
+   */
+  readonly floorSecrets?: PushSecretsOf;
   /** The Review Loop's verdicts, QA's results and Handoffs. */
   readonly reviews: ReviewLoopStore;
   /** Where the next stage's work, or the coder's fix, is queued. */
@@ -832,6 +838,10 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
       const reason = reasonOf(error);
       void progress?.finish({ outcome: "blocked", reason });
       await status(floor, agent, issue.number, "blocked", reason).catch(report);
+      // A push refused for a Floor Secret raised its own Notice (FR-193).
+      if (error instanceof SecretInPushError) {
+        return "failed";
+      }
       await blocked(
         floor,
         issue,

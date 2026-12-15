@@ -501,7 +501,16 @@ export {
   createPushRun,
   type PushRun,
   type PushRunOptions,
+  type PushSecretsOf,
 } from "./git/push-run.ts";
+export {
+  findSecrets,
+  minimumScannedSecretLength,
+  SecretInPushError,
+  secretsFoundText,
+  type PushSecret,
+  type SecretFound,
+} from "./git/secret-scan.ts";
 export {
   createProgressComments,
   progressMarker,
