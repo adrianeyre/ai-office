@@ -147,6 +147,21 @@ describe("an Owner Comment on the pull request (§5 scenario 4)", () => {
       },
     ]);
 
+    // The reviewers were told the round as it counts: the Owner's left out.
+    expect(
+      model.requestsOf(grace.id).map(({ system }) => {
+        const said =
+          /This is (?:round \d+ of at most \d+|the Owner's round[^.]*\.)/.exec(
+            system,
+          );
+        return said?.[0];
+      }),
+    ).toEqual([
+      "This is round 1 of at most 2",
+      "This is the Owner's round of the Review Loop, which counts toward no Round Cap: 1 of at most 2 rounds have counted so far.",
+      "This is round 2 of at most 2",
+    ]);
+
     // Round 3 approved: on through QA, never to the Owner.
     expect(await labelsOf(setup, 1)).toEqual(["ai-office", "ready-to-merge"]);
     const moves = ofType(await setup.events(), "issue.label_changed")
