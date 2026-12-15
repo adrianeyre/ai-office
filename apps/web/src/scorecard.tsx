@@ -192,7 +192,7 @@ function WorkScorecard(input: ScorecardWidgetsInput) {
   return (
     <ScorecardCard
       title="Scorecard: work, QA and docs"
-      description="How the work that ended in this range turned out: issues merged, Review Loop rounds until approval, QA rounds failed, stalls and failures, Premise Rounds given and how many ended without a second stall, hand-offs to you, and what each merged issue cost. Work counts toward the Model that served it."
+      description="How the work that ended in this range turned out: issues merged, Review Loop rounds until approval, QA rounds failed, stalls and failures, Premise Rounds given and how many ended without a second stall, hand-offs to you, your hand-backs (rounds you sent back to the coder, which count toward no Round Cap), and what each merged issue cost. Work counts toward the Model that served it."
       fetching={isFetching}
       controls={
         <ScorecardControls
@@ -251,6 +251,7 @@ function WorkScorecard(input: ScorecardWidgetsInput) {
               "Handed to you",
               "Premise Rounds",
               "Ended without a second stall",
+              "Hand-backs from you",
               "Tokens an issue",
               "Cost an issue",
             ]}
@@ -265,6 +266,7 @@ function WorkScorecard(input: ScorecardWidgetsInput) {
               wholeFormat.format(item.handedToOwner),
               wholeFormat.format(item.premiseRounds),
               wholeFormat.format(item.premiseRoundsResolved),
+              wholeFormat.format(item.ownerRounds),
               item.tokensPerMergedIssue === null
                 ? dash
                 : compact(item.tokensPerMergedIssue),

@@ -247,6 +247,7 @@ function scorecardFor(url: URL) {
       handedToOwner: 1,
       premiseRounds: 2,
       premiseRoundsResolved: 1,
+      ownerRounds: 2,
       tokens: 1_400_000,
       estimatedCostUsd: 12.74,
       tokensPerMergedIssue: 100_000,
@@ -613,7 +614,7 @@ describe("the analytics dashboards", () => {
 });
 
 describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => {
-  it("shows work, QA and docs: issues merged, rounds, QA failures, stalls, failures, hand-offs and cost per merged issue, with a table view", async () => {
+  it("shows work, QA and docs: issues merged, rounds, QA failures, stalls, failures, hand-offs, hand-backs from the Owner and cost per merged issue, with a table view", async () => {
     const { asked } = stubServer();
     renderAt("/analytics?range=30d");
     const card = await cardOf("Scorecard: work, QA and docs");
@@ -641,7 +642,21 @@ describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => 
         ),
     ).toEqual([
       [],
-      ["Ada", "15", "14", "1.2", "1", "0", "1", "1", "2", "1", "100K", "$0.91"],
+      [
+        "Ada",
+        "15",
+        "14",
+        "1.2",
+        "1",
+        "0",
+        "1",
+        "1",
+        "2",
+        "1",
+        "2",
+        "100K",
+        "$0.91",
+      ],
       // None given: zero.
       [
         "Linus",
@@ -652,6 +667,7 @@ describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => 
         "3",
         "0",
         "3",
+        "0",
         "0",
         "0",
         "95.2K",

@@ -297,7 +297,9 @@ an Agent.
   - **Work, QA and docs**: issues merged, mean Review Loop rounds until
     approval, QA rounds failed, stalls and failures, issues handed to the
     Owner, Premise Rounds given and those that ended without a second
-    stall, and tokens and estimated cost per merged issue. An issue's own
+    stall, hand-backs from the Owner (the rounds the Owner sent back to
+    the coder, which count toward no Round Cap), and tokens and estimated
+    cost per merged issue. An issue's own
     course (its outcome, rounds and QA) counts once in a group however
     many of its rows the group holds.
   - **Reviewers**: rounds reviewed, blocking comments, blocking comments
