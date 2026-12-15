@@ -5,6 +5,7 @@ import {
   roleLines,
   type RoleInstructions,
 } from "../coder/prompt.ts";
+import { withWhyThisWork, type WhyThisWork } from "../batches/why.ts";
 import { agentTrailer, type TrailerAgent } from "../git/identity.ts";
 import { qaSpecSection, type IssueSpec } from "../grilling/issue-spec.ts";
 import {
@@ -38,6 +39,9 @@ import { sharedBranchLines, type SharedBranch } from "../sandbox/branch.ts";
 // test per criterion (an example test where a property does not fit), and
 // for each criterion's id, passed or failed, in the report. Without one,
 // the prompt is as it was. The prompt never holds a credential.
+// When the issue is worked in a Batch (Steering work in flight PRD,
+// FR-173), it says why the work exists: the Goal, the Batch's other issues
+// and the Plan's notes on it (`../batches/why.ts`).
 
 export interface QaPromptInput {
   readonly floor: {
@@ -83,6 +87,12 @@ export interface QaPromptInput {
    * from no Spec.
    */
   readonly spec?: IssueSpec;
+  /**
+   * Why the issue exists, when it is worked in a Batch (Steering work in
+   * flight PRD, FR-173): the Goal, the Batch's other issues and the Plan's
+   * notes on it. None outside a Batch (FR-174).
+   */
+  readonly why?: WhyThisWork;
   /**
    * Whether the repository has a `verify` Skill of its own, mounted in the
    * sandbox (Proofs, Plan Checks and Sweeps PRD, FR-151): QA then follows
@@ -181,6 +191,7 @@ export function qaPrompt(input: QaPromptInput): string {
     ...(input.spec === undefined
       ? []
       : ["", ...qaSpecSection(input.spec, input.budget?.spec)]),
+    ...withWhyThisWork(input.why, "qa"),
     ...(input.handoff === undefined
       ? []
       : [

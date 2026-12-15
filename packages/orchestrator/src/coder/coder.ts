@@ -26,6 +26,7 @@ import {
 } from "../batches/one-pull-request.ts";
 import { liveViewUrl } from "../agents/live-view.ts";
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
+import type { WhyThisWorkOf } from "../batches/why.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import { runGit } from "../git/command.ts";
 import { agentTrailer, type TrailerAgent } from "../git/identity.ts";
@@ -182,6 +183,12 @@ export interface CoderFlowOptions {
    * PRD, FR-116): quoted in the prompt. None without it.
    */
   readonly specs?: IssueSpecOf;
+  /**
+   * Why each issue exists, when it is worked in a Batch (Steering work in
+   * flight PRD, FR-173): its Goal, the Batch's other issues and the Plan's
+   * notes on it, told in the prompt. None without it, or outside a Batch.
+   */
+  readonly whyOf?: WhyThisWorkOf;
   /**
    * The office Role library (FR-98): each task reads its Agent's Role
    * from it as the task starts. The built-in Roles when absent.
@@ -992,6 +999,8 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
     });
     // The Spec it was filed from, as the Owner approved it (FR-116).
     const spec = await options.specs?.(floor.id, issue.number);
+    // Why it exists, when it is worked in a Batch (FR-173).
+    const why = await options.whyOf?.(floor.id, issue.number);
     let run: SandboxRun | undefined;
     try {
       run = await options.runner.run({
@@ -1030,6 +1039,7 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
           ...(fromDesign === undefined ? {} : { designFeedback: fromDesign }),
           ...(guidelines === undefined ? {} : { guidelines }),
           ...(spec === undefined ? {} : { spec }),
+          ...(why === undefined ? {} : { why }),
           ...(memory === undefined ? {} : { memory }),
           ...(agentMemory === undefined ? {} : { agentMemory }),
           ...(budget === undefined ? {} : { budget }),

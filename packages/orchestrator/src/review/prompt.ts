@@ -1,6 +1,7 @@
 import type { PullRequestFile } from "@ai-office/github";
 import { maxReviewComments } from "@ai-office/shared";
 
+import { withWhyThisWork, type WhyThisWork } from "../batches/why.ts";
 import { roleLines, type RoleInstructions } from "../coder/prompt.ts";
 import { charactersIn } from "../context/window.ts";
 import { reviewerSpecSection, type IssueSpec } from "../grilling/issue-spec.ts";
@@ -37,6 +38,10 @@ import type { HandoffSummary } from "./store.ts";
 // Acceptance Criteria as the Owner approved them, between `<spec>` markers
 // they cannot close, and asks for any not met to be named, by id, as
 // blocking. The prompt never holds a credential.
+// When the issue is worked in a Batch (Steering work in flight PRD,
+// FR-173), its instructions say why the work exists: the Goal, the Batch's other issues
+// and the Plan's notes on it (`../batches/why.ts`),
+// so a change the Goal asked for is not blocked as out of scope.
 
 export interface ReviewerPromptInput {
   readonly floor: {
@@ -99,6 +104,12 @@ export interface ReviewerPromptInput {
    * None for an issue from no Spec.
    */
   readonly spec?: IssueSpec;
+  /**
+   * Why the issue exists, when it is worked in a Batch (Steering work in
+   * flight PRD, FR-173): the Goal, the Batch's other issues and the Plan's
+   * notes on it. None outside a Batch (FR-174).
+   */
+  readonly why?: WhyThisWork;
   /** The repository's memory, redacted, if it has any (FR-53). */
   readonly memory?: string;
   /** The office-wide and reviewers' Role memory (FR-54, FR-55). */
@@ -269,6 +280,7 @@ export function reviewerPrompt(input: ReviewerPromptInput): ReviewerPrompt {
     ...(input.spec === undefined
       ? []
       : ["", ...reviewerSpecSection(input.spec, input.budget?.spec)]),
+    ...withWhyThisWork(input.why, "review"),
     "",
     "## Your answer",
     "",

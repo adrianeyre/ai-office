@@ -1324,3 +1324,12 @@ export {
   type ProofRun,
   type ProofRunner,
 } from "./review/proofs.ts";
+export {
+  batchGoalOf,
+  completeCommand,
+  whyThisWorkOf,
+  withWhyThisWork,
+  type WhyStage,
+  type WhyThisWork,
+  type WhyThisWorkOf,
+} from "./batches/why.ts";

@@ -1,3 +1,4 @@
+import { withWhyThisWork, type WhyThisWork } from "../batches/why.ts";
 import { agentTrailer, type TrailerAgent } from "../git/identity.ts";
 import { coderSpecSection, type IssueSpec } from "../grilling/issue-spec.ts";
 import {
@@ -45,7 +46,10 @@ import { sharedBranchLines, type SharedBranch } from "../sandbox/branch.ts";
 // Plan gives it several work Roles, which take turns on its branch (FR-25
 // (1)), it names them in order and whose turn it is, quotes the Handoff of
 // the Role before as untrusted, and asks for a Handoff for the next Role,
-// or for the reviewers after the last.
+// or for the reviewers after the last. When the issue is worked in a Batch
+// (Steering work in flight PRD, FR-173), it says why the work exists: the
+// Goal, the Batch's other issues and the Plan's notes on it, after the
+// issue and its Spec (`../batches/why.ts`).
 
 /** What a prompt says about an Agent's Role (FR-98). */
 export type RoleInstructions = Pick<RoleRecord, "name" | "instructions">;
@@ -139,6 +143,12 @@ export interface CoderPromptInput {
    * quoted within the budget's `spec`. None for an issue from no Spec.
    */
   readonly spec?: IssueSpec;
+  /**
+   * Why the issue exists, when it is worked in a Batch (Steering work in
+   * flight PRD, FR-173): the Goal, the Batch's other issues and the Plan's
+   * notes on it. None outside a Batch (FR-174).
+   */
+  readonly why?: WhyThisWork;
   /** The repository's memory, redacted, if it has any (FR-53). */
   readonly memory?: string;
   /** The office-wide and Role memory mounted in its sandbox (FR-54, FR-55). */
@@ -340,6 +350,7 @@ export function coderPrompt(input: CoderPromptInput): string {
     ...(input.spec === undefined
       ? []
       : ["", ...coderSpecSection(input.spec, input.budget?.spec)]),
+    ...withWhyThisWork(input.why, "work"),
     ...(input.feedback === undefined ? [] : feedbackSection(input.feedback)),
     ...(input.qaFeedback === undefined
       ? []

@@ -394,6 +394,8 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
       issue: { number: issue.number, labels: issue.labels },
       ...(budget === undefined ? {} : { budget: budget.guidelines }),
     });
+    // Why it exists, when it is worked in a Batch (FR-173).
+    const why = await options.whyOf?.(floor.id, issue.number);
     let run: SandboxRun | undefined;
     try {
       run = await options.runner.run({
@@ -429,6 +431,7 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
           afterQa: team.some(({ stage }) => stage === "qa"),
           round: { number: round, cap: designRoundCap },
           ...(handed === undefined ? {} : { handoff: handed.summary }),
+          ...(why === undefined ? {} : { why }),
           ...(guidelines === undefined ? {} : { guidelines }),
           ...(memory === undefined ? {} : { memory }),
           ...(agentMemory === undefined ? {} : { agentMemory }),
