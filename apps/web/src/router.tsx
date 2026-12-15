@@ -525,6 +525,7 @@ const activitySearchSchema = z.object({
     .catch(undefined),
   from: z.iso.datetime({ offset: true }).optional().catch(undefined),
   to: z.iso.datetime({ offset: true }).optional().catch(undefined),
+  changedBy: z.string().min(1).optional().catch(undefined),
 });
 
 const terminalRoute = createRoute({

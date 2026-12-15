@@ -60,6 +60,7 @@ export const eventsQueryKey = (filter: EventFilter = {}) =>
       agentId: filter.agentId ?? null,
       issue: filter.issue ?? null,
       types: [...(filter.types ?? [])].sort(),
+      changedBy: filter.changedBy ?? null,
     },
   ] as const;
 
@@ -70,6 +71,7 @@ const filterOf = ([, key]: EventsQueryKey): EventFilter => ({
   ...(key.agentId === null ? {} : { agentId: key.agentId }),
   ...(key.issue === null ? {} : { issue: key.issue }),
   ...(key.types.length === 0 ? {} : { types: key.types }),
+  ...(key.changedBy === null ? {} : { changedBy: key.changedBy }),
 });
 
 /** `events` with `event` in id order, once, keeping the newest `max`. */

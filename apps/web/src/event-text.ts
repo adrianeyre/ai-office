@@ -1,4 +1,10 @@
-import { type EventType, type OfficeEvent } from "@ai-office/events/schema";
+import {
+  type ChangedBy,
+  type ConfigChange,
+  type EventOfType,
+  type EventType,
+  type OfficeEvent,
+} from "@ai-office/events/schema";
 import {
   aiAccountLimitReasonLabels,
   connectionTypeNames,
@@ -427,6 +433,102 @@ const watchdogReasons: Record<WatchdogTrigger, string> = {
 };
 
 /** One sentence (or line) saying what happened. */
+const configScopeNames: Record<EventOfType<"config.changed">["scope"], string> =
+  {
+    office: "Office",
+    floor: "Floor",
+    agent: "Agent",
+    gateway: "AI Gateway",
+    security: "Security",
+    communications: "Communications Agent",
+    google: "Google sign-in",
+  };
+
+/** Who changed a setting (FR-179), for people. */
+export function changedByText(by: ChangedBy): string {
+  switch (by.kind) {
+    case "password":
+      return by.name;
+    case "api_key":
+      return `API key ${by.name}`;
+    case "manager":
+      return "the Manager";
+    case "system":
+      return "AI Office";
+  }
+}
+
+/** A setting's key, for people: a Token Cap by its period. */
+const settingName = (key: string): string => {
+  const cap = /^(?:issues\.(\d+)\.)?tokenCaps\.(daily|monthly)$/.exec(key);
+  if (cap !== null) {
+    return `${cap[1] === undefined ? "" : `#${cap[1]} `}${cap[2] ?? ""} Token Cap`;
+  }
+  return key;
+};
+
+type SettingValue = Extract<ConfigChange, { before: unknown }>["before"];
+
+/** A setting's value, for people. */
+const settingValue = (value: SettingValue): string => {
+  if (value === null) {
+    return "none";
+  }
+  if (typeof value === "boolean") {
+    return value ? "on" : "off";
+  }
+  if (typeof value === "number") {
+    return value.toLocaleString("en-GB");
+  }
+  if (typeof value === "string") {
+    return value === "" ? '""' : value;
+  }
+  if (Array.isArray(value)) {
+    return value.length === 0 ? "none" : value.map(settingValue).join(", ");
+  }
+  const entries = Object.entries(value);
+  return entries.length === 0
+    ? "none"
+    : entries
+        .map(([key, each]) => `${key}: ${settingValue(each ?? null)}`)
+        .join(", ");
+};
+
+/** One setting's change (FR-178), for people. */
+export const describeSettingChange = (change: ConfigChange): string => {
+  const name = settingName(change.key);
+  if ("hidden" in change) {
+    return `${name} changed, value hidden`;
+  }
+  if ("characters" in change) {
+    const { before, after } = change.characters;
+    return `${name} changed (${before.toLocaleString("en-GB")} → ${after.toLocaleString("en-GB")} characters)`;
+  }
+  return `${name} ${settingValue(change.before)} → ${settingValue(change.after)}`;
+};
+
+/**
+ * A `config.changed` event (FR-180): "Floor web-shop: daily Token Cap
+ * 2,000,000 → 5,000,000, by API key ci-tools". One from before values
+ * were recorded names its keys.
+ */
+function describeConfigChange(
+  event: EventOfType<"config.changed">,
+  names: Required<EventNames>,
+): string {
+  const by = event.by === undefined ? "" : `, by ${changedByText(event.by)}`;
+  if (event.changes === undefined || event.changes.length === 0) {
+    return `${configScopeNames[event.scope]} settings changed: ${event.keys.join(", ")}${by}.`;
+  }
+  const subject =
+    event.scope === "agent" && event.agentId !== undefined
+      ? names.agent(event.agentId)
+      : event.scope === "floor" && event.floorId !== undefined
+        ? `Floor ${names.floor(event.floorId)}`
+        : configScopeNames[event.scope];
+  return `${subject}: ${event.changes.map(describeSettingChange).join("; ")}${by}`;
+}
+
 export function describeEvent(
   event: OfficeEvent,
   names: EventNames = idNames,
@@ -958,17 +1060,7 @@ export function describeEvent(
         : `Auto-refresh's request to ${event.name} was not served, so no new ${names} window started. It is sent again only once a later window resets.`;
     }
     case "config.changed":
-      return `${
-        {
-          office: "Office",
-          floor: "Floor",
-          agent: "Agent",
-          gateway: "AI Gateway",
-          security: "Security",
-          communications: "Communications Agent",
-          google: "Google sign-in",
-        }[event.scope]
-      } settings changed: ${event.keys.join(", ")}.`;
+      return describeConfigChange(event, { ...names, floor });
     case "skill.added":
       return event.template === undefined
         ? `Skill "${event.name}" ${
