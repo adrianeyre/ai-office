@@ -2171,6 +2171,43 @@ export const issueTriage = pgTable(
   ],
 );
 
+// Owner Comments (Steering work in flight PRD, FR-182; ADR 0022): each one
+// AI Office acted on, so it is acted on once, by its kind and id, whether a
+// webhook delivery, intake's poll or both saw it. GitHub numbers comments,
+// reviews and inline review comments apart, so the kind is part of the key.
+export const ownerComments = pgTable(
+  "owner_comments",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    /** `comment`, `review` or `review-comment`. */
+    kind: text("kind").notNull(),
+    /** GitHub's id for it: larger than an integer holds. */
+    commentId: bigint("comment_id", { mode: "number" }).notNull(),
+    /** The issue it steers. */
+    issue: integer("issue").notNull(),
+    handledAt: timestamp("handled_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.kind, table.commentId] }),
+    check(
+      "owner_comments_kind",
+      sql`${table.kind} IN ('comment', 'review', 'review-comment')`,
+    ),
+    check("owner_comments_issue", sql`${table.issue} > 0`),
+  ],
+);
+
+// When intake's poll last read each Floor's comments (FR-182): the next
+// asks GitHub only for what was written since.
+export const ownerCommentPolls = pgTable("owner_comment_polls", {
+  floorId: text("floor_id")
+    .primaryKey()
+    .references(() => floors.id),
+  polledAt: timestamp("polled_at", { withTimezone: true }).notNull(),
+});
+
 // The work Roles an issue's Batch's Plan gives it (PRD FR-25 (1), ADR
 // 0003), such as a merchandiser then a copywriter, which take turns on its
 // one branch before review: whose turn it is, and the files each Role's

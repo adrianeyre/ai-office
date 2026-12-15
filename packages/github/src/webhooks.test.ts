@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import {
+  parseWebhookComment,
   parseWebhookPayload,
   signWebhook,
   verifyWebhookSignature,
@@ -83,5 +84,151 @@ describe("webhook payloads", () => {
     for (const text of ["", "not json", "[]", "null", "42"]) {
       expect(parseWebhookPayload(text)).toBeUndefined();
     }
+  });
+});
+
+describe("comments in deliveries (ADR 0022)", () => {
+  const owner = { login: "adrianeyre" };
+  const repository = { full_name: "adrianeyre/web-shop" };
+
+  it("reads an issue comment as created, on an issue or a pull request", () => {
+    const payload = {
+      action: "created",
+      repository,
+      issue: { number: 50 },
+      comment: {
+        id: 7,
+        node_id: "IC_7",
+        user: owner,
+        body: "@ai-office GBP throughout",
+        created_at: "2026-12-15T09:00:00Z",
+        html_url:
+          "https://github.com/adrianeyre/web-shop/issues/50#issuecomment-7",
+      },
+    };
+    expect(
+      parseWebhookComment("issue_comment", JSON.stringify(payload)),
+    ).toEqual({
+      kind: "comment",
+      id: 7,
+      nodeId: "IC_7",
+      issue: 50,
+      onPullRequest: false,
+      author: "adrianeyre",
+      body: "@ai-office GBP throughout",
+      createdAt: "2026-12-15T09:00:00Z",
+      htmlUrl:
+        "https://github.com/adrianeyre/web-shop/issues/50#issuecomment-7",
+    });
+    expect(
+      parseWebhookComment(
+        "issue_comment",
+        JSON.stringify({ ...payload, issue: { number: 14, pull_request: {} } }),
+      ),
+    ).toMatchObject({ issue: 14, onPullRequest: true });
+  });
+
+  it("reads a review's body when submitted, and an inline comment with its file and line", () => {
+    expect(
+      parseWebhookComment(
+        "pull_request_review",
+        JSON.stringify({
+          action: "submitted",
+          repository,
+          pull_request: { number: 14 },
+          review: {
+            id: 8,
+            node_id: "PRR_8",
+            user: owner,
+            body: null,
+            submitted_at: "2026-12-15T09:01:00Z",
+            html_url:
+              "https://github.com/adrianeyre/web-shop/pull/14#pullrequestreview-8",
+          },
+        }),
+      ),
+    ).toMatchObject({
+      kind: "review",
+      id: 8,
+      issue: 14,
+      onPullRequest: true,
+      body: "",
+      createdAt: "2026-12-15T09:01:00Z",
+    });
+    expect(
+      parseWebhookComment(
+        "pull_request_review_comment",
+        JSON.stringify({
+          action: "created",
+          repository,
+          pull_request: { number: 14 },
+          comment: {
+            id: 9,
+            node_id: "PRRC_9",
+            user: owner,
+            body: "@ai-office use formatPrice",
+            path: "src/price.ts",
+            line: null,
+            original_line: 12,
+            created_at: "2026-12-15T09:01:00Z",
+            html_url:
+              "https://github.com/adrianeyre/web-shop/pull/14#discussion_r9",
+          },
+        }),
+      ),
+    ).toMatchObject({
+      kind: "review-comment",
+      id: 9,
+      path: "src/price.ts",
+      line: 12,
+      body: "@ai-office use formatPrice",
+    });
+  });
+
+  it("reads nothing from an edit, a deletion, another event or a payload without a comment", () => {
+    const edited = {
+      action: "edited",
+      repository,
+      issue: { number: 50 },
+      comment: {
+        id: 7,
+        node_id: "IC_7",
+        user: owner,
+        body: "@ai-office EUR",
+        created_at: "2026-12-15T09:00:00Z",
+        html_url:
+          "https://github.com/adrianeyre/web-shop/issues/50#issuecomment-7",
+      },
+      changes: { body: { from: "@ai-office GBP" } },
+    };
+    expect(
+      parseWebhookComment("issue_comment", JSON.stringify(edited)),
+    ).toBeUndefined();
+    expect(
+      parseWebhookComment(
+        "issue_comment",
+        JSON.stringify({ ...edited, action: "deleted" }),
+      ),
+    ).toBeUndefined();
+    expect(
+      parseWebhookComment(
+        "issues",
+        JSON.stringify({ ...edited, action: "created" }),
+      ),
+    ).toBeUndefined();
+    expect(
+      parseWebhookComment(
+        "issue_comment",
+        JSON.stringify({
+          action: "created",
+          repository,
+          issue: { number: 50 },
+        }),
+      ),
+    ).toBeUndefined();
+    expect(parseWebhookComment("issue_comment", "not json")).toBeUndefined();
+    expect(
+      parseWebhookComment(undefined, JSON.stringify(edited)),
+    ).toBeUndefined();
   });
 });

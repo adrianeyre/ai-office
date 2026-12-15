@@ -163,6 +163,33 @@ export {
   type WebhookTargets,
 } from "./webhooks/webhooks.ts";
 export {
+  createOwnerComments,
+  enteredPipelineAt,
+  pollOverlapMs,
+  type OwnerCommentIgnored,
+  type OwnerCommentResult,
+  type OwnerComments,
+  type OwnerCommentsOptions,
+  type OwnerCommentsReport,
+} from "./owner-comments/owner-comments.ts";
+export {
+  inFlightStages,
+  recordOwnerComment,
+  routeOwnerComments,
+  settledStages,
+  type OwnerComment,
+  type OwnerCommentContext,
+  type OwnerCommentHandler,
+  type OwnerCommentOutcome,
+  type OwnerCommentStage,
+} from "./owner-comments/handler.ts";
+export {
+  databaseOwnerCommentStore,
+  memoryOwnerCommentStore,
+  type OwnerCommentClaim,
+  type OwnerCommentStore,
+} from "./owner-comments/store.ts";
+export {
   createGitHubConnections,
   githubConnectionErrorCodes,
   GitHubConnectionError,

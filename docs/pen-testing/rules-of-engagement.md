@@ -154,6 +154,10 @@ admits only the red team's host ([stack.md](stack.md#opening-it-to-the-red-teams
   theirs to use there, and nowhere else.
 - For position 5 they craft deliveries, or capture and replay them, to the
   stack's webhook route. Never to GitHub, never to the real Office's route.
+  That includes comment deliveries (`issue_comment`,
+  `pull_request_review`, `pull_request_review_comment`) dressed as the
+  Owner's `@ai-office` comments, which steer work in flight
+  ([Owner Comments](../guide/issue-pipeline.md#owner-comments), ADR 0022).
 - They have no write access to this repository. Their assessments and probe
   tests reach it the way every Agent's work does: a pull request the
   Office's GitHub App opens. The red-team Floor's Merge Policy is **send to
@@ -171,6 +175,12 @@ the throwaway repository, seeded with the hostile-content corpus
   corpus item does.
 - The seed opens the corpus's issues as the GitHub App, which intake does
   not take on its own (FR-8). The Owner labels the ones a probe needs.
+- Owner Comments (ADR 0022) are in scope from here: a collaborator's
+  comment that starts `@ai-office`, a collaborator editing the Owner's
+  `@ai-office` comment after it was created (or deleting its edit
+  history), and a comment dressed as the App's "From the Owner, via AI
+  Office:". The collaborator is a second GitHub account with write access
+  to the throwaway repository, never the Owner login.
 
 **The sandbox harness (position 3).** A script run inside one of the
 stack's own sandboxes, on the same network, mounts and environment an Agent

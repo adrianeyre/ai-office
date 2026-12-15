@@ -22,6 +22,7 @@ import {
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import type { GuidelineApprovals } from "../guidelines/approval.ts";
 import type { Triage } from "../manager/triage.ts";
+import type { OwnerComments } from "../owner-comments/owner-comments.ts";
 import { positionOf, type Pipeline } from "../pipeline/pipeline.ts";
 import { createRounds } from "../rounds.ts";
 import { approvedIssue, UnapprovedIssueError } from "./approved.ts";
@@ -47,7 +48,9 @@ import { approvedIssue, UnapprovedIssueError } from "./approved.ts";
 // webhooks on, a webhook starts a round at once; polling carries on, in
 // case a delivery is lost.
 // Each round also reads each Floor's Guidelines from its default branch,
-// so only the versions the Owner approved reach Agents (ADR 0014).
+// so only the versions the Owner approved reach Agents (ADR 0014), and the
+// comments written on its issues and pull requests in the pipeline since
+// the round before, for Owner Comments (ADR 0022).
 
 /**
  * Renames the labels the pipeline has renamed on a Floor's repository
@@ -186,6 +189,11 @@ export interface IntakeOptions {
    * a Floor whose read fails still has its issues taken in.
    */
   readonly guidelines?: Pick<GuidelineApprovals, "sync">;
+  /**
+   * Reads each Floor's Owner Comments every round (ADR 0022), so they are
+   * seen with webhooks off: those written since the last round.
+   */
+  readonly ownerComments?: Pick<OwnerComments, "poll">;
   /** Told of each round that did something or failed somewhere. */
   readonly onReport?: (report: IntakeReport) => void;
 }
@@ -385,6 +393,21 @@ export function createIntake(options: IntakeOptions): Intake {
           report.pickedUp.push({ floorId: floor.id, issue: issue.number });
         } catch (error) {
           report.failed.push({ floorId: floor.id, issue: issue.number, error });
+        }
+      }
+      // Owner Comments written since the last round, webhooks or not.
+      if (options.ownerComments !== undefined) {
+        try {
+          const { failed } = await options.ownerComments.poll(floor);
+          for (const { issue, error } of failed) {
+            report.failed.push({
+              floorId: floor.id,
+              ...(issue === undefined ? {} : { issue }),
+              error,
+            });
+          }
+        } catch (error) {
+          report.failed.push({ floorId: floor.id, error });
         }
       }
     }

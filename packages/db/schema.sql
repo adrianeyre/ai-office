@@ -928,6 +928,22 @@ CREATE TABLE "owner" (
 	CONSTRAINT "owner_totp_enabled" CHECK (("owner"."totp_secret" IS NULL) = ("owner"."totp_enabled_at" IS NULL))
 );
 
+CREATE TABLE "owner_comment_polls" (
+	"floor_id" text PRIMARY KEY NOT NULL,
+	"polled_at" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "owner_comments" (
+	"floor_id" text NOT NULL,
+	"kind" text NOT NULL,
+	"comment_id" bigint NOT NULL,
+	"issue" integer NOT NULL,
+	"handled_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "owner_comments_floor_id_kind_comment_id_pk" PRIMARY KEY("floor_id","kind","comment_id"),
+	CONSTRAINT "owner_comments_kind" CHECK ("owner_comments"."kind" IN ('comment', 'review', 'review-comment')),
+	CONSTRAINT "owner_comments_issue" CHECK ("owner_comments"."issue" > 0)
+);
+
 CREATE TABLE "owner_passwords" (
 	"id" text PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
@@ -1247,6 +1263,8 @@ ALTER TABLE "memory_curations" ADD CONSTRAINT "memory_curations_batch_id_batches
 ALTER TABLE "memory_proposals" ADD CONSTRAINT "memory_proposals_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "memory_proposals" ADD CONSTRAINT "memory_proposals_curation_id_memory_curations_id_fk" FOREIGN KEY ("curation_id") REFERENCES "public"."memory_curations"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "notices" ADD CONSTRAINT "notices_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "owner_comment_polls" ADD CONSTRAINT "owner_comment_polls_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "owner_comments" ADD CONSTRAINT "owner_comments_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "plans" ADD CONSTRAINT "plans_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "qa_reports" ADD CONSTRAINT "qa_reports_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "recurring_goal_runs" ADD CONSTRAINT "recurring_goal_runs_goal_id_recurring_goals_id_fk" FOREIGN KEY ("goal_id") REFERENCES "public"."recurring_goals"("id") ON DELETE cascade ON UPDATE no action;

@@ -71,9 +71,14 @@ export interface LabelEvent {
 
 export interface IssueComment {
   readonly id: number;
+  /** GitHub's global id, for its GraphQL API (`IC_…`). */
+  readonly nodeId: string;
   readonly body: string;
+  /** The login of whoever wrote it: an edit by someone else keeps it. */
   readonly author: string;
   readonly createdAt: string;
+  /** When its text last changed: its `createdAt` until it is edited. */
+  readonly updatedAt: string;
   /** The comment on its issue's (or pull request's) page. */
   readonly htmlUrl: string;
 }
@@ -140,12 +145,41 @@ export interface ReviewComment {
   readonly body: string;
 }
 
+/**
+ * An inline comment on a pull request's diff, as GitHub lists them: the
+ * comments of every review, a reply in a thread included.
+ */
+export interface InlineReviewComment {
+  readonly id: number;
+  /** GitHub's global id, for its GraphQL API (`PRRC_…`). */
+  readonly nodeId: string;
+  /** The review it belongs to. */
+  readonly reviewId: number | null;
+  readonly path: string;
+  /** The line in the new version of the file; null once it is outdated. */
+  readonly line: number | null;
+  readonly body: string;
+  /** The login of whoever wrote it: an edit by someone else keeps it. */
+  readonly author: string;
+  readonly createdAt: string;
+  /** When its text last changed: its `createdAt` until it is edited. */
+  readonly updatedAt: string;
+  readonly htmlUrl: string;
+}
+
+/** The reactions AI Office gives: 👀, to an Owner Comment it acts on. */
+export type Reaction = "eyes";
+
 export interface Review {
   readonly id: number;
+  /** GitHub's global id, for its GraphQL API (`PRR_…`). */
+  readonly nodeId: string;
   readonly body: string;
   /** GitHub's review state, such as `COMMENTED` or `APPROVED`. */
   readonly state: string;
   readonly author: string;
+  /** When it was submitted; null while it is pending. */
+  readonly submittedAt: string | null;
   /** The commit it reviewed. */
   readonly commitSha: string;
   /** The review on the pull request's page. */
@@ -384,8 +418,14 @@ export interface RepositoryClient {
 
   // Comments, on issues and pull requests alike
   createComment(issue: number, body: string): Promise<IssueComment>;
-  /** Oldest first. */
-  listComments(issue: number): Promise<IssueComment[]>;
+  /**
+   * Oldest first. With `since` (an ISO time), only those whose text was
+   * written or last edited at or after it, as GitHub filters them.
+   */
+  listComments(
+    issue: number,
+    options?: { readonly since?: string },
+  ): Promise<IssueComment[]>;
   /**
    * Rewrites a comment's body in place, by the comment's id: the App
    * edits one comment rather than posting many (PRD FR-21).
@@ -507,6 +547,31 @@ export interface RepositoryClient {
     },
   ): Promise<Review>;
   listReviews(pullRequest: number): Promise<Review[]>;
+  /**
+   * The inline comments of the pull request's reviews, oldest first. With
+   * `since` (an ISO time), only those written or last edited at or after
+   * it, as GitHub filters them.
+   */
+  listReviewComments(
+    pullRequest: number,
+    options?: { readonly since?: string },
+  ): Promise<InlineReviewComment[]>;
+
+  // Owner Comments (ADR 0022)
+  /**
+   * The text of a comment, a review's body or an inline review comment,
+   * by its `nodeId`, as it was when it was created, whatever edits came
+   * after: GitHub's GraphQL API keeps each edit, REST only the latest
+   * text. Null when GitHub no longer has it: an edit was deleted from the
+   * history, or the history is longer than GitHub gives. A 404 when there
+   * is no such comment on this repository.
+   */
+  commentAsCreated(nodeId: string): Promise<string | null>;
+  /**
+   * Reacts as the App to a comment, a review or an inline review comment,
+   * by its `nodeId`. Reacting again with the same reaction changes nothing.
+   */
+  react(nodeId: string, reaction: Reaction): Promise<void>;
 
   // Merges
   /**

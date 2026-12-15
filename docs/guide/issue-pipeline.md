@@ -68,11 +68,15 @@ not yet in the pipeline is triaged by the Floor's Manager
   - **a `repository.changed` event**, for a push, a pull request change,
     a check run or a check suite, on which the
     [Branches page](events-and-chat.md#the-branches-page) reads the
-    Floor's branches again.
+    Floor's branches again;
+  - **[Owner Comments](#owner-comments)**, for a comment written on an
+    issue or pull request, a review submitted, or an inline review
+    comment written. An edit or a deletion starts nothing.
 
   A webhook only says when to look: intake and the pipeline still read
   the issue and its labels from GitHub, so a delivery's payload is
-  trusted no further than its signature. A delivery is acted on once:
+  trusted no further than its signature. The one thing read from it is
+  a comment's author and its text as created, which GitHub signed. A delivery is acted on once:
   GitHub signs the body but not `X-GitHub-Delivery`, so AI Office
   remembers the SHA-256 of each body it took (the last 10,000, in
   memory), and the same body again is answered `202` and starts nothing,
@@ -246,6 +250,88 @@ Activity Feed: "Ada gave #4 to the copywriter Role", with "(by its role
 label)", "(the Owner's choice)" or "(by its Batch's Plan)". The chosen Role is kept with the
 issue's triage in `issue_triage` (`role`, and `candidates` while the
 Owner is asked).
+
+### Owner Comments
+
+The Owner can steer work in flight from GitHub with a comment that starts
+`@ai-office` (Steering work in flight PRD, FR-181 to FR-187;
+[ADR 0022](../architectural-decision-record/0022-the-owner-steers-work-with-ai-office-comments-on-github.md)).
+Such an **Owner Comment** is one written on a Floor's issue, or on its
+pull request, when all of these hold:
+
+- **The Owner wrote it.** GitHub reports its author as the Owner login,
+  the one intake checks issues against. An edit by someone else never
+  changes who wrote it.
+- **It starts with `@ai-office`**, in any case, after any spaces or new
+  lines: `@AI-Office use GBP` counts. `@ai-officer`, `@ai-office-bot`,
+  and `@ai-office` anywhere but the start do not.
+- **Its issue is in the pipeline**, at any stage, or waits out of it for
+  the Owner's answers to [triage](#triage)'s questions. A comment on a
+  pull request counts for the issue AI Office opened it for: by its
+  branch, `ai-office/<issue>-…`, or for a Batch's one pull request, the
+  issue being worked on it.
+- **It was created after the issue entered the pipeline**: after the
+  first stage label of its current stay there, by GitHub's label events,
+  or after triage asked its questions. A move between stages is not a new
+  stay.
+
+A pull request review's body and its inline comments count on the same
+terms, each on its own. An inline comment keeps its file and line.
+
+**Only the text as created counts.** Anyone with write access can edit
+another's comment, so an edit never triggers anything and never changes
+what was asked:
+
+- A webhook's `created` delivery (`submitted`, for a review) carries the
+  text as created, signed by GitHub. `edited` and `deleted` deliveries
+  start nothing.
+- Intake's poll takes only comments *created* since its last run. GitHub
+  also lists an older comment edited since, which is passed over.
+- A comment the poll finds edited since it was created (its
+  `updated_at` is not its `created_at`), and every review, whose edits
+  GitHub's REST API does not show, is read as created from GitHub's edit
+  history (its GraphQL `userContentEdits`). When GitHub no longer has
+  that text, because an edit was deleted from the history or the history
+  is longer than GitHub gives, the comment is ignored. It is never read
+  as it stands.
+
+**What is ignored.** Anything else, and these in particular:
+
+- comments by anyone but the Owner login, collaborators included, even
+  when they start with `@ai-office`;
+- the Owner's comments that do not start with `@ai-office`;
+- comments created before the issue entered the pipeline, or on an issue
+  not in it, or on a pull request AI Office did not open for one;
+- the GitHub App's own comments, such as the triage comment or one
+  headed "From the Owner, via AI Office:": the App wrote them, not the
+  Owner login;
+- edits, whoever made them, and a comment whose text as created GitHub
+  no longer has.
+
+**Seen with or without webhooks.** With webhooks on, a comment is acted
+on as its delivery arrives. Intake's poll, every interval, also lists the
+comments, reviews and inline review comments on every open issue and
+pull request in the pipeline, asking GitHub only for those since its last
+run (with a minute's overlap, for clocks that differ), so Owner Comments
+are seen with webhooks off, within one interval. The poll's last run is
+kept per Floor in `owner_comment_polls`; a run that could not read
+something asks again from the same point next time. A Floor's first run
+starts from then: earlier comments are not read.
+
+**Once each.** Each Owner Comment is acted on once, by its kind and
+GitHub's id, whether a webhook, the poll or both saw it, kept in
+`owner_comments` across restarts.
+
+**Acknowledged.** The App reacts 👀 to each Owner Comment it acts on, so
+the Owner can tell one being worked from one ignored. Each is an
+`owner.comment` event in the Activity Feed, with the issue (and the pull
+request it was on), the file and line of an inline comment, what was
+done, and the comment's first 500 characters, redacted. What an Owner
+Comment does depends on where its issue is: at triage it answers
+triage's questions, in flight it sends the work back to the coder, and
+ready to merge, merged or closed there is nothing to send back. Until
+those are built, it is recorded (`noted` in the Activity Feed) and
+nothing more.
 
 ## Sandboxes
 

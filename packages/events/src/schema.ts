@@ -47,6 +47,9 @@ import {
   maxProofCommandLength,
   maxProofOutput,
   maxSweepIssues,
+  maxOwnerCommentEventText,
+  ownerCommentActions,
+  ownerCommentKinds,
   sweepOutcomes,
   sweepRunners,
   sweepSkillNames,
@@ -957,6 +960,25 @@ const pullRequestOpened = event("pull_request.opened", {
   url: z.url(),
   branch: z.string().min(1),
 });
+// An Owner Comment (Steering work in flight PRD, FR-187; ADR 0022): the
+// Owner wrote `@ai-office …` on a Floor's issue or its pull request, and AI
+// Office acted on it, reacting 👀 on GitHub. It names the issue, what was
+// done, and the comment's first characters as created, redacted.
+const ownerComment = event("owner.comment", {
+  floorId,
+  issue,
+  /** The pull request it was written on, when it was on one. */
+  pullRequest: issue.optional(),
+  kind: z.enum(ownerCommentKinds),
+  /** GitHub's id for it, within its kind. */
+  commentId: z.number().int().positive(),
+  action: z.enum(ownerCommentActions),
+  text: z.string().max(maxOwnerCommentEventText),
+  url: z.url(),
+  /** An inline review comment's file and line. */
+  path: z.string().min(1).max(1000).optional(),
+  line: z.number().int().positive().optional(),
+});
 // The Merge Policy (PRD FR-29, FR-49): the GitHub App merges a pull
 // request, automatically as the Floor's Merge Policy lets it (`app`), or
 // as the Owner approved it from its Notice (`owner`).
@@ -1535,6 +1557,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   repositoryChanged,
   branchPushed,
   pullRequestOpened,
+  ownerComment,
   pullRequestMerged,
   pullRequestHeldBack,
   reviewPosted,
