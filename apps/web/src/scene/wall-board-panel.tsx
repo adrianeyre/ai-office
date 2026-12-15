@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils.ts";
 
 import { agentsQuery } from "../floors.ts";
 import { noticesQuery } from "../notices.ts";
+import { ScheduledMark } from "../scheduled-mark.tsx";
 import { capUseText, floorTokenUsageQuery } from "../token-caps.tsx";
 import {
   capState,
@@ -171,6 +172,11 @@ function IssueEntry({
         <span className="text-xs text-muted-foreground">
           {status === "working" ? "Working" : "Waiting"}
         </span>
+        {entry.scheduled === true && (
+          <ScheduledMark
+            waitingBehindOwner={entry.waitingBehindOwner === true}
+          />
+        )}
         {pullRequest !== null && (
           <GitHubLink href={pullRequest.url}>
             PR #{pullRequest.number}

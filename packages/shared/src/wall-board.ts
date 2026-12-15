@@ -43,6 +43,13 @@ export const wallBoardIssueSchema = z.object({
   reviewRounds: count,
   /** The rounds of QA so far, against QA's Round Cap. */
   qaRounds: count,
+  /**
+   * Scheduled work (Steering work in flight PRD, FR-175, FR-177): a
+   * Recurring Goal's Batch's. Absent for the Owner's work.
+   */
+  scheduled: z.literal(true).optional(),
+  /** Scheduled work waiting while the Owner's starts first; absent otherwise. */
+  waitingBehindOwner: z.literal(true).optional(),
 });
 export type WallBoardIssue = z.infer<typeof wallBoardIssueSchema>;
 
