@@ -1,6 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import type { EventBus } from "@ai-office/events";
+import {
+  settingChange,
+  type ConfigChange,
+  type EventBus,
+} from "@ai-office/events";
 import {
   addSkillRequestSchema,
   describeSkill,
@@ -81,6 +85,36 @@ export const skillDigest = (files: readonly SkillFile[]): string =>
     )
     .digest("hex");
 
+/**
+ * What changed from `before` to `after`: its name, its description, each
+ * file's contents by path (`files.SKILL.md`; none for a file added or
+ * removed), and whether it is enabled.
+ */
+export function skillChanges(
+  before: SkillRecord,
+  after: SkillRecord,
+): ConfigChange[] {
+  const contents = (skill: SkillRecord) =>
+    new Map(skill.files.map(({ path, content }) => [path, content]));
+  const from = contents(before);
+  const to = contents(after);
+  const paths = [...new Set([...from.keys(), ...to.keys()])].filter(
+    (path) => from.get(path) !== to.get(path),
+  );
+  return [
+    ...(["name", "description"] as const)
+      .filter((key) => before[key] !== after[key])
+      .map((key) => settingChange(key, before[key], after[key])),
+    ...skillFilesInOrder(paths.map((path) => ({ path, content: "" }))).map(
+      ({ path }) =>
+        settingChange(`files.${path}`, from.get(path), to.get(path)),
+    ),
+    ...(before.enabled === after.enabled
+      ? []
+      : [settingChange("enabled", before.enabled, after.enabled)]),
+  ];
+}
+
 const invalid = (problems: readonly string[]): SkillError =>
   new SkillError(
     skillErrorCodes.invalidSkill,
@@ -110,16 +144,23 @@ export function createSkillLibrary(options: SkillLibraryOptions): SkillLibrary {
     return skill;
   };
 
+  /**
+   * A `skill.changed` event for `skill`, now `after`, with each field's
+   * change (FR-178): a file's contents by its length alone once over 500
+   * characters. Who made it, the bus records.
+   */
   const changed = (
     skill: SkillRecord,
+    after: SkillRecord,
     change: "edited" | "reviewed" | "enabled" | "disabled",
   ) =>
     events.publish({
       type: "skill.changed",
       version: 1,
-      skillId: skill.id,
-      name: skill.name,
+      skillId: after.id,
+      name: after.name,
       change,
+      changes: skillChanges(skill, after),
     });
 
   /** Stores a new Skill from files already checked by `skillProblems`. */
@@ -234,14 +275,15 @@ export function createSkillLibrary(options: SkillLibraryOptions): SkillLibrary {
           const { name, description } = describeSkill(files);
           // The Owner's own edit: a reviewed Skill stays reviewed, and an
           // imported one not yet reviewed still waits for its review.
-          skill = await apply(id, {
+          const edited = await apply(id, {
             name,
             description,
             files,
             digest,
             updatedAt: now(),
           });
-          await changed(skill, "edited");
+          await changed(skill, edited, "edited");
+          skill = edited;
         }
       }
       if (update.enabled !== undefined && update.enabled !== skill.enabled) {
@@ -251,21 +293,25 @@ export function createSkillLibrary(options: SkillLibraryOptions): SkillLibrary {
             `Review "${skill.name}" before enabling it: it was ${skill.source === "git" ? "imported from Git" : "uploaded"}, so its full contents are read first.`,
           );
         }
-        skill = await apply(id, { enabled: update.enabled, updatedAt: now() });
-        await changed(skill, update.enabled ? "enabled" : "disabled");
+        const turned = await apply(id, {
+          enabled: update.enabled,
+          updatedAt: now(),
+        });
+        await changed(skill, turned, update.enabled ? "enabled" : "disabled");
+        skill = turned;
       }
       return skill;
     },
 
     async review(id, digest) {
-      await get(id);
+      const before = await get(id);
       const at = now();
       const skill = await apply(
         id,
         { enabled: true, reviewedAt: at, updatedAt: at },
         digest,
       );
-      await changed(skill, "reviewed");
+      await changed(before, skill, "reviewed");
       return skill;
     },
 

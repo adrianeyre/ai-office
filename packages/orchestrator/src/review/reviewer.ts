@@ -19,6 +19,7 @@ import {
 
 import { modelOf } from "../agents/agents.ts";
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
+import type { WhyThisWorkOf } from "../batches/why.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import type { ContextWindowOf } from "../context/window.ts";
 import type { DecisionModel } from "../decision-model/decision-model.ts";
@@ -62,6 +63,7 @@ import {
   shownRoundsNote,
 } from "./escalation.ts";
 import { approvalHandoff, reviewersHandoff } from "./handoff.ts";
+import { claimOwnerRound, countedRound } from "./owner-rounds.ts";
 import {
   diffLimitOf,
   maxAnswerTokens,
@@ -121,7 +123,10 @@ import { parseVerdict } from "./verdict.ts";
 // queued. A round the Merge Policy sent back from `ready-to-merge`, for
 // commits pushed after the reviewers approved (P1-1), goes back there once
 // they approve: the stages after review have passed already, and those
-// commits are theirs. Otherwise, below the Floor's Round
+// commits are theirs. A round that reviews what the coder delivered for a
+// send-back of the Owner's is the Owner's round (Steering work in flight
+// PRD, FR-185): it counts toward no Round Cap, nor the overall cap, and
+// is never judged stalled. Otherwise, below the Floor's Round
 // Cap, it goes back to `needs-work` with the reviewers' Handoff, and the
 // coder fixes the blocking comments only; its next delivery is the next
 // round. At the Round Cap the issue and its pull request go to
@@ -200,6 +205,12 @@ export interface ReviewFlowOptions {
    * PRD, FR-116): quoted in the prompt. None without it.
    */
   readonly specs?: IssueSpecOf;
+  /**
+   * Why each issue exists, when it is worked in a Batch (Steering work in
+   * flight PRD, FR-173): its Goal, the Batch's other issues and the Plan's
+   * notes on it, told in the prompt. None without it, or outside a Batch.
+   */
+  readonly whyOf?: WhyThisWorkOf;
   /**
    * The office Role library (FR-98): each reviewer's Role is read from it
    * every round. The built-in Roles when absent.
@@ -432,6 +443,10 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
     readonly pullRequest: PullRequest;
     /** The round of the Review Loop, from 1. */
     readonly number: number;
+    /** Whether it is the Owner's round, which counts toward no cap (FR-185). */
+    readonly owner: boolean;
+    /** The Owner's rounds so far, this one included. */
+    readonly ownerRounds: readonly number[];
     readonly changed: Awaited<ReturnType<typeof changes>>;
     /** The pull request's own files, whose diff comments may go on. */
     readonly commentable: readonly PullRequestFile[];
@@ -479,6 +494,8 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
     });
     // The Spec it was filed from, as the Owner approved it (FR-116).
     const spec = await options.specs?.(floor.id, issue.number);
+    // Why it exists, when it is worked in a Batch (FR-173).
+    const why = await options.whyOf?.(floor.id, issue.number);
     const prompt = reviewerPrompt({
       floor,
       agent: { ...agent, model },
@@ -490,13 +507,19 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         branch: pullRequest.head.name,
         ...(round.since === undefined ? {} : { since: round.since }),
       },
-      round: { number: round.number, cap: floor.roundCap },
+      // The round as it counts toward the Round Cap: the Owner's left out.
+      round: {
+        number: countedRound(round.number, round.ownerRounds),
+        cap: floor.roundCap,
+        ...(round.owner ? { owner: true } : {}),
+      },
       ...(floor.proofsRequired ? { proofsRequired: true } : {}),
       ...(round.handoff === undefined ? {} : { handoff: round.handoff }),
       ...(round.memory === undefined ? {} : { memory: round.memory }),
       ...(agentMemory === undefined ? {} : { agentMemory }),
       ...(guidelines === undefined ? {} : { guidelines }),
       ...(spec === undefined ? {} : { spec }),
+      ...(why === undefined ? {} : { why }),
       ...(budget === undefined ? {} : { budget }),
       // As much of the diff as its own Model's context window holds.
       ...(options.contextWindow === undefined
@@ -796,6 +819,7 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
   ): Promise<void> => {
     const { floor, issue, pullRequest } = round;
     const why = describeStall(stall, round.number - 1);
+    const counted = countedRound(round.number, round.ownerRounds);
     await options.turns?.sendBack(
       floor.id,
       issue.number,
@@ -806,7 +830,7 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
       ),
     );
     const handoff = reviewersHandoff({
-      round: round.number,
+      round: counted,
       roundCap: floor.roundCap,
       verdicts,
       nameOf,
@@ -833,7 +857,7 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         pullRequest.number,
         redactor.redactText(
           [
-            `**Premise Round** in AI Office, after round ${String(round.number)} of ${String(floor.roundCap)}.`,
+            `**Premise Round** in AI Office, after round ${String(counted)} of ${String(floor.roundCap)}.`,
             "",
             `The Review Loop stalled: ${why}. Before fixing again, the coder states its premise, what it believes about the blocking comments, tests it directly with a command, and then fixes them or rebuts them with what the test showed. Its next round counts toward the Round Cap; a second stall goes to the Owner.`,
           ].join("\n"),
@@ -910,7 +934,10 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
       return "approved";
     }
 
-    if (round.number < floor.roundCap) {
+    // The Owner's rounds count toward no Round Cap (FR-185): the Owner's
+    // own is always below it.
+    const counted = countedRound(round.number, round.ownerRounds);
+    if (round.owner || counted < floor.roundCap) {
       // The reviewers and QA disagree: the Owner decides, seeing both.
       const conflict = await conflicted(round, verdicts);
       if (conflict !== undefined) {
@@ -939,9 +966,11 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
       // cap, saying why; unless the Floor turned stall detection off, when
       // neither the rules nor the Decision Model are asked, and every round
       // below the Round Cap goes back to the coder.
-      const stall = floor.stallDetection
-        ? await stalled(round, verdicts)
-        : undefined;
+      // Nor is the Owner's round ever judged stalled.
+      const stall =
+        floor.stallDetection && !round.owner
+          ? await stalled(round, verdicts)
+          : undefined;
       if (stall !== undefined) {
         // The loop's first stall starts its one Premise Round (FR-160,
         // FR-161): the coder states what it believes, tests it directly,
@@ -972,7 +1001,7 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
           floor,
           issue,
           pullRequest,
-          reason: `Review Loop stalled again after its Premise Round: PR #${String(pullRequest.number)} (#${String(issue.number)}) escalated at round ${String(round.number)} of ${String(floor.roundCap)}: ${describeStall(stall, round.number - 1)}. The coder's premise: "${(premise?.premise ?? "none stated").replaceAll(/\s+/g, " ").trim()}".${shownRoundsNote(reviewRoundCount(history))}`,
+          reason: `Review Loop stalled again after its Premise Round: PR #${String(pullRequest.number)} (#${String(issue.number)}) escalated at round ${String(counted)} of ${String(floor.roundCap)}: ${describeStall(stall, round.number - 1)}. The coder's premise: "${(premise?.premise ?? "none stated").replaceAll(/\s+/g, " ").trim()}".${shownRoundsNote(reviewRoundCount(history))}`,
           links: reviewRoundLinks(history, pullRequest.htmlUrl),
           // The premise in full, as the coder tested it (FR-163).
           positions: [
@@ -1013,10 +1042,11 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         stage: "needs-work",
         fromAgentId: from.agentId,
         summary: reviewersHandoff({
-          round: round.number,
+          round: counted,
           roundCap: floor.roundCap,
           verdicts,
           nameOf,
+          ownerRound: round.owner,
         }),
         createdAt: now(),
       });
@@ -1038,7 +1068,7 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
       floor,
       issue,
       pullRequest,
-      reason: `Round Cap reached: PR #${String(pullRequest.number)} (#${String(issue.number)}) still has blocking comments after ${String(round.number)} ${round.number === 1 ? "round" : "rounds"}.${shownRoundsNote(reviewRoundCount(history))}`,
+      reason: `Round Cap reached: PR #${String(pullRequest.number)} (#${String(issue.number)}) still has blocking comments after ${String(counted)} ${counted === 1 ? "round" : "rounds"}${round.ownerRounds.length === 0 ? "" : `, besides the Owner's ${String(round.ownerRounds.length)}`}.${shownRoundsNote(reviewRoundCount(history))}`,
       links: reviewRoundLinks(history, pullRequest.htmlUrl),
       agentId: from.agentId,
     });
@@ -1149,6 +1179,13 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         ({ round, agentId }) => round === number && agentId === agent.id,
       );
     const pending = reviewers.filter((agent) => done(agent) === undefined);
+    // The Owner's round, when the coder delivered a send-back (FR-185).
+    const owned = await claimOwnerRound(
+      reviews,
+      floor.id,
+      issue.number,
+      number,
+    );
 
     // A restart may have left it held for this same work.
     if (!position.held) {
@@ -1190,6 +1227,8 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         issue,
         pullRequest,
         number,
+        owner: owned.owner,
+        ownerRounds: owned.ownerRounds,
         changed,
         commentable:
           since === undefined

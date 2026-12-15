@@ -101,7 +101,14 @@ interface Posted {
 }
 
 function stubServer(initial: Notice[]) {
-  const state = { notices: [...initial], failAction: false };
+  const state = {
+    notices: [...initial],
+    failAction: false,
+    /** The web-shop's issues at `needs-human`, on its wall board. */
+    needsHuman: [] as number[],
+    /** What `send-back` refuses with, if anything. */
+    refuseSendBack: undefined as string | undefined,
+  };
   const posts: Posted[] = [];
   const gets: string[] = [];
   const close = (id: string) => {
@@ -116,6 +123,27 @@ function stubServer(initial: Notice[]) {
           body: JSON.parse(init.body as string),
           csrf: new Headers(init.headers).get("x-csrf-token"),
         });
+        const sentBack =
+          /^\/api\/floors\/web-shop\/issues\/(\d+)\/send-back$/.exec(url);
+        if (sentBack !== null) {
+          if (state.refuseSendBack !== undefined) {
+            return Promise.resolve(
+              Response.json(
+                { error: "not_needs_human", message: state.refuseSendBack },
+                { status: 409 },
+              ),
+            );
+          }
+          // The issue leaves needs-human, and its Notices the board.
+          const issue = Number(sentBack[1]);
+          state.needsHuman = state.needsHuman.filter((n) => n !== issue);
+          state.notices = state.notices.filter(
+            (n) => n.issue?.number !== issue,
+          );
+          return Promise.resolve(
+            Response.json({ from: "needs-human", when: "now" }),
+          );
+        }
         const [, , , id, verb] = url.split("/");
         if (verb === "act" && state.failAction) {
           return Promise.resolve(
@@ -141,6 +169,30 @@ function stubServer(initial: Notice[]) {
             notices: state.notices.filter(
               (n) => floorId === null || n.floorId === floorId,
             ),
+          }),
+        );
+      }
+      if (url === "/api/floors/web-shop/wall-board") {
+        return Promise.resolve(
+          Response.json({
+            floorId: "web-shop",
+            roundCap: 3,
+            qaRoundCap: 3,
+            issues: state.needsHuman.map((issue) => ({
+              issue,
+              url: `https://github.com/adrianeyre/web-shop/issues/${String(issue)}`,
+              stage: "needs-human",
+              status: "waiting",
+              agentIds: [],
+              pullRequest: {
+                number: 2,
+                url: "https://github.com/adrianeyre/web-shop/pull/2",
+              },
+              reviewRounds: 2,
+              qaRounds: 2,
+            })),
+            queues: [],
+            agents: [],
           }),
         );
       }
@@ -455,6 +507,108 @@ describe("the Notice Board", () => {
     expect(
       screen.getByRole("heading", { name: "PR #14 awaiting your approval" }),
     ).toBeDefined();
+  });
+
+  describe("on a pull request at needs-human (FR-189)", () => {
+    const conflict = notice({
+      id: "notice-7",
+      kind: "action",
+      title:
+        "Review Loop conflict between Roles: QA failed PR #2 (#1) in QA round 2 as in round 1",
+      issue: {
+        number: 1,
+        url: "https://github.com/adrianeyre/web-shop/issues/1",
+      },
+      pullRequest: {
+        number: 2,
+        url: "https://github.com/adrianeyre/web-shop/pull/2",
+      },
+    });
+    const note = "QA is right, the empty-basket case must show the message";
+
+    it("sends it back to the coder with a note, which takes the Notice off the board", async () => {
+      const { state, posts } = stubServer([conflict, awaitingApproval]);
+      state.needsHuman = [1];
+      renderAt("/notices");
+      const item = await itemTitled(conflict.title);
+      const open = await item.findByRole("button", {
+        name: "Send back to the coder",
+      });
+      await waitFor(() => {
+        expect((open as HTMLButtonElement).disabled).toBe(false);
+      });
+      // Only the Notice whose issue is at needs-human offers it.
+      expect(
+        (await itemTitled("PR #14 awaiting your approval")).queryByRole(
+          "button",
+          { name: "Send back to the coder" },
+        ),
+      ).toBeNull();
+
+      await userEvent.click(open);
+      const form = within(
+        item.getByRole("form", { name: "Send #1 back to the coder" }),
+      );
+      const box = form.getByRole<HTMLTextAreaElement>("textbox", {
+        name: "What should the coder do?",
+      });
+      expect(box.maxLength).toBe(2000);
+      const send = form.getByRole<HTMLButtonElement>("button", {
+        name: "Send back",
+      });
+      // Nothing to send until the note says something.
+      expect(send.disabled).toBe(true);
+      await userEvent.type(box, note);
+      expect(form.getByText(/56 of 2,000 characters/)).toBeDefined();
+      await userEvent.click(send);
+
+      await waitFor(() => {
+        expect(
+          screen.queryByRole("heading", { name: conflict.title }),
+        ).toBeNull();
+      });
+      expect(posts).toEqual([
+        {
+          url: "/api/floors/web-shop/issues/1/send-back",
+          body: { note },
+          csrf: "csrf-token-1",
+        },
+      ]);
+    });
+
+    it("cancels the note, sending nothing, and says why the server refused one", async () => {
+      const { state, posts } = stubServer([conflict]);
+      state.needsHuman = [1];
+      renderAt("/notices");
+      const item = await itemTitled(conflict.title);
+      const open = await item.findByRole("button", {
+        name: "Send back to the coder",
+      });
+      await waitFor(() => {
+        expect((open as HTMLButtonElement).disabled).toBe(false);
+      });
+      await userEvent.click(open);
+      await userEvent.click(item.getByRole("button", { name: "Cancel" }));
+      expect(item.queryByRole("form")).toBeNull();
+      expect(posts).toEqual([]);
+
+      state.refuseSendBack =
+        "Issue #1 is at needs-work, not at needs-human: nothing was sent back.";
+      await userEvent.click(
+        item.getByRole("button", { name: "Send back to the coder" }),
+      );
+      await userEvent.type(
+        item.getByRole("textbox", { name: "What should the coder do?" }),
+        note,
+      );
+      await userEvent.click(item.getByRole("button", { name: "Send back" }));
+      expect((await item.findByRole("alert")).textContent).toBe(
+        state.refuseSendBack,
+      );
+      expect(
+        screen.getByRole("heading", { name: conflict.title }),
+      ).toBeDefined();
+    });
   });
 
   it("shows a raised Notice as soon as the stream says so", async () => {

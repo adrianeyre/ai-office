@@ -9,10 +9,13 @@ import {
   gte,
   inArray,
   lt,
+  sql,
   type SQL,
 } from "drizzle-orm";
 
 import {
+  changedByEventTypes,
+  changedByOf,
   matchesFilter,
   officeEventSchema,
   subjectOf,
@@ -71,6 +74,22 @@ function filterConditions(filter: EventFilter): SQL[] {
   }
   if (filter.types !== undefined && filter.types.length > 0) {
     conditions.push(inArray(events.type, [...filter.types]));
+  }
+  if (filter.changedBy !== undefined) {
+    // Who changed settings is in the payload (FR-180); a token that names
+    // no one matches nothing.
+    const by = changedByOf(filter.changedBy);
+    if (by === undefined) {
+      conditions.push(sql`false`);
+    } else {
+      conditions.push(
+        inArray(events.type, [...changedByEventTypes]),
+        sql`${events.payload} -> 'by' ->> 'kind' = ${by.kind}`,
+      );
+      if ("name" in by) {
+        conditions.push(sql`${events.payload} -> 'by' ->> 'name' = ${by.name}`);
+      }
+    }
   }
   return conditions;
 }

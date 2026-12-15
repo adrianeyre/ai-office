@@ -511,14 +511,19 @@ describe("Fresh Starts in the sandbox runner", () => {
       ({ id }) => id === current.coder.id,
     );
     expect(coder?.enabled).toBe(false);
-    expect(of(events, "config.changed")).toContainEqual({
-      type: "config.changed",
-      version: 1,
-      scope: "agent",
-      floorId: "web-shop",
-      agentId: current.coder.id,
-      keys: ["enabled"],
-    });
+    expect(of(events, "config.changed")).toContainEqual(
+      expect.objectContaining({
+        type: "config.changed",
+        version: 1,
+        scope: "agent",
+        floorId: "web-shop",
+        agentId: current.coder.id,
+        keys: ["enabled"],
+        changes: [{ key: "enabled", before: true, after: false }],
+        // AI Office's own change.
+        by: { kind: "system" },
+      }),
+    );
     const [notice, ...others] = await current.notices.open({
       floorId: "web-shop",
     });

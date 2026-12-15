@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils.ts";
 
 import { agentsQuery } from "../floors.ts";
 import { noticesQuery } from "../notices.ts";
+import { SendBackToCoder } from "../send-back-to-coder.tsx";
+import { ScheduledMark } from "../scheduled-mark.tsx";
 import { capUseText, floorTokenUsageQuery } from "../token-caps.tsx";
 import {
   capState,
@@ -36,6 +38,9 @@ import { LoadingMessage } from "@/components/ui/spinner.tsx";
 // its stage and its links, its queues, the rounds its issues have used,
 // and its Agents' tokens against their caps, all kept live. Every entry
 // links to GitHub, and every Agent's name flies to it in the Office (FR-63).
+// An issue handed to the Owner at `needs-human` waits for them, and its
+// card offers "Send back to the coder", with a note (Steering work in
+// flight PRD, FR-189).
 
 /** A link to GitHub, opened in a new tab. */
 export function GitHubLink({
@@ -152,11 +157,13 @@ function NoticeEntry({ notice, team }: { notice: Notice; team: Team }) {
 }
 
 function IssueEntry({
+  floorId,
   entry,
   roundCap,
   qaRoundCap,
   team,
 }: {
+  floorId: string;
   entry: WallBoardIssue;
   roundCap: number;
   qaRoundCap: number;
@@ -171,6 +178,11 @@ function IssueEntry({
         <span className="text-xs text-muted-foreground">
           {status === "working" ? "Working" : "Waiting"}
         </span>
+        {entry.scheduled === true && (
+          <ScheduledMark
+            waitingBehindOwner={entry.waitingBehindOwner === true}
+          />
+        )}
         {pullRequest !== null && (
           <GitHubLink href={pullRequest.url}>
             PR #{pullRequest.number}
@@ -178,7 +190,9 @@ function IssueEntry({
         )}
       </p>
       <p className="text-xs">
-        {agentIds.length === 0 ? (
+        {stage === "needs-human" ? (
+          "Waits for you"
+        ) : agentIds.length === 0 ? (
           "No Agent to work it"
         ) : (
           <>
@@ -197,6 +211,9 @@ function IssueEntry({
         {entry.qaRounds > 0 &&
           ` · QA rounds ${String(entry.qaRounds)} of ${String(qaRoundCap)}`}
       </p>
+      {stage === "needs-human" && pullRequest !== null && (
+        <SendBackToCoder floorId={floorId} issue={issue} />
+      )}
     </li>
   );
 }
@@ -369,6 +386,7 @@ export function FloorWallBoardPanel({
             {board.data.issues.map((entry) => (
               <IssueEntry
                 key={`${String(entry.issue)}:${entry.stage}`}
+                floorId={floorId}
                 entry={entry}
                 roundCap={board.data.roundCap}
                 qaRoundCap={board.data.qaRoundCap}

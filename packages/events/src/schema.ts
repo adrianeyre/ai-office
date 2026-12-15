@@ -1,6 +1,7 @@
 import {
   aiAccountLimitReasons,
   connectionTypes,
+  floorSecretStages,
   issuePriorities,
   issueSizes,
   maxCommandIssues,
@@ -18,6 +19,7 @@ import {
   acknowledgers,
   kickoffResponses,
   maxKickoffConcernLength,
+  maxPlanChangeRequestLength,
   managerActions,
   qaResults,
   designResults,
@@ -45,11 +47,21 @@ import {
   maxProofCommandLength,
   maxProofOutput,
   maxSweepIssues,
+  maxOwnerCommentEventText,
+  ownerCommentActions,
+  ownerCommentKinds,
   sweepOutcomes,
   sweepRunners,
   sweepSkillNames,
 } from "@ai-office/shared";
 import { z } from "zod";
+
+import {
+  changedByToken,
+  isCredentialKey,
+  maxShownValueLength,
+  valueLength,
+} from "./config-change.ts";
 
 // Every event AI Office emits (PRD §8, FR-52), as one Zod discriminated
 // union on `type`. The Activity Feed, the monitors, the wall boards and the
@@ -316,6 +328,17 @@ const batchPlanned = event("batch.planned", {
   /** The version the Owner edited on the whiteboard, which this replans. */
   editedFrom: z.number().int().positive().optional(),
   /**
+   * The Owner sent version `editedFrom` back with a note, which this
+   * replans against (FR-188); absent for any other version.
+   */
+  changesRequested: z.literal(true).optional(),
+  /**
+   * The issues the Manager filed for that note (FR-188, §5 scenario 6):
+   * those it split an issue into, or the note added; absent for none.
+   * Labelled ai-office, they wait unworked until the version is approved.
+   */
+  filed: z.array(issue).min(1).max(maxCommandIssues).optional(),
+  /**
    * The `/spec` Grilling Session whose issues the Batch was made for, as
    * they were filed (FR-115); absent for any other Batch, and on replans.
    */
@@ -338,6 +361,19 @@ const planChecked = event("plan.checked", {
   findings: count,
   accepted: count,
   unchecked: z.boolean(),
+});
+// The Owner sends a Plan awaiting approval back from the whiteboard with a
+// note (Steering work in flight PRD, FR-188): the Manager replans against
+// it as the next version (`batch.planned`), which still awaits approval.
+const planChangesRequested = event("plan.changes_requested", {
+  floorId,
+  batchId,
+  /** The Floor's Manager, who replans. */
+  agentId,
+  /** The version sent back. */
+  planVersion: z.number().int().positive(),
+  /** The Owner's note, redacted. */
+  note: z.string().min(1).max(maxPlanChangeRequestLength),
 });
 // The Owner approves a Batch's Plan on the whiteboard (FR-25.3), or by
 // asking for its work in the Manager chat (ADR 0004, ADR 0012), or by
@@ -922,6 +958,25 @@ const branchPushed = event("branch.pushed", {
     })
     .optional(),
 });
+// A push refused (Steering work in flight PRD, FR-193, FR-195; ADR 0023):
+// the branch held the value of one of the Floor's Secrets, so nothing was
+// pushed and the issue went to the Owner at `needs-human`. It names each
+// secret and the file it was in (null: a commit's message), never a value.
+const pushRefusedSecret = event("push.refused_secret", {
+  floorId,
+  agentId,
+  issue,
+  branch: z.string().min(1),
+  found: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(128),
+        file: z.string().min(1).max(1000).nullable(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
 const pullRequestOpened = event("pull_request.opened", {
   floorId,
   agentId,
@@ -929,6 +984,25 @@ const pullRequestOpened = event("pull_request.opened", {
   pullRequest: issue,
   url: z.url(),
   branch: z.string().min(1),
+});
+// An Owner Comment (Steering work in flight PRD, FR-187; ADR 0022): the
+// Owner wrote `@ai-office …` on a Floor's issue or its pull request, and AI
+// Office acted on it, reacting 👀 on GitHub. It names the issue, what was
+// done, and the comment's first characters as created, redacted.
+const ownerComment = event("owner.comment", {
+  floorId,
+  issue,
+  /** The pull request it was written on, when it was on one. */
+  pullRequest: issue.optional(),
+  kind: z.enum(ownerCommentKinds),
+  /** GitHub's id for it, within its kind. */
+  commentId: z.number().int().positive(),
+  action: z.enum(ownerCommentActions),
+  text: z.string().max(maxOwnerCommentEventText),
+  url: z.url(),
+  /** An inline review comment's file and line. */
+  path: z.string().min(1).max(1000).optional(),
+  line: z.number().int().positive().optional(),
 });
 // The Merge Policy (PRD FR-29, FR-49): the GitHub App merges a pull
 // request, automatically as the Floor's Merge Policy lets it (`app`), or
@@ -1171,8 +1245,42 @@ const aiAccountWindowRefreshed = event("ai_account.window_refreshed", {
   resetsAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
-// Configuration changes (PRD FR-52): which settings, never their values.
-const configChanged = event("config.changed", {
+// Configuration changes (PRD FR-52, FR-178 to FR-180): which settings
+// changed, each one's value before and after (`config-change.ts` builds
+// them), and who changed them. A credential's value never: it is recorded
+// as hidden. A value longer than 500 characters is recorded by its length.
+// Events from before FR-178 carry `keys` alone, and still parse.
+
+/** Who changed a setting (FR-179). */
+export const changedBySchema = z.discriminatedUnion("kind", [
+  /** The Owner, signed in with the Owner password of this label. */
+  z.strictObject({ kind: z.literal("password"), name: z.string().min(1) }),
+  /** The Owner, signed in with the API key of this name. */
+  z.strictObject({ kind: z.literal("api_key"), name: z.string().min(1) }),
+  /** The Manager, on its own. */
+  z.strictObject({ kind: z.literal("manager") }),
+  /** AI Office itself: a start, a migration, an automatic pause. */
+  z.strictObject({ kind: z.literal("system") }),
+]);
+export type ChangedBy = z.infer<typeof changedBySchema>;
+
+const configKey = z.string().min(1);
+/** A setting's value; null for none. */
+const configValue = z.json();
+/** One setting's change (FR-178). */
+export const configChangeSchema = z.union([
+  z.strictObject({ key: configKey, before: configValue, after: configValue }),
+  /** A credential: changed, value hidden. */
+  z.strictObject({ key: configKey, hidden: z.literal(true) }),
+  /** A long text: its length before and after, never its value. */
+  z.strictObject({
+    key: configKey,
+    characters: z.strictObject({ before: count, after: count }),
+  }),
+]);
+export type ConfigChange = z.infer<typeof configChangeSchema>;
+
+const configChangedEvent = event("config.changed", {
   scope: z.enum([
     "office",
     "floor",
@@ -1185,6 +1293,47 @@ const configChanged = event("config.changed", {
   floorId: floorId.optional(),
   agentId: agentId.optional(),
   keys: z.array(z.string().min(1)).min(1),
+  /** Each key's change; absent in events from before FR-178. */
+  changes: z.array(configChangeSchema).max(200).optional(),
+  /** Who made them; absent in events from before FR-179. */
+  by: changedBySchema.optional(),
+  /**
+   * A Floor Secret added, changed (its value, its Stages or both) or
+   * deleted (FR-195): its name and the Stages it is (or was) ticked for,
+   * never its value.
+   */
+  floorSecret: z
+    .object({
+      name: z.string().min(1),
+      stages: z.array(z.enum(floorSecretStages)).min(1),
+      change: z.enum(["added", "changed", "deleted"]),
+    })
+    .optional(),
+}).check((context) => {
+  // Never a credential's value, nor a value too long to show.
+  for (const [index, change] of (context.value.changes ?? []).entries()) {
+    if (!("before" in change)) {
+      continue;
+    }
+    if (isCredentialKey(change.key)) {
+      context.issues.push({
+        code: "custom",
+        input: change,
+        path: ["changes", index],
+        message: `"${change.key}" is a credential: its value is hidden.`,
+      });
+    } else if (
+      valueLength(change.before) > maxShownValueLength ||
+      valueLength(change.after) > maxShownValueLength
+    ) {
+      context.issues.push({
+        code: "custom",
+        input: change,
+        path: ["changes", index],
+        message: `"${change.key}" is too long to record: record its length.`,
+      });
+    }
+  }
 });
 
 // Connections (PRD FR-93, FR-94): each one added, changed or removed, and
@@ -1273,11 +1422,20 @@ const skillChanged = event("skill.changed", {
    * contents, which enables it; `enabled` and `disabled`: turned on or off.
    */
   change: z.enum(["edited", "reviewed", "enabled", "disabled"]),
+  /**
+   * Each field's change (FR-178), as `config.changed` records them: its
+   * name, its description, each file's contents by path (`files.SKILL.md`),
+   * whether it is enabled. Absent in events from before FR-178.
+   */
+  changes: z.array(configChangeSchema).max(200).optional(),
+  /** Who made it (FR-179); absent in events from before FR-179. */
+  by: changedBySchema.optional(),
 });
 const skillRemoved = event("skill.removed", { skillId, name: skillName });
 
 // The office Role library (PRD FR-98, FR-101): every Role made, changed
-// and deleted. A Role is named; its instructions stay in the library.
+// and deleted. A Role is named; a change records each field's before and
+// after, as `config.changed` does, so long instructions by length alone.
 const roleName = z.string().min(1);
 const roleCreated = event("role.created", {
   roleId: roleIdSchema,
@@ -1294,10 +1452,18 @@ const roleCreated = event("role.created", {
 const roleChanged = event("role.changed", {
   roleId: roleIdSchema,
   name: roleName,
-  /** Which of its fields changed, never their values. */
+  /** Which of its fields changed. */
   keys: z.array(z.string().min(1)).min(1),
   /** How many Agents fill it: the change reaches each from its next task. */
   agents: count,
+  /**
+   * Each field's change (FR-178), as `config.changed` records them: its
+   * instructions by their length once over 500 characters. Absent in
+   * events from before FR-178.
+   */
+  changes: z.array(configChangeSchema).max(200).optional(),
+  /** Who made it (FR-179); absent in events from before FR-179. */
+  by: changedBySchema.optional(),
 });
 const roleRemoved = event("role.removed", {
   roleId: roleIdSchema,
@@ -1387,6 +1553,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   contractorLeft,
   batchPlanned,
   planChecked,
+  planChangesRequested,
   batchApproved,
   batchStarted,
   batchKickoffStarted,
@@ -1431,7 +1598,9 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   grillingIssueFiled,
   repositoryChanged,
   branchPushed,
+  pushRefusedSecret,
   pullRequestOpened,
+  ownerComment,
   pullRequestMerged,
   pullRequestHeldBack,
   reviewPosted,
@@ -1451,7 +1620,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   aiAccountTokenHealth,
   aiAccountLimitChanged,
   aiAccountWindowRefreshed,
-  configChanged,
+  configChangedEvent,
   connectionAdded,
   connectionChanged,
   connectionRemoved,
@@ -1519,6 +1688,24 @@ export function subjectOf(event: OfficeEvent): EventSubject {
   };
 }
 
+/**
+ * The events that record who made them (FR-179): settings, and Roles and
+ * Skills edited. The bus fills in `by` for each that does not name it, and
+ * the "Changed by" filter matches them.
+ */
+export const changedByEventTypes = [
+  "config.changed",
+  "role.changed",
+  "skill.changed",
+] as const satisfies readonly EventType[];
+export type ChangedByEventType = (typeof changedByEventTypes)[number];
+
+/** Whether `event` is one that records who made it. */
+export const recordsChangedBy = (
+  event: OfficeEvent,
+): event is EventOfType<ChangedByEventType> =>
+  (changedByEventTypes as readonly EventType[]).includes(event.type);
+
 /** Which events a subscriber or a stream wants; every field narrows it. */
 export interface EventFilter {
   readonly floorId?: string | undefined;
@@ -1526,6 +1713,11 @@ export interface EventFilter {
   readonly issue?: number | undefined;
   /** Any of these types; every type when absent or empty. */
   readonly types?: readonly EventType[] | undefined;
+  /**
+   * Only the events by this changer (`config.changed`, `role.changed` and
+   * `skill.changed`), as `changedByToken` writes it (FR-180).
+   */
+  readonly changedBy?: string | undefined;
 }
 
 export function matchesFilter(
@@ -1540,6 +1732,12 @@ export function matchesFilter(
     (filter.issue === undefined || subject.issue === filter.issue) &&
     (filter.types === undefined ||
       filter.types.length === 0 ||
-      filter.types.includes(event.type))
+      filter.types.includes(event.type)) &&
+    (filter.changedBy === undefined ||
+      (recordsChangedBy(event) &&
+        event.by !== undefined &&
+        changedByToken(event.by) === filter.changedBy))
   );
 }
+
+export * from "./config-change.ts";

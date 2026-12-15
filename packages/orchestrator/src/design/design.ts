@@ -13,6 +13,7 @@ import { AgentBlockedError } from "../coder/coder.ts";
 import type { FloorRecord } from "../floors/store.ts";
 import type { TrailerAgent } from "../git/identity.ts";
 import { createPushRun } from "../git/push-run.ts";
+import { SecretInPushError } from "../git/secret-scan.ts";
 import { roleOfWork } from "../manager/dispatch.ts";
 import { keepProposals } from "../memory/memory.ts";
 import { guidelineFiles } from "../guidelines/prompt.ts";
@@ -394,6 +395,8 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
       issue: { number: issue.number, labels: issue.labels },
       ...(budget === undefined ? {} : { budget: budget.guidelines }),
     });
+    // Why it exists, when it is worked in a Batch (FR-173).
+    const why = await options.whyOf?.(floor.id, issue.number);
     let run: SandboxRun | undefined;
     try {
       run = await options.runner.run({
@@ -429,6 +432,7 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
           afterQa: team.some(({ stage }) => stage === "qa"),
           round: { number: round, cap: designRoundCap },
           ...(handed === undefined ? {} : { handoff: handed.summary }),
+          ...(why === undefined ? {} : { why }),
           ...(guidelines === undefined ? {} : { guidelines }),
           ...(memory === undefined ? {} : { memory }),
           ...(agentMemory === undefined ? {} : { agentMemory }),
@@ -575,6 +579,10 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
       const reason = reasonOf(error);
       void progress?.finish({ outcome: "blocked", reason });
       await status(floor, agent, issue.number, "blocked", reason).catch(report);
+      // A push refused for a Floor Secret raised its own Notice (FR-193).
+      if (error instanceof SecretInPushError) {
+        return "failed";
+      }
       await blocked(
         floor,
         issue,

@@ -32,6 +32,7 @@ import { LoadingMessage } from "@/components/ui/spinner.tsx";
 import { selectClass } from "@/lib/utils.ts";
 
 import { postJson, readApiError, sendJson } from "./api.ts";
+import { FloorSecretsCard } from "./floor-secrets-card.tsx";
 import { FloorSkillsCard } from "./floor-skills-card.tsx";
 import { SaveAsTemplateCard } from "./floor-templates-page.tsx";
 import { GuidelinesCard } from "./guidelines-card.tsx";
@@ -860,7 +861,11 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
         }
       >
         {archived && (
-          <p role="note" className="rounded-md border p-3 text-sm">
+          <p
+            role="note"
+            aria-label="Archived"
+            className="rounded-md border p-3 text-sm"
+          >
             This Floor is archived: its work has stopped and it is hidden. Its
             history is kept.
           </p>
@@ -905,6 +910,7 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <HooksCard floor={floor} />
       <RecurringGoalsCard floor={floor} />
       <FloorSkillsCard floor={floor} />
+      <FloorSecretsCard floor={floor} />
       {!archived && <SaveAsTemplateCard floor={floor} />}
       {!archived && (
         <ArchiveSection floor={floor} csrfToken={session?.csrfToken} />

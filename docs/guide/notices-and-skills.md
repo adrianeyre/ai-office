@@ -47,6 +47,14 @@ the row in `notices` is kept either way, until
   where it has not, as on a phone), each headed by whose position it is,
   linked to where they said it. `/notices?notice=<id>` brings one Notice
   into view.
+- **Send back to the coder.** The action Notice for a pull request whose
+  issue is at `needs-human` (by the Floor's wall board) also offers **Send
+  back to the coder**, with a box for a note of up to 2,000 characters
+  (FR-189). Sending it returns the issue to its coder at `needs-work`,
+  posts the note on the pull request headed "From the Owner, via AI
+  Office:", and takes the issue's action Notices off the board. The round
+  counts toward no Round Cap. See
+  [Send back to the coder](issue-pipeline.md#send-back-to-the-coder).
 
 ### Browser notifications
 
@@ -506,7 +514,7 @@ its panel (`scene/wall-board-panel.tsx`), kept live by the Floor's events:
   Owner while the Floor has an action Notice open or an Agent has reached
   a Token Cap. It is worth watching while an Agent has used 80% of a cap,
   an issue has one round of review or QA left, or work waits with no Agent
-  to do it.
+  to do it (an issue at `needs-human` waits for the Owner, not an Agent).
 - **Notices**: the Floor's open Notices, each with its links (issue, pull
   request, CI run and the rest) and its Agent, and a link to the 2D Notice
   Board for the Floor, where they are dismissed and acted on.
@@ -515,7 +523,14 @@ its panel (`scene/wall-board-panel.tsx`), kept live by the Floor's events:
   colour), whether it is being worked or waits, the Agent working it or
   that it waits for (a review round's required reviewers), its issue and
   pull request on GitHub, and its rounds of review against the Floor's
-  Round Cap (and of QA, against QA's, once it has had one).
+  Round Cap (and of QA, against QA's, once it has had one). Scheduled
+  work, a Recurring Goal's Batch's, is marked **Scheduled**, with "waiting
+  behind your work" while the Owner's work starts first
+  ([Your work first](issue-pipeline.md#the-work-queue)). After them come
+  the issues handed to the Owner at `needs-human`, **Needs the Owner**,
+  each saying "Waits for you". Each such card with a pull request offers
+  **Send back to the coder**, with a note of up to 2,000 characters
+  ([Send back to the coder](issue-pipeline.md#send-back-to-the-coder)).
 - **Queues**: the work waiting and working at each stage, and how many
   tasks wait for each Agent.
 - **Tokens against caps**: each Agent's tokens today and this month
@@ -530,7 +545,9 @@ again at each event, and its tokens once a minute besides.
 
 - **API.** `GET /api/floors/:floorId/wall-board` answers the Floor's
   issues in progress (`issues`, each with `stage`, `status`, `agentIds`,
-  `url`, `pullRequest`, `reviewRounds` and `qaRounds`), its `roundCap` and
+  `url`, `pullRequest`, `reviewRounds` and `qaRounds`), then those at
+  `needs-human` (by the latest stage the `issue.label_changed` events
+  moved each to, among the Floor's last 500, and not merged since), its `roundCap` and
   `qaRoundCap`, its `queues` by stage, and each Agent (`agents`): its
   waiting work (`waiting`), the issues it handed to review that wait on
   their verdicts (`awaitingReview`, from each issue's latest Handoff to

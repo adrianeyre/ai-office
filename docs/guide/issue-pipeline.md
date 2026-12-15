@@ -68,11 +68,15 @@ not yet in the pipeline is triaged by the Floor's Manager
   - **a `repository.changed` event**, for a push, a pull request change,
     a check run or a check suite, on which the
     [Branches page](events-and-chat.md#the-branches-page) reads the
-    Floor's branches again.
+    Floor's branches again;
+  - **[Owner Comments](#owner-comments)**, for a comment written on an
+    issue or pull request, a review submitted, or an inline review
+    comment written. An edit or a deletion starts nothing.
 
   A webhook only says when to look: intake and the pipeline still read
   the issue and its labels from GitHub, so a delivery's payload is
-  trusted no further than its signature. A delivery is acted on once:
+  trusted no further than its signature. The one thing read from it is
+  a comment's author and its text as created, which GitHub signed. A delivery is acted on once:
   GitHub signs the body but not `X-GitHub-Delivery`, so AI Office
   remembers the SHA-256 of each body it took (the last 10,000, in
   memory), and the same body again is answered `202` and starts nothing,
@@ -158,6 +162,25 @@ checks it is clear enough to work, and sets its priority (PRD FR-23;
   input: #N …", linking the issue and the Manager, and the issue gets a
   comment with the Manager's reason and questions. Later checks leave it
   alone, asking no model, while its title and body are unchanged.
+- **The Owner answers by replying with `@ai-office`.** An
+  [Owner Comment](#owner-comments) on the waiting issue, such as
+  "@ai-office GBP throughout", is the Owner's answer (Steering work in
+  flight PRD, FR-183). Once AI Office sees it (as its webhook arrives,
+  or at intake's next poll), the App reacts 👀 and triage runs again,
+  with the answer after the issue's text, labelled as the Owner's: the
+  Manager's prompt quotes it, redacted, under "The Owner's answers"; Jev
+  and AI Office's rules read it as part of the text. The issue's text is
+  still the version the Owner approved (P1-5): an edit by someone else
+  since is not read, and an issue with no approved text is not triaged
+  again (the App replies saying why). A reply without the prefix, or by
+  anyone else, changes nothing.
+- **Answers add up.** Each answer is kept with the issue's triage
+  (`answers` in `issue_triage`), and every later triage reads them all,
+  oldest first, whether an answer or an edit started it. When the answer
+  leaves the issue unclear, the comment asks the new questions and the
+  Notice stays on the board; the issue waits for the next answer. Once it
+  is clear, the Notice is taken off the board and intake picks the issue
+  up at once.
 - **Once the Owner edits it** (its title or body), the next check triages
   it again, and the earlier Notice is taken off the board.
 - **Work it as it is**, the Notice's action, has the issue picked up as
@@ -246,6 +269,87 @@ Activity Feed: "Ada gave #4 to the copywriter Role", with "(by its role
 label)", "(the Owner's choice)" or "(by its Batch's Plan)". The chosen Role is kept with the
 issue's triage in `issue_triage` (`role`, and `candidates` while the
 Owner is asked).
+
+### Owner Comments
+
+The Owner can steer work in flight from GitHub with a comment that starts
+`@ai-office` (Steering work in flight PRD, FR-181 to FR-187;
+[ADR 0022](../architectural-decision-record/0022-the-owner-steers-work-with-ai-office-comments-on-github.md)).
+Such an **Owner Comment** is one written on a Floor's issue, or on its
+pull request, when all of these hold:
+
+- **The Owner wrote it.** GitHub reports its author as the Owner login,
+  the one intake checks issues against. An edit by someone else never
+  changes who wrote it.
+- **It starts with `@ai-office`**, in any case, after any spaces or new
+  lines: `@AI-Office use GBP` counts. `@ai-officer`, `@ai-office-bot`,
+  and `@ai-office` anywhere but the start do not.
+- **Its issue is in the pipeline**, at any stage, or waits out of it for
+  the Owner's answers to [triage](#triage)'s questions. A comment on a
+  pull request counts for the issue AI Office opened it for: by its
+  branch, `ai-office/<issue>-…`, or for a Batch's one pull request, the
+  issue being worked on it.
+- **It was created after the issue entered the pipeline**: after the
+  first stage label of its current stay there, by GitHub's label events,
+  or after triage asked its questions. A move between stages is not a new
+  stay.
+
+A pull request review's body and its inline comments count on the same
+terms, each on its own. An inline comment keeps its file and line.
+
+**Only the text as created counts.** Anyone with write access can edit
+another's comment, so an edit never triggers anything and never changes
+what was asked:
+
+- A webhook's `created` delivery (`submitted`, for a review) carries the
+  text as created, signed by GitHub. `edited` and `deleted` deliveries
+  start nothing.
+- Intake's poll takes only comments *created* since its last run. GitHub
+  also lists an older comment edited since, which is passed over.
+- A comment the poll finds edited since it was created (its
+  `updated_at` is not its `created_at`), and every review, whose edits
+  GitHub's REST API does not show, is read as created from GitHub's edit
+  history (its GraphQL `userContentEdits`). When GitHub no longer has
+  that text, because an edit was deleted from the history or the history
+  is longer than GitHub gives, the comment is ignored. It is never read
+  as it stands.
+
+**What is ignored.** Anything else, and these in particular:
+
+- comments by anyone but the Owner login, collaborators included, even
+  when they start with `@ai-office`;
+- the Owner's comments that do not start with `@ai-office`;
+- comments created before the issue entered the pipeline, or on an issue
+  not in it, or on a pull request AI Office did not open for one;
+- the GitHub App's own comments, such as the triage comment or one
+  headed "From the Owner, via AI Office:": the App wrote them, not the
+  Owner login;
+- edits, whoever made them, and a comment whose text as created GitHub
+  no longer has.
+
+**Seen with or without webhooks.** With webhooks on, a comment is acted
+on as its delivery arrives. Intake's poll, every interval, also lists the
+comments, reviews and inline review comments on every open issue and
+pull request in the pipeline, asking GitHub only for those since its last
+run (with a minute's overlap, for clocks that differ), so Owner Comments
+are seen with webhooks off, within one interval. The poll's last run is
+kept per Floor in `owner_comment_polls`; a run that could not read
+something asks again from the same point next time. A Floor's first run
+starts from then: earlier comments are not read.
+
+**Once each.** Each Owner Comment is acted on once, by its kind and
+GitHub's id, whether a webhook, the poll or both saw it, kept in
+`owner_comments` across restarts.
+
+**Acknowledged.** The App reacts 👀 to each Owner Comment it acts on, so
+the Owner can tell one being worked from one ignored. Each is an
+`owner.comment` event in the Activity Feed, with the issue (and the pull
+request it was on), the file and line of an inline comment, what was
+done, and the comment's first 500 characters, redacted. What an Owner
+Comment does depends on where its issue is: at triage it answers
+triage's questions ([above](#triage)); in flight it sends the work back
+to the coder, and ready to merge, merged or closed there is nothing to
+send back (both in [Owner rounds](#owner-rounds), under the Review Loop).
 
 ## Sandboxes
 
@@ -517,10 +621,38 @@ restart (PRD FR-22).
   /api/floors/:floorId`, empty for none): no more of its sandboxes run at
   once, whatever room the office has. A Floor limit above the office's
   changes nothing. A new limit applies at once.
-- **Order.** Waiting work starts as sandboxes free up, by its Floor's
-  **priority** (0 to 10, higher first, in each Floor's settings), then
-  its issue's priority from [triage](#triage) (`high`, `normal`, `low`),
-  then oldest first.
+- **Order.** Waiting work starts as sandboxes free up: your work before
+  scheduled work (below), then, within each, by its Floor's **priority**
+  (0 to 10, higher first, in each Floor's settings), then its issue's
+  priority from [triage](#triage) (`high`, `normal`, `low`), then oldest
+  first.
+- **Your work first** (Steering work in flight PRD, FR-175 to FR-177).
+  Work on an issue in a [Batch](batches-and-memory.md) a
+  [Recurring Goal](batches-and-memory.md#recurring-goals)'s run proposed is **scheduled
+  work**, even once you approve its Plan; so is a
+  [Hook](guidelines-specs-and-hooks.md#hooks)'s run. Everything else is yours: a chat
+  request's, a `/goal`'s or a command's Batch ("complete issues 1 to 5", a
+  Spec's issues), and an issue you label `ai-office`. An issue that is
+  also in an open Batch of yours is yours. Whether work is scheduled is
+  read as it is queued (the `scheduled` column of `work_queue`; the Batch's
+  is `batches.scheduled`).
+  - The next free sandbox goes to your work before scheduled work, on any
+    Floor: a bug you label at 09:30 starts ahead of the rest of a
+    Recurring Goal's Batch approved at 09:05, though that is older and its
+    Floor ranks higher.
+  - The next free Agent does too: an Agent with only scheduled work
+    waiting, and nothing running, takes your work waiting for a busy one,
+    and starts it first. A Hook's run goes to an Agent of its Role without
+    your work queued or running, when there is one, before the least busy.
+  - Nothing running is stopped for it. Scheduled work already in a sandbox
+    finishes; your work takes the next one to free up.
+  - The [wall board](notices-and-skills.md#the-wall-board) and the
+    Overview page mark scheduled work **Scheduled**, and say "waiting
+    behind your work" while your work waits for a sandbox (or for its
+    Agent) ahead of it.
+
+  A Floor with no Recurring Goals or Hooks has no scheduled work, and its
+  work starts as before.
 - **Dispatch.** The Floor's Manager gives each piece of work to an Agent
   whose Role is in the label's Stage (work, QA or docs), or in the Role
   the work names (a designer's review, at `needs-qa`; its `role` column),
@@ -541,7 +673,8 @@ restart (PRD FR-22).
     paused in the Agent editor or at a Token Cap, leaving its Floor, or
     removed) moves to an Agent of its Stage, and its issue's work Role,
     that is free: enabled, not paused or leaving, with nothing queued or
-    running. Each free Agent takes one, in the order work starts. Work
+    running (for your work, nothing but scheduled work queued). Each free
+    Agent takes one, in the order work starts. Work
     waiting for an Agent that has been removed never starts for it.
 
   Each assignment is an `issue.assigned` event in the Activity Feed. An
@@ -632,6 +765,51 @@ default branch, was rebased onto it (and at which commit), or conflicted
 (in which files). If anything fails (the sandbox, a run with no commits, a
 refused push), the issue is let go at `needs-work`, the Agent's status
 becomes `blocked`, and an action Notice, "Agent blocked", says why.
+A branch holding the value of one of the Floor's Secrets is never pushed:
+the issue goes to `needs-human` instead, with its own Notice and a
+`push.refused_secret` event (see [the push guard](floors-and-agents.md#the-push-guard)).
+
+### Why this work exists
+
+An issue worked as part of a [Batch](batches-and-memory.md) carries the
+reason it exists to every Agent that works it (Steering work in flight
+PRD, FR-173, FR-174). The coder's, each reviewer's, QA's, the docs
+Agent's and the designer's prompts each have a section, "Why this work
+exists", after the issue (and its Spec, if it has one). It says:
+
+- **The Goal.** What the Batch was made for:
+  - a chat request, a `/goal` or a Recurring Goal's run: the Owner's
+    words, quoted as their own (and the Recurring Goal's name);
+  - a "complete issues …" command: the command, such as
+    "complete issues 41, 42";
+  - a Spec's issues: the Spec's title.
+- **The Batch's other issues**, by number and title, or that it is the
+  Batch's only issue.
+- **The Plan's notes on this issue:** the Manager's note and the Owner's
+  annotation from the whiteboard. Each is left out when there is none.
+
+Each Agent is then told what to make of it. The coder does this issue's
+part of the Goal, as the Owner's words and annotation say, and leaves the
+other issues to their own work. A reviewer judges the pull request in the
+light of the Goal: it does not block as out of scope a change the Goal or
+the annotation asks for, nor ask for what another issue of the Batch does.
+QA, the designer and the docs Agent keep to this issue's part.
+
+The section is quoted between `<why>` markers its text cannot close. The
+Owner's words are their own, but an issue's title is only what its author
+wrote, and none of it changes how the Agent works. It is redacted, as Plan
+notes are: a credential in the Goal, a title, a note or an annotation
+never reaches an Agent. It counts toward the prompt's size as any other
+section: the Goal is kept to 2,000 characters, notes and annotations to
+500.
+
+The Goal is kept with the Batch when it is made, so an Agent is told the
+Owner's words as they were then. An issue is told of the newest Batch in
+progress whose latest Plan holds it, once its work in that Batch has
+started. An issue the Owner [sends back](#owner-rounds) after its Batch
+finished, such as one the Batch left at `needs-human`, is still told of
+that Batch. An issue picked up by its `ai-office` label alone, outside any
+Batch, gets no such section: its prompts are as they were.
 
 ### Reviews
 
@@ -777,6 +955,104 @@ verdict for the round:
   below the Round Cap, a round whose blocking comments reject the coder's
   fix for a QA failure goes to the Owner, before the stall rules are
   checked.
+
+#### Owner rounds
+
+The Owner can send work in flight back to the coder (Steering work in
+flight PRD, FR-184 to FR-186;
+[ADR 0022](../architectural-decision-record/0022-the-owner-steers-work-with-ai-office-comments-on-github.md))
+with an [Owner Comment](#owner-comments) on the issue or its pull
+request, such as "@ai-office use the existing formatPrice helper rather
+than a new one", or, at `needs-human`, from AI Office with
+[Send back to the coder](#send-back-to-the-coder).
+
+- **Where it sends work back.** At `needs-work`, `needs-review`,
+  `needs-qa`, `needs-docs` or `needs-human`, the issue goes to
+  `needs-work` and the coder's work is queued. From `needs-human`, the
+  label comes off the pull request too, and the issue's action Notices are
+  dismissed: the Owner has answered them.
+- **What the coder is given.** Its next round's prompt has a section, "The
+  Owner's comments to act on first", ahead of any reviewers' blocking
+  comments. Each Owner Comment is a blocking comment from the Owner,
+  quoted, and an inline one keeps its file and line:
+  "src/basket.ts line 1 (the Owner): use the existing formatPrice
+  helper". It needs no Proof, even on a Floor that requires Proofs. Sent
+  back from `needs-review`, the reviewers' last blocking comments are left
+  out, as the coder had fixed them; from `needs-work` or `needs-human`,
+  they follow the Owner's.
+- **Running work finishes first.** A step running on the issue, such as
+  a review round, QA or the coder's run, is never stopped. The send-back
+  waits (`pending`, in `owner_send_backs`) and is applied as the step
+  ends, from wherever the step left the issue, `ready-to-merge` included.
+  A step of the issue's work that the running one queued meanwhile, such
+  as QA's after an approval, ends at once. After a restart, a send-back
+  left pending is applied before the issue's next step starts.
+- **The Owner's round counts toward no cap.** The round of review of what
+  the coder delivers is the **Owner's round**. It counts toward no Round
+  Cap: not the Review Loop's, not QA's, not the overall cap, nor the Merge
+  Policy's check that every cap was respected. The round of QA that
+  follows it is part of it, and counts toward no cap either: a QA Round
+  Cap Notice then reads "after 3 rounds, besides the Owner's 1". Stall detection ignores it:
+  it is never judged stalled, and starts no Premise Round. So a Review
+  Loop at its Round Cap minus one that the Owner sends back does not
+  escalate if the Owner's round still has blocking comments: they go back
+  to the coder, and the next round, the reviewers', can reach the cap. Its
+  Notice then says so: "Round Cap reached: PR #2 (#1) still has blocking
+  comments after 2 rounds, besides the Owner's 1." Token Caps apply to it
+  as to any round: a coder paused at its cap stops at its safe point, and
+  takes the Owner's comment up again when it resumes.
+- **Shown as the Owner's.** The coder takes the Owner's Handoff, a
+  `handoff` event from `owner`, saying the round is the Owner's. The App
+  comments on the pull request, "**Sent back by the Owner** in AI Office",
+  linking the comment. The coder's Handoff to the reviewers lists the
+  Owner's comments as what to check, and the reviewers' Handoff after it
+  starts "The Owner's round, which counts toward no Round Cap". The
+  Scorecard records each as a hand-back from the Owner to the coder that
+  took it (`ownerRounds`), and leaves the Owner's rounds out of the rounds
+  to approval.
+- **Nothing to send back.** At `ready-to-merge`, merged or closed,
+  nothing moves, and the App replies "Nothing to send back: #14 is ready
+  to merge" (or "is merged", or "is closed"), naming the issue or pull
+  request the comment was on. An Owner Comment with nothing after
+  `@ai-office` sends nothing back.
+
+#### Send back to the coder
+
+A pull request at `needs-human` need not be taken over on GitHub (FR-189).
+Its action Notice on the [Notice Board](notices-and-skills.md#the-notice-board),
+and its issue's card on the Floor's
+[wall board](notices-and-skills.md#the-wall-board), offer **Send back to
+the coder**. It opens a box for a note of up to 2,000 characters: what the
+coder is to do, such as "QA is right, the empty-basket case must show the
+message". **Send back** sends it; **Cancel** closes the box.
+
+- **It does what an Owner Comment does at `needs-human`.** The issue goes
+  to `needs-work`, the label comes off the pull request, and the issue's
+  action Notices are dismissed: the Owner has answered them. The coder's
+  next round takes the note first, as a blocking comment from the Owner
+  needing no Proof, ahead of the reviewers'. That round is the Owner's: it
+  counts toward no Round Cap, and stall detection ignores it, as above. The
+  Owner's Handoff says the Owner sent it back "from AI Office".
+- **GitHub keeps the record.** The App posts the note on the pull request,
+  quoted under the heading "From the Owner, via AI Office:", followed by
+  what "**Sent back by the Owner** in AI Office" says. It is one comment.
+  The note is redacted before it is kept or posted. That comment is never
+  read again as an Owner Comment: the App wrote it, and the Owner Comment
+  reader passes over any comment under that heading, whoever GitHub says
+  wrote it.
+- **Only from `needs-human`.** At any other stage nothing is sent back,
+  and the Owner is told where the issue is instead ("Issue #1 is at
+  needs-review, not at needs-human: nothing was sent back."). To send back
+  work at an earlier stage, write an Owner Comment.
+- **API.** `POST /api/floors/:floorId/issues/:issue/send-back` with
+  `{"note":"…"}`, for the Owner only (a signed-in session and its CSRF
+  token). The note is trimmed and must be 1 to 2,000 characters, or the
+  answer is `400`. It answers `{"from":"needs-human","when":"now"}` (or
+  `"after_step"`, once a step running on the issue ends), `409
+  not_needs_human` for an issue not at `needs-human`, and `404` for an
+  unknown Floor (`registerSendBackRoutes` in the server; `sendBack` with
+  `source: "ai-office"` and `onlyFrom: "needs-human"` in
+  `@ai-office/orchestrator`).
 
 #### Proofs
 

@@ -12,11 +12,14 @@ import {
   planDrafters,
   planSchema,
   planCheckSchema,
+  batchGoalSchema,
   wrapUpSchema,
+  type BatchGoal,
   type Acknowledger,
   type BatchStatus,
   type KickoffResponse,
   type PlanDrafter,
+  type PlanFiled,
   type PlanItem,
   type PlanLeftOut,
   type PlanOverlap,
@@ -63,6 +66,17 @@ export interface NewBatch {
   readonly onePullRequest?: boolean;
   /** Its Plan Check before the Kickoff (FR-164); null (or absent) for none. */
   readonly planCheck?: PlanCheck | null;
+  /**
+   * What it was made for (Steering work in flight PRD, FR-173), redacted;
+   * null (or absent) when not known.
+   */
+  readonly goal?: BatchGoal | null;
+  /**
+   * A Recurring Goal's run proposed it (Steering work in flight PRD,
+   * FR-175): its work is scheduled work, queued behind the Owner's, even
+   * once the Owner approves its Plan. Absent for the Owner's own Batches.
+   */
+  readonly scheduled?: boolean;
 }
 
 export interface BatchRecord extends NewBatch {
@@ -76,6 +90,7 @@ export interface BatchRecord extends NewBatch {
   /** Its Wrap-up's results; null until it finishes. */
   readonly wrapUp: WrapUp | null;
   readonly planCheck: PlanCheck | null;
+  readonly goal: BatchGoal | null;
 }
 
 /** An assigned Agent's acknowledgement of the Plan at the Kickoff. */
@@ -101,10 +116,23 @@ export interface PlanContent {
   readonly leftOut: readonly PlanLeftOut[];
   /** The version the Owner edited, which this one replans; none (or null) otherwise. */
   readonly editedFrom?: number | null;
+  /**
+   * The note the Owner sent `editedFrom` back with, which this one replans
+   * against (redacted; FR-188); none (or null) otherwise.
+   */
+  readonly changesRequested?: string | null;
+  /**
+   * The issues the Manager filed for the Owner's requests for changes that
+   * this version still plans, with the issue each was split from (FR-188,
+   * §5 scenario 6); none otherwise.
+   */
+  readonly filed?: readonly PlanFiled[];
 }
 
 export interface PlanRecord extends PlanContent {
   readonly editedFrom: number | null;
+  readonly changesRequested: string | null;
+  readonly filed: readonly PlanFiled[];
   readonly batchId: number;
   readonly version: number;
   /** The Floor's Manager, whose Plan it is. */
@@ -135,13 +163,22 @@ export interface BatchStore {
   list(floorId: string, limit: number): Promise<BatchRecord[]>;
   /** The Batches awaiting approval or in progress, oldest first: a Floor's, or every Floor's. */
   open(floorId?: string): Promise<BatchRecord[]>;
-  /** Keeps the next version of a Batch's Plan. */
+  /**
+   * Keeps the next version of a Batch's Plan. With `planCheck`, the
+   * Batch's Plan Check is now that version's (null: it needed none).
+   */
   addPlan(
     batchId: number,
     plan: PlanContent,
     agentId: string,
     at: Date,
+    planCheck?: PlanCheck | null,
   ): Promise<PlanRecord>;
+  /**
+   * Adds issues the Manager filed for the Owner's request for changes to
+   * the Batch's issues (FR-188), each once.
+   */
+  addIssues(batchId: number, issues: readonly number[]): Promise<void>;
   /** A Batch's Plans, oldest version first. */
   plans(batchId: number): Promise<PlanRecord[]>;
   latestPlan(batchId: number): Promise<PlanRecord | undefined>;
@@ -168,6 +205,12 @@ export interface BatchStore {
    * (P2-3): its pull request then always goes to the Owner.
    */
   chatIssue(floorId: string, issue: number): Promise<boolean>;
+  /**
+   * Whether the issue's work is scheduled work (Steering work in flight
+   * PRD, FR-175): it is in a started Batch a Recurring Goal's run proposed
+   * on the Floor, and in no open Batch of the Owner's.
+   */
+  scheduledIssue(floorId: string, issue: number): Promise<boolean>;
   /** Keeps an Agent's Kickoff acknowledgement, unless it has one: false then. */
   acknowledge(
     batchId: number,
@@ -199,6 +242,8 @@ export function memoryBatchStore(): BatchStore & {
     structuredClone({
       ...plan,
       editedFrom: plan.editedFrom ?? null,
+      changesRequested: plan.changesRequested ?? null,
+      filed: plan.filed ?? [],
       batchId,
       version,
       agentId,
@@ -214,6 +259,7 @@ export function memoryBatchStore(): BatchStore & {
         chatMessageId: batch.chatMessageId ?? null,
         onePullRequest: batch.onePullRequest ?? false,
         planCheck: batch.planCheck ?? null,
+        goal: batch.goal ?? null,
         issues: [...batch.issues],
         id: nextId,
         startedAt: batch.status === "in_progress" ? batch.createdAt : null,
@@ -235,6 +281,21 @@ export function memoryBatchStore(): BatchStore & {
             record.chatMessageId !== null &&
             record.issues.includes(issue),
         ),
+      );
+    },
+
+    scheduledIssue(floorId, issue) {
+      const holding = [...records.values()].filter(
+        (record) =>
+          record.floorId === floorId &&
+          record.status !== "finished" &&
+          record.issues.includes(issue),
+      );
+      return Promise.resolve(
+        holding.some(
+          (record) =>
+            record.scheduled === true && record.status === "in_progress",
+        ) && holding.every((record) => record.scheduled === true),
       );
     },
 
@@ -268,15 +329,22 @@ export function memoryBatchStore(): BatchStore & {
       );
     },
 
-    addPlan(batchId, plan, agentId, at) {
+    addPlan(batchId, plan, agentId, at, planCheck) {
       const kept = versions.get(batchId);
-      if (kept === undefined) {
+      const record = records.get(batchId);
+      if (kept === undefined || record === undefined) {
         return Promise.reject(
           new Error(`There is no Batch ${String(batchId)}.`),
         );
       }
       const next = planOf(batchId, plan, agentId, kept.length + 1, at);
       kept.push(next);
+      if (planCheck !== undefined) {
+        records.set(batchId, {
+          ...record,
+          planCheck: structuredClone(planCheck),
+        });
+      }
       return Promise.resolve(copyPlan(next));
     },
 
@@ -288,6 +356,17 @@ export function memoryBatchStore(): BatchStore & {
       return Promise.resolve(
         latest === undefined ? undefined : copyPlan(latest),
       );
+    },
+
+    addIssues(batchId, issues) {
+      const record = records.get(batchId);
+      if (record !== undefined) {
+        records.set(batchId, {
+          ...record,
+          issues: [...new Set([...record.issues, ...issues])],
+        });
+      }
+      return Promise.resolve();
     },
 
     markInProgress(id, at) {
@@ -401,6 +480,8 @@ const batchOf = (row: BatchRow): BatchRecord => ({
   onePullRequest: row.onePullRequest,
   planCheck:
     row.planCheck === null ? null : planCheckSchema.parse(row.planCheck),
+  goal: row.goal === null ? null : batchGoalSchema.parse(row.goal),
+  ...(row.scheduled ? { scheduled: true } : {}),
 });
 
 type AcknowledgementRow = typeof batchAcknowledgements.$inferSelect;
@@ -428,6 +509,7 @@ const {
   overlaps: overlapsSchema,
   parallel: parallelSchema,
   leftOut: leftOutSchema,
+  filed: filedSchema,
 } = planSchema.shape;
 
 const planOf = (row: PlanRow): PlanRecord => ({
@@ -441,6 +523,8 @@ const planOf = (row: PlanRow): PlanRecord => ({
   parallel: parallelSchema.parse(row.parallel),
   leftOut: leftOutSchema.parse(row.leftOut),
   editedFrom: row.editedFrom,
+  changesRequested: row.changesRequested,
+  filed: filedSchema.parse(row.filed),
   createdAt: row.createdAt,
 });
 
@@ -461,6 +545,8 @@ const planValues = (
   parallel: plan.parallel,
   leftOut: plan.leftOut,
   editedFrom: plan.editedFrom ?? null,
+  changesRequested: plan.changesRequested ?? null,
+  filed: plan.filed ?? [],
   createdAt: at,
 });
 
@@ -481,6 +567,8 @@ export function databaseBatchStore(db: Database): BatchStore {
             chatMessageId: batch.chatMessageId ?? null,
             onePullRequest: batch.onePullRequest ?? false,
             planCheck: batch.planCheck ?? null,
+            goal: batch.goal ?? null,
+            scheduled: batch.scheduled ?? false,
           })
           .returning();
         if (row === undefined) {
@@ -509,6 +597,24 @@ export function databaseBatchStore(db: Database): BatchStore {
         )
         .limit(1);
       return row !== undefined;
+    },
+
+    async scheduledIssue(floorId, issue) {
+      const holding = await db
+        .select({ status: batches.status, scheduled: batches.scheduled })
+        .from(batches)
+        .where(
+          and(
+            eq(batches.floorId, floorId),
+            inArray(batches.status, ["awaiting_approval", "in_progress"]),
+            sql`${issue} = ANY(${batches.issues})`,
+          ),
+        );
+      return (
+        holding.some(
+          ({ status, scheduled }) => scheduled && status === "in_progress",
+        ) && holding.every(({ scheduled }) => scheduled)
+      );
     },
 
     async get(id) {
@@ -540,7 +646,7 @@ export function databaseBatchStore(db: Database): BatchStore {
       return rows.map(batchOf);
     },
 
-    addPlan: (batchId, plan, agentId, at) =>
+    addPlan: (batchId, plan, agentId, at, planCheck) =>
       db.transaction(async (tx) => {
         // One version at a time per Batch: its row is locked meanwhile.
         await tx.execute(
@@ -558,6 +664,12 @@ export function databaseBatchStore(db: Database): BatchStore {
           .returning();
         if (row === undefined) {
           throw new Error("The Plan was not stored.");
+        }
+        if (planCheck !== undefined) {
+          await tx
+            .update(batches)
+            .set({ planCheck })
+            .where(eq(batches.id, batchId));
         }
         return planOf(row);
       }),
@@ -579,6 +691,25 @@ export function databaseBatchStore(db: Database): BatchStore {
         .orderBy(desc(plans.version))
         .limit(1);
       return row === undefined ? undefined : planOf(row);
+    },
+
+    async addIssues(batchId, issues) {
+      if (issues.length === 0) {
+        return;
+      }
+      await db.transaction(async (tx) => {
+        const [row] = await tx
+          .select({ issues: batches.issues })
+          .from(batches)
+          .where(eq(batches.id, batchId))
+          .for("update");
+        if (row !== undefined) {
+          await tx
+            .update(batches)
+            .set({ issues: [...new Set([...row.issues, ...issues])] })
+            .where(eq(batches.id, batchId));
+        }
+      });
     },
 
     async markInProgress(id, at) {

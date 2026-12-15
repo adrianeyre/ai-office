@@ -611,8 +611,11 @@ and takes in only the Owner's issues.
    - **SSL verification:** enabled.
 4. **On the App's Permissions & events page**, under **Subscribe to
    events**, tick **Issues**, **Label**, **Push**, **Pull request**,
-   **Check run** and **Check suite**. The permissions in the table above
-   already allow them.
+   **Check run**, **Check suite**, **Issue comment**, **Pull request
+   review** and **Pull request review comment**. The permissions in the
+   table above already allow them. The last three bring
+   [Owner Comments](../guide/issue-pipeline.md#owner-comments) at once;
+   without them, intake's next check finds them.
 
 | Delivery                                                   | What AI Office does at once                                      |
 | ---------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -621,6 +624,7 @@ and takes in only the Owner's issues.
 | An issue or pull request closed                            | Checks the open Batches for issues whose dependencies are done   |
 | A pull request opened or pushed to, a check run or suite   | Has the Merge Policy look at CI again, if it is waiting for it   |
 | A push, a pull request change, a check run or suite        | Has the Branches page read the Floor's branches again            |
+| A comment written, a review submitted or an inline review comment written | Acts on it if it is an [Owner Comment](../guide/issue-pipeline.md#owner-comments) |
 
 A delivery whose `X-Hub-Signature-256` does not match the secret is
 refused with `401`, and nothing reads it. While webhooks are off in

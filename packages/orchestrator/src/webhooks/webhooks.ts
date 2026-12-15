@@ -1,7 +1,17 @@
 import { createHash } from "node:crypto";
 
-import { repositoryChanges, type EventBus } from "@ai-office/events";
-import { parseWebhookPayload, verifyWebhookSignature } from "@ai-office/github";
+import {
+  configChanged,
+  hiddenChange,
+  repositoryChanges,
+  settingChange,
+  type EventBus,
+} from "@ai-office/events";
+import {
+  parseWebhookComment,
+  parseWebhookPayload,
+  verifyWebhookSignature,
+} from "@ai-office/github";
 import {
   pipelineLabels,
   roleLabelPrefix,
@@ -17,6 +27,7 @@ import type { FloorStore } from "../floors/store.ts";
 import type { Intake } from "../intake/intake.ts";
 import type { MergeFlow } from "../merge/merge.ts";
 import type { OfficeSettingsStore } from "../office/settings.ts";
+import type { OwnerComments } from "../owner-comments/owner-comments.ts";
 
 // The GitHub App's webhooks (PRD FR-8): with AI Office reachable from
 // GitHub, the Owner turns them on in the office admin with the App's
@@ -33,9 +44,14 @@ import type { OfficeSettingsStore } from "../office/settings.ts";
 //   Merge Policy's wait for CI (FR-29), which reads check runs alone;
 // - a push, a pull request change, a check run or a check suite: a
 //   `repository.changed` event, on which the Branches page and its cache
-//   read the Floor's branches from GitHub again.
+//   read the Floor's branches from GitHub again;
+// - a comment written on an issue or pull request, a review submitted or
+//   an inline review comment written: Owner Comments (ADR 0022), which
+//   act on it if it is one. Its text is the delivery's, as GitHub signed
+//   it when the comment was created; an edit or a deletion starts nothing.
 // Labels on GitHub stay the source of truth: a webhook only says when to
-// look, never what to do, so a delivery's payload is not trusted further.
+// look, never what to do, so a delivery's payload is not trusted further,
+// but for a comment's author and its text as created.
 //
 // A delivery is acted on once (W1-1). GitHub signs the body alone, not
 // `X-GitHub-Delivery`, so whoever holds one delivery could send it again
@@ -55,7 +71,8 @@ export interface WebhookDelivery {
 }
 
 /** What a delivery started. */
-export type WebhookAction = "intake" | "labels" | "batches" | "ci";
+export type WebhookAction =
+  "intake" | "labels" | "batches" | "ci" | "owner-comment";
 
 export type WebhookOutcome =
   /** Webhooks are off: the delivery is not looked at. */
@@ -78,6 +95,7 @@ export interface WebhookTargets {
   readonly intake?: Pick<Intake, "trigger" | "recheckLabels">;
   readonly batches?: Pick<Batches, "trigger">;
   readonly merge?: Pick<MergeFlow, "ciChanged">;
+  readonly ownerComments?: Pick<OwnerComments, "received">;
 }
 
 export const webhookErrorCodes = {
@@ -212,18 +230,17 @@ export function createGitHubWebhooks(options: {
         { enabled: update.enabled, sealedSecret },
         now(),
       );
-      // Which setting changed, never the secret's value.
-      const keys = [
-        ...(kept.enabled === update.enabled ? [] : ["webhooks.enabled"]),
-        ...(update.secret === undefined ? [] : ["webhooks.secret"]),
+      // Never the secret's value.
+      const changes = [
+        ...(kept.enabled === update.enabled
+          ? []
+          : [settingChange("webhooks.enabled", kept.enabled, update.enabled)]),
+        ...(update.secret === undefined
+          ? []
+          : [hiddenChange("webhooks.secret")]),
       ];
-      if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "office",
-          keys,
-        });
+      if (changes.length > 0) {
+        await events.publish(configChanged({ scope: "office" }, changes));
       }
       return { enabled: update.enabled, secretSet: sealedSecret !== null };
     },
@@ -266,12 +283,17 @@ export function createGitHubWebhooks(options: {
       if (floor === undefined) {
         return { status: "accepted", started: [] };
       }
-      const started = webhookActions(delivery.event ?? "", payload).filter(
-        (action) =>
-          action === "batches"
-            ? targets.batches !== undefined
-            : action === "ci"
-              ? targets.merge !== undefined
+      const comment = parseWebhookComment(delivery.event, delivery.body);
+      const started = [
+        ...webhookActions(delivery.event ?? "", payload),
+        ...(comment === undefined ? [] : ["owner-comment" as const]),
+      ].filter((action) =>
+        action === "batches"
+          ? targets.batches !== undefined
+          : action === "ci"
+            ? targets.merge !== undefined
+            : action === "owner-comment"
+              ? targets.ownerComments !== undefined
               : targets.intake !== undefined,
       );
       const change = repositoryChanges.find(
@@ -293,6 +315,10 @@ export function createGitHubWebhooks(options: {
           void targets.intake?.trigger();
         } else if (action === "batches") {
           void targets.batches?.trigger();
+        } else if (action === "owner-comment") {
+          if (comment !== undefined) {
+            void targets.ownerComments?.received(floor, comment);
+          }
         } else {
           targets.merge?.ciChanged(floor.id);
         }

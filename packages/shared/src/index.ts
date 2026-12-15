@@ -1146,6 +1146,7 @@ export {
   maxDesignDepartureLength,
   maxDesignDepartures,
   maxPlanAnnotationLength,
+  maxPlanChangeRequestLength,
   maxPlanFileLength,
   maxPlanFiles,
   maxPlanNoteLength,
@@ -1154,6 +1155,7 @@ export {
   maxPlanFindingLength,
   maxPlanFindings,
   planApprovalSchema,
+  planChangeRequestSchema,
   planCheckAnswerSchema,
   planCheckSchema,
   planDecisionAnswerSchema,
@@ -1165,6 +1167,7 @@ export {
   planRevisionSchema,
   planDrafters,
   planEditSchema,
+  planFiledSchema,
   planItemSchema,
   planLeftOutSchema,
   planOverlapSchema,
@@ -1185,6 +1188,7 @@ export {
   type KickoffResponse,
   type Plan,
   type PlanApproval,
+  type PlanChangeRequest,
   type PlanCheck,
   type PlanDecisionAnswer,
   type PlanDraft,
@@ -1194,6 +1198,7 @@ export {
   type PlanRevision,
   type PlanDrafter,
   type PlanEdit,
+  type PlanFiled,
   type PlanItem,
   type PlanLeftOut,
   type PlanOverlap,
@@ -1202,6 +1207,13 @@ export {
   type WrapUpIssue,
   type WrapUpOutcome,
   whiteboardPath,
+} from "./batches.ts";
+export {
+  batchGoalKinds,
+  batchGoalSchema,
+  maxBatchGoalLength,
+  type BatchGoal,
+  type BatchGoalKind,
 } from "./batches.ts";
 export {
   chatRequestFence,
@@ -1220,6 +1232,14 @@ export {
   type RequestIssue,
   type RequestReading,
 } from "./chat-requests.ts";
+export {
+  maxPlanNewIssues,
+  newIssueRefPattern,
+  planChangesSchema,
+  planNewIssueSchema,
+  type PlanChanges,
+  type PlanNewIssue,
+} from "./plan-changes.ts";
 export {
   maxMemoryEntries,
   maxMemoryEntryLength,
@@ -1770,6 +1790,23 @@ export {
   type RecurringGoalUpdate,
 } from "./recurring-goals.ts";
 export {
+  isOwnerNoteFromAiOffice,
+  maxOwnerCommentEventText,
+  maxOwnerNote,
+  ownerCommentActions,
+  ownerCommentKinds,
+  ownerCommentPrefix,
+  ownerCommentText,
+  ownerNoteHeading,
+  sendBackErrorCodes,
+  sendBackToCoderRequestSchema,
+  sendBackToCoderResponseSchema,
+  type OwnerCommentAction,
+  type OwnerCommentKind,
+  type SendBackToCoderRequest,
+  type SendBackToCoderResponse,
+} from "./owner-comments.ts";
+export {
   sweepDecisionSchema,
   sweepIssueSchema,
   sweepNameSchema,
@@ -1780,3 +1817,25 @@ export {
   type SweepOutcome,
   type SweepRunner,
 } from "./sweeps.ts";
+export {
+  floorSecretCreateSchema,
+  floorSecretErrorCodes,
+  floorSecretListSchema,
+  floorSecretNameSchema,
+  floorSecretSchema,
+  floorSecretStageNames,
+  floorSecretStages,
+  floorSecretStagesSchema,
+  floorSecretUpdateSchema,
+  floorSecretValueContext,
+  floorSecretValueSchema,
+  floorSecretWarning,
+  maxFloorSecretNameLength,
+  maxFloorSecretValueLength,
+  type FloorSecret,
+  type FloorSecretCreate,
+  type FloorSecretErrorCode,
+  type FloorSecretList,
+  type FloorSecretStage,
+  type FloorSecretUpdate,
+} from "./floor-secrets.ts";

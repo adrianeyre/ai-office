@@ -103,18 +103,18 @@ const cases: Case[] = [
         Grok: "grok-4",
       });
       expect(await events()).toEqual([
-        {
+        expect.objectContaining({
           type: "config.changed",
           version: 1,
           scope: "office",
           keys: ["aiProviders.Grok.defaultModel"],
-        },
-        {
+        }),
+        expect.objectContaining({
           type: "config.changed",
           version: 1,
           scope: "office",
           keys: ["aiProviders.Claude.defaultModel"],
-        },
+        }),
       ]);
     },
   ],

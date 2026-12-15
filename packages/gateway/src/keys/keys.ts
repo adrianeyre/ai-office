@@ -1,6 +1,13 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
-import type { EventBus } from "@ai-office/events";
+import {
+  configChanged,
+  hiddenChange,
+  settingChange,
+  settingChanges,
+  type ConfigChange,
+  type EventBus,
+} from "@ai-office/events";
 import {
   gatewayKeyErrorCodes,
   gatewayKeyHintLength,
@@ -288,22 +295,25 @@ export function createGatewayKeys(options: GatewayKeysOptions): GatewayKeys {
     }
   };
 
+  // A key is named, never shown: its value is hidden.
   const changed = (
-    keys: string[],
+    changes: readonly ConfigChange[],
     agent?: { readonly id: string; readonly floorId: string | null },
   ) =>
-    events.publish({
-      type: "config.changed",
-      version: 1,
-      scope: "gateway",
-      ...(agent === undefined
-        ? {}
-        : {
-            agentId: agent.id,
-            ...(agent.floorId === null ? {} : { floorId: agent.floorId }),
-          }),
-      keys,
-    });
+    events.publish(
+      configChanged(
+        {
+          scope: "gateway",
+          ...(agent === undefined
+            ? {}
+            : {
+                agentId: agent.id,
+                ...(agent.floorId === null ? {} : { floorId: agent.floorId }),
+              }),
+        },
+        changes,
+      ),
+    );
 
   const notFound = (id: string) =>
     new GatewayKeyError(
@@ -345,7 +355,7 @@ export function createGatewayKeys(options: GatewayKeysOptions): GatewayKeys {
     // A key made with its Agent is part of `agent.created`; a rotation is
     // the Owner's change.
     if (rotated) {
-      await changed(["gatewayKeys.rotated"], agent);
+      await changed([hiddenChange("gatewayKeys.rotated")], agent);
     }
     return gatewayKeyInfo(added);
   };
@@ -440,7 +450,7 @@ export function createGatewayKeys(options: GatewayKeysOptions): GatewayKeys {
           `A Gateway Key in use is already called "${name}".`,
         );
       }
-      await changed(["gatewayKeys.created"]);
+      await changed([settingChange("gatewayKeys.created", null, name)]);
       return { gatewayKey: gatewayKeyInfo(added), key };
     },
 
@@ -459,7 +469,7 @@ export function createGatewayKeys(options: GatewayKeysOptions): GatewayKeys {
         throw notFound(id);
       }
       forgetBrowserAccess();
-      await changed(["gatewayKeys.revoked"]);
+      await changed([settingChange("gatewayKeys.revoked", current.name, null)]);
     },
 
     async update(id, changes) {
@@ -486,11 +496,14 @@ export function createGatewayKeys(options: GatewayKeysOptions): GatewayKeys {
         );
       }
       await changed(
-        Object.keys(changes)
-          .filter(
+        settingChanges(
+          current,
+          updated,
+          Object.keys(changes).filter(
             (change) => changes[change as keyof typeof changes] !== undefined,
-          )
-          .map((change) => `gatewayKeys.${change}`),
+          ),
+          { prefix: "gatewayKeys." },
+        ),
       );
       return gatewayKeyInfo(updated);
     },
@@ -511,12 +524,12 @@ export function createGatewayKeys(options: GatewayKeysOptions): GatewayKeys {
     },
 
     async setProfile(id, profile) {
+      const before = (await store.get(id))?.profile;
       const updated = await store.setProfile(id, profile);
       if (updated === undefined) {
         throw notFound(id);
       }
-      // Which setting changed, never its value.
-      await changed(["gatewayKeys.profile"]);
+      await changed([settingChange("gatewayKeys.profile", before, profile)]);
       return gatewayKeyInfo(updated);
     },
 
@@ -540,10 +553,13 @@ export function createGatewayKeys(options: GatewayKeysOptions): GatewayKeys {
     async revokeAgentKey(agentId) {
       const found = await store.forAgent(agentId);
       if (found !== undefined && (await store.revokeForAgent(agentId, now()))) {
-        await changed(["gatewayKeys.revoked"], {
-          id: agentId,
-          floorId: found.floorId,
-        });
+        await changed(
+          [settingChange("gatewayKeys.revoked", found.name, null)],
+          {
+            id: agentId,
+            floorId: found.floorId,
+          },
+        );
       }
     },
 

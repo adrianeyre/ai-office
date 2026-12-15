@@ -30,6 +30,7 @@ import { cn, selectClass } from "@/lib/utils.ts";
 import { track } from "./activity.ts";
 import { getJson, postJson, readApiError } from "./api.ts";
 import { useEventStream } from "./event-stream.ts";
+import { ScheduledMark } from "./scheduled-mark.tsx";
 import { StageBadge } from "./scene/wall-board-panel.tsx";
 import { sessionQuery } from "./session.ts";
 
@@ -486,11 +487,18 @@ function WorkTable({
                   <StageBadge stage={item.stage} />
                 </td>
                 <td className={td}>
-                  <Badge
-                    tone={item.status === "running" ? "success" : "neutral"}
-                  >
-                    {item.status === "running" ? "Running" : "Queued"}
-                  </Badge>
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <Badge
+                      tone={item.status === "running" ? "success" : "neutral"}
+                    >
+                      {item.status === "running" ? "Running" : "Queued"}
+                    </Badge>
+                    {item.scheduled === true && (
+                      <ScheduledMark
+                        waitingBehindOwner={item.waitingBehindOwner === true}
+                      />
+                    )}
+                  </span>
                 </td>
                 <td className={cn(td, "whitespace-nowrap tabular-nums")}>
                   <time dateTime={since} title={since}>

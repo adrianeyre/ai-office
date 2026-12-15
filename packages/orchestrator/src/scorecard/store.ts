@@ -50,6 +50,12 @@ export interface ScorecardEntry {
    */
   readonly premiseRounds: number;
   readonly premiseRoundsResolved: number;
+  /**
+   * As a work Agent (Steering work in flight PRD, FR-185): the rounds the
+   * Owner sent back to it, which counted toward no Round Cap. None when
+   * absent.
+   */
+  readonly ownerRounds?: number;
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly estimatedCostUsd: number;
@@ -144,6 +150,7 @@ const toEntry = (row: Row): ScorecardEntry => ({
   planFindingsAccepted: row.planFindingsAccepted,
   premiseRounds: row.premiseRounds,
   premiseRoundsResolved: row.premiseRoundsResolved,
+  ownerRounds: row.ownerRounds,
   inputTokens: row.inputTokens,
   outputTokens: row.outputTokens,
   estimatedCostUsd: row.estimatedCostUsd,

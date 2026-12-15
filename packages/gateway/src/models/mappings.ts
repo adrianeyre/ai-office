@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import type { EventBus } from "@ai-office/events";
+import {
+  configChanged,
+  settingChange,
+  type ConfigChange,
+  type EventBus,
+} from "@ai-office/events";
 import {
   maxModelMappings,
   modelMappingErrorCodes,
@@ -81,13 +86,15 @@ export function createModelMappings(
     return cached;
   };
 
-  const changed = (keys: string[]) =>
-    events.publish({
-      type: "config.changed",
-      version: 1,
-      scope: "gateway",
-      keys,
-    });
+  const changed = (changes: readonly ConfigChange[]) =>
+    events.publish(configChanged({ scope: "gateway" }, changes));
+  /** A mapping as `config.changed` records it. */
+  const shown = (mapping: ModelMapping) => ({
+    from: mapping.from,
+    to: mapping.to,
+    aiProvider: mapping.aiProvider,
+    accountType: mapping.accountType,
+  });
 
   const notFound = (id: string) =>
     new ModelMappingError(
@@ -133,7 +140,9 @@ export function createModelMappings(
       if (added === "taken") {
         throw taken(request);
       }
-      await changed(["modelMappings.added"]);
+      await changed([
+        settingChange("modelMappings.added", null, shown(mapping)),
+      ]);
       return mapping;
     },
 
@@ -162,17 +171,26 @@ export function createModelMappings(
       if (updated === "taken") {
         throw taken(request);
       }
-      await changed(["modelMappings.changed"]);
+      await changed([
+        settingChange("modelMappings.changed", shown(current), shown(updated)),
+      ]);
       return updated;
     },
 
     async remove(id) {
+      const current = (await load()).find((mapping) => mapping.id === id);
       const removed = await store.remove(id);
       cached = undefined;
       if (!removed) {
         throw notFound(id);
       }
-      await changed(["modelMappings.deleted"]);
+      await changed([
+        settingChange(
+          "modelMappings.deleted",
+          current === undefined ? null : shown(current),
+          null,
+        ),
+      ]);
     },
   };
 }

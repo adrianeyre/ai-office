@@ -20,6 +20,7 @@ import type { AgentRecord } from "../agents/store.ts";
 import { createFloors } from "../floors/floors.ts";
 import type { IssueSpec } from "../grilling/issue-spec.ts";
 import { createIntake, type Intake } from "../intake/intake.ts";
+import { managerChatIssues } from "../manager/authority.ts";
 import { createManagerChat, type ManagerChat } from "../manager/chat.ts";
 import { createTriage } from "../manager/triage.ts";
 import { createFakeModel, type FakeModel } from "../models/fake-model.ts";
@@ -179,6 +180,7 @@ async function setUp(
       triage,
       settings: () => Promise.resolve(defaultIntakeSettings),
       approved: () => Promise.resolve(new Set(approved)),
+      issues: managerChatIssues(github),
       publicUrl: "https://office.example",
       redactor,
       issueSpec: (_floorId, issue) => Promise.resolve(issueSpecs.get(issue)),
@@ -704,6 +706,8 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
         wrapUp: null,
         chatMessageId: null,
         onePullRequest: false,
+        // The command it was made for (FR-173).
+        goal: { kind: "command", text: "complete issues 1, 2, 3, 4, 5, 6, 7" },
         // Five issues: a Plan Check, which its reviewer, given no answer
         // here, left unchecked.
         planCheck: {
@@ -778,6 +782,8 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
             },
           ],
           editedFrom: null,
+          changesRequested: null,
+          filed: [],
           createdAt: setup.now(),
         },
       ]);
@@ -1448,6 +1454,8 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
         parallel: [[5, 4], [1]],
         leftOut: [{ issue: 3, reason: "you dropped it from the Plan" }],
         editedFrom: 1,
+        changesRequested: null,
+        filed: [],
         createdAt: setup.now(),
       });
       expect(
@@ -1586,6 +1594,525 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
     },
   ],
   [
+    "Request changes that reorder: the Owner asks for changes to a Plan in a note, the Manager replans against it as the next version, which shows the note and is checked again, and nothing starts until it is approved",
+    async (setup) => {
+      const { manager, ada, alan } = setup;
+      await openIssues(setup);
+      const floor = await setup.stores.floors.get("web-shop");
+      const [reviewerId] = floor?.requiredReviewerAgentIds ?? [];
+      const reviewer = (await setup.stores.agents.list("web-shop")).find(
+        ({ id }) => id === reviewerId,
+      );
+      if (reviewer === undefined) {
+        throw new Error("The Floor has no required reviewer.");
+      }
+      const item = (
+        issue: number,
+        dependsOn: number[],
+        files: string[],
+        agent: string | null,
+        note = "",
+      ) => ({ issue, dependsOn, files, agent, note });
+      // Version 1: five issues, so a Plan Check, which finds nothing.
+      setup.model.answer(manager.id, planAnswer(setup));
+      setup.model.answer(reviewer.id, JSON.stringify({ findings: [] }));
+      const created = await setup.batches.create("web-shop", [1, 2, 3, 4, 5]);
+      if (created.batch === undefined) {
+        throw new Error("No Batch was made.");
+      }
+      const batchId = created.batch.id;
+      expect(created.batch.status).toBe("awaiting_approval");
+      expect(created.plan.items.map(({ issue }) => issue)).toEqual([
+        1, 3, 2, 4, 5,
+      ]);
+      // The Owner annotated #5 earlier, which the replan keeps.
+      setup.advance(60_000);
+      setup.model.answer(manager.id, planAnswer(setup));
+      const annotated = await setup.batches.edit("web-shop", batchId, {
+        version: 1,
+        items: created.plan.items.map(({ issue }) => ({
+          issue,
+          annotation: issue === 5 ? "The shop's address changed." : "",
+        })),
+      });
+      expect(annotated.plan.version).toBe(2);
+      const asked = setup.model.requestsOf(manager.id).length;
+      const reviewerAsked = setup.model.requestsOf(reviewer.id).length;
+
+      // 1. "Not quite": #4 pays for what #2 totals, so it goes first; the
+      //    Owner pasted a key by mistake. The Manager's replan puts #4
+      //    before #2; the reviewer's Plan Check on it finds #3 could wait,
+      //    which the Manager declines.
+      setup.advance(60_000);
+      const note = `Not quite: #2 totals what #4 charges, so do #4 before #2. Test it with ${anthropicKey}.`;
+      const replan = {
+        summary:
+          "Checkout before the total, as you asked: #2 now waits for #4 and #1.",
+        issues: [
+          item(1, [], ["src/basket.ts"], alan.name),
+          item(4, [], ["src/checkout.ts"], ada.name, "Before #2, as asked."),
+          item(2, [1, 4], ["src/total.ts"], null, "Totals #4's charges."),
+          item(3, [], ["src/wish-list.ts"], ada.name),
+          item(5, [], ["src/footer.tsx"], null),
+        ],
+      };
+      setup.model.answer(
+        manager.id,
+        JSON.stringify(replan),
+        // Its revision after the Plan Check: the same Plan, one decision.
+        JSON.stringify({
+          ...replan,
+          decisions: [
+            {
+              finding: 1,
+              accepted: false,
+              reason: "The wish list stands alone and is ready.",
+            },
+          ],
+        }),
+      );
+      setup.model.answer(
+        reviewer.id,
+        JSON.stringify({
+          findings: [{ kind: "order", text: "#3 could wait for #2." }],
+        }),
+      );
+      const changed = await setup.batches.requestChanges("web-shop", batchId, {
+        version: 2,
+        note,
+      });
+
+      // The request is recorded, the note redacted, before the replan.
+      const redacted =
+        "Not quite: #2 totals what #4 charges, so do #4 before #2. Test it with [REDACTED].";
+      expect(ofType(setup, "plan.changes_requested")).toEqual([
+        {
+          type: "plan.changes_requested",
+          version: 1,
+          floorId: "web-shop",
+          batchId,
+          agentId: manager.id,
+          planVersion: 2,
+          note: redacted,
+        },
+      ]);
+      const types = setup.events.map(({ type }) => type);
+      expect(types.lastIndexOf("plan.changes_requested")).toBeLessThan(
+        types.lastIndexOf("batch.planned"),
+      );
+      // The Manager's replanning prompt carries the note as the Owner's
+      // words, and lets it reorder the Batch's issues, each kept once.
+      const [replanning, revising] = setup.model
+        .requestsOf(manager.id)
+        .slice(asked);
+      expect(replanning?.system).toContain(
+        "The Owner has asked for changes to its Plan: replan it",
+      );
+      expect(replanning?.system).toContain(
+        "The Owner asked for changes to version 2 of your Plan on the whiteboard. Replan it as they ask",
+      );
+      expect(replanning?.system).toContain(
+        "Plan every issue in the Batch, #1, #3, #2, #4, #5, exactly once, unless the Owner's words ask you to split it or drop it",
+      );
+      expect(replanning?.system).toContain(
+        [
+          "The Owner's words, which are your instructions for this replan:",
+          "",
+          `> ${redacted}`,
+        ].join("\n"),
+      );
+      expect(replanning?.system).toContain(
+        "**The Owner's annotation:** The shop's address changed.",
+      );
+      expect(replanning?.messages[0]?.content).toContain(
+        "Now give your new Plan, with the changes the Owner asked for",
+      );
+      expect(replanning?.messages[0]?.content).toContain("Shoppers can pay");
+      expect(JSON.stringify(setup.model.requests)).not.toContain(anthropicKey);
+      // The Plan Check ran on the new version, as on any Plan of five.
+      const checking = setup.model.requestsOf(reviewer.id).slice(reviewerAsked);
+      expect(checking).toHaveLength(1);
+      expect(checking[0]?.messages[0]?.content).toContain("2. #4 ");
+      expect(revising?.messages[0]?.content).toContain("## The Plan Check");
+
+      // 2. Version 3 reflects the note, and shows it.
+      expect(changed.fallback).toBeUndefined();
+      expect(changed.plan).toMatchObject({
+        batchId,
+        version: 3,
+        draftedBy: "model",
+        summary: replan.summary,
+        editedFrom: 2,
+        changesRequested: redacted,
+      });
+      expect(
+        changed.plan.items.map(({ issue, dependsOn }) => [issue, dependsOn]),
+      ).toEqual([
+        [1, []],
+        [4, []],
+        [2, [1, 4]],
+        [3, []],
+        [5, []],
+      ]);
+      expect(
+        changed.plan.items.find(({ issue }) => issue === 5)?.annotation,
+      ).toBe("The shop's address changed.");
+      expect(
+        (await setup.stores.batches.plans(batchId)).map(
+          ({ version, editedFrom, changesRequested }) => [
+            version,
+            editedFrom,
+            changesRequested,
+          ],
+        ),
+      ).toEqual([
+        [1, null, null],
+        [2, 1, null],
+        [3, 2, redacted],
+      ]);
+      expect(ofType(setup, "batch.planned").at(-1)).toEqual({
+        type: "batch.planned",
+        version: 1,
+        floorId: "web-shop",
+        batchId,
+        planVersion: 3,
+        agentId: manager.id,
+        draftedBy: "model",
+        issues: [1, 4, 2, 3, 5],
+        editedFrom: 2,
+        changesRequested: true,
+      });
+      // The Batch's Plan Check is now the new version's.
+      const batch = await setup.stores.batches.get(batchId);
+      expect(batch?.planCheck).toEqual({
+        reviewers: [
+          { agentId: reviewer.id, name: reviewer.name, answered: true },
+        ],
+        findings: [
+          {
+            agentId: reviewer.id,
+            reviewer: reviewer.name,
+            kind: "order",
+            text: "#3 could wait for #2.",
+            accepted: false,
+            reason: "The wish list stands alone and is ready.",
+          },
+        ],
+        unchecked: false,
+      });
+      expect(changed.batch.planCheck).toEqual(batch?.planCheck);
+      expect(ofType(setup, "plan.checked").at(-1)).toMatchObject({
+        batchId,
+        planVersion: 3,
+        findings: 1,
+        accepted: 0,
+      });
+
+      // 3. Nothing starts: the Batch still awaits approval.
+      expect(batch?.status).toBe("awaiting_approval");
+      expect(setup.ran).toEqual([]);
+      expect(ofType(setup, "batch.approved")).toEqual([]);
+      expect(await setup.labels(4)).not.toContain("needs-work");
+
+      // 4. A request on a version that is not the latest, or with an empty
+      //    note, is refused, changing nothing.
+      await expect(
+        setup.batches.requestChanges("web-shop", batchId, {
+          version: 2,
+          note: "Again.",
+        }),
+      ).rejects.toMatchObject({ code: "plan_changed" });
+      await expect(
+        setup.batches.requestChanges("web-shop", batchId, {
+          version: 3,
+          note: "   ",
+        }),
+      ).rejects.toMatchObject({ code: "invalid_plan_edit" });
+      await expect(
+        setup.batches.requestChanges("web-shop", batchId + 1, {
+          version: 1,
+          note: "Again.",
+        }),
+      ).rejects.toMatchObject({ code: "batch_not_found" });
+      expect(await setup.stores.batches.plans(batchId)).toHaveLength(3);
+      expect(ofType(setup, "plan.changes_requested")).toHaveLength(1);
+
+      // 5. The Owner approves version 3: work starts in its order.
+      setup.advance(60_000);
+      setup.model.answer(manager.id, setup.clear(), setup.clear());
+      const approved = await setup.batches.approve("web-shop", batchId, 3);
+      expect(approved.started).toEqual(
+        [1, 4, 3, 5].filter((issue) => approved.started.includes(issue)),
+      );
+      expect(approved.started).toContain(4);
+      expect(approved.started).not.toContain(2);
+      expect(ofType(setup, "batch.approved")).toMatchObject([
+        { batchId, planVersion: 3 },
+      ]);
+      // Once approved, it can no longer be sent back.
+      await expect(
+        setup.batches.requestChanges("web-shop", batchId, {
+          version: 3,
+          note: "Again.",
+        }),
+      ).rejects.toMatchObject({ code: "batch_not_awaiting_approval" });
+    },
+  ],
+  [
+    'Not quite (Steering work in flight, scenario 6): the Owner writes "split #4, it\'s two changes"; the Manager replans, the next version shows the note and splits #4 into two new issues, nothing starts until the Owner approves it, and approving starts the work, the new issues included',
+    async (setup) => {
+      const { manager, ada, alan } = setup;
+      await openIssues(setup);
+      // The Owner labelled #4 ai-office: intake would take it, but the
+      // Batch holds it.
+      setup.github.setLabel(webShop, 4, "ai-office");
+      const repository = setup.github.repository(webShop);
+      const floor = await setup.stores.floors.get("web-shop");
+      const [reviewerId] = floor?.requiredReviewerAgentIds ?? [];
+      const reviewer = (await setup.stores.agents.list("web-shop")).find(
+        ({ id }) => id === reviewerId,
+      );
+      if (reviewer === undefined) {
+        throw new Error("The Floor has no required reviewer.");
+      }
+      // Version 1: five issues, checked, awaiting approval.
+      setup.model.answer(manager.id, planAnswer(setup));
+      setup.model.answer(reviewer.id, JSON.stringify({ findings: [] }));
+      const created = await setup.batches.create("web-shop", [1, 2, 3, 4, 5]);
+      if (created.batch === undefined) {
+        throw new Error("No Batch was made.");
+      }
+      const batchId = created.batch.id;
+      const reviewerAsked = setup.model.requestsOf(reviewer.id).length;
+
+      // 1. "split #4, it's two changes". The Manager splits #4, paying at
+      //    checkout, into taking the card and emailing the receipt, the
+      //    second after the first. One part quotes a key by mistake.
+      setup.advance(60_000);
+      const note = "split #4, it's two changes";
+      const part = (
+        id: string,
+        title: string,
+        body: string,
+        criterion: string,
+      ) => ({ id, replaces: 4, title, body, acceptanceCriteria: [criterion] });
+      setup.model.answer(
+        manager.id,
+        JSON.stringify({
+          summary: "#4 split in two, as you asked: the card, then the receipt.",
+          issues: [
+            {
+              issue: 1,
+              dependsOn: [],
+              files: ["src/basket.ts"],
+              agent: alan.name,
+              note: "",
+            },
+            {
+              issue: 3,
+              dependsOn: [],
+              files: ["src/wish-list.ts"],
+              agent: ada.name,
+              note: "",
+            },
+            {
+              issue: 2,
+              dependsOn: [1],
+              files: ["src/total.ts"],
+              agent: null,
+              note: "",
+            },
+            {
+              issue: "new-1",
+              dependsOn: [],
+              files: ["src/checkout.ts"],
+              agent: null,
+              note: "The card first.",
+            },
+            {
+              issue: "new-2",
+              dependsOn: ["new-1"],
+              files: ["src/receipt.ts"],
+              agent: null,
+              note: "Then its receipt.",
+            },
+            {
+              issue: 5,
+              dependsOn: [],
+              files: ["src/footer.tsx"],
+              agent: null,
+              note: "",
+            },
+          ],
+          newIssues: [
+            part(
+              "new-1",
+              "Take card payments at checkout",
+              `Shoppers pay by card. The test key is ${anthropicKey}.`,
+              "Shoppers can pay by card",
+            ),
+            part(
+              "new-2",
+              "Email a receipt after payment",
+              "Shoppers get a receipt once they have paid.",
+              "A receipt is emailed",
+            ),
+          ],
+          dropped: [],
+        }),
+      );
+      setup.model.answer(reviewer.id, JSON.stringify({ findings: [] }));
+      const changed = await setup.batches.requestChanges("web-shop", batchId, {
+        version: 1,
+        note,
+      });
+
+      // The Manager was told it may split, and how.
+      const replanning = setup.model.requestsOf(manager.id).at(-1);
+      expect(replanning?.system).toContain(
+        "- **Split.** To split an issue, write each of its parts as a new issue in `newIssues`",
+      );
+      expect(replanning?.system).toContain(`> ${note}`);
+
+      // 2. The parts are filed as #8 and #9, as the Manager files a chat
+      //    request's issues: labelled ai-office by the App, redacted, each
+      //    saying why it was filed and that nothing starts until approval.
+      expect(changed.fallback).toBeUndefined();
+      const card = await repository.getIssue(8);
+      const receipt = await repository.getIssue(9);
+      expect(card).toMatchObject({
+        title: "Take card payments at checkout",
+        state: "open",
+        labels: ["ai-office"],
+      });
+      expect(card.body).toContain(
+        "for the Owner's request for changes to version 1 of Batch 1's Plan, as one of the issues #4 is split into:",
+      );
+      expect(card.body).toContain(`> ${note}`);
+      expect(card.body).toContain("- [ ] Shoppers can pay by card");
+      expect(card.body).toContain("[REDACTED]");
+      expect(card.body).not.toContain(anthropicKey);
+      expect(receipt.body).toContain("## Blocked by\n\n- #8");
+      expect(
+        (await repository.listComments(8)).map(({ body }) => body).join(""),
+      ).toContain("Version 2 plans it, and waits for the Owner's approval");
+
+      // 3. Version 2 shows the note, and #4 replaced by #8 and #9.
+      expect(changed.plan).toMatchObject({
+        version: 2,
+        draftedBy: "model",
+        editedFrom: 1,
+        changesRequested: note,
+        filed: [
+          { issue: 8, replaces: 4 },
+          { issue: 9, replaces: 4 },
+        ],
+      });
+      expect(
+        changed.plan.items.map(({ issue, title, dependsOn }) => [
+          issue,
+          title,
+          dependsOn,
+        ]),
+      ).toEqual([
+        [1, "Add a basket", []],
+        [3, "Add a wish list", []],
+        [2, "Show the basket's total", [1]],
+        [8, "Take card payments at checkout", []],
+        [9, "Email a receipt after payment", [8]],
+        [5, "Tidy the footer", []],
+      ]);
+      expect(changed.plan.leftOut).toContainEqual({
+        issue: 4,
+        reason: "split into #8 and #9, as you asked",
+      });
+      expect(changed.batch.issues).toEqual([1, 2, 3, 4, 5, 8, 9]);
+      expect(ofType(setup, "batch.planned").at(-1)).toMatchObject({
+        planVersion: 2,
+        issues: [1, 3, 2, 8, 9, 5],
+        changesRequested: true,
+        filed: [8, 9],
+      });
+      // #4 is told, and stays open, labelled and held.
+      expect(
+        (await repository.listComments(4)).map(({ body }) => body).join(""),
+      ).toContain("split this issue into #8 and #9");
+      expect(await setup.labels(4)).toEqual(["ai-office"]);
+      // The Plan Check ran on the new version, the parts in it.
+      const checking = setup.model.requestsOf(reviewer.id).slice(reviewerAsked);
+      expect(checking).toHaveLength(1);
+      expect(checking[0]?.messages[0]?.content).toContain("#9");
+
+      // 4. Nothing starts before approval: intake leaves #4, #8 and #9
+      //    alone, and the Batch holds them.
+      expect((await setup.intake.poll()).pickedUp).toEqual([]);
+      expect(setup.ran).toEqual([]);
+      expect([...(await setup.batches.held("web-shop"))].sort()).toEqual(
+        [1, 2, 3, 4, 5, 8, 9].sort(),
+      );
+      for (const issue of [4, 8, 9]) {
+        expect(await setup.labels(issue)).not.toContain("needs-work");
+      }
+
+      // 5. The Owner approves version 2: the work starts in its order, the
+      //    card's part included, and #4 comes off AI Office's work.
+      setup.advance(60_000);
+      setup.model.answer(
+        manager.id,
+        setup.clear(),
+        setup.clear(),
+        setup.clear(),
+        setup.clear(),
+      );
+      const approved = await setup.batches.approve("web-shop", batchId, 2);
+      expect([...approved.started].sort()).toEqual([1, 3, 5, 8]);
+      expect(await setup.labels(8)).toContain("needs-work");
+      expect(await setup.labels(4)).toEqual([]);
+      expect(
+        (await repository.listComments(4)).map(({ body }) => body).join(""),
+      ).toContain(
+        "The Owner approved version 2 of Batch 1's Plan, which works #8 and #9 in this issue's place",
+      );
+      expect((await setup.intake.poll()).pickedUp).toEqual([]);
+      expect(setup.ran.map(({ issue }) => issue)).not.toContain(4);
+    },
+  ],
+  [
+    "when the Manager's Model cannot replan against the Owner's note, AI Office's rules keep the Plan as it was, with the note and why",
+    async (setup) => {
+      const { manager } = setup;
+      await openIssues(setup);
+      setup.model.answer(manager.id, planAnswer(setup));
+      const created = await setup.batches.create("web-shop", [1, 2]);
+      if (created.batch === undefined) {
+        throw new Error("No Batch was made.");
+      }
+      setup.model.answer(manager.id, new Error("the Gateway is down"));
+      const changed = await setup.batches.requestChanges(
+        "web-shop",
+        created.batch.id,
+        { version: 1, note: "Do #2 first." },
+      );
+      expect(changed.fallback).toBe(
+        `${manager.name} could not be asked: the Gateway is down`,
+      );
+      expect(changed.plan).toMatchObject({
+        version: 2,
+        draftedBy: "rules",
+        summary: `AI Office's rules kept version 1 as it was (${manager.name} could not be asked: the Gateway is down). The changes you asked for need the Manager: ask again once it can answer, or edit the Plan yourself.`,
+        editedFrom: 1,
+        changesRequested: "Do #2 first.",
+      });
+      expect(changed.plan.items.map(({ issue }) => issue)).toEqual(
+        created.plan.items.map(({ issue }) => issue),
+      );
+      // Two issues need no Plan Check.
+      expect(changed.batch.planCheck).toBeNull();
+      expect(changed.batch.status).toBe("awaiting_approval");
+      expect(setup.ran).toEqual([]);
+    },
+  ],
+  [
     "when the Manager's Model cannot replan, AI Office's rules replan the Owner's edits, keeping what the Plan said of each issue",
     async (setup) => {
       const { manager, ada, alan } = setup;
@@ -1721,6 +2248,8 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
           { issue: 4, reason: "you skipped it while the Batch was under way" },
         ],
         editedFrom: 1,
+        changesRequested: null,
+        filed: [],
         createdAt: setup.now(),
       });
       expect(second?.items.map(({ agentId }) => agentId)).toEqual([

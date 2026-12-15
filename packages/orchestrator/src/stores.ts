@@ -83,6 +83,11 @@ import {
   type TriageStore,
 } from "./manager/triage-store.ts";
 import {
+  databaseOwnerCommentStore,
+  memoryOwnerCommentStore,
+  type OwnerCommentStore,
+} from "./owner-comments/store.ts";
+import {
   databaseMemoryStore,
   memoryMemoryStore,
   type MemoryStore,
@@ -164,6 +169,11 @@ import {
   type GitHubConnectionStore,
 } from "./github-connections/store.ts";
 import {
+  databaseFloorSecretStore,
+  memoryFloorSecretStore,
+  type FloorSecretStore,
+} from "./floor-secrets/store.ts";
+import {
   databaseOfficeSettingsStore,
   memoryOfficeSettingsStore,
   type OfficeSettingsStore,
@@ -206,6 +216,8 @@ export interface OfficeStores {
   /** Each Floor's Status updates, one a day (FR-23a). */
   readonly statusUpdates: StatusUpdateStore;
   readonly triage: TriageStore;
+  /** The Owner Comments acted on, and each Floor's last poll (ADR 0022). */
+  readonly ownerComments: OwnerCommentStore;
   readonly decisions: DecisionStore;
   readonly floorSkills: FloorSkillToggleStore;
   /** The repository Skills the Owner reviewed on each Floor (P1-10). */
@@ -232,6 +244,8 @@ export interface OfficeStores {
   readonly storage: StorageStore;
   /** The GitHub Apps and access tokens the Owner added (ADR 0011). */
   readonly githubConnections: GitHubConnectionStore;
+  /** Each Floor's Floor Secrets, their values sealed (ADR 0023). */
+  readonly floorSecrets: FloorSecretStore;
 }
 
 /**
@@ -242,10 +256,12 @@ export interface OfficeStores {
  * `repository_skill_reviews`, `approved_guidelines`, `guideline_changes`,
  * `guideline_proposals`, `hooks`, `hook_runs`, `hook_push_heads`,
  * `scorecard_records`, `recurring_goals`, `recurring_goal_runs`,
- * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`, `manager_decisions`, `batches`,
+ * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`, `owner_comments`,
+ * `owner_comment_polls`, `manager_decisions`, `batches`,
  * `plans`, `batch_issues`, `issue_work_turns`, `memory_proposals`,
  * `memory_curations`,
- * `office_memory`, `role_memory` and `github_connections` tables; and the
+ * `office_memory`, `role_memory`, `github_connections` and `floor_secrets`
+ * tables; and the
  * storage the histories take.
  */
 export const databaseStores = (db: Database): OfficeStores => ({
@@ -268,6 +284,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   grilling: databaseGrillingStore(db),
   statusUpdates: databaseStatusUpdateStore(db),
   triage: databaseTriageStore(db),
+  ownerComments: databaseOwnerCommentStore(db),
   decisions: databaseDecisionStore(db),
   floorSkills: databaseFloorSkillToggleStore(db),
   repositorySkillReviews: databaseRepositorySkillReviewStore(db),
@@ -282,6 +299,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   officeMemory: databaseOfficeMemoryStore(db),
   storage: databaseStorageStore(db),
   githubConnections: databaseGitHubConnectionStore(db),
+  floorSecrets: databaseFloorSecretStore(db),
 });
 
 /** Office settings, Floors, Agents, Notices, caps, Skills and chats in memory: for tests. */
@@ -303,6 +321,7 @@ export function memoryStores(): OfficeStores & {
   readonly directChats: ReturnType<typeof memoryDirectChatStore>;
   readonly grilling: ReturnType<typeof memoryGrillingStore>;
   readonly triage: ReturnType<typeof memoryTriageStore>;
+  readonly ownerComments: ReturnType<typeof memoryOwnerCommentStore>;
   readonly decisions: ReturnType<typeof memoryDecisionStore>;
   readonly hooks: ReturnType<typeof memoryHookStore>;
   readonly scorecards: ReturnType<typeof memoryScorecardStore>;
@@ -312,6 +331,7 @@ export function memoryStores(): OfficeStores & {
   readonly memory: ReturnType<typeof memoryMemoryStore>;
   readonly officeMemory: ReturnType<typeof memoryOfficeMemoryStore>;
   readonly githubConnections: ReturnType<typeof memoryGitHubConnectionStore>;
+  readonly floorSecrets: ReturnType<typeof memoryFloorSecretStore>;
 } {
   const officeMemory = memoryOfficeMemoryStore();
   // As in the database: a Role an Agent fills stays, and a deleted Role's
@@ -346,6 +366,7 @@ export function memoryStores(): OfficeStores & {
     grilling: memoryGrillingStore(),
     statusUpdates: memoryStatusUpdateStore(),
     triage: memoryTriageStore(),
+    ownerComments: memoryOwnerCommentStore(),
     decisions: memoryDecisionStore(),
     floorSkills: memoryFloorSkillToggleStore(),
     repositorySkillReviews: memoryRepositorySkillReviewStore(),
@@ -360,5 +381,6 @@ export function memoryStores(): OfficeStores & {
     officeMemory,
     storage: memoryStorageStore(),
     githubConnections: memoryGitHubConnectionStore(),
+    floorSecrets: memoryFloorSecretStore(),
   };
 }

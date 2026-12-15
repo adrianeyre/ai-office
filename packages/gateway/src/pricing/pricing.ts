@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import type { EventBus } from "@ai-office/events";
+import { configChanged, settingChange, type EventBus } from "@ai-office/events";
 import {
   modelPriceSchema,
   pricingErrorCodes,
@@ -181,13 +181,13 @@ export function createPricing(options: PricingOptions): Pricing {
       : { model, price: fromTable, source: "table", standard, updatedAt: null };
   };
 
-  const changed = (model: string) =>
-    events.publish({
-      type: "config.changed",
-      version: 1,
-      scope: "gateway",
-      keys: [`modelPrices.${model}`],
-    });
+  /** The model's price in force, before and after an override changed. */
+  const changed = (model: string, before: unknown) =>
+    events.publish(
+      configChanged({ scope: "gateway" }, [
+        settingChange(`modelPrices.${model}`, before, info(model)?.price),
+      ]),
+    );
 
   return {
     async load() {
@@ -225,6 +225,7 @@ export function createPricing(options: PricingOptions): Pricing {
     },
 
     async setOverride(model, price) {
+      const before = info(model)?.price;
       const stored: StoredPrice = {
         model,
         source: "override",
@@ -233,7 +234,7 @@ export function createPricing(options: PricingOptions): Pricing {
       };
       await store.set(stored);
       overrides.set(model, stored);
-      await changed(model);
+      await changed(model, before);
       return {
         model,
         price,
@@ -244,6 +245,7 @@ export function createPricing(options: PricingOptions): Pricing {
     },
 
     async clearOverride(model) {
+      const before = info(model)?.price;
       if (!(await store.remove(model, "override"))) {
         throw new PricingError(
           pricingErrorCodes.noOverride,
@@ -251,7 +253,7 @@ export function createPricing(options: PricingOptions): Pricing {
         );
       }
       overrides.delete(model);
-      await changed(model);
+      await changed(model, before);
     },
 
     async refresh() {

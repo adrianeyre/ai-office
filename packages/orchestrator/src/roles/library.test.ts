@@ -1,5 +1,6 @@
 import { postgresTest } from "@ai-office/db/testing";
 import {
+  changedBy,
   createEventBus,
   databaseEventStore,
   memoryEventStore,
@@ -218,6 +219,14 @@ const cases: Case[] = [
           name: "Merchandiser",
           keys: ["instructions"],
           agents: 2,
+          changes: [
+            {
+              key: "instructions",
+              before: "- Keep every price in pence.",
+              after: "- Keep every price in pence, VAT included.",
+            },
+          ],
+          by: { kind: "system" },
         },
         {
           type: "role.changed",
@@ -226,8 +235,48 @@ const cases: Case[] = [
           name: "Merchandiser",
           keys: ["aiProvider", "model"],
           agents: 2,
+          changes: [
+            { key: "aiProvider", before: "Claude", after: "Gemini" },
+            { key: "model", before: "claude-sonnet-5-5", after: null },
+          ],
+          by: { kind: "system" },
         },
       ]);
+    },
+  ],
+  [
+    "records long instructions by their length alone, and who edited them",
+    async ({ library, events }) => {
+      const before = `- Keep every price in pence.\n${"x".repeat(1_175)}`;
+      const after = `${before}\n${"y".repeat(183)}`;
+      await library.create({ ...merchandiser, instructions: before });
+      await changedBy({ kind: "password", name: "Adrian's laptop" }, () =>
+        library.update("merchandiser", {
+          instructions: after,
+          description: "Arranges the catalogue.",
+        }),
+      );
+      const [changed] = (await events()).filter(
+        ({ type }) => type === "role.changed",
+      );
+      expect(changed).toMatchObject({
+        keys: ["description", "instructions"],
+        changes: [
+          {
+            key: "description",
+            before:
+              "Arranges the catalogue: collections, prices and product data.",
+            after: "Arranges the catalogue.",
+          },
+          {
+            key: "instructions",
+            characters: { before: 1_204, after: 1_388 },
+          },
+        ],
+        by: { kind: "password", name: "Adrian's laptop" },
+      });
+      // Neither text is recorded.
+      expect(JSON.stringify(changed)).not.toContain("Keep every price");
     },
   ],
   [

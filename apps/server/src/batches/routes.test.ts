@@ -59,7 +59,7 @@ const plan = (coderId: string): PlanContent => ({
 
 async function setUp(
   stores: OfficeStores,
-  plans?: Pick<Batches, "edit" | "approve">,
+  plans?: Pick<Batches, "edit" | "requestChanges" | "approve">,
 ): Promise<{
   server: FastifyInstance;
   owner: SignedIn;
@@ -204,6 +204,8 @@ const cases: [string, (stores: OfficeStores) => Promise<void>][] = [
           ...plan(coderId),
           summary: "Version 2.",
           editedFrom: null,
+          changesRequested: null,
+          filed: [],
           createdAt: later.toISOString(),
         },
         acknowledgements: [
@@ -285,7 +287,8 @@ const cases: [string, (stores: OfficeStores) => Promise<void>][] = [
     async (stores) => {
       const asked: unknown[][] = [];
       let refusal: BatchError | undefined;
-      const plans: Pick<Batches, "edit" | "approve"> = {
+      const plans: Pick<Batches, "edit" | "requestChanges" | "approve"> = {
+        requestChanges: () => Promise.reject(new Error("Not asked here.")),
         async edit(floorId, batchId, edit) {
           asked.push(["edit", floorId, batchId, edit]);
           if (refusal !== undefined) {
@@ -486,6 +489,165 @@ const cases: [string, (stores: OfficeStores) => Promise<void>][] = [
         url: `${url}/approve`,
         headers: { cookie },
         payload: { version: 2 },
+      });
+      expect(forged.statusCode).toBe(403);
+      expect(asked).toHaveLength(asking);
+    },
+  ],
+  [
+    "sends a Plan awaiting approval back with a note, answering the Batch with the version that answers it, or why not",
+    async (stores) => {
+      const asked: unknown[][] = [];
+      let refusal: BatchError | undefined;
+      const plans: Pick<Batches, "edit" | "requestChanges" | "approve"> = {
+        edit: () => Promise.reject(new Error("Not asked here.")),
+        approve: () => Promise.reject(new Error("Not asked here.")),
+        async requestChanges(floorId, batchId, request) {
+          asked.push(["requestChanges", floorId, batchId, request]);
+          if (refusal !== undefined) {
+            throw refusal;
+          }
+          const latest = await stores.batches.latestPlan(batchId);
+          const batch = await stores.batches.get(batchId);
+          if (latest === undefined || batch === undefined) {
+            throw new Error("No such Batch.");
+          }
+          const replanned = await stores.batches.addPlan(
+            batchId,
+            {
+              ...latest,
+              summary: "Replanned as you asked.",
+              items: [...latest.items].reverse(),
+              editedFrom: latest.version,
+              changesRequested: request.note,
+            },
+            latest.agentId,
+            new Date(at.getTime() + 60_000),
+          );
+          return { batch, plan: replanned };
+        },
+      };
+      const { server, owner, managerId, coderId } = await setUp(stores, plans);
+      const { batch } = await stores.batches.create(
+        {
+          floorId: "web-shop",
+          issues: [1, 2],
+          status: "awaiting_approval",
+          agentId: managerId,
+          createdAt: at,
+        },
+        plan(coderId),
+      );
+      const url = `/api/floors/web-shop/batches/${String(batch.id)}/request-changes`;
+
+      const sent = await server.inject({
+        method: "POST",
+        url,
+        headers: owner.headers,
+        payload: { version: 1, note: "  Split #2, it's two changes.  " },
+      });
+      expect(sent.statusCode).toBe(201);
+      const detail = batchDetailSchema.parse(sent.json());
+      expect(
+        detail.plans.map(({ version, editedFrom, changesRequested }) => [
+          version,
+          editedFrom,
+          changesRequested,
+        ]),
+      ).toEqual([
+        [1, null, null],
+        [2, 1, "Split #2, it's two changes."],
+      ]);
+      // Still awaiting approval: only approving starts the work.
+      expect(detail.batch).toMatchObject({
+        status: "awaiting_approval",
+        plan: { version: 2, changesRequested: "Split #2, it's two changes." },
+      });
+      // The note reached the Batches trimmed.
+      expect(asked).toEqual([
+        [
+          "requestChanges",
+          "web-shop",
+          batch.id,
+          { version: 1, note: "Split #2, it's two changes." },
+        ],
+      ]);
+
+      // A note that is empty or too long, or a body that does not fit, is
+      // refused before the Batches are asked.
+      for (const payload of [
+        { version: 2 },
+        { version: 2, note: "" },
+        { version: 2, note: "   " },
+        { version: 2, note: "x".repeat(2001) },
+        { version: 0, note: "Split #2." },
+        { version: 2, note: "Split #2.", items: [] },
+      ]) {
+        const response = await server.inject({
+          method: "POST",
+          url,
+          headers: owner.headers,
+          payload,
+        });
+        expect(response.statusCode).toBe(400);
+        expect(response.json()).toMatchObject({ error: "invalid_request" });
+      }
+      expect(asked).toHaveLength(1);
+      // 2,000 characters is the most a note may hold.
+      const longest = await server.inject({
+        method: "POST",
+        url,
+        headers: owner.headers,
+        payload: { version: 2, note: "x".repeat(2000) },
+      });
+      expect(longest.statusCode).toBe(201);
+      expect(asked).toHaveLength(2);
+
+      // A Plan not awaiting approval, or not the latest, is refused with
+      // the Batches' reason.
+      for (const [error, status] of [
+        [
+          new BatchError(
+            "batch_not_awaiting_approval",
+            "Batch 1's Plan was already approved, and its work has started.",
+          ),
+          409,
+        ],
+        [new BatchError("plan_changed", "The Plan has changed."), 409],
+        [
+          new BatchError("batch_not_found", "The Floor has no such Batch."),
+          404,
+        ],
+      ] as const) {
+        refusal = error;
+        const response = await server.inject({
+          method: "POST",
+          url,
+          headers: owner.headers,
+          payload: { version: 3, note: "Split #2." },
+        });
+        expect(response.statusCode).toBe(status);
+        expect(response.json()).toEqual({
+          error: error.code,
+          message: error.message,
+        });
+      }
+      refusal = undefined;
+
+      // The Owner's signed-in session, with its CSRF token, only.
+      const asking = asked.length;
+      const anonymous = await server.inject({
+        method: "POST",
+        url,
+        payload: { version: 3, note: "Split #2." },
+      });
+      expect(anonymous.statusCode).toBe(401);
+      const { cookie } = owner.headers;
+      const forged = await server.inject({
+        method: "POST",
+        url,
+        headers: { cookie },
+        payload: { version: 3, note: "Split #2." },
       });
       expect(forged.statusCode).toBe(403);
       expect(asked).toHaveLength(asking);

@@ -3,14 +3,23 @@ import {
   type BindMountCreateOptions,
   type BindMountSandboxHandle,
 } from "@ai-hero/sandcastle";
+import { builtInRoles, designerRole } from "@ai-office/shared";
 import { describe, expect, it } from "vitest";
 
 import { issueBranch } from "./branch.ts";
 import {
   allowListed,
+  codexEnvironmentKeys,
   codexModelEnvironment,
+  floorSecretEnvironment,
   gatewayModelEnvironment,
+  gitEnvironmentKeys,
+  githubTokenKey,
+  isReservedEnvironmentName,
   modelEnvironmentKeys,
+  opencodeEnvironmentKeys,
+  proxyEnvironmentKeys,
+  type FloorSecretValue,
   refuseAiAccountCredentials,
   sandboxEnvironment,
   sandboxEnvironmentKeys,
@@ -306,6 +315,175 @@ describe("a sandbox's environment", () => {
     expect(() => allowListed({ name: "vercel", env: {} })).toThrow(
       "bind-mount providers such as Docker, not vercel",
     );
+  });
+});
+
+// Floor Secrets (ADR 0023; Steering work in flight PRD, FR-190, FR-191).
+describe("a sandbox's Floor Secrets", () => {
+  const secrets: FloorSecretValue[] = [
+    {
+      name: "TEST_DATABASE_URL",
+      value: "postgres://test:test@db.example.test/app",
+      stages: ["work", "qa"],
+    },
+    { name: "STRIPE_TEST_KEY", value: "stripe-test-0123", stages: ["work"] },
+    { name: "QA_LOGIN", value: "qa-user:qa-pass", stages: ["qa"] },
+  ];
+  const workTicked = {
+    TEST_DATABASE_URL: "postgres://test:test@db.example.test/app",
+    STRIPE_TEST_KEY: "stripe-test-0123",
+  };
+  const qaTicked = {
+    TEST_DATABASE_URL: "postgres://test:test@db.example.test/app",
+    QA_LOGIN: "qa-user:qa-pass",
+  };
+  const model = gatewayModelEnvironment(gateway, { issue: 4 });
+  const withSecrets = (floorSecrets: Record<string, string>) =>
+    sandboxEnvironment({
+      identity,
+      githubToken: "ghs_readonly",
+      model,
+      floorSecrets,
+    });
+  const without = sandboxEnvironment({
+    identity,
+    githubToken: "ghs_readonly",
+    model,
+  });
+
+  it("reaches a coder's sandbox at the work Stage when ticked for it, not one ticked only for QA", () => {
+    const given = floorSecretEnvironment(secrets, {
+      stage: "work",
+      role: "coder",
+    });
+    expect(given).toEqual(workTicked);
+    expect(withSecrets(given)).toEqual({ ...without, ...workTicked });
+  });
+
+  it("reaches a Contractor's sandbox at the work Stage, in its one-off Role, as any work Agent's", () => {
+    expect(
+      floorSecretEnvironment(secrets, {
+        stage: "work",
+        role: "migration-writer",
+      }),
+    ).toEqual(workTicked);
+  });
+
+  it("reaches a QA sandbox when ticked for QA, not one ticked only for the work Stage", () => {
+    const given = floorSecretEnvironment(secrets, { stage: "qa", role: "qa" });
+    expect(given).toEqual(qaTicked);
+    expect(withSecrets(given)).toEqual({ ...without, ...qaTicked });
+  });
+
+  it("never reaches reviewers, docs or designer Agents, or a sandbox at no Stage", () => {
+    for (const role of builtInRoles) {
+      if (role.stage === "review" || role.stage === "docs") {
+        expect(
+          floorSecretEnvironment(secrets, { stage: role.stage, role: role.id }),
+        ).toEqual({});
+      }
+    }
+    // A designer works at the work Stage, and reviews UI at QA's label.
+    for (const stage of ["work", "qa"] as const) {
+      expect(
+        floorSecretEnvironment(secrets, { stage, role: designerRole }),
+      ).toEqual({});
+    }
+    expect(
+      floorSecretEnvironment(secrets, { stage: undefined, role: "coder" }),
+    ).toEqual({});
+  });
+
+  it("leaves a Floor with no Floor Secrets exactly today's environment", () => {
+    for (const stage of ["work", "qa", "docs"] as const) {
+      const given = floorSecretEnvironment([], { stage, role: "coder" });
+      expect(given).toEqual({});
+      expect(withSecrets(given)).toEqual(without);
+    }
+  });
+
+  it("never gives a name AI Office sets itself, nor lets one replace AI Office's value", () => {
+    const forged: FloorSecretValue[] = [
+      { name: "GH_TOKEN", value: "ghp_write", stages: ["work"] },
+      { name: "ANTHROPIC_BASE_URL", value: "http://evil", stages: ["work"] },
+      { name: "AI_OFFICE_WORK", value: "token", stages: ["work"] },
+      { name: "ALLOWED", value: "yes", stages: ["work"] },
+    ];
+    const given = floorSecretEnvironment(forged, {
+      stage: "work",
+      role: "coder",
+    });
+    expect(given).toEqual({ ALLOWED: "yes" });
+    const environment = withSecrets({
+      GH_TOKEN: "ghp_write",
+      ANTHROPIC_BASE_URL: "http://evil",
+      ALLOWED: "yes",
+    });
+    expect(environment["GH_TOKEN"]).toBe("ghs_readonly");
+    expect(environment["ANTHROPIC_BASE_URL"]).toBe("http://app:4000");
+    expect(environment["ALLOWED"]).toBe("yes");
+  });
+
+  it("refuses a sandbox whose Floor Secret is shaped like an AI Provider's credential", () => {
+    expect(() =>
+      withSecrets({
+        LEAKED: aiAccountCredentials["an Anthropic API key"] ?? "",
+      }),
+    ).toThrow(SandboxEnvironmentError);
+  });
+
+  it("reserves every name a sandbox's environment holds, derived from its keys", () => {
+    for (const key of [
+      ...gitEnvironmentKeys,
+      githubTokenKey,
+      ...modelEnvironmentKeys,
+      ...codexEnvironmentKeys,
+      ...opencodeEnvironmentKeys,
+      ...proxyEnvironmentKeys,
+      ...sandboxEnvironmentKeys,
+    ]) {
+      expect(isReservedEnvironmentName(key)).toBe(true);
+      expect(isReservedEnvironmentName(key.toUpperCase())).toBe(true);
+    }
+    expect(isReservedEnvironmentName("AI_OFFICE_ANYTHING")).toBe(true);
+    expect(isReservedEnvironmentName("TEST_DATABASE_URL")).toBe(false);
+  });
+
+  it("is let through a wrapped provider by name, and nothing else is", async () => {
+    const started: Record<string, string>[] = [];
+    const provider = allowListed(
+      createBindMountSandboxProvider({
+        name: "docker",
+        env: { GH_TOKEN: "ghs_readonly", TEST_DATABASE_URL: "postgres://t" },
+        create: (options: BindMountCreateOptions) => {
+          started.push(options.env);
+          return Promise.resolve({} as BindMountSandboxHandle);
+        },
+      }),
+      ["TEST_DATABASE_URL"],
+    );
+    expect(provider.env).toEqual({
+      GH_TOKEN: "ghs_readonly",
+      TEST_DATABASE_URL: "postgres://t",
+    });
+    const create = (
+      provider as unknown as {
+        create: (options: BindMountCreateOptions) => Promise<unknown>;
+      }
+    ).create;
+    await create({
+      worktreePath: "/work",
+      hostRepoPath: "/repo",
+      mounts: [],
+      env: {
+        GH_TOKEN: "ghs_readonly",
+        TEST_DATABASE_URL: "postgres://t",
+        DATABASE_URL: "postgres://secret",
+      },
+    });
+    expect(started).toEqual([
+      { GH_TOKEN: "ghs_readonly", TEST_DATABASE_URL: "postgres://t" },
+    ]);
   });
 });
 

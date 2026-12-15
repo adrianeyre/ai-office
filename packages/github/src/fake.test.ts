@@ -375,4 +375,75 @@ describe("the fake GitHub's scenario API", () => {
       GitHubError,
     );
   });
+
+  it("lets someone comment, review and edit, keeping each comment's text as created (ADR 0022)", async () => {
+    const { fake, repo } = setUp();
+    const issue = fake.createIssue(repository, { title: "Guest checkout" });
+    const comment = fake.comment(repository, issue.number, "@ai-office GBP");
+    expect(comment).toMatchObject({
+      author: "adrianeyre",
+      body: "@ai-office GBP",
+      updatedAt: comment.createdAt,
+    });
+    expect(comment.nodeId).toBe(`IC_${String(comment.id)}`);
+
+    // Someone else rewrites it: the author stays, the text as created too.
+    fake.editComment(repository, comment.nodeId, "@ai-office EUR", {
+      actor: "mallory",
+    });
+    const [edited] = await repo.listComments(issue.number);
+    expect(edited).toMatchObject({
+      author: "adrianeyre",
+      body: "@ai-office EUR",
+    });
+    expect(edited?.updatedAt).not.toBe(comment.createdAt);
+    expect(await repo.commentAsCreated(comment.nodeId)).toBe("@ai-office GBP");
+    expect(fake.commentHistory(repository, comment.nodeId).versions).toEqual([
+      { body: "@ai-office GBP", at: comment.createdAt },
+      { body: "@ai-office EUR", at: edited?.updatedAt },
+    ]);
+    fake.forgetCommentVersion(repository, comment.nodeId, 0);
+    expect(await repo.commentAsCreated(comment.nodeId)).toBeNull();
+
+    // A review of a pull request, its body and an inline comment.
+    fake.pushCommit(repository, "ai-office/1-guest-checkout", {
+      files: { "src/price.ts": "export const price = 1;\n" },
+    });
+    const pull = await repo.createPullRequest({
+      title: "Guest checkout",
+      body: "",
+      head: "ai-office/1-guest-checkout",
+      base: "main",
+    });
+    const review = fake.review(repository, pull.number, {
+      body: "@ai-office use formatPrice",
+      comments: [
+        { path: "src/price.ts", line: 1, body: "@ai-office not here" },
+      ],
+    });
+    expect(review).toMatchObject({
+      author: "adrianeyre",
+      state: "COMMENTED",
+      comments: [
+        {
+          reviewId: review.id,
+          path: "src/price.ts",
+          line: 1,
+          body: "@ai-office not here",
+          author: "adrianeyre",
+        },
+      ],
+    });
+    expect(review.submittedAt).not.toBeNull();
+    expect(fake.repositoryOfNode(review.nodeId)).toBe(repository);
+    expect(fake.repositoryOfNode("PRR_0")).toBeUndefined();
+    expect(await repo.listReviewComments(pull.number)).toHaveLength(1);
+
+    // The App's 👀, once however often it reacts.
+    await repo.react(review.nodeId, "eyes");
+    await repo.react(review.nodeId, "eyes");
+    expect(fake.reactions(repository, review.nodeId)).toEqual([
+      { content: "eyes", user: fake.botLogin },
+    ]);
+  });
 });

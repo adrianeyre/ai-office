@@ -1,10 +1,11 @@
 import type { EventBus } from "@ai-office/events";
-import type {
-  AgentRecord,
-  FloorStore,
-  FloorStops,
-  ManagerChat,
-  WorkQueueStore,
+import {
+  waitingBehindOwner,
+  type AgentRecord,
+  type FloorStore,
+  type FloorStops,
+  type ManagerChat,
+  type WorkQueueStore,
 } from "@ai-office/orchestrator";
 import {
   workingNowErrorCodes,
@@ -82,44 +83,49 @@ export function registerWorkingNowRoutes(
         .flat()
         .map((agent) => [agent.id, agent]),
     );
+    const active = await options.work.active();
     const work = (
       await Promise.all(
-        (await options.work.active()).map(
-          async (item): Promise<WorkingAgent[]> => {
-            const floor = floors.get(item.floorId);
-            if (floor === undefined) {
-              return [];
-            }
-            const agent =
-              item.agentId === null ? undefined : agents.get(item.agentId);
-            const [issueTitle, latest] = await Promise.all([
-              titleOf(floor.id, item.issue),
-              item.status === "running" &&
-              item.agentId !== null &&
-              item.startedAt !== null
-                ? latestOf(floor.id, item.agentId, item.issue, item.startedAt)
-                : null,
-            ]);
-            return [
-              {
-                id: item.id,
-                floorId: floor.id,
-                floorName: floor.name,
-                repository: floor.repository,
-                issue: item.issue,
-                issueTitle,
-                stage: item.stage,
-                status: item.status === "running" ? "running" : "queued",
-                agentId: item.agentId,
-                agentName: agent?.name ?? null,
-                role: item.role ?? agent?.role ?? null,
-                queuedAt: item.createdAt.toISOString(),
-                startedAt: item.startedAt?.toISOString() ?? null,
-                latest,
-              },
-            ];
-          },
-        ),
+        active.map(async (item): Promise<WorkingAgent[]> => {
+          const floor = floors.get(item.floorId);
+          if (floor === undefined) {
+            return [];
+          }
+          const agent =
+            item.agentId === null ? undefined : agents.get(item.agentId);
+          const [issueTitle, latest] = await Promise.all([
+            titleOf(floor.id, item.issue),
+            item.status === "running" &&
+            item.agentId !== null &&
+            item.startedAt !== null
+              ? latestOf(floor.id, item.agentId, item.issue, item.startedAt)
+              : null,
+          ]);
+          return [
+            {
+              id: item.id,
+              floorId: floor.id,
+              floorName: floor.name,
+              repository: floor.repository,
+              issue: item.issue,
+              issueTitle,
+              stage: item.stage,
+              status: item.status === "running" ? "running" : "queued",
+              agentId: item.agentId,
+              agentName: agent?.name ?? null,
+              role: item.role ?? agent?.role ?? null,
+              queuedAt: item.createdAt.toISOString(),
+              startedAt: item.startedAt?.toISOString() ?? null,
+              // Scheduled work, and whether it waits behind the
+              // Owner's (Steering work in flight PRD, FR-177).
+              ...(item.scheduled === true ? { scheduled: true } : {}),
+              ...(waitingBehindOwner(item, active)
+                ? { waitingBehindOwner: true }
+                : {}),
+              latest,
+            },
+          ];
+        }),
       )
     ).flat();
     const managers = options.managerChat

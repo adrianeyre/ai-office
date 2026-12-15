@@ -184,7 +184,13 @@ export function floorHealth({
       }
     }
   }
-  for (const { issue, reviewRounds, qaRounds, agentIds } of board.issues) {
+  for (const {
+    issue,
+    stage,
+    reviewRounds,
+    qaRounds,
+    agentIds,
+  } of board.issues) {
     if (reviewRounds > 0 && reviewRounds >= board.roundCap - 1) {
       warning.push(
         `#${String(issue)} has used ${String(reviewRounds)} of ${plural(board.roundCap, "review round")}.`,
@@ -195,7 +201,8 @@ export function floorHealth({
         `#${String(issue)} has used ${String(qaRounds)} of ${plural(board.qaRoundCap, "QA round")}.`,
       );
     }
-    if (agentIds.length === 0) {
+    // One at `needs-human` waits for the Owner, as its Notice says.
+    if (agentIds.length === 0 && stage !== "needs-human") {
       warning.push(`#${String(issue)} waits with no Agent to work it.`);
     }
   }

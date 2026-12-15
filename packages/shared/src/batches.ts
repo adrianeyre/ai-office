@@ -57,13 +57,15 @@ export const maxPlanNoteLength = 500;
 export const maxPlanSummaryLength = 2000;
 /** The longest annotation the Owner writes on one of a Plan's issues. */
 export const maxPlanAnnotationLength = 500;
+/** The longest note the Owner sends a Plan back with (FR-188). */
+export const maxPlanChangeRequestLength = 2000;
 /** The most work Roles a Plan gives one issue, to take turns on its branch. */
 export const maxPlanRoles = 5;
 
 const issueNumberSchema = z.number().int().positive().max(maxIssueNumber);
 
 /** One issue of the Plan the Manager's Model drafts, as it must answer it. */
-const draftIssueSchema = z.strictObject({
+export const draftIssueSchema = z.strictObject({
   issue: z
     .number({ error: "issue is the issue's number." })
     .int({ error: "issue is the issue's number." })
@@ -191,6 +193,21 @@ export const planLeftOutSchema = z.object({
 });
 export type PlanLeftOut = z.infer<typeof planLeftOutSchema>;
 
+/**
+ * An issue the Manager filed for a version as the Owner asked for changes
+ * to the one before (Steering work in flight PRD, FR-188, §5 scenario 6):
+ * one of the issues it split an issue into, or a new one.
+ */
+export const planFiledSchema = z.object({
+  issue: issueNumberSchema,
+  /**
+   * The Batch's issue it was split from, which the version leaves out and
+   * holds until it is approved; null for an issue the note added.
+   */
+  replaces: issueNumberSchema.nullable(),
+});
+export type PlanFiled = z.infer<typeof planFiledSchema>;
+
 /** One version of a Batch's Plan. */
 export const planSchema = z.object({
   batchId: z.number().int().positive(),
@@ -216,6 +233,17 @@ export const planSchema = z.object({
    * replanned as this one; null for a Plan the Owner did not edit.
    */
   editedFrom: z.number().int().positive().nullable(),
+  /**
+   * The note the Owner sent version `editedFrom` back with, asking for
+   * changes (Steering work in flight PRD, FR-188), which the Manager
+   * replanned against as this one (redacted); null for any other version.
+   */
+  changesRequested: z.string().nullable().default(null),
+  /**
+   * The issues the Manager filed for the Owner's requests for changes that
+   * this version still plans (FR-188): none for most versions.
+   */
+  filed: z.array(planFiledSchema).default([]),
   createdAt: z.iso.datetime({ offset: true }),
 });
 export type Plan = z.infer<typeof planSchema>;
@@ -452,6 +480,39 @@ export const planCheckSchema = z.object({
 });
 export type PlanCheck = z.infer<typeof planCheckSchema>;
 
+/**
+ * What a Batch was made for (Steering work in flight PRD, FR-173), which
+ * each Agent working one of its issues is told:
+ * - `chat`: a request the Owner made in the Manager chat;
+ * - `goal`: a `/goal` the Owner gave there;
+ * - `recurring_goal`: a run of one of the Owner's Recurring Goals;
+ * - `command`: a "complete issues …" command;
+ * - `spec`: filing a Spec's issues.
+ */
+export const batchGoalKinds = [
+  "chat",
+  "goal",
+  "recurring_goal",
+  "command",
+  "spec",
+] as const;
+export type BatchGoalKind = (typeof batchGoalKinds)[number];
+
+/** The most of the Goal's words a Batch keeps. */
+export const maxBatchGoalLength = 2000;
+
+/**
+ * A Batch's Goal: the Owner's words (the chat request, the `/goal` or the
+ * Recurring Goal's text), the command, or the Spec's title, redacted.
+ */
+export const batchGoalSchema = z.object({
+  kind: z.enum(batchGoalKinds),
+  text: z.string().max(maxBatchGoalLength),
+  /** A Recurring Goal's name; absent for the other kinds. */
+  name: z.string().optional(),
+});
+export type BatchGoal = z.infer<typeof batchGoalSchema>;
+
 /** A Batch, with its latest Plan. */
 export const batchSchema = z.object({
   id: z.number().int().positive(),
@@ -563,6 +624,25 @@ export const planApprovalSchema = z.strictObject({
   version: z.number().int().positive(),
 });
 export type PlanApproval = z.infer<typeof planApprovalSchema>;
+
+/**
+ * `POST /api/floors/:floorId/batches/:batchId/request-changes`: the Owner
+ * sends the Plan awaiting approval back with a note, such as "split #4,
+ * it's two changes" (Steering work in flight PRD, FR-188). The Manager
+ * replans against it as the next version, still awaiting approval.
+ */
+export const planChangeRequestSchema = z.strictObject({
+  /** The version sent back: the Plan's latest, or the request is refused. */
+  version: z.number().int().positive(),
+  note: z
+    .string()
+    .trim()
+    .min(1, { error: "Say what to change: the note is empty." })
+    .max(maxPlanChangeRequestLength, {
+      error: `A note is at most ${String(maxPlanChangeRequestLength)} characters.`,
+    }),
+});
+export type PlanChangeRequest = z.infer<typeof planChangeRequestSchema>;
 
 /** Where the Owner reads a Floor's Plans, and edits and approves them: its whiteboard. */
 export const whiteboardPath = (floorId: string, batchId?: number): string =>

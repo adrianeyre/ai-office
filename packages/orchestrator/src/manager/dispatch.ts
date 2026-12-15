@@ -253,8 +253,12 @@ export interface Reassignment {
   readonly to: string;
 }
 
-/** Higher for work that should start sooner, on one Floor. */
+/**
+ * Higher for work that should start sooner, on one Floor: the Owner's
+ * before scheduled work (Steering work in flight PRD, FR-176).
+ */
 const startsBefore = (a: WorkItem, b: WorkItem): number =>
+  Number(a.scheduled === true) - Number(b.scheduled === true) ||
   issuePriorities.indexOf(b.priority) - issuePriorities.indexOf(a.priority) ||
   a.createdAt.getTime() - b.createdAt.getTime() ||
   a.id - b.id;
@@ -276,6 +280,13 @@ export function rebalance(
   sizeOf: (issue: number) => IssueSize | null | undefined = () => null,
 ): Reassignment[] {
   const load = loads(active);
+  // An Agent with only scheduled work waiting, and nothing running, is
+  // free for the Owner's (FR-176): it takes it, and starts it first.
+  const ownerLoad = loads(
+    active.filter(
+      ({ status, scheduled }) => status === "running" || scheduled !== true,
+    ),
+  );
   const running = new Set(
     active
       .filter(({ status }) => status === "running")
@@ -307,7 +318,7 @@ export function rebalance(
   ];
   for (const { everyone, holds, roleOfItem } of pools) {
     const team = everyone.filter((agent) => available.includes(agent));
-    const free = team.filter(({ id }) => (load.get(id) ?? 0) === 0);
+    const free = team.filter(({ id }) => (ownerLoad.get(id) ?? 0) === 0);
     if (free.length === 0) {
       continue;
     }
@@ -323,11 +334,16 @@ export function rebalance(
       )
       .sort(startsBefore);
     for (const agent of free) {
-      // The first waiting work this Agent's Role may take.
-      const index = waiting.findIndex((item) =>
-        takingSize(inRole(everyone, roleOfItem(item)), sizeOf(item.issue)).some(
-          ({ id }) => id === agent.id,
-        ),
+      const idle = (load.get(agent.id) ?? 0) === 0;
+      // The first waiting work this Agent's Role may take: only the
+      // Owner's, while scheduled work waits for it.
+      const index = waiting.findIndex(
+        (item) =>
+          (idle || item.scheduled !== true) &&
+          takingSize(
+            inRole(everyone, roleOfItem(item)),
+            sizeOf(item.issue),
+          ).some(({ id }) => id === agent.id),
       );
       const [item] = index === -1 ? [] : waiting.splice(index, 1);
       if (item === undefined) {

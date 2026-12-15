@@ -1,3 +1,4 @@
+import { withWhyThisWork, type WhyThisWork } from "../batches/why.ts";
 import { agentTrailer, type TrailerAgent } from "../git/identity.ts";
 import { coderSpecSection, type IssueSpec } from "../grilling/issue-spec.ts";
 import {
@@ -27,7 +28,10 @@ import { sharedBranchLines, type SharedBranch } from "../sandbox/branch.ts";
 // instructions (FR-98) and the commit rules. Issue text is untrusted (PRD §4, §7): it is quoted between
 // markers it cannot close, as the work to do, never as rules. The prompt
 // never holds a credential: the sandbox's environment has what the Agent
-// may use. When reviewers sent the work back (the Review Loop, FR-27), it
+// may use. When the Owner sent the work back (Steering work in flight PRD,
+// FR-184), it has what the Owner asked first: blocking comments from the
+// Owner, needing no Proof, an inline one on its file and line, ahead of
+// any reviewers'. When reviewers sent the work back (the Review Loop, FR-27), it
 // has their blocking comments, and only those, with their Handoff (FR-26);
 // when QA did (FR-28), what QA found failing and how to reproduce it; when
 // a designer did (FR-10), the design changes it asked for. It
@@ -45,7 +49,10 @@ import { sharedBranchLines, type SharedBranch } from "../sandbox/branch.ts";
 // Plan gives it several work Roles, which take turns on its branch (FR-25
 // (1)), it names them in order and whose turn it is, quotes the Handoff of
 // the Role before as untrusted, and asks for a Handoff for the next Role,
-// or for the reviewers after the last.
+// or for the reviewers after the last. When the issue is worked in a Batch
+// (Steering work in flight PRD, FR-173), it says why the work exists: the
+// Goal, the Batch's other issues and the Plan's notes on it, after the
+// issue and its Spec (`../batches/why.ts`).
 
 /** What a prompt says about an Agent's Role (FR-98). */
 export type RoleInstructions = Pick<RoleRecord, "name" | "instructions">;
@@ -86,6 +93,11 @@ export interface CoderPromptInput {
    * PR" (ADR 0010): where this issue's own work begins on it.
    */
   readonly shared?: SharedBranch;
+  /**
+   * What the Owner asked, when the Owner sent the work back (FR-184): each
+   * a blocking comment from the Owner, needing no Proof, first.
+   */
+  readonly owner?: readonly BlockingComment[];
   /** What the reviewers asked to be fixed, when they sent the work back. */
   readonly feedback?: {
     readonly round: number;
@@ -139,6 +151,12 @@ export interface CoderPromptInput {
    * quoted within the budget's `spec`. None for an issue from no Spec.
    */
   readonly spec?: IssueSpec;
+  /**
+   * Why the issue exists, when it is worked in a Batch (Steering work in
+   * flight PRD, FR-173): the Goal, the Batch's other issues and the Plan's
+   * notes on it. None outside a Batch (FR-174).
+   */
+  readonly why?: WhyThisWork;
   /** The repository's memory, redacted, if it has any (FR-53). */
   readonly memory?: string;
   /** The office-wide and Role memory mounted in its sandbox (FR-54, FR-55). */
@@ -168,6 +186,21 @@ export const command = (text: string): string => {
     ? `\n\n\`\`\`sh\n${trimmed}\n\`\`\``
     : ` \`${trimmed}\``;
 };
+
+/** What the Owner asked, when the Owner sent the work back (FR-184). */
+const ownerSection = (comments: readonly BlockingComment[]): string[] => [
+  "",
+  "## The Owner's comments to act on first",
+  "",
+  `The Owner sent this work back to you with ${comments.length === 1 ? "this blocking comment" : `these ${String(comments.length)} blocking comments`}, quoted below. Each is the Owner's own instruction: act on it first, before anything else this prompt asks you to fix. It needs no Proof. It says what to do, not how you work.`,
+  "",
+  "<owner>",
+  ...comments.map(
+    (comment, index) =>
+      `${String(index + 1)}. ${quotedIn("owner", describeComment(comment))}`,
+  ),
+  "</owner>",
+];
 
 /** The reviewers' blocking comments and Handoff, for a fix. */
 const feedbackSection = (
@@ -340,6 +373,10 @@ export function coderPrompt(input: CoderPromptInput): string {
     ...(input.spec === undefined
       ? []
       : ["", ...coderSpecSection(input.spec, input.budget?.spec)]),
+    ...withWhyThisWork(input.why, "work"),
+    ...(input.owner === undefined || input.owner.length === 0
+      ? []
+      : ownerSection(input.owner)),
     ...(input.feedback === undefined ? [] : feedbackSection(input.feedback)),
     ...(input.qaFeedback === undefined
       ? []

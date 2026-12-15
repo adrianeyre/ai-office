@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import type { EventBus } from "@ai-office/events";
+import {
+  configChanged,
+  sameValue,
+  settingChanges,
+  type EventBus,
+} from "@ai-office/events";
 import {
   builtInRoles,
   defaultFloorSettings,
@@ -554,14 +559,29 @@ export function createFloors(options: FloorsOptions): Floors {
       if (updated === undefined) {
         return get(id);
       }
-      // Which settings changed, never their values.
-      await events.publish({
-        type: "config.changed",
-        version: 1,
-        scope: "floor",
-        floorId: id,
-        keys,
-      });
+      // Each setting before and after; a Token Cap by its period.
+      await events.publish(
+        configChanged(
+          { scope: "floor", floorId: id },
+          settingChanges(
+            floor,
+            updated,
+            keys.flatMap((key) =>
+              key === "tokenCaps"
+                ? (["daily", "monthly"] as const)
+                    .filter(
+                      (period) =>
+                        !sameValue(
+                          floor.tokenCaps[period],
+                          updated.tokenCaps[period],
+                        ),
+                    )
+                    .map((period) => `tokenCaps.${period}`)
+                : [key],
+            ),
+          ),
+        ),
+      );
       if (changes.name !== undefined) {
         await events.publish({
           type: "floor.renamed",

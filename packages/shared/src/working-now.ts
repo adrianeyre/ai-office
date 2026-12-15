@@ -28,6 +28,13 @@ export const workingAgentSchema = z.object({
   queuedAt: at,
   /** Null while it is queued. */
   startedAt: at.nullable(),
+  /**
+   * Scheduled work (Steering work in flight PRD, FR-175, FR-177): a
+   * Recurring Goal's Batch's. Absent for the Owner's work.
+   */
+  scheduled: z.literal(true).optional(),
+  /** Scheduled work waiting while the Owner's starts first; absent otherwise. */
+  waitingBehindOwner: z.literal(true).optional(),
   /** What its sandbox did last, said or ran; null before it does anything. */
   latest: z
     .object({

@@ -205,6 +205,15 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     accepted: 1,
     unchecked: false,
   },
+  "plan.changes_requested": {
+    type: "plan.changes_requested",
+    version: 1,
+    floorId: "web-shop",
+    batchId: 3,
+    agentId: "grace",
+    planVersion: 1,
+    note: "Split #4, it's two changes.",
+  },
   "batch.approved": {
     type: "batch.approved",
     version: 1,
@@ -571,6 +580,18 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
       files: ["src/basket.ts"],
     },
   },
+  "push.refused_secret": {
+    type: "push.refused_secret",
+    version: 1,
+    floorId: "web-shop",
+    agentId: "ada",
+    issue: 4,
+    branch: "ai-office/4-add-a-basket",
+    found: [
+      { name: "TEST_DATABASE_URL", file: "test/fixtures/database.json" },
+      { name: "TEST_DATABASE_URL", file: null },
+    ],
+  },
   "pull_request.opened": {
     type: "pull_request.opened",
     version: 1,
@@ -580,6 +601,20 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     pullRequest: 14,
     url: "https://github.com/adrianeyre/web-shop/pull/14",
     branch: "ai-office/4-add-a-basket",
+  },
+  "owner.comment": {
+    type: "owner.comment",
+    version: 1,
+    floorId: "web-shop",
+    issue: 4,
+    pullRequest: 14,
+    kind: "review-comment",
+    commentId: 9,
+    action: "recorded",
+    text: "@ai-office use the existing formatPrice helper",
+    url: "https://github.com/adrianeyre/web-shop/pull/14#discussion_r9",
+    path: "src/price.ts",
+    line: 12,
   },
   "pull_request.merged": {
     type: "pull_request.merged",
@@ -876,6 +911,11 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     scope: "floor",
     floorId: "web-shop",
     keys: ["mergePolicy", "roundCap"],
+    changes: [
+      { key: "mergePolicy", before: "manual", after: "auto" },
+      { key: "roundCap", before: 3, after: 5 },
+    ],
+    by: { kind: "api_key", name: "ci-tools" },
   },
   "connection.added": {
     type: "connection.added",
@@ -945,6 +985,8 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     skillId: "b6f1c3a2-1d4e-4f5a-9b8c-7d6e5f4a3b2c",
     name: "pdf-processing",
     change: "reviewed",
+    changes: [{ key: "enabled", before: false, after: true }],
+    by: { kind: "password", name: "Adrian Eyre" },
   },
   "skill.removed": {
     type: "skill.removed",
@@ -967,6 +1009,10 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     name: "copywriter",
     keys: ["instructions"],
     agents: 2,
+    changes: [
+      { key: "instructions", characters: { before: 1_204, after: 1_388 } },
+    ],
+    by: { kind: "password", name: "Adrian Eyre" },
   },
   "role.removed": {
     type: "role.removed",
@@ -1074,4 +1120,30 @@ export async function checkHistory(bus: EventBus): Promise<void> {
   const [newest] = await bus.history({ limit: 1 });
   expect(newest?.occurredAt).toEqual(at(5));
   expect(newest?.event).toEqual(exampleEvents["issue.label_changed"]);
+
+  // Settings changes, filtered by who made them (FR-180).
+  const changed = exampleEvents["config.changed"];
+  await bus.publish(changed);
+  await bus.publish({ ...changed, by: { kind: "manager" } });
+  await bus.publish({ ...changed, by: { kind: "api_key", name: "other" } });
+  expect(await ids({ filter: { changedBy: "api_key:ci-tools" } })).toEqual([7]);
+  expect(await ids({ filter: { changedBy: "manager" } })).toEqual([8]);
+  expect(
+    await ids({ filter: { changedBy: "manager", floorId: "web-shop" } }),
+  ).toEqual([8]);
+  expect(await ids({ filter: { changedBy: "password:ci-tools" } })).toEqual([]);
+  expect(await ids({ filter: { changedBy: "nobody" } })).toEqual([]);
+  // A Role or Skill edited records who made it too.
+  await bus.publish({
+    ...exampleEvents["role.changed"],
+    by: { kind: "api_key", name: "ci-tools" },
+  });
+  await bus.publish({
+    ...exampleEvents["skill.changed"],
+    by: { kind: "manager" },
+  });
+  expect(await ids({ filter: { changedBy: "api_key:ci-tools" } })).toEqual([
+    10, 7,
+  ]);
+  expect(await ids({ filter: { changedBy: "manager" } })).toEqual([11, 8]);
 }

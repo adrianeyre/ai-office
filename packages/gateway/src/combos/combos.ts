@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 
-import type { EventBus } from "@ai-office/events";
+import {
+  configChanged,
+  settingChange,
+  settingChanges,
+  type ConfigChange,
+  type EventBus,
+} from "@ai-office/events";
 import {
   aiProviderOfModel,
   aiProviderTakes,
@@ -98,13 +104,8 @@ export function createCombos(options: CombosOptions): Combos {
     return cached;
   };
 
-  const changed = (keys: string[]) =>
-    events.publish({
-      type: "config.changed",
-      version: 1,
-      scope: "gateway",
-      keys,
-    });
+  const changed = (changes: readonly ConfigChange[]) =>
+    events.publish(configChanged({ scope: "gateway" }, changes));
 
   const notFound = (id: string) =>
     new ComboError(comboErrorCodes.comboNotFound, `There is no Combo "${id}".`);
@@ -202,7 +203,7 @@ export function createCombos(options: CombosOptions): Combos {
         throw nameTaken(combo.name);
       }
       cached = undefined;
-      await changed(["combos.added"]);
+      await changed([settingChange("combos.added", null, combo.name)]);
       return combo;
     },
 
@@ -247,18 +248,22 @@ export function createCombos(options: CombosOptions): Combos {
       if (updated === "name_taken") {
         throw nameTaken(update.name ?? "");
       }
-      // Which settings changed, never their values.
-      await changed(keys.map((key) => `combos.${key}`));
+      await changed(
+        settingChanges(current, updated, keys, { prefix: "combos." }),
+      );
       return updated;
     },
 
     async remove(id) {
+      const current = (await load()).find((combo) => combo.id === id);
       const removed = await store.remove(id);
       cached = undefined;
       if (!removed) {
         throw notFound(id);
       }
-      await changed(["combos.deleted"]);
+      await changed([
+        settingChange("combos.deleted", current?.name ?? id, null),
+      ]);
     },
 
     async forModel(model) {

@@ -1,5 +1,6 @@
 import { gatewayKeys, gatewayRequestBodies } from "@ai-office/db";
 import { postgresTest } from "@ai-office/db/testing";
+import { createRedactor, type Redactor } from "@ai-office/shared";
 import { encryptorFromKey } from "@ai-office/shared/crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -47,15 +48,20 @@ async function throughGateway(
   setup: Setup,
   storeBodies: boolean,
   body: unknown = { model: "claude-haiku-5-5", messages: [prompt] },
+  options: { readonly redactor?: Redactor; readonly answer?: string } = {},
 ) {
   const upstream = await startFakeUpstream((_request, response) => {
     response.writeHead(200, {
       "content-type": "application/json",
       "request-id": "req_history",
     });
-    response.end(answer);
+    response.end(options.answer ?? answer);
   });
-  const history = createRequestHistory({ store: setup.store, encryptor });
+  const history = createRequestHistory({
+    store: setup.store,
+    encryptor,
+    ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
+  });
   const recorded: StoredRequest[] = [];
   history.subscribe((request) => recorded.push(request));
   const gateway = await startGateway({
@@ -86,7 +92,7 @@ async function throughGateway(
   if (request === undefined) {
     throw new Error("Nothing was recorded.");
   }
-  return { history, request };
+  return { history, request, sent: upstream.received };
 }
 
 const record = (
@@ -217,6 +223,47 @@ const cases: Case[] = [
       const detail = await history.get(request.id);
       expect(detail?.bodies?.request).toContain("[REDACTED]");
       expect(detail?.bodies?.request).not.toContain("leakedinaprompt");
+    },
+  ],
+  [
+    "redacts a Floor Secret in the bodies it seals, but sends the Model the request as it was (FR-194)",
+    async (setup) => {
+      const floorSecret = "postgres://tester:s3cret-pass@db.example.test/app";
+      const redactor = createRedactor();
+      redactor.register(floorSecret);
+      const { history, request, sent } = await throughGateway(
+        setup,
+        true,
+        { model: "m", messages: [`The tests use ${floorSecret}`] },
+        {
+          redactor,
+          answer: JSON.stringify({
+            type: "message",
+            content: [{ type: "text", text: `Connected to ${floorSecret}` }],
+            usage: { input_tokens: 9, output_tokens: 4 },
+          }),
+        },
+      );
+      // The live request is unchanged.
+      expect(sent[0]?.body).toContain(floorSecret);
+      // What is sealed at rest has the value redacted already: a secret
+      // deleted later, and no longer registered, stays hidden.
+      const sealed = await setup.sealed(request.id);
+      const opened = {
+        request: encryptor.decrypt(
+          sealed?.request ?? "",
+          bodyContext(request.id, "request"),
+        ),
+        response: encryptor.decrypt(
+          sealed?.response ?? "",
+          bodyContext(request.id, "response"),
+        ),
+      };
+      expect(opened.request).toContain("The tests use [REDACTED]");
+      expect(opened.response).toContain("Connected to [REDACTED]");
+      expect(JSON.stringify(opened)).not.toContain(floorSecret);
+      const detail = await history.get(request.id);
+      expect(JSON.stringify(detail)).not.toContain(floorSecret);
     },
   ],
   [

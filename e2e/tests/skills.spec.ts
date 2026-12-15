@@ -106,7 +106,7 @@ test("writes a Skill, and uploads one that is reviewed before it is enabled", as
   for (const text of [
     'Skill "release-notes" written in the editor.',
     'Skill "pdf-processing" uploaded; it waits for review before it can be enabled.',
-    'Skill "pdf-processing" reviewed and enabled.',
+    'Skill "pdf-processing" reviewed and enabled, by Owner.',
     'Skill "release-notes" removed.',
   ]) {
     await expect(page.getByText(text)).toBeVisible();

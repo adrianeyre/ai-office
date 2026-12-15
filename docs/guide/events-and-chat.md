@@ -67,8 +67,9 @@ and the [storage clean-up](running.md#storage) do.
 server-sent events. Each message's `id` is the event's id, and its `data`
 is `{"id","occurredAt","event"}`.
 
-- **Filters:** `floorId`, `agentId`, `issue` and `type` (comma-separated),
-  for example `?floorId=web-shop&type=handoff,cap.warning`.
+- **Filters:** `floorId`, `agentId`, `issue`, `type` (comma-separated)
+  and `changedBy` (see [settings changes](#settings-changes)), for example
+  `?floorId=web-shop&type=handoff,cap.warning`.
 - **Resume:** with `Last-Event-ID` (or `?lastEventId=`), the stream first
   replays every stored event after that id, then carries on live, missing
   and repeating nothing.
@@ -88,8 +89,9 @@ resume after a given event id (one a page of stored events ended with).
 **Activity** in the web app is the Activity Feed (PRD FR-52): every event,
 newest first.
 
-- **Filters:** Floor, Agent, issue, type and a time range (from, to). They
-  are kept in the address, such as `/activity?floorId=web-shop&type=handoff`.
+- **Filters:** Floor, Agent, issue, type, a time range (from, to) and
+  **Changed by**. They are kept in the address, such as
+  `/activity?floorId=web-shop&type=handoff`.
 - **Live:** new events stream in at the top, unless the time range has
   ended. The stream opens once the first page is read, resuming right
   after its newest event.
@@ -108,11 +110,64 @@ newest first.
   [Gateway Keys](ai-gateway.md#gateway-keys)).
 
 `GET /api/events` serves it: a page of stored events, newest first, with
-the stream's filters (`floorId`, `agentId`, `issue`, `type`) plus `from`
+the stream's filters (`floorId`, `agentId`, `issue`, `type`, `changedBy`)
+plus `from`
 and `to` (ISO 8601), `limit` (50 by default, at most 200) and `before` (an
 event id). It answers `{"events":[…],"nextBefore":…}`; pass `nextBefore` as
 `before` for the next page, until it is null. `eventHistoryUrl()` (in
 `@ai-office/events/stream`) builds the address.
+
+### Settings changes
+
+Each change to a setting is a `config.changed` event (Steering work in
+flight PRD, FR-178 to FR-180). It records each setting's value before and
+after, and who changed it. The Activity Feed shows it as
+"setting before → after, by …", for example:
+
+> Floor web-shop: daily Token Cap 2,000,000 → 5,000,000, by API key ci-tools
+
+Editing a Role or a Skill in the library is recorded the same way, in its
+own `role.changed` or `skill.changed` event: each field it changed, before
+and after, and who changed it. A Skill's files are named by their path:
+
+> Role "Merchandiser": instructions changed (1,204 → 1,388 characters), by
+> Adrian Eyre. It reaches 2 Agents from their next task.
+>
+> Skill "pdf-processing" edited: SKILL.md changed (1,204 → 1,388
+> characters), by API key ci-tools.
+
+- **Credentials** never show. An AI Account's token, a Gateway Key, the
+  webhook secret, the Google client secret, the outbound proxy's password,
+  an Owner password and a Floor Secret read "changed, value hidden". A
+  Connection's changes are events of their own, which never carry its
+  secrets.
+- **Long text** shows its length only. A value longer than 500
+  characters, such as Role instructions or a Skill's body, reads
+  "changed (1,204 → 1,388 characters)".
+- **Who:** the name of the Owner password the session signed in with (the
+  first password goes by the Owner's name), `API key` and the key's name,
+  `the Manager`, or `AI Office` for its own changes (a migration as it
+  starts, an Agent paused after too many Fresh Starts).
+- **Changed by** filters the feed to one of them, across settings, Role
+  and Skill changes. Its list holds the
+  Manager, AI Office, each Owner password and each API key. In the address
+  and the API it is `changedBy`: `manager`, `system`, `password:<name>` or
+  `api_key:<name>`.
+- **Older events** recorded before this name the settings only, and still
+  read as "Floor settings changed: roundCap." (or "Role "Merchandiser"
+  changed: instructions.").
+
+For developers: build each change with `settingChange` (or
+`settingChanges` for several), and the event with `configChanged`, all in
+`@ai-office/events`. They apply the rules above. A credential's key is
+hidden by its name (`secret`, `token`, `password`, `privateKey`,
+`apiKey`, `secrets.<NAME>`, and the like); `hiddenChange(key)`, or
+`settingChange(key, before, after, { credential: true })`, hides any other.
+The schema refuses a credential's value, and a value over 500 characters.
+`role.changed` and `skill.changed` carry the same `changes` and `by`. The
+bus fills in `by` for all three from the request's session (`changedBy` in
+`@ai-office/events` sets it for other work); a publisher that knows
+better names it, as the Manager's watchdog does with `byManager`.
 
 ## The Branches page
 

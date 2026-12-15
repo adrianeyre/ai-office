@@ -163,6 +163,53 @@ export {
   type WebhookTargets,
 } from "./webhooks/webhooks.ts";
 export {
+  createOwnerComments,
+  enteredPipelineAt,
+  pollOverlapMs,
+  type OwnerCommentIgnored,
+  type OwnerCommentResult,
+  type OwnerComments,
+  type OwnerCommentsOptions,
+  type OwnerCommentsReport,
+} from "./owner-comments/owner-comments.ts";
+export {
+  inFlightStages,
+  recordOwnerComment,
+  routeOwnerComments,
+  settledStages,
+  type OwnerComment,
+  type OwnerCommentContext,
+  type OwnerCommentHandler,
+  type OwnerCommentOutcome,
+  type OwnerCommentStage,
+} from "./owner-comments/handler.ts";
+export {
+  answerTriage,
+  type AnswerTriageOptions,
+} from "./owner-comments/at-triage.ts";
+export {
+  databaseOwnerCommentStore,
+  memoryOwnerCommentStore,
+  type OwnerCommentClaim,
+  type OwnerCommentStore,
+} from "./owner-comments/store.ts";
+export {
+  createOwnerSendBacks,
+  maxOwnerInstruction,
+  type OwnerInstruction,
+  type OwnerSendBacks,
+  type OwnerSendBacksOptions,
+  type SendBackInput,
+  type SendBackResult,
+  type SettledStage,
+} from "./owner-comments/send-back.ts";
+export { nothingToSendBack } from "./owner-comments/instructions.ts";
+export {
+  countedRound,
+  countedVerdicts,
+  ownerRoundsOf,
+} from "./review/owner-rounds.ts";
+export {
   createGitHubConnections,
   githubConnectionErrorCodes,
   GitHubConnectionError,
@@ -351,6 +398,11 @@ export {
   databaseReviewLoopStore,
   memoryReviewLoopStore,
   type HandoffRecord,
+  type NewOwnerSendBack,
+  type OwnerSendBackChanges,
+  type OwnerSendBackRecord,
+  type OwnerSendBackSource,
+  type OwnerSendBackStatus,
   type DesignReviewRecord,
   type HandoffSummary,
   type QaReportRecord,
@@ -449,7 +501,16 @@ export {
   createPushRun,
   type PushRun,
   type PushRunOptions,
+  type PushSecretsOf,
 } from "./git/push-run.ts";
+export {
+  findSecrets,
+  minimumScannedSecretLength,
+  SecretInPushError,
+  secretsFoundText,
+  type PushSecret,
+  type SecretFound,
+} from "./git/secret-scan.ts";
 export {
   createProgressComments,
   progressMarker,
@@ -528,6 +589,7 @@ export {
   memoryWorkQueueStore,
   queuedStages,
   sandboxStages,
+  waitingBehindOwner,
   type NewWork,
   type WorkItem,
   type WorkOutcome,
@@ -1057,6 +1119,7 @@ export {
 export {
   databaseTriageStore,
   memoryTriageStore,
+  type TriageAnswer,
   type TriageRecord,
   type TriageStatus,
   type TriageStore,
@@ -1324,3 +1387,32 @@ export {
   type ProofRun,
   type ProofRunner,
 } from "./review/proofs.ts";
+export {
+  batchGoalOf,
+  completeCommand,
+  whyThisWorkOf,
+  withWhyThisWork,
+  type WhyStage,
+  type WhyThisWork,
+  type WhyThisWorkOf,
+} from "./batches/why.ts";
+export {
+  createFloorSecrets,
+  FloorSecretError,
+  type FloorSecrets,
+  type FloorSecretsOptions,
+  type FloorSecretValueOnFloor,
+} from "./floor-secrets/secrets.ts";
+export {
+  databaseFloorSecretStore,
+  memoryFloorSecretStore,
+  type FloorSecretChanges,
+  type FloorSecretRecord,
+  type FloorSecretStore,
+} from "./floor-secrets/store.ts";
+export {
+  floorSecretEnvironment,
+  isReservedEnvironmentName,
+  type FloorSecretValue,
+  type SandboxStage,
+} from "./sandbox/environment.ts";

@@ -83,12 +83,12 @@ describe("the office's currency", () => {
       manualRate: 150,
     });
     expect((await bus.eventsAfter(0)).map(({ event }) => event)).toContainEqual(
-      {
+      expect.objectContaining({
         type: "config.changed",
         version: 1,
         scope: "office",
         keys: ["currency.currency", "currency.manualRate"],
-      },
+      }),
     );
   });
 

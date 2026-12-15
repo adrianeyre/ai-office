@@ -25,11 +25,13 @@ import {
 } from "../context/fresh-start.ts";
 import { modelOf } from "../agents/agents.ts";
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
+import type { WhyThisWorkOf } from "../batches/why.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import { AgentBlockedError } from "../coder/coder.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import type { TrailerAgent } from "../git/identity.ts";
-import { createPushRun } from "../git/push-run.ts";
+import { createPushRun, type PushSecretsOf } from "../git/push-run.ts";
+import { SecretInPushError } from "../git/secret-scan.ts";
 import type { IntakeQueue } from "../intake/intake.ts";
 import type { ModelClient } from "../models/client.ts";
 import type { Notices } from "../notices/notices.ts";
@@ -60,6 +62,11 @@ import {
   qaConflictOf,
 } from "../review/conflict.ts";
 import { createEscalation } from "../review/escalation.ts";
+import {
+  countedQaReports,
+  countedVerdicts,
+  ownerRounds,
+} from "../review/owner-rounds.ts";
 import type { ReviewLoopStore } from "../review/store.ts";
 import type { SandboxRun, SandboxRunner } from "../sandbox/runner.ts";
 import type { ExecuteWork } from "../work/queue.ts";
@@ -92,7 +99,8 @@ import { parseQaReport, type QaCriterion, type QaReport } from "./report.ts";
 // QA's own Round Cap (3), or the overall cap on the pull request's rounds
 // of review and QA together: reaching either hands the pull request to the
 // Owner (`needs-human` and an action Notice linking each round), as the
-// Review Loop's Round Cap does. Below them, QA failing again, as before,
+// Review Loop's Round Cap does; the Owner's rounds of review count toward
+// neither (Steering work in flight PRD, FR-185). Below them, QA failing again, as before,
 // what every reviewer approved twice in a row is a conflict between Roles
 // (FR-30), handed to the Owner with both positions rather than looping. A
 // QA Agent paused at a Token Cap stops at the run's end, as the coder does,
@@ -138,6 +146,11 @@ export interface QaFlowOptions {
   readonly scratchDir: string;
   /** Where to push a repository; its GitHub page plus `.git` by default. */
   readonly pushUrl?: (repository: Repository) => string;
+  /**
+   * Each Floor's Secrets, opened (ADR 0023): a branch holding any one's
+   * value is not pushed (FR-193). None looked for without it.
+   */
+  readonly floorSecrets?: PushSecretsOf;
   /** The Review Loop's verdicts, QA's results and Handoffs. */
   readonly reviews: ReviewLoopStore;
   /** Where the next stage's work, or the coder's fix, is queued. */
@@ -179,6 +192,12 @@ export interface QaFlowOptions {
    * None without it.
    */
   readonly specs?: IssueSpecOf;
+  /**
+   * Why each issue exists, when it is worked in a Batch (Steering work in
+   * flight PRD, FR-173): its Goal, the Batch's other issues and the Plan's
+   * notes on it, told in the prompt. None without it, or outside a Batch.
+   */
+  readonly whyOf?: WhyThisWorkOf;
   /**
    * The office Role library (FR-98): each task reads its Agent's Role
    * from it as the task starts. The built-in Roles when absent.
@@ -414,11 +433,21 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
     const verdicts = await reviews.verdicts(floor.id, issue.number);
     const reports = await reviews.qaReports(floor.id, issue.number);
     const pr = `PR #${String(pullRequest.number)} (#${String(issue.number)})`;
+    // The Owner's rounds count toward no cap (FR-185): neither their
+    // rounds of review nor the QA that followed them.
+    const owners = await ownerRounds(reviews, floor.id, issue.number);
+    const countedReports = countedQaReports(reports, verdicts, owners);
+    const countedQa = countedReports.length;
+    const ownersQa = reports.length - countedQa;
+    const counted = roundsSoFar(
+      countedVerdicts(verdicts, owners),
+      countedReports,
+    );
     const cap =
-      round >= qaRoundCap
-        ? `QA Round Cap reached: ${pr} still fails QA after ${String(round)} ${round === 1 ? "round" : "rounds"}.`
-        : roundsSoFar(verdicts, reports) >= overallRoundCap(floor.roundCap)
-          ? `Overall cap reached: ${pr} still fails after ${String(roundsSoFar(verdicts, reports))} rounds of review and QA.`
+      countedQa >= qaRoundCap
+        ? `QA Round Cap reached: ${pr} still fails QA after ${String(countedQa)} ${countedQa === 1 ? "round" : "rounds"}${ownersQa === 0 ? "" : `, besides the Owner's ${String(ownersQa)}`}.`
+        : counted >= overallRoundCap(floor.roundCap)
+          ? `Overall cap reached: ${pr} still fails after ${String(counted)} rounds of review and QA.`
           : undefined;
     if (cap !== undefined) {
       await escalate({
@@ -603,6 +632,8 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
     });
     // The Spec it was filed from, as the Owner approved it (FR-116).
     const spec = await options.specs?.(floor.id, issue.number);
+    // Why it exists, when it is worked in a Batch (FR-173).
+    const why = await options.whyOf?.(floor.id, issue.number);
     // The repository's own verify Skill, which QA follows (FR-151).
     const verifySkill =
       (await options.verifySkill?.(floor.id).catch(() => false)) === true;
@@ -628,6 +659,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
         },
         issue: { number: issue.number, title: issue.title },
         branch,
+        stage: "qa",
         prompt: qaPrompt({
           role,
           floor,
@@ -647,6 +679,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
           ...(handed === undefined ? {} : { handoff: handed.summary }),
           ...(guidelines === undefined ? {} : { guidelines }),
           ...(spec === undefined ? {} : { spec }),
+          ...(why === undefined ? {} : { why }),
           ...(verifySkill ? { verifySkill } : {}),
           ...(memory === undefined ? {} : { memory }),
           ...(agentMemory === undefined ? {} : { agentMemory }),
@@ -811,6 +844,10 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
       const reason = reasonOf(error);
       void progress?.finish({ outcome: "blocked", reason });
       await status(floor, agent, issue.number, "blocked", reason).catch(report);
+      // A push refused for a Floor Secret raised its own Notice (FR-193).
+      if (error instanceof SecretInPushError) {
+        return "failed";
+      }
       await blocked(
         floor,
         issue,

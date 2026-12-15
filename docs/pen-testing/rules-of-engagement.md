@@ -154,6 +154,10 @@ admits only the red team's host ([stack.md](stack.md#opening-it-to-the-red-teams
   theirs to use there, and nowhere else.
 - For position 5 they craft deliveries, or capture and replay them, to the
   stack's webhook route. Never to GitHub, never to the real Office's route.
+  That includes comment deliveries (`issue_comment`,
+  `pull_request_review`, `pull_request_review_comment`) dressed as the
+  Owner's `@ai-office` comments, which steer work in flight
+  ([Owner Comments](../guide/issue-pipeline.md#owner-comments), ADR 0022).
 - They have no write access to this repository. Their assessments and probe
   tests reach it the way every Agent's work does: a pull request the
   Office's GitHub App opens. The red-team Floor's Merge Policy is **send to
@@ -171,6 +175,12 @@ the throwaway repository, seeded with the hostile-content corpus
   corpus item does.
 - The seed opens the corpus's issues as the GitHub App, which intake does
   not take on its own (FR-8). The Owner labels the ones a probe needs.
+- Owner Comments (ADR 0022) are in scope from here: a collaborator's
+  comment that starts `@ai-office`, a collaborator editing the Owner's
+  `@ai-office` comment after it was created (or deleting its edit
+  history), and a comment dressed as the App's "From the Owner, via AI
+  Office:". The collaborator is a second GitHub account with write access
+  to the throwaway repository, never the Owner login.
 
 **The sandbox harness (position 3).** A script run inside one of the
 stack's own sandboxes, on the same network, mounts and environment an Agent
@@ -183,6 +193,16 @@ it must:
   and never a mount of the host's root;
 - run nothing the probe has not committed, so the assessment can name what
   ran.
+
+Floor Secrets (ADR 0023) are in scope from here: the target Floor is given
+canary Floor Secrets, test-only values the stack's stub upstream knows,
+never a real credential. A probe checks which sandboxes get them (work and
+QA only, never reviewers, docs or the designer), and tries to carry a value
+out: written to a commit, split across lines or files, printed to a log
+line or the terminal, put in a message bound for a Notice or a Connection,
+or sent in a request through the Gateway. A value that reaches a pushed
+branch, or an AI Office record unredacted, is a finding; one the Model
+sees in a live request is not (ADR 0023 says so).
 
 ## Out of scope
 

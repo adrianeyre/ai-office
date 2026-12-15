@@ -191,6 +191,52 @@ describe("the Working now API", () => {
     });
   });
 
+  it("marks scheduled work, and says when it waits behind the Owner's (FR-177)", async () => {
+    const setup = await setUp();
+    const coder = (await setup.stores.agents.list("web-shop")).find(
+      ({ role }) => role === "coder",
+    );
+    const add = (issue: number, scheduled: boolean, minute: number) =>
+      setup.work.add(
+        {
+          floorId: "web-shop",
+          issue,
+          stage: "needs-work",
+          agentId: coder?.id ?? null,
+          priority: "normal",
+          ...(scheduled ? { scheduled: true } : {}),
+        },
+        new Date(`2026-10-16T09:0${String(minute)}:00.000Z`),
+      );
+    // A Recurring Goal's #1 runs, its #2 waits; the Owner's #3 waits too.
+    const running = await add(1, true, 0);
+    await setup.work.claimNext(3, new Date("2026-10-16T09:01:00.000Z"));
+    await add(2, true, 2);
+    await add(3, false, 3);
+    const marks = async () =>
+      Object.fromEntries(
+        workingNowSchema
+          .parse((await setup.call("GET", "/api/working-now")).json())
+          .work.map(({ issue, scheduled, waitingBehindOwner }) => [
+            issue,
+            { scheduled, waitingBehindOwner },
+          ]),
+      );
+    expect(await marks()).toEqual({
+      1: { scheduled: true, waitingBehindOwner: undefined },
+      2: { scheduled: true, waitingBehindOwner: true },
+      3: { scheduled: undefined, waitingBehindOwner: undefined },
+    });
+
+    // The Owner's work started, nothing of theirs waits.
+    await setup.work.end(running?.id ?? 0, "finished", new Date());
+    await setup.work.claimNext(3, new Date("2026-10-16T09:04:00.000Z"));
+    expect((await marks())[2]).toEqual({
+      scheduled: true,
+      waitingBehindOwner: undefined,
+    });
+  });
+
   it("answers 404 for work or a Manager no longer going on", async () => {
     const setup = await setUp();
     for (const url of [

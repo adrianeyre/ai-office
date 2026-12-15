@@ -14,11 +14,13 @@ import {
 } from "../context/fresh-start.ts";
 import { modelOf } from "../agents/agents.ts";
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
+import type { WhyThisWorkOf } from "../batches/why.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import type { TrailerAgent } from "../git/identity.ts";
 import type { IntakeQueue } from "../intake/intake.ts";
-import { createPushRun } from "../git/push-run.ts";
+import { createPushRun, type PushSecretsOf } from "../git/push-run.ts";
+import { SecretInPushError } from "../git/secret-scan.ts";
 import type { Notices } from "../notices/notices.ts";
 import {
   keepGuidelineProposal,
@@ -80,6 +82,11 @@ export interface DocsFlowOptions {
   readonly scratchDir: string;
   /** Where to push a repository; its GitHub page plus `.git` by default. */
   readonly pushUrl?: (repository: Repository) => string;
+  /**
+   * Each Floor's Secrets, opened (ADR 0023): a branch holding any one's
+   * value is not pushed (FR-193). None looked for without it.
+   */
+  readonly floorSecrets?: PushSecretsOf;
   /** The Handoffs it takes and leaves. */
   readonly reviews: ReviewLoopStore;
   /** Where the Merge Policy's work is queued, at `ready-to-merge`. */
@@ -111,6 +118,12 @@ export interface DocsFlowOptions {
    * changes. None without it.
    */
   readonly guidelines?: Pick<TaskGuidelines, "forTask">;
+  /**
+   * Why each issue exists, when it is worked in a Batch (Steering work in
+   * flight PRD, FR-173): its Goal, the Batch's other issues and the Plan's
+   * notes on it, told in the prompt. None without it, or outside a Batch.
+   */
+  readonly whyOf?: WhyThisWorkOf;
   /**
    * The office Role library (FR-98): each task reads its Agent's Role
    * from it as the task starts. The built-in Roles when absent.
@@ -351,6 +364,8 @@ export function createDocsFlow(options: DocsFlowOptions): ExecuteWork {
       ),
       ...(budget === undefined ? {} : { budget: budget.guidelines }),
     });
+    // Why it exists, when it is worked in a Batch (FR-173).
+    const why = await options.whyOf?.(floor.id, issue.number);
     let run: SandboxRun | undefined;
     try {
       run = await options.runner.run({
@@ -369,6 +384,7 @@ export function createDocsFlow(options: DocsFlowOptions): ExecuteWork {
         },
         issue: { number: issue.number, title: issue.title },
         branch,
+        stage: "docs",
         prompt: docsPrompt({
           role,
           floor,
@@ -385,6 +401,7 @@ export function createDocsFlow(options: DocsFlowOptions): ExecuteWork {
               }),
           pullRequest: pullRequest.number,
           ...(handed === undefined ? {} : { handoff: handed.summary }),
+          ...(why === undefined ? {} : { why }),
           ...(guidelines === undefined ? {} : { guidelines }),
           ...(memory === undefined ? {} : { memory }),
           ...(agentMemory === undefined ? {} : { agentMemory }),
@@ -501,6 +518,10 @@ export function createDocsFlow(options: DocsFlowOptions): ExecuteWork {
       const reason = reasonOf(error);
       void progress?.finish({ outcome: "blocked", reason });
       await status(floor, agent, issue.number, "blocked", reason).catch(report);
+      // A push refused for a Floor Secret raised its own Notice (FR-193).
+      if (error instanceof SecretInPushError) {
+        return "failed";
+      }
       await blocked(
         floor,
         issue,

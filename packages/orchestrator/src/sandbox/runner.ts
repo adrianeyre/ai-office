@@ -13,7 +13,7 @@ import type {
   InstallationToken,
   Repository,
 } from "@ai-office/github";
-import type { AgentTool, GitIdentity, Role } from "@ai-office/shared";
+import type { AgentTool, GitIdentity, Role, Stage } from "@ai-office/shared";
 
 import {
   freshStartPrompt,
@@ -43,9 +43,11 @@ import {
 } from "./skills.ts";
 import {
   allowListed,
+  floorSecretEnvironment,
   refuseAiAccountCredentials,
   sandboxEnvironment,
   type AiAccountCredentialCheck,
+  type FloorSecretValue,
   type GatewayAccess,
   type SandboxEnvironment,
 } from "./environment.ts";
@@ -129,6 +131,13 @@ export interface SandboxTask {
    * out. Every Skill when absent.
    */
   readonly skillsBudget?: number;
+  /**
+   * The Stage the Agent works the issue at, which decides the Floor
+   * Secrets its sandbox gets (ADR 0023): those ticked for the work Stage
+   * at `work`, for the QA Stage at `qa`. None at any other Stage, or when
+   * absent.
+   */
+  readonly stage?: Stage;
   /** Who its commits are by: the Floor's identity (FR-68). */
   readonly gitIdentity: GitIdentity;
   /** Cancels the run, killing the sandbox. */
@@ -262,6 +271,13 @@ export interface SandboxRunnerOptions {
    * are screened only as they stream.
    */
   readonly screens?: ToolCallScreens;
+  /**
+   * A Floor's Floor Secrets, opened (ADR 0023): its sandboxes get those
+   * ticked for their Stage (`floorSecretEnvironment`). None without it.
+   */
+  readonly floorSecrets?: (
+    floorId: string,
+  ) => Promise<readonly FloorSecretValue[]>;
   /** Where clones are made, one directory per run. */
   readonly workDir: string;
   /**
@@ -788,6 +804,11 @@ export function createSandboxRunner(
             throw new Error(reason);
           }
         }
+        // The Floor Secrets ticked for the task's Stage, read once a run.
+        const floorSecrets = floorSecretEnvironment(
+          (await options.floorSecrets?.(task.floor.id)) ?? [],
+          { stage: task.stage, role: task.agent.role },
+        );
         let prompt = given;
         // How many Fresh Starts it has made, and the sessions' usage before.
         let made = 0;
@@ -800,6 +821,7 @@ export function createSandboxRunner(
             identity: task.gitIdentity,
             githubToken: readOnly.token,
             model: agentTool.environment,
+            floorSecrets,
           });
           if (options.isAiAccountCredential !== undefined) {
             await refuseAiAccountCredentials(
@@ -829,6 +851,7 @@ export function createSandboxRunner(
               agent: agentTool.provider,
               sandbox: allowListed(
                 options.sandbox(environment, agentTool.tool, mounts),
+                Object.keys(floorSecrets),
               ),
               cwd: workspace,
               // Inline, so Sandcastle never runs shell blocks in it.

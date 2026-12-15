@@ -1,9 +1,16 @@
-import { type EventType, type OfficeEvent } from "@ai-office/events/schema";
+import {
+  type ChangedBy,
+  type ConfigChange,
+  type EventOfType,
+  type EventType,
+  type OfficeEvent,
+} from "@ai-office/events/schema";
 import {
   aiAccountLimitReasonLabels,
   connectionTypeNames,
   contextUsageText,
   dayName,
+  floorSecretStageNames,
   hookFailuresToTurnOff,
   hookTriggerText,
   issuePriorityLabels,
@@ -11,6 +18,7 @@ import {
   recurringGoalSkipText,
   reviewVerdictLabels,
   roleName,
+  type OwnerCommentAction,
   type RouteJudge,
   type TriageJudge,
   type WatchdogTrigger,
@@ -56,6 +64,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "manager.issue_filed": "Manager filed an issue",
   "batch.planned": "Plan drafted",
   "plan.checked": "Plan checked",
+  "plan.changes_requested": "Changes requested",
   "batch.approved": "Plan approved",
   "batch.started": "Batch started",
   "batch.kickoff_started": "Kickoff started",
@@ -100,7 +109,9 @@ export const eventTypeLabels: Record<EventType, string> = {
   "grilling.issue_filed": "Grilling issue filed",
   "repository.changed": "Repository changed",
   "branch.pushed": "Branch pushed",
+  "push.refused_secret": "Push refused: Floor Secret",
   "pull_request.opened": "Pull request opened",
+  "owner.comment": "Owner Comment",
   "pull_request.merged": "Pull request merged",
   "pull_request.held_back": "Pull request held back",
   "review.posted": "Review posted",
@@ -182,6 +193,7 @@ export const eventTypeGroups: readonly {
       "issue.picked_up",
       "issue.triaged",
       "issue.routed",
+      "owner.comment",
       "issue.assigned",
       "issue.label_changed",
       "grilling.issue_filed",
@@ -203,6 +215,7 @@ export const eventTypeGroups: readonly {
     types: [
       "batch.planned",
       "plan.checked",
+      "plan.changes_requested",
       "batch.approved",
       "batch.started",
       "batch.kickoff_started",
@@ -272,6 +285,7 @@ export const eventTypeGroups: readonly {
     types: [
       "repository.changed",
       "branch.pushed",
+      "push.refused_secret",
       "pull_request.opened",
       "grilling.documents_written",
       "grilling.pull_request_opened",
@@ -419,6 +433,15 @@ const routedBy: Record<RouteJudge, string> = {
   plan: " (by its Batch's Plan)",
 };
 
+/** What AI Office did with an Owner Comment (FR-187). */
+const ownerCommentDone: Record<OwnerCommentAction, string> = {
+  recorded: "noted",
+  answered_triage: "triage runs again with the answer",
+  sent_back: "sent back to the coder",
+  nothing_to_send_back: "nothing to send back",
+  failed: "it could not be acted on",
+};
+
 /** Why the watchdog decided, as the end of its sentence. */
 const watchdogReasons: Record<WatchdogTrigger, string> = {
   stalled: "it had stalled",
@@ -427,6 +450,157 @@ const watchdogReasons: Record<WatchdogTrigger, string> = {
 };
 
 /** One sentence (or line) saying what happened. */
+const configScopeNames: Record<EventOfType<"config.changed">["scope"], string> =
+  {
+    office: "Office",
+    floor: "Floor",
+    agent: "Agent",
+    gateway: "AI Gateway",
+    security: "Security",
+    communications: "Communications Agent",
+    google: "Google sign-in",
+  };
+
+/** Who changed a setting (FR-179), for people. */
+export function changedByText(by: ChangedBy): string {
+  switch (by.kind) {
+    case "password":
+      return by.name;
+    case "api_key":
+      return `API key ${by.name}`;
+    case "manager":
+      return "the Manager";
+    case "system":
+      return "AI Office";
+  }
+}
+
+/** A setting's key, for people: a Token Cap by its period. */
+const settingName = (key: string): string => {
+  const cap = /^(?:issues\.(\d+)\.)?tokenCaps\.(daily|monthly)$/.exec(key);
+  if (cap !== null) {
+    return `${cap[1] === undefined ? "" : `#${cap[1]} `}${cap[2] ?? ""} Token Cap`;
+  }
+  return key;
+};
+
+type SettingValue = Extract<ConfigChange, { before: unknown }>["before"];
+
+/** A setting's value, for people. */
+const settingValue = (value: SettingValue): string => {
+  if (value === null) {
+    return "none";
+  }
+  if (typeof value === "boolean") {
+    return value ? "on" : "off";
+  }
+  if (typeof value === "number") {
+    return value.toLocaleString("en-GB");
+  }
+  if (typeof value === "string") {
+    return value === "" ? '""' : value;
+  }
+  if (Array.isArray(value)) {
+    return value.length === 0 ? "none" : value.map(settingValue).join(", ");
+  }
+  const entries = Object.entries(value);
+  return entries.length === 0
+    ? "none"
+    : entries
+        .map(([key, each]) => `${key}: ${settingValue(each ?? null)}`)
+        .join(", ");
+};
+
+/**
+ * One setting's change (FR-178), for people; named `name` when given, as a
+ * Role's field is.
+ */
+export const describeSettingChange = (
+  change: ConfigChange,
+  name: string = settingName(change.key),
+): string => {
+  if ("hidden" in change) {
+    return `${name} changed, value hidden`;
+  }
+  if ("characters" in change) {
+    const { before, after } = change.characters;
+    return `${name} changed (${before.toLocaleString("en-GB")} → ${after.toLocaleString("en-GB")} characters)`;
+  }
+  return `${name} ${settingValue(change.before)} → ${settingValue(change.after)}`;
+};
+
+/**
+ * A `config.changed` event (FR-180): "Floor web-shop: daily Token Cap
+ * 2,000,000 → 5,000,000, by API key ci-tools". One from before values
+ * were recorded names its keys.
+ */
+function describeConfigChange(
+  event: EventOfType<"config.changed">,
+  names: Required<EventNames>,
+): string {
+  const by = event.by === undefined ? "" : `, by ${changedByText(event.by)}`;
+  if (event.changes === undefined || event.changes.length === 0) {
+    return `${configScopeNames[event.scope]} settings changed: ${event.keys.join(", ")}${by}.`;
+  }
+  const subject =
+    event.scope === "agent" && event.agentId !== undefined
+      ? names.agent(event.agentId)
+      : event.scope === "floor" && event.floorId !== undefined
+        ? `Floor ${names.floor(event.floorId)}`
+        : configScopeNames[event.scope];
+  return `${subject}: ${event.changes.map((change) => describeSettingChange(change)).join("; ")}${by}`;
+}
+
+/** ", by …" for an event that records who made it; empty otherwise. */
+const byText = (by: ChangedBy | undefined): string =>
+  by === undefined ? "" : `, by ${changedByText(by)}`;
+
+/** A Skill's field, as `skill.changed` records it: a file by its path. */
+const skillFieldName = (key: string): string =>
+  key.startsWith("files.") ? key.slice("files.".length) : key;
+
+/**
+ * A `role.changed` event: "Role "Merchandiser": instructions changed
+ * (1,204 → 1,388 characters), by Adrian's laptop. It reaches 2 Agents from
+ * their next task." One from before values were recorded names its fields.
+ */
+function describeRoleChange(event: EventOfType<"role.changed">): string {
+  const reaches = `It reaches ${
+    event.agents === 1 ? "1 Agent" : `${String(event.agents)} Agents`
+  } from their next task.`;
+  if (event.changes === undefined || event.changes.length === 0) {
+    return `Role "${event.name}" changed: ${event.keys.map((key) => roleFieldNames[key] ?? key).join(", ")}${byText(event.by)}. ${reaches}`;
+  }
+  return `Role "${event.name}": ${event.changes
+    .map((change) =>
+      describeSettingChange(change, roleFieldNames[change.key] ?? change.key),
+    )
+    .join("; ")}${byText(event.by)}. ${reaches}`;
+}
+
+/**
+ * A `skill.changed` event: "Skill "pdf-processing" edited: SKILL.md
+ * changed (1,204 → 1,388 characters), by API key ci-tools."
+ */
+function describeSkillChange(event: EventOfType<"skill.changed">): string {
+  const what = {
+    edited: "edited",
+    reviewed: "reviewed and enabled",
+    enabled: "enabled",
+    disabled: "disabled",
+  }[event.change];
+  // Turned on or off says it all; an edit says what changed.
+  const changes =
+    event.change === "edited" && event.changes !== undefined
+      ? event.changes.map((change) =>
+          describeSettingChange(change, skillFieldName(change.key)),
+        )
+      : [];
+  return `Skill "${event.name}" ${what}${
+    changes.length === 0 ? "" : `: ${changes.join("; ")}`
+  }${byText(event.by)}.`;
+}
+
 export function describeEvent(
   event: OfficeEvent,
   names: EventNames = idNames,
@@ -503,6 +677,16 @@ export function describeEvent(
         : `${agent(event.agentId)} triaged #${String(event.issue)}: not clear enough to work, so it waits for the Owner${judgedBy[event.judgedBy]}.`;
     case "issue.routed":
       return `${agent(event.agentId)} gave #${String(event.issue)} to the ${event.roleName} Role${routedBy[event.routedBy]}.`;
+    case "owner.comment":
+      return `The Owner commented on ${
+        event.pullRequest === undefined
+          ? `#${String(event.issue)}`
+          : `pull request #${String(event.pullRequest)} for #${String(event.issue)}`
+      }${
+        event.path === undefined
+          ? ""
+          : ` at ${event.path}${event.line === undefined ? "" : `:${String(event.line)}`}`
+      }: ${ownerCommentDone[event.action]}. "${event.text}"`;
     case "issue.assigned":
       return `#${String(event.issue)} assigned to ${agent(event.agentId)}.`;
     case "issue.label_changed":
@@ -541,18 +725,26 @@ export function describeEvent(
       return event.unchecked
         ? `No reviewer answered the Plan Check of Batch ${String(event.batchId)}, so its Plan went ahead unchecked.`
         : `${String(event.answered)} of ${String(event.reviewers)} reviewers checked Batch ${String(event.batchId)}'s Plan: ${String(event.findings)} ${event.findings === 1 ? "finding" : "findings"}, ${String(event.accepted)} accepted by ${agent(event.agentId)} in version ${String(event.planVersion)}.`;
+    case "plan.changes_requested":
+      return `The Owner asked ${agent(event.agentId)} for changes to version ${String(event.planVersion)} of Batch ${String(event.batchId)}'s Plan: "${event.note}"`;
     case "batch.planned":
       return `${agent(event.agentId)} ${
         event.editedFrom === undefined
           ? "drafted"
-          : `replanned the Owner's edits to version ${String(event.editedFrom)} as`
+          : event.changesRequested === true
+            ? `replanned the changes the Owner asked for to version ${String(event.editedFrom)} as`
+            : `replanned the Owner's edits to version ${String(event.editedFrom)} as`
       } version ${String(event.planVersion)} of Batch ${String(event.batchId)}'s Plan${
         event.draftedBy === "rules" ? ", by AI Office's rules" : ""
       }${
         event.specSessionId === undefined
           ? ""
           : `, for the issues filed from the Spec of Grilling Session ${String(event.specSessionId)}`
-      }: ${issueList(event.issues)}.`;
+      }: ${issueList(event.issues)}.${
+        event.filed === undefined
+          ? ""
+          : ` It filed ${issueList(event.filed)} for them, unworked until the Owner approves it.`
+      }`;
     case "batch.approved":
       return event.specSessionId !== undefined
         ? `Approved by the tasks you confirmed in the Spec of Grilling Session ${String(event.specSessionId)}: version ${String(event.planVersion)} of Batch ${String(event.batchId)}'s Plan, by ${agent(event.agentId)}.`
@@ -840,6 +1032,13 @@ export function describeEvent(
               ? `, rebased onto ${event.rebase.onto} at ${event.rebase.base.slice(0, 7)}`
               : `, not rebased onto ${event.rebase.onto}: ${event.rebase.files === undefined || event.rebase.files.length === 0 ? "it conflicts" : `${event.rebase.files.join(", ")} conflict`}`
       }.`;
+    case "push.refused_secret":
+      return `${event.branch} not pushed for #${String(event.issue)}, by ${agent(event.agentId)}: ${event.found
+        .map(
+          ({ name, file }) =>
+            `Floor Secret ${name} is in ${file ?? "a commit message"}`,
+        )
+        .join("; ")}. Handed to the Owner.`;
     case "pull_request.opened":
       return `Pull request #${String(event.pullRequest)} opened for #${String(event.issue)}, by ${agent(event.agentId)}.`;
     case "grilling.documents_written":
@@ -892,7 +1091,8 @@ export function describeEvent(
     case "design.reported":
       return `${agent(event.agentId)} reviewed the UI of pull request #${String(event.pullRequest)} for #${String(event.issue)} (design round ${String(event.round)}): ${event.result === "pass" ? "approved" : "changes requested"}.`;
     case "handoff":
-      return `${agent(event.fromAgentId)} handed #${String(event.issue)} to ${agent(event.toAgentId)} (${event.stage}): ${event.summary.changed}`;
+      // The Owner's own, sending work back to the coder (ADR 0022).
+      return `${event.fromAgentId === "owner" ? "The Owner" : agent(event.fromAgentId)} handed #${String(event.issue)} to ${agent(event.toAgentId)} (${event.stage}): ${event.summary.changed}`;
     case "model_call.completed": {
       const caller =
         event.agentId !== undefined
@@ -958,17 +1158,18 @@ export function describeEvent(
         : `Auto-refresh's request to ${event.name} was not served, so no new ${names} window started. It is sent again only once a later window resets.`;
     }
     case "config.changed":
-      return `${
-        {
-          office: "Office",
-          floor: "Floor",
-          agent: "Agent",
-          gateway: "AI Gateway",
-          security: "Security",
-          communications: "Communications Agent",
-          google: "Google sign-in",
-        }[event.scope]
-      } settings changed: ${event.keys.join(", ")}.`;
+      if (event.floorSecret !== undefined) {
+        const { name, stages, change } = event.floorSecret;
+        const given = stages
+          .map((stage) => floorSecretStageNames[stage])
+          .join(" and ");
+        const by =
+          event.by === undefined ? "" : `, by ${changedByText(event.by)}`;
+        return change === "deleted"
+          ? `Floor Secret ${name} deleted; it was given to ${given} sandboxes${by}.`
+          : `Floor Secret ${name} ${change === "added" ? "added" : "changed"}: given to ${given} sandboxes${by}.`;
+      }
+      return describeConfigChange(event, { ...names, floor });
     case "skill.added":
       return event.template === undefined
         ? `Skill "${event.name}" ${
@@ -981,14 +1182,7 @@ export function describeEvent(
           }${event.enabled ? "." : "; it waits for review before it can be enabled."}`
         : `Skill "${event.name}" added to the library by the ${event.template.name} Floor Template.`;
     case "skill.changed":
-      return `Skill "${event.name}" ${
-        {
-          edited: "edited",
-          reviewed: "reviewed and enabled",
-          enabled: "enabled",
-          disabled: "disabled",
-        }[event.change]
-      }.`;
+      return describeSkillChange(event);
     case "skill.removed":
       return `Skill "${event.name}" removed.`;
     case "role.created":
@@ -1000,9 +1194,7 @@ export function describeEvent(
           }, in the ${stageNames[event.stage]} Stage.`
         : `Role "${event.name}" added to the library by the ${event.template.name} Floor Template, in the ${stageNames[event.stage]} Stage.`;
     case "role.changed":
-      return `Role "${event.name}" changed: ${event.keys.map((key) => roleFieldNames[key] ?? key).join(", ")}. It reaches ${
-        event.agents === 1 ? "1 Agent" : `${String(event.agents)} Agents`
-      } from their next task.`;
+      return describeRoleChange(event);
     case "role.removed":
       return `Role "${event.name}" deleted, with its Role memory.`;
     case "floor_template.added":

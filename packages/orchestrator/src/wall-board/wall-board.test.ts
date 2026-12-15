@@ -332,3 +332,229 @@ describe("a Floor's wall board", () => {
     },
   );
 });
+
+// Scheduled work (Steering work in flight PRD, FR-175 to FR-177): a
+// Recurring Goal's Batch's work is marked, and says when it waits behind
+// the Owner's, on its Floor or another.
+async function scheduled(
+  stores: OfficeStores,
+  work: WorkQueueStore,
+  bus: EventBus,
+): Promise<void> {
+  const github = createFakeGitHub();
+  github.installRepository("adrianeyre/web-shop");
+  github.installRepository("adrianeyre/blog");
+  const floors = createFloors({ store: stores.floors, github, events: bus });
+  await floors.add("adrianeyre/web-shop");
+  await floors.add("adrianeyre/blog");
+  const coderOf = async (floorId: string) =>
+    (await stores.agents.list(floorId)).find(({ role }) => role === "coder")
+      ?.id ?? null;
+  const [coder, blogCoder] = [await coderOf("web-shop"), await coderOf("blog")];
+  // The web-shop's Recurring Goal Batch: #1 running, #2 and a review
+  // round of #3 waiting.
+  for (const [issue, stage, minute] of [
+    [1, "needs-work", 1],
+    [2, "needs-work", 2],
+    [3, "needs-review", 3],
+  ] as const) {
+    await work.add(
+      {
+        floorId: "web-shop",
+        issue,
+        stage,
+        agentId: stage === "needs-review" ? null : coder,
+        priority: "normal",
+        scheduled: true,
+      },
+      at(minute),
+    );
+    if (issue === 1) {
+      await work.claimNext(1, at(minute));
+    }
+  }
+  const board = createWallBoard({
+    floors: stores.floors,
+    agents: stores.agents,
+    work,
+    reviews: stores.reviews,
+    events: bus,
+  });
+  const marks = async () =>
+    (await board.floorBoard("web-shop")).issues.map(
+      ({ issue, scheduled: mark, waitingBehindOwner }) => ({
+        issue,
+        scheduled: mark,
+        waitingBehindOwner,
+      }),
+    );
+  // Nothing of the Owner's waits: marked, waiting behind nothing.
+  expect(await marks()).toEqual([
+    { issue: 1, scheduled: true, waitingBehindOwner: undefined },
+    { issue: 2, scheduled: true, waitingBehindOwner: undefined },
+    { issue: 3, scheduled: true, waitingBehindOwner: undefined },
+  ]);
+
+  // The Owner's bug waits for a sandbox on the blog: #2 waits behind it;
+  // the review round, which takes no sandbox, does not.
+  await work.add(
+    {
+      floorId: "blog",
+      issue: 8,
+      stage: "needs-work",
+      agentId: blogCoder,
+      priority: "low",
+    },
+    at(4),
+  );
+  expect(await marks()).toEqual([
+    { issue: 1, scheduled: true, waitingBehindOwner: undefined },
+    { issue: 2, scheduled: true, waitingBehindOwner: true },
+    { issue: 3, scheduled: true, waitingBehindOwner: undefined },
+  ]);
+  const [bug] = (await board.floorBoard("blog")).issues;
+  expect(bug).not.toHaveProperty("scheduled");
+  expect(bug).not.toHaveProperty("waitingBehindOwner");
+}
+
+describe("a Floor's wall board, with scheduled work", () => {
+  it("marks it, and says when it waits behind the Owner's, in memory", async () => {
+    const stores = memoryStores();
+    await scheduled(
+      stores,
+      memoryWorkQueueStore(stores.floors),
+      createEventBus({ store: memoryEventStore() }),
+    );
+  });
+
+  postgresTest(
+    "marks it, and says when it waits behind the Owner's, in Postgres 18",
+    async ({ database }) => {
+      await scheduled(
+        databaseStores(database.db),
+        databaseWorkQueueStore(database.db),
+        createEventBus({ store: databaseEventStore(database.db) }),
+      );
+    },
+  );
+});
+
+// Issues handed to the Owner (Steering work in flight PRD, FR-189): an
+// issue whose latest move took it to `needs-human` is on the board,
+// waiting for the Owner, with its pull request; one moved on since, or
+// merged, is not.
+async function handedToOwner(
+  stores: OfficeStores,
+  work: WorkQueueStore,
+  bus: EventBus,
+): Promise<void> {
+  const github = createFakeGitHub();
+  github.installRepository("adrianeyre/web-shop");
+  await createFloors({ store: stores.floors, github, events: bus }).add(
+    "adrianeyre/web-shop",
+  );
+  const moved = (
+    issue: number,
+    from: string | null,
+    to: string | null,
+    floorId = "web-shop",
+  ) =>
+    bus.publish({
+      type: "issue.label_changed",
+      version: 1,
+      floorId,
+      issue,
+      from,
+      to,
+    });
+  // #5 went to the Owner after QA, and an Agent let it go since.
+  await moved(5, null, "needs-work");
+  await moved(5, "needs-qa", "needs-human");
+  await moved(5, "in-progress", null);
+  await bus.publish({
+    type: "pull_request.opened",
+    version: 1,
+    floorId: "web-shop",
+    agentId: "ada",
+    issue: 5,
+    pullRequest: 6,
+    url: "https://github.com/adrianeyre/web-shop/pull/6",
+    branch: "ai-office/5-basket",
+  });
+  // #8 went to the Owner, who sent it back: the coder works it.
+  await moved(8, "needs-review", "needs-human");
+  await moved(8, "needs-human", "needs-work");
+  await work.add(
+    {
+      floorId: "web-shop",
+      issue: 8,
+      stage: "needs-work",
+      agentId: null,
+      priority: "normal",
+    },
+    at(1),
+  );
+  // #3 went to the Owner, who merged it by hand.
+  await moved(3, "needs-qa", "needs-human");
+  await bus.publish({
+    type: "pull_request.merged",
+    version: 1,
+    floorId: "web-shop",
+    issue: 3,
+    pullRequest: 4,
+    url: "https://github.com/adrianeyre/web-shop/pull/4",
+    sha: "a".repeat(40),
+    by: "owner",
+  });
+  // Another Floor's is not on this board.
+  await moved(5, "needs-qa", "needs-human", "blog");
+
+  const board = createWallBoard({
+    floors: stores.floors,
+    agents: stores.agents,
+    work,
+    reviews: stores.reviews,
+    events: bus,
+  });
+  const { issues, queues } = await board.floorBoard("web-shop");
+  expect(issues).toEqual([
+    expect.objectContaining({ issue: 8, stage: "needs-work" }),
+    {
+      issue: 5,
+      url: "https://github.com/adrianeyre/web-shop/issues/5",
+      stage: "needs-human",
+      status: "waiting",
+      agentIds: [],
+      pullRequest: {
+        number: 6,
+        url: "https://github.com/adrianeyre/web-shop/pull/6",
+      },
+      reviewRounds: 0,
+      qaRounds: 0,
+    },
+  ]);
+  // Not a queue: nothing works it but the Owner.
+  expect(queues.map(({ stage }) => stage)).not.toContain("needs-human");
+}
+
+describe("a Floor's wall board, with issues handed to the Owner", () => {
+  it("lists each at needs-human, waiting for the Owner, in memory", async () => {
+    const stores = memoryStores();
+    await handedToOwner(
+      stores,
+      memoryWorkQueueStore(stores.floors),
+      createEventBus({ store: memoryEventStore() }),
+    );
+  });
+
+  postgresTest(
+    "lists each at needs-human, waiting for the Owner, in Postgres 18",
+    async ({ database }) => {
+      await handedToOwner(
+        databaseStores(database.db),
+        databaseWorkQueueStore(database.db),
+        createEventBus({ store: databaseEventStore(database.db) }),
+      );
+    },
+  );
+});

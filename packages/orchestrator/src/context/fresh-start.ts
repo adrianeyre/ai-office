@@ -1,4 +1,9 @@
-import type { EventBus } from "@ai-office/events";
+import {
+  bySystem,
+  configChanged,
+  settingChange,
+  type EventBus,
+} from "@ai-office/events";
 import {
   contextUsagePercent,
   createRedactor,
@@ -398,14 +403,17 @@ export function createFreshStarts(options: FreshStartsOptions): FreshStarts {
       if (agent?.enabled === true) {
         const result = await agents.update({ ...agent, enabled: false });
         if (result === "updated") {
-          await events.publish({
-            type: "config.changed",
-            version: 1,
-            scope: "agent",
-            floorId: session.floorId,
-            agentId: session.agentId,
-            keys: ["enabled"],
-          });
+          await events.publish(
+            configChanged(
+              {
+                scope: "agent",
+                floorId: session.floorId,
+                agentId: session.agentId,
+                by: bySystem,
+              },
+              [settingChange("enabled", true, false)],
+            ),
+          );
         }
       }
       await notices.raise({

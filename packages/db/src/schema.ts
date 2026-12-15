@@ -1355,6 +1355,12 @@ export const workQueue = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
+    /**
+     * Scheduled work (Steering work in flight PRD, FR-175): its issue is in
+     * a Batch a Recurring Goal's run proposed. The Owner's work starts
+     * before it (FR-176).
+     */
+    scheduled: boolean("scheduled").notNull().default(false),
   },
   (table) => [
     index("work_queue_status_idx").on(table.status, table.createdAt),
@@ -2148,6 +2154,13 @@ export const issueTriage = pgTable(
      */
     size: text("size"),
     triagedAt: timestamp("triaged_at", { withTimezone: true }).notNull(),
+    /**
+     * The Owner's answers to triage's questions, each an Owner Comment
+     * (Steering work in flight PRD, FR-183), oldest first: `{ commentId,
+     * text, createdAt }`, the text after `@ai-office`, redacted. Triage
+     * reads them with the issue.
+     */
+    answers: jsonb("answers").notNull().default([]),
   },
   (table) => [
     primaryKey({ columns: [table.floorId, table.issue] }),
@@ -2170,6 +2183,98 @@ export const issueTriage = pgTable(
     ),
   ],
 );
+
+// Owner Comments (Steering work in flight PRD, FR-182; ADR 0022): each one
+// AI Office acted on, so it is acted on once, by its kind and id, whether a
+// webhook delivery, intake's poll or both saw it. GitHub numbers comments,
+// reviews and inline review comments apart, so the kind is part of the key.
+export const ownerComments = pgTable(
+  "owner_comments",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    /** `comment`, `review` or `review-comment`. */
+    kind: text("kind").notNull(),
+    /** GitHub's id for it: larger than an integer holds. */
+    commentId: bigint("comment_id", { mode: "number" }).notNull(),
+    /** The issue it steers. */
+    issue: integer("issue").notNull(),
+    handledAt: timestamp("handled_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.kind, table.commentId] }),
+    check(
+      "owner_comments_kind",
+      sql`${table.kind} IN ('comment', 'review', 'review-comment')`,
+    ),
+    check("owner_comments_issue", sql`${table.issue} > 0`),
+  ],
+);
+
+// Send-backs (Steering work in flight PRD, FR-184, FR-185, FR-189; ADR
+// 0022): each time the Owner sent an issue in flight back to its coder,
+// by an Owner Comment or from AI Office, with what they asked. It is
+// `pending` while work running on the issue finishes its step, `applied`
+// once the issue is at `needs-work` waiting for the coder, `taken` once
+// the coder delivered a round with it, or `dropped` when the issue had
+// left the pipeline, or become ready to merge, before it could be sent
+// back. `round` is the Review Loop round that reviewed the coder's work
+// on it: the Owner's round, which counts toward no Round Cap.
+export const ownerSendBacks = pgTable(
+  "owner_send_backs",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    issue: integer("issue").notNull(),
+    /** `comment` (an Owner Comment) or `ai-office`. */
+    source: text("source").notNull(),
+    /** What the Owner asked, redacted. */
+    text: text("text").notNull(),
+    /** An inline review comment's file and line. */
+    path: text("path"),
+    line: integer("line"),
+    /** The comment on GitHub it came from, if any. */
+    url: text("url"),
+    status: text("status").notNull(),
+    /** Where the issue was when it was sent back. */
+    fromStage: text("from_stage"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    /** The work Agent that delivered a round with it. */
+    takenBy: text("taken_by"),
+    takenAt: timestamp("taken_at", { withTimezone: true }),
+    round: integer("round"),
+  },
+  (table) => [
+    index("owner_send_backs_issue_idx").on(table.floorId, table.issue),
+    check(
+      "owner_send_backs_source",
+      sql`${table.source} IN ('comment', 'ai-office')`,
+    ),
+    check(
+      "owner_send_backs_status",
+      sql`${table.status} IN ('pending', 'applied', 'taken', 'dropped')`,
+    ),
+    check(
+      "owner_send_backs_counts",
+      sql`${table.issue} > 0 AND (${table.line} IS NULL OR ${table.line} > 0) AND (${table.round} IS NULL OR ${table.round} > 0)`,
+    ),
+  ],
+);
+
+// When intake's poll last read each Floor's comments (FR-182): the next
+// asks GitHub only for what was written since.
+export const ownerCommentPolls = pgTable("owner_comment_polls", {
+  floorId: text("floor_id")
+    .primaryKey()
+    .references(() => floors.id),
+  polledAt: timestamp("polled_at", { withTimezone: true }).notNull(),
+});
 
 // The work Roles an issue's Batch's Plan gives it (PRD FR-25 (1), ADR
 // 0003), such as a merchandiser then a copywriter, which take turns on its
@@ -2674,6 +2779,19 @@ export const batches = pgTable(
      * decision on each; null when its Plan had none.
      */
     planCheck: jsonb("plan_check"),
+    /**
+     * What it was made for (Steering work in flight PRD, FR-173), as
+     * `@ai-office/shared`'s `batchGoalSchema` has it: the Owner's words, the
+     * command or the Spec's title, redacted; null for a Batch made before
+     * it was kept.
+     */
+    goal: jsonb("goal"),
+    /**
+     * A Recurring Goal's run proposed it (Steering work in flight PRD,
+     * FR-175): its work is scheduled work, even once the Owner approves its
+     * Plan.
+     */
+    scheduled: boolean("scheduled").notNull().default(false),
   },
   (table) => [
     index("batches_floor_idx").on(table.floorId, table.id),
@@ -2732,7 +2850,9 @@ export const batchAcknowledgements = pgTable(
 // which issues run at once, and `left_out` the issues named that the Batch
 // leaves out, with why: each as `@ai-office/shared`'s `planSchema` has it.
 // A version the Manager replanned after the Owner edited the Plan on the
-// whiteboard names the version edited (`edited_from`), an earlier one.
+// whiteboard names the version edited (`edited_from`), an earlier one; one
+// replanned after the Owner sent that version back with a note keeps the
+// note (`changes_requested`, redacted; Steering work in flight PRD, FR-188).
 export const plans = pgTable(
   "plans",
   {
@@ -2751,6 +2871,14 @@ export const plans = pgTable(
     leftOut: jsonb("left_out").notNull(),
     /** The version the Owner edited, which this one replans; null if none. */
     editedFrom: integer("edited_from"),
+    /** The Owner's note sending `edited_from` back, which this answers; null if none. */
+    changesRequested: text("changes_requested"),
+    /**
+     * The issues the Manager filed for the Owner's requests for changes
+     * that this version still plans, each with the issue it was split
+     * from (null for one the note added); empty for most versions.
+     */
+    filed: jsonb("filed").notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -2760,6 +2888,10 @@ export const plans = pgTable(
     check(
       "plans_edited_from",
       sql`${table.editedFrom} IS NULL OR (${table.editedFrom} > 0 AND ${table.editedFrom} < ${table.version})`,
+    ),
+    check(
+      "plans_changes_requested",
+      sql`${table.changesRequested} IS NULL OR ${table.editedFrom} IS NOT NULL`,
     ),
   ],
 );
@@ -3021,6 +3153,41 @@ export const githubConnections = pgTable(
   ],
 );
 
+// Floor Secrets (Steering work in flight PRD, FR-190, FR-191; ADR 0023):
+// named values the Owner gives a Floor, which its sandboxes at the Stages
+// each is ticked for (`work`, `qa`) get in their environment. The value is
+// sealed with ENCRYPTION_KEY for its own row and never read back by the
+// API. A name is an environment variable's, one per Floor.
+export const floorSecrets = pgTable(
+  "floor_secrets",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    name: text("name").notNull(),
+    value: text("value").notNull(),
+    stages: text("stages").array().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("floor_secrets_floor_name_unique").on(
+      table.floorId,
+      table.name,
+    ),
+    check(
+      "floor_secrets_name",
+      sql`${table.name} ~ '^[A-Z_][A-Z0-9_]*$' AND length(${table.name}) <= 128`,
+    ),
+    check("floor_secrets_value_sealed", sql`${table.value} LIKE 'aio1:%'`),
+    check(
+      "floor_secrets_stages",
+      sql`cardinality(${table.stages}) > 0 AND ${table.stages} <@ ARRAY['work', 'qa']::text[]`,
+    ),
+  ],
+);
+
 // Connections (PRD FR-91, FR-93): each outbound integration the Owner set
 // up. Its credentials (a webhook's address and signing secret, a token, a
 // password) are one JSON value sealed with ENCRYPTION_KEY, never read back
@@ -3230,6 +3397,11 @@ export const scorecardRecords = pgTable(
     premiseRoundsResolved: integer("premise_rounds_resolved")
       .notNull()
       .default(0),
+    /**
+     * As a work Agent (Steering work in flight PRD, FR-185): the rounds
+     * the Owner sent back to it, which counted toward no Round Cap.
+     */
+    ownerRounds: integer("owner_rounds").notNull().default(0),
     inputTokens: bigint("input_tokens", { mode: "number" })
       .notNull()
       .default(0),
@@ -3260,7 +3432,7 @@ export const scorecardRecords = pgTable(
     ),
     check(
       "scorecard_records_counts",
-      sql`${table.issue} > 0 AND (${table.roundsToApproval} IS NULL OR ${table.roundsToApproval} > 0) AND ${table.qaRoundsFailed} >= 0 AND ${table.stalls} >= 0 AND ${table.failures} >= 0 AND ${table.roundsReviewed} >= 0 AND ${table.blockingComments} >= 0 AND ${table.unprovenComments} >= 0 AND ${table.proofsHeld} >= 0 AND ${table.planFindingsAccepted} >= 0 AND ${table.planFindingsAccepted} <= ${table.planFindingsRaised} AND ${table.premiseRoundsResolved} >= 0 AND ${table.premiseRoundsResolved} <= ${table.premiseRounds} AND ${table.inputTokens} >= 0 AND ${table.outputTokens} >= 0 AND ${table.estimatedCostUsd} >= 0`,
+      sql`${table.issue} > 0 AND (${table.roundsToApproval} IS NULL OR ${table.roundsToApproval} > 0) AND ${table.qaRoundsFailed} >= 0 AND ${table.stalls} >= 0 AND ${table.failures} >= 0 AND ${table.roundsReviewed} >= 0 AND ${table.blockingComments} >= 0 AND ${table.unprovenComments} >= 0 AND ${table.proofsHeld} >= 0 AND ${table.planFindingsAccepted} >= 0 AND ${table.planFindingsAccepted} <= ${table.planFindingsRaised} AND ${table.premiseRoundsResolved} >= 0 AND ${table.premiseRoundsResolved} <= ${table.premiseRounds} AND ${table.ownerRounds} >= 0 AND ${table.inputTokens} >= 0 AND ${table.outputTokens} >= 0 AND ${table.estimatedCostUsd} >= 0`,
     ),
   ],
 );

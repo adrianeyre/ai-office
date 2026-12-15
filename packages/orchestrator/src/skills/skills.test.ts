@@ -1,6 +1,7 @@
 import { skills } from "@ai-office/db";
 import { postgresTest } from "@ai-office/db/testing";
 import {
+  changedBy,
   createEventBus,
   databaseEventStore,
   memoryEventStore,
@@ -181,15 +182,29 @@ const cases: Case[] = [
           source: "git",
           enabled: false,
         },
-        ...(["edited", "reviewed", "disabled", "enabled"] as const).map(
-          (change) => ({
-            type: "skill.changed",
-            version: 1,
-            skillId: imported.id,
-            name: "pdf-processing",
-            change,
-          }),
-        ),
+        ...(
+          [
+            [
+              "edited",
+              {
+                key: "files.scripts/extract.py",
+                before: "print('text')\n",
+                after: "print('edited')\n",
+              },
+            ],
+            ["reviewed", { key: "enabled", before: false, after: true }],
+            ["disabled", { key: "enabled", before: true, after: false }],
+            ["enabled", { key: "enabled", before: false, after: true }],
+          ] as const
+        ).map(([change, each]) => ({
+          type: "skill.changed",
+          version: 1,
+          skillId: imported.id,
+          name: "pdf-processing",
+          change,
+          changes: [each],
+          by: { kind: "system" },
+        })),
       ]);
     },
   ],
@@ -320,7 +335,53 @@ const cases: Case[] = [
         skillId: written.id,
         name: "meeting-notes",
         change: "edited",
+        changes: [
+          { key: "name", before: "notes", after: "meeting-notes" },
+          { key: "description", before: "What notes does.", after: "Notes." },
+          {
+            key: "files.SKILL.md",
+            before: skillMd("notes"),
+            after: skillMd("meeting-notes", "Notes."),
+          },
+          { key: "files.template.md", before: null, after: "## Attendees\n" },
+        ],
+        by: { kind: "system" },
       });
+    },
+  ],
+  [
+    "records a long Skill body by its length alone, and who edited it",
+    async ({ library, bus }) => {
+      const body = (length: number) => {
+        const head = skillMd("notes");
+        return `${head}${"x".repeat(length - head.length)}`;
+      };
+      const written = await library.add({
+        source: "editor",
+        files: [{ path: "SKILL.md", content: body(1_204) }],
+      });
+      await changedBy({ kind: "api_key", name: "ci-tools" }, () =>
+        library.update(written.id, {
+          files: [{ path: "SKILL.md", content: body(1_388) }],
+        }),
+      );
+      const edited = (await skillEvents(bus)).at(-1);
+      expect(edited).toEqual({
+        type: "skill.changed",
+        version: 1,
+        skillId: written.id,
+        name: "notes",
+        change: "edited",
+        changes: [
+          {
+            key: "files.SKILL.md",
+            characters: { before: 1_204, after: 1_388 },
+          },
+        ],
+        by: { kind: "api_key", name: "ci-tools" },
+      });
+      // Neither body is recorded.
+      expect(JSON.stringify(edited)).not.toContain("Do it well");
     },
   ],
   [

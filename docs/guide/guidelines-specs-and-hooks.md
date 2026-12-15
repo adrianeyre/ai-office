@@ -818,7 +818,9 @@ Connection, can add or change one.
   is never a push to it.
 - **Who runs it** (FR-119): a named Agent of the Floor's, or any Agent in
   a named Role, the least busy of them that is not paused or leaving.
-  Never the Manager.
+  Never the Manager. A Hook's run is scheduled work (Steering work in
+  flight PRD, FR-175): of a Role's Agents, one without the Owner's work
+  queued or running comes first ([Your work first](issue-pipeline.md#the-work-queue)).
 - **Which Skill**: one of the Floor's Skills (the office library's, the
   repository's as the Owner reviewed them, or a Built-in Skill that loads
   instructions), never one that starts a Grilling Session.

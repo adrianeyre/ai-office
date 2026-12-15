@@ -516,6 +516,37 @@ for (const target of [inMemory, overHttp, realApp]) {
         ).rejects.toMatchObject({ status: 404 });
       });
 
+      it("lists the comments written or edited since a time, and keeps each comment's text as created", async () => {
+        const issue = await openIssue("An issue the Owner steers");
+        const comment = await repo.createComment(issue.number, "As created.");
+        expect(comment.nodeId).not.toBe("");
+        expect(comment.updatedAt).toBe(comment.createdAt);
+        expect(
+          (
+            await repo.listComments(issue.number, { since: comment.createdAt })
+          ).map(({ id }) => id),
+        ).toEqual([comment.id]);
+        expect(
+          await repo.listComments(issue.number, {
+            since: new Date(Date.now() + 3_600_000).toISOString(),
+          }),
+        ).toEqual([]);
+        expect(await repo.commentAsCreated(comment.nodeId)).toBe("As created.");
+        // An edit changes the text now, never the text as created.
+        await repo.updateComment(comment.id, "Edited since.");
+        const [edited] = await repo.listComments(issue.number);
+        expect(edited?.body).toBe("Edited since.");
+        expect(Date.parse(edited?.updatedAt ?? "")).toBeGreaterThanOrEqual(
+          Date.parse(comment.createdAt),
+        );
+        expect(await repo.commentAsCreated(comment.nodeId)).toBe("As created.");
+        // 👀, as the App acknowledges an Owner Comment; again is no error.
+        await repo.react(comment.nodeId, "eyes");
+        await repo.react(comment.nodeId, "eyes");
+        await rejectsWith(repo.commentAsCreated("IC_nothing"), 404);
+        await rejectsWith(repo.react("IC_nothing", "eyes"), 404);
+      });
+
       it("creates, finds and deletes a branch", async () => {
         const { defaultBranch } = await repo.get();
         const base = await repo.getBranch(defaultBranch);
@@ -794,6 +825,31 @@ for (const target of [inMemory, overHttp, realApp]) {
         expect(
           (await repo.listReviews(opened.number)).map(({ id }) => id),
         ).toEqual([review.id]);
+        expect(review.submittedAt).not.toBeNull();
+        // Its inline comments, each with its file and line (ADR 0022).
+        const inline = await repo.listReviewComments(opened.number);
+        expect(inline).toMatchObject([
+          {
+            reviewId: review.id,
+            path: file.path,
+            line: 2,
+            body: "Nit: end with a full stop.",
+          },
+        ]);
+        expect(inline[0]?.author).toMatch(/\[bot\]$/);
+        expect(
+          await repo.listReviewComments(opened.number, {
+            since: new Date(Date.now() + 3_600_000).toISOString(),
+          }),
+        ).toEqual([]);
+        expect(await repo.commentAsCreated(review.nodeId)).toBe(
+          "Verdict: approve. No blocking comments.",
+        );
+        expect(await repo.commentAsCreated(inline[0]?.nodeId ?? "")).toBe(
+          "Nit: end with a full stop.",
+        );
+        await repo.react(review.nodeId, "eyes");
+        await repo.react(inline[0]?.nodeId ?? "", "eyes");
         // Never on a line outside the diff.
         await rejectsWith(
           repo.createReview(opened.number, {

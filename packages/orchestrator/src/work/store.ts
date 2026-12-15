@@ -70,6 +70,12 @@ export interface WorkItem {
   readonly status: WorkStatus;
   /** Its issue's priority, from the Manager's triage (FR-23). */
   readonly priority: IssuePriority;
+  /**
+   * Scheduled work (Steering work in flight PRD, FR-175): its issue is in
+   * a Batch a Recurring Goal's run proposed. The Owner's work starts
+   * before it (FR-176). Absent for the Owner's work.
+   */
+  readonly scheduled?: boolean;
   readonly createdAt: Date;
   readonly startedAt: Date | null;
   readonly finishedAt: Date | null;
@@ -83,6 +89,8 @@ export interface NewWork {
   /** The Role whose Agent does it, when it is not its stage's first. */
   readonly role?: Role;
   readonly priority: IssuePriority;
+  /** Scheduled work (FR-175); absent (or false) for the Owner's. */
+  readonly scheduled?: boolean;
 }
 
 export interface WorkQueueStore {
@@ -101,12 +109,13 @@ export interface WorkQueueStore {
    * Marks the next work to start as running and returns it. Sandbox work
    * starts only while fewer than `limit` pieces of it are running, and
    * fewer than its Floor's own concurrency limit, when it has one, on its
-   * Floor (FR-22); review work starts whatever the limits. The next is the queued work on the
-   * highest-priority Floor in use, of its highest-priority issue, oldest
-   * first, whose Agent is not already running something: an Agent works
-   * one task at a time. Work for the Agents in
-   * `paused` waits, and so does a review round while any of its Floor's
-   * required reviewers is in `paused`. Every piece of work on a Floor in
+   * Floor (FR-22); review work starts whatever the limits. The next is the
+   * Owner's work before scheduled work (Steering work in flight PRD,
+   * FR-176); within each, the queued work on the highest-priority Floor in
+   * use, of its highest-priority issue, oldest first, whose Agent is not
+   * already running something: an Agent works one task at a time. Work for
+   * the Agents in `paused` waits, and so does a review round while any of
+   * its Floor's required reviewers is in `paused`. Every piece of work on a Floor in
    * `stopped` waits: the Owner stopped everything there.
    */
   claimNext(
@@ -136,6 +145,30 @@ const byAge = (a: WorkItem, b: WorkItem): number =>
 /** Higher for an issue that should start sooner. */
 const rankOf = (priority: IssuePriority): number =>
   issuePriorities.indexOf(priority);
+
+/** 1 for scheduled work, 0 for the Owner's, which starts first (FR-176). */
+export const scheduledRank = (item: Pick<WorkItem, "scheduled">): number =>
+  item.scheduled === true ? 1 : 0;
+
+/**
+ * Whether queued scheduled work waits behind the Owner's (Steering work in
+ * flight PRD, FR-177): some of the Owner's work is queued, for a sandbox
+ * when this work needs one too, or for this work's Agent, and starts
+ * first. `active` is the work queued or running on every Floor.
+ */
+export const waitingBehindOwner = (
+  item: WorkItem,
+  active: readonly WorkItem[],
+): boolean =>
+  item.scheduled === true &&
+  item.status === "queued" &&
+  active.some(
+    (other) =>
+      other.scheduled !== true &&
+      other.status === "queued" &&
+      ((runsInSandbox(other.stage) && runsInSandbox(item.stage)) ||
+        (item.agentId !== null && other.agentId === item.agentId)),
+  );
 
 /** Keeps the queue in memory, with Floors' priorities from `floors`. */
 export function memoryWorkQueueStore(
@@ -224,6 +257,7 @@ export function memoryWorkQueueStore(
         )
         .sort(
           (a, b) =>
+            scheduledRank(a) - scheduledRank(b) ||
             (priorities.get(b.floorId) ?? 0) -
               (priorities.get(a.floorId) ?? 0) ||
             rankOf(b.priority) - rankOf(a.priority) ||
@@ -289,6 +323,7 @@ const toItem = (row: WorkRow): WorkItem => ({
   ...(row.role === null ? {} : { role: row.role }),
   status: row.status as WorkStatus,
   priority: row.priority as IssuePriority,
+  ...(row.scheduled ? { scheduled: true } : {}),
   createdAt: row.createdAt,
   startedAt: row.startedAt,
   finishedAt: row.finishedAt,
@@ -385,6 +420,8 @@ export function databaseWorkQueueStore(db: Database): WorkQueueStore {
             ),
           )
           .orderBy(
+            // The Owner's work before scheduled work (FR-176).
+            asc(workQueue.scheduled),
             desc(floors.priority),
             desc(
               sql`CASE ${workQueue.priority} WHEN 'high' THEN 2 WHEN 'normal' THEN 1 ELSE 0 END`,

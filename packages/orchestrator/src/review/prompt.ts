@@ -1,6 +1,7 @@
 import type { PullRequestFile } from "@ai-office/github";
 import { maxReviewComments } from "@ai-office/shared";
 
+import { withWhyThisWork, type WhyThisWork } from "../batches/why.ts";
 import { roleLines, type RoleInstructions } from "../coder/prompt.ts";
 import { charactersIn } from "../context/window.ts";
 import { reviewerSpecSection, type IssueSpec } from "../grilling/issue-spec.ts";
@@ -37,6 +38,10 @@ import type { HandoffSummary } from "./store.ts";
 // Acceptance Criteria as the Owner approved them, between `<spec>` markers
 // they cannot close, and asks for any not met to be named, by id, as
 // blocking. The prompt never holds a credential.
+// When the issue is worked in a Batch (Steering work in flight PRD,
+// FR-173), its instructions say why the work exists: the Goal, the Batch's other issues
+// and the Plan's notes on it (`../batches/why.ts`),
+// so a change the Goal asked for is not blocked as out of scope.
 
 export interface ReviewerPromptInput {
   readonly floor: {
@@ -71,8 +76,16 @@ export interface ReviewerPromptInput {
      */
     readonly since?: string;
   };
-  /** The round of the Review Loop, and the Floor's Round Cap. */
-  readonly round: { readonly number: number; readonly cap: number };
+  /**
+   * The round of the Review Loop as it counts toward the Floor's Round Cap
+   * (the Owner's rounds left out), and that cap. `owner` when this round
+   * is the Owner's, which counts toward no cap (FR-185).
+   */
+  readonly round: {
+    readonly number: number;
+    readonly cap: number;
+    readonly owner?: boolean;
+  };
   /**
    * Whether the Floor requires Proofs (FR-152, FR-153): the reviewer is
    * then told to give each blocking comment one Proof. Off, the prompt is
@@ -99,6 +112,12 @@ export interface ReviewerPromptInput {
    * None for an issue from no Spec.
    */
   readonly spec?: IssueSpec;
+  /**
+   * Why the issue exists, when it is worked in a Batch (Steering work in
+   * flight PRD, FR-173): the Goal, the Batch's other issues and the Plan's
+   * notes on it. None outside a Batch (FR-174).
+   */
+  readonly why?: WhyThisWork;
   /** The repository's memory, redacted, if it has any (FR-53). */
   readonly memory?: string;
   /** The office-wide and reviewers' Role memory (FR-54, FR-55). */
@@ -257,7 +276,11 @@ export function reviewerPrompt(input: ReviewerPromptInput): ReviewerPrompt {
   const system = [
     `You are ${agent.name}, a ${role.name} Agent in AI Office, reviewing pull request #${String(pullRequest.number)} on the repository ${floor.repository} (the Floor "${floor.name}"). It is meant to resolve issue #${number}.`,
     "",
-    `This is round ${String(input.round.number)} of at most ${String(input.round.cap)} of the Review Loop. The coder fixes blocking comments only, so make blocking only what must change.`,
+    `${
+      input.round.owner === true
+        ? `This is the Owner's round of the Review Loop, which counts toward no Round Cap: ${String(input.round.number)} of at most ${String(input.round.cap)} rounds have counted so far.`
+        : `This is round ${String(input.round.number)} of at most ${String(input.round.cap)} of the Review Loop.`
+    } The coder fixes blocking comments only, so make blocking only what must change.`,
     "",
     ...roleLines(role).flatMap((line, index, all) =>
       index === all.length - 1 ? [line, ""] : [line],
@@ -269,6 +292,7 @@ export function reviewerPrompt(input: ReviewerPromptInput): ReviewerPrompt {
     ...(input.spec === undefined
       ? []
       : ["", ...reviewerSpecSection(input.spec, input.budget?.spec)]),
+    ...withWhyThisWork(input.why, "review"),
     "",
     "## Your answer",
     "",

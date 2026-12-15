@@ -22,8 +22,9 @@ import {
 // Request history (PRD FR-44): every request through the AI Gateway,
 // searchable and filterable, each with its headers (credentials redacted),
 // timings, tokens, cost, AI Account and Agent. While the Owner has body
-// storage on, the request's and answer's bodies are kept too, each sealed
-// with ENCRYPTION_KEY for its own request; reading one back redacts it.
+// storage on, the request's and answer's bodies are kept too, each
+// redacted and sealed with ENCRYPTION_KEY for its own request; reading one
+// back redacts it again, for values registered since.
 // Each request recorded is told to the live request stream's subscribers.
 
 /** One request with its bodies, in clear and redacted, if they were kept. */
@@ -114,12 +115,15 @@ export function createRequestHistory(
         bodies === undefined
           ? undefined
           : (id) => ({
+              // Redacted before they are sealed, so a value redacted
+              // today (a Floor Secret since deleted) stays hidden; the
+              // request the Model was sent is not changed (FR-194).
               request: encryptor.encrypt(
-                bodies.request,
+                redactor.redactText(bodies.request),
                 bodyContext(id, "request"),
               ),
               response: encryptor.encrypt(
-                bodies.response,
+                redactor.redactText(bodies.response),
                 bodyContext(id, "response"),
               ),
               truncated: bodies.truncated,

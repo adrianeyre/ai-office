@@ -10,6 +10,7 @@ import type {
   Commit,
   ComparedFile,
   GitHubApp,
+  InlineReviewComment,
   Installation,
   InstallationToken,
   Issue,
@@ -183,15 +184,44 @@ const toPullRequest = (pull: RestPullRequest): PullRequest => ({
 
 const toComment = (comment: {
   id: number;
+  node_id: string;
   body?: string;
   user: { login: string } | null;
   created_at: string;
+  updated_at: string;
   html_url: string;
 }): IssueComment => ({
   id: comment.id,
+  nodeId: comment.node_id,
   body: comment.body ?? "",
   author: login(comment.user),
   createdAt: comment.created_at,
+  updatedAt: comment.updated_at,
+  htmlUrl: comment.html_url,
+});
+
+const toInlineReviewComment = (comment: {
+  id: number;
+  node_id: string;
+  pull_request_review_id: number | null;
+  path: string;
+  line?: number | null;
+  original_line?: number | null;
+  body: string;
+  user: { login: string } | null;
+  created_at: string;
+  updated_at: string;
+  html_url: string;
+}): InlineReviewComment => ({
+  id: comment.id,
+  nodeId: comment.node_id,
+  reviewId: comment.pull_request_review_id,
+  path: comment.path,
+  line: comment.line ?? comment.original_line ?? null,
+  body: comment.body,
+  author: login(comment.user),
+  createdAt: comment.created_at,
+  updatedAt: comment.updated_at,
   htmlUrl: comment.html_url,
 });
 
@@ -360,18 +390,98 @@ export function toIssueVersions(
   return versions;
 }
 
+/**
+ * A comment's text and its edits, from GitHub's GraphQL API, by its global
+ * id: an issue or pull request comment, a review or an inline review
+ * comment, each a `Comment` there. GitHub gives the latest hundred edits.
+ */
+const commentEditsQuery = `query ($id: ID!) {
+  node(id: $id) {
+    ... on Comment {
+      body
+      includesCreatedEdit
+      userContentEdits(last: 100) {
+        totalCount
+        nodes { editedAt deletedAt diff }
+      }
+    }
+  }
+}`;
+
+interface GraphQLCommentEdits {
+  readonly node: {
+    readonly body?: string;
+    readonly includesCreatedEdit?: boolean;
+    readonly userContentEdits?: {
+      readonly totalCount: number;
+      readonly nodes: readonly ({
+        readonly editedAt: string;
+        readonly deletedAt: string | null;
+        readonly diff: string | null;
+      } | null)[];
+    };
+  } | null;
+}
+
+/**
+ * A comment's text as created, from what GraphQL answered (ADR 0022): its
+ * text now when it was never edited; otherwise the first edit's, which is
+ * the text as created, when GitHub still has it. Undefined when there is
+ * no such comment; null when its text as created is not known.
+ */
+export function toCommentAsCreated(
+  answer: GraphQLCommentEdits,
+): string | null | undefined {
+  const { node } = answer;
+  if (node?.body === undefined || node.userContentEdits === undefined) {
+    return undefined;
+  }
+  const edits = node.userContentEdits.nodes
+    .filter((edit) => edit !== null)
+    .sort((a, b) => Date.parse(a.editedAt) - Date.parse(b.editedAt));
+  const [first] = edits;
+  if (first === undefined) {
+    return node.userContentEdits.totalCount === 0 ? node.body : null;
+  }
+  const known =
+    node.includesCreatedEdit === true &&
+    node.userContentEdits.totalCount <= edits.length;
+  return known && first.deletedAt === null ? first.diff : null;
+}
+
+const addReactionMutation = `mutation ($id: ID!, $content: ReactionContent!) {
+  addReaction(input: { subjectId: $id, content: $content }) {
+    reaction { content }
+  }
+}`;
+
+/** Whether GraphQL answered that what was asked for does not exist. */
+const notFoundInGraphQL = (error: unknown): boolean => {
+  const errors = (error as { cause?: { errors?: unknown } }).cause?.errors;
+  return (
+    Array.isArray(errors) &&
+    errors.some(
+      (failure) => (failure as { type?: unknown } | null)?.type === "NOT_FOUND",
+    )
+  );
+};
+
 const toReview = (review: {
   id: number;
+  node_id: string;
   body: string;
   state: string;
   user: { login: string } | null;
+  submitted_at?: string | null;
   commit_id: string | null;
   html_url: string;
 }): Review => ({
   id: review.id,
+  nodeId: review.node_id,
   body: review.body,
   state: review.state,
   author: login(review.user),
+  submittedAt: review.submitted_at ?? null,
   commitSha: review.commit_id ?? "",
   htmlUrl: review.html_url,
 });
@@ -707,7 +817,7 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
             )
           ).data,
         ),
-      listComments: async (issue) =>
+      listComments: async (issue, { since } = {}) =>
         (
           await call(() =>
             client.paginate(rest.issues.listComments, {
@@ -715,6 +825,7 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
               repo,
               issue_number: issue,
               per_page: perPage,
+              ...(since === undefined ? {} : { since }),
             }),
           )
         ).map(toComment),
@@ -1067,6 +1178,54 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
             }),
           )
         ).map(toReview),
+      listReviewComments: async (pullRequest, { since } = {}) =>
+        (
+          await call(() =>
+            client.paginate(rest.pulls.listReviewComments, {
+              owner,
+              repo,
+              pull_number: pullRequest,
+              per_page: perPage,
+              ...(since === undefined ? {} : { since }),
+            }),
+          )
+        ).map(toInlineReviewComment),
+
+      commentAsCreated: async (nodeId) => {
+        let answer: GraphQLCommentEdits;
+        try {
+          answer = await call(() =>
+            client.graphql<GraphQLCommentEdits>(commentEditsQuery, {
+              id: nodeId,
+            }),
+          );
+        } catch (error) {
+          if (notFoundInGraphQL(error)) {
+            throw new GitHubError(404, `There is no comment ${nodeId}.`);
+          }
+          throw error;
+        }
+        const text = toCommentAsCreated(answer);
+        if (text === undefined) {
+          throw new GitHubError(404, `There is no comment ${nodeId}.`);
+        }
+        return text;
+      },
+      react: async (nodeId, reaction) => {
+        try {
+          await call(() =>
+            client.graphql(addReactionMutation, {
+              id: nodeId,
+              content: reaction.toUpperCase(),
+            }),
+          );
+        } catch (error) {
+          if (notFoundInGraphQL(error)) {
+            throw new GitHubError(404, `There is no comment ${nodeId}.`);
+          }
+          throw error;
+        }
+      },
 
       mergePullRequest: async (pullRequest, { method, sha, title }) => {
         const { data } = await call(() =>

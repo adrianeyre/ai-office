@@ -75,6 +75,7 @@ describe("upgrading a database from the previous release", () => {
         migrations: [
           "0001_round_cap_100_and_stall_detection.sql",
           "0002_proofs_plan_checks_and_sweeps.sql",
+          "0003_steering_work_in_flight.sql",
         ],
       });
 
@@ -126,6 +127,102 @@ describe("upgrading a database from the previous release", () => {
       await expect(
         db.transaction((tx) => compareWithSchemaSql(tx, schemaSql)),
       ).resolves.toEqual({ missing: [], unexpected: [] });
+    },
+  );
+
+  postgresTest(
+    "gives each Batch the Goal it was made for, and makes a Recurring Goal's Batch and its work scheduled",
+    async ({ database }) => {
+      const { db } = database;
+      await madeByThePreviousRelease(db);
+      await addFloor(db, "web-shop", 1, 10);
+      await db.execute(sql`
+        INSERT INTO agents (id, floor_id, name, role, ai_provider, avatar,
+          created_at)
+        VALUES ('tony', 'web-shop', 'Tony', 'manager', 'claude', '{}', now())`);
+      // The Owner's chat messages: a request, and a `/goal`.
+      await db.execute(sql`
+        INSERT INTO manager_chat_messages (floor_id, kind, text, created_at)
+        VALUES ('web-shop', 'owner', 'make checkout work for guests', now()),
+          ('web-shop', 'owner', '/goal  ship the basket page', now())`);
+      // 1: a chat request's; 2: a /goal's; 3: "complete issues 7, 8 in one
+      // PR"; 4: a Recurring Goal's run's, started; 5: an Owner's Batch
+      // that also holds issue 30.
+      await db.execute(sql`
+        INSERT INTO batches (floor_id, issues, status, agent_id, created_at,
+          started_at, chat_message_id, one_pull_request)
+        VALUES
+          ('web-shop', '{1,2}', 'in_progress', 'tony', now(), now(), 1, false),
+          ('web-shop', '{3}', 'in_progress', 'tony', now(), now(), 2, false),
+          ('web-shop', '{7,8}', 'in_progress', 'tony', now(), now(), NULL, true),
+          ('web-shop', '{20,21,30}', 'in_progress', 'tony', now(), now(), NULL, false),
+          ('web-shop', '{30}', 'in_progress', 'tony', now(), now(), NULL, false)`);
+      await db.execute(sql`
+        INSERT INTO recurring_goals (floor_id, name, words, frequency, days,
+          time, enabled, created_at, updated_at)
+        VALUES ('web-shop', 'Monday tests', 'add the missing tests',
+          'weekly', '{1}', '09:00', true, now(), now())`);
+      await db.execute(sql`
+        INSERT INTO recurring_goal_runs (goal_id, floor_id, started_at,
+          finished_at, outcome, batch_id, issues)
+        VALUES (1, 'web-shop', now(), now(), 'planned', 4, '{20,21,30}')`);
+      await db.execute(sql`
+        INSERT INTO work_queue (floor_id, issue, stage, status, created_at)
+        VALUES ('web-shop', 20, 'needs-work', 'queued', now()),
+          ('web-shop', 21, 'needs-work', 'finished', now()),
+          ('web-shop', 30, 'needs-work', 'queued', now()),
+          ('web-shop', 1, 'needs-work', 'queued', now())`);
+
+      await applySchema(db);
+
+      const batches = await db.execute<{
+        id: string;
+        goal: unknown;
+        scheduled: boolean;
+      }>(sql`SELECT id, goal, scheduled FROM batches ORDER BY id`);
+      expect(batches.rows).toEqual([
+        {
+          id: "1",
+          goal: { kind: "chat", text: "make checkout work for guests" },
+          scheduled: false,
+        },
+        {
+          id: "2",
+          goal: { kind: "goal", text: "ship the basket page" },
+          scheduled: false,
+        },
+        {
+          id: "3",
+          goal: { kind: "command", text: "complete issues 7, 8 in one PR" },
+          scheduled: false,
+        },
+        {
+          id: "4",
+          goal: {
+            kind: "recurring_goal",
+            text: "add the missing tests",
+            name: "Monday tests",
+          },
+          scheduled: true,
+        },
+        {
+          id: "5",
+          goal: { kind: "command", text: "complete issues 30" },
+          scheduled: false,
+        },
+      ]);
+      // Work waiting on the Recurring Goal's issues is scheduled, unless the
+      // Owner's own Batch also holds the issue; finished work is left as it
+      // was.
+      const work = await db.execute<{ issue: number; scheduled: boolean }>(
+        sql`SELECT issue, scheduled FROM work_queue ORDER BY id`,
+      );
+      expect(work.rows).toEqual([
+        { issue: 20, scheduled: true },
+        { issue: 21, scheduled: false },
+        { issue: 30, scheduled: false },
+        { issue: 1, scheduled: false },
+      ]);
     },
   );
 

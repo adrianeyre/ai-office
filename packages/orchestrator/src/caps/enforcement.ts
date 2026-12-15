@@ -1,4 +1,4 @@
-import type { EventBus } from "@ai-office/events";
+import { configChanged, settingChange, type EventBus } from "@ai-office/events";
 import {
   capPeriods,
   capWarningShare,
@@ -352,14 +352,22 @@ export function createCapEnforcement(
                 `The Agent's cap could not be raised (${result}).`,
               );
             }
-            await events.publish({
-              type: "config.changed",
-              version: 1,
-              scope: "agent",
-              floorId: record.floorId,
-              agentId: record.agentId,
-              keys: [`tokenCaps.${record.period}`],
-            });
+            await events.publish(
+              configChanged(
+                {
+                  scope: "agent",
+                  floorId: record.floorId,
+                  agentId: record.agentId,
+                },
+                [
+                  settingChange(
+                    `tokenCaps.${record.period}`,
+                    agent.tokenCaps[record.period],
+                    raised,
+                  ),
+                ],
+              ),
+            );
           }
         } catch (error) {
           // Still paused, and the Notice stays.

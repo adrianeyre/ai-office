@@ -13,7 +13,8 @@ makes one from the template picked above them. Each Floor's admin page (`/floor-
 its settings, its team and Agents (see [A Floor's team](#a-floors-team)),
 its [Guidelines](guidelines-specs-and-hooks.md#seeing-them), its
 [Hooks](guidelines-specs-and-hooks.md#the-hooks-card), its Skills,
-its token usage and caps, and an **Archive** action.
+its [Secrets](#floor-secrets), its token usage and caps, and an
+**Archive** action.
 
 [Setting up the GitHub App and your Floors](../../docs/processes/setting-up-a-floor.md) is the
 Owner's guide to the GitHub side: creating and installing the App, its
@@ -108,6 +109,103 @@ labels AI Office creates, and what intake picks up.
   the database by another process is taken up within a minute.
 - `GITHUB_API_URL` points the App at GitHub Enterprise Server's API
   (default `https://api.github.com`).
+
+### Floor Secrets
+
+A sandbox's environment is a fixed list: the Git identity, a read-only
+`GH_TOKEN` and the way to the AI Gateway. So a repository whose tests need
+a secret, such as a test database's address or a payment provider's test
+key, cannot run them. A **Floor Secret** is a named value the Owner gives
+a Floor for this (ADR 0023). The Floor admin's **Secrets** card holds
+them.
+
+- **Add a secret** takes a name, a value and the Stages that get it. The
+  name is an environment variable's: capital letters, digits and
+  underscores, not starting with a digit (`TEST_DATABASE_URL`). A name AI
+  Office sets in sandboxes itself is refused (`400
+  floor_secret_name_reserved`): `GH_TOKEN`, the Git identity's, the
+  Gateway's (`ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL` and the rest), the
+  proxy's, and any starting `AI_OFFICE_`. A Floor has each name once
+  (`409 floor_secret_name_taken`). A value shaped like an AI Provider's
+  key or token is refused too (`400 floor_secret_value_refused`): Agents
+  reach Models only through the Gateway.
+- Each secret is ticked for the **Work** Stage, the **QA** Stage, or
+  both. Its value is set in the environment of the Floor's sandboxes at
+  those Stages, from the next sandbox started: a coder's, a work
+  Contractor's, a QA Agent's. Reviewers have no sandbox and get none;
+  docs and designer Agents never get them, though a designer works at the
+  work Stage. A Floor with no secrets gives its sandboxes exactly what
+  they had before.
+- The value is kept encrypted with `ENCRYPTION_KEY` and never shown
+  again. The card lists each secret's name and Stages. **Replace value**
+  sets a new one; the Stages' boxes re-tick it; **Delete** removes it,
+  after asking.
+- The card warns: "Use test-only credentials: this Floor's Models will
+  see these values." An Agent can read its environment, so the values
+  are in what its Model is sent.
+- A secret does not let a sandbox reach its host. Add the host to the
+  allowed hosts too (`SANDBOX_EGRESS_HOSTS`, ADR 0008; see
+  [running AI Office](running.md)).
+- Only the Owner adds, changes or deletes them, in the card or with
+  `GET` and `POST /api/floors/:floorId/secrets` (`name`, `value`,
+  `stages`), `PATCH /api/floors/:floorId/secrets/:name` (a new `value`,
+  new `stages`, or both) and `DELETE` on the same path. No answer
+  carries a value. An archived Floor's secrets can only be deleted.
+- Each add, change, re-tick and delete is a `config.changed` event with
+  the secret's name and Stages, never its value. The Activity Feed says,
+  for example, "Floor Secret TEST_DATABASE_URL added: given to Work and
+  QA sandboxes."
+- Floor Secrets are in neither the configuration export nor a Floor
+  Template saved from the Floor, and an import never sets one. After
+  moving AI Office, add them again.
+
+#### The push guard
+
+AI Office, not the Agent, pushes each branch. Before it pushes a coder's,
+a work Contractor's, QA's, a designer's or a docs Agent's branch, it reads
+what the branch's new commits add and looks for the value of each of the
+Floor's Secrets, whatever Stages it is ticked for (FR-193). It looks in:
+
+- every line each new commit adds, even in a commit a later one undoes;
+- every file, text or not: a file Git or the repository's
+  `.gitattributes` call binary is read as text;
+- a value split across lines: each run of added lines is read as one,
+  without its whitespace and without a backslash that ends a line;
+- each file's path, and each new commit's message;
+- what a merge commit adds to the branch it was made on.
+
+Values shorter than 8 characters are not looked for: they would match
+ordinary text. A value the Agent changes, such as encoding it, is not
+recognised. The guard catches a value copied by mistake; it does not stop
+an Agent set on leaking one, so use test-only credentials.
+
+A match pushes nothing. The issue goes to `needs-human`, and an action
+Notice names each secret and the file it is in, never the value: "Push
+refused on #4: Floor Secret TEST_DATABASE_URL is in
+test/fixtures/database.json. Take the value out of the branch, then move
+the issue on." A value in a commit message is "in a commit message". It
+is a `push.refused_secret` event too, with the branch, and each secret's
+name and file. Take the value out of the branch's history (not only its
+last commit), then move the issue back to `needs-work` on GitHub. A
+branch with no secret's value in it is pushed exactly as before.
+
+#### Redaction
+
+Every Floor Secret's value is redacted, as AI Account credentials are,
+from everything AI Office writes: the Activity Feed (an Agent's terminal
+recording included), its logs, Notices, what Connections are sent, and
+the request and response bodies request history stores. The request sent
+to the Model is not changed: the Agent's Model sees what the Agent read
+(FR-194).
+
+- A value is registered as it is added or changed, and every Floor's
+  when AI Office starts. A value replaced or deleted stays redacted until
+  AI Office restarts. What was written before then stays redacted: request
+  history's bodies are redacted before they are sealed.
+- The redactor ignores values shorter than 4 characters. Values of 4 to
+  7 characters are redacted, but not looked for in a push.
+- A value split across lines is caught by the push guard, not by
+  redaction.
 
 ### Floor Templates
 

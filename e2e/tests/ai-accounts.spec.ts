@@ -109,7 +109,7 @@ test("adds an AI Account, pauses it, then deletes it", async ({
   // The changes are in the Activity Feed, without the key.
   await page.getByRole("link", { name: "Activity" }).click();
   await expect(
-    page.getByText("AI Gateway settings changed: aiAccounts.deleted."),
+    page.getByText("AI Gateway: aiAccounts.deleted Work → none, by Owner"),
   ).toBeVisible();
   expect(await page.content()).not.toContain(key);
   expect(office.log()).toContain("An AI Account was added.");

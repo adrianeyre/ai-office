@@ -298,9 +298,10 @@ panel (`Whiteboard` in `apps/web/src/whiteboard.tsx`).
   likely files, the Manager's note and the Owner's, then
   the parallel groups, the overlaps and what was left out, and which
   issues have started. **Version** goes back through every earlier
-  version, each saying how it came to be ("drafted", or "replanned after
-  your edits to version 1", and whether by AI Office's rules). It
-  changes live, on `batch.*` events.
+  version, each saying how it came to be ("drafted", "replanned after
+  your edits to version 1" or "replanned after you asked for changes to
+  version 1", and whether by AI Office's rules). It changes live, on
+  `batch.*` and `plan.*` events.
 - **An issue given to an Agent that does not take its Size** (Scorecards
   PRD, FR-134) is flagged on it, "Ada takes only small issues", with the
   issue's Size from its triage (`sizes` in the Batch's detail). The Plan
@@ -342,12 +343,82 @@ panel (`Whiteboard` in `apps/web/src/whiteboard.tsx`).
   (redacted) on its issues, and the dropped issues in what it leaves out
   ("you dropped it from the Plan"), so they leave the Batch and intake
   may take them again. `batch.planned` records it, with `editedFrom`.
+- **Request changes** (Steering work in flight PRD, FR-188; §5 scenario
+  6). Some changes are easier said than made by hand. While the Plan
+  awaits approval, **Request changes** opens a note box: say what to
+  change, such as "split #4, it's two changes", in up to 2,000
+  characters, and **Ask the Manager to replan**. Unsaved edits must be
+  saved or undone first. The Manager (`requestChanges` in
+  `createBatches`) is told the version and what it said of each issue,
+  and is given the note as the Owner's words, its instructions for this
+  replan. It may reorder the issues, and settle again their dependencies,
+  likely files, coders, work Roles and notes. The Owner's notes on issues
+  stay. Its answer is checked as a draft is (`requestedFromDraft`), and
+  sent back once if it doesn't hold; when the Model can't be asked, or
+  answers twice with no Plan, AI Office's rules keep the version as it
+  was, saying why. The
+  [Plan Check](#the-plan-check) runs on the replan when it would on any
+  Plan (three or more issues, or a large one), and the Batch's Plan Check
+  is then the new version's. The replan is the next version, which shows
+  the note it answers ("You asked for changes to version 1: …"); it is
+  kept in `plans.changes_requested` (redacted), with `edited_from`
+  naming the version sent back. **Nothing starts**: the new version
+  awaits approval like any other, and approving it is still the only
+  thing that starts the Batch. A
+  [Recurring Goal's](#recurring-goals) Plan can be sent back the same
+  way. Each request is a `plan.changes_requested` event with the version
+  and the note (redacted), then a `batch.planned` event with `editedFrom`
+  and `changesRequested` (and `filed`, below).
+- **Splitting, dropping and adding issues** (§5 scenario 6). Where the
+  note asks for it, such as "split #4, it's two changes", the replan may
+  split an issue into two or more new ones, drop an issue, or add new
+  work the note asks for (`plan-changes.ts`). The Manager writes each new
+  issue (a title, what to build and its acceptance criteria) and plans it
+  as `new-1`, `new-2` and so on; plain code checks the answer before
+  anything is filed. Every issue of the Batch is planned once unless it
+  is split or dropped, every new issue once, and at most 10 new issues
+  are filed, within the Batch's 50. A new issue may not name a file only
+  the Owner can ask for (one holding secrets, saying what CI runs, or
+  read by Agents as instructions; see
+  [the fence on chat requests](events-and-chat.md#requests-batches-and-contractors))
+  unless the note, or the text of
+  the issue it splits, names it too. Then AI Office files the new issues
+  as the Manager files a chat request's: labelled `ai-office`, titles and
+  bodies redacted, each quoting the note, saying which issue it was split
+  from and what it is blocked by, with a comment that no work starts until
+  the Owner approves the version. They join the Batch, and the next
+  version plans them in place of the issue split, whose own place shows
+  in what the version leaves out ("split into #8 and #9, as you asked").
+  The whiteboard marks each "New: filed for the changes you asked for, in
+  place of #4". The [Plan Check](#the-plan-check) then checks the version
+  with its new issues. When filing fails part way, AI Office's rules keep
+  the version as it was, and the issues filed so far are told nothing
+  works them.
+- **Held until approval.** The App opened the new issues, so intake never
+  takes them; and the Batch holds them, like every issue in its latest
+  version. It also holds the issue split, out of its Plan, with a comment
+  linking its parts, so intake can't work it either. Approving the
+  version starts the new issues as any others, and takes the split
+  issue's `ai-office` label off, with a comment, so its work is done
+  once, as its parts: close it once they are merged. A Plan sent back
+  again keeps the issues filed earlier while it plans them; a split part
+  split again counts as split from the first issue. A filed issue a later
+  version drops, by a note or an edit, stays open and unworked (a note's
+  replan says so on it): close it, or remove its `ai-office` label and
+  add it again yourself to have it worked. A Batch never approved leaves its filed issues open and
+  unworked, as a Recurring Goal's run does, and the issue split goes back
+  to intake once nothing holds it. An issue dropped by a note leaves the
+  Batch as one dropped by an edit does. Without the GitHub App's filing
+  path, the replan keeps every issue once and says what the Owner needs
+  to do themselves. `plans.filed` keeps each version's filed issues, each
+  with the issue it was split from (null for one the note added).
 - **Approving** starts the work as the latest version says, in its order:
   each issue whose dependencies are done goes through triage into the
   pipeline, queued for its coder, and the rest wait, as with plan approval
   off. An issue's work Roles take their turns in the order approved. It is a `batch.approved` event, then `batch.started` and the
   "Batch started" Notice.
-- **Versions.** Edits and approvals name the version they were made on.
+- **Versions.** Edits, requests for changes and approvals name the
+  version they were made on.
   One made on a version that is no longer the latest is refused (`409
   plan_changed`), so a Plan is never approved unseen; one on a Batch
   already approved is `409 batch_not_awaiting_approval`. One Batch's edits
@@ -362,8 +433,14 @@ panel (`Whiteboard` in `apps/web/src/whiteboard.tsx`).
   that changes nothing is `400 invalid_plan_edit`, and removing every
   work Role is `400 invalid_request`. `POST
   /api/floors/:floorId/batches/:batchId/approve` with `{"version"}`
-  approves it, answering the same. Without the GitHub App, both answer
-  `503 github_not_configured`.
+  approves it, answering the same. `POST
+  /api/floors/:floorId/batches/:batchId/request-changes` with
+  `{"version","note"}` asks for changes, answering `201` with the Batch
+  and every version once the Manager has replanned; a note that is empty
+  or over 2,000 characters is `400 invalid_request`, and a Plan not
+  awaiting approval is `409 batch_not_awaiting_approval`. Only the Owner
+  may make any of them. Without the GitHub App, all three answer `503
+  github_not_configured`.
 
 ### The Plan Check
 
@@ -524,8 +601,13 @@ the Owner.
   Goal: the Batch waits at `awaiting_approval` on the whiteboard, with the
   "Plan awaiting approval" action Notice, whatever the Floor's plan
   approval setting, and no Agent starts its work until the Owner approves
-  it. A run adds no work Contractors before then. The Manager's Plan and
+  it. The Owner can [request changes](#the-whiteboard-approving-editing-and-replanning-a-plan)
+  to it first, as to any Plan; the new version waits for them too. A run adds no work Contractors before then. The Manager's Plan and
   progress answer the Goal's words in the chat.
+- **Scheduled work** (Steering work in flight PRD, FR-175). Its Batch's
+  work stays scheduled work once the Owner approves the Plan: it queues
+  behind the Owner's own work ([Your work first](issue-pipeline.md#the-work-queue)),
+  and the wall board and Overview page mark it **Scheduled**.
 - **Research** (FR-138). A run may add at most one research Contractor,
   which reads a read-only clone, changes nothing, and is let go once the
   run has filed its issues; the Manager is then asked again, knowing what

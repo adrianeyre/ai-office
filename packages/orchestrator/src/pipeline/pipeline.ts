@@ -147,6 +147,21 @@ export function stageAfter(
   return next === undefined ? "ready-to-merge" : labelOfStage[next];
 }
 
+/**
+ * Where an issue the Owner sent back to its coder (Steering work in flight
+ * PRD, FR-184; ADR 0022) may move to `needs-work` from: any stage in
+ * flight, `needs-human` included, and `ready-to-merge`, where the step
+ * running when the Owner sent it back may have taken it. Only a send-back
+ * moves it these ways that `transitions` does not allow.
+ */
+export const sendBackStages: readonly PipelineStage[] = [
+  "needs-review",
+  "needs-qa",
+  "needs-docs",
+  "needs-human",
+  "ready-to-merge",
+];
+
 export const canMove = (
   from: PipelineStage | null,
   to: PipelineStage,
@@ -204,13 +219,15 @@ export interface Pipeline {
   position(floor: FloorRef, issue: number): Promise<PipelinePosition>;
   /**
    * Moves the issue to `to`, releasing any hold. Refuses a move that
-   * `transitions` does not allow from where the issue is.
+   * `transitions` does not allow from where the issue is; with
+   * `sentBack`, the Owner's send-back to `needs-work` from any of
+   * `sendBackStages` is allowed too.
    */
   move(
     floor: FloorRef,
     issue: number,
     to: PipelineStage,
-    options?: { readonly agentId?: string },
+    options?: { readonly agentId?: string; readonly sentBack?: boolean },
   ): Promise<PipelinePosition>;
   /** An Agent takes the issue (`in-progress`), at a stage it can work. */
   hold(floor: FloorRef, issue: number, agentId: string): Promise<void>;
@@ -262,7 +279,13 @@ export function createPipeline(options: PipelineOptions): Pipeline {
       return positionOf(issue, await labelsOf(floor, issue));
     },
 
-    async move(floor, issue, to, { agentId } = {}) {
+    async move(floor, issue, to, { agentId, sentBack = false } = {}) {
+      const allowed = (from: PipelineStage | null): boolean =>
+        canMove(from, to) ||
+        (sentBack &&
+          to === "needs-work" &&
+          from !== null &&
+          sendBackStages.includes(from));
       const labels = await labelsOf(floor, issue);
       const stages = stageLabels(labels);
       // A move that stopped after adding `to` is finished, not refused.
@@ -271,10 +294,10 @@ export function createPipeline(options: PipelineOptions): Pipeline {
           ? stages.find((stage) => stage !== to)
           : undefined;
       const from =
-        resumed !== undefined && canMove(resumed, to)
+        resumed !== undefined && allowed(resumed)
           ? resumed
           : positionOf(issue, labels).stage;
-      if (!canMove(from, to)) {
+      if (!allowed(from)) {
         throw new PipelineError(
           pipelineErrorCodes.illegalTransition,
           `Issue #${String(issue)} cannot move from ${from ?? "outside the pipeline"} to ${to}.`,

@@ -160,6 +160,8 @@ CREATE TABLE "batches" (
 	"chat_message_id" bigint,
 	"one_pull_request" boolean DEFAULT false NOT NULL,
 	"plan_check" jsonb,
+	"goal" jsonb,
+	"scheduled" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "batches_status" CHECK ("batches"."status" IN ('awaiting_approval', 'in_progress', 'finished')),
 	CONSTRAINT "batches_issues" CHECK (cardinality("batches"."issues") BETWEEN 1 AND 50),
 	CONSTRAINT "batches_started" CHECK (("batches"."status" = 'awaiting_approval') = ("batches"."started_at" IS NULL)),
@@ -263,6 +265,19 @@ CREATE TABLE "events" (
 	"issue" integer,
 	"payload" jsonb NOT NULL,
 	CONSTRAINT "events_version_positive" CHECK ("events"."version" >= 1)
+);
+
+CREATE TABLE "floor_secrets" (
+	"id" text PRIMARY KEY NOT NULL,
+	"floor_id" text NOT NULL,
+	"name" text NOT NULL,
+	"value" text NOT NULL,
+	"stages" text[] NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	"updated_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "floor_secrets_name" CHECK ("floor_secrets"."name" ~ '^[A-Z_][A-Z0-9_]*$' AND length("floor_secrets"."name") <= 128),
+	CONSTRAINT "floor_secrets_value_sealed" CHECK ("floor_secrets"."value" LIKE 'aio1:%'),
+	CONSTRAINT "floor_secrets_stages" CHECK (cardinality("floor_secrets"."stages") > 0 AND "floor_secrets"."stages" <@ ARRAY['work', 'qa']::text[])
 );
 
 CREATE TABLE "floor_skill_toggles" (
@@ -654,6 +669,7 @@ CREATE TABLE "issue_triage" (
 	"candidates" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"size" text,
 	"triaged_at" timestamp with time zone NOT NULL,
+	"answers" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	CONSTRAINT "issue_triage_floor_id_issue_pk" PRIMARY KEY("floor_id","issue"),
 	CONSTRAINT "issue_triage_issue" CHECK ("issue_triage"."issue" > 0),
 	CONSTRAINT "issue_triage_size" CHECK ("issue_triage"."size" IS NULL OR "issue_triage"."size" IN ('small', 'medium', 'large')),
@@ -914,6 +930,22 @@ CREATE TABLE "owner" (
 	CONSTRAINT "owner_totp_enabled" CHECK (("owner"."totp_secret" IS NULL) = ("owner"."totp_enabled_at" IS NULL))
 );
 
+CREATE TABLE "owner_comment_polls" (
+	"floor_id" text PRIMARY KEY NOT NULL,
+	"polled_at" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "owner_comments" (
+	"floor_id" text NOT NULL,
+	"kind" text NOT NULL,
+	"comment_id" bigint NOT NULL,
+	"issue" integer NOT NULL,
+	"handled_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "owner_comments_floor_id_kind_comment_id_pk" PRIMARY KEY("floor_id","kind","comment_id"),
+	CONSTRAINT "owner_comments_kind" CHECK ("owner_comments"."kind" IN ('comment', 'review', 'review-comment')),
+	CONSTRAINT "owner_comments_issue" CHECK ("owner_comments"."issue" > 0)
+);
+
 CREATE TABLE "owner_passwords" (
 	"id" text PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
@@ -923,6 +955,27 @@ CREATE TABLE "owner_passwords" (
 	"created_at" timestamp with time zone NOT NULL,
 	"last_used_at" timestamp with time zone,
 	CONSTRAINT "owner_passwords_password_hash_argon2id" CHECK ("owner_passwords"."password_hash" LIKE '$argon2id$%')
+);
+
+CREATE TABLE "owner_send_backs" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "owner_send_backs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"source" text NOT NULL,
+	"text" text NOT NULL,
+	"path" text,
+	"line" integer,
+	"url" text,
+	"status" text NOT NULL,
+	"from_stage" text,
+	"created_at" timestamp with time zone NOT NULL,
+	"applied_at" timestamp with time zone,
+	"taken_by" text,
+	"taken_at" timestamp with time zone,
+	"round" integer,
+	CONSTRAINT "owner_send_backs_source" CHECK ("owner_send_backs"."source" IN ('comment', 'ai-office')),
+	CONSTRAINT "owner_send_backs_status" CHECK ("owner_send_backs"."status" IN ('pending', 'applied', 'taken', 'dropped')),
+	CONSTRAINT "owner_send_backs_counts" CHECK ("owner_send_backs"."issue" > 0 AND ("owner_send_backs"."line" IS NULL OR "owner_send_backs"."line" > 0) AND ("owner_send_backs"."round" IS NULL OR "owner_send_backs"."round" > 0))
 );
 
 CREATE TABLE "plans" (
@@ -936,11 +989,14 @@ CREATE TABLE "plans" (
 	"parallel" jsonb NOT NULL,
 	"left_out" jsonb NOT NULL,
 	"edited_from" integer,
+	"changes_requested" text,
+	"filed" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "plans_batch_id_version_pk" PRIMARY KEY("batch_id","version"),
 	CONSTRAINT "plans_version" CHECK ("plans"."version" > 0),
 	CONSTRAINT "plans_drafted_by" CHECK ("plans"."drafted_by" IN ('model', 'rules')),
-	CONSTRAINT "plans_edited_from" CHECK ("plans"."edited_from" IS NULL OR ("plans"."edited_from" > 0 AND "plans"."edited_from" < "plans"."version"))
+	CONSTRAINT "plans_edited_from" CHECK ("plans"."edited_from" IS NULL OR ("plans"."edited_from" > 0 AND "plans"."edited_from" < "plans"."version")),
+	CONSTRAINT "plans_changes_requested" CHECK ("plans"."changes_requested" IS NULL OR "plans"."edited_from" IS NOT NULL)
 );
 
 CREATE TABLE "qa_reports" (
@@ -1101,6 +1157,7 @@ CREATE TABLE "scorecard_records" (
 	"plan_findings_accepted" integer DEFAULT 0 NOT NULL,
 	"premise_rounds" integer DEFAULT 0 NOT NULL,
 	"premise_rounds_resolved" integer DEFAULT 0 NOT NULL,
+	"owner_rounds" integer DEFAULT 0 NOT NULL,
 	"input_tokens" bigint DEFAULT 0 NOT NULL,
 	"output_tokens" bigint DEFAULT 0 NOT NULL,
 	"estimated_cost_usd" double precision DEFAULT 0 NOT NULL,
@@ -1109,7 +1166,7 @@ CREATE TABLE "scorecard_records" (
 	CONSTRAINT "scorecard_records_outcome" CHECK ("scorecard_records"."outcome" IN ('merged', 'closed', 'handed_to_owner')),
 	CONSTRAINT "scorecard_records_stage" CHECK ("scorecard_records"."stage" IN ('work', 'review', 'qa', 'docs')),
 	CONSTRAINT "scorecard_records_size" CHECK ("scorecard_records"."size" IS NULL OR "scorecard_records"."size" IN ('small', 'medium', 'large')),
-	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
+	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."owner_rounds" >= 0 AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
 );
 
 CREATE TABLE "sessions" (
@@ -1177,6 +1234,7 @@ CREATE TABLE "work_queue" (
 	"created_at" timestamp with time zone NOT NULL,
 	"started_at" timestamp with time zone,
 	"finished_at" timestamp with time zone,
+	"scheduled" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "work_queue_priority" CHECK ("work_queue"."priority" IN ('high', 'normal', 'low')),
 	CONSTRAINT "work_queue_status" CHECK ("work_queue"."status" IN ('queued', 'running', 'finished', 'failed', 'cancelled')),
 	CONSTRAINT "work_queue_role" CHECK ("work_queue"."role" IN ('designer')),
@@ -1198,6 +1256,7 @@ ALTER TABLE "connection_deliveries" ADD CONSTRAINT "connection_deliveries_connec
 ALTER TABLE "design_reviews" ADD CONSTRAINT "design_reviews_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "direct_chat_messages" ADD CONSTRAINT "direct_chat_messages_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "direct_chat_messages" ADD CONSTRAINT "direct_chat_messages_reply_to_direct_chat_messages_id_fk" FOREIGN KEY ("reply_to") REFERENCES "public"."direct_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "floor_secrets" ADD CONSTRAINT "floor_secrets_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "floor_skill_toggles" ADD CONSTRAINT "floor_skill_toggles_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "floor_stops" ADD CONSTRAINT "floor_stops_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "gateway_keys" ADD CONSTRAINT "gateway_keys_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE no action ON UPDATE no action;
@@ -1230,6 +1289,9 @@ ALTER TABLE "memory_curations" ADD CONSTRAINT "memory_curations_batch_id_batches
 ALTER TABLE "memory_proposals" ADD CONSTRAINT "memory_proposals_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "memory_proposals" ADD CONSTRAINT "memory_proposals_curation_id_memory_curations_id_fk" FOREIGN KEY ("curation_id") REFERENCES "public"."memory_curations"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "notices" ADD CONSTRAINT "notices_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "owner_comment_polls" ADD CONSTRAINT "owner_comment_polls_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "owner_comments" ADD CONSTRAINT "owner_comments_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "owner_send_backs" ADD CONSTRAINT "owner_send_backs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "plans" ADD CONSTRAINT "plans_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "qa_reports" ADD CONSTRAINT "qa_reports_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "recurring_goal_runs" ADD CONSTRAINT "recurring_goal_runs_goal_id_recurring_goals_id_fk" FOREIGN KEY ("goal_id") REFERENCES "public"."recurring_goals"("id") ON DELETE cascade ON UPDATE no action;
@@ -1263,6 +1325,7 @@ CREATE INDEX "events_occurred_at_idx" ON "events" USING btree ("occurred_at");
 CREATE INDEX "events_floor_id_idx" ON "events" USING btree ("floor_id","id");
 CREATE INDEX "events_issue_idx" ON "events" USING btree ("floor_id","issue","id");
 CREATE INDEX "events_agent_ids_idx" ON "events" USING gin ("agent_ids");
+CREATE UNIQUE INDEX "floor_secrets_floor_name_unique" ON "floor_secrets" USING btree ("floor_id","name");
 CREATE UNIQUE INDEX "floor_templates_name_unique" ON "floor_templates" USING btree (lower("name"));
 CREATE UNIQUE INDEX "gateway_keys_one_per_agent" ON "gateway_keys" USING btree ("agent_id") WHERE "gateway_keys"."revoked_at" IS NULL;
 CREATE UNIQUE INDEX "gateway_keys_owner_tool_name" ON "gateway_keys" USING btree ("name") WHERE "gateway_keys"."kind" = 'owner_tool' AND "gateway_keys"."revoked_at" IS NULL;
@@ -1291,6 +1354,7 @@ CREATE INDEX "memory_curations_floor_idx" ON "memory_curations" USING btree ("fl
 CREATE INDEX "memory_proposals_pending_idx" ON "memory_proposals" USING btree ("floor_id","id") WHERE "memory_proposals"."curation_id" IS NULL;
 CREATE INDEX "notices_open_idx" ON "notices" USING btree ("created_at") WHERE "notices"."dismissed_at" IS NULL AND "notices"."acted_at" IS NULL;
 CREATE INDEX "notices_floor_id_idx" ON "notices" USING btree ("floor_id","created_at");
+CREATE INDEX "owner_send_backs_issue_idx" ON "owner_send_backs" USING btree ("floor_id","issue");
 CREATE UNIQUE INDEX "qa_reports_one_per_round" ON "qa_reports" USING btree ("floor_id","issue","round");
 CREATE INDEX "recurring_goal_runs_goal_idx" ON "recurring_goal_runs" USING btree ("goal_id","id");
 CREATE UNIQUE INDEX "recurring_goals_name_unique" ON "recurring_goals" USING btree ("floor_id",lower("name"));

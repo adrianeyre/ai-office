@@ -305,7 +305,14 @@ describe("Google sign-in", () => {
       version: 1,
       scope: "google",
       keys: ["clientId", "clientSecret"],
+      // The client's id; never its secret.
+      changes: [
+        { key: "clientId", before: null, after: clientId },
+        { key: "clientSecret", hidden: true },
+      ],
+      by: { kind: "system" },
     });
+    expect(JSON.stringify(await setup.events())).not.toContain(clientSecret);
   });
 
   it("finishes each sign-in once; a declined consent, or one granting less, says so", async () => {

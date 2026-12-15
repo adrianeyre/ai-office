@@ -49,6 +49,7 @@ import {
   workingAgentStore,
   createConfiguration,
   createAiProviders,
+  createFloorSecrets,
   createGitHubConnections,
   createGitHubWebhooks,
   createContextUsage,
@@ -90,6 +91,7 @@ import {
   type Branches,
   type ContextUsage,
   type FreshStarts,
+  type FloorSecrets,
   type GitHubConnections,
   type DirectChats,
   type ChatRepositoryFiles,
@@ -103,6 +105,7 @@ import {
   type RecurringGoals,
   type Notices,
   type OfficeStores,
+  type OwnerSendBacks,
   type SharedMemory,
   type RoleLibrary,
   type SkillLibrary,
@@ -132,6 +135,7 @@ import {
   registerAiProviderRoutes,
 } from "./ai-providers/routes.ts";
 import { registerAccess } from "./auth/access.ts";
+import { changedByOfSession, registerChangedBy } from "./auth/changed-by.ts";
 import { restoreLimiter } from "./auth/attempts.ts";
 import { registerOwnerPasswordRoutes } from "./auth/password-routes.ts";
 import { notFoundBody } from "./auth/responses.ts";
@@ -167,6 +171,7 @@ import { createLogHub, type LogHub } from "./gateway-requests/log-hub.ts";
 import { registerGatewayRequestRoutes } from "./gateway-requests/routes.ts";
 import { registerGatewayKeyRoutes } from "./gateway-keys/routes.ts";
 import { registerNoticeRoutes } from "./notices/routes.ts";
+import { registerSendBackRoutes } from "./send-back/routes.ts";
 import { registerConfigurationRoutes } from "./configuration/routes.ts";
 import { registerPricingRoutes } from "./pricing/routes.ts";
 import type { ExchangeRates } from "./office/exchange-rates.ts";
@@ -177,6 +182,7 @@ import { registerAnalyticsRoutes } from "./analytics/routes.ts";
 import { registerDirectChatRoutes } from "./direct-chats/routes.ts";
 import { directChatUsageOf } from "./direct-chats/usage.ts";
 import { registerGuidelineRoutes } from "./guidelines/routes.ts";
+import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
@@ -270,6 +276,12 @@ export interface AppOptions {
    * with no GitHub to keep up to date.
    */
   readonly githubConnections?: GitHubConnections;
+  /**
+   * Each Floor's Floor Secrets (ADR 0023), whose values the server's
+   * sandboxes get and its redactor hides. Made from `stores` when not
+   * given (in tests).
+   */
+  readonly floorSecrets?: FloorSecrets;
   /**
    * Where office settings, Floors, Agents and Notices live. The server
    * passes their tables; without them (in tests) they are kept in memory.
@@ -421,10 +433,17 @@ export interface AppOptions {
    */
   readonly directChats?: DirectChats;
   /**
-   * Edits and approves Batches' Plans on the whiteboard (FR-25.3). Batches
-   * need the GitHub App; without it, those routes answer 503.
+   * Edits, sends back and approves Batches' Plans on the whiteboard
+   * (FR-25.3, FR-188). Batches need the GitHub App; without it, those
+   * routes answer 503.
    */
-  readonly plans?: Pick<Batches, "edit" | "approve">;
+  readonly plans?: Pick<Batches, "edit" | "requestChanges" | "approve">;
+  /**
+   * Sends a `needs-human` issue back to its coder with the Owner's note
+   * (Steering work in flight PRD, FR-189). It needs the GitHub App;
+   * without it, the route answers 503.
+   */
+  readonly sendBacks?: Pick<OwnerSendBacks, "sendBack">;
   /**
    * The office-wide and Role memory (FR-54, FR-55). Made from `stores` and
    * `redactor` when not given.
@@ -641,6 +660,15 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       "The sign-in limiter could not read sign_in_events: lockouts from before this start are forgotten.",
     );
   });
+  // Each setting a request changes is recorded as changed by its
+  // session's Owner password or API key (FR-179).
+  registerChangedBy(app, (session) =>
+    changedByOfSession(session, {
+      store: options.auth.store,
+      ownerProfile: () => officeSettings.ownerProfile(),
+      apiKeys: async () => (await uiKeys.keys?.list()) ?? [],
+    }),
+  );
   const proveOwner = createOwnerProof({
     store: options.auth.store,
     encryptor: options.auth.encryptor,
@@ -833,6 +861,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const notices =
     options.notices ?? createNotices({ store: stores.notices, events, now });
   registerNoticeRoutes(app, { notices });
+  // "Send back to the coder" from a Notice or the wall board (FR-189).
+  registerSendBackRoutes(app, {
+    floors: stores.floors,
+    sendBacks: options.sendBacks,
+  });
   // The Communications Agent and its Connections (FR-90 to FR-94), and the
   // Google sign-in the Google Connections publish through (FR-91).
   const communicationsStore = memoryCommunicationsStore();
@@ -1003,6 +1036,19 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       store: stores.guidelines,
       ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
     }),
+  });
+  // Each Floor's Floor Secrets (ADR 0023): set only by the Owner, in the
+  // Floor admin's Secrets card; their values are never sent back.
+  registerFloorSecretRoutes(app, {
+    secrets:
+      options.floorSecrets ??
+      createFloorSecrets({
+        store: stores.floorSecrets,
+        floors: stores.floors,
+        encryptor: options.auth.encryptor,
+        events,
+        now,
+      }),
   });
   // Each Floor's Hooks (FR-121, ADR 0016): made and changed only by the
   // Owner, in the Floor admin's Hooks card.

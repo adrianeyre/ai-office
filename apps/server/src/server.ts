@@ -20,6 +20,7 @@ import {
   approvedIssues,
   specIssues,
   issueSpec,
+  whyThisWorkOf,
   createAiProviders,
   createBatchBranches,
   createBatches,
@@ -27,12 +28,17 @@ import {
   ownerToolCapRefusal,
   createCapEnforcement,
   createFloorStops,
+  createFloorSecrets,
   createGitHubConnections,
   createCoderFlow,
   createDecisionModel,
   createDesignFlow,
   createDocsFlow,
   createIntake,
+  answerTriage,
+  createOwnerComments,
+  createOwnerSendBacks,
+  routeOwnerComments,
   withApprovedIssues,
   createManagerChat,
   createManagerChatSessions,
@@ -808,6 +814,33 @@ export async function startOffice(
   await refreshGitHub();
   const githubRefresh = setInterval(() => void refreshGitHub(), 60_000);
   githubRefresh.unref();
+  // Each Floor's Floor Secrets (ADR 0023): set by the Owner in Floor
+  // settings, given to the Floor's work and QA sandboxes.
+  const floorSecrets = createFloorSecrets({
+    store: stores.floorSecrets,
+    floors: stores.floors,
+    encryptor,
+    events,
+    // Each value is redacted once this process holds it (FR-194), and
+    // stays redacted after it is changed or deleted, until AI Office
+    // restarts.
+    onSecret: (value) => {
+      redactor.register(value);
+    },
+    onUnreadable: ({ floorId, name }, error) => {
+      logger.warn(
+        { err: error, floorId, name },
+        "A Floor Secret opens with neither ENCRYPTION_KEY nor RETIRED_ENCRYPTION_KEYS: it is not given to sandboxes. Set it again in Floor settings.",
+      );
+    },
+  });
+  // Every Floor's, at start, before anything is written that could
+  // hold one.
+  await floorSecrets.allValues().catch((error: unknown) => {
+    logger.warn({ err: error }, "The Floor Secrets could not be read.");
+  });
+  // The push guard (FR-193): every Floor Secret of a push's Floor.
+  const pushSecrets = (floorId: string) => floorSecrets.values(floorId);
   // The sandboxes' work directory, where everything the GitHub App clones,
   // publishes or imports is made: taken only as this user's own directory,
   // never through a link (pen-testing I2-4), or AI Office does not start.
@@ -1047,6 +1080,8 @@ export async function startOffice(
     notices,
     defaultModels: () => aiProviders.defaultModels(),
     redactor,
+    // A Hook's run leaves the Owner's work its Agents (FR-176).
+    work: workQueueStore,
     onError: (error) => {
       logger.warn({ err: error }, "A Hook could not be run.");
     },
@@ -1497,8 +1532,11 @@ export async function startOffice(
     chatFiles,
     chatTasks: { list: (floorId) => chatTasks.list(floorId) },
     // Made below, once the pipeline is: Plans are edited and approved there.
+    // Made below, once the pipeline is: "Send back to the coder" (FR-189).
+    sendBacks: { sendBack: (input) => sendBacks.sendBack(input) },
     plans: {
       edit: (...args) => batches.edit(...args),
+      requestChanges: (...args) => batches.requestChanges(...args),
       approve: (...args) => batches.approve(...args),
     },
     sharedMemory,
@@ -1507,6 +1545,7 @@ export async function startOffice(
     workingAgents,
     capPaused: (agentId) => capEnforcement.isPaused(agentId),
     githubConnections,
+    floorSecrets,
     github,
     // Made below; a delivery arrives only once the server listens.
     webhookTargets: {
@@ -1523,6 +1562,9 @@ export async function startOffice(
         ciChanged: (floorId: string) => {
           mergeFlow.ciChanged(floorId);
         },
+      },
+      ownerComments: {
+        received: (floor, comment) => ownerComments.received(floor, comment),
       },
     },
     webDistDir: config.webDistDir,
@@ -1598,6 +1640,8 @@ export async function startOffice(
             }
             return skills;
           },
+          // The Floor Secrets ticked for the task's Stage (ADR 0023).
+          floorSecrets: (floorId) => floorSecrets.values(floorId),
           workDir: join(workDir, "runs"),
           // The Owner's sandbox time limit for the task's AI Provider, or
           // the office's, read as each run starts; an hour until set.
@@ -1647,11 +1691,36 @@ export async function startOffice(
   // coder flow hands it from one to the next, the Review Loop sends a fix
   // to the Role it concerns, and the work queue dispatches by them.
   const turns = createWorkTurns({ store: stores.workTurns });
+  // The Owner sends work in flight back to the coder (ADR 0022), once the
+  // step running on it ends: the work queue's steps run `around` it.
+  const sendBacks = createOwnerSendBacks({
+    floors: stores.floors,
+    github,
+    pipeline,
+    notices,
+    events,
+    reviews: stores.reviews,
+    queue: { enqueue: (work) => workQueue.enqueue(work) },
+    turns,
+    batchBranches,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A send-back was not applied in full.");
+    },
+  });
   // Every Stage works the issue's text as the Owner approved it, never an
   // edit by someone else since (PRD FR-8; pen-test finding P1-5).
   const stageGitHub = withApprovedIssues(
     github,
     async () => (await officeSettings.intakeSettings()).ownerLogin,
+  );
+  // Why each issue worked in a Batch exists (Steering work in flight PRD,
+  // FR-173): its Goal, the Batch's other issues and the Plan's notes on
+  // it, told to every Stage's Agent.
+  const whyOf = whyThisWorkOf(
+    stores.batches,
+    redactor,
+    sendBacks.sentBackSince,
   );
   const execute: ExecuteWork | undefined =
     runner === undefined
@@ -1660,6 +1729,8 @@ export async function startOffice(
           executeByStage(
             {
               "needs-work": createCoderFlow({
+                // Removes credentials and Floor Secrets from what it posts.
+                redactor,
                 floors: stores.floors,
                 agents: workingAgents,
                 github: stageGitHub,
@@ -1671,6 +1742,7 @@ export async function startOffice(
                   officeSettings.floorGitIdentity(floorId),
                 defaultModels: () => aiProviders.defaultModels(),
                 scratchDir: workDir,
+                floorSecrets: pushSecrets,
                 publicUrl: config.publicUrl,
                 // Its review round, once the pull request is ready.
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
@@ -1686,6 +1758,7 @@ export async function startOffice(
                 // it in its session (FR-116).
                 specs: (floorId, issue) =>
                   issueSpec(stores.grilling, floorId, issue),
+                whyOf,
                 roles: stores.roles,
                 turns,
                 batchBranches,
@@ -1740,6 +1813,7 @@ export async function startOffice(
                 // the Owner approved them (FR-116).
                 specs: (floorId, issue) =>
                   issueSpec(stores.grilling, floorId, issue),
+                whyOf,
                 roles: stores.roles,
                 turns,
                 batchBranches,
@@ -1767,6 +1841,7 @@ export async function startOffice(
                   officeSettings.floorGitIdentity(floorId),
                 defaultModels: () => aiProviders.defaultModels(),
                 scratchDir: workDir,
+                floorSecrets: pushSecrets,
                 reviews: stores.reviews,
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
                 progress,
@@ -1781,6 +1856,7 @@ export async function startOffice(
                 // the Owner approved them, each tested (FR-116).
                 specs: (floorId, issue) =>
                   issueSpec(stores.grilling, floorId, issue),
+                whyOf,
                 roles: stores.roles,
                 batchBranches,
                 onError: (error) => {
@@ -1800,6 +1876,7 @@ export async function startOffice(
                   officeSettings.floorGitIdentity(floorId),
                 defaultModels: () => aiProviders.defaultModels(),
                 scratchDir: workDir,
+                floorSecrets: pushSecrets,
                 reviews: stores.reviews,
                 // The Merge Policy's work, once it is ready to merge.
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
@@ -1810,6 +1887,7 @@ export async function startOffice(
                 promptBudget,
                 guidelines: taskGuidelines,
                 guidelineProposals,
+                whyOf,
                 roles: stores.roles,
                 batchBranches,
                 onError: (error) => {
@@ -1837,6 +1915,7 @@ export async function startOffice(
                   officeSettings.floorGitIdentity(floorId),
                 defaultModels: () => aiProviders.defaultModels(),
                 scratchDir: workDir,
+                floorSecrets: pushSecrets,
                 reviews: stores.reviews,
                 // Docs', or the Merge Policy's work, or the coder's changes.
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
@@ -1847,6 +1926,7 @@ export async function startOffice(
                 sharedMemory,
                 promptBudget,
                 guidelines: taskGuidelines,
+                whyOf,
                 batchBranches,
                 onError: (error) => {
                   logger.warn(
@@ -1906,11 +1986,14 @@ export async function startOffice(
     events,
     limit: async () =>
       (await officeSettings.sandboxSettings()).concurrencyLimit,
-    ...(execute === undefined ? {} : { execute }),
+    ...(execute === undefined ? {} : { execute: sendBacks.around(execute) }),
     pausedAgents: () => capEnforcement.pausedAgents(),
     stoppedFloors: () => floorStops.stopped(),
     issuePriority: (floorId: string, issue: number) =>
       triage.priority(floorId, issue),
+    // A Recurring Goal's Batch queues behind the Owner's work (FR-175).
+    scheduledIssue: (floorId: string, issue: number) =>
+      stores.batches.scheduledIssue(floorId, issue),
     // The Role whose turn it is, of those a Plan gave the issue; otherwise
     // the one its triage chose.
     issueRole: async (floorId: string, issue: number) =>
@@ -2011,6 +2094,9 @@ export async function startOffice(
     settings: () => officeSettings.intakeSettings(),
     // Issues the App filed as the Owner approved them (FR-81).
     approved: (floorId) => approvedIssues(stores.grilling, floorId),
+    // A replan against the Owner's request for changes files the issues
+    // it splits one into, held until approval (FR-188).
+    issues: managerChatIssues(github),
     pausedAgents: () => capEnforcement.pausedAgents(),
     publicUrl: config.publicUrl,
     redactor,
@@ -2104,6 +2190,42 @@ export async function startOffice(
       );
     },
   });
+  // Owner Comments (ADR 0022): read from webhook deliveries and intake's
+  // poll alike, acted on once and given 👀. At triage, each answers its
+  // questions; in flight, each sends the work back to the coder; ready to
+  // merge, merged or closed, the App replies there is nothing to send back.
+  const ownerComments = createOwnerComments({
+    github,
+    events,
+    store: stores.ownerComments,
+    settings: () => officeSettings.intakeSettings(),
+    triage: stores.triage,
+    handler: routeOwnerComments({
+      // The Owner's answer to triage's questions (FR-183).
+      atTriage: answerTriage({
+        github,
+        triage,
+        settings: () => officeSettings.intakeSettings(),
+      }),
+      inFlight: sendBacks.inFlight,
+      settled: sendBacks.settled,
+    }),
+    // A one-pull-request Batch's pull request is for the issue being
+    // worked on its branch: the last to start.
+    batchIssue: async (floorId: string, batchId: number) => {
+      const batch = await stores.batches.get(batchId);
+      return batch?.floorId === floorId
+        ? (await stores.batches.started(batchId)).at(-1)?.issue
+        : undefined;
+    },
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "An Owner Comment could not be acted on.",
+      );
+    },
+  });
   // Issue intake (PRD FR-8) needs the GitHub App.
   const intake = createIntake({
     floors: stores.floors,
@@ -2117,6 +2239,8 @@ export async function startOffice(
     held: (floorId: string) => batches.held(floorId),
     // Each round reads each Floor's Guidelines (ADR 0014).
     guidelines: guidelineApprovals,
+    // And the comments written since, for Owner Comments (ADR 0022).
+    ownerComments,
     onReport: (report) => {
       const log = logger.child({ component: "intake" });
       for (const { floorId, issue } of report.pickedUp) {
@@ -2130,15 +2254,19 @@ export async function startOffice(
       }
     },
   });
-  // The Owner's choice of a waiting issue's work Role (FR-23) lets it into
-  // the pipeline: intake looks at once, rather than at its next poll.
+  // The Owner's choice of a waiting issue's work Role (FR-23), or answer
+  // to triage's questions (FR-183), lets it into the pipeline: intake
+  // looks at once, rather than at its next poll.
   events.subscribe(
     ({ event }) => {
-      if (event.type === "issue.routed" && event.routedBy === "owner") {
+      if (
+        (event.type === "issue.routed" && event.routedBy === "owner") ||
+        (event.type === "owner.comment" && event.action === "answered_triage")
+      ) {
         intake.wake();
       }
     },
-    { types: ["issue.routed"] },
+    { types: ["issue.routed", "owner.comment"] },
   );
   // Published prices are refreshed at start and once a day.
   const refreshPrices = () => {

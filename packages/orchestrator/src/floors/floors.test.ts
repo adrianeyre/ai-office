@@ -272,13 +272,24 @@ const cases: Case[] = [
         defaultBranch: "main",
       });
       expect(await floors.get("web-shop")).toEqual(updated);
+      // Each before and after: a Token Cap by its period.
+      const [recorded] = (await events()).filter(
+        ({ type }) => type === "config.changed",
+      );
+      expect(recorded).toMatchObject({
+        changes: expect.arrayContaining([
+          { key: "name", before: "web-shop", after: "Web shop" },
+          { key: "tokenCaps.daily", before: null, after: 2_000_000 },
+          { key: "planApproval", before: true, after: false },
+        ]) as unknown,
+      });
 
       // Changing nothing records nothing.
       await floors.updateSettings("web-shop", { roundCap: 5 });
       expect(
         (await events()).filter(({ type }) => type === "config.changed"),
       ).toEqual([
-        {
+        expect.objectContaining({
           type: "config.changed",
           version: 1,
           scope: "floor",
@@ -289,12 +300,12 @@ const cases: Case[] = [
             "roundCap",
             "setupCommand",
             "testCommand",
-            "tokenCaps",
+            "tokenCaps.daily",
             "concurrencyLimit",
             "planApproval",
             "freshStartThreshold",
           ],
-        },
+        }),
       ]);
     },
   ],
