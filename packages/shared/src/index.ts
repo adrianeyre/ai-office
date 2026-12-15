@@ -1770,6 +1770,15 @@ export {
   type RecurringGoalUpdate,
 } from "./recurring-goals.ts";
 export {
+  maxOwnerCommentEventText,
+  ownerCommentActions,
+  ownerCommentKinds,
+  ownerCommentPrefix,
+  ownerCommentText,
+  type OwnerCommentAction,
+  type OwnerCommentKind,
+} from "./owner-comments.ts";
+export {
   sweepDecisionSchema,
   sweepIssueSchema,
   sweepNameSchema,

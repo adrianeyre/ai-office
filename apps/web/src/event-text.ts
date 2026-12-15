@@ -11,6 +11,7 @@ import {
   recurringGoalSkipText,
   reviewVerdictLabels,
   roleName,
+  type OwnerCommentAction,
   type RouteJudge,
   type TriageJudge,
   type WatchdogTrigger,
@@ -101,6 +102,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "repository.changed": "Repository changed",
   "branch.pushed": "Branch pushed",
   "pull_request.opened": "Pull request opened",
+  "owner.comment": "Owner Comment",
   "pull_request.merged": "Pull request merged",
   "pull_request.held_back": "Pull request held back",
   "review.posted": "Review posted",
@@ -182,6 +184,7 @@ export const eventTypeGroups: readonly {
       "issue.picked_up",
       "issue.triaged",
       "issue.routed",
+      "owner.comment",
       "issue.assigned",
       "issue.label_changed",
       "grilling.issue_filed",
@@ -419,6 +422,15 @@ const routedBy: Record<RouteJudge, string> = {
   plan: " (by its Batch's Plan)",
 };
 
+/** What AI Office did with an Owner Comment (FR-187). */
+const ownerCommentDone: Record<OwnerCommentAction, string> = {
+  recorded: "noted",
+  answered_triage: "triage runs again with the answer",
+  sent_back: "sent back to the coder",
+  nothing_to_send_back: "nothing to send back",
+  failed: "it could not be acted on",
+};
+
 /** Why the watchdog decided, as the end of its sentence. */
 const watchdogReasons: Record<WatchdogTrigger, string> = {
   stalled: "it had stalled",
@@ -503,6 +515,16 @@ export function describeEvent(
         : `${agent(event.agentId)} triaged #${String(event.issue)}: not clear enough to work, so it waits for the Owner${judgedBy[event.judgedBy]}.`;
     case "issue.routed":
       return `${agent(event.agentId)} gave #${String(event.issue)} to the ${event.roleName} Role${routedBy[event.routedBy]}.`;
+    case "owner.comment":
+      return `The Owner commented on ${
+        event.pullRequest === undefined
+          ? `#${String(event.issue)}`
+          : `pull request #${String(event.pullRequest)} for #${String(event.issue)}`
+      }${
+        event.path === undefined
+          ? ""
+          : ` at ${event.path}${event.line === undefined ? "" : `:${String(event.line)}`}`
+      }: ${ownerCommentDone[event.action]}. "${event.text}"`;
     case "issue.assigned":
       return `#${String(event.issue)} assigned to ${agent(event.agentId)}.`;
     case "issue.label_changed":
