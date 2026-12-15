@@ -411,9 +411,8 @@ export function createOwnerComments(
       // The issues in the pipeline, and those waiting on triage.
       const inPipeline = new Set<number>();
       for (const issue of await repository.listIssues({ state: "open" })) {
-        const { stage } = positionOf(issue.number, issue.labels);
         if (
-          stage !== null ||
+          issue.labels.some(isPipelineStage) ||
           (issue.labels.some((label) => sameLogin(label, intakeLabel)) &&
             (await options.triage?.get(floor.id, issue.number))?.status ===
               "waiting")
