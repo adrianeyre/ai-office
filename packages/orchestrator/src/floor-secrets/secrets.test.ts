@@ -80,12 +80,10 @@ const secretEvents = (events: readonly OfficeEvent[]) =>
     .filter(
       (event) => event.type === "config.changed" && "floorSecret" in event,
     )
-    .map((event) => {
-      // Who changed it is the server's business (FR-179), not this test's.
-      const rest: Record<string, unknown> = { ...event };
-      delete rest.by;
-      return rest;
-    });
+    // Who changed it is the server's business (FR-179), not this test's.
+    .map((event) =>
+      Object.fromEntries(Object.entries(event).filter(([key]) => key !== "by")),
+    );
 
 type Case = [
   name: string,

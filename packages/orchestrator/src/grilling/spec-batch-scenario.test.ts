@@ -436,6 +436,9 @@ const cases: Case[] = [
         onePullRequest: false,
         chatMessageId: null,
         issues: [first.number, second.number, third.number],
+        // The Spec's title, which each Agent on its issues is told
+        // (Steering work in flight PRD, FR-173).
+        goal: { kind: "spec", text: topic },
       });
       expect(plan).toMatchObject({
         version: 1,

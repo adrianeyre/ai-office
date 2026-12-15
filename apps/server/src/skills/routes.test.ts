@@ -204,6 +204,8 @@ const cases: Case[] = [
           skillId: imported.id,
           name: "pdf-processing",
           change: "reviewed",
+          changes: [{ key: "enabled", before: false, after: true }],
+          by: { kind: "password", name: "Owner" },
         },
       ]);
     },

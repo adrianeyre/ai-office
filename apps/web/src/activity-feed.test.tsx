@@ -198,7 +198,9 @@ function stubServer(pageSize = 50, served: readonly StreamedEvent[] = log) {
                 String(fields.issue) === query.get("issue")) &&
               (types === undefined || types.includes(event.type)) &&
               (!query.has("changedBy") ||
-                (event.type === "config.changed" &&
+                ((event.type === "config.changed" ||
+                  event.type === "role.changed" ||
+                  event.type === "skill.changed") &&
                   event.by !== undefined &&
                   changedByToken(event.by) === query.get("changedBy"))) &&
               (!query.has("from") || occurredAt >= (query.get("from") ?? "")) &&
@@ -549,6 +551,102 @@ describe("the Activity Feed's settings changes", () => {
       expect(await texts()).toHaveLength(changesLog.length);
     });
     expect(router.state.location.search).toEqual({});
+  });
+
+  it("shows a Role or Skill edit as field: before → after, by whoever made it", async () => {
+    const editsLog: StreamedEvent[] = [
+      ...changesLog,
+      // A Role edit from before values were recorded names its fields.
+      stored(9, {
+        type: "role.changed",
+        version: 1,
+        roleId: "merchandiser",
+        name: "Merchandiser",
+        keys: ["instructions"],
+        agents: 1,
+      }),
+      stored(10, {
+        type: "role.changed",
+        version: 1,
+        roleId: "merchandiser",
+        name: "Merchandiser",
+        keys: ["description", "instructions"],
+        agents: 2,
+        changes: [
+          {
+            key: "description",
+            before: "Arranges the catalogue.",
+            after: "Arranges the catalogue and its prices.",
+          },
+          {
+            key: "instructions",
+            characters: { before: 1204, after: 1388 },
+          },
+        ],
+        by: { kind: "api_key", name: "ci-tools" },
+      }),
+      stored(11, {
+        type: "skill.changed",
+        version: 1,
+        skillId: "b6f1c3a2-1d4e-4f5a-9b8c-7d6e5f4a3b2c",
+        name: "pdf-processing",
+        change: "edited",
+        changes: [
+          {
+            key: "files.SKILL.md",
+            characters: { before: 1204, after: 1388 },
+          },
+          {
+            key: "files.scripts/extract.py",
+            before: "print('text')",
+            after: "print('edited')",
+          },
+        ],
+        by: { kind: "password", name: "Adrian Eyre" },
+      }),
+      stored(12, {
+        type: "skill.changed",
+        version: 1,
+        skillId: "b6f1c3a2-1d4e-4f5a-9b8c-7d6e5f4a3b2c",
+        name: "pdf-processing",
+        change: "disabled",
+        changes: [{ key: "enabled", before: true, after: false }],
+        by: { kind: "manager" },
+      }),
+    ];
+    const skillEdit =
+      "Skill \"pdf-processing\" edited: SKILL.md changed (1,204 → 1,388 characters); scripts/extract.py print('text') → print('edited'), by Adrian Eyre.";
+    const roleEdit =
+      'Role "Merchandiser": routing description Arranges the catalogue. → Arranges the catalogue and its prices.; instructions changed (1,204 → 1,388 characters), by API key ci-tools. It reaches 2 Agents from their next task.';
+    stubServer(50, editsLog);
+    renderAt("/activity");
+    await waitFor(async () => {
+      expect((await texts()).slice(0, 4)).toEqual([
+        'Skill "pdf-processing" disabled, by the Manager.',
+        skillEdit,
+        roleEdit,
+        'Role "Merchandiser" changed: instructions. It reaches 1 Agent from their next task.',
+      ]);
+    });
+
+    // The "Changed by" filter finds them as it finds settings changes.
+    await userEvent.selectOptions(
+      await screen.findByLabelText("Changed by"),
+      "API key ci-tools",
+    );
+    await waitFor(async () => {
+      expect(await texts()).toEqual([
+        roleEdit,
+        "Floor web-shop: daily Token Cap 2,000,000 → 5,000,000, by API key ci-tools",
+      ]);
+    });
+    await userEvent.selectOptions(
+      screen.getByLabelText("Changed by"),
+      "Adrian Eyre (Owner password)",
+    );
+    await waitFor(async () => {
+      expect(await texts()).toEqual([skillEdit, changeTexts[0]]);
+    });
   });
 
   it("keeps a changer the address names, though no longer listed", async () => {

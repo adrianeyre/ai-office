@@ -416,6 +416,15 @@ const cases: Case[] = [
       const [batch] = await stores.batches.open("web-shop");
       expect(batch?.status).toBe("awaiting_approval");
       expect(setup.ofType("batch.approved")).toEqual([]);
+      // It keeps the Goal's words and name, which each Agent on its issues
+      // is told (Steering work in flight PRD, FR-173), and queues behind
+      // the Owner's work (FR-175).
+      expect(batch?.goal).toEqual({
+        kind: "recurring_goal",
+        text: weeklyGaps.words,
+        name: "Weekly test gaps",
+      });
+      expect(batch?.scheduled).toBe(true);
       expect(
         (await setup.notices.open()).map(({ kind, title }) => [kind, title]),
       ).toContainEqual([

@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm";
 
 import {
+  changedByEventTypes,
   changedByOf,
   matchesFilter,
   officeEventSchema,
@@ -82,7 +83,7 @@ function filterConditions(filter: EventFilter): SQL[] {
       conditions.push(sql`false`);
     } else {
       conditions.push(
-        eq(events.type, "config.changed"),
+        inArray(events.type, [...changedByEventTypes]),
         sql`${events.payload} -> 'by' ->> 'kind' = ${by.kind}`,
       );
       if ("name" in by) {

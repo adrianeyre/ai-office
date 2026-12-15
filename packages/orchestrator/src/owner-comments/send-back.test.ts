@@ -506,6 +506,49 @@ describe("an Owner Comment with nothing to send back (FR-186)", () => {
     ).toEqual([]);
   });
 
+  it("written on the pull request, replies there, naming the pull request (§5 scenario 4)", async () => {
+    for (const inline of [false, true]) {
+      const setup = await setUp();
+      inPipeline(setup, "ready-to-merge");
+      const pull = await pullRequest(setup);
+      // The pull request's number is not its issue's.
+      expect(pull.number).toBe(2);
+      setup.wait(minute);
+      // An inline review comment, or one in its conversation.
+      const comment = (): WebhookComment => {
+        if (inline) {
+          return inlineComment(setup, pull.number, "@ai-office use GBP");
+        }
+        const written = setup.github.comment(
+          webShop,
+          pull.number,
+          "@ai-office use GBP",
+        );
+        return {
+          kind: "comment",
+          id: written.id,
+          nodeId: written.nodeId,
+          issue: pull.number,
+          onPullRequest: true,
+          author: written.author,
+          body: written.body,
+          createdAt: written.createdAt,
+          htmlUrl: written.htmlUrl,
+        };
+      };
+      await setup.ownerComments.received(setup.floor, comment());
+      expect(await commentsOn(setup, pull.number)).toEqual([
+        "Nothing to send back: #2 is ready to merge",
+      ]);
+      expect(await commentsOn(setup, 1)).toEqual([]);
+      expect(await labelsOf(setup, 1)).toEqual(["ai-office", "ready-to-merge"]);
+      expect(setup.queue.items).toEqual([]);
+      expect(
+        await setup.stores.reviews.ownerSendBacks(setup.floor.id, 1),
+      ).toEqual([]);
+    }
+  });
+
   it("merged, or closed, replies and moves nothing", async () => {
     for (const merged of [true, false]) {
       const setup = await setUp();

@@ -1059,6 +1059,12 @@ const cases: Case[] = [
         status: "in_progress",
         onePullRequest: false,
         chatMessageId: plan?.replyTo,
+        // The Owner's request, word for word, which each Agent on its
+        // issues is told (Steering work in flight PRD, FR-173).
+        goal: {
+          kind: "chat",
+          text: "Get issues 3 and 4 done, the login issues too, and add a basket page.",
+        },
       });
       // Its approval is recorded as the Owner's request (ADR 0012).
       expect(s.events).toContainEqual(
@@ -1180,6 +1186,11 @@ const cases: Case[] = [
           [[4], "awaiting_approval"],
         ],
       );
+      // A /goal's Batch keeps the words after it (FR-173).
+      expect(batches[0]?.goal).toEqual({
+        kind: "goal",
+        text: "work issues 1 to 4",
+      });
 
       // With the Floor's setting off, /goal starts nothing, saying why.
       await s.stores.floors.update("web-shop", { spinOffFromChat: false });
