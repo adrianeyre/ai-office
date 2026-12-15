@@ -164,6 +164,7 @@ describe("credentials", () => {
     "provider.api_key",
     // A Floor Secret itself, whose Stages are not one.
     "secrets.TEST_DATABASE_URL",
+    "secrets.TEST_DATABASE_URL.value",
   ];
 
   it.each(credentialKeys)("never records %s's value", (key) => {

@@ -39,13 +39,16 @@ const credentialNames = new Set([
  * Whether the setting `key` holds a credential, so its value is never
  * recorded: one whose last part names one (`webhooks.secret`,
  * `connections.ops.token`), or a Floor Secret itself (`secrets.NAME`; its
+ * `secrets.NAME.value` too; its
  * `secrets.NAME.stages` are not one).
  */
 export function isCredentialKey(key: string): boolean {
   const parts = key.split(".");
   const last = (parts.at(-1) ?? "").replaceAll(/[-_]/g, "").toLowerCase();
   return (
-    credentialNames.has(last) || (parts[0] === "secrets" && parts.length === 2)
+    credentialNames.has(last) ||
+    (parts[0] === "secrets" &&
+      (parts.length === 2 || (parts.length === 3 && parts[2] === "value")))
   );
 }
 

@@ -28,6 +28,7 @@ import {
   ownerToolCapRefusal,
   createCapEnforcement,
   createFloorStops,
+  createFloorSecrets,
   createGitHubConnections,
   createCoderFlow,
   createDecisionModel,
@@ -809,6 +810,20 @@ export async function startOffice(
   await refreshGitHub();
   const githubRefresh = setInterval(() => void refreshGitHub(), 60_000);
   githubRefresh.unref();
+  // Each Floor's Floor Secrets (ADR 0023): set by the Owner in Floor
+  // settings, given to the Floor's work and QA sandboxes.
+  const floorSecrets = createFloorSecrets({
+    store: stores.floorSecrets,
+    floors: stores.floors,
+    encryptor,
+    events,
+    onUnreadable: ({ floorId, name }, error) => {
+      logger.warn(
+        { err: error, floorId, name },
+        "A Floor Secret opens with neither ENCRYPTION_KEY nor RETIRED_ENCRYPTION_KEYS: it is not given to sandboxes. Set it again in Floor settings.",
+      );
+    },
+  });
   // The sandboxes' work directory, where everything the GitHub App clones,
   // publishes or imports is made: taken only as this user's own directory,
   // never through a link (pen-testing I2-4), or AI Office does not start.
@@ -1509,6 +1524,7 @@ export async function startOffice(
     workingAgents,
     capPaused: (agentId) => capEnforcement.isPaused(agentId),
     githubConnections,
+    floorSecrets,
     github,
     // Made below; a delivery arrives only once the server listens.
     webhookTargets: {
@@ -1600,6 +1616,8 @@ export async function startOffice(
             }
             return skills;
           },
+          // The Floor Secrets ticked for the task's Stage (ADR 0023).
+          floorSecrets: (floorId) => floorSecrets.values(floorId),
           workDir: join(workDir, "runs"),
           // The Owner's sandbox time limit for the task's AI Provider, or
           // the office's, read as each run starts; an hour until set.

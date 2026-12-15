@@ -124,8 +124,8 @@ change the user's password as well (`ALTER USER ai_office PASSWORD '…'`).
 
 Never commit `.env`. `ENCRYPTION_KEY` encrypts the AI Account credentials
 stored in the database (and Agents' Gateway Keys, Connections' credentials,
-the TOTP secret, the webhook secret, the outbound proxy's password and any
-stored request bodies). Changing `SESSION_SECRET` signs everyone out.
+the TOTP secret, the webhook secret, the outbound proxy's password, Floor
+Secrets and any stored request bodies). Changing `SESSION_SECRET` signs everyone out.
 
 #### Replacing `ENCRYPTION_KEY`
 
@@ -716,14 +716,15 @@ moved, copied or rebuilt.
   exported before these took their defaults: no Owner-only Paths, every
   Size, no Recurring Goals. The settings shown
   in AI Settings are in it as well as General Settings'.
-- **Never a credential.** AI Accounts, Gateway Keys, the password, TOTP and
-  anything sealed with `ENCRYPTION_KEY` are not in it, and the whole file
-  passes the central redactor, so a secret typed into a free-text field
+- **Never a credential.** AI Accounts, Gateway Keys, the password, TOTP,
+  [Floor Secrets](floors-and-agents.md#floor-secrets) and anything sealed
+  with `ENCRYPTION_KEY` are not in it, and an import never sets them. The
+  whole file passes the central redactor, so a secret typed into a free-text field
   leaves as `[REDACTED]`. Nor is anything AI Office recorded rather than
   was told: requests, events, Notices, Batches, chats, Grilling
   Sessions. After an import,
-  add the AI Accounts again; each imported Agent gets a new Gateway Key of
-  its own.
+  add the AI Accounts and Floor Secrets again; each imported Agent gets a
+  new Gateway Key of its own.
 - **Previewed first.** Choosing a file checks it, then lists what importing
   it would add and change, area by area (and which fields), and anything
   that stops it: a repository that is another Floor here, an Agent whose

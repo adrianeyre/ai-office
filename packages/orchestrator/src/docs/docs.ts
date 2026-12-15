@@ -378,6 +378,7 @@ export function createDocsFlow(options: DocsFlowOptions): ExecuteWork {
         },
         issue: { number: issue.number, title: issue.title },
         branch,
+        stage: "docs",
         prompt: docsPrompt({
           role,
           floor,

@@ -1,6 +1,7 @@
 import {
   aiAccountLimitReasons,
   connectionTypes,
+  floorSecretStages,
   issuePriorities,
   issueSizes,
   maxCommandIssues,
@@ -1249,6 +1250,18 @@ const configChangedEvent = event("config.changed", {
   changes: z.array(configChangeSchema).max(200).optional(),
   /** Who made them; absent in events from before FR-179. */
   by: changedBySchema.optional(),
+  /**
+   * A Floor Secret added, changed (its value, its Stages or both) or
+   * deleted (FR-195): its name and the Stages it is (or was) ticked for,
+   * never its value.
+   */
+  floorSecret: z
+    .object({
+      name: z.string().min(1),
+      stages: z.array(z.enum(floorSecretStages)).min(1),
+      change: z.enum(["added", "changed", "deleted"]),
+    })
+    .optional(),
 }).check((context) => {
   // Never a credential's value, nor a value too long to show.
   for (const [index, change] of (context.value.changes ?? []).entries()) {
