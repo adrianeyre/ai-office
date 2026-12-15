@@ -861,7 +861,11 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
         }
       >
         {archived && (
-          <p role="note" className="rounded-md border p-3 text-sm">
+          <p
+            role="note"
+            aria-label="Archived"
+            className="rounded-md border p-3 text-sm"
+          >
             This Floor is archived: its work has stopped and it is hidden. Its
             history is kept.
           </p>
