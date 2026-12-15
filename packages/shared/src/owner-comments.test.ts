@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { ownerCommentText } from "./owner-comments.ts";
+import {
+  isOwnerNoteFromAiOffice,
+  maxOwnerNote,
+  ownerCommentText,
+  sendBackToCoderRequestSchema,
+} from "./owner-comments.ts";
 
 // What an Owner Comment starts with (ADR 0022): `@ai-office`, in any case,
 // after any whitespace, and not as the start of a longer name.
@@ -29,5 +34,36 @@ describe("an Owner Comment's prefix", () => {
     "",
   ])("passes over %j", (body) => {
     expect(ownerCommentText(body)).toBeUndefined();
+  });
+});
+
+describe("a note sent back to the coder from AI Office (FR-189)", () => {
+  it("is recognised by its heading, as the App posts it", () => {
+    expect(
+      isOwnerNoteFromAiOffice("From the Owner, via AI Office:\n\n> Show it"),
+    ).toBe(true);
+    expect(isOwnerNoteFromAiOffice("\n From the Owner, via AI Office:")).toBe(
+      true,
+    );
+    expect(isOwnerNoteFromAiOffice("@ai-office From the Owner")).toBe(false);
+    expect(isOwnerNoteFromAiOffice("> From the Owner, via AI Office:")).toBe(
+      false,
+    );
+  });
+
+  it("takes a note of 1 to 2,000 characters, trimmed", () => {
+    expect(
+      sendBackToCoderRequestSchema.parse({ note: "  Show the message. " }),
+    ).toEqual({ note: "Show the message." });
+    expect(
+      sendBackToCoderRequestSchema.safeParse({ note: "x".repeat(maxOwnerNote) })
+        .success,
+    ).toBe(true);
+    for (const note of ["", "   ", "x".repeat(maxOwnerNote + 1)]) {
+      expect(sendBackToCoderRequestSchema.safeParse({ note }).success).toBe(
+        false,
+      );
+    }
+    expect(sendBackToCoderRequestSchema.safeParse({}).success).toBe(false);
   });
 });

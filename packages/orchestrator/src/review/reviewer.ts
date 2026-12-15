@@ -507,7 +507,12 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         branch: pullRequest.head.name,
         ...(round.since === undefined ? {} : { since: round.since }),
       },
-      round: { number: round.number, cap: floor.roundCap },
+      // The round as it counts toward the Round Cap: the Owner's left out.
+      round: {
+        number: countedRound(round.number, round.ownerRounds),
+        cap: floor.roundCap,
+        ...(round.owner ? { owner: true } : {}),
+      },
       ...(floor.proofsRequired ? { proofsRequired: true } : {}),
       ...(round.handoff === undefined ? {} : { handoff: round.handoff }),
       ...(round.memory === undefined ? {} : { memory: round.memory }),

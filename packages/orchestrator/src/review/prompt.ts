@@ -76,8 +76,16 @@ export interface ReviewerPromptInput {
      */
     readonly since?: string;
   };
-  /** The round of the Review Loop, and the Floor's Round Cap. */
-  readonly round: { readonly number: number; readonly cap: number };
+  /**
+   * The round of the Review Loop as it counts toward the Floor's Round Cap
+   * (the Owner's rounds left out), and that cap. `owner` when this round
+   * is the Owner's, which counts toward no cap (FR-185).
+   */
+  readonly round: {
+    readonly number: number;
+    readonly cap: number;
+    readonly owner?: boolean;
+  };
   /**
    * Whether the Floor requires Proofs (FR-152, FR-153): the reviewer is
    * then told to give each blocking comment one Proof. Off, the prompt is
@@ -268,7 +276,11 @@ export function reviewerPrompt(input: ReviewerPromptInput): ReviewerPrompt {
   const system = [
     `You are ${agent.name}, a ${role.name} Agent in AI Office, reviewing pull request #${String(pullRequest.number)} on the repository ${floor.repository} (the Floor "${floor.name}"). It is meant to resolve issue #${number}.`,
     "",
-    `This is round ${String(input.round.number)} of at most ${String(input.round.cap)} of the Review Loop. The coder fixes blocking comments only, so make blocking only what must change.`,
+    `${
+      input.round.owner === true
+        ? `This is the Owner's round of the Review Loop, which counts toward no Round Cap: ${String(input.round.number)} of at most ${String(input.round.cap)} rounds have counted so far.`
+        : `This is round ${String(input.round.number)} of at most ${String(input.round.cap)} of the Review Loop.`
+    } The coder fixes blocking comments only, so make blocking only what must change.`,
     "",
     ...roleLines(role).flatMap((line, index, all) =>
       index === all.length - 1 ? [line, ""] : [line],

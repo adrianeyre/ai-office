@@ -305,6 +305,27 @@ describe("Owner Comments: what counts", () => {
     expect(setup.handled).toEqual([]);
   });
 
+  it("never acts again on the App's record of a note sent from AI Office, even under the Owner's login", async () => {
+    const setup = await setUp();
+    const { github, floor, ownerComments } = setup;
+    const issue = inPipeline(setup);
+    // Were the App to post as the Owner, its record of the note, even one
+    // whose note starts @ai-office, is still not an Owner Comment.
+    for (const body of [
+      "From the Owner, via AI Office:\n\n> QA is right, the empty-basket case must show the message",
+      "  From the Owner, via AI Office:\n@ai-office QA is right",
+    ]) {
+      const comment = github.comment(webShop, issue.number, body);
+      expect(
+        await ownerComments.received(floor, delivered(comment, issue.number)),
+      ).toEqual({ status: "ignored", reason: "from_ai_office" });
+    }
+    setup.wait(minute);
+    expect(await ownerComments.poll(floor)).toEqual({ acted: [], failed: [] });
+    expect(setup.handled).toEqual([]);
+    expect(await setup.events()).toEqual([]);
+  });
+
   it("ignores a comment created before the issue entered the pipeline, or on an issue not in it", async () => {
     const setup = await setUp();
     const { github, floor, ownerComments, wait } = setup;

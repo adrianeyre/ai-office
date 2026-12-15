@@ -139,6 +139,17 @@ describe("the reviewer's prompt", () => {
     expect(reviewerPrompt(input).user).not.toContain("<handoff>");
   });
 
+  it("names the Owner's round as counting toward no Round Cap, with the rounds that have counted", () => {
+    const { system } = reviewerPrompt({
+      ...input,
+      round: { number: 1, cap: 3, owner: true },
+    });
+    expect(system).toContain(
+      "This is the Owner's round of the Review Loop, which counts toward no Round Cap: 1 of at most 3 rounds have counted so far. The coder fixes blocking comments only",
+    );
+    expect(system).not.toContain("This is round");
+  });
+
   it("cuts a long diff and long files, saying so", () => {
     const long = reviewerPrompt({
       ...input,

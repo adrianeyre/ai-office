@@ -60,7 +60,10 @@ export const floorWallBoardSchema = z.object({
   roundCap: number,
   /** QA's own Round Cap. */
   qaRoundCap: number,
-  /** Every issue in progress: working first, then waiting, oldest first. */
+  /**
+   * Every issue in progress: working first, then waiting, oldest first;
+   * then those handed to the Owner at `needs-human`, waiting for them.
+   */
   issues: z.array(wallBoardIssueSchema),
   /** The work waiting and working at each stage, in the pipeline's order. */
   queues: z.array(

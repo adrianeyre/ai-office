@@ -963,7 +963,8 @@ flight PRD, FR-184 to FR-186;
 [ADR 0022](../architectural-decision-record/0022-the-owner-steers-work-with-ai-office-comments-on-github.md))
 with an [Owner Comment](#owner-comments) on the issue or its pull
 request, such as "@ai-office use the existing formatPrice helper rather
-than a new one".
+than a new one", or, at `needs-human`, from AI Office with
+[Send back to the coder](#send-back-to-the-coder).
 
 - **Where it sends work back.** At `needs-work`, `needs-review`,
   `needs-qa`, `needs-docs` or `needs-human`, the issue goes to
@@ -1012,6 +1013,44 @@ than a new one".
   to merge" (or "is merged", or "is closed"), naming the issue or pull
   request the comment was on. An Owner Comment with nothing after
   `@ai-office` sends nothing back.
+
+#### Send back to the coder
+
+A pull request at `needs-human` need not be taken over on GitHub (FR-189).
+Its action Notice on the [Notice Board](notices-and-skills.md#the-notice-board),
+and its issue's card on the Floor's
+[wall board](notices-and-skills.md#the-wall-board), offer **Send back to
+the coder**. It opens a box for a note of up to 2,000 characters: what the
+coder is to do, such as "QA is right, the empty-basket case must show the
+message". **Send back** sends it; **Cancel** closes the box.
+
+- **It does what an Owner Comment does at `needs-human`.** The issue goes
+  to `needs-work`, the label comes off the pull request, and the issue's
+  action Notices are dismissed: the Owner has answered them. The coder's
+  next round takes the note first, as a blocking comment from the Owner
+  needing no Proof, ahead of the reviewers'. That round is the Owner's: it
+  counts toward no Round Cap, and stall detection ignores it, as above. The
+  Owner's Handoff says the Owner sent it back "from AI Office".
+- **GitHub keeps the record.** The App posts the note on the pull request,
+  quoted under the heading "From the Owner, via AI Office:", followed by
+  what "**Sent back by the Owner** in AI Office" says. It is one comment.
+  The note is redacted before it is kept or posted. That comment is never
+  read again as an Owner Comment: the App wrote it, and the Owner Comment
+  reader passes over any comment under that heading, whoever GitHub says
+  wrote it.
+- **Only from `needs-human`.** At any other stage nothing is sent back,
+  and the Owner is told where the issue is instead ("Issue #1 is at
+  needs-review, not at needs-human: nothing was sent back."). To send back
+  work at an earlier stage, write an Owner Comment.
+- **API.** `POST /api/floors/:floorId/issues/:issue/send-back` with
+  `{"note":"…"}`, for the Owner only (a signed-in session and its CSRF
+  token). The note is trimmed and must be 1 to 2,000 characters, or the
+  answer is `400`. It answers `{"from":"needs-human","when":"now"}` (or
+  `"after_step"`, once a step running on the issue ends), `409
+  not_needs_human` for an issue not at `needs-human`, and `404` for an
+  unknown Floor (`registerSendBackRoutes` in the server; `sendBack` with
+  `source: "ai-office"` and `onlyFrom: "needs-human"` in
+  `@ai-office/orchestrator`).
 
 #### Proofs
 
