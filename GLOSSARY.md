@@ -22,7 +22,7 @@ _Avoid_: Floor type, department, preset, category
 
 **Floor Secret**:
 A named value the Owner gives a Floor, such as a test database's address, which that Floor's work or QA sandboxes can read. The Owner sets it and it is never shown again; it is meant for test-only credentials, since the Floor's Models will see it.
-_Avoid_: Env var, credential, token
+_Avoid_: Env var, token
 
 ## Workers
 
@@ -140,7 +140,7 @@ _Avoid_: Transfer, delegation
 
 **Owner Comment**:
 A comment the Owner writes on a Floor's issue or pull request on GitHub, starting with `@ai-office`, which steers the work in flight: it answers triage's questions or sends the work back to the coder. Any other comment, the Owner's included, is ignored by Agents.
-_Avoid_: Mention, command, instruction
+_Avoid_: Mention, command
 
 **Send back**:
 The Owner returning work to the coder with a note, by an Owner Comment or from AI Office, whether it is in review, QA, docs or `needs-human`. A round the Owner sends back counts toward no Round Cap.
