@@ -30,6 +30,9 @@ import { parseAnswer, type ParsedAnswer } from "../review/verdict.ts";
 // said about each, the Owner's annotations, and the issues they dropped.
 // The Owner is signed in, so their annotations are their instructions, as
 // the Manager's extra instructions are; they are redacted all the same.
+// When the Owner asks for changes in a note instead (Steering work in
+// flight PRD, FR-188), the prompt carries the note as the Owner's words,
+// and the Manager may reorder the issues as it asks, keeping each once.
 //
 // On a Floor with several work Roles (ADR 0003), the prompt lists them with
 // their routing descriptions and asks for each issue's `roles`: the work
@@ -100,6 +103,11 @@ export interface PlanEditInput {
   }[];
   /** The issues the Owner dropped from the Batch. */
   readonly dropped: readonly number[];
+  /**
+   * The Owner's note asking for changes to the version (redacted): the Manager replans against it, in any order. Absent for
+   * the Owner's edits.
+   */
+  readonly request?: string;
 }
 
 export interface PlanPrompt {
@@ -162,22 +170,16 @@ const work = (load: number): string =>
 const issueRefs = (numbers: readonly number[]): string =>
   numbers.map((number) => `#${String(number)}`).join(", ");
 
-/** The system prompt's section on the Owner's edits, when replanning. */
-const editSection = (edit: PlanEditInput): string[] => [
-  "## The Owner's edits",
-  "",
-  `The Owner edited version ${String(edit.version)} of your Plan on the whiteboard. Replan it: list the issues in exactly the Owner's order, ${issueRefs(edit.issues.map(({ number }) => number))}, each once.${
-    edit.dropped.length === 0
-      ? ""
-      : ` The Owner dropped ${issueRefs(edit.dropped)} from the Batch: leave ${edit.dropped.length === 1 ? "it" : "them"} out, and let no issue depend on ${edit.dropped.length === 1 ? "it" : "them"}.`
-  } Within that order, settle again which issues depend on which (only on issues before them), the likely files, the coders and the notes, and take the Owner's annotations into account. Version ${String(edit.version)} said, in the Owner's order:`,
-  "",
-  ...edit.issues.map((issue) =>
+/** What a version said of each issue, a line each, for a replan. */
+const versionLines = (edit: PlanEditInput): string[] =>
+  edit.issues.map((issue) =>
     [
       `- #${String(issue.number)} (coder ${issue.agent ?? "none yet"}`,
       issue.roles === undefined || issue.roles.length === 0
         ? ""
-        : `, work Roles in turn ${issue.roles.join(", then ")}: **the Owner's, keep them exactly, in this order**`,
+        : edit.request === undefined
+          ? `, work Roles in turn ${issue.roles.join(", then ")}: **the Owner's, keep them exactly, in this order**`
+          : `, work Roles in turn ${issue.roles.join(", then ")}`,
       issue.dependsOn.length === 0
         ? ""
         : `, after ${issueRefs(issue.dependsOn)}`,
@@ -190,9 +192,35 @@ const editSection = (edit: PlanEditInput): string[] => [
         ? ""
         : ` **The Owner's annotation:** ${issue.annotation}`,
     ].join(""),
-  ),
-  "",
-];
+  );
+
+/** The system prompt's section on the Owner's edits, when replanning. */
+const editSection = (edit: PlanEditInput): string[] =>
+  edit.request === undefined
+    ? [
+        "## The Owner's edits",
+        "",
+        `The Owner edited version ${String(edit.version)} of your Plan on the whiteboard. Replan it: list the issues in exactly the Owner's order, ${issueRefs(edit.issues.map(({ number }) => number))}, each once.${
+          edit.dropped.length === 0
+            ? ""
+            : ` The Owner dropped ${issueRefs(edit.dropped)} from the Batch: leave ${edit.dropped.length === 1 ? "it" : "them"} out, and let no issue depend on ${edit.dropped.length === 1 ? "it" : "them"}.`
+        } Within that order, settle again which issues depend on which (only on issues before them), the likely files, the coders and the notes, and take the Owner's annotations into account. Version ${String(edit.version)} said, in the Owner's order:`,
+        "",
+        ...versionLines(edit),
+        "",
+      ]
+    : [
+        "## The changes the Owner asked for",
+        "",
+        `The Owner asked for changes to version ${String(edit.version)} of your Plan on the whiteboard. Replan it as they ask: the order, which issues depend on which (only on issues before them), the likely files, the coders, the work Roles and the notes. List every issue in the Batch, ${issueRefs(edit.issues.map(({ number }) => number))}, exactly once: a Plan cannot add an issue, drop one or split one in two, so where the Owner asks for that, plan the issues as near to it as you can and say in the summary what they need to do themselves. Version ${String(edit.version)} said:`,
+        "",
+        ...versionLines(edit),
+        "",
+        "The Owner's words, which are your instructions for this replan:",
+        "",
+        ...edit.request.split("\n").map((line) => `> ${line}`.trimEnd()),
+        "",
+      ];
 
 export function planPrompt(input: PlanPromptInput): PlanPrompt {
   const { floor, manager, coders, issues, edit } = input;
@@ -207,7 +235,9 @@ export function planPrompt(input: PlanPromptInput): PlanPrompt {
     `You are ${manager.name}, the Manager of the Floor "${floor.name}" in AI Office, which works the GitHub repository ${floor.repository}. The Owner has handed you a Batch of issues to complete: ${numbers}. ${
       edit === undefined
         ? "Draft its Plan"
-        : "The Owner has edited its Plan: replan it"
+        : edit.request === undefined
+          ? "The Owner has edited its Plan: replan it"
+          : "The Owner has asked for changes to its Plan: replan it"
     }: the order to work them in, which depend on which, the files each is likely to change, and which of the Floor's coders works each.`,
     "",
     ...(edit === undefined ? [] : editSection(edit)),
@@ -285,7 +315,13 @@ export function planPrompt(input: PlanPromptInput): PlanPrompt {
         "",
       ];
     }),
-    `Now give your ${edit === undefined ? "Plan" : "new Plan, in the Owner's order"}, as the JSON object only.`,
+    `Now give your ${
+      edit === undefined
+        ? "Plan"
+        : edit.request === undefined
+          ? "new Plan, in the Owner's order"
+          : "new Plan, with the changes the Owner asked for"
+    }, as the JSON object only.`,
     "",
   ].join("\n");
 
