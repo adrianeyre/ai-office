@@ -15,6 +15,7 @@ import {
 import type { FastifyInstance } from "fastify";
 
 import { matchingPassword } from "./attempts.ts";
+import { firstPasswordLabel } from "./changed-by.ts";
 import type { ProveOwner } from "./owner-proof.ts";
 import { hashPassword } from "./password.ts";
 import { sendInvalidRequest } from "./responses.ts";
@@ -35,7 +36,7 @@ import type { AuthStore, OwnerPasswordRecord } from "./store.ts";
 const firstOf = (profile: OwnerProfile): OwnerPasswordInfo => ({
   id: firstPasswordId,
   first: true,
-  name: `${profile.forename} ${profile.surname}`.trim() || "Owner",
+  name: firstPasswordLabel(profile),
   nickname: profile.nickname,
   timeZone: profile.timeZone,
   createdAt: null,

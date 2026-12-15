@@ -179,20 +179,22 @@ const cases: Case[] = [
           (stored) =>
             stored.type === "config.changed" && stored.scope === "agent",
         );
-      expect(event).toEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "agent",
-        floorId: "web-shop",
-        agentId: coder.id,
-        keys: [
-          "name",
-          "aiProvider",
-          "modelOverride",
-          "extraInstructions",
-          "enabled",
-        ],
-      });
+      expect(event).toEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "agent",
+          floorId: "web-shop",
+          agentId: coder.id,
+          keys: [
+            "name",
+            "aiProvider",
+            "modelOverride",
+            "extraInstructions",
+            "enabled",
+          ],
+        }),
+      );
 
       // Back on Claude with its own Model and an effort.
       const back = await patch({
@@ -287,14 +289,14 @@ const cases: Case[] = [
             stored.type === "config.changed" && stored.scope === "agent",
         );
       expect(changes).toEqual([
-        {
+        expect.objectContaining({
           type: "config.changed",
           version: 1,
           scope: "agent",
           floorId: "web-shop",
           agentId: coder.id,
           keys: ["avatar"],
-        },
+        }),
       ]);
     },
   ],

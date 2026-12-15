@@ -372,6 +372,8 @@ describe("A1-5: refused attempts to turn TOTP off", () => {
         version: 1,
         scope: "security",
         keys: ["totp.disabled"],
+        changes: [{ key: "totp.disabled", before: true, after: false }],
+        by: { kind: "password", name: "Owner" },
       },
     ]);
   });

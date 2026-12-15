@@ -807,7 +807,23 @@ describe("A1-5: changes to the Owner's credentials in the Activity Feed (FR-52)"
       // Exactly this, so no password, secret or code: and the proof or
       // code the change took is no sign-in.
       expect(events).toEqual([
-        { type: "config.changed", version: 1, scope: "security", keys: [key] },
+        {
+          type: "config.changed",
+          version: 1,
+          scope: "security",
+          keys: [key],
+          // A password's change is hidden; TOTP's is on or off.
+          changes: [
+            key.startsWith("totp.")
+              ? {
+                  key,
+                  before: key === "totp.disabled",
+                  after: key === "totp.enabled",
+                }
+              : { key, hidden: true },
+          ],
+          by: { kind: "password", name: "Owner" },
+        },
       ]);
     });
   });
@@ -826,6 +842,9 @@ describe("A1-5: changes to the Owner's credentials in the Activity Feed (FR-52)"
         version: 1,
         scope: "security",
         keys: ["ownerPasswords.firstSet"],
+        changes: [{ key: "ownerPasswords.firstSet", hidden: true }],
+        // No session yet: AI Office's own setup.
+        by: { kind: "system" },
       },
     ]);
   });
@@ -848,6 +867,14 @@ describe("A1-5: changes to the Owner's credentials in the Activity Feed (FR-52)"
         version: 1,
         scope: "gateway",
         keys: ["gatewayKeys.created"],
+        changes: [
+          {
+            key: "gatewayKeys.created",
+            before: null,
+            after: "Pen test tool",
+          },
+        ],
+        by: expect.objectContaining({ kind: "password" }),
       },
     ]);
     expect(JSON.stringify(feed)).not.toContain(key);
@@ -941,6 +968,8 @@ describe("A1-9: retiring the first Owner password", () => {
         version: 1,
         scope: "security",
         keys: ["ownerPasswords.replaced"],
+        changes: [{ key: "ownerPasswords.replaced", hidden: true }],
+        by: expect.objectContaining({ kind: "password" }),
       },
     ]);
     expect(JSON.stringify(feed)).not.toContain(replacement);

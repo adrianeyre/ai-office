@@ -190,12 +190,14 @@ const cases: Case[] = [
       ).toEqual(expected);
       expect(
         (await setup.bus.eventsAfter(0)).map(({ event }) => event),
-      ).toContainEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: ["gitIdentity"],
-      });
+      ).toContainEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "office",
+          keys: ["gitIdentity"],
+        }),
+      );
     },
   ],
   [
@@ -274,12 +276,14 @@ const cases: Case[] = [
       ).toEqual(intake);
       expect(
         (await setup.bus.eventsAfter(0)).map(({ event }) => event),
-      ).toContainEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: ["intake.ownerLogin", "intake.intervalSeconds"],
-      });
+      ).toContainEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "office",
+          keys: ["intake.ownerLogin", "intake.intervalSeconds"],
+        }),
+      );
 
       for (const payload of [
         {},
@@ -324,12 +328,14 @@ const cases: Case[] = [
       ).toEqual({ concurrencyLimit: 1 });
       expect(
         (await setup.bus.eventsAfter(0)).map(({ event }) => event),
-      ).toContainEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: ["sandboxes.concurrencyLimit"],
-      });
+      ).toContainEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "office",
+          keys: ["sandboxes.concurrencyLimit"],
+        }),
+      );
 
       for (const payload of [
         {},
@@ -375,12 +381,14 @@ const cases: Case[] = [
       // What changed, never the values.
       expect(
         (await setup.bus.eventsAfter(0)).map(({ event }) => event),
-      ).toContainEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: ["watchdog.stallTimeoutMinutes", "watchdog.providers.Ollama"],
-      });
+      ).toContainEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "office",
+          keys: ["watchdog.stallTimeoutMinutes", "watchdog.providers.Ollama"],
+        }),
+      );
 
       for (const payload of [
         {},
@@ -428,17 +436,19 @@ const cases: Case[] = [
       ).toEqual(chosen);
       expect(
         (await setup.bus.eventsAfter(0)).map(({ event }) => event),
-      ).toContainEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: [
-          "retention.requestBodiesDays",
-          "retention.requestMetadataDays",
-          "retention.connectionDeliveriesDays",
-          "retention.scorecardDays",
-        ],
-      });
+      ).toContainEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "office",
+          keys: [
+            "retention.requestBodiesDays",
+            "retention.requestMetadataDays",
+            "retention.connectionDeliveriesDays",
+            "retention.scorecardDays",
+          ],
+        }),
+      );
 
       for (const payload of [
         {},
@@ -492,17 +502,19 @@ const cases: Case[] = [
       ).toEqual(chosen);
       expect(
         (await setup.bus.eventsAfter(0)).map(({ event }) => event),
-      ).toContainEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "gateway",
-        keys: [
-          "retries.attempts",
-          "retries.delayMs",
-          "retries.multiplier",
-          "retries.circuitBreakerThreshold",
-        ],
-      });
+      ).toContainEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "gateway",
+          keys: [
+            "retries.attempts",
+            "retries.delayMs",
+            "retries.multiplier",
+            "retries.circuitBreakerThreshold",
+          ],
+        }),
+      );
 
       for (const payload of [
         {},
@@ -559,16 +571,18 @@ const cases: Case[] = [
       ).toEqual(chosen);
       expect(
         (await setup.bus.eventsAfter(0)).map(({ event }) => event),
-      ).toContainEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: [
-          "promptBudget.repositoryMemory",
-          "promptBudget.officeMemory",
-          "promptBudget.skills",
-        ],
-      });
+      ).toContainEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "office",
+          keys: [
+            "promptBudget.repositoryMemory",
+            "promptBudget.officeMemory",
+            "promptBudget.skills",
+          ],
+        }),
+      );
 
       for (const payload of [
         {},
@@ -626,12 +640,12 @@ const cases: Case[] = [
               event.keys.some((key) => key.startsWith("usageThrottling.")),
           ),
       ).toEqual([
-        {
+        expect.objectContaining({
           type: "config.changed",
           version: 1,
           scope: "gateway",
           keys: ["usageThrottling.fiveHourPacing"],
-        },
+        }),
       ]);
       for (const payload of [
         {},
@@ -684,18 +698,18 @@ const cases: Case[] = [
               event.keys.includes("autoRefresh.enabled"),
           ),
       ).toEqual([
-        {
+        expect.objectContaining({
           type: "config.changed",
           version: 1,
           scope: "gateway",
           keys: ["autoRefresh.enabled"],
-        },
-        {
+        }),
+        expect.objectContaining({
           type: "config.changed",
           version: 1,
           scope: "gateway",
           keys: ["autoRefresh.enabled"],
-        },
+        }),
       ]);
       for (const payload of [
         {},
@@ -742,7 +756,7 @@ const cases: Case[] = [
               event.keys.some((key) => key.startsWith("keepAlive.")),
           ),
       ).toEqual([
-        {
+        expect.objectContaining({
           type: "config.changed",
           version: 1,
           scope: "gateway",
@@ -751,7 +765,7 @@ const cases: Case[] = [
             "keepAlive.idleMinutes",
             "keepAlive.maxPerAccountPerHour",
           ],
-        },
+        }),
       ]);
       for (const payload of [
         {},
@@ -803,7 +817,7 @@ const cases: Case[] = [
               event.keys.some((key) => key.startsWith("decisionModel.")),
           ),
       ).toEqual([
-        {
+        expect.objectContaining({
           type: "config.changed",
           version: 1,
           scope: "office",
@@ -812,7 +826,7 @@ const cases: Case[] = [
             "decisionModel.model",
             "decisionModel.summaries",
           ],
-        },
+        }),
       ]);
       for (const payload of [
         {},
@@ -893,12 +907,14 @@ const cases: Case[] = [
       ).toEqual({ strategy: "least_used", sessionWindowMinutes: 300 });
       expect(
         (await setup.bus.eventsAfter(0)).map(({ event }) => event),
-      ).toContainEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "gateway",
-        keys: ["loadBalancing.strategy"],
-      });
+      ).toContainEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "gateway",
+          keys: ["loadBalancing.strategy"],
+        }),
+      );
 
       // Session-affinity and drain-soonest, strict or not (FR-37), are
       // kept as the others are: in Postgres too, past its check.
@@ -1118,7 +1134,25 @@ const cases: Case[] = [
         type: "config.changed",
         version: 1,
         scope: "office",
-        keys: ["ownerProfile"],
+        keys: [
+          "ownerProfile.forename",
+          "ownerProfile.surname",
+          "ownerProfile.nickname",
+          "ownerProfile.timeZone",
+        ],
+        changes: [
+          { key: "ownerProfile.forename", before: "", after: "Adrian" },
+          { key: "ownerProfile.surname", before: "", after: "Eyre" },
+          { key: "ownerProfile.nickname", before: "", after: "Ade" },
+          {
+            key: "ownerProfile.timeZone",
+            before: "Europe/London",
+            after: "America/New_York",
+          },
+        ],
+        // The first password goes by the Owner's name: the new one, as
+        // who changed it is looked up as the change is recorded.
+        by: { kind: "password", name: "Adrian Eyre" },
       });
     },
   ],
@@ -1176,12 +1210,14 @@ const cases: Case[] = [
       ).toEqual(expected);
       expect(
         (await setup.bus.eventsAfter(0)).map(({ event }) => event),
-      ).toContainEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: ["lobbyCast.receptionist"],
-      });
+      ).toContainEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "office",
+          keys: ["lobbyCast.receptionist"],
+        }),
+      );
 
       for (const [url, payload] of [
         ["/api/office/lobby-cast/manager", receptionist],
@@ -1217,13 +1253,15 @@ const cases: Case[] = [
       ).toEqual({ disabled: { "web-shop": ["darts", "water-cooler chat"] } });
       expect(
         (await setup.bus.eventsAfter(0)).map(({ event }) => event),
-      ).toContainEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "floor",
-        floorId: "web-shop",
-        keys: ["activities"],
-      });
+      ).toContainEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "floor",
+          floorId: "web-shop",
+          keys: ["activities"],
+        }),
+      );
       await request(setup, "PUT", "/api/floors/web-shop/activities", {
         disabled: [],
       });
