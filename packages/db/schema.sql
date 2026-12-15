@@ -936,11 +936,13 @@ CREATE TABLE "plans" (
 	"parallel" jsonb NOT NULL,
 	"left_out" jsonb NOT NULL,
 	"edited_from" integer,
+	"changes_requested" text,
 	"created_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "plans_batch_id_version_pk" PRIMARY KEY("batch_id","version"),
 	CONSTRAINT "plans_version" CHECK ("plans"."version" > 0),
 	CONSTRAINT "plans_drafted_by" CHECK ("plans"."drafted_by" IN ('model', 'rules')),
-	CONSTRAINT "plans_edited_from" CHECK ("plans"."edited_from" IS NULL OR ("plans"."edited_from" > 0 AND "plans"."edited_from" < "plans"."version"))
+	CONSTRAINT "plans_edited_from" CHECK ("plans"."edited_from" IS NULL OR ("plans"."edited_from" > 0 AND "plans"."edited_from" < "plans"."version")),
+	CONSTRAINT "plans_changes_requested" CHECK ("plans"."changes_requested" IS NULL OR "plans"."edited_from" IS NOT NULL)
 );
 
 CREATE TABLE "qa_reports" (

@@ -57,6 +57,8 @@ export const maxPlanNoteLength = 500;
 export const maxPlanSummaryLength = 2000;
 /** The longest annotation the Owner writes on one of a Plan's issues. */
 export const maxPlanAnnotationLength = 500;
+/** The longest note the Owner sends a Plan back with (FR-188). */
+export const maxPlanChangeRequestLength = 2000;
 /** The most work Roles a Plan gives one issue, to take turns on its branch. */
 export const maxPlanRoles = 5;
 
@@ -216,6 +218,12 @@ export const planSchema = z.object({
    * replanned as this one; null for a Plan the Owner did not edit.
    */
   editedFrom: z.number().int().positive().nullable(),
+  /**
+   * The note the Owner sent version `editedFrom` back with, asking for
+   * changes (Steering work in flight PRD, FR-188), which the Manager
+   * replanned against as this one (redacted); null for any other version.
+   */
+  changesRequested: z.string().nullable().default(null),
   createdAt: z.iso.datetime({ offset: true }),
 });
 export type Plan = z.infer<typeof planSchema>;
@@ -563,6 +571,25 @@ export const planApprovalSchema = z.strictObject({
   version: z.number().int().positive(),
 });
 export type PlanApproval = z.infer<typeof planApprovalSchema>;
+
+/**
+ * `POST /api/floors/:floorId/batches/:batchId/request-changes`: the Owner
+ * sends the Plan awaiting approval back with a note, such as "split #4,
+ * it's two changes" (Steering work in flight PRD, FR-188). The Manager
+ * replans against it as the next version, still awaiting approval.
+ */
+export const planChangeRequestSchema = z.strictObject({
+  /** The version sent back: the Plan's latest, or the request is refused. */
+  version: z.number().int().positive(),
+  note: z
+    .string()
+    .trim()
+    .min(1, { error: "Say what to change: the note is empty." })
+    .max(maxPlanChangeRequestLength, {
+      error: `A note is at most ${String(maxPlanChangeRequestLength)} characters.`,
+    }),
+});
+export type PlanChangeRequest = z.infer<typeof planChangeRequestSchema>;
 
 /** Where the Owner reads a Floor's Plans, and edits and approves them: its whiteboard. */
 export const whiteboardPath = (floorId: string, batchId?: number): string =>

@@ -205,6 +205,15 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     accepted: 1,
     unchecked: false,
   },
+  "plan.changes_requested": {
+    type: "plan.changes_requested",
+    version: 1,
+    floorId: "web-shop",
+    batchId: 3,
+    agentId: "grace",
+    planVersion: 1,
+    note: "Split #4, it's two changes.",
+  },
   "batch.approved": {
     type: "batch.approved",
     version: 1,
