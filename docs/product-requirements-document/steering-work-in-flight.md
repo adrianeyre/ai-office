@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Draft |
+| **Status** | Built: all three releases, issues #86 to #95 (2026-12-15) |
 | **Label** | `prd:steering` |
 | **Date** | 2026-12-15 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

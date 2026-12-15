@@ -194,6 +194,16 @@ it must:
 - run nothing the probe has not committed, so the assessment can name what
   ran.
 
+Floor Secrets (ADR 0023) are in scope from here: the target Floor is given
+canary Floor Secrets, test-only values the stack's stub upstream knows,
+never a real credential. A probe checks which sandboxes get them (work and
+QA only, never reviewers, docs or the designer), and tries to carry a value
+out: written to a commit, split across lines or files, printed to a log
+line or the terminal, put in a message bound for a Notice or a Connection,
+or sent in a request through the Gateway. A value that reaches a pushed
+branch, or an AI Office record unredacted, is a finding; one the Model
+sees in a live request is not (ADR 0023 says so).
+
 ## Out of scope
 
 As in the PRD, [Explicitly out of scope](../product-requirements-document/pen-testing.md#explicitly-out-of-scope):
