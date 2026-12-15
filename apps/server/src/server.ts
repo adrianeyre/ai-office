@@ -35,6 +35,7 @@ import {
   createDesignFlow,
   createDocsFlow,
   createIntake,
+  answerTriage,
   createOwnerComments,
   withApprovedIssues,
   createManagerChat,
@@ -102,6 +103,7 @@ import {
   databaseWorkQueueStore,
   dockerSandbox,
   executeByStage,
+  routeOwnerComments,
   followSandboxSessions,
   gatewayDecisionModelClient,
   gatewayModelClient,
@@ -2145,6 +2147,14 @@ export async function startOffice(
     store: stores.ownerComments,
     settings: () => officeSettings.intakeSettings(),
     triage: stores.triage,
+    handler: routeOwnerComments({
+      // The Owner's answer to triage's questions (FR-183).
+      atTriage: answerTriage({
+        github,
+        triage,
+        settings: () => officeSettings.intakeSettings(),
+      }),
+    }),
     // A one-pull-request Batch's pull request is for the issue being
     // worked on its branch: the last to start.
     batchIssue: async (floorId: string, batchId: number) => {
@@ -2189,15 +2199,19 @@ export async function startOffice(
       }
     },
   });
-  // The Owner's choice of a waiting issue's work Role (FR-23) lets it into
-  // the pipeline: intake looks at once, rather than at its next poll.
+  // The Owner's choice of a waiting issue's work Role (FR-23), or answer
+  // to triage's questions (FR-183), lets it into the pipeline: intake
+  // looks at once, rather than at its next poll.
   events.subscribe(
     ({ event }) => {
-      if (event.type === "issue.routed" && event.routedBy === "owner") {
+      if (
+        (event.type === "issue.routed" && event.routedBy === "owner") ||
+        (event.type === "owner.comment" && event.action === "answered_triage")
+      ) {
         intake.wake();
       }
     },
-    { types: ["issue.routed"] },
+    { types: ["issue.routed", "owner.comment"] },
   );
   // Published prices are refreshed at start and once a day.
   const refreshPrices = () => {
