@@ -13,6 +13,7 @@ import { AgentBlockedError } from "../coder/coder.ts";
 import type { FloorRecord } from "../floors/store.ts";
 import type { TrailerAgent } from "../git/identity.ts";
 import { createPushRun } from "../git/push-run.ts";
+import { SecretInPushError } from "../git/secret-scan.ts";
 import { roleOfWork } from "../manager/dispatch.ts";
 import { keepProposals } from "../memory/memory.ts";
 import { guidelineFiles } from "../guidelines/prompt.ts";
@@ -578,6 +579,10 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
       const reason = reasonOf(error);
       void progress?.finish({ outcome: "blocked", reason });
       await status(floor, agent, issue.number, "blocked", reason).catch(report);
+      // A push refused for a Floor Secret raised its own Notice (FR-193).
+      if (error instanceof SecretInPushError) {
+        return "failed";
+      }
       await blocked(
         floor,
         issue,

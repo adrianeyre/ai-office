@@ -9,6 +9,11 @@ import {
   withAgentTrailer,
   type TrailerAgent,
 } from "./identity.ts";
+import {
+  findSecrets,
+  SecretInPushError,
+  type PushSecret,
+} from "./secret-scan.ts";
 
 // Pushing an issue's branch, as the GitHub App (PRD FR-19, FR-68 to
 // FR-70; ADR 0002). The Agent's clone was in its sandbox, so its config
@@ -25,6 +30,9 @@ import {
 // Office's own with hooks turned off, and the branch is pushed with a
 // lease on what GitHub had. A rebase that conflicts is given up, and the
 // branch is pushed as it was, saying which files conflicted.
+//
+// Given the Floor's Secrets, it first reads what the new commits add, and
+// pushes nothing if any secret's value is there (FR-193, `secret-scan.ts`).
 
 export interface PublishOptions {
   /** The Agent's clone, holding `branch`. */
@@ -51,6 +59,11 @@ export interface PublishOptions {
    * if it has moved on since the branch began; no rebase without it.
    */
   readonly rebaseOnto?: string;
+  /**
+   * The Floor's Secrets: a branch whose new commits hold any one's value
+   * is not pushed (`SecretInPushError`). None looked for without them.
+   */
+  readonly secrets?: readonly PushSecret[];
   readonly signal?: AbortSignal;
 }
 
@@ -171,10 +184,12 @@ export async function publishBranch(
     const made = new Map<string, string>();
     const commits: string[] = [];
     const subjects: string[] = [];
+    const messages: string[] = [];
     for (const line of list === "" ? [] : list.split("\n")) {
       const [sha = "", ...parents] = line.split(" ");
       const info = await commitInfo(git, sha);
       subjects.push(info.message.split("\n", 1)[0]?.trim() ?? "");
+      messages.push(info.message);
       const newParents = parents.map((parent) => made.get(parent) ?? parent);
       const message = withAgentTrailer(info.message, options.agent);
       const unchanged =
@@ -203,6 +218,9 @@ export async function publishBranch(
       commits.push(stamped);
     }
     const stamped = made.get(head) ?? head;
+    if (options.secrets !== undefined && options.secrets.length > 0) {
+      await refuseSecrets(git, stamped, upstream, messages, options.secrets);
+    }
 
     const rebased =
       options.rebaseOnto === undefined
@@ -241,6 +259,39 @@ export async function publishBranch(
     };
   } finally {
     await rm(repository, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Throws `SecretInPushError` when what `head`'s new commits add (since
+ * `upstream`), or their `messages`, hold any of `secrets`' values. Every
+ * file is read as text, a merge as what it adds to its first parent.
+ */
+async function refuseSecrets(
+  git: Git,
+  head: string,
+  upstream: readonly string[],
+  messages: readonly string[],
+  secrets: readonly PushSecret[],
+): Promise<void> {
+  const patch = await git("read what the branch adds", [
+    "-c",
+    "core.quotePath=false",
+    "log",
+    "--patch",
+    "--text",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-renames",
+    "--diff-merges=first-parent",
+    "--format=",
+    head,
+    ...(upstream.length === 0 ? [] : ["--not", ...upstream]),
+  ]);
+  const found = findSecrets({ patch, messages }, secrets);
+  if (found.length > 0) {
+    throw new SecretInPushError(found);
   }
 }
 
