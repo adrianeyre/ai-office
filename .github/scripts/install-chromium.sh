@@ -7,8 +7,11 @@
 # and then a hosted runner's update never reaches the Ubuntu archive (its
 # mirror list fails to load, and only packages.microsoft.com is fetched), so
 # the install fails with "Unable to locate package fonts-unifont" and the
-# like. Each failed attempt is tried again; when no Ubuntu archive lists were
-# fetched at all, the main archive is added as a source first.
+# like. Other times the Ubuntu archive is fetched but packages.microsoft.com
+# answers 403, and that one failed source makes `apt-get update` exit 100.
+# Each failed attempt is tried again: packages.microsoft.com is turned off as
+# a source first (Chromium needs nothing from it), and when no Ubuntu archive
+# lists were fetched at all, the main archive is added as a source.
 #
 # The packages it downloads are kept in ~/.cache/apt-debs, which the
 # workflow caches (actions/cache) for the runner image: some runners' Ubuntu
@@ -42,6 +45,12 @@ for attempt in $(seq 1 "$attempts"); do
     break
   fi
   echo "::warning::Installing Chromium failed (attempt $attempt of $attempts); trying again."
+  for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+    if [ -f "$source" ] && grep -q "packages.microsoft.com" "$source"; then
+      echo "Turning off $source, which Chromium does not need."
+      sudo mv "$source" "$source.disabled"
+    fi
+  done
   if ! ls /var/lib/apt/lists/ | grep -q "ubuntu.com_ubuntu_dists"; then
     # shellcheck source=/dev/null
     . /etc/os-release
