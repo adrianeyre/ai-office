@@ -2346,6 +2346,8 @@ export function createBatches(options: BatchesOptions): Batches {
         chatMessageId: request?.messageId ?? null,
         onePullRequest,
         planCheck: checked?.check ?? null,
+        // A Recurring Goal's work queues behind the Owner's (FR-175).
+        ...(awaitsOwner ? { scheduled: true } : {}),
       },
       onePullRequest ? oneAtATime(planned) : planned,
     );

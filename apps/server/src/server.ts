@@ -1047,6 +1047,8 @@ export async function startOffice(
     notices,
     defaultModels: () => aiProviders.defaultModels(),
     redactor,
+    // A Hook's run leaves the Owner's work its Agents (FR-176).
+    work: workQueueStore,
     onError: (error) => {
       logger.warn({ err: error }, "A Hook could not be run.");
     },
@@ -1911,6 +1913,9 @@ export async function startOffice(
     stoppedFloors: () => floorStops.stopped(),
     issuePriority: (floorId: string, issue: number) =>
       triage.priority(floorId, issue),
+    // A Recurring Goal's Batch queues behind the Owner's work (FR-175).
+    scheduledIssue: (floorId: string, issue: number) =>
+      stores.batches.scheduledIssue(floorId, issue),
     // The Role whose turn it is, of those a Plan gave the issue; otherwise
     // the one its triage chose.
     issueRole: async (floorId: string, issue: number) =>

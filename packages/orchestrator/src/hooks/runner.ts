@@ -29,6 +29,7 @@ import type { Notices } from "../notices/notices.ts";
 import { memoryRoleStore, type RoleStore } from "../roles/store.ts";
 import { builtInOverridesAll } from "../skills/built-in.ts";
 import type { FloorSkills } from "../skills/floor.ts";
+import type { WorkQueueStore } from "../work/store.ts";
 import {
   hookAnswerTokens,
   hookPrompt,
@@ -67,6 +68,11 @@ import type { HookRecord, HookRunRecord, HookStore } from "./store.ts";
 // goes on in an async context that names the Hooks whose runs led to it,
 // which every event published within it carries through the bus to the
 // runner's listener.
+//
+// A Hook run is scheduled work (Steering work in flight PRD, FR-175): it
+// takes no sandbox, but of its Role's Agents it goes to one with none of
+// the Owner's work queued or running before one that has some, so the
+// Owner's work keeps the Agents that are free (FR-176).
 
 const causes = new AsyncLocalStorage<readonly number[]>();
 
@@ -149,6 +155,11 @@ export interface HookRunnerOptions {
   readonly defaultModels?: () => Promise<DefaultModels>;
   /** Knows the Owner's own secrets, which no answer or Notice holds. */
   readonly redactor?: Redactor;
+  /**
+   * The work queue, whose Owner's work a Hook's run leaves its Agents to
+   * (FR-176); without it, the least busy Agent runs it.
+   */
+  readonly work?: Pick<WorkQueueStore, "active">;
   readonly now?: () => Date;
   /** How often push Hooks look at the default branch; 0 for never. */
   readonly pushPollMs?: number;
@@ -411,7 +422,10 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
     return true;
   };
 
-  /** The Agent to run the Hook: the one it names, or its Role's least busy. */
+  /**
+   * The Agent to run the Hook: the one it names, or of its Role's, one
+   * without the Owner's work to do (FR-176), then the least busy.
+   */
   const agentFor = async (
     hook: HookRecord,
   ): Promise<AgentRecord | HookRunFailure> => {
@@ -426,10 +440,16 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
       );
     }
     const inRole = team.filter(({ role }) => role === hook.role);
+    const ownerWork = new Set(
+      ((await options.work?.active()) ?? [])
+        .filter(({ scheduled }) => scheduled !== true)
+        .map(({ agentId }) => agentId),
+    );
     const free = inRole
       .filter(({ enabled, leavingAt }) => enabled && leavingAt === null)
       .sort(
         (a, b) =>
+          Number(ownerWork.has(a.id)) - Number(ownerWork.has(b.id)) ||
           (busy.get(a.id) ?? 0) - (busy.get(b.id) ?? 0) ||
           a.createdAt.getTime() - b.createdAt.getTime(),
       );

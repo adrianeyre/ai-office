@@ -63,6 +63,12 @@ export interface NewBatch {
   readonly onePullRequest?: boolean;
   /** Its Plan Check before the Kickoff (FR-164); null (or absent) for none. */
   readonly planCheck?: PlanCheck | null;
+  /**
+   * A Recurring Goal's run proposed it (Steering work in flight PRD,
+   * FR-175): its work is scheduled work, queued behind the Owner's, even
+   * once the Owner approves its Plan. Absent for the Owner's own Batches.
+   */
+  readonly scheduled?: boolean;
 }
 
 export interface BatchRecord extends NewBatch {
@@ -168,6 +174,12 @@ export interface BatchStore {
    * (P2-3): its pull request then always goes to the Owner.
    */
   chatIssue(floorId: string, issue: number): Promise<boolean>;
+  /**
+   * Whether the issue's work is scheduled work (Steering work in flight
+   * PRD, FR-175): it is in a started Batch a Recurring Goal's run proposed
+   * on the Floor, and in no open Batch of the Owner's.
+   */
+  scheduledIssue(floorId: string, issue: number): Promise<boolean>;
   /** Keeps an Agent's Kickoff acknowledgement, unless it has one: false then. */
   acknowledge(
     batchId: number,
@@ -235,6 +247,21 @@ export function memoryBatchStore(): BatchStore & {
             record.chatMessageId !== null &&
             record.issues.includes(issue),
         ),
+      );
+    },
+
+    scheduledIssue(floorId, issue) {
+      const holding = [...records.values()].filter(
+        (record) =>
+          record.floorId === floorId &&
+          record.status !== "finished" &&
+          record.issues.includes(issue),
+      );
+      return Promise.resolve(
+        holding.some(
+          (record) =>
+            record.scheduled === true && record.status === "in_progress",
+        ) && holding.every((record) => record.scheduled === true),
       );
     },
 
@@ -401,6 +428,7 @@ const batchOf = (row: BatchRow): BatchRecord => ({
   onePullRequest: row.onePullRequest,
   planCheck:
     row.planCheck === null ? null : planCheckSchema.parse(row.planCheck),
+  ...(row.scheduled ? { scheduled: true } : {}),
 });
 
 type AcknowledgementRow = typeof batchAcknowledgements.$inferSelect;
@@ -481,6 +509,7 @@ export function databaseBatchStore(db: Database): BatchStore {
             chatMessageId: batch.chatMessageId ?? null,
             onePullRequest: batch.onePullRequest ?? false,
             planCheck: batch.planCheck ?? null,
+            scheduled: batch.scheduled ?? false,
           })
           .returning();
         if (row === undefined) {
@@ -509,6 +538,24 @@ export function databaseBatchStore(db: Database): BatchStore {
         )
         .limit(1);
       return row !== undefined;
+    },
+
+    async scheduledIssue(floorId, issue) {
+      const holding = await db
+        .select({ status: batches.status, scheduled: batches.scheduled })
+        .from(batches)
+        .where(
+          and(
+            eq(batches.floorId, floorId),
+            inArray(batches.status, ["awaiting_approval", "in_progress"]),
+            sql`${issue} = ANY(${batches.issues})`,
+          ),
+        );
+      return (
+        holding.some(
+          ({ status, scheduled }) => scheduled && status === "in_progress",
+        ) && holding.every(({ scheduled }) => scheduled)
+      );
     },
 
     async get(id) {

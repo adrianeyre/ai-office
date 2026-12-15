@@ -24,6 +24,7 @@ import { createNotices } from "../notices/notices.ts";
 import { createFloorSkills } from "../skills/floor.ts";
 import { skillDigest } from "../skills/skills.ts";
 import { memoryStores } from "../stores.ts";
+import { memoryWorkQueueStore, type WorkQueueStore } from "../work/store.ts";
 import { createHooksAdmin } from "./admin.ts";
 import { createHookRunner, openHooksAction } from "./runner.ts";
 
@@ -58,7 +59,9 @@ const deferred = <Value>() => {
   return { promise, resolve, reject };
 };
 
-async function setUp() {
+async function setUp(
+  options: { readonly work?: Pick<WorkQueueStore, "active"> } = {},
+) {
   let clock = new Date("2026-11-24T10:00:00Z");
   const now = () => clock;
   const stores = memoryStores();
@@ -132,6 +135,7 @@ async function setUp() {
     notices,
     now,
     pushPollMs: 0,
+    ...(options.work === undefined ? {} : { work: options.work }),
     onError: (error) => errors.push(error),
   });
   const stop = await runner.start();
@@ -751,6 +755,55 @@ describe("a Hook's limits", () => {
     expect(s.runsOf(hook.id).map(({ agentId }) => agentId)).toEqual([
       first.id,
       "reviewer-2",
+    ]);
+  });
+
+  it("runs as scheduled work: a Role's Hook goes to an Agent without the Owner's work before one with it, whatever scheduled work waits", async () => {
+    // Only read here, never claimed from: no Floors needed.
+    const work = memoryWorkQueueStore(memoryStores().floors);
+    const s = await setUp({ work });
+    const hook = await s.addHook({
+      trigger: "stage",
+      stage: "needs-review",
+      role: "coder",
+    });
+    const first = s.agentOf("coder");
+    const second = { ...first, id: "coder-2", name: "Second coder" };
+    await s.stores.agents.create({ ...second, createdAt: new Date() });
+    const at = new Date("2026-11-24T09:00:00Z");
+    // The oldest coder has the Owner's work queued; the other only a
+    // Recurring Goal's.
+    await work.add(
+      {
+        floorId,
+        issue: 5,
+        stage: "needs-work",
+        agentId: first.id,
+        priority: "normal",
+      },
+      at,
+    );
+    await work.add(
+      {
+        floorId,
+        issue: 6,
+        stage: "needs-work",
+        agentId: "coder-2",
+        priority: "normal",
+        scheduled: true,
+      },
+      at,
+    );
+    await s.moveTo(1, "needs-review");
+
+    // The Owner's work done, the oldest coder is free again for the next.
+    const [owners] = await work.active();
+    await work.end(owners?.id ?? 0, "finished", at);
+    await s.moveTo(2, "needs-review");
+
+    expect(s.runsOf(hook.id).map(({ agentId }) => agentId)).toEqual([
+      "coder-2",
+      first.id,
     ]);
   });
 });
