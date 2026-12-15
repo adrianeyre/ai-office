@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import type { EventBus, EventType } from "@ai-office/events";
+import {
+  configChanged,
+  settingChanges,
+  type EventBus,
+  type EventType,
+} from "@ai-office/events";
 import {
   communicationsRole,
   connectionErrorCodes,
@@ -1144,12 +1149,12 @@ export function createCommunications(
           : {};
       if (keys.length > 0) {
         await store.updateAgent({ ...definedOf(changes), ...modelOverride });
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "communications",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "communications" },
+            settingChanges(before, { ...before, ...definedOf(changes) }, keys),
+          ),
+        );
       }
       if (changes.enabled === true) {
         wake();
