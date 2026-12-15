@@ -14,6 +14,7 @@ import { postJson, readApiError } from "./api.ts";
 import { AgentLink } from "./agent-link.tsx";
 import { floorQuery, floorsQuery } from "./floors.ts";
 import { noticesKey, noticesQuery, useLiveNotices } from "./notices.ts";
+import { SendBackToCoder, useAtNeedsHuman } from "./send-back-to-coder.tsx";
 import { sessionQuery } from "./session.ts";
 
 // The 2D Notice Board (PRD FR-48, FR-50): every Floor's open Notices, or
@@ -21,7 +22,9 @@ import { sessionQuery } from "./session.ts";
 // an action Notice's actions taken, in one click. An action taken on a
 // page of AI Office (its `href`), such as signing in to an AI Account
 // again, links there instead. A conflict between Roles (FR-30) shows its
-// two positions side by side, wherever the Notice has the room.
+// two positions side by side, wherever the Notice has the room. The action
+// Notice for a pull request at `needs-human` also offers "Send back to the
+// coder", with a note (Steering work in flight PRD, FR-189).
 
 function ExternalAnchor({ href, label }: { href: string; label: string }) {
   return (
@@ -55,6 +58,13 @@ export function NoticeItem({
   const [problem, setProblem] = useState<string>();
   const item = useRef<HTMLLIElement>(null);
   const titleId = `${notice.id}-title`;
+  // Its issue's stage, from the Floor's wall board.
+  const atNeedsHuman = useAtNeedsHuman(
+    notice.kind === "action" && notice.pullRequest !== null
+      ? notice.floorId
+      : null,
+    notice.issue?.number,
+  );
 
   useEffect(() => {
     if (highlighted) {
@@ -201,6 +211,12 @@ export function NoticeItem({
         >
           Dismiss
         </Button>
+        {atNeedsHuman && notice.floorId !== null && notice.issue !== null && (
+          <SendBackToCoder
+            floorId={notice.floorId}
+            issue={notice.issue.number}
+          />
+        )}
       </div>
       {problem !== undefined && (
         <p role="alert" className="text-sm text-destructive">

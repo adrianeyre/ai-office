@@ -30,6 +30,7 @@ import { useEventStream } from "./event-stream.ts";
 import type { EventNames } from "./event-text.ts";
 import { agentsQuery, floorsQuery } from "./floors.ts";
 import { NoticeItem, floorNameOf } from "./notice-board.tsx";
+import { SendBackToCoder } from "./send-back-to-coder.tsx";
 import { noticeEventTypes, noticesKey, noticesQuery } from "./notices.ts";
 import type { InspectTarget } from "./scene/inspectable.ts";
 import {
@@ -439,7 +440,9 @@ function IssueEntry({
     <li className="space-y-1 rounded-lg border bg-card p-3 text-sm">
       <IssueSummary issue={issue} />
       <p>
-        {issue.agentIds.length === 0 ? (
+        {issue.stage === "needs-human" ? (
+          "Waits for you"
+        ) : issue.agentIds.length === 0 ? (
           "No Agent to work it"
         ) : (
           <>
@@ -463,6 +466,9 @@ function IssueEntry({
         {issue.qaRounds > 0 &&
           ` · QA rounds ${String(issue.qaRounds)} of ${String(board.qaRoundCap)}`}
       </p>
+      {issue.stage === "needs-human" && issue.pullRequest !== null && (
+        <SendBackToCoder floorId={board.floorId} issue={issue.issue} />
+      )}
     </li>
   );
 }

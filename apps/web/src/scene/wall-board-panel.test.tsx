@@ -186,6 +186,9 @@ const server = {
 /** The paths the panel fetched. */
 let fetched: string[];
 
+/** What the panel posted, with its CSRF token. */
+let posted: { url: string; body: unknown; csrf: string | null }[];
+
 /** The live event streams the panel opened, newest last. */
 let streams: (EventSourceLike & { url: string; send(data: unknown): void })[];
 
@@ -213,22 +216,47 @@ beforeEach(() => {
   server.usage = seededUsage();
   server.failBoard = false;
   fetched = [];
+  posted = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn((url: string) => {
+    vi.fn((url: string, init?: RequestInit) => {
       fetched.push(url);
+      if (init?.method === "POST") {
+        posted.push({
+          url,
+          body: JSON.parse(init.body as string),
+          csrf: new Headers(init.headers).get("x-csrf-token"),
+        });
+        // The issue goes back to the coder.
+        server.board = {
+          ...server.board,
+          issues: server.board.issues.map((entry) =>
+            entry.stage === "needs-human"
+              ? { ...entry, stage: "needs-work", agentIds: ["bo"] }
+              : entry,
+          ),
+        };
+        return Promise.resolve(
+          Response.json({ from: "needs-human", when: "now" }),
+        );
+      }
       return Promise.resolve(
-        url === "/api/notices?floorId=web-shop"
-          ? Response.json({ notices: server.notices })
-          : url === "/api/floors/web-shop/wall-board"
-            ? server.failBoard
-              ? Response.json({ error: "internal" }, { status: 500 })
-              : Response.json(server.board)
-            : url === "/api/floors/web-shop/token-usage"
-              ? Response.json(server.usage)
-              : url === "/api/floors/web-shop/agents"
-                ? Response.json({ agents: team })
-                : Response.json({}, { status: 404 }),
+        url === "/api/session"
+          ? Response.json({
+              csrfToken: "csrf-token-1",
+              expiresAt: "2026-10-15T12:00:00.000Z",
+            })
+          : url === "/api/notices?floorId=web-shop"
+            ? Response.json({ notices: server.notices })
+            : url === "/api/floors/web-shop/wall-board"
+              ? server.failBoard
+                ? Response.json({ error: "internal" }, { status: 500 })
+                : Response.json(server.board)
+              : url === "/api/floors/web-shop/token-usage"
+                ? Response.json(server.usage)
+                : url === "/api/floors/web-shop/agents"
+                  ? Response.json({ agents: team })
+                  : Response.json({}, { status: 404 }),
       );
     }),
   );
@@ -345,6 +373,75 @@ describe("a Floor's wall board panel", () => {
     expect(inProgress.getByText("Review").className).toContain(
       "bg-office-stage-review",
     );
+  });
+
+  it("shows an issue handed to the Owner, whose card sends it back to the coder with a note (FR-189)", async () => {
+    server.board = {
+      ...seededBoard(),
+      issues: [
+        ...seededBoard().issues,
+        {
+          issue: 5,
+          url: issueUrl(5),
+          stage: "needs-human",
+          status: "waiting",
+          agentIds: [],
+          pullRequest: { number: 10, url: pullUrl(10) },
+          reviewRounds: 2,
+          qaRounds: 2,
+        },
+      ],
+    };
+    const user = userEvent.setup();
+    renderPanel();
+    await loaded();
+    const inProgress = part("In progress (4)");
+    const card = within(
+      within(inProgress.getByRole("list", { name: "Issues in progress" }))
+        .getAllByRole("listitem")
+        .find((item) => item.textContent.startsWith("#5")) ?? fail(),
+    );
+    expect(card.getByText("Needs the Owner")).toBeTruthy();
+    expect(card.getByText("Waits for you")).toBeTruthy();
+    // Only its card offers it: the others' work is under way.
+    expect(
+      inProgress.getAllByRole("button", { name: "Send back to the coder" }),
+    ).toHaveLength(1);
+    // It waits for the Owner, not for an Agent.
+    expect(screen.queryByText("#5 waits with no Agent to work it.")).toBeNull();
+
+    const open = card.getByRole<HTMLButtonElement>("button", {
+      name: "Send back to the coder",
+    });
+    await waitFor(() => {
+      expect(open.disabled).toBe(false);
+    });
+    await user.click(open);
+    const form = within(
+      card.getByRole("form", { name: "Send #5 back to the coder" }),
+    );
+    const box = form.getByRole<HTMLTextAreaElement>("textbox", {
+      name: "What should the coder do?",
+    });
+    expect(box.maxLength).toBe(2000);
+    await user.type(box, "Show the message on an empty basket.");
+    expect(form.getByText(/36 of 2,000 characters/)).toBeTruthy();
+    await user.click(form.getByRole("button", { name: "Send back" }));
+
+    await waitFor(() => {
+      expect(posted).toHaveLength(1);
+    });
+    expect(posted).toEqual([
+      {
+        url: "/api/floors/web-shop/issues/5/send-back",
+        body: { note: "Show the message on an empty basket." },
+        csrf: "csrf-token-1",
+      },
+    ]);
+    // The board is read again: #5 is back with the coder.
+    await waitFor(() => {
+      expect(screen.queryByText("Waits for you")).toBeNull();
+    });
   });
 
   it("marks scheduled work, saying when it waits behind the Owner's (FR-177)", async () => {
