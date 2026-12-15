@@ -683,7 +683,11 @@ export function describeEvent(
         event.specSessionId === undefined
           ? ""
           : `, for the issues filed from the Spec of Grilling Session ${String(event.specSessionId)}`
-      }: ${issueList(event.issues)}.`;
+      }: ${issueList(event.issues)}.${
+        event.filed === undefined
+          ? ""
+          : ` It filed ${issueList(event.filed)} for them, unworked until the Owner approves it.`
+      }`;
     case "batch.approved":
       return event.specSessionId !== undefined
         ? `Approved by the tasks you confirmed in the Spec of Grilling Session ${String(event.specSessionId)}: version ${String(event.planVersion)} of Batch ${String(event.batchId)}'s Plan, by ${agent(event.agentId)}.`

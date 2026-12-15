@@ -300,6 +300,7 @@ function PlanView({
                 </>
               )}
             </p>
+            <FiledFor plan={plan} issue={item.issue} />
             <ItemDetails
               floorId={floorId}
               item={item}
@@ -313,6 +314,21 @@ function PlanView({
       </ol>
       <PlanFooter plan={plan} />
     </div>
+  );
+}
+
+/** Whether the Manager filed an issue for the changes you asked for, and in place of which. */
+function FiledFor({ plan, issue }: { plan: Plan; issue: number }) {
+  const filed = plan.filed.find((entry) => entry.issue === issue);
+  if (filed === undefined) {
+    return null;
+  }
+  return (
+    <p className="text-xs text-muted-foreground">
+      {filed.replaces === null
+        ? "New: filed for the changes you asked for."
+        : `New: filed for the changes you asked for, in place of #${String(filed.replaces)}.`}
+    </p>
   );
 }
 
@@ -951,6 +967,7 @@ function PlanEditor({
                 </p>
               ) : (
                 <>
+                  <FiledFor plan={plan} issue={item.issue} />
                   <ItemDetails
                     floorId={floorId}
                     item={item}
