@@ -34,7 +34,7 @@ test("the Activity Feed filters by Floor and type, and new events stream in", as
   // Agents.
   await expect(entries).toHaveCount(12);
   await expect(entries.last()).toContainText(
-    "Security settings changed: ownerPasswords.firstSet.",
+    "Security: ownerPasswords.firstSet changed, value hidden, by AI Office",
   );
   await expect(entries.nth(-2)).toContainText(
     "The Owner signed in from 127.0.0.1.",
@@ -77,7 +77,7 @@ test("the Activity Feed filters by Floor and type, and new events stream in", as
 
   await expect(entries).toHaveCount(6);
   await expect(entries.first()).toContainText(
-    "Floor settings changed: roundCap.",
+    "Floor blog: roundCap 10 → 5, by Owner",
   );
   // Its admin page read its Guidelines: there are none, so it is
   // suggested `/guidelines`, once.

@@ -130,11 +130,17 @@ test("makes a proofreader Role, adds a proofreader Agent to a Floor, then edits 
 
   // Each change is in the Activity Feed, with a link to the Role.
   await page.getByRole("link", { name: "Activity" }).click();
-  await expect(
-    page.getByText(
-      'Role "proofreader" changed: instructions. It reaches 1 Agent from their next task.',
-    ),
-  ).toBeVisible();
+  // Its instructions before and after, and who changed them (FR-178).
+  const edited = page
+    .getByRole("paragraph")
+    .filter({ hasText: 'Role "proofreader": instructions' });
+  await expect(edited).toContainText("Write in British English");
+  await expect(edited).toContainText(
+    "→ - Write in American English, short and plain.",
+  );
+  await expect(edited).toContainText(
+    ", by Owner. It reaches 1 Agent from their next task.",
+  );
   await expect(
     page.getByText('Role "proofreader" made, in the work Stage.'),
   ).toBeVisible();
