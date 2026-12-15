@@ -328,10 +328,11 @@ the Owner can tell one being worked from one ignored. Each is an
 request it was on), the file and line of an inline comment, what was
 done, and the comment's first 500 characters, redacted. What an Owner
 Comment does depends on where its issue is: at triage it answers
-triage's questions, in flight it sends the work back to the coder, and
-ready to merge, merged or closed there is nothing to send back. Until
-those are built, it is recorded (`noted` in the Activity Feed) and
-nothing more.
+triage's questions; in flight it sends the work back to the coder, and
+ready to merge, merged or closed there is nothing to send back (both in
+[Owner rounds](#owner-rounds), under the Review Loop). Until triage's
+answer is built, a comment there is recorded (`noted` in the Activity
+Feed) and nothing more.
 
 ## Sandboxes
 
@@ -756,7 +757,9 @@ section: the Goal is kept to 2,000 characters, notes and annotations to
 The Goal is kept with the Batch when it is made, so an Agent is told the
 Owner's words as they were then. An issue is told of the newest Batch in
 progress whose latest Plan holds it, once its work in that Batch has
-started. An issue picked up by its `ai-office` label alone, outside any
+started. An issue the Owner [sends back](#owner-rounds) after its Batch
+finished, such as one the Batch left at `needs-human`, is still told of
+that Batch. An issue picked up by its `ai-office` label alone, outside any
 Batch, gets no such section: its prompts are as they were.
 
 ### Reviews
@@ -903,6 +906,63 @@ verdict for the round:
   below the Round Cap, a round whose blocking comments reject the coder's
   fix for a QA failure goes to the Owner, before the stall rules are
   checked.
+
+#### Owner rounds
+
+The Owner can send work in flight back to the coder (Steering work in
+flight PRD, FR-184 to FR-186;
+[ADR 0022](../architectural-decision-record/0022-the-owner-steers-work-with-ai-office-comments-on-github.md))
+with an [Owner Comment](#owner-comments) on the issue or its pull
+request, such as "@ai-office use the existing formatPrice helper rather
+than a new one".
+
+- **Where it sends work back.** At `needs-work`, `needs-review`,
+  `needs-qa`, `needs-docs` or `needs-human`, the issue goes to
+  `needs-work` and the coder's work is queued. From `needs-human`, the
+  label comes off the pull request too, and the issue's action Notices are
+  dismissed: the Owner has answered them.
+- **What the coder is given.** Its next round's prompt has a section, "The
+  Owner's comments to act on first", ahead of any reviewers' blocking
+  comments. Each Owner Comment is a blocking comment from the Owner,
+  quoted, and an inline one keeps its file and line:
+  "src/basket.ts line 1 (the Owner): use the existing formatPrice
+  helper". It needs no Proof, even on a Floor that requires Proofs. Sent
+  back from `needs-review`, the reviewers' last blocking comments are left
+  out, as the coder had fixed them; from `needs-work` or `needs-human`,
+  they follow the Owner's.
+- **Running work finishes first.** A step running on the issue, such as
+  a review round, QA or the coder's run, is never stopped. The send-back
+  waits (`pending`, in `owner_send_backs`) and is applied as the step
+  ends, from wherever the step left the issue, `ready-to-merge` included.
+  A step of the issue's work that the running one queued meanwhile, such
+  as QA's after an approval, ends at once. After a restart, a send-back
+  left pending is applied before the issue's next step starts.
+- **The Owner's round counts toward no cap.** The round of review of what
+  the coder delivers is the **Owner's round**. It counts toward no Round
+  Cap: not the Review Loop's, not QA's, not the overall cap, nor the Merge
+  Policy's check that every cap was respected. Stall detection ignores it:
+  it is never judged stalled, and starts no Premise Round. So a Review
+  Loop at its Round Cap minus one that the Owner sends back does not
+  escalate if the Owner's round still has blocking comments: they go back
+  to the coder, and the next round, the reviewers', can reach the cap. Its
+  Notice then says so: "Round Cap reached: PR #2 (#1) still has blocking
+  comments after 2 rounds, besides the Owner's 1." Token Caps apply to it
+  as to any round: a coder paused at its cap stops at its safe point, and
+  takes the Owner's comment up again when it resumes.
+- **Shown as the Owner's.** The coder takes the Owner's Handoff, a
+  `handoff` event from `owner`, saying the round is the Owner's. The App
+  comments on the pull request, "**Sent back by the Owner** in AI Office",
+  linking the comment. The coder's Handoff to the reviewers lists the
+  Owner's comments as what to check, and the reviewers' Handoff after it
+  starts "The Owner's round, which counts toward no Round Cap". The
+  Scorecard records each as a hand-back from the Owner to the coder that
+  took it (`ownerRounds`), and leaves the Owner's rounds out of the rounds
+  to approval.
+- **Nothing to send back.** At `ready-to-merge`, merged or closed,
+  nothing moves, and the App replies "Nothing to send back: #14 is ready
+  to merge" (or "is merged", or "is closed"), naming the issue or pull
+  request the comment was on. An Owner Comment with nothing after
+  `@ai-office` sends nothing back.
 
 #### Proofs
 
