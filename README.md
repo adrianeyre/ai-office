@@ -31,6 +31,25 @@ assembles it in `site/dist/`, and the **Pages** workflow
 (`.github/workflows/pages.yml`) publishes it on each push to `main` that
 changes it.
 
+## review-loop
+
+[review-loop.adrianeyre.co.uk](https://review-loop.adrianeyre.co.uk) is
+the website for **review-loop**, a Claude Code skill that reviews and fixes
+GitHub pull requests through AI Office. One Model reviews a pull request
+and posts inline findings, marked `must-fix` or `nit`; a second Model fixes
+them, replies to each and pushes a commit. The loop repeats until the
+reviewer approves, or hands the pull request to you with a
+`needs-human-review` label after 10 rounds. Each round also has a security
+review and lists outdated dependencies, which never block approval. It
+never merges, closes or force-pushes.
+
+Every Model call goes through AI Office's [AI Gateway](docs/guide/ai-gateway.md),
+so either role can use any of your AI Accounts. It needs a running AI
+Office and an Owner tool's Gateway Key (`aio_gk_…`); if Claude
+Code already uses AI Office, it uses the same settings. The website covers
+installing it, running it on one pull request, a repository or an
+organisation, and its settings.
+
 ## Quick start
 
 You need Node **26** or later, pnpm **12** or later and Docker.
