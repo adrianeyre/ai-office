@@ -1419,9 +1419,12 @@ describe("a Floor's own settings page", () => {
       floors: [floor({ archivedAt: "2026-10-09T08:00:00.000Z" })],
     });
     renderAt("/floor-settings/web-shop");
-    expect((await screen.findByRole("note")).textContent).toContain(
-      "This Floor is archived",
-    );
+    // Among the page's notes (Floor Secrets has its own).
+    expect(
+      (await screen.findAllByRole("note")).map(
+        ({ textContent }) => textContent,
+      ),
+    ).toContainEqual(expect.stringContaining("This Floor is archived"));
     const settings = await card("Settings");
     // Inside a disabled fieldset, so it cannot be changed.
     expect(settings.getByLabelText("Name").matches(":disabled")).toBe(true);
