@@ -96,7 +96,7 @@ describe("the push guard (FR-193; scenario 8)", () => {
     // The value is in none of it, though nothing here redacts.
     expect(JSON.stringify(events)).not.toContain(databaseUrl);
     expect(JSON.stringify(notices)).not.toContain(databaseUrl);
-  }, 120_000);
+  });
 
   it("refuses QA's push of a test holding the value", async () => {
     setup = await scenario({
@@ -130,7 +130,7 @@ describe("the push guard (FR-193; scenario 8)", () => {
       ),
     ]);
     expect(JSON.stringify([events, notices])).not.toContain(databaseUrl);
-  }, 120_000);
+  });
 
   it("pushes a coder's branch that reads the value from its environment exactly as without Floor Secrets", async () => {
     const outcome = async (
@@ -168,5 +168,5 @@ describe("the push guard (FR-193; scenario 8)", () => {
       labels: ["ai-office", "ready-to-merge"],
       refused: [],
     });
-  }, 240_000);
+  });
 });
