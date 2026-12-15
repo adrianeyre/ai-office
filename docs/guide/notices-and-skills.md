@@ -515,7 +515,10 @@ its panel (`scene/wall-board-panel.tsx`), kept live by the Floor's events:
   colour), whether it is being worked or waits, the Agent working it or
   that it waits for (a review round's required reviewers), its issue and
   pull request on GitHub, and its rounds of review against the Floor's
-  Round Cap (and of QA, against QA's, once it has had one).
+  Round Cap (and of QA, against QA's, once it has had one). Scheduled
+  work, a Recurring Goal's Batch's, is marked **Scheduled**, with "waiting
+  behind your work" while the Owner's work starts first
+  ([Your work first](issue-pipeline.md#the-work-queue)).
 - **Queues**: the work waiting and working at each stage, and how many
   tasks wait for each Agent.
 - **Tokens against caps**: each Agent's tokens today and this month
