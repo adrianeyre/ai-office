@@ -82,7 +82,8 @@ const secretEvents = (events: readonly OfficeEvent[]) =>
     )
     .map((event) => {
       // Who changed it is the server's business (FR-179), not this test's.
-      const { by: _by, ...rest } = event as OfficeEvent & { by?: unknown };
+      const rest: Record<string, unknown> = { ...event };
+      delete rest.by;
       return rest;
     });
 
