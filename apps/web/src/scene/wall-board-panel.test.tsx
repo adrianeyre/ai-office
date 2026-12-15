@@ -347,6 +347,38 @@ describe("a Floor's wall board panel", () => {
     );
   });
 
+  it("marks scheduled work, saying when it waits behind the Owner's (FR-177)", async () => {
+    const board = seededBoard();
+    server.board = {
+      ...board,
+      issues: board.issues.map((entry) =>
+        entry.issue === 4
+          ? { ...entry, scheduled: true }
+          : entry.issue === 9
+            ? { ...entry, scheduled: true, waitingBehindOwner: true }
+            : entry,
+      ),
+    };
+    renderPanel();
+    await loaded();
+    const issues = within(
+      part("In progress (3)").getByRole("list", { name: "Issues in progress" }),
+    )
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(issues).toEqual([
+      "#4WorkWorkingScheduledBy BoReview rounds 0 of 3",
+      "#7ReviewWaitingPR #12For CyReview rounds 1 of 3 · QA rounds 1 of 3",
+      "#9WorkWaitingScheduledwaiting behind your workFor BoReview rounds 0 of 3",
+    ]);
+    expect(
+      screen
+        .getAllByText("Scheduled")[0]
+        ?.closest("[title]")
+        ?.getAttribute("title"),
+    ).toBe("A Recurring Goal's work: the Owner's work starts before it.");
+  });
+
   it("shows the Floor's queues, by stage and by Agent", async () => {
     renderPanel();
     await loaded();

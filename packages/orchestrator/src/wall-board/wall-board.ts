@@ -13,6 +13,7 @@ import { qaRoundCap } from "../qa/caps.ts";
 import type { ReviewLoopStore } from "../review/store.ts";
 import {
   queuedStages,
+  waitingBehindOwner,
   type WorkItem,
   type WorkQueueStore,
 } from "../work/store.ts";
@@ -25,7 +26,8 @@ import {
 // its tokens against caps are read from their own services. Each Agent's
 // entry also says what the Office shows of it (FR-62): the issues it
 // handed to review that wait on their verdicts, and whether it is paused
-// at a Token Cap.
+// at a Token Cap. Scheduled work (Steering work in flight PRD, FR-177) is
+// marked, and says when it waits behind the Owner's work on any Floor.
 
 export interface WallBoard {
   /** A Floor's wall board, archived or not. */
@@ -105,6 +107,7 @@ export function createWallBoard(options: WallBoardOptions): WallBoard {
   const issueOf = async (
     floor: FloorRecord,
     item: WorkItem,
+    active: readonly WorkItem[],
   ): Promise<WallBoardIssue> => {
     const [url, pullRequest, verdicts, reports] = await Promise.all([
       issueUrl(floor, item.issue),
@@ -126,6 +129,8 @@ export function createWallBoard(options: WallBoardOptions): WallBoard {
       pullRequest,
       reviewRounds: new Set(verdicts.map(({ round }) => round)).size,
       qaRounds: reports.length,
+      ...(item.scheduled === true ? { scheduled: true } : {}),
+      ...(waitingBehindOwner(item, active) ? { waitingBehindOwner: true } : {}),
     };
   };
 
@@ -154,7 +159,9 @@ export function createWallBoard(options: WallBoardOptions): WallBoard {
         floorId,
         roundCap: floor.roundCap,
         qaRoundCap,
-        issues: await Promise.all(onFloor.map((item) => issueOf(floor, item))),
+        issues: await Promise.all(
+          onFloor.map((item) => issueOf(floor, item, active)),
+        ),
         queues: pipelineStages
           .filter((stage) => queuedStages.includes(stage))
           .map((stage) => ({

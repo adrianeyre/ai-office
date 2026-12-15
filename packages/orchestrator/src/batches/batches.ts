@@ -2580,6 +2580,8 @@ export function createBatches(options: BatchesOptions): Batches {
           { request, spec, issues: numbers, onePullRequest },
           redactor,
         ),
+        // A Recurring Goal's work queues behind the Owner's (FR-175).
+        ...(awaitsOwner ? { scheduled: true } : {}),
       },
       onePullRequest ? oneAtATime(planned) : planned,
     );

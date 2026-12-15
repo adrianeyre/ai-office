@@ -563,6 +563,10 @@ the Owner.
   it. The Owner can [request changes](#the-whiteboard-approving-editing-and-replanning-a-plan)
   to it first, as to any Plan; the new version waits for them too. A run adds no work Contractors before then. The Manager's Plan and
   progress answer the Goal's words in the chat.
+- **Scheduled work** (Steering work in flight PRD, FR-175). Its Batch's
+  work stays scheduled work once the Owner approves the Plan: it queues
+  behind the Owner's own work ([Your work first](issue-pipeline.md#the-work-queue)),
+  and the wall board and Overview page mark it **Scheduled**.
 - **Research** (FR-138). A run may add at most one research Contractor,
   which reads a read-only clone, changes nothing, and is let go once the
   run has filed its issues; the Manager is then asked again, knowing what

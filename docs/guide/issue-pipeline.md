@@ -603,10 +603,38 @@ restart (PRD FR-22).
   /api/floors/:floorId`, empty for none): no more of its sandboxes run at
   once, whatever room the office has. A Floor limit above the office's
   changes nothing. A new limit applies at once.
-- **Order.** Waiting work starts as sandboxes free up, by its Floor's
-  **priority** (0 to 10, higher first, in each Floor's settings), then
-  its issue's priority from [triage](#triage) (`high`, `normal`, `low`),
-  then oldest first.
+- **Order.** Waiting work starts as sandboxes free up: your work before
+  scheduled work (below), then, within each, by its Floor's **priority**
+  (0 to 10, higher first, in each Floor's settings), then its issue's
+  priority from [triage](#triage) (`high`, `normal`, `low`), then oldest
+  first.
+- **Your work first** (Steering work in flight PRD, FR-175 to FR-177).
+  Work on an issue in a [Batch](batches-and-memory.md) a
+  [Recurring Goal](batches-and-memory.md#recurring-goals)'s run proposed is **scheduled
+  work**, even once you approve its Plan; so is a
+  [Hook](guidelines-specs-and-hooks.md#hooks)'s run. Everything else is yours: a chat
+  request's, a `/goal`'s or a command's Batch ("complete issues 1 to 5", a
+  Spec's issues), and an issue you label `ai-office`. An issue that is
+  also in an open Batch of yours is yours. Whether work is scheduled is
+  read as it is queued (the `scheduled` column of `work_queue`; the Batch's
+  is `batches.scheduled`).
+  - The next free sandbox goes to your work before scheduled work, on any
+    Floor: a bug you label at 09:30 starts ahead of the rest of a
+    Recurring Goal's Batch approved at 09:05, though that is older and its
+    Floor ranks higher.
+  - The next free Agent does too: an Agent with only scheduled work
+    waiting, and nothing running, takes your work waiting for a busy one,
+    and starts it first. A Hook's run goes to an Agent of its Role without
+    your work queued or running, when there is one, before the least busy.
+  - Nothing running is stopped for it. Scheduled work already in a sandbox
+    finishes; your work takes the next one to free up.
+  - The [wall board](notices-and-skills.md#the-wall-board) and the
+    Overview page mark scheduled work **Scheduled**, and say "waiting
+    behind your work" while your work waits for a sandbox (or for its
+    Agent) ahead of it.
+
+  A Floor with no Recurring Goals or Hooks has no scheduled work, and its
+  work starts as before.
 - **Dispatch.** The Floor's Manager gives each piece of work to an Agent
   whose Role is in the label's Stage (work, QA or docs), or in the Role
   the work names (a designer's review, at `needs-qa`; its `role` column),
@@ -627,7 +655,8 @@ restart (PRD FR-22).
     paused in the Agent editor or at a Token Cap, leaving its Floor, or
     removed) moves to an Agent of its Stage, and its issue's work Role,
     that is free: enabled, not paused or leaving, with nothing queued or
-    running. Each free Agent takes one, in the order work starts. Work
+    running (for your work, nothing but scheduled work queued). Each free
+    Agent takes one, in the order work starts. Work
     waiting for an Agent that has been removed never starts for it.
 
   Each assignment is an `issue.assigned` event in the Activity Feed. An

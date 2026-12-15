@@ -704,6 +704,8 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
         wrapUp: null,
         chatMessageId: null,
         onePullRequest: false,
+        // The command it was made for (FR-173).
+        goal: { kind: "command", text: "complete issues 1, 2, 3, 4, 5, 6, 7" },
         // Five issues: a Plan Check, which its reviewer, given no answer
         // here, left unchecked.
         planCheck: {

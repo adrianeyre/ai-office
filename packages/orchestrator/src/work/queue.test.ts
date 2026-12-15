@@ -29,7 +29,9 @@ import {
 // FR-22), with the Manager's dispatch (FR-23), as scenarios: work waits
 // while the limits' worth of sandboxes run, then starts by Floor priority,
 // issue priority (the Manager's triage) and age, shared across the Agents
-// of a Role. Every case runs with the queue in memory and in Postgres 18.
+// of a Role; the Owner's work before scheduled work (Steering work in
+// flight PRD, FR-176). Every case runs with the queue in memory and in
+// Postgres 18.
 
 interface Setup {
   readonly floors: Floors;
@@ -48,6 +50,10 @@ interface Setup {
   readonly paused: string[];
   /** Issues' priorities from triage, by issue; normal when absent. */
   readonly priorities: Map<number, IssuePriority>;
+  /** Issues in a Recurring Goal's Batch: scheduled work (FR-175). */
+  readonly scheduled: Set<number>;
+  /** The issues whose work was stopped (aborted), in order. */
+  readonly aborted: number[];
   /** Ends the running work for an issue. */
   finish(issue: number, outcome?: "finished" | "failed" | "requeued"): void;
   /** A queue on these stores; `start()` it to start work. */
@@ -93,6 +99,8 @@ async function setUp(
   const started: number[] = [];
   const paused: string[] = [];
   const priorities = new Map<number, IssuePriority>();
+  const scheduled = new Set<number>();
+  const aborted: number[] = [];
   const running = new Map<
     number,
     (outcome: "finished" | "failed" | "requeued") => void
@@ -133,12 +141,15 @@ async function setUp(
           };
           running.set(work.issue, end);
           signal.addEventListener("abort", () => {
+            aborted.push(work.issue);
             end("failed");
           });
         }),
       pausedAgents: () => paused,
       issuePriority: (_floorId, issue) =>
         Promise.resolve(priorities.get(issue) ?? "normal"),
+      scheduledIssue: (_floorId, issue) =>
+        Promise.resolve(scheduled.has(issue)),
       now,
     });
   return {
@@ -152,6 +163,8 @@ async function setUp(
     peak,
     paused,
     priorities,
+    scheduled,
+    aborted,
     finish(issue, outcome = "finished") {
       running.get(issue)?.(outcome);
       running.delete(issue);
@@ -643,6 +656,172 @@ const cases: Case[] = [
         });
       }
       expect(setup.started).toEqual([1, 20, 4, 2, 3]);
+      await queue.stop();
+    },
+  ],
+  [
+    "starts the Owner's work before scheduled work, across Floors and priorities",
+    async (setup) => {
+      // A Recurring Goal's Batch on the higher-priority Floor: #2 (high),
+      // #3 (normal); the Owner's: blog #20 (low) and web-shop #4 (low).
+      for (const issue of [2, 3]) {
+        setup.scheduled.add(issue);
+      }
+      setup.priorities.set(2, "high");
+      setup.priorities.set(4, "low");
+      setup.priorities.set(20, "low");
+      await setup.floors.updateSettings("web-shop", { priority: 5 });
+      const queue = setup.queue();
+      await queue.start();
+      await queue.enqueue(work("web-shop", 1));
+      await vi.waitFor(() => {
+        expect(setup.started).toEqual([1]);
+      });
+      await queue.enqueue(work("web-shop", 2));
+      await queue.enqueue(work("web-shop", 3));
+      await queue.enqueue(work("blog", 20));
+      await queue.enqueue(work("web-shop", 4));
+      expect(
+        Object.fromEntries(
+          (await setup.store.active()).map((item) => [
+            item.issue,
+            item.scheduled === true,
+          ]),
+        ),
+      ).toEqual({ 1: false, 2: true, 3: true, 4: false, 20: false });
+
+      // The Owner's first, by Floor priority (web-shop's #4 before the
+      // blog's #20); then the scheduled work, by issue priority.
+      for (const [finished, next] of [
+        [1, 4],
+        [4, 20],
+        [20, 2],
+        [2, 3],
+      ] as const) {
+        setup.finish(finished);
+        await vi.waitFor(() => {
+          expect(setup.started.at(-1)).toBe(next);
+        });
+      }
+      expect(setup.started).toEqual([1, 4, 20, 2, 3]);
+      await queue.stop();
+    },
+  ],
+  [
+    "keeps today's order within scheduled work: Floor priority, then issue priority, then oldest first",
+    async (setup) => {
+      for (const issue of [2, 3, 4, 20]) {
+        setup.scheduled.add(issue);
+      }
+      setup.priorities.set(3, "low");
+      setup.priorities.set(4, "high");
+      setup.priorities.set(20, "low");
+      const queue = setup.queue();
+      await queue.start();
+      await queue.enqueue(work("web-shop", 1));
+      await vi.waitFor(() => {
+        expect(setup.started).toEqual([1]);
+      });
+      await queue.enqueue(work("web-shop", 2));
+      await queue.enqueue(work("web-shop", 3));
+      await queue.enqueue(work("web-shop", 4));
+      await queue.enqueue(work("blog", 20));
+      await setup.floors.updateSettings("blog", { priority: 5 });
+
+      for (const [finished, next] of [
+        [1, 20],
+        [20, 4],
+        [4, 2],
+        [2, 3],
+      ] as const) {
+        setup.finish(finished);
+        await vi.waitFor(() => {
+          expect(setup.started.at(-1)).toBe(next);
+        });
+      }
+      expect(setup.started).toEqual([1, 20, 4, 2, 3]);
+      await queue.stop();
+    },
+  ],
+  [
+    "never stops running scheduled work for the Owner's: it waits for the next free sandbox",
+    async (setup) => {
+      setup.scheduled.add(1);
+      setup.scheduled.add(2);
+      const queue = setup.queue();
+      await queue.start();
+      await queue.enqueue(work("web-shop", 1));
+      await queue.enqueue(work("web-shop", 2));
+      await vi.waitFor(() => {
+        expect(setup.started).toEqual([1]);
+      });
+      await queue.enqueue(work("blog", 20));
+      queue.wake();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(setup.aborted).toEqual([]);
+      expect(await setup.statuses()).toEqual({
+        1: "running",
+        2: "queued",
+        20: "queued",
+      });
+
+      setup.finish(1);
+      await vi.waitFor(() => {
+        expect(setup.started).toEqual([1, 20]);
+      });
+      setup.finish(20);
+      await vi.waitFor(() => {
+        expect(setup.started).toEqual([1, 20, 2]);
+      });
+      setup.finish(2);
+      await queue.idle();
+      expect(setup.aborted).toEqual([]);
+      await queue.stop();
+    },
+  ],
+  [
+    "gives the next free Agent to the Owner's work, ahead of the scheduled work waiting for it",
+    async (setup) => {
+      setup.limit.current = 2;
+      const [ada, grace] = await setup.coders("web-shop");
+      setup.scheduled.add(2);
+      const queue = setup.queue();
+      await queue.start();
+      // Both sandboxes taken: Ada on the Owner's #1, the blog on #20.
+      await queue.enqueue(work("web-shop", 1));
+      await queue.enqueue(work("blog", 20));
+      await vi.waitFor(() => {
+        expect(setup.started).toEqual([1, 20]);
+      });
+      // A Recurring Goal's #2 waits for Grace. The Owner's #3 goes to Ada,
+      // the least busy first, then moves to Grace: she has only
+      // scheduled work waiting, and nothing running.
+      await queue.enqueue(work("web-shop", 2));
+      await queue.enqueue(work("web-shop", 3));
+      expect((await assignments(setup.bus)).slice(-3)).toEqual([
+        [2, grace],
+        [3, ada],
+        [3, grace],
+      ]);
+
+      // A sandbox frees: Grace starts the Owner's #3 first.
+      setup.finish(20);
+      await vi.waitFor(() => {
+        expect(setup.started).toEqual([1, 20, 3]);
+      });
+      expect(setup.ran.at(-1)).toEqual({ issue: 3, agentId: grace });
+      expect(await setup.statuses()).toMatchObject({
+        1: "running",
+        2: "queued",
+        3: "running",
+      });
+      setup.finish(1);
+      await vi.waitFor(() => {
+        expect(setup.started).toEqual([1, 20, 3, 2]);
+      });
+      setup.finish(2);
+      setup.finish(3);
+      await queue.idle();
       await queue.stop();
     },
   ],

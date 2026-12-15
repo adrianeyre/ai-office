@@ -1355,6 +1355,12 @@ export const workQueue = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
+    /**
+     * Scheduled work (Steering work in flight PRD, FR-175): its issue is in
+     * a Batch a Recurring Goal's run proposed. The Owner's work starts
+     * before it (FR-176).
+     */
+    scheduled: boolean("scheduled").notNull().default(false),
   },
   (table) => [
     index("work_queue_status_idx").on(table.status, table.createdAt),
@@ -2718,6 +2724,12 @@ export const batches = pgTable(
      * it was kept.
      */
     goal: jsonb("goal"),
+    /**
+     * A Recurring Goal's run proposed it (Steering work in flight PRD,
+     * FR-175): its work is scheduled work, even once the Owner approves its
+     * Plan.
+     */
+    scheduled: boolean("scheduled").notNull().default(false),
   },
   (table) => [
     index("batches_floor_idx").on(table.floorId, table.id),

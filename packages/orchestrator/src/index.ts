@@ -555,6 +555,7 @@ export {
   memoryWorkQueueStore,
   queuedStages,
   sandboxStages,
+  waitingBehindOwner,
   type NewWork,
   type WorkItem,
   type WorkOutcome,

@@ -332,3 +332,109 @@ describe("a Floor's wall board", () => {
     },
   );
 });
+
+// Scheduled work (Steering work in flight PRD, FR-175 to FR-177): a
+// Recurring Goal's Batch's work is marked, and says when it waits behind
+// the Owner's, on its Floor or another.
+async function scheduled(
+  stores: OfficeStores,
+  work: WorkQueueStore,
+  bus: EventBus,
+): Promise<void> {
+  const github = createFakeGitHub();
+  github.installRepository("adrianeyre/web-shop");
+  github.installRepository("adrianeyre/blog");
+  const floors = createFloors({ store: stores.floors, github, events: bus });
+  await floors.add("adrianeyre/web-shop");
+  await floors.add("adrianeyre/blog");
+  const coderOf = async (floorId: string) =>
+    (await stores.agents.list(floorId)).find(({ role }) => role === "coder")
+      ?.id ?? null;
+  const [coder, blogCoder] = [await coderOf("web-shop"), await coderOf("blog")];
+  // The web-shop's Recurring Goal Batch: #1 running, #2 and a review
+  // round of #3 waiting.
+  for (const [issue, stage, minute] of [
+    [1, "needs-work", 1],
+    [2, "needs-work", 2],
+    [3, "needs-review", 3],
+  ] as const) {
+    await work.add(
+      {
+        floorId: "web-shop",
+        issue,
+        stage,
+        agentId: stage === "needs-review" ? null : coder,
+        priority: "normal",
+        scheduled: true,
+      },
+      at(minute),
+    );
+    if (issue === 1) {
+      await work.claimNext(1, at(minute));
+    }
+  }
+  const board = createWallBoard({
+    floors: stores.floors,
+    agents: stores.agents,
+    work,
+    reviews: stores.reviews,
+    events: bus,
+  });
+  const marks = async () =>
+    (await board.floorBoard("web-shop")).issues.map(
+      ({ issue, scheduled: mark, waitingBehindOwner }) => ({
+        issue,
+        scheduled: mark,
+        waitingBehindOwner,
+      }),
+    );
+  // Nothing of the Owner's waits: marked, waiting behind nothing.
+  expect(await marks()).toEqual([
+    { issue: 1, scheduled: true, waitingBehindOwner: undefined },
+    { issue: 2, scheduled: true, waitingBehindOwner: undefined },
+    { issue: 3, scheduled: true, waitingBehindOwner: undefined },
+  ]);
+
+  // The Owner's bug waits for a sandbox on the blog: #2 waits behind it;
+  // the review round, which takes no sandbox, does not.
+  await work.add(
+    {
+      floorId: "blog",
+      issue: 8,
+      stage: "needs-work",
+      agentId: blogCoder,
+      priority: "low",
+    },
+    at(4),
+  );
+  expect(await marks()).toEqual([
+    { issue: 1, scheduled: true, waitingBehindOwner: undefined },
+    { issue: 2, scheduled: true, waitingBehindOwner: true },
+    { issue: 3, scheduled: true, waitingBehindOwner: undefined },
+  ]);
+  const [bug] = (await board.floorBoard("blog")).issues;
+  expect(bug).not.toHaveProperty("scheduled");
+  expect(bug).not.toHaveProperty("waitingBehindOwner");
+}
+
+describe("a Floor's wall board, with scheduled work", () => {
+  it("marks it, and says when it waits behind the Owner's, in memory", async () => {
+    const stores = memoryStores();
+    await scheduled(
+      stores,
+      memoryWorkQueueStore(stores.floors),
+      createEventBus({ store: memoryEventStore() }),
+    );
+  });
+
+  postgresTest(
+    "marks it, and says when it waits behind the Owner's, in Postgres 18",
+    async ({ database }) => {
+      await scheduled(
+        databaseStores(database.db),
+        databaseWorkQueueStore(database.db),
+        createEventBus({ store: databaseEventStore(database.db) }),
+      );
+    },
+  );
+});

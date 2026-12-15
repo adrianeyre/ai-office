@@ -217,6 +217,40 @@ describe("the Overview page", () => {
     ).toBeDefined();
   });
 
+  it("marks scheduled work, saying when it waits behind the Owner's (FR-177)", async () => {
+    const { state } = stubServer();
+    const [running, queued] = state.now.work;
+    if (running === undefined || queued === undefined) {
+      throw new Error("Two pieces of work are seeded.");
+    }
+    state.now = {
+      ...state.now,
+      work: [
+        { ...running, scheduled: true },
+        { ...queued, scheduled: true, waitingBehindOwner: true },
+        {
+          ...queued,
+          id: 13,
+          issue: 10,
+          issueTitle: "Fix the archive",
+          agentName: "Sam",
+          queuedAt: "2026-10-16T09:03:00.000Z",
+        },
+      ],
+    };
+    renderAt("/overview");
+    const agents = await screen.findByRole("table", { name: "Agents' work" });
+    const statusOf = (agent: string) =>
+      within(agents)
+        .getByRole("rowheader", { name: new RegExp(`^${agent}`) })
+        .closest("tr")
+        ?.querySelectorAll("td")[3]?.textContent;
+    expect(statusOf("Ada")).toBe("RunningScheduled");
+    expect(statusOf("Rex")).toBe("QueuedScheduledwaiting behind your work");
+    // The Owner's work carries no mark.
+    expect(statusOf("Sam")).toBe("Queued");
+  });
+
   it("stops one piece of work once the Owner confirms, the rest carrying on", async () => {
     const { posts } = stubServer();
     renderAt("/overview");

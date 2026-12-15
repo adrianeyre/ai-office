@@ -42,6 +42,13 @@ import {
 // queue work for an Agent it names, and stop running work that has
 // stalled, to queue it again (for another Agent) or end it.
 //
+// The Owner's work comes first (Steering work in flight PRD, FR-175,
+// FR-176): work on an issue of a Batch a Recurring Goal's run proposed is
+// scheduled work, read as it is queued, even once the Owner approved its
+// Plan. The next free sandbox or Agent goes to the Owner's work before
+// scheduled work, and the order above holds within each. Nothing running
+// is stopped for it.
+//
 // Each flow queues the next stage's work as it moves an issue on, which may
 // be the stage of work still running: a review round can send an issue back
 // to its coder before the coder's own work has ended. That work is queued
@@ -129,6 +136,14 @@ export interface WorkQueueOptions {
     floorId: string,
     issue: number,
   ) => Promise<IssuePriority>;
+  /**
+   * Whether an issue's work is scheduled work (Steering work in flight
+   * PRD, FR-175), read as its work is queued: the Owner's without it.
+   */
+  readonly scheduledIssue?: (
+    floorId: string,
+    issue: number,
+  ) => Promise<boolean>;
   /**
    * The work Role chosen for an issue by the Manager's triage (FR-23), if
    * any: its work-Stage work goes only to Agents in that Role.
@@ -347,6 +362,8 @@ export function createWorkQueue(options: WorkQueueOptions): WorkQueue {
     const priority =
       (await options.issuePriority?.(work.floorId, work.issue)) ??
       defaultIssuePriority;
+    const scheduled =
+      (await options.scheduledIssue?.(work.floorId, work.issue)) ?? false;
     const added = await store.add(
       {
         floorId: work.floorId,
@@ -357,6 +374,7 @@ export function createWorkQueue(options: WorkQueueOptions): WorkQueue {
         // its label after them (a designer's review at QA) is named.
         ...(roleOfWork(work) === undefined ? {} : { role: work.role }),
         priority,
+        ...(scheduled ? { scheduled: true } : {}),
       },
       now(),
     );
