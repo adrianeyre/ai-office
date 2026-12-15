@@ -2674,6 +2674,13 @@ export const batches = pgTable(
      * decision on each; null when its Plan had none.
      */
     planCheck: jsonb("plan_check"),
+    /**
+     * What it was made for (Steering work in flight PRD, FR-173), as
+     * `@ai-office/shared`'s `batchGoalSchema` has it: the Owner's words, the
+     * command or the Spec's title, redacted; null for a Batch made before
+     * it was kept.
+     */
+    goal: jsonb("goal"),
   },
   (table) => [
     index("batches_floor_idx").on(table.floorId, table.id),

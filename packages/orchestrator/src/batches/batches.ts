@@ -6,6 +6,7 @@ import {
   floorErrorCodes,
   roleName,
   whiteboardPath,
+  type BatchGoal,
   type IntakeSettings,
   type IssueSize,
   type PlanCheck,
@@ -69,6 +70,7 @@ import {
   parseAcknowledgement,
 } from "./kickoff.ts";
 import { oneAtATime, onePullRequestLine } from "./one-pull-request.ts";
+import { batchGoalOf } from "./why.ts";
 import {
   changedOrder,
   planByRules,
@@ -227,6 +229,12 @@ export interface ChatBatchRequest {
    * whiteboard, with an action Notice, whatever the Floor's plan approval.
    */
   readonly awaitsOwner?: boolean;
+  /**
+   * The Owner's words it was made for (Steering work in flight PRD,
+   * FR-173): the chat request, the `/goal` or the Recurring Goal's, which
+   * every Agent working its issues is told. A chat request otherwise.
+   */
+  readonly goal?: BatchGoal;
 }
 
 /**
@@ -238,6 +246,11 @@ export interface SpecBatchRequest {
   readonly sessionId: number;
   /** The Spec's folder, `.agents/specs/<slug>`, as its Plan names it. */
   readonly folder: string;
+  /**
+   * The Spec's title, which every Agent working its issues is told as the
+   * Batch's Goal (FR-173); its folder otherwise.
+   */
+  readonly title?: string;
   /**
    * Its issues, in `tasks.md`'s order (or the Owner's, for edited drafts),
    * each with the issues its task depends on: its Plan follows them, with
@@ -2346,6 +2359,12 @@ export function createBatches(options: BatchesOptions): Batches {
         chatMessageId: request?.messageId ?? null,
         onePullRequest,
         planCheck: checked?.check ?? null,
+        // What it was made for, which each Agent on its issues is told
+        // (FR-173).
+        goal: batchGoalOf(
+          { request, spec, issues: numbers, onePullRequest },
+          redactor,
+        ),
       },
       onePullRequest ? oneAtATime(planned) : planned,
     );

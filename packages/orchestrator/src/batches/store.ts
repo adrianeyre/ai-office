@@ -12,7 +12,9 @@ import {
   planDrafters,
   planSchema,
   planCheckSchema,
+  batchGoalSchema,
   wrapUpSchema,
+  type BatchGoal,
   type Acknowledger,
   type BatchStatus,
   type KickoffResponse,
@@ -63,6 +65,11 @@ export interface NewBatch {
   readonly onePullRequest?: boolean;
   /** Its Plan Check before the Kickoff (FR-164); null (or absent) for none. */
   readonly planCheck?: PlanCheck | null;
+  /**
+   * What it was made for (Steering work in flight PRD, FR-173), redacted;
+   * null (or absent) when not known.
+   */
+  readonly goal?: BatchGoal | null;
 }
 
 export interface BatchRecord extends NewBatch {
@@ -76,6 +83,7 @@ export interface BatchRecord extends NewBatch {
   /** Its Wrap-up's results; null until it finishes. */
   readonly wrapUp: WrapUp | null;
   readonly planCheck: PlanCheck | null;
+  readonly goal: BatchGoal | null;
 }
 
 /** An assigned Agent's acknowledgement of the Plan at the Kickoff. */
@@ -214,6 +222,7 @@ export function memoryBatchStore(): BatchStore & {
         chatMessageId: batch.chatMessageId ?? null,
         onePullRequest: batch.onePullRequest ?? false,
         planCheck: batch.planCheck ?? null,
+        goal: batch.goal ?? null,
         issues: [...batch.issues],
         id: nextId,
         startedAt: batch.status === "in_progress" ? batch.createdAt : null,
@@ -401,6 +410,7 @@ const batchOf = (row: BatchRow): BatchRecord => ({
   onePullRequest: row.onePullRequest,
   planCheck:
     row.planCheck === null ? null : planCheckSchema.parse(row.planCheck),
+  goal: row.goal === null ? null : batchGoalSchema.parse(row.goal),
 });
 
 type AcknowledgementRow = typeof batchAcknowledgements.$inferSelect;
@@ -481,6 +491,7 @@ export function databaseBatchStore(db: Database): BatchStore {
             chatMessageId: batch.chatMessageId ?? null,
             onePullRequest: batch.onePullRequest ?? false,
             planCheck: batch.planCheck ?? null,
+            goal: batch.goal ?? null,
           })
           .returning();
         if (row === undefined) {

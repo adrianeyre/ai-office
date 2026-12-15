@@ -2545,6 +2545,8 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
         {
           sessionId: session.id,
           folder: specFolder(specOf(session).slug),
+          // Its title, which Agents on its issues are told (FR-173).
+          title: session.topic,
           issues: batch,
           approved: !specDraftsEdited(session),
         },
