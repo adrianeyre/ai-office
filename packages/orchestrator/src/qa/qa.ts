@@ -628,6 +628,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
         },
         issue: { number: issue.number, title: issue.title },
         branch,
+        stage: "qa",
         prompt: qaPrompt({
           role,
           floor,

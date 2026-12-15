@@ -1010,6 +1010,7 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
         },
         issue: { number: issue.number, title: issue.title },
         branch,
+        stage: "work",
         prompt: coderPrompt({
           role,
           floor,

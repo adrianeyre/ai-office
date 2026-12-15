@@ -225,6 +225,49 @@ describe("the sandbox runner", () => {
     expect(existsSync(join(run.workspace, ".sandcastle", ".env"))).toBe(false);
   });
 
+  it("gives the sandbox the Floor Secrets ticked for its task's Stage, and none at another (ADR 0023)", async () => {
+    const floors: string[] = [];
+    const floorSecrets = (floorId: string) => {
+      floors.push(floorId);
+      return Promise.resolve([
+        {
+          name: "TEST_DATABASE_URL",
+          value: "postgres://test@db.example.test/app",
+          stages: ["work", "qa"] as const,
+        },
+        {
+          name: "STRIPE_TEST_KEY",
+          value: "stripe-test-key",
+          stages: ["work"] as const,
+        },
+      ]);
+    };
+    setup = await setUp(works, { floorSecrets });
+    await setup.runner.run({ ...setup.task, stage: "work" });
+    await setup.runner.run({
+      ...setup.task,
+      stage: "qa",
+      agent: { ...setup.task.agent, role: "qa" },
+    });
+    await setup.runner.run({
+      ...setup.task,
+      stage: "docs",
+      agent: { ...setup.task.agent, role: "docs" },
+    });
+    const [work, qa, docs] = setup.sandbox.sandboxes;
+    expect(floors).toEqual(["web-shop", "web-shop", "web-shop"]);
+    expect(work?.env).toMatchObject({
+      TEST_DATABASE_URL: "postgres://test@db.example.test/app",
+      STRIPE_TEST_KEY: "stripe-test-key",
+    });
+    expect(qa?.env).toMatchObject({
+      TEST_DATABASE_URL: "postgres://test@db.example.test/app",
+    });
+    expect(qa?.env).not.toHaveProperty("STRIPE_TEST_KEY");
+    expect(docs?.env).not.toHaveProperty("TEST_DATABASE_URL");
+    expect(docs?.env).not.toHaveProperty("STRIPE_TEST_KEY");
+  });
+
   it("gives each sandbox a read-only token of its own, and revokes it as the sandbox stops, finished or failed (W1-3)", async () => {
     const live: boolean[] = [];
     const checks: FakeAgent = async (context) => {

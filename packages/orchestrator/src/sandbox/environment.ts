@@ -7,8 +7,12 @@ import {
 import {
   credentialPatterns,
   aiOfficeHeaders,
+  designerRole,
   gatewayKeyPrefix,
+  type FloorSecretStage,
   type GitIdentity,
+  type Role,
+  type Stage,
 } from "@ai-office/shared";
 
 import { gitEnvironment } from "../git/identity.ts";
@@ -22,6 +26,10 @@ import { gitEnvironment } from "../git/identity.ts";
 // repository's own `.sandcastle/.env`, from the host's environment) is
 // dropped, and a sandbox whose environment holds anything shaped like an AI
 // Account's credential, under any key, is refused.
+//
+// Beyond these, a work or QA sandbox holds the Floor Secrets the Owner
+// ticked for its Stage (ADR 0023), under names AI Office never sets
+// itself. A Floor with none has exactly the environment above.
 
 /** The Git identity's variables (`gitEnvironment`). */
 export const gitEnvironmentKeys = [
@@ -301,8 +309,70 @@ export const sandboxEnvironmentKeys: readonly string[] = [
   ...proxyEnvironmentKeys,
 ];
 
-/** A sandbox's environment: only `sandboxEnvironmentKeys`. */
+/** A sandbox's environment: `sandboxEnvironmentKeys`, and Floor Secrets. */
 export type SandboxEnvironment = Readonly<Record<string, string>>;
+
+/**
+ * The start of the names AI Office keeps for its own variables, such as
+ * Codex's `AI_OFFICE_WORK`, whether a sandbox holds them or not.
+ */
+export const reservedEnvironmentPrefix = "AI_OFFICE_";
+
+/**
+ * Whether AI Office sets (or may set) a variable of this name in a
+ * sandbox's environment itself, which a Floor Secret may never be named
+ * (FR-190): every one of `sandboxEnvironmentKeys`, whatever its case, and
+ * every name starting `AI_OFFICE_`.
+ */
+export function isReservedEnvironmentName(name: string): boolean {
+  const upper = name.toUpperCase();
+  return (
+    upper.startsWith(reservedEnvironmentPrefix) ||
+    sandboxEnvironmentKeys.some((key) => key.toUpperCase() === upper)
+  );
+}
+
+/** A Floor Secret, opened, as a sandbox may be given it (ADR 0023). */
+export interface FloorSecretValue {
+  readonly name: string;
+  readonly value: string;
+  /** The Stages whose sandboxes get it. */
+  readonly stages: readonly FloorSecretStage[];
+}
+
+/** Whose sandbox it is: the Stage its Agent works at, and its Role. */
+export interface SandboxStage {
+  /** None for a sandbox at no Stage, such as a Grilling Session's. */
+  readonly stage: Stage | undefined;
+  readonly role: Role;
+}
+
+/**
+ * The Floor Secrets a sandbox gets (FR-191), by name: those ticked for the
+ * work Stage in a work sandbox, a Contractor's too, and those ticked for
+ * the QA Stage in a QA sandbox. A designer, though it works at the work
+ * Stage, and docs Agents get none; reviewers have no sandbox. A name AI
+ * Office sets itself is never given, whatever the store holds.
+ */
+export function floorSecretEnvironment(
+  secrets: readonly FloorSecretValue[],
+  sandbox: SandboxStage,
+): Record<string, string> {
+  const { stage } = sandbox;
+  if (sandbox.role === designerRole || (stage !== "work" && stage !== "qa")) {
+    return {};
+  }
+  return Object.fromEntries(
+    secrets
+      .filter(
+        ({ name, value, stages }) =>
+          stages.includes(stage) &&
+          value !== "" &&
+          !isReservedEnvironmentName(name),
+      )
+      .map(({ name, value }) => [name, value]),
+  );
+}
 
 /**
  * Tells whether a value holds one of the Owner's AI Account credentials
@@ -327,6 +397,14 @@ const aiAccountCredentialShapes = credentialPatterns
     ({ pattern }) => new RegExp(pattern.source, pattern.flags.replace("g", "")),
   );
 
+/**
+ * Whether `value` is shaped like an AI Provider's credential, which no
+ * sandbox ever holds: a Floor Secret's value is refused for it as it is
+ * saved, not only as a sandbox starts.
+ */
+export const looksLikeAiProviderCredential = (value: string): boolean =>
+  aiAccountCredentialShapes.some((shape) => shape.test(value));
+
 const refused = (key: string) =>
   new SandboxEnvironmentError(
     key,
@@ -341,7 +419,7 @@ export function refuseAiAccountCredentialShapes(
   environment: Readonly<Record<string, string>>,
 ): void {
   for (const [key, value] of Object.entries(environment)) {
-    if (aiAccountCredentialShapes.some((shape) => shape.test(value))) {
+    if (looksLikeAiProviderCredential(value)) {
       throw refused(key);
     }
   }
@@ -378,16 +456,22 @@ const ownProxyValue = (key: string, value: string): boolean =>
       : value === sandboxRelayProxy;
 
 /**
- * Only the allowed keys of `environment`, and only those with a value; the
- * proxy variables only with AI Office's own values.
+ * Only the allowed keys of `environment` (and the Floor Secrets named), and
+ * only those with a value; the proxy variables only with AI Office's own
+ * values.
  */
 export function allowedEnvironment(
   environment: Readonly<Record<string, string | undefined>>,
+  /** Floor Secrets' names, allowed too unless AI Office sets them. */
+  floorSecretNames: readonly string[] = [],
 ): Record<string, string> {
+  const allowed = (key: string): boolean =>
+    sandboxEnvironmentKeys.includes(key) ||
+    (floorSecretNames.includes(key) && !isReservedEnvironmentName(key));
   return Object.fromEntries(
     Object.entries(environment).filter(
       (entry): entry is [string, string] =>
-        sandboxEnvironmentKeys.includes(entry[0]) &&
+        allowed(entry[0]) &&
         entry[1] !== undefined &&
         entry[1] !== "" &&
         (!(proxyEnvironmentKeys as readonly string[]).includes(entry[0]) ||
@@ -405,12 +489,26 @@ export function sandboxEnvironment(options: {
   /** A token that can read the Floor's repository but not write. */
   readonly githubToken: string;
   readonly model: ModelEnvironment;
+  /**
+   * The Floor Secrets the sandbox gets (`floorSecretEnvironment`), by
+   * name; none when absent. A name AI Office sets itself is dropped.
+   */
+  readonly floorSecrets?: Readonly<Record<string, string>>;
 }): SandboxEnvironment {
-  const environment = allowedEnvironment({
-    ...options.model,
-    ...(options.identity === undefined ? {} : gitEnvironment(options.identity)),
-    [githubTokenKey]: options.githubToken,
-  });
+  const environment = {
+    ...Object.fromEntries(
+      Object.entries(options.floorSecrets ?? {}).filter(
+        ([name, value]) => value !== "" && !isReservedEnvironmentName(name),
+      ),
+    ),
+    ...allowedEnvironment({
+      ...options.model,
+      ...(options.identity === undefined
+        ? {}
+        : gitEnvironment(options.identity)),
+      [githubTokenKey]: options.githubToken,
+    }),
+  };
   refuseAiAccountCredentialShapes(environment);
   return environment;
 }
@@ -428,11 +526,15 @@ interface BindMountProviderInternals {
 
 /**
  * `provider`, starting each sandbox with only the allowed keys of the
- * environment Sandcastle gives it, and refusing to start one whose
- * environment holds anything shaped like an AI Provider's credential. Only
- * bind-mount providers (Docker) are supported.
+ * environment Sandcastle gives it (and the Floor Secrets named in
+ * `floorSecretNames`), and refusing to start one whose environment holds
+ * anything shaped like an AI Provider's credential. Only bind-mount
+ * providers (Docker) are supported.
  */
-export function allowListed(provider: SandboxProvider): SandboxProvider {
+export function allowListed(
+  provider: SandboxProvider,
+  floorSecretNames: readonly string[] = [],
+): SandboxProvider {
   const inner = provider as BindMountProviderInternals;
   const create = inner.create;
   if (inner.tag !== "bind-mount" || create === undefined) {
@@ -440,7 +542,7 @@ export function allowListed(provider: SandboxProvider): SandboxProvider {
       `AI Office runs sandboxes with bind-mount providers such as Docker, not ${inner.name}.`,
     );
   }
-  const env = allowedEnvironment(inner.env);
+  const env = allowedEnvironment(inner.env, floorSecretNames);
   refuseAiAccountCredentialShapes(env);
   return createBindMountSandboxProvider({
     name: inner.name,
@@ -449,9 +551,11 @@ export function allowListed(provider: SandboxProvider): SandboxProvider {
       ? {}
       : { sandboxHomedir: inner.sandboxHomedir }),
     create: (options) =>
-      Promise.resolve(allowedEnvironment(options.env)).then((env) => {
-        refuseAiAccountCredentialShapes(env);
-        return create({ ...options, env });
-      }),
+      Promise.resolve(allowedEnvironment(options.env, floorSecretNames)).then(
+        (env) => {
+          refuseAiAccountCredentialShapes(env);
+          return create({ ...options, env });
+        },
+      ),
   });
 }
