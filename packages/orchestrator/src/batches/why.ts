@@ -5,7 +5,7 @@ import {
   type Redactor,
 } from "@ai-office/shared";
 
-import type { BatchStore } from "./store.ts";
+import type { BatchRecord, BatchStore } from "./store.ts";
 
 // Why each task exists (Steering work in flight PRD, FR-173, FR-174; §5
 // scenario 1). A Batch keeps the Goal it was made for: the Owner's words
@@ -19,7 +19,11 @@ import type { BatchStore } from "./store.ts";
 // as out of scope a change the Goal asked for.
 //
 // An issue picked up by its label alone, outside any Batch, gets no such
-// section, so its prompts are as they were. Everything in it is redacted,
+// section, so its prompts are as they were. An issue the Owner sent back
+// to its coder after its Batch finished (Steering work in flight PRD,
+// FR-184), such as one the Batch left at `needs-human`, keeps its Batch's
+// section: the newest finished Batch that worked it, when the send-back
+// came after the Batch finished. Everything in it is redacted,
 // as Plan notes are, and quoted between `<why>` markers it cannot close:
 // the Owner's words are the Owner's own, but issue titles are only what
 // their authors wrote, and none of it changes how the Agent works. Each
@@ -109,48 +113,86 @@ export function batchGoalOf(
   };
 }
 
+/** How many of a Floor's latest Batches are looked through for a finished one. */
+const finishedLookBack = 50;
+
 /**
  * Why each issue exists, from the Batches kept: the Floor's newest Batch
  * in progress whose latest Plan holds the issue and whose work on it has
- * started. Everything is redacted, as Plan notes are.
+ * started. Failing that, with `sentBackSince`, the newest finished Batch
+ * that worked it, when the Owner sent the issue back after that Batch
+ * finished. Everything is redacted, as Plan notes are.
  */
 export function whyThisWorkOf(
-  store: Pick<BatchStore, "open" | "latestPlan" | "started">,
+  store: Pick<BatchStore, "open" | "latestPlan" | "started"> &
+    Partial<Pick<BatchStore, "list">>,
   redactor: Redactor = createRedactor(),
+  /** Whether the Owner sent the issue back after `since` (FR-184). */
+  sentBackSince?: (
+    floorId: string,
+    issue: number,
+    since: Date,
+  ) => Promise<boolean>,
 ): WhyThisWorkOf {
+  /** Why, from `batch`, if its latest Plan holds the issue and worked it. */
+  const fromBatch = async (
+    batch: BatchRecord,
+    issue: number,
+  ): Promise<WhyThisWork | undefined> => {
+    const plan = await store.latestPlan(batch.id);
+    const item = plan?.items.find((each) => each.issue === issue);
+    if (plan === undefined || item === undefined) {
+      return undefined;
+    }
+    const started = await store.started(batch.id);
+    if (!started.some((each) => each.issue === issue)) {
+      return undefined;
+    }
+    const redact = (text: string): string => redactor.redactText(text).trim();
+    return {
+      goal:
+        batch.goal === null
+          ? null
+          : {
+              kind: batch.goal.kind,
+              text: cutGoal(redact(batch.goal.text)),
+              ...(batch.goal.name === undefined
+                ? {}
+                : { name: redact(batch.goal.name) }),
+            },
+      others: plan.items
+        .filter((each) => each.issue !== issue)
+        .map((each) => ({ issue: each.issue, title: redact(each.title) })),
+      note: redact(item.note),
+      annotation: redact(item.annotation ?? ""),
+    };
+  };
+
   return async (floorId, issue) => {
     const open = await store.open(floorId);
     for (const batch of open.toReversed()) {
       if (batch.status !== "in_progress") {
         continue;
       }
-      const plan = await store.latestPlan(batch.id);
-      const item = plan?.items.find((each) => each.issue === issue);
-      if (plan === undefined || item === undefined) {
+      const why = await fromBatch(batch, issue);
+      if (why !== undefined) {
+        return why;
+      }
+    }
+    if (sentBackSince === undefined || store.list === undefined) {
+      return undefined;
+    }
+    // Sent back after its Batch finished: that Batch's, still.
+    for (const batch of await store.list(floorId, finishedLookBack)) {
+      if (batch.status !== "finished" || batch.finishedAt === null) {
         continue;
       }
-      const started = await store.started(batch.id);
-      if (!started.some((each) => each.issue === issue)) {
-        continue;
+      const why = await fromBatch(batch, issue);
+      if (why !== undefined) {
+        return (await sentBackSince(floorId, issue, batch.finishedAt))
+          ? why
+          : undefined;
       }
-      const redact = (text: string): string => redactor.redactText(text).trim();
-      return {
-        goal:
-          batch.goal === null
-            ? null
-            : {
-                kind: batch.goal.kind,
-                text: cutGoal(redact(batch.goal.text)),
-                ...(batch.goal.name === undefined
-                  ? {}
-                  : { name: redact(batch.goal.name) }),
-              },
-        others: plan.items
-          .filter((each) => each.issue !== issue)
-          .map((each) => ({ issue: each.issue, title: redact(each.title) })),
-        note: redact(item.note),
-        annotation: redact(item.annotation ?? ""),
-      };
     }
     return undefined;
   };

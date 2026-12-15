@@ -305,6 +305,58 @@ describe("why each issue exists, from the Batches kept (FR-173, FR-174)", () => 
     ).toBeUndefined();
   });
 
+  it("keeps giving it to an issue sent back after its Batch finished, but not to one never sent back since, nor one never worked in it (FR-184)", async () => {
+    const { store, batch } = await kept("in_progress", [
+      { issue: 41, note: "First: the session." },
+      { issue: 42, note: "After #41." },
+    ]);
+    await store.markStarted(batch.id, 41, at);
+    await store.markStarted(batch.id, 42, at);
+    // #42 was left at needs-human, and the Batch finished.
+    const finishedAt = new Date("2026-12-15T12:00:00.000Z");
+    expect(
+      await store.markFinished(batch.id, finishedAt, {
+        planVersion: 1,
+        issues: [],
+        leftOut: [],
+        totals: {
+          merged: 1,
+          closed: 0,
+          blocked: 1,
+          notStarted: 0,
+          tokens: 0,
+          estimatedCostUsd: 0,
+        },
+      }),
+    ).toBe(true);
+    const sentBack = new Map<number, Date>([
+      [42, new Date("2026-12-15T13:00:00.000Z")],
+      [41, new Date("2026-12-15T11:00:00.000Z")],
+    ]);
+    const whyOf = whyThisWorkOf(store, redactor, (floorId, issue, since) =>
+      Promise.resolve(
+        floorId === "web-shop" &&
+          (sentBack.get(issue)?.getTime() ?? 0) > since.getTime(),
+      ),
+    );
+    // Sent back after the Batch finished: its section, as before.
+    expect(await whyOf("web-shop", 42)).toStrictEqual({
+      goal: { kind: "chat", text: "make checkout work for guests" },
+      others: [{ issue: 41, title: "Issue 41" }],
+      note: "After #41.",
+      annotation: "",
+    });
+    // Sent back only before it finished: none.
+    expect(await whyOf("web-shop", 41)).toBeUndefined();
+    // Never worked in a Batch: none, sent back or not.
+    sentBack.set(7, new Date("2026-12-15T13:00:00.000Z"));
+    expect(await whyOf("web-shop", 7)).toBeUndefined();
+    // Without knowing of send-backs, a finished Batch gives none.
+    expect(
+      await whyThisWorkOf(store, redactor)("web-shop", 42),
+    ).toBeUndefined();
+  });
+
   it("redacts credential-looking text in the Goal, the note and the annotation", async () => {
     const { store, batch } = await kept(
       "in_progress",
