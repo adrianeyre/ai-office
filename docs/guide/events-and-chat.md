@@ -126,6 +126,16 @@ after, and who changed it. The Activity Feed shows it as
 
 > Floor web-shop: daily Token Cap 2,000,000 → 5,000,000, by API key ci-tools
 
+Editing a Role or a Skill in the library is recorded the same way, in its
+own `role.changed` or `skill.changed` event: each field it changed, before
+and after, and who changed it. A Skill's files are named by their path:
+
+> Role "Merchandiser": instructions changed (1,204 → 1,388 characters), by
+> Adrian Eyre. It reaches 2 Agents from their next task.
+>
+> Skill "pdf-processing" edited: SKILL.md changed (1,204 → 1,388
+> characters), by API key ci-tools.
+
 - **Credentials** never show. An AI Account's token, a Gateway Key, the
   webhook secret, the Google client secret, the outbound proxy's password,
   an Owner password and a Floor Secret read "changed, value hidden". A
@@ -138,12 +148,14 @@ after, and who changed it. The Activity Feed shows it as
   first password goes by the Owner's name), `API key` and the key's name,
   `the Manager`, or `AI Office` for its own changes (a migration as it
   starts, an Agent paused after too many Fresh Starts).
-- **Changed by** filters the feed to one of them. Its list holds the
+- **Changed by** filters the feed to one of them, across settings, Role
+  and Skill changes. Its list holds the
   Manager, AI Office, each Owner password and each API key. In the address
   and the API it is `changedBy`: `manager`, `system`, `password:<name>` or
   `api_key:<name>`.
 - **Older events** recorded before this name the settings only, and still
-  read as "Floor settings changed: roundCap.".
+  read as "Floor settings changed: roundCap." (or "Role "Merchandiser"
+  changed: instructions.").
 
 For developers: build each change with `settingChange` (or
 `settingChanges` for several), and the event with `configChanged`, all in
@@ -152,7 +164,8 @@ hidden by its name (`secret`, `token`, `password`, `privateKey`,
 `apiKey`, `secrets.<NAME>`, and the like); `hiddenChange(key)`, or
 `settingChange(key, before, after, { credential: true })`, hides any other.
 The schema refuses a credential's value, and a value over 500 characters.
-The bus fills in `by` from the request's session (`changedBy` in
+`role.changed` and `skill.changed` carry the same `changes` and `by`. The
+bus fills in `by` for all three from the request's session (`changedBy` in
 `@ai-office/events` sets it for other work); a publisher that knows
 better names it, as the Manager's watchdog does with `byManager`.
 

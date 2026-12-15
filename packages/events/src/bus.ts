@@ -4,6 +4,7 @@ import { currentChangedBy } from "./changed-by.ts";
 import {
   matchesFilter,
   officeEventSchema,
+  recordsChangedBy,
   type EventFilter,
   type OfficeEvent,
   type StoredEvent,
@@ -14,9 +15,10 @@ import type { EventHistoryQuery, EventStore } from "./store.ts";
 // redacts it (PRD FR-5: central redaction on the bus), appends it to the
 // log, and only then delivers it to subscribers, so nothing is seen that
 // was not stored. Events are published one at a time, so ids are stored,
-// committed and delivered in the same order. A `config.changed` event that
-// does not say who made the change is given the `by` of whoever is
-// changing settings as it is published (`changed-by.ts`).
+// committed and delivered in the same order. A `config.changed`,
+// `role.changed` or `skill.changed` event that does not say who made it
+// is given the `by` of whoever is changing settings as it is published
+// (`changed-by.ts`).
 
 export type EventListener = (stored: StoredEvent) => void | Promise<void>;
 
@@ -93,14 +95,14 @@ export function createEventBus(options: EventBusOptions): EventBus {
       // Who changed a setting is read now, in the publisher's context,
       // and looked up in turn.
       const by =
-        event.type === "config.changed" && event.by === undefined
+        recordsChangedBy(event) && event.by === undefined
           ? currentChangedBy()
           : undefined;
       const published = previous.then(async () =>
         storeAndDeliver(
-          event.type === "config.changed" && by !== undefined
-            ? { ...event, by: await by() }
-            : event,
+          by === undefined || !recordsChangedBy(event)
+            ? event
+            : { ...event, by: await by() },
         ),
       );
       previous = published.catch(() => undefined);

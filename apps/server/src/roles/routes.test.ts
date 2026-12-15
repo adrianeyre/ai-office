@@ -448,6 +448,13 @@ const cases: Case[] = [
           name: "brand reviewer",
           keys: ["name", "stage", "deskDressing"],
           agents: 0,
+          // Each field before and after, and the session's Owner password.
+          changes: [
+            { key: "name", before: "copywriter copy", after: "brand reviewer" },
+            { key: "stage", before: "work", after: "review" },
+            { key: "deskDressing", before: "books", after: "printouts" },
+          ],
+          by: { kind: "password", name: "Owner" },
         },
         {
           type: "role.removed",
@@ -456,7 +463,8 @@ const cases: Case[] = [
           name: "brand reviewer",
         },
       ]);
-      // Which fields changed, never what they say.
+      // Only the fields that changed: the instructions, untouched, are not
+      // recorded.
       expect(JSON.stringify(await roleEvents(setup))).not.toContain(
         "British English",
       );

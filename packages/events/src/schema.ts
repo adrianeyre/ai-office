@@ -1422,11 +1422,20 @@ const skillChanged = event("skill.changed", {
    * contents, which enables it; `enabled` and `disabled`: turned on or off.
    */
   change: z.enum(["edited", "reviewed", "enabled", "disabled"]),
+  /**
+   * Each field's change (FR-178), as `config.changed` records them: its
+   * name, its description, each file's contents by path (`files.SKILL.md`),
+   * whether it is enabled. Absent in events from before FR-178.
+   */
+  changes: z.array(configChangeSchema).max(200).optional(),
+  /** Who made it (FR-179); absent in events from before FR-179. */
+  by: changedBySchema.optional(),
 });
 const skillRemoved = event("skill.removed", { skillId, name: skillName });
 
 // The office Role library (PRD FR-98, FR-101): every Role made, changed
-// and deleted. A Role is named; its instructions stay in the library.
+// and deleted. A Role is named; a change records each field's before and
+// after, as `config.changed` does, so long instructions by length alone.
 const roleName = z.string().min(1);
 const roleCreated = event("role.created", {
   roleId: roleIdSchema,
@@ -1443,10 +1452,18 @@ const roleCreated = event("role.created", {
 const roleChanged = event("role.changed", {
   roleId: roleIdSchema,
   name: roleName,
-  /** Which of its fields changed, never their values. */
+  /** Which of its fields changed. */
   keys: z.array(z.string().min(1)).min(1),
   /** How many Agents fill it: the change reaches each from its next task. */
   agents: count,
+  /**
+   * Each field's change (FR-178), as `config.changed` records them: its
+   * instructions by their length once over 500 characters. Absent in
+   * events from before FR-178.
+   */
+  changes: z.array(configChangeSchema).max(200).optional(),
+  /** Who made it (FR-179); absent in events from before FR-179. */
+  by: changedBySchema.optional(),
 });
 const roleRemoved = event("role.removed", {
   roleId: roleIdSchema,
@@ -1671,6 +1688,24 @@ export function subjectOf(event: OfficeEvent): EventSubject {
   };
 }
 
+/**
+ * The events that record who made them (FR-179): settings, and Roles and
+ * Skills edited. The bus fills in `by` for each that does not name it, and
+ * the "Changed by" filter matches them.
+ */
+export const changedByEventTypes = [
+  "config.changed",
+  "role.changed",
+  "skill.changed",
+] as const satisfies readonly EventType[];
+export type ChangedByEventType = (typeof changedByEventTypes)[number];
+
+/** Whether `event` is one that records who made it. */
+export const recordsChangedBy = (
+  event: OfficeEvent,
+): event is EventOfType<ChangedByEventType> =>
+  (changedByEventTypes as readonly EventType[]).includes(event.type);
+
 /** Which events a subscriber or a stream wants; every field narrows it. */
 export interface EventFilter {
   readonly floorId?: string | undefined;
@@ -1679,8 +1714,8 @@ export interface EventFilter {
   /** Any of these types; every type when absent or empty. */
   readonly types?: readonly EventType[] | undefined;
   /**
-   * Only `config.changed` events by this changer, as `changedByToken`
-   * writes it (FR-180).
+   * Only the events by this changer (`config.changed`, `role.changed` and
+   * `skill.changed`), as `changedByToken` writes it (FR-180).
    */
   readonly changedBy?: string | undefined;
 }
@@ -1699,7 +1734,7 @@ export function matchesFilter(
       filter.types.length === 0 ||
       filter.types.includes(event.type)) &&
     (filter.changedBy === undefined ||
-      (event.type === "config.changed" &&
+      (recordsChangedBy(event) &&
         event.by !== undefined &&
         changedByToken(event.by) === filter.changedBy))
   );

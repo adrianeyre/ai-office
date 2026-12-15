@@ -583,6 +583,7 @@ export function createConfiguration(
             skillId: here.id,
             name: here.name,
             change: "disabled",
+            changes: [settingChange("enabled", true, false)],
           });
         });
       }
@@ -680,6 +681,9 @@ export function createConfiguration(
             name: role.name,
             keys: fields,
             agents,
+            // Each field before and after (FR-178): long instructions by
+            // their length alone.
+            changes: settingChanges(roleOf(here), role, fields),
           });
         },
         fields.includes("instructions") ? instructionsNote : null,

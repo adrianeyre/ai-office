@@ -1,4 +1,4 @@
-import type { EventBus } from "@ai-office/events";
+import { settingChanges, type EventBus } from "@ai-office/events";
 import {
   createRoleRequestSchema,
   defaultTeamRoles,
@@ -351,6 +351,9 @@ export function createRoleLibrary(options: RoleLibraryOptions): RoleLibrary {
         name: next.name,
         keys: [...keys],
         agents,
+        // Each field before and after (FR-178): long instructions by their
+        // length alone. Who made it, the bus records.
+        changes: settingChanges(current, next, keys),
       });
       return withUsage(next, counts);
     },

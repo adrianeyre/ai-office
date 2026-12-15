@@ -985,6 +985,8 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     skillId: "b6f1c3a2-1d4e-4f5a-9b8c-7d6e5f4a3b2c",
     name: "pdf-processing",
     change: "reviewed",
+    changes: [{ key: "enabled", before: false, after: true }],
+    by: { kind: "password", name: "Adrian Eyre" },
   },
   "skill.removed": {
     type: "skill.removed",
@@ -1007,6 +1009,10 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     name: "copywriter",
     keys: ["instructions"],
     agents: 2,
+    changes: [
+      { key: "instructions", characters: { before: 1_204, after: 1_388 } },
+    ],
+    by: { kind: "password", name: "Adrian Eyre" },
   },
   "role.removed": {
     type: "role.removed",
@@ -1127,4 +1133,17 @@ export async function checkHistory(bus: EventBus): Promise<void> {
   ).toEqual([8]);
   expect(await ids({ filter: { changedBy: "password:ci-tools" } })).toEqual([]);
   expect(await ids({ filter: { changedBy: "nobody" } })).toEqual([]);
+  // A Role or Skill edited records who made it too.
+  await bus.publish({
+    ...exampleEvents["role.changed"],
+    by: { kind: "api_key", name: "ci-tools" },
+  });
+  await bus.publish({
+    ...exampleEvents["skill.changed"],
+    by: { kind: "manager" },
+  });
+  expect(await ids({ filter: { changedBy: "api_key:ci-tools" } })).toEqual([
+    10, 7,
+  ]);
+  expect(await ids({ filter: { changedBy: "manager" } })).toEqual([11, 8]);
 }

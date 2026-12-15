@@ -511,9 +511,14 @@ const settingValue = (value: SettingValue): string => {
         .join(", ");
 };
 
-/** One setting's change (FR-178), for people. */
-export const describeSettingChange = (change: ConfigChange): string => {
-  const name = settingName(change.key);
+/**
+ * One setting's change (FR-178), for people; named `name` when given, as a
+ * Role's field is.
+ */
+export const describeSettingChange = (
+  change: ConfigChange,
+  name: string = settingName(change.key),
+): string => {
   if ("hidden" in change) {
     return `${name} changed, value hidden`;
   }
@@ -543,7 +548,57 @@ function describeConfigChange(
       : event.scope === "floor" && event.floorId !== undefined
         ? `Floor ${names.floor(event.floorId)}`
         : configScopeNames[event.scope];
-  return `${subject}: ${event.changes.map(describeSettingChange).join("; ")}${by}`;
+  return `${subject}: ${event.changes.map((change) => describeSettingChange(change)).join("; ")}${by}`;
+}
+
+/** ", by …" for an event that records who made it; empty otherwise. */
+const byText = (by: ChangedBy | undefined): string =>
+  by === undefined ? "" : `, by ${changedByText(by)}`;
+
+/** A Skill's field, as `skill.changed` records it: a file by its path. */
+const skillFieldName = (key: string): string =>
+  key.startsWith("files.") ? key.slice("files.".length) : key;
+
+/**
+ * A `role.changed` event: "Role "Merchandiser": instructions changed
+ * (1,204 → 1,388 characters), by Adrian's laptop. It reaches 2 Agents from
+ * their next task." One from before values were recorded names its fields.
+ */
+function describeRoleChange(event: EventOfType<"role.changed">): string {
+  const reaches = `It reaches ${
+    event.agents === 1 ? "1 Agent" : `${String(event.agents)} Agents`
+  } from their next task.`;
+  if (event.changes === undefined || event.changes.length === 0) {
+    return `Role "${event.name}" changed: ${event.keys.map((key) => roleFieldNames[key] ?? key).join(", ")}${byText(event.by)}. ${reaches}`;
+  }
+  return `Role "${event.name}": ${event.changes
+    .map((change) =>
+      describeSettingChange(change, roleFieldNames[change.key] ?? change.key),
+    )
+    .join("; ")}${byText(event.by)}. ${reaches}`;
+}
+
+/**
+ * A `skill.changed` event: "Skill "pdf-processing" edited: SKILL.md
+ * changed (1,204 → 1,388 characters), by API key ci-tools."
+ */
+function describeSkillChange(event: EventOfType<"skill.changed">): string {
+  const what = {
+    edited: "edited",
+    reviewed: "reviewed and enabled",
+    enabled: "enabled",
+    disabled: "disabled",
+  }[event.change];
+  // Turned on or off says it all; an edit says what changed.
+  const changes =
+    event.change === "edited" && event.changes !== undefined
+      ? event.changes.map((change) =>
+          describeSettingChange(change, skillFieldName(change.key)),
+        )
+      : [];
+  return `Skill "${event.name}" ${what}${
+    changes.length === 0 ? "" : `: ${changes.join("; ")}`
+  }${byText(event.by)}.`;
 }
 
 export function describeEvent(
@@ -1127,14 +1182,7 @@ export function describeEvent(
           }${event.enabled ? "." : "; it waits for review before it can be enabled."}`
         : `Skill "${event.name}" added to the library by the ${event.template.name} Floor Template.`;
     case "skill.changed":
-      return `Skill "${event.name}" ${
-        {
-          edited: "edited",
-          reviewed: "reviewed and enabled",
-          enabled: "enabled",
-          disabled: "disabled",
-        }[event.change]
-      }.`;
+      return describeSkillChange(event);
     case "skill.removed":
       return `Skill "${event.name}" removed.`;
     case "role.created":
@@ -1146,9 +1194,7 @@ export function describeEvent(
           }, in the ${stageNames[event.stage]} Stage.`
         : `Role "${event.name}" added to the library by the ${event.template.name} Floor Template, in the ${stageNames[event.stage]} Stage.`;
     case "role.changed":
-      return `Role "${event.name}" changed: ${event.keys.map((key) => roleFieldNames[key] ?? key).join(", ")}. It reaches ${
-        event.agents === 1 ? "1 Agent" : `${String(event.agents)} Agents`
-      } from their next task.`;
+      return describeRoleChange(event);
     case "role.removed":
       return `Role "${event.name}" deleted, with its Role memory.`;
     case "floor_template.added":

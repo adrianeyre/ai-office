@@ -315,7 +315,40 @@ describe("who changed it", () => {
     expect(other.event).toEqual(signedOut);
   });
 
-  it("filters by `by`, as a token, and only config.changed", () => {
+  it("records who edited a Role or a Skill, and keeps older edits readable", async () => {
+    const { bus: events } = bus();
+    const role: EventOfType<"role.changed"> = {
+      type: "role.changed",
+      version: 1,
+      roleId: "copywriter",
+      name: "copywriter",
+      keys: ["instructions"],
+      agents: 2,
+    };
+    // An edit from before FR-178 named its keys alone.
+    expect(officeEventSchema.parse(role)).toEqual(role);
+    const skill: EventOfType<"skill.changed"> = {
+      type: "skill.changed",
+      version: 1,
+      skillId: "b6f1c3a2-1d4e-4f5a-9b8c-7d6e5f4a3b2c",
+      name: "pdf-processing",
+      change: "disabled",
+      changes: [settingChange("enabled", true, false)],
+    };
+    const byKey: ChangedBy = { kind: "api_key", name: "ci-tools" };
+    const [roleStored, skillStored] = await changedBy(byKey, async () => [
+      await events.publish(role),
+      await events.publish(skill),
+    ]);
+    expect(roleStored.event).toEqual({ ...role, by: byKey });
+    expect(skillStored.event).toEqual({ ...skill, by: byKey });
+    expect(
+      matchesFilter({ ...role, by: byKey }, { changedBy: "api_key:ci-tools" }),
+    ).toBe(true);
+    expect(matchesFilter(role, { changedBy: "api_key:ci-tools" })).toBe(false);
+  });
+
+  it("filters by `by`, as a token, and only the events that record it", () => {
     const by: ChangedBy = { kind: "password", name: "Adrian: laptop" };
     expect(changedByToken(by)).toBe("password:Adrian: laptop");
     expect(changedByOf("password:Adrian: laptop")).toEqual(by);
