@@ -93,6 +93,11 @@ export const scorecardRecordSchema = z.object({
   /** As a work Agent (FR-171): Premise Rounds given, and ended without a second stall. */
   premiseRounds: count.default(0),
   premiseRoundsResolved: count.default(0),
+  /**
+   * As a work Agent (Steering work in flight PRD, FR-185): the rounds the
+   * Owner sent back to it, which counted toward no Round Cap.
+   */
+  ownerRounds: count.default(0),
   // What its requests on the issue used, with this Model.
   inputTokens: count,
   outputTokens: count,
@@ -155,6 +160,8 @@ export const scorecardWorkItemSchema = z.object({
   /** Premise Rounds given (FR-171), and those that ended without a second stall. */
   premiseRounds: count.default(0),
   premiseRoundsResolved: count.default(0),
+  /** Rounds the Owner sent back (FR-185), which counted toward no Round Cap. */
+  ownerRounds: count.default(0),
   tokens: count,
   estimatedCostUsd: z.number().min(0),
   /** Tokens and estimated cost per merged issue; null with none merged. */

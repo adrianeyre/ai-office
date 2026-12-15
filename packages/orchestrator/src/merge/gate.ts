@@ -1,6 +1,7 @@
 import type { CheckRun, CheckRunConclusion } from "@ai-office/github";
 
 import { overallRoundCap, qaRoundCap, roundsSoFar } from "../qa/caps.ts";
+import { countedVerdicts } from "../review/owner-rounds.ts";
 import type { QaReportRecord, VerdictRecord } from "../review/store.ts";
 
 // The Merge Policy's gate (PRD FR-29; ADR 0002): a pull request at
@@ -91,6 +92,11 @@ export interface GateInput {
   readonly reports: readonly QaReportRecord[];
   /** The Floor's Round Cap. */
   readonly roundCap: number;
+  /**
+   * The Review Loop's rounds that were the Owner's (Steering work in
+   * flight PRD, FR-185), which count toward no cap; none when absent.
+   */
+  readonly ownerRounds?: readonly number[];
   /** Token Caps reached on its work. */
   readonly capsReached: readonly CapReachedOnIssue[];
 }
@@ -138,10 +144,11 @@ export function approvedBefore(input: GateInput): string[] {
  * Round Cap, and within the overall cap of review and QA together.
  */
 export function roundLeft(input: GateInput): boolean {
-  const rounds = new Set(input.verdicts.map(({ round }) => round)).size;
+  const counted = countedVerdicts(input.verdicts, input.ownerRounds ?? []);
+  const rounds = new Set(counted.map(({ round }) => round)).size;
   return (
     rounds < input.roundCap &&
-    roundsSoFar(input.verdicts, input.reports) < overallRoundCap(input.roundCap)
+    roundsSoFar(counted, input.reports) < overallRoundCap(input.roundCap)
   );
 }
 
@@ -152,7 +159,9 @@ export function roundLeft(input: GateInput): boolean {
  */
 export function heldBack(input: GateInput): string[] {
   const reasons: string[] = [];
-  const rounds = [...new Set(input.verdicts.map(({ round }) => round))];
+  // The Owner's rounds count toward no cap.
+  const counted = countedVerdicts(input.verdicts, input.ownerRounds ?? []);
+  const rounds = [...new Set(counted.map(({ round }) => round))];
   const { last, latest } = latestRound(input.verdicts);
 
   // Every required reviewer approved, in the latest round.
@@ -203,7 +212,7 @@ export function heldBack(input: GateInput): string[] {
     );
   }
   const overall = overallRoundCap(input.roundCap);
-  const total = roundsSoFar(input.verdicts, input.reports);
+  const total = roundsSoFar(counted, input.reports);
   if (total > overall) {
     reasons.push(
       `it had ${plural(total, "round")} of review and QA, past the overall cap of ${String(overall)}`,

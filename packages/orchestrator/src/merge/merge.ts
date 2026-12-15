@@ -38,6 +38,7 @@ import {
 import { reviewersFor } from "../manager/dispatch.ts";
 import { everyRoundLinks } from "../qa/caps.ts";
 import { reviewersDiffLimit } from "../review/diff-limit.ts";
+import { ownerRounds } from "../review/owner-rounds.ts";
 import type { DiffLimit } from "../review/prompt.ts";
 import type {
   QaReportRecord,
@@ -597,6 +598,7 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
         verdicts,
         reports: await reviews.qaReports(floor.id, issue.number),
         roundCap: floor.roundCap,
+        ownerRounds: await ownerRounds(reviews, floor.id, issue.number),
         capsReached: await capsReached(floor, issue.number),
       };
       const held = heldBack(input);

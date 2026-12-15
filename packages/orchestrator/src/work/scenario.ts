@@ -69,6 +69,16 @@ import { createMergeFlow } from "../merge/merge.ts";
 import { createFakeModel, type FakeModel } from "../models/fake-model.ts";
 import { createNotices, type Notices } from "../notices/notices.ts";
 import { createOfficeSettings } from "../office/settings.ts";
+import { routeOwnerComments } from "../owner-comments/handler.ts";
+import {
+  createOwnerComments,
+  type OwnerComments,
+} from "../owner-comments/owner-comments.ts";
+import {
+  createOwnerSendBacks,
+  type OwnerSendBacks,
+} from "../owner-comments/send-back.ts";
+import { memoryOwnerCommentStore } from "../owner-comments/store.ts";
 import { createPipeline } from "../pipeline/pipeline.ts";
 import { createQaFlow } from "../qa/qa.ts";
 import type { ProofRunner } from "../review/proofs.ts";
@@ -109,7 +119,10 @@ import { memoryWorkQueueStore, type WorkItem } from "./store.ts";
 // Grilling Sessions has its criteria and design in the coder's prompt, and
 // its criteria in each reviewer's. An issue worked in a Batch kept in its
 // stores has why it exists in every Stage's prompt (Steering work in
-// flight PRD, FR-173).
+// flight PRD, FR-173). The Owner's comments on GitHub are read as Owner
+// Comments, and send work in flight back to the coder (FR-184 to FR-186):
+// a test can write one while a step runs (`onStep`). Agents can be paused
+// at a Token Cap (`paused`).
 
 const exec = promisify(execFile);
 export const repository = "adrianeyre/web-shop";
@@ -314,6 +327,17 @@ export interface Scenario {
   readonly ciWaits: () => number;
   readonly work: () => WorkItem[];
   readonly events: () => Promise<OfficeEvent[]>;
+  /** Owner Comments, as webhook deliveries and intake's poll hand them on. */
+  readonly ownerComments: OwnerComments;
+  /** Sending work in flight back to the coder, around each step. */
+  readonly sendBacks: OwnerSendBacks;
+  /**
+   * Agents paused at a Token Cap (FR-33): no work starts for them, and a
+   * run ends at its safe point. `queue.wake()` after resuming one.
+   */
+  readonly paused: Set<string>;
+  /** Runs `hook` as each step starts, inside it: the step is running. */
+  onStep(hook: ((work: WorkItem) => Promise<void>) | undefined): void;
   /** The Owner labels issue #1 and intake runs; the pipeline runs to its end. */
   run(): Promise<void>;
   /** Stops the queue and deletes the repositories. */
@@ -805,7 +829,10 @@ export async function scenario(
     scratchDir: root,
     pushUrl: () => remote,
   });
+  const paused = new Set<string>();
+  const capPaused = (agentId: string): boolean => paused.has(agentId);
   const sandboxFlow = {
+    capPaused,
     floors: stores.floors,
     agents: stores.agents,
     github: stageGitHub,
@@ -866,45 +893,72 @@ export async function scenario(
     });
   }
   const store = memoryWorkQueueStore(stores.floors);
+  // The Owner's send-backs, applied once the step running ends (FR-184).
+  const sendBacks = createOwnerSendBacks({
+    floors: stores.floors,
+    github,
+    pipeline,
+    notices,
+    events: bus,
+    reviews: stores.reviews,
+    queue: next,
+  });
+  let stepHook: ((work: WorkItem) => Promise<void>) | undefined;
+  const byStage = executeByStage(
+    {
+      "needs-work": createCoderFlow(sandboxFlow),
+      "needs-review": createReviewFlow({
+        ...(options.proofRunner === undefined
+          ? {}
+          : { proofs: options.proofRunner }),
+        floors: stores.floors,
+        agents: stores.agents,
+        github: stageGitHub,
+        pipeline,
+        notices,
+        events: bus,
+        models: model,
+        defaultModels,
+        decisionModel,
+        reviews: stores.reviews,
+        queue: next,
+        memory,
+        roles: stores.roles,
+        ...shared,
+        ...guidelines,
+        specs,
+        whyOf,
+        capPaused,
+      }),
+      "needs-qa": createQaFlow(sandboxFlow),
+      "needs-docs": createDocsFlow(sandboxFlow),
+      "ready-to-merge": mergeFlow.execute,
+    },
+    // A designer's work at needs-qa, after QA's.
+    { [designerRole]: createDesignFlow(sandboxFlow) },
+  );
   const queue = createWorkQueue({
     store,
     agents: stores.agents,
     events: bus,
     limit: () => Promise.resolve(3),
-    execute: executeByStage(
-      {
-        "needs-work": createCoderFlow(sandboxFlow),
-        "needs-review": createReviewFlow({
-          ...(options.proofRunner === undefined
-            ? {}
-            : { proofs: options.proofRunner }),
-          floors: stores.floors,
-          agents: stores.agents,
-          github: stageGitHub,
-          pipeline,
-          notices,
-          events: bus,
-          models: model,
-          defaultModels,
-          decisionModel,
-          reviews: stores.reviews,
-          queue: next,
-          memory,
-          roles: stores.roles,
-          ...shared,
-          ...guidelines,
-          specs,
-          whyOf,
-        }),
-        "needs-qa": createQaFlow(sandboxFlow),
-        "needs-docs": createDocsFlow(sandboxFlow),
-        "ready-to-merge": mergeFlow.execute,
-      },
-      // A designer's work at needs-qa, after QA's.
-      { [designerRole]: createDesignFlow(sandboxFlow) },
-    ),
+    pausedAgents: () => [...paused],
+    execute: sendBacks.around(async (work, signal) => {
+      await stepHook?.(work);
+      return byStage(work, signal);
+    }),
   });
   holder.queue = queue;
+  const ownerComments = createOwnerComments({
+    github,
+    events: bus,
+    store: memoryOwnerCommentStore(),
+    settings: () => office.intakeSettings(),
+    handler: routeOwnerComments({
+      inFlight: sendBacks.inFlight,
+      settled: sendBacks.settled,
+    }),
+  });
   const intake = createIntake({
     floors: stores.floors,
     github,
@@ -945,6 +999,12 @@ export async function scenario(
     ciWaits: () => ciWaits,
     work: () => [...store.items.values()],
     events: async () => (await bus.eventsAfter(0)).map(({ event }) => event),
+    ownerComments,
+    sendBacks,
+    paused,
+    onStep(hook) {
+      stepHook = hook;
+    },
     async run() {
       fake.createIssue(repository, {
         title: options.issue?.title ?? "Add a basket!",

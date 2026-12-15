@@ -124,8 +124,9 @@ const sum = (
     | "planFindingsRaised"
     | "planFindingsAccepted"
     | "premiseRounds"
-    | "premiseRoundsResolved",
-): number => rows.reduce((total, row) => total + row[field], 0);
+    | "premiseRoundsResolved"
+    | "ownerRounds",
+): number => rows.reduce((total, row) => total + (row[field] ?? 0), 0);
 
 const mean = (values: readonly number[]): number | null =>
   values.length === 0
@@ -165,6 +166,7 @@ export function workItemOf(
       .length,
     premiseRounds: sum(rows, "premiseRounds"),
     premiseRoundsResolved: sum(rows, "premiseRoundsResolved"),
+    ownerRounds: sum(rows, "ownerRounds"),
     tokens,
     estimatedCostUsd: cost,
     tokensPerMergedIssue: merged === 0 ? null : Math.round(tokens / merged),

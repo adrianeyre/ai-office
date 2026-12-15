@@ -1,25 +1,29 @@
 import {
   designReviews,
   handoffs,
+  ownerSendBacks,
   qaReports,
   reviewVerdicts,
   type Database,
 } from "@ai-office/db";
 import {
+  isPipelineStage,
   keptVerdictCommentSchema,
   type DesignResult,
   type PipelineStage,
   type QaResult,
   type ReviewVerdict,
 } from "@ai-office/shared";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 // Where the Review Loop keeps what it needs across rounds and restarts
 // (PRD FR-26 to FR-28): each reviewer's verdict in each round, in the
 // `review_verdicts` table, the QA Agent's result in each round of QA, in
 // `qa_reports`, a designer's in each round of design review, in
 // `design_reviews`, and each Handoff's structured summary, in the
-// `handoffs` table; or memory for tests.
+// `handoffs` table, and each time the Owner sent the issue back to its
+// coder (Steering work in flight PRD, FR-184, FR-185), in
+// `owner_send_backs`; or memory for tests.
 
 /** One reviewer's verdict in one round, as posted. */
 export interface VerdictRecord {
@@ -99,6 +103,70 @@ export interface HandoffRecord {
   readonly createdAt: Date;
 }
 
+/**
+ * Where a send-back is: `pending` while work running on the issue finishes
+ * its step; `applied` once the issue is at `needs-work`, for the coder;
+ * `taken` once the coder delivered a round with it; `dropped` when the
+ * issue was ready to merge, merged or closed before it could go back.
+ */
+export type OwnerSendBackStatus = "pending" | "applied" | "taken" | "dropped";
+
+/** How the Owner sent it back: an Owner Comment, or from AI Office. */
+export type OwnerSendBackSource = "comment" | "ai-office";
+
+/**
+ * The Owner sending an issue in flight back to its coder (FR-184, FR-185),
+ * with what they asked: a blocking comment from the Owner, needing no
+ * Proof, ahead of the reviewers'.
+ */
+export interface OwnerSendBackRecord {
+  readonly id: number;
+  readonly floorId: string;
+  readonly issue: number;
+  readonly source: OwnerSendBackSource;
+  /** What the Owner asked, redacted. */
+  readonly text: string;
+  /** An inline review comment's file and line. */
+  readonly path?: string;
+  readonly line?: number;
+  /** The comment on GitHub it came from, if any. */
+  readonly url?: string;
+  readonly status: OwnerSendBackStatus;
+  /** Where the issue was when it went back; null until then. */
+  readonly fromStage: PipelineStage | null;
+  readonly createdAt: Date;
+  readonly appliedAt: Date | null;
+  /** The work Agent that delivered a round with it. */
+  readonly takenBy: string | null;
+  readonly takenAt: Date | null;
+  /**
+   * The Review Loop round that reviewed that delivery: the Owner's round,
+   * which counts toward no Round Cap. Null until it starts.
+   */
+  readonly round: number | null;
+}
+
+/** A send-back as the Owner makes it: pending. */
+export type NewOwnerSendBack = Pick<
+  OwnerSendBackRecord,
+  | "floorId"
+  | "issue"
+  | "source"
+  | "text"
+  | "path"
+  | "line"
+  | "url"
+  | "createdAt"
+>;
+
+/** What changes on a send-back as it is applied, taken or dropped. */
+export type OwnerSendBackChanges = Partial<
+  Pick<
+    OwnerSendBackRecord,
+    "status" | "fromStage" | "appliedAt" | "takenBy" | "takenAt" | "round"
+  >
+>;
+
 export interface ReviewLoopStore {
   /** Records a verdict, replacing the reviewer's earlier one in that round. */
   recordVerdict(verdict: VerdictRecord): Promise<void>;
@@ -121,6 +189,18 @@ export interface ReviewLoopStore {
   ): Promise<HandoffRecord | undefined>;
   /** How many Premise Rounds the issue's Review Loop has started (FR-161). */
   premiseRounds(floorId: string, issue: number): Promise<number>;
+  /** Keeps a send-back the Owner made, pending (FR-184). */
+  addOwnerSendBack(sendBack: NewOwnerSendBack): Promise<OwnerSendBackRecord>;
+  /** Every send-back on an issue, oldest first. */
+  ownerSendBacks(
+    floorId: string,
+    issue: number,
+  ): Promise<OwnerSendBackRecord[]>;
+  /** Changes send-backs, by id. */
+  updateOwnerSendBacks(
+    ids: readonly number[],
+    changes: OwnerSendBackChanges,
+  ): Promise<void>;
 }
 
 const copyVerdict = (record: VerdictRecord): VerdictRecord => ({
@@ -139,8 +219,39 @@ export function memoryReviewLoopStore(): ReviewLoopStore & {
   const reports: QaReportRecord[] = [];
   const designs: DesignReviewRecord[] = [];
   const handed: HandoffRecord[] = [];
+  const sentBack: OwnerSendBackRecord[] = [];
   return {
     handoffs: handed,
+    addOwnerSendBack(sendBack) {
+      const record: OwnerSendBackRecord = {
+        ...sendBack,
+        id: sentBack.length + 1,
+        status: "pending",
+        fromStage: null,
+        appliedAt: null,
+        takenBy: null,
+        takenAt: null,
+        round: null,
+      };
+      sentBack.push(record);
+      return Promise.resolve({ ...record });
+    },
+    ownerSendBacks: (floorId, issue) =>
+      Promise.resolve(
+        sentBack
+          .filter(
+            (record) => record.floorId === floorId && record.issue === issue,
+          )
+          .map((record) => ({ ...record })),
+      ),
+    updateOwnerSendBacks(ids, changes) {
+      for (const [index, record] of sentBack.entries()) {
+        if (ids.includes(record.id)) {
+          sentBack[index] = { ...record, ...changes };
+        }
+      }
+      return Promise.resolve();
+    },
     recordDesignReview(review) {
       const index = designs.findIndex(
         (known) =>
@@ -250,8 +361,81 @@ export function memoryReviewLoopStore(): ReviewLoopStore & {
  * Keeps verdicts in `review_verdicts`, QA's results in `qa_reports`,
  * designers' in `design_reviews` and Handoffs in `handoffs`.
  */
+type OwnerSendBackRow = typeof ownerSendBacks.$inferSelect;
+
+const toOwnerSendBack = (row: OwnerSendBackRow): OwnerSendBackRecord => ({
+  id: row.id,
+  floorId: row.floorId,
+  issue: row.issue,
+  source: row.source === "ai-office" ? "ai-office" : "comment",
+  text: row.text,
+  ...(row.path === null ? {} : { path: row.path }),
+  ...(row.line === null ? {} : { line: row.line }),
+  ...(row.url === null ? {} : { url: row.url }),
+  status:
+    row.status === "applied" ||
+    row.status === "taken" ||
+    row.status === "dropped"
+      ? row.status
+      : "pending",
+  fromStage:
+    row.fromStage !== null && isPipelineStage(row.fromStage)
+      ? row.fromStage
+      : null,
+  createdAt: row.createdAt,
+  appliedAt: row.appliedAt,
+  takenBy: row.takenBy,
+  takenAt: row.takenAt,
+  round: row.round,
+});
+
 export function databaseReviewLoopStore(db: Database): ReviewLoopStore {
   return {
+    async addOwnerSendBack(sendBack) {
+      const [row] = await db
+        .insert(ownerSendBacks)
+        .values({
+          floorId: sendBack.floorId,
+          issue: sendBack.issue,
+          source: sendBack.source,
+          text: sendBack.text,
+          path: sendBack.path ?? null,
+          line: sendBack.line ?? null,
+          url: sendBack.url ?? null,
+          status: "pending",
+          createdAt: sendBack.createdAt,
+        })
+        .returning();
+      if (row === undefined) {
+        throw new Error("The send-back was not kept.");
+      }
+      return toOwnerSendBack(row);
+    },
+
+    async ownerSendBacks(floorId, issue) {
+      const rows = await db
+        .select()
+        .from(ownerSendBacks)
+        .where(
+          and(
+            eq(ownerSendBacks.floorId, floorId),
+            eq(ownerSendBacks.issue, issue),
+          ),
+        )
+        .orderBy(asc(ownerSendBacks.id));
+      return rows.map(toOwnerSendBack);
+    },
+
+    async updateOwnerSendBacks(ids, changes) {
+      if (ids.length === 0) {
+        return;
+      }
+      await db
+        .update(ownerSendBacks)
+        .set(changes)
+        .where(inArray(ownerSendBacks.id, [...ids]));
+    },
+
     async recordDesignReview(review) {
       const values = {
         pullRequest: review.pullRequest,

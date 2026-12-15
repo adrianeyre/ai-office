@@ -27,6 +27,7 @@ import type { AgentRecord, AgentStore } from "../agents/store.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import type { Notices } from "../notices/notices.ts";
 import { createPipeline, positionOf } from "../pipeline/pipeline.ts";
+import { countedRound, ownerRounds } from "../review/owner-rounds.ts";
 import type { ReviewLoopStore } from "../review/store.ts";
 import type { WorkQueue } from "../work/queue.ts";
 import type { WorkItem, WorkQueueStore } from "../work/store.ts";
@@ -705,13 +706,18 @@ export function createWatchdog(options: WatchdogOptions): Watchdog {
         continue;
       }
       const verdicts = await reviews.verdicts(floor.id, item.issue);
-      const round = Math.max(0, ...verdicts.map((verdict) => verdict.round));
+      const last = Math.max(0, ...verdicts.map((verdict) => verdict.round));
       const sentBack = verdicts.some(
         (verdict) =>
-          verdict.round === round &&
+          verdict.round === last &&
           verdict.verdict.verdict === "changes_requested",
       );
-      if (round === 0 || !sentBack || floor.roundCap - round !== 1) {
+      // The Owner's rounds count toward no Round Cap (FR-185).
+      const round = countedRound(
+        last,
+        await ownerRounds(reviews, floor.id, item.issue),
+      );
+      if (last === 0 || !sentBack || floor.roundCap - round !== 1) {
         continue;
       }
       requests.push({
