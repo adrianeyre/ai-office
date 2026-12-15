@@ -1499,6 +1499,7 @@ export async function startOffice(
     // Made below, once the pipeline is: Plans are edited and approved there.
     plans: {
       edit: (...args) => batches.edit(...args),
+      requestChanges: (...args) => batches.requestChanges(...args),
       approve: (...args) => batches.approve(...args),
     },
     sharedMemory,
