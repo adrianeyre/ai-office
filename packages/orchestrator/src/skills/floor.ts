@@ -1,4 +1,4 @@
-import type { EventBus } from "@ai-office/events";
+import { configChanged, settingChange, type EventBus } from "@ai-office/events";
 import type { GitHubApp } from "@ai-office/github";
 import {
   floorErrorCodes,
@@ -408,13 +408,11 @@ export function createFloorSkills(options: FloorSkillsOptions): FloorSkills {
       }
       await reviews.review(floorId, { folder, digest }, now());
       // Which Skill was reviewed; its contents are the repository's.
-      await events.publish({
-        type: "config.changed",
-        version: 1,
-        scope: "floor",
-        floorId,
-        keys: [`skills.${skill.name}.reviewed`],
-      });
+      await events.publish(
+        configChanged({ scope: "floor", floorId }, [
+          settingChange(`skills.${skill.name}.reviewed`, false, true),
+        ]),
+      );
       return skill;
     },
 
@@ -507,14 +505,11 @@ export function createFloorSkills(options: FloorSkillsOptions): FloorSkills {
         now(),
       );
       if (changed) {
-        // Which setting changed; whether it is on is the Floor admin's to show.
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "floor",
-          floorId,
-          keys: [`skills.${skillName}.${role}`],
-        });
+        await events.publish(
+          configChanged({ scope: "floor", floorId }, [
+            settingChange(`skills.${skillName}.${role}`, !enabled, enabled),
+          ]),
+        );
       }
     },
 

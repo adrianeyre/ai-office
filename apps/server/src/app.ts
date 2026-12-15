@@ -132,6 +132,7 @@ import {
   registerAiProviderRoutes,
 } from "./ai-providers/routes.ts";
 import { registerAccess } from "./auth/access.ts";
+import { changedByOfSession, registerChangedBy } from "./auth/changed-by.ts";
 import { restoreLimiter } from "./auth/attempts.ts";
 import { registerOwnerPasswordRoutes } from "./auth/password-routes.ts";
 import { notFoundBody } from "./auth/responses.ts";
@@ -642,6 +643,15 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       "The sign-in limiter could not read sign_in_events: lockouts from before this start are forgotten.",
     );
   });
+  // Each setting a request changes is recorded as changed by its
+  // session's Owner password or API key (FR-179).
+  registerChangedBy(app, (session) =>
+    changedByOfSession(session, {
+      store: options.auth.store,
+      ownerProfile: () => officeSettings.ownerProfile(),
+      apiKeys: async () => (await uiKeys.keys?.list()) ?? [],
+    }),
+  );
   const proveOwner = createOwnerProof({
     store: options.auth.store,
     encryptor: options.auth.encryptor,

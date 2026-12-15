@@ -24,10 +24,19 @@ export function registerEventHistory(
       if (!query.success) {
         return sendInvalidRequest(reply, query.error);
       }
-      const { floorId, agentId, issue, type, from, to, before, limit } =
-        query.data;
+      const {
+        floorId,
+        agentId,
+        issue,
+        type,
+        changedBy,
+        from,
+        to,
+        before,
+        limit,
+      } = query.data;
       const page = await options.bus.history({
-        filter: { floorId, agentId, issue, types: type },
+        filter: { floorId, agentId, issue, types: type, changedBy },
         beforeId: before,
         from: from === undefined ? undefined : new Date(from),
         to: to === undefined ? undefined : new Date(to),

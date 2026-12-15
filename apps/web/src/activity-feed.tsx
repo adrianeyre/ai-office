@@ -1,5 +1,8 @@
 import {
+  changedByOf,
+  changedByToken,
   subjectOf,
+  type ChangedBy,
   type EventFilter,
   type EventType,
   type OfficeEvent,
@@ -26,15 +29,18 @@ import { AgentLink } from "./agent-link.tsx";
 import { getJson } from "./api.ts";
 import { useEventStream } from "./event-stream.ts";
 import {
+  changedByText,
   describeEvent,
   eventTypeGroups,
   eventTypeLabels,
   type EventNames,
 } from "./event-text.ts";
 import { agentsQuery, floorsQuery } from "./floors.ts";
+import { gatewayKeysQuery } from "./gateway-keys-card.tsx";
+import { ownerPasswordsQuery } from "./owner-passwords.tsx";
 
 // The Activity Feed (PRD FR-52): every event, newest first, filtered by
-// Floor, Agent, issue, type and time. Older events load as the Owner
+// Floor, Agent, issue, type, time and who changed settings (FR-180). Older events load as the Owner
 // scrolls; new ones stream in at the top. Each entry links to its source:
 // the issue on GitHub, the Agent, the Notice.
 
@@ -48,6 +54,8 @@ export interface ActivityFilters {
   readonly from?: string | undefined;
   /** ISO 8601: only events before it. */
   readonly to?: string | undefined;
+  /** Only settings changed by this changer, as `changedByToken` writes it. */
+  readonly changedBy?: string | undefined;
 }
 
 /** Every Agent on every Floor in use, by id. */
@@ -260,6 +268,36 @@ export function ActivityEntry({
   );
 }
 
+/**
+ * Who may change settings, to filter by: the Manager, AI Office, each
+ * Owner password and each API key that can sign in, by name, and whoever
+ * the address names already.
+ */
+function useChangers(selected: string | undefined): ChangedBy[] {
+  const { data: passwords } = useQuery(ownerPasswordsQuery);
+  const { data: keys } = useQuery(gatewayKeysQuery);
+  const changers: ChangedBy[] = [
+    { kind: "manager" },
+    { kind: "system" },
+    ...(passwords ?? []).map(({ name }): ChangedBy => ({
+      kind: "password",
+      name,
+    })),
+    ...(keys ?? [])
+      .filter(({ kind }) => kind === "owner_tool")
+      .map(({ name }): ChangedBy => ({ kind: "api_key", name })),
+  ];
+  const named = selected === undefined ? undefined : changedByOf(selected);
+  return [
+    ...new Map(
+      [...changers, ...(named === undefined ? [] : [named])].map((by) => [
+        changedByToken(by),
+        by,
+      ]),
+    ).values(),
+  ];
+}
+
 function Filters({
   filters,
   floors,
@@ -271,6 +309,7 @@ function Filters({
   agents: readonly Agent[];
   onChange: (filters: ActivityFilters) => void;
 }) {
+  const changers = useChangers(filters.changedBy);
   const set = (changes: ActivityFilters) => {
     onChange({ ...filters, ...changes });
   };
@@ -372,6 +411,26 @@ function Filters({
         </select>
       </div>
       <div className="space-y-2">
+        <Label htmlFor="activity-changed-by">Changed by</Label>
+        <select
+          id="activity-changed-by"
+          className={selectClass}
+          value={filters.changedBy ?? ""}
+          onChange={(event) => {
+            set({ changedBy: event.target.value || undefined });
+          }}
+        >
+          <option value="">Anyone</option>
+          {changers.map((by) => (
+            <option key={changedByToken(by)} value={changedByToken(by)}>
+              {by.kind === "password"
+                ? `${by.name} (Owner password)`
+                : changedByText(by)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="space-y-2">
         <Label htmlFor="activity-from">From</Label>
         <Input
           id="activity-from"
@@ -438,6 +497,7 @@ export function ActivityFeedPage({
     agentId: filters.agentId,
     issue: filters.issue,
     types: filters.type === undefined ? undefined : [filters.type],
+    changedBy: filters.changedBy,
   };
   const range = { from: filters.from, to: filters.to };
   const historyKey = ["activity", filter, range] as const;

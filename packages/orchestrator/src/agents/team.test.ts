@@ -264,14 +264,16 @@ const cases: Case[] = [
           leavingAt: agent.leavingAt,
         })),
       ).toEqual([{ id: third.id, leavingAt }]);
-      expect((await events()).at(-1)).toEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "agent",
-        floorId: "web-shop",
-        agentId: third.id,
-        keys: ["leaving"],
-      });
+      expect((await events()).at(-1)).toEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "agent",
+          floorId: "web-shop",
+          agentId: third.id,
+          keys: ["leaving"],
+        }),
+      );
       // A leaving Agent is not counted: the team is 0, and stays so.
       expect(await agents.setTeamSize("web-shop", "coder", 0)).toEqual({
         added: [],
@@ -400,13 +402,15 @@ const cases: Case[] = [
       expect((await floors.get("web-shop")).requiredReviewerAgentIds).toEqual([
         second.id,
       ]);
-      expect((await events()).at(-1)).toEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "floor",
-        floorId: "web-shop",
-        keys: ["requiredReviewerAgentIds"],
-      });
+      expect((await events()).at(-1)).toEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "floor",
+          floorId: "web-shop",
+          keys: ["requiredReviewerAgentIds"],
+        }),
+      );
 
       // A required reviewer in a review round finishes it first.
       const round = await busy(null, "needs-review");

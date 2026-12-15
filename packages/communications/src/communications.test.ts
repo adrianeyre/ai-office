@@ -205,6 +205,11 @@ const cases: Case[] = [
         version: 1,
         scope: "communications",
         keys: ["name", "aiProvider"],
+        changes: [
+          { key: "name", before: "Grace", after: "Iris" },
+          { key: "aiProvider", before: "Claude", after: "Gemini" },
+        ],
+        by: { kind: "system" },
       });
     },
   ],
@@ -236,6 +241,14 @@ const cases: Case[] = [
           version: 1,
           scope: "communications",
           keys: ["avatar"],
+          changes: [
+            {
+              key: "avatar",
+              before: defaultCommunicationsAgentAvatar,
+              after: look,
+            },
+          ],
+          by: { kind: "system" },
         },
       ]);
     },

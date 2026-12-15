@@ -194,6 +194,10 @@ const cases: Case[] = [
           version: 1,
           scope: "gateway",
           keys: ["aiAccounts.added"],
+          changes: [
+            { key: "aiAccounts.added", before: null, after: "Claude Max" },
+          ],
+          by: { kind: "system" },
         },
       ]);
       expect(healthEvents(events)).toEqual([

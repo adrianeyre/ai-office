@@ -418,21 +418,23 @@ const cases: Case[] = [
       expect(
         (await agents.list("web-shop")).find(({ id }) => id === coder.id),
       ).toEqual(expected);
-      expect((await events()).at(-1)).toEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "agent",
-        floorId: "web-shop",
-        agentId: coder.id,
-        keys: [
-          "name",
-          "aiProvider",
-          "modelOverride",
-          "effort",
-          "extraInstructions",
-          "enabled",
-        ],
-      });
+      expect((await events()).at(-1)).toEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "agent",
+          floorId: "web-shop",
+          agentId: coder.id,
+          keys: [
+            "name",
+            "aiProvider",
+            "modelOverride",
+            "effort",
+            "extraInstructions",
+            "enabled",
+          ],
+        }),
+      );
 
       // Nothing changed: no event.
       const before = (await events()).length;
@@ -716,7 +718,7 @@ const cases: Case[] = [
     },
   ],
   [
-    "changes an Agent's Avatar, and nothing else, naming it but never its parts",
+    "changes an Agent's Avatar, and nothing else, recording it before and after",
     async ({ floors, agents, events }) => {
       await floors.add("adrianeyre/web-shop");
       const [, coder] = await agents.list("web-shop");
@@ -737,15 +739,17 @@ const cases: Case[] = [
         (await agents.list("web-shop")).find(({ id }) => id === coder.id),
       ).toEqual({ ...coder, avatar });
       const event = (await events()).at(-1);
-      expect(event).toEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "agent",
-        floorId: "web-shop",
-        agentId: coder.id,
-        keys: ["avatar"],
-      });
-      expect(JSON.stringify(event)).not.toContain("#2e6fd8");
+      expect(event).toEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "agent",
+          floorId: "web-shop",
+          agentId: coder.id,
+          keys: ["avatar"],
+          changes: [{ key: "avatar", before: coder.avatar, after: avatar }],
+        }),
+      );
 
       // The same Avatar, its accessories in another order: nothing changed.
       const count = (await events()).length;
@@ -1052,14 +1056,14 @@ const cases: Case[] = [
         }
       }
       expect((await events()).slice(seen)).toEqual([
-        {
+        expect.objectContaining({
           type: "config.changed",
           version: 1,
           scope: "agent",
           floorId: "web-shop",
           agentId: coder.id,
           keys: ["avatar"],
-        },
+        }),
       ]);
 
       // The Owner changes his look afterwards: it is kept.

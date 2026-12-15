@@ -28,6 +28,8 @@ export const eventStreamQuerySchema = z.strictObject({
     .transform((value) => value.split(",").filter((type) => type !== ""))
     .pipe(z.array(z.enum(eventTypes as [EventType, ...EventType[]])))
     .optional(),
+  /** Only settings changed by this changer (`changedByToken`). */
+  changedBy: z.string().min(1).max(300).optional(),
   lastEventId: z.coerce.number().int().min(0).optional(),
 });
 
@@ -62,6 +64,9 @@ export function eventStreamUrl(
   }
   if (filter.types !== undefined && filter.types.length > 0) {
     params.set("type", filter.types.join(","));
+  }
+  if (filter.changedBy !== undefined) {
+    params.set("changedBy", filter.changedBy);
   }
   if (lastEventId !== undefined) {
     params.set("lastEventId", String(lastEventId));

@@ -277,9 +277,11 @@ const filterOf = (query: {
   readonly agentId?: string | undefined;
   readonly issue?: number | undefined;
   readonly type?: EventType[] | undefined;
+  readonly changedBy?: string | undefined;
 }): EventFilter => ({
   floorId: query.floorId,
   agentId: query.agentId,
   issue: query.issue,
   types: query.type,
+  changedBy: query.changedBy,
 });

@@ -250,18 +250,36 @@ const cases: Case[] = [
       const changes = (await setup.bus.eventsAfter(0)).map(
         ({ event }) => event,
       );
+      // The price in force before and after: the override, then the
+      // published price again.
       expect(changes).toEqual([
         {
           type: "config.changed",
           version: 1,
           scope: "gateway",
           keys: ["modelPrices.claude-opus-5-5"],
+          changes: [
+            {
+              key: "modelPrices.claude-opus-5-5",
+              before: { input: 3, output: 20, cacheWrite: 5, cacheRead: 0.2 },
+              after: { input: 2.5, output: 20, cacheWrite: 5, cacheRead: 0.2 },
+            },
+          ],
+          by: { kind: "system" },
         },
         {
           type: "config.changed",
           version: 1,
           scope: "gateway",
           keys: ["modelPrices.claude-opus-5-5"],
+          changes: [
+            {
+              key: "modelPrices.claude-opus-5-5",
+              before: { input: 2.5, output: 20, cacheWrite: 5, cacheRead: 0.2 },
+              after: { input: 3, output: 20, cacheWrite: 5, cacheRead: 0.2 },
+            },
+          ],
+          by: { kind: "system" },
         },
       ]);
     },

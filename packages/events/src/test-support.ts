@@ -885,6 +885,11 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     scope: "floor",
     floorId: "web-shop",
     keys: ["mergePolicy", "roundCap"],
+    changes: [
+      { key: "mergePolicy", before: "manual", after: "auto" },
+      { key: "roundCap", before: 3, after: 5 },
+    ],
+    by: { kind: "api_key", name: "ci-tools" },
   },
   "connection.added": {
     type: "connection.added",
@@ -1083,4 +1088,17 @@ export async function checkHistory(bus: EventBus): Promise<void> {
   const [newest] = await bus.history({ limit: 1 });
   expect(newest?.occurredAt).toEqual(at(5));
   expect(newest?.event).toEqual(exampleEvents["issue.label_changed"]);
+
+  // Settings changes, filtered by who made them (FR-180).
+  const changed = exampleEvents["config.changed"];
+  await bus.publish(changed);
+  await bus.publish({ ...changed, by: { kind: "manager" } });
+  await bus.publish({ ...changed, by: { kind: "api_key", name: "other" } });
+  expect(await ids({ filter: { changedBy: "api_key:ci-tools" } })).toEqual([7]);
+  expect(await ids({ filter: { changedBy: "manager" } })).toEqual([8]);
+  expect(
+    await ids({ filter: { changedBy: "manager", floorId: "web-shop" } }),
+  ).toEqual([8]);
+  expect(await ids({ filter: { changedBy: "password:ci-tools" } })).toEqual([]);
+  expect(await ids({ filter: { changedBy: "nobody" } })).toEqual([]);
 }

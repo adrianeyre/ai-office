@@ -157,6 +157,10 @@ const cases: Case[] = [
           version: 1,
           scope: "gateway",
           keys: ["gatewayKeys.created"],
+          changes: [
+            { key: "gatewayKeys.created", before: null, after: "Claude Code" },
+          ],
+          by: { kind: "system" },
         },
       ]);
       expect(JSON.stringify(events)).not.toContain(key);
@@ -388,6 +392,8 @@ const cases: Case[] = [
           agentId: ada.id,
           floorId: ada.floorId,
           keys: ["gatewayKeys.rotated"],
+          changes: [{ key: "gatewayKeys.rotated", hidden: true }],
+          by: { kind: "system" },
         },
       ]);
       expect(JSON.stringify(events)).not.toContain(first);

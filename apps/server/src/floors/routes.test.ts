@@ -257,13 +257,15 @@ const cases: Case[] = [
         name: "Storefront",
         previousName: "web-shop",
       });
-      expect(events).toContainEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "floor",
-        floorId: "web-shop",
-        keys: ["name"],
-      });
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "floor",
+          floorId: "web-shop",
+          keys: ["name"],
+        }),
+      );
 
       const clash = await request(setup, "PATCH", "/api/floors/blog", {
         name: "storefront",
@@ -375,14 +377,23 @@ const cases: Case[] = [
             "stallDetection",
             "ownerOnlyPaths",
             "changedLinesLimit",
-            "tokenCaps",
+            "tokenCaps.daily",
+            "tokenCaps.monthly",
             "concurrencyLimit",
             "priority",
             "planApproval",
             "hourlyStatusUpdates",
           ],
         }),
-        expect.objectContaining({ keys: ["tokenCaps", "concurrencyLimit"] }),
+        // Each Token Cap by its period, before and after.
+        expect.objectContaining({
+          keys: ["tokenCaps.daily", "tokenCaps.monthly", "concurrencyLimit"],
+          changes: [
+            { key: "tokenCaps.daily", before: 1_500_000, after: null },
+            { key: "tokenCaps.monthly", before: 30_000_000, after: null },
+            { key: "concurrencyLimit", before: 1, after: null },
+          ],
+        }),
       ]);
     },
   ],

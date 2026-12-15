@@ -1,5 +1,5 @@
 import type { OfficeEvent } from "@ai-office/events/schema";
-import { eventTypes } from "@ai-office/events/schema";
+import { changedByToken, eventTypes } from "@ai-office/events/schema";
 import type { StreamedEvent } from "@ai-office/events/stream";
 import { randomAvatar } from "@ai-office/shared";
 import { QueryClient } from "@tanstack/react-query";
@@ -73,6 +73,51 @@ const log: StreamedEvent[] = [
   }),
 ];
 
+/** Settings changes with their values and who made them (FR-178 to FR-180). */
+const changesLog: StreamedEvent[] = [
+  ...log,
+  // Scenario 3 (Steering work in flight PRD): who changed the cap?
+  stored(6, {
+    type: "config.changed",
+    version: 1,
+    scope: "floor",
+    floorId: "web-shop",
+    keys: ["tokenCaps.daily"],
+    changes: [{ key: "tokenCaps.daily", before: 2_000_000, after: 5_000_000 }],
+    by: { kind: "api_key", name: "ci-tools" },
+  }),
+  stored(7, {
+    type: "config.changed",
+    version: 1,
+    scope: "agent",
+    floorId: "web-shop",
+    agentId: "ada",
+    keys: ["extraInstructions", "enabled"],
+    changes: [
+      { key: "extraInstructions", characters: { before: 1204, after: 1388 } },
+      { key: "enabled", before: true, after: false },
+    ],
+    by: { kind: "manager" },
+  }),
+  stored(8, {
+    type: "config.changed",
+    version: 1,
+    scope: "office",
+    keys: ["webhooks.secret", "webhooks.enabled"],
+    changes: [
+      { key: "webhooks.secret", hidden: true },
+      { key: "webhooks.enabled", before: false, after: true },
+    ],
+    by: { kind: "password", name: "Adrian Eyre" },
+  }),
+];
+
+const changeTexts = [
+  "Office: webhooks.secret changed, value hidden; webhooks.enabled off → on, by Adrian Eyre",
+  "Ada: extraInstructions changed (1,204 → 1,388 characters); enabled on → off, by the Manager",
+  "Floor web-shop: daily Token Cap 2,000,000 → 5,000,000, by API key ci-tools",
+];
+
 const floor = (id: string) => ({
   id,
   name: id,
@@ -125,7 +170,7 @@ const ada = {
 };
 
 /** A server answering GET /api/events from `log`, as the real one does. */
-function stubServer(pageSize = 50) {
+function stubServer(pageSize = 50, served: readonly StreamedEvent[] = log) {
   const requests: URL[] = [];
   vi.stubGlobal(
     "fetch",
@@ -136,7 +181,7 @@ function stubServer(pageSize = 50) {
         const query = parsed.searchParams;
         const before = Number(query.get("before") ?? Infinity);
         const types = query.get("type")?.split(",");
-        const matching = log
+        const matching = served
           .filter(({ id, occurredAt, event }) => {
             const fields = event as {
               floorId?: string;
@@ -152,6 +197,10 @@ function stubServer(pageSize = 50) {
               (!query.has("issue") ||
                 String(fields.issue) === query.get("issue")) &&
               (types === undefined || types.includes(event.type)) &&
+              (!query.has("changedBy") ||
+                (event.type === "config.changed" &&
+                  event.by !== undefined &&
+                  changedByToken(event.by) === query.get("changedBy"))) &&
               (!query.has("from") || occurredAt >= (query.get("from") ?? "")) &&
               (!query.has("to") || occurredAt < (query.get("to") ?? ""))
             );
@@ -173,6 +222,53 @@ function stubServer(pageSize = 50) {
       }
       if (url === "/api/floors/web-shop/agents") {
         return Promise.resolve(Response.json({ agents: [ada] }));
+      }
+      if (url === "/api/owner-passwords") {
+        return Promise.resolve(
+          Response.json({
+            passwords: [
+              {
+                id: "first",
+                first: true,
+                name: "Adrian Eyre",
+                nickname: "Adrian",
+                timeZone: "Europe/London",
+                createdAt: null,
+                lastUsedAt: null,
+              },
+            ],
+          }),
+        );
+      }
+      if (url === "/api/gateway-keys") {
+        return Promise.resolve(
+          Response.json({
+            keys: [
+              {
+                id: "key-1",
+                kind: "owner_tool",
+                name: "ci-tools",
+                agentId: null,
+                floorId: null,
+                hint: "aio_gk_AbCd",
+                createdAt: at(0),
+                lastUsedAt: null,
+                revokedAt: null,
+              },
+              {
+                id: "key-2",
+                kind: "agent",
+                name: "Ada",
+                agentId: "ada",
+                floorId: "web-shop",
+                hint: "aio_gk_EfGh",
+                createdAt: at(0),
+                lastUsedAt: null,
+                revokedAt: null,
+              },
+            ],
+          }),
+        );
       }
       if (url === "/api/floors/blog/agents") {
         return Promise.resolve(Response.json({ agents: [] }));
@@ -392,6 +488,81 @@ describe("the Activity Feed", () => {
       expect((await texts())[0]).toBe("Ada is working on #4.");
     });
     expect(await texts()).toHaveLength(3);
+  });
+});
+
+describe("the Activity Feed's settings changes", () => {
+  it("shows each change as setting: before → after, by whoever made it", async () => {
+    stubServer(50, changesLog);
+    renderAt("/activity");
+    await waitFor(async () => {
+      expect((await texts()).slice(0, 4)).toEqual([
+        ...changeTexts,
+        // One from before values were recorded names its keys.
+        "Floor settings changed: roundCap.",
+      ]);
+    });
+  });
+
+  it("filters by who changed settings, in the address", async () => {
+    const { requests } = stubServer(50, changesLog);
+    const router = renderAt("/activity");
+    await screen.findByRole("list", { name: "Activity" });
+    const changedBy = screen.getByLabelText("Changed by");
+    // The Manager, AI Office, each Owner password and each Owner tool's
+    // API key: never an Agent's key.
+    await within(changedBy).findByRole("option", { name: "API key ci-tools" });
+    expect(
+      within(changedBy)
+        .getAllByRole("option")
+        .map(({ textContent }) => textContent),
+    ).toEqual([
+      "Anyone",
+      "the Manager",
+      "AI Office",
+      "Adrian Eyre (Owner password)",
+      "API key ci-tools",
+    ]);
+
+    await userEvent.selectOptions(changedBy, "API key ci-tools");
+    await waitFor(async () => {
+      expect(await texts()).toEqual([
+        "Floor web-shop: daily Token Cap 2,000,000 → 5,000,000, by API key ci-tools",
+      ]);
+    });
+    expect(router.state.location.search).toEqual({
+      changedBy: "api_key:ci-tools",
+    });
+    expect(requests.at(-1)?.searchParams.get("changedBy")).toBe(
+      "api_key:ci-tools",
+    );
+    // The live stream is filtered the same way.
+    expect(streams.at(-1)?.url).toContain("changedBy=api_key%3Aci-tools");
+
+    await userEvent.selectOptions(changedBy, "the Manager");
+    await waitFor(async () => {
+      expect(await texts()).toEqual([changeTexts[1]]);
+    });
+
+    await userEvent.selectOptions(changedBy, "Anyone");
+    await waitFor(async () => {
+      expect(await texts()).toHaveLength(changesLog.length);
+    });
+    expect(router.state.location.search).toEqual({});
+  });
+
+  it("keeps a changer the address names, though no longer listed", async () => {
+    stubServer(50, changesLog);
+    renderAt("/activity?changedBy=api_key%3Aold-tool");
+    await screen.findByText("Nothing matches these filters.");
+    expect(screen.getByLabelText<HTMLSelectElement>("Changed by").value).toBe(
+      "api_key:old-tool",
+    );
+    expect(
+      within(screen.getByLabelText("Changed by")).getByRole("option", {
+        name: "API key old-tool",
+      }),
+    ).toBeDefined();
   });
 });
 

@@ -242,6 +242,8 @@ const cases: Case[] = [
           version: 1,
           scope: "gateway",
           keys: ["aiAccounts.added"],
+          changes: [{ key: "aiAccounts.added", before: null, after: "Work" }],
+          by: { kind: "system" },
         },
       ]);
       expect(JSON.stringify(await bus.eventsAfter(0))).not.toContain(firstKey);

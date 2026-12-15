@@ -93,12 +93,12 @@ const cases: Case[] = [
       // The same again changes nothing.
       await settings.setGitIdentity(company);
       expect(await configChanges(bus)).toEqual([
-        {
+        expect.objectContaining({
           type: "config.changed",
           version: 1,
           scope: "office",
           keys: ["gitIdentity"],
-        },
+        }),
       ]);
     },
   ],
@@ -595,6 +595,18 @@ const cases: Case[] = [
       expect(JSON.stringify(await bus.eventsAfter(0))).not.toContain(
         "pr0xy-pa55",
       );
+      // The password's change is hidden, sealed or not; the rest is shown.
+      const [first] = await configChanges(bus);
+      expect(first?.changes).toEqual([
+        {
+          key: "outboundProxy.url",
+          before: null,
+          after: expect.any(String) as unknown,
+        },
+        { key: "outboundProxy.username", before: null, after: "office" },
+        { key: "outboundProxy.password", hidden: true },
+        { key: "outboundProxy.noProxy", before: null, after: ["ollama.lan"] },
+      ]);
     },
   ],
   [

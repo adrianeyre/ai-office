@@ -160,12 +160,14 @@ const cases: Case[] = [
         daily: 2_000_000,
         monthly: 30_000_000,
       });
-      expect((await events()).at(-1)).toEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: ["tokenCaps.daily", "tokenCaps.monthly"],
-      });
+      expect((await events()).at(-1)).toEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "office",
+          keys: ["tokenCaps.daily", "tokenCaps.monthly"],
+        }),
+      );
       const before = (await events()).length;
       await caps.setOfficeCaps({ daily: 2_000_000, monthly: 30_000_000 });
       expect(await events()).toHaveLength(before);
@@ -388,13 +390,15 @@ const cases: Case[] = [
     async ({ caps, floors, events, team }) => {
       await team();
       await caps.setIssueCaps("web-shop", 12, { daily: 1_000, monthly: null });
-      expect((await events()).at(-1)).toEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "floor",
-        floorId: "web-shop",
-        keys: ["issues.12.tokenCaps.daily"],
-      });
+      expect((await events()).at(-1)).toEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "floor",
+          floorId: "web-shop",
+          keys: ["issues.12.tokenCaps.daily"],
+        }),
+      );
       expect((await caps.floorUsage("web-shop")).issues).toEqual([
         expect.objectContaining({
           issue: 12,

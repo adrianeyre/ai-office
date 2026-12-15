@@ -52,6 +52,13 @@ import {
 } from "@ai-office/shared";
 import { z } from "zod";
 
+import {
+  changedByToken,
+  isCredentialKey,
+  maxShownValueLength,
+  valueLength,
+} from "./config-change.ts";
+
 // Every event AI Office emits (PRD §8, FR-52), as one Zod discriminated
 // union on `type`. The Activity Feed, the monitors, the wall boards and the
 // animations are all projections of these.
@@ -1190,8 +1197,42 @@ const aiAccountWindowRefreshed = event("ai_account.window_refreshed", {
   resetsAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
-// Configuration changes (PRD FR-52): which settings, never their values.
-const configChanged = event("config.changed", {
+// Configuration changes (PRD FR-52, FR-178 to FR-180): which settings
+// changed, each one's value before and after (`config-change.ts` builds
+// them), and who changed them. A credential's value never: it is recorded
+// as hidden. A value longer than 500 characters is recorded by its length.
+// Events from before FR-178 carry `keys` alone, and still parse.
+
+/** Who changed a setting (FR-179). */
+export const changedBySchema = z.discriminatedUnion("kind", [
+  /** The Owner, signed in with the Owner password of this label. */
+  z.strictObject({ kind: z.literal("password"), name: z.string().min(1) }),
+  /** The Owner, signed in with the API key of this name. */
+  z.strictObject({ kind: z.literal("api_key"), name: z.string().min(1) }),
+  /** The Manager, on its own. */
+  z.strictObject({ kind: z.literal("manager") }),
+  /** AI Office itself: a start, a migration, an automatic pause. */
+  z.strictObject({ kind: z.literal("system") }),
+]);
+export type ChangedBy = z.infer<typeof changedBySchema>;
+
+const configKey = z.string().min(1);
+/** A setting's value; null for none. */
+const configValue = z.json();
+/** One setting's change (FR-178). */
+export const configChangeSchema = z.union([
+  z.strictObject({ key: configKey, before: configValue, after: configValue }),
+  /** A credential: changed, value hidden. */
+  z.strictObject({ key: configKey, hidden: z.literal(true) }),
+  /** A long text: its length before and after, never its value. */
+  z.strictObject({
+    key: configKey,
+    characters: z.strictObject({ before: count, after: count }),
+  }),
+]);
+export type ConfigChange = z.infer<typeof configChangeSchema>;
+
+const configChangedEvent = event("config.changed", {
   scope: z.enum([
     "office",
     "floor",
@@ -1204,6 +1245,35 @@ const configChanged = event("config.changed", {
   floorId: floorId.optional(),
   agentId: agentId.optional(),
   keys: z.array(z.string().min(1)).min(1),
+  /** Each key's change; absent in events from before FR-178. */
+  changes: z.array(configChangeSchema).max(200).optional(),
+  /** Who made them; absent in events from before FR-179. */
+  by: changedBySchema.optional(),
+}).check((context) => {
+  // Never a credential's value, nor a value too long to show.
+  for (const [index, change] of (context.value.changes ?? []).entries()) {
+    if (!("before" in change)) {
+      continue;
+    }
+    if (isCredentialKey(change.key)) {
+      context.issues.push({
+        code: "custom",
+        input: change,
+        path: ["changes", index],
+        message: `"${change.key}" is a credential: its value is hidden.`,
+      });
+    } else if (
+      valueLength(change.before) > maxShownValueLength ||
+      valueLength(change.after) > maxShownValueLength
+    ) {
+      context.issues.push({
+        code: "custom",
+        input: change,
+        path: ["changes", index],
+        message: `"${change.key}" is too long to record: record its length.`,
+      });
+    }
+  }
 });
 
 // Connections (PRD FR-93, FR-94): each one added, changed or removed, and
@@ -1471,7 +1541,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   aiAccountTokenHealth,
   aiAccountLimitChanged,
   aiAccountWindowRefreshed,
-  configChanged,
+  configChangedEvent,
   connectionAdded,
   connectionChanged,
   connectionRemoved,
@@ -1546,6 +1616,11 @@ export interface EventFilter {
   readonly issue?: number | undefined;
   /** Any of these types; every type when absent or empty. */
   readonly types?: readonly EventType[] | undefined;
+  /**
+   * Only `config.changed` events by this changer, as `changedByToken`
+   * writes it (FR-180).
+   */
+  readonly changedBy?: string | undefined;
 }
 
 export function matchesFilter(
@@ -1560,6 +1635,12 @@ export function matchesFilter(
     (filter.issue === undefined || subject.issue === filter.issue) &&
     (filter.types === undefined ||
       filter.types.length === 0 ||
-      filter.types.includes(event.type))
+      filter.types.includes(event.type)) &&
+    (filter.changedBy === undefined ||
+      (event.type === "config.changed" &&
+        event.by !== undefined &&
+        changedByToken(event.by) === filter.changedBy))
   );
 }
+
+export * from "./config-change.ts";

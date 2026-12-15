@@ -1,6 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import type { EventBus } from "@ai-office/events";
+import {
+  configChanged,
+  settingChanges,
+  type EventBus,
+} from "@ai-office/events";
 import {
   createRedactor,
   googleErrorCodes,
@@ -358,12 +362,18 @@ export function createGoogleAuth(options: GoogleAuthOptions): GoogleAuth {
             ? { ...before, clientSecret }
             : { ...signedOut(before), clientId: client.clientId, clientSecret };
       await store.saveGoogleSignIn(record);
-      await events.publish({
-        type: "config.changed",
-        version: 1,
-        scope: "google",
-        keys,
-      });
+      // The client's id; never its secret, which its key hides.
+      await events.publish(
+        configChanged(
+          { scope: "google" },
+          settingChanges(
+            { clientId: before?.clientId },
+            { clientId: client.clientId },
+            keys,
+            { credentials: ["clientSecret"] },
+          ),
+        ),
+      );
       if (before?.status === "signed_in" && record.status === "signed_out") {
         await events.publish({ type: "google.signed_out", version: 1 });
       }

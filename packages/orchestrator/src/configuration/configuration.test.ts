@@ -1071,12 +1071,14 @@ const cases: Case[] = [
       // Each Agent gets its own Gateway Key through agent.created.
       expect(types.filter((type) => type === "agent.created")).toHaveLength(13);
       expect(types).toContain("floor.archived");
-      expect(events.at(-1)).toEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: ["configuration.imported"],
-      });
+      expect(events.at(-1)).toEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "office",
+          keys: ["configuration.imported"],
+        }),
+      );
     },
   ],
 ];

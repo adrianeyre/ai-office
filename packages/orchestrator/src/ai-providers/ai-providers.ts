@@ -1,5 +1,5 @@
 import { aiProviderSettings, type Database } from "@ai-office/db";
-import type { EventBus } from "@ai-office/events";
+import { configChanged, settingChange, type EventBus } from "@ai-office/events";
 import {
   aiProviderErrorCodes,
   aiProviders,
@@ -127,13 +127,13 @@ export function createAiProviders(options: AiProvidersOptions): AiProviders {
           }
         }
       }
+      const before = (await providers.defaultModels())[known];
       await store.setDefaultModel(known, model, now());
-      await events.publish({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: [`aiProviders.${known}.defaultModel`],
-      });
+      await events.publish(
+        configChanged({ scope: "office" }, [
+          settingChange(`aiProviders.${known}.defaultModel`, before, model),
+        ]),
+      );
     },
 
     async chooseMissingDefaults(withAccounts) {
