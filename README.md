@@ -40,7 +40,8 @@ and posts inline findings, marked `must-fix` or `nit`; a second Model fixes
 them, replies to each and pushes a commit. The loop repeats until the
 reviewer approves, or hands the pull request to you with a
 `needs-human-review` label after 10 rounds. Each round also has a security
-review and lists outdated dependencies, which never block approval. It
+review, whose exploitable findings are `must-fix`, and lists outdated
+dependencies, which never block approval. It
 never merges, closes or force-pushes.
 
 Every Model call goes through AI Office's [AI Gateway](docs/guide/ai-gateway.md),
