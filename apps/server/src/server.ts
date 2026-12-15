@@ -1518,6 +1518,8 @@ export async function startOffice(
     chatFiles,
     chatTasks: { list: (floorId) => chatTasks.list(floorId) },
     // Made below, once the pipeline is: Plans are edited and approved there.
+    // Made below, once the pipeline is: "Send back to the coder" (FR-189).
+    sendBacks: { sendBack: (input) => sendBacks.sendBack(input) },
     plans: {
       edit: (...args) => batches.edit(...args),
       requestChanges: (...args) => batches.requestChanges(...args),

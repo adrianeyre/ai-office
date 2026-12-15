@@ -105,6 +105,7 @@ import {
   type RecurringGoals,
   type Notices,
   type OfficeStores,
+  type OwnerSendBacks,
   type SharedMemory,
   type RoleLibrary,
   type SkillLibrary,
@@ -170,6 +171,7 @@ import { createLogHub, type LogHub } from "./gateway-requests/log-hub.ts";
 import { registerGatewayRequestRoutes } from "./gateway-requests/routes.ts";
 import { registerGatewayKeyRoutes } from "./gateway-keys/routes.ts";
 import { registerNoticeRoutes } from "./notices/routes.ts";
+import { registerSendBackRoutes } from "./send-back/routes.ts";
 import { registerConfigurationRoutes } from "./configuration/routes.ts";
 import { registerPricingRoutes } from "./pricing/routes.ts";
 import type { ExchangeRates } from "./office/exchange-rates.ts";
@@ -436,6 +438,12 @@ export interface AppOptions {
    * routes answer 503.
    */
   readonly plans?: Pick<Batches, "edit" | "requestChanges" | "approve">;
+  /**
+   * Sends a `needs-human` issue back to its coder with the Owner's note
+   * (Steering work in flight PRD, FR-189). It needs the GitHub App;
+   * without it, the route answers 503.
+   */
+  readonly sendBacks?: Pick<OwnerSendBacks, "sendBack">;
   /**
    * The office-wide and Role memory (FR-54, FR-55). Made from `stores` and
    * `redactor` when not given.
@@ -853,6 +861,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const notices =
     options.notices ?? createNotices({ store: stores.notices, events, now });
   registerNoticeRoutes(app, { notices });
+  // "Send back to the coder" from a Notice or the wall board (FR-189).
+  registerSendBackRoutes(app, {
+    floors: stores.floors,
+    sendBacks: options.sendBacks,
+  });
   // The Communications Agent and its Connections (FR-90 to FR-94), and the
   // Google sign-in the Google Connections publish through (FR-91).
   const communicationsStore = memoryCommunicationsStore();
