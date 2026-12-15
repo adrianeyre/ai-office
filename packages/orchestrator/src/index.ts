@@ -184,6 +184,10 @@ export {
   type OwnerCommentStage,
 } from "./owner-comments/handler.ts";
 export {
+  answerTriage,
+  type AnswerTriageOptions,
+} from "./owner-comments/at-triage.ts";
+export {
   databaseOwnerCommentStore,
   memoryOwnerCommentStore,
   type OwnerCommentClaim,
@@ -1106,6 +1110,7 @@ export {
 export {
   databaseTriageStore,
   memoryTriageStore,
+  type TriageAnswer,
   type TriageRecord,
   type TriageStatus,
   type TriageStore,

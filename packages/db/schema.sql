@@ -669,6 +669,7 @@ CREATE TABLE "issue_triage" (
 	"candidates" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"size" text,
 	"triaged_at" timestamp with time zone NOT NULL,
+	"answers" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	CONSTRAINT "issue_triage_floor_id_issue_pk" PRIMARY KEY("floor_id","issue"),
 	CONSTRAINT "issue_triage_issue" CHECK ("issue_triage"."issue" > 0),
 	CONSTRAINT "issue_triage_size" CHECK ("issue_triage"."size" IS NULL OR "issue_triage"."size" IN ('small', 'medium', 'large')),

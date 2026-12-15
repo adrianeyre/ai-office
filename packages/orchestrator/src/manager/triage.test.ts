@@ -1005,6 +1005,84 @@ const cases: Case[] = [
       expect(JSON.stringify(model.requests)).not.toContain(anthropicKey);
     },
   ],
+  [
+    "the Owner's answers are kept with the triage, redacted, and read each time it runs (Steering work in flight PRD, FR-183)",
+    async (setup) => {
+      const { github, model, manager, intake, triage, stores } = setup;
+      const issue = github.createIssue(webShop, vagueIssue);
+      model.answer(
+        manager.id,
+        triageAnswer({
+          clear: false,
+          priority: "normal",
+          reason: "No acceptance criteria.",
+          questions: ["What does done look like?"],
+        }),
+      );
+      await intake.poll();
+      const floor = await stores.floors.get("web-shop");
+      if (floor === undefined) {
+        throw new Error("No Floor.");
+      }
+      const approved = await github.repository(webShop).getIssue(issue.number);
+      model.answer(
+        manager.id,
+        triageAnswer({
+          clear: false,
+          priority: "normal",
+          reason: "Still no criteria.",
+          questions: ["Which page first?"],
+        }),
+        triageAnswer({ clear: true, priority: "high", reason: "Clear now." }),
+      );
+      expect(
+        await triage.answer(floor, approved, {
+          commentId: 1,
+          text: `The home page, in under a second. Key: ${anthropicKey}`,
+          createdAt: "2026-12-15T09:00:00Z",
+        }),
+      ).toEqual({ proceed: false });
+      // A second answer: both are read, oldest first.
+      expect(
+        await triage.answer(floor, approved, {
+          commentId: 2,
+          text: "Start with the home page.",
+          createdAt: "2026-12-15T09:05:00Z",
+        }),
+      ).toEqual({ proceed: true, priority: "high" });
+      expect(
+        (await stores.triage.get("web-shop", issue.number))?.answers,
+      ).toEqual([
+        {
+          commentId: 1,
+          text: "The home page, in under a second. Key: [REDACTED]",
+          createdAt: "2026-12-15T09:00:00Z",
+        },
+        {
+          commentId: 2,
+          text: "Start with the home page.",
+          createdAt: "2026-12-15T09:05:00Z",
+        },
+      ]);
+      expect(model.requests[2]?.messages[0]?.content).toContain(
+        "The home page, in under a second. Key: [REDACTED]\n\n---\n\nStart with the home page.",
+      );
+      expect(JSON.stringify(model.requests)).not.toContain(anthropicKey);
+      // Clear, it is picked up, asking no model again; and no longer
+      // waiting, a later answer is not one.
+      expect((await intake.poll()).pickedUp).toEqual([
+        { floorId: "web-shop", issue: issue.number },
+      ]);
+      expect(
+        await triage.answer(floor, approved, {
+          commentId: 3,
+          text: "Never mind.",
+          createdAt: "2026-12-15T09:10:00Z",
+        }),
+      ).toBeUndefined();
+      expect(model.requests).toHaveLength(3);
+    },
+  ],
 ];
 
 describe("the Manager's triage, in memory", () => {

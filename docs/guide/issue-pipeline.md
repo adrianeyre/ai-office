@@ -162,6 +162,25 @@ checks it is clear enough to work, and sets its priority (PRD FR-23;
   input: #N …", linking the issue and the Manager, and the issue gets a
   comment with the Manager's reason and questions. Later checks leave it
   alone, asking no model, while its title and body are unchanged.
+- **The Owner answers by replying with `@ai-office`.** An
+  [Owner Comment](#owner-comments) on the waiting issue, such as
+  "@ai-office GBP throughout", is the Owner's answer (Steering work in
+  flight PRD, FR-183). Once AI Office sees it (as its webhook arrives,
+  or at intake's next poll), the App reacts 👀 and triage runs again,
+  with the answer after the issue's text, labelled as the Owner's: the
+  Manager's prompt quotes it, redacted, under "The Owner's answers"; Jev
+  and AI Office's rules read it as part of the text. The issue's text is
+  still the version the Owner approved (P1-5): an edit by someone else
+  since is not read, and an issue with no approved text is not triaged
+  again (the App replies saying why). A reply without the prefix, or by
+  anyone else, changes nothing.
+- **Answers add up.** Each answer is kept with the issue's triage
+  (`answers` in `issue_triage`), and every later triage reads them all,
+  oldest first, whether an answer or an edit started it. When the answer
+  leaves the issue unclear, the comment asks the new questions and the
+  Notice stays on the board; the issue waits for the next answer. Once it
+  is clear, the Notice is taken off the board and intake picks the issue
+  up at once.
 - **Once the Owner edits it** (its title or body), the next check triages
   it again, and the earlier Notice is taken off the board.
 - **Work it as it is**, the Notice's action, has the issue picked up as
@@ -328,11 +347,9 @@ the Owner can tell one being worked from one ignored. Each is an
 request it was on), the file and line of an inline comment, what was
 done, and the comment's first 500 characters, redacted. What an Owner
 Comment does depends on where its issue is: at triage it answers
-triage's questions; in flight it sends the work back to the coder, and
-ready to merge, merged or closed there is nothing to send back (both in
-[Owner rounds](#owner-rounds), under the Review Loop). Until triage's
-answer is built, a comment there is recorded (`noted` in the Activity
-Feed) and nothing more.
+triage's questions ([above](#triage)); in flight it sends the work back
+to the coder, and ready to merge, merged or closed there is nothing to
+send back (both in [Owner rounds](#owner-rounds), under the Review Loop).
 
 ## Sandboxes
 

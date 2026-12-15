@@ -43,7 +43,11 @@ import {
   triagePrompt,
   triageRetryMessage,
 } from "./triage-prompt.ts";
-import type { TriageRecord, TriageStore } from "./triage-store.ts";
+import type {
+  TriageAnswer,
+  TriageRecord,
+  TriageStore,
+} from "./triage-store.ts";
 
 // The Manager's triage (PRD FR-23): before work starts on a picked-up
 // issue, the Floor's Manager checks it is clear enough to work (acceptance
@@ -64,6 +68,14 @@ import type { TriageRecord, TriageStore } from "./triage-store.ts";
 // Once the issue's title or body changes it is triaged again; or the
 // Owner has it worked as it is, from the Notice. Every decision is a
 // comment on the issue (FR-23) and an `issue.triaged` event (FR-52).
+//
+// The Owner may also answer where the questions are (Steering work in
+// flight PRD, FR-183): an Owner Comment on the waiting issue
+// (`owner-comments/at-triage.ts`) is kept with its triage and the issue is
+// triaged again at once, the answers read after the issue's text as the
+// Owner's own, as an edit would be. The answers stay with the issue: each
+// later triage reads them all, oldest first. The Notice stays while the
+// issue still waits, and is taken off the board once it may be worked.
 //
 // Routing between work Roles (FR-23, ADR 0003): when the Floor's team has
 // more than one work-Stage Role, a clear issue also needs its Role, which
@@ -110,6 +122,17 @@ export interface Triage {
     issue: Issue,
     options?: TriageCheckOptions,
   ): Promise<TriageDecision>;
+  /**
+   * Keeps the Owner's answer to the questions of the issue waiting on
+   * them, and triages it again with every answer it has (FR-183). The
+   * issue is its text as the Owner approved it. Undefined, keeping
+   * nothing, when the issue is not waiting on triage's questions.
+   */
+  answer(
+    floor: FloorRecord,
+    issue: Issue,
+    answer: TriageAnswer,
+  ): Promise<TriageDecision | undefined>;
   /** The priority the issue's triage set; normal without one. */
   priority(floorId: string, issue: number): Promise<IssuePriority>;
   /**
@@ -189,13 +212,43 @@ const maxAnswerTokens = 1024;
 /** Marks AI Office's triage comments on an issue. */
 export const triageCommentMarker = "<!-- ai-office:triage -->";
 
-/** The issue's title and body, as a SHA-256: it changes when they do. */
+/**
+ * The issue's title and body, and the Owner's answers to triage's
+ * questions if any, as a SHA-256: it changes when they do.
+ */
 export const issueFingerprint = (
   issue: Pick<Issue, "title" | "body">,
+  answers: readonly Pick<TriageAnswer, "text">[] = [],
 ): string =>
   createHash("sha256")
-    .update(JSON.stringify([issue.title, issue.body]))
+    .update(
+      JSON.stringify(
+        answers.length === 0
+          ? [issue.title, issue.body]
+          : [issue.title, issue.body, answers.map(({ text }) => text)],
+      ),
+    )
     .digest("hex");
+
+/**
+ * The issue's body with the Owner's answers after it, labelled as the
+ * Owner's: what Jev and AI Office's rules judge, which read one text.
+ */
+const withAnswers = (
+  issue: Issue,
+  answers: readonly Pick<TriageAnswer, "text">[],
+): Issue =>
+  answers.length === 0
+    ? issue
+    : {
+        ...issue,
+        body: [
+          issue.body.trim(),
+          ...answers.map(({ text }) => `The Owner answered:\n\n${text}`),
+        ]
+          .filter((part) => part !== "")
+          .join("\n\n"),
+      };
 
 /**
  * Whether an issue lists acceptance criteria, as AI Office's rules see it:
@@ -492,28 +545,32 @@ export function createTriage(options: TriageOptions): Triage {
     issue: Issue,
     /** The work Roles to choose between, when the Model must choose. */
     roles: readonly WorkRole[],
+    /** The Owner's answers to earlier questions, oldest first. */
+    answers: readonly TriageAnswer[],
   ): Promise<Judgement> => {
     // Nothing to judge: plain code can tell, and no model is asked.
     const specs = await options.specIssues?.(floor.id);
     if (specs?.has(issue.number) === true) {
       return fromSpec(specs.get(issue.number) ?? null);
     }
-    if (issue.body.trim() === "") {
-      return byRules(issue);
+    // Jev and the rules read the Owner's answers as part of the text.
+    const answered = withAnswers(issue, answers);
+    if (answered.body.trim() === "") {
+      return byRules(answered);
     }
     if (!manager.enabled) {
-      return byRules(issue, `${manager.name} is paused`);
+      return byRules(answered, `${manager.name} is paused`);
     }
     // Jev, while the Decision Model is on; the Manager's Model if it
     // cannot be asked.
-    const judged = await options.decisionModel?.issue(floor.id, issue);
+    const judged = await options.decisionModel?.issue(floor.id, answered);
     if (judged !== undefined) {
       return byDecisionModel(judged);
     }
     const model = modelOf(manager, await options.defaultModels?.());
     if (model === undefined) {
       return byRules(
-        issue,
+        answered,
         `${manager.name} has no Model (choose a default Model for ${manager.aiProvider} in General Settings)`,
       );
     }
@@ -533,6 +590,9 @@ export function createTriage(options: TriageOptions): Triage {
         title: redactor.redactText(issue.title),
         body: redactor.redactText(issue.body),
       },
+      ...(answers.length === 0
+        ? {}
+        : { answers: answers.map(({ text }) => redactor.redactText(text)) }),
       ...(guidelines === undefined ? {} : { guidelines }),
       ...(memory === undefined ? {} : { memory }),
       ...(roles.length > 1 ? { roles } : {}),
@@ -559,7 +619,7 @@ export function createTriage(options: TriageOptions): Triage {
       }
       if (!parsed.ok) {
         return byRules(
-          issue,
+          answered,
           `${manager.name} gave no valid triage: ${parsed.problem}`,
         );
       }
@@ -584,7 +644,7 @@ export function createTriage(options: TriageOptions): Triage {
       };
     } catch (error) {
       return byRules(
-        issue,
+        answered,
         `${manager.name} could not be asked: ${reasonOf(error)}`,
       );
     }
@@ -604,6 +664,8 @@ export function createTriage(options: TriageOptions): Triage {
   const triageLines = (
     manager: AgentRecord,
     judgement: Judgement,
+    /** Whether the Owner's answer is what triaged it again. */
+    answered = false,
   ): string[] => {
     const by =
       judgement.judgedBy === "model"
@@ -616,11 +678,18 @@ export function createTriage(options: TriageOptions): Triage {
                 : `, as ${judgement.fallback}`
             }`;
     const size = sizeLine(judgement.size, judgement.sizeFrom);
+    const again = answered
+      ? [
+          "The Owner answered triage's questions, so it was triaged again with the answer.",
+          "",
+        ]
+      : [];
     const lines =
       judgement.outcome === "clear"
         ? [
             "### Triage: clear to work",
             "",
+            ...again,
             `${by}: it is clear enough to work, at **${judgement.priority}** priority.`,
             "",
             size,
@@ -630,6 +699,7 @@ export function createTriage(options: TriageOptions): Triage {
         : [
             "### Triage: waiting for the Owner",
             "",
+            ...again,
             `${by}: it is not clear enough to work yet, so work on it waits.`,
             "",
             size,
@@ -643,7 +713,7 @@ export function createTriage(options: TriageOptions): Triage {
                 `${String(index + 1)}. ${question.replaceAll(/\s+/g, " ")}`,
             ),
             "",
-            "Edit the issue to answer them, and it is triaged again. To have it worked as it is, choose **Work it as it is** on its Notice in AI Office.",
+            "Edit the issue to answer them, or reply with a comment that starts `@ai-office`, and it is triaged again. To have it worked as it is, choose **Work it as it is** on its Notice in AI Office.",
           ];
     return lines;
   };
@@ -980,10 +1050,125 @@ export function createTriage(options: TriageOptions): Triage {
     ),
   ];
 
+  /**
+   * Triages the issue afresh, with the Owner's answers, and keeps the
+   * decision. An answer (`answered`) that leaves it unclear keeps the
+   * Notice there is, if still open; otherwise any earlier Notice is taken
+   * off the board.
+   */
+  const triageAfresh = async (
+    floor: FloorRecord,
+    issue: Issue,
+    previous: TriageRecord | undefined,
+    planned: Extract<Routing, { kind: "planned" }> | undefined,
+    answers: readonly TriageAnswer[],
+    answered: boolean,
+  ): Promise<TriageDecision> => {
+    const manager = await managerOf(floor);
+    const workRoles = await choosableRolesOf(floor);
+    const labelled = rolesLabelled(issue.labels, workRoles);
+    // The Model chooses the Role only when neither the Plan nor a label
+    // gives one.
+    const judged = await judge(
+      floor,
+      manager,
+      issue,
+      planned === undefined && labelled.length === 0 ? workRoles : [],
+      answers,
+    );
+    // A `size:` label forces the Size, whoever judged the rest.
+    const forced = sizeOfLabels(issue.labels);
+    const judgement: Judgement =
+      forced === undefined
+        ? judged
+        : { ...judged, size: forced, sizeFrom: "label" };
+    const base = {
+      floorId: floor.id,
+      issue: issue.number,
+      priority: judgement.priority,
+      size: judgement.size,
+      judgedBy: judgement.judgedBy,
+      agentId: manager.id,
+      fingerprint: issueFingerprint(issue, answers),
+      answers,
+      triagedAt: now(),
+    };
+    // Still waiting on the Owner, after an answer: the Notice stays.
+    const kept =
+      answered && judgement.outcome === "unclear"
+        ? await openNotice(previous?.noticeId)
+        : undefined;
+    if (kept === undefined) {
+      // The text changed since the Owner was asked: that Notice is stale.
+      await closeStale(previous?.noticeId);
+    }
+    if (judgement.outcome === "clear") {
+      await publish(base, "clear");
+      return settle(
+        floor,
+        issue,
+        manager,
+        base,
+        planned ?? routingOf(workRoles, labelled, judgement),
+        triageLines(manager, judgement, answered),
+      );
+    }
+    const notice =
+      kept ??
+      (await notices.raise({
+        kind: "action",
+        title:
+          `Unclear issue needs your input: #${String(issue.number)} ${issue.title}`.slice(
+            0,
+            200,
+          ),
+        floorId: floor.id,
+        agentId: manager.id,
+        issue: { number: issue.number, url: issue.htmlUrl },
+        actions: [{ id: triageActions.workAsItIs, label: "Work it as it is" }],
+      }));
+    const record: TriageRecord = {
+      ...base,
+      status: "waiting",
+      noticeId: notice.id,
+      role: null,
+      candidates: [],
+    };
+    await store.put(record);
+    await publish(record, "unclear");
+    await comment(
+      floor,
+      issue.number,
+      commentOf(triageLines(manager, judgement, answered)),
+    );
+    return { proceed: false };
+  };
+
+  /** The Notice, while it is still open; undefined otherwise. */
+  const openNotice = async (
+    noticeId: string | null | undefined,
+  ): Promise<NoticeRecord | undefined> => {
+    if (noticeId == null) {
+      return undefined;
+    }
+    try {
+      const notice = await notices.get(noticeId);
+      return notice.dismissedAt === null && notice.actedAt === null
+        ? notice
+        : undefined;
+    } catch (error) {
+      if (!(error instanceof NoticeError)) {
+        report(error);
+      }
+      return undefined;
+    }
+  };
+
   return {
     async check(floor, issue, given = {}) {
-      const fingerprint = issueFingerprint(issue);
       let previous = await store.get(floor.id, issue.number);
+      const answers = previous?.answers ?? [];
+      const fingerprint = issueFingerprint(issue, answers);
       const planned =
         given.planned === undefined || given.planned.length === 0
           ? undefined
@@ -1025,73 +1210,22 @@ export function createTriage(options: TriageOptions): Triage {
           ? { proceed: true, priority: previous.priority }
           : routeAgain(floor, issue, previous);
       }
-      const manager = await managerOf(floor);
-      const workRoles = await choosableRolesOf(floor);
-      const labelled = rolesLabelled(issue.labels, workRoles);
-      // The Model chooses the Role only when neither the Plan nor a label
-      // gives one.
-      const judged = await judge(
-        floor,
-        manager,
-        issue,
-        planned === undefined && labelled.length === 0 ? workRoles : [],
-      );
-      // A `size:` label forces the Size, whoever judged the rest.
-      const forced = sizeOfLabels(issue.labels);
-      const judgement: Judgement =
-        forced === undefined
-          ? judged
-          : { ...judged, size: forced, sizeFrom: "label" };
-      const base = {
-        floorId: floor.id,
-        issue: issue.number,
-        priority: judgement.priority,
-        size: judgement.size,
-        judgedBy: judgement.judgedBy,
-        agentId: manager.id,
-        fingerprint,
-        triagedAt: now(),
-      };
-      // The text changed since the Owner was asked: that Notice is stale.
-      await closeStale(previous?.noticeId);
-      if (judgement.outcome === "clear") {
-        await publish(base, "clear");
-        return settle(
-          floor,
-          issue,
-          manager,
-          base,
-          planned ?? routingOf(workRoles, labelled, judgement),
-          triageLines(manager, judgement),
-        );
+      return triageAfresh(floor, issue, previous, planned, answers, false);
+    },
+
+    async answer(floor, issue, given) {
+      const previous = await store.get(floor.id, issue.number);
+      if (previous?.status !== "waiting") {
+        return undefined;
       }
-      const notice = await notices.raise({
-        kind: "action",
-        title:
-          `Unclear issue needs your input: #${String(issue.number)} ${issue.title}`.slice(
-            0,
-            200,
-          ),
-        floorId: floor.id,
-        agentId: manager.id,
-        issue: { number: issue.number, url: issue.htmlUrl },
-        actions: [{ id: triageActions.workAsItIs, label: "Work it as it is" }],
-      });
-      const record: TriageRecord = {
-        ...base,
-        status: "waiting",
-        noticeId: notice.id,
-        role: null,
-        candidates: [],
-      };
-      await store.put(record);
-      await publish(record, "unclear");
-      await comment(
-        floor,
-        issue.number,
-        commentOf(triageLines(manager, judgement)),
-      );
-      return { proceed: false };
+      const earlier = previous.answers ?? [];
+      // The same comment twice is one answer.
+      const answers = earlier.some(
+        ({ commentId }) => commentId === given.commentId,
+      )
+        ? earlier
+        : [...earlier, { ...given, text: redactor.redactText(given.text) }];
+      return triageAfresh(floor, issue, previous, undefined, answers, true);
     },
 
     async priority(floorId, issue) {

@@ -9,13 +9,26 @@ import { and, eq } from "drizzle-orm";
 
 // Where the Manager's triage of each issue is kept (PRD FR-23): the
 // `issue_triage` table, or memory for tests. One record per issue: its
-// latest triage, with the work Role chosen for it (ADR 0003).
+// latest triage, with the work Role chosen for it (ADR 0003), and the
+// Owner's answers to its questions (Steering work in flight PRD, FR-183).
 
 /**
  * `clear`: it may be worked. `waiting`: for the Owner's answer. `routing`:
  * clear, but waiting for the Owner to choose which work Role works it.
  */
 export type TriageStatus = "clear" | "waiting" | "routing";
+
+/**
+ * The Owner's answer to triage's questions: an Owner Comment on the issue
+ * while it waited (FR-183).
+ */
+export interface TriageAnswer {
+  /** GitHub's id for the comment. */
+  readonly commentId: number;
+  /** What the Owner wrote after `@ai-office`, redacted. */
+  readonly text: string;
+  readonly createdAt: string;
+}
 
 export interface TriageRecord {
   readonly floorId: string;
@@ -41,6 +54,8 @@ export interface TriageRecord {
    * Sizes.
    */
   readonly size: IssueSize | null;
+  /** The Owner's answers to its questions, oldest first; none when absent. */
+  readonly answers?: readonly TriageAnswer[];
   readonly triagedAt: Date;
 }
 
@@ -53,6 +68,13 @@ export interface TriageStore {
 const key = (floorId: string, issue: number): string =>
   `${floorId}#${String(issue)}`;
 
+/** A copy of the record, its lists copied too. */
+const copied = (record: TriageRecord): TriageRecord => ({
+  ...record,
+  candidates: [...record.candidates],
+  answers: [...(record.answers ?? [])],
+});
+
 /** Keeps triage in memory: for tests. */
 export function memoryTriageStore(): TriageStore & {
   readonly records: Map<string, TriageRecord>;
@@ -62,17 +84,10 @@ export function memoryTriageStore(): TriageStore & {
     records,
     get: (floorId, issue) => {
       const record = records.get(key(floorId, issue));
-      return Promise.resolve(
-        record === undefined
-          ? undefined
-          : { ...record, candidates: [...record.candidates] },
-      );
+      return Promise.resolve(record === undefined ? undefined : copied(record));
     },
     put(record) {
-      records.set(key(record.floorId, record.issue), {
-        ...record,
-        candidates: [...record.candidates],
-      });
+      records.set(key(record.floorId, record.issue), copied(record));
       return Promise.resolve();
     },
   };
@@ -92,6 +107,7 @@ const toRecord = (row: TriageRow): TriageRecord => ({
   role: row.role,
   candidates: row.candidates as string[],
   size: issueSizes.find((size) => size === row.size) ?? null,
+  answers: row.answers as TriageAnswer[],
   triagedAt: row.triagedAt,
 });
 
@@ -111,7 +127,11 @@ export function databaseTriageStore(db: Database): TriageStore {
     async put(record) {
       await db
         .insert(issueTriage)
-        .values({ ...record, candidates: [...record.candidates] })
+        .values({
+          ...record,
+          candidates: [...record.candidates],
+          answers: [...(record.answers ?? [])],
+        })
         .onConflictDoUpdate({
           target: [issueTriage.floorId, issueTriage.issue],
           set: {
@@ -124,6 +144,7 @@ export function databaseTriageStore(db: Database): TriageStore {
             role: record.role,
             candidates: [...record.candidates],
             size: record.size,
+            answers: [...(record.answers ?? [])],
             triagedAt: record.triagedAt,
           },
         });
