@@ -874,7 +874,7 @@ describe("A1-5: changes to the Owner's credentials in the Activity Feed (FR-52)"
             after: "Pen test tool",
           },
         ],
-        by: expect.objectContaining({ kind: "password" }),
+        by: { kind: "password", name: expect.any(String) as unknown },
       },
     ]);
     expect(JSON.stringify(feed)).not.toContain(key);
@@ -969,7 +969,7 @@ describe("A1-9: retiring the first Owner password", () => {
         scope: "security",
         keys: ["ownerPasswords.replaced"],
         changes: [{ key: "ownerPasswords.replaced", hidden: true }],
-        by: expect.objectContaining({ kind: "password" }),
+        by: { kind: "password", name: expect.any(String) as unknown },
       },
     ]);
     expect(JSON.stringify(feed)).not.toContain(replacement);
