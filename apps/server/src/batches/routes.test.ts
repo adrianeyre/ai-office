@@ -205,6 +205,7 @@ const cases: [string, (stores: OfficeStores) => Promise<void>][] = [
           summary: "Version 2.",
           editedFrom: null,
           changesRequested: null,
+          filed: [],
           createdAt: later.toISOString(),
         },
         acknowledgements: [

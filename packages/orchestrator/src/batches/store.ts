@@ -19,6 +19,7 @@ import {
   type BatchStatus,
   type KickoffResponse,
   type PlanDrafter,
+  type PlanFiled,
   type PlanItem,
   type PlanLeftOut,
   type PlanOverlap,
@@ -114,11 +115,18 @@ export interface PlanContent {
    * against (redacted; FR-188); none (or null) otherwise.
    */
   readonly changesRequested?: string | null;
+  /**
+   * The issues the Manager filed for the Owner's requests for changes that
+   * this version still plans, with the issue each was split from (FR-188,
+   * §5 scenario 6); none otherwise.
+   */
+  readonly filed?: readonly PlanFiled[];
 }
 
 export interface PlanRecord extends PlanContent {
   readonly editedFrom: number | null;
   readonly changesRequested: string | null;
+  readonly filed: readonly PlanFiled[];
   readonly batchId: number;
   readonly version: number;
   /** The Floor's Manager, whose Plan it is. */
@@ -160,6 +168,11 @@ export interface BatchStore {
     at: Date,
     planCheck?: PlanCheck | null,
   ): Promise<PlanRecord>;
+  /**
+   * Adds issues the Manager filed for the Owner's request for changes to
+   * the Batch's issues (FR-188), each once.
+   */
+  addIssues(batchId: number, issues: readonly number[]): Promise<void>;
   /** A Batch's Plans, oldest version first. */
   plans(batchId: number): Promise<PlanRecord[]>;
   latestPlan(batchId: number): Promise<PlanRecord | undefined>;
@@ -218,6 +231,7 @@ export function memoryBatchStore(): BatchStore & {
       ...plan,
       editedFrom: plan.editedFrom ?? null,
       changesRequested: plan.changesRequested ?? null,
+      filed: plan.filed ?? [],
       batchId,
       version,
       agentId,
@@ -315,6 +329,17 @@ export function memoryBatchStore(): BatchStore & {
       return Promise.resolve(
         latest === undefined ? undefined : copyPlan(latest),
       );
+    },
+
+    addIssues(batchId, issues) {
+      const record = records.get(batchId);
+      if (record !== undefined) {
+        records.set(batchId, {
+          ...record,
+          issues: [...new Set([...record.issues, ...issues])],
+        });
+      }
+      return Promise.resolve();
     },
 
     markInProgress(id, at) {
@@ -456,6 +481,7 @@ const {
   overlaps: overlapsSchema,
   parallel: parallelSchema,
   leftOut: leftOutSchema,
+  filed: filedSchema,
 } = planSchema.shape;
 
 const planOf = (row: PlanRow): PlanRecord => ({
@@ -470,6 +496,7 @@ const planOf = (row: PlanRow): PlanRecord => ({
   leftOut: leftOutSchema.parse(row.leftOut),
   editedFrom: row.editedFrom,
   changesRequested: row.changesRequested,
+  filed: filedSchema.parse(row.filed),
   createdAt: row.createdAt,
 });
 
@@ -491,6 +518,7 @@ const planValues = (
   leftOut: plan.leftOut,
   editedFrom: plan.editedFrom ?? null,
   changesRequested: plan.changesRequested ?? null,
+  filed: plan.filed ?? [],
   createdAt: at,
 });
 
@@ -616,6 +644,25 @@ export function databaseBatchStore(db: Database): BatchStore {
         .orderBy(desc(plans.version))
         .limit(1);
       return row === undefined ? undefined : planOf(row);
+    },
+
+    async addIssues(batchId, issues) {
+      if (issues.length === 0) {
+        return;
+      }
+      await db.transaction(async (tx) => {
+        const [row] = await tx
+          .select({ issues: batches.issues })
+          .from(batches)
+          .where(eq(batches.id, batchId))
+          .for("update");
+        if (row !== undefined) {
+          await tx
+            .update(batches)
+            .set({ issues: [...new Set([...row.issues, ...issues])] })
+            .where(eq(batches.id, batchId));
+        }
+      });
     },
 
     async markInProgress(id, at) {

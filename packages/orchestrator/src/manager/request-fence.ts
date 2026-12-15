@@ -132,18 +132,33 @@ export function fencedPaths(
   decision: Extract<ChatRequest, { readonly decision: "batch" }>,
   ownerWords: readonly string[],
 ): FencedPath[] {
-  const owner = ownerWords.flatMap(wordsOf);
-  const candidates = [
-    ...decision.issues.flatMap((issue) => [
-      ...issue.files,
-      ...pathsIn(
-        [issue.title, issue.body, ...issue.acceptanceCriteria].join("\n"),
+  return fencedIn(
+    [
+      ...decision.issues.flatMap((issue) => [
+        ...issue.files,
+        ...pathsIn(
+          [issue.title, issue.body, ...issue.acceptanceCriteria].join("\n"),
+        ),
+      ]),
+      ...decision.roles.flatMap((role) =>
+        pathsIn([role.description, role.instructions].join("\n")),
       ),
-    ]),
-    ...decision.roles.flatMap((role) =>
-      pathsIn([role.description, role.instructions].join("\n")),
-    ),
-  ];
+    ],
+    ownerWords,
+  );
+}
+
+/**
+ * Of `candidates` (paths an issue the Manager would file names), those
+ * only the Owner may ask for and the Owner's own words do not name: as
+ * `fencedPaths`, for issues filed for a request for changes to a Plan
+ * (FR-188).
+ */
+export function fencedIn(
+  candidates: readonly string[],
+  ownerWords: readonly string[],
+): FencedPath[] {
+  const owner = ownerWords.flatMap(wordsOf);
   const fenced = new Map<string, FencedPath>();
   for (const path of candidates) {
     const key = normal(path);
