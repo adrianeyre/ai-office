@@ -2,6 +2,7 @@ import type { EventBus } from "@ai-office/events";
 import type { GitHubApp } from "@ai-office/github";
 import {
   createRedactor,
+  ownerNoteHeading,
   type PipelineStage,
   type Redactor,
 } from "@ai-office/shared";
@@ -48,7 +49,10 @@ import { nothingToSendBack } from "./instructions.ts";
 // taking the label off its pull request and dismissing the issue's action
 // Notices, which it answers), sends a fix to the work Role it concerns
 // when a Plan gave the issue several, says so on the pull request's
-// timeline, and queues the coder's work. An issue that became ready to
+// timeline, and queues the coder's work. A note sent from AI Office
+// (FR-189) is posted there in full, headed "From the Owner, via AI
+// Office:", so GitHub keeps the record; the Owner Comment reader never
+// reads that comment again (`./owner-comments.ts`). An issue that became ready to
 // merge, merged or closed meanwhile is not moved: the App replies that
 // there is nothing to send back.
 
@@ -71,6 +75,11 @@ export interface SendBackInput {
   readonly source: OwnerSendBackSource;
   /** The comment on GitHub it came from, or that records it. */
   readonly url?: string;
+  /**
+   * Only from this stage: "Send back to the coder" (FR-189) is for an
+   * issue at `needs-human`. Elsewhere nothing is sent back.
+   */
+  readonly onlyFrom?: PipelineStage;
 }
 
 /** Where the issue is when there is nothing to send back. */
@@ -94,7 +103,9 @@ export type SendBackResult =
       readonly reply: string;
     }
   /** The issue is not in the pipeline: nothing moved. */
-  | { readonly status: "not_in_pipeline" };
+  | { readonly status: "not_in_pipeline" }
+  /** The issue is in flight, but not at the stage asked for: nothing moved. */
+  | { readonly status: "not_at_stage"; readonly stage: PipelineStage };
 
 export interface OwnerSendBacks {
   /**
@@ -312,10 +323,24 @@ export function createOwnerSendBacks(
       const links = pending.flatMap(({ url }) =>
         url === undefined ? [] : [url],
       );
+      // Notes sent from AI Office (FR-189): posted in full, so GitHub keeps
+      // the record, under the heading the Owner Comment reader skips.
+      const notes = pending.filter(({ source }) => source === "ai-office");
       await client
         .createComment(
           pullRequest.number,
           [
+            ...(notes.length === 0
+              ? []
+              : [
+                  ownerNoteHeading,
+                  "",
+                  ...notes.flatMap(({ text }, index) => [
+                    ...(index === 0 ? [] : [""]),
+                    ...text.split("\n").map((line) => `> ${line}`),
+                  ]),
+                  "",
+                ]),
             `**Sent back by the Owner** in AI Office${from === "needs-work" ? "" : `, from \`${from}\``}.`,
             "",
             `The coder's next round takes the Owner's ${pending.length === 1 ? "comment" : `${String(pending.length)} comments`} first, as blocking, ahead of the reviewers', needing no Proof. It is the Owner's round: it counts toward no Round Cap.${
@@ -353,6 +378,9 @@ export function createOwnerSendBacks(
     }
     if (place.kind === "out") {
       return { status: "not_in_pipeline" };
+    }
+    if (input.onlyFrom !== undefined && place.stage !== input.onlyFrom) {
+      return { status: "not_at_stage", stage: place.stage };
     }
     const text = redactor.redactText(input.instruction.text).trim();
     const key = keyOf(floor.id, input.issue);
@@ -450,6 +478,7 @@ export function createOwnerSendBacks(
           ),
         };
       case "not_in_pipeline":
+      case "not_at_stage":
         return { action: "recorded" };
     }
   };

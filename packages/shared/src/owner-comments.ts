@@ -1,3 +1,7 @@
+import { z } from "zod";
+
+import { pipelineStages } from "./pipeline.ts";
+
 // Owner Comments (Steering work in flight PRD, FR-181 to FR-187; ADR
 // 0022): a comment on a Floor's issue or pull request steers its work when
 // GitHub reports its author as the Owner login, it starts with
@@ -52,3 +56,50 @@ export type OwnerCommentAction = (typeof ownerCommentActions)[number];
 
 /** How much of an Owner Comment its event keeps, redacted (FR-187). */
 export const maxOwnerCommentEventText = 500;
+
+/**
+ * What heads the note the App posts on the pull request when the Owner
+ * sends a `needs-human` pull request back to the coder from AI Office
+ * (FR-189). GitHub keeps the record; the comment is never read again as
+ * an Owner Comment.
+ */
+export const ownerNoteHeading = "From the Owner, via AI Office:";
+
+/** Whether a comment's text is the App's record of a note from AI Office. */
+export const isOwnerNoteFromAiOffice = (body: string): boolean =>
+  body.trimStart().startsWith(ownerNoteHeading);
+
+/** The most a note sent back to the coder from AI Office may say (FR-189). */
+export const maxOwnerNote = 2000;
+
+/**
+ * The body of `POST /api/floors/:floorId/issues/:issue/send-back`: "Send
+ * back to the coder" (FR-189), with what the coder is to do.
+ */
+export const sendBackToCoderRequestSchema = z.object({
+  note: z
+    .string()
+    .trim()
+    .min(1, "Say what the coder is to do.")
+    .max(maxOwnerNote, `A note is at most ${String(maxOwnerNote)} characters.`),
+});
+export type SendBackToCoderRequest = z.infer<
+  typeof sendBackToCoderRequestSchema
+>;
+
+/** What `POST /api/floors/:floorId/issues/:issue/send-back` answers. */
+export const sendBackToCoderResponseSchema = z.object({
+  /** Where the issue was sent back from: `needs-human`. */
+  from: z.enum(pipelineStages),
+  /** Back at `needs-work` at once, or once the step running on it ends. */
+  when: z.enum(["now", "after_step"]),
+});
+export type SendBackToCoderResponse = z.infer<
+  typeof sendBackToCoderResponseSchema
+>;
+
+/** Why "Send back to the coder" was refused. */
+export const sendBackErrorCodes = {
+  /** The issue is not at `needs-human`: nothing was sent back. */
+  notNeedsHuman: "not_needs_human",
+} as const;

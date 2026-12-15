@@ -368,6 +368,114 @@ describe("an Owner Comment on work in flight (FR-184)", () => {
     ).toMatchObject([{ source: "ai-office", status: "applied" }]);
   });
 
+  it("from AI Office, posts the note on the pull request headed as the Owner's, which the Owner Comment reader never acts on (FR-189)", async () => {
+    const setup = await setUp();
+    inPipeline(setup, "needs-human");
+    const pull = await pullRequest(setup);
+    setup.github.setLabel(webShop, pull.number, "needs-human", {
+      actor: setup.github.botLogin,
+    });
+    const notice = await setup.notices.raise({
+      kind: "action",
+      title: "Review Loop conflict between Roles: QA failed PR #2 (#1)",
+      floorId: setup.floor.id,
+      issue: {
+        number: 1,
+        url: "https://github.com/adrianeyre/web-shop/issues/1",
+      },
+      pullRequest: { number: pull.number, url: pull.htmlUrl },
+    });
+    setup.wait(minute);
+
+    expect(
+      await setup.sendBacks.sendBack({
+        floorId: setup.floor.id,
+        issue: 1,
+        instruction: {
+          text: "QA is right, the empty-basket case must show the message.\n@ai-office and keep the tests",
+        },
+        source: "ai-office",
+        onlyFrom: "needs-human",
+      }),
+    ).toEqual({ status: "sent_back", from: "needs-human", when: "now" });
+
+    // One comment: the note, headed, then what the send-back does.
+    const said = await commentsOn(setup, pull.number);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toBe(
+      [
+        "From the Owner, via AI Office:",
+        "",
+        "> QA is right, the empty-basket case must show the message.",
+        "> @ai-office and keep the tests",
+        "",
+        "**Sent back by the Owner** in AI Office, from `needs-human`.",
+        "",
+        "The coder's next round takes the Owner's comment first, as blocking, ahead of the reviewers', needing no Proof. It is the Owner's round: it counts toward no Round Cap.",
+      ].join("\n"),
+    );
+    expect(await labelsOf(setup, pull.number)).toEqual([]);
+    expect((await setup.notices.get(notice.id)).dismissedAt).not.toBeNull();
+    expect(setup.queue.items).toMatchObject([
+      { floorId: setup.floor.id, issue: 1, stage: "needs-work" },
+    ]);
+
+    // Read by the Owner Comment reader, by delivery and by poll, it does
+    // nothing more: the App wrote it, and it carries the heading.
+    const [posted] = (
+      await setup.github.repository(webShop).listComments(pull.number)
+    ).filter(({ author }) => author === setup.github.botLogin);
+    if (posted === undefined) {
+      throw new Error("The App posted the note.");
+    }
+    expect(
+      await setup.ownerComments.received(setup.floor, {
+        kind: "comment",
+        id: posted.id,
+        nodeId: posted.nodeId,
+        issue: pull.number,
+        onPullRequest: true,
+        author: posted.author,
+        body: posted.body,
+        createdAt: posted.createdAt,
+        htmlUrl: posted.htmlUrl,
+      }),
+    ).toMatchObject({ status: "ignored" });
+    setup.wait(minute);
+    expect((await setup.ownerComments.poll(setup.floor)).acted).toEqual([]);
+    expect(
+      await setup.stores.reviews.ownerSendBacks(setup.floor.id, 1),
+    ).toHaveLength(1);
+  });
+
+  it.each<PipelineStage>([
+    "needs-work",
+    "needs-review",
+    "needs-qa",
+    "needs-docs",
+  ])(
+    "from AI Office, only from needs-human: at %s nothing is sent back",
+    async (stage) => {
+      const setup = await setUp();
+      inPipeline(setup, stage);
+      const pull = await pullRequest(setup);
+      expect(
+        await setup.sendBacks.sendBack({
+          floorId: setup.floor.id,
+          issue: 1,
+          instruction: { text: "Show the message." },
+          source: "ai-office",
+          onlyFrom: "needs-human",
+        }),
+      ).toEqual({ status: "not_at_stage", stage });
+      expect(await labelsOf(setup, 1)).toEqual(["ai-office", stage]);
+      expect(await commentsOn(setup, pull.number)).toEqual([]);
+      expect(
+        await setup.stores.reviews.ownerSendBacks(setup.floor.id, 1),
+      ).toEqual([]);
+    },
+  );
+
   it("with nothing asked after @ai-office, sends nothing back", async () => {
     const setup = await setUp();
     inPipeline(setup, "needs-review");

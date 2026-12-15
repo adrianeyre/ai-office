@@ -1,6 +1,7 @@
 import type { EventBus } from "@ai-office/events";
 import {
   floorErrorCodes,
+  isPipelineStage,
   pipelineStages,
   type FloorWallBoard,
   type WallBoardIssue,
@@ -28,6 +29,10 @@ import {
 // handed to review that wait on their verdicts, and whether it is paused
 // at a Token Cap. Scheduled work (Steering work in flight PRD, FR-177) is
 // marked, and says when it waits behind the Owner's work on any Floor.
+// An issue handed to the Owner at `needs-human` is on it too, waiting for
+// the Owner, by the latest stage its events moved it to: its card is where
+// the Owner sends it back to the coder from (Steering work in flight PRD,
+// FR-189).
 
 export interface WallBoard {
   /** A Floor's wall board, archived or not. */
@@ -104,6 +109,68 @@ export function createWallBoard(options: WallBoardOptions): WallBoard {
       )
     ).flat();
 
+  /**
+   * The Floor's issues at `needs-human`, lowest first, by the latest stage
+   * the events moved each to (and not merged since), among its last
+   * `defaultReadLimit` moves. None is in the work queue: they wait for the
+   * Owner.
+   */
+  const atNeedsHuman = async (
+    floorId: string,
+    queued: ReadonlySet<number>,
+  ): Promise<number[]> => {
+    const moves = await events.history({
+      filter: {
+        floorId,
+        types: ["issue.label_changed", "pull_request.merged"],
+      },
+      limit: 500,
+    });
+    const latest = new Map<number, string>();
+    // Newest first: the first stage move, or merge, of each issue decides.
+    for (const { event } of moves) {
+      if (event.type === "pull_request.merged") {
+        if (!latest.has(event.issue)) {
+          latest.set(event.issue, "merged");
+        }
+      } else if (
+        event.type === "issue.label_changed" &&
+        !latest.has(event.issue) &&
+        ((event.to !== null && isPipelineStage(event.to)) ||
+          (event.from !== null && isPipelineStage(event.from)))
+      ) {
+        latest.set(event.issue, event.to ?? "out");
+      }
+    }
+    return [...latest]
+      .filter(([issue, to]) => to === "needs-human" && !queued.has(issue))
+      .map(([issue]) => issue)
+      .sort((a, b) => a - b);
+  };
+
+  /** An issue handed to the Owner, waiting for them. */
+  const needsHumanOf = async (
+    floor: FloorRecord,
+    issue: number,
+  ): Promise<WallBoardIssue> => {
+    const [url, pullRequest, verdicts, reports] = await Promise.all([
+      issueUrl(floor, issue),
+      pullRequestOf(floor.id, issue),
+      reviews.verdicts(floor.id, issue),
+      reviews.qaReports(floor.id, issue),
+    ]);
+    return {
+      issue,
+      url,
+      stage: "needs-human",
+      status: "waiting",
+      agentIds: [],
+      pullRequest,
+      reviewRounds: new Set(verdicts.map(({ round }) => round)).size,
+      qaRounds: reports.length,
+    };
+  };
+
   const issueOf = async (
     floor: FloorRecord,
     item: WorkItem,
@@ -155,13 +222,22 @@ export function createWallBoard(options: WallBoardOptions): WallBoard {
           (item) => item.status === "queued" && item.agentId === agentId,
         ).length;
       const inReview = await handedToReview(floorId, onFloor);
+      const handedToOwner = await atNeedsHuman(
+        floorId,
+        new Set(onFloor.map(({ issue }) => issue)),
+      );
       return {
         floorId,
         roundCap: floor.roundCap,
         qaRoundCap,
-        issues: await Promise.all(
-          onFloor.map((item) => issueOf(floor, item, active)),
-        ),
+        issues: [
+          ...(await Promise.all(
+            onFloor.map((item) => issueOf(floor, item, active)),
+          )),
+          ...(await Promise.all(
+            handedToOwner.map((issue) => needsHumanOf(floor, issue)),
+          )),
+        ],
         queues: pipelineStages
           .filter((stage) => queuedStages.includes(stage))
           .map((stage) => ({

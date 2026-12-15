@@ -1790,13 +1790,21 @@ export {
   type RecurringGoalUpdate,
 } from "./recurring-goals.ts";
 export {
+  isOwnerNoteFromAiOffice,
   maxOwnerCommentEventText,
+  maxOwnerNote,
   ownerCommentActions,
   ownerCommentKinds,
   ownerCommentPrefix,
   ownerCommentText,
+  ownerNoteHeading,
+  sendBackErrorCodes,
+  sendBackToCoderRequestSchema,
+  sendBackToCoderResponseSchema,
   type OwnerCommentAction,
   type OwnerCommentKind,
+  type SendBackToCoderRequest,
+  type SendBackToCoderResponse,
 } from "./owner-comments.ts";
 export {
   sweepDecisionSchema,

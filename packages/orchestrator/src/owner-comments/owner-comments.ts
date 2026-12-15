@@ -9,6 +9,7 @@ import type {
 import {
   createRedactor,
   intakeLabel,
+  isOwnerNoteFromAiOffice,
   isPipelineStage,
   maxOwnerCommentEventText,
   officeBranchOf,
@@ -39,7 +40,9 @@ import type { OwnerCommentStore } from "./store.ts";
 // - GitHub reports its author as the Owner login, as intake checks an
 //   issue's (collaborators, and the App itself, never count);
 // - its text as created starts with `@ai-office`, in any case, after any
-//   whitespace;
+//   whitespace, and is not the App's record of a note the Owner sent from
+//   AI Office (FR-189), headed "From the Owner, via AI Office:", whoever
+//   GitHub says wrote it;
 // - its issue is in the pipeline, or waits on triage's questions; and
 // - it was created after the issue entered the pipeline: after the first
 //   stage label of its current stay in it, by GitHub's label events, or
@@ -71,6 +74,11 @@ export type OwnerCommentIgnored =
   | "no_prefix"
   /** GitHub no longer has its text as created. */
   | "text_unknown"
+  /**
+   * It is the App's record of a note the Owner sent from AI Office
+   * (FR-189), which was acted on there.
+   */
+  | "from_ai_office"
   /** Its issue is not in the pipeline, nor waiting on triage. */
   | "not_in_pipeline"
   /** It was created before its issue entered the pipeline. */
@@ -283,6 +291,11 @@ export function createOwnerComments(
       typeof found.body === "string" ? found.body : await found.body();
     if (body === null) {
       return { status: "ignored", reason: "text_unknown" };
+    }
+    // The note the Owner sent from AI Office was acted on there: its
+    // record on GitHub is never acted on again.
+    if (isOwnerNoteFromAiOffice(body)) {
+      return { status: "ignored", reason: "from_ai_office" };
     }
     const text = ownerCommentText(body);
     if (text === undefined) {
