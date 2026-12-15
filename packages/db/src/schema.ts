@@ -2148,6 +2148,13 @@ export const issueTriage = pgTable(
      */
     size: text("size"),
     triagedAt: timestamp("triaged_at", { withTimezone: true }).notNull(),
+    /**
+     * The Owner's answers to triage's questions, each an Owner Comment
+     * (Steering work in flight PRD, FR-183), oldest first: `{ commentId,
+     * text, createdAt }`, the text after `@ai-office`, redacted. Triage
+     * reads them with the issue.
+     */
+    answers: jsonb("answers").notNull().default([]),
   },
   (table) => [
     primaryKey({ columns: [table.floorId, table.issue] }),
