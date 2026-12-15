@@ -633,6 +633,46 @@ default branch, was rebased onto it (and at which commit), or conflicted
 refused push), the issue is let go at `needs-work`, the Agent's status
 becomes `blocked`, and an action Notice, "Agent blocked", says why.
 
+### Why this work exists
+
+An issue worked as part of a [Batch](batches-and-memory.md) carries the
+reason it exists to every Agent that works it (Steering work in flight
+PRD, FR-173, FR-174). The coder's, each reviewer's, QA's, the docs
+Agent's and the designer's prompts each have a section, "Why this work
+exists", after the issue (and its Spec, if it has one). It says:
+
+- **The Goal.** What the Batch was made for:
+  - a chat request, a `/goal` or a Recurring Goal's run: the Owner's
+    words, quoted as their own (and the Recurring Goal's name);
+  - a "complete issues …" command: the command, such as
+    "complete issues 41, 42";
+  - a Spec's issues: the Spec's title.
+- **The Batch's other issues**, by number and title, or that it is the
+  Batch's only issue.
+- **The Plan's notes on this issue:** the Manager's note and the Owner's
+  annotation from the whiteboard. Each is left out when there is none.
+
+Each Agent is then told what to make of it. The coder does this issue's
+part of the Goal, as the Owner's words and annotation say, and leaves the
+other issues to their own work. A reviewer judges the pull request in the
+light of the Goal: it does not block as out of scope a change the Goal or
+the annotation asks for, nor ask for what another issue of the Batch does.
+QA, the designer and the docs Agent keep to this issue's part.
+
+The section is quoted between `<why>` markers its text cannot close. The
+Owner's words are their own, but an issue's title is only what its author
+wrote, and none of it changes how the Agent works. It is redacted, as Plan
+notes are: a credential in the Goal, a title, a note or an annotation
+never reaches an Agent. It counts toward the prompt's size as any other
+section: the Goal is kept to 2,000 characters, notes and annotations to
+500.
+
+The Goal is kept with the Batch when it is made, so an Agent is told the
+Owner's words as they were then. An issue is told of the newest Batch in
+progress whose latest Plan holds it, once its work in that Batch has
+started. An issue picked up by its `ai-office` label alone, outside any
+Batch, gets no such section: its prompts are as they were.
+
 ### Reviews
 
 Work at `needs-review` is a review round by every one of the Floor's

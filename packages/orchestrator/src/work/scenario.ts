@@ -38,6 +38,7 @@ import {
 
 import { createAgents } from "../agents/agents.ts";
 import type { AgentRecord } from "../agents/store.ts";
+import { whyThisWorkOf } from "../batches/why.ts";
 import { createCoderFlow } from "../coder/coder.ts";
 import {
   createDecisionModel,
@@ -106,7 +107,9 @@ import { memoryWorkQueueStore, type WorkItem } from "./store.ts";
 // flow chooses each task's: mounted into each sandbox, quoted in each
 // reviewer's prompt. An issue filed from a Spec kept in the Floor's
 // Grilling Sessions has its criteria and design in the coder's prompt, and
-// its criteria in each reviewer's.
+// its criteria in each reviewer's. An issue worked in a Batch kept in its
+// stores has why it exists in every Stage's prompt (Steering work in
+// flight PRD, FR-173).
 
 const exec = promisify(execFile);
 export const repository = "adrianeyre/web-shop";
@@ -240,6 +243,8 @@ export interface ScenarioOptions {
    * FR-105): given them, every flow chooses each task's. None otherwise.
    */
   readonly guidelines?: readonly ApprovedGuideline[];
+  /** Issue #1's title and body; "Add a basket!" otherwise. */
+  readonly issue?: { readonly title: string; readonly body: string };
 }
 
 /** The Guidelines a sandbox had mounted, by file name, run by run. */
@@ -786,6 +791,8 @@ export async function scenario(
   // The Spec an issue was filed from, as its session keeps it (FR-116).
   const specs: IssueSpecOf = (floorId, issue) =>
     issueSpec(stores.grilling, floorId, issue);
+  // Why an issue worked in a Batch exists (FR-173).
+  const whyOf = whyThisWorkOf(stores.batches);
   const guidelineProposals = createGuidelineProposals({
     floors: stores.floors,
     agents: stores.agents,
@@ -818,6 +825,7 @@ export async function scenario(
     ...shared,
     ...guidelines,
     specs,
+    whyOf,
   };
   // The Merge Policy waits for CI on its own clock: each wait passes at
   // once, and the checks given finish during the first.
@@ -886,6 +894,7 @@ export async function scenario(
           ...shared,
           ...guidelines,
           specs,
+          whyOf,
         }),
         "needs-qa": createQaFlow(sandboxFlow),
         "needs-docs": createDocsFlow(sandboxFlow),
@@ -938,8 +947,8 @@ export async function scenario(
     events: async () => (await bus.eventsAfter(0)).map(({ event }) => event),
     async run() {
       fake.createIssue(repository, {
-        title: "Add a basket!",
-        body: "Shoppers need a basket they can add to.",
+        title: options.issue?.title ?? "Add a basket!",
+        body: options.issue?.body ?? "Shoppers need a basket they can add to.",
         labels: ["ai-office"],
       });
       for (const { name, actor } of options.issueLabels ?? []) {

@@ -160,6 +160,7 @@ CREATE TABLE "batches" (
 	"chat_message_id" bigint,
 	"one_pull_request" boolean DEFAULT false NOT NULL,
 	"plan_check" jsonb,
+	"goal" jsonb,
 	CONSTRAINT "batches_status" CHECK ("batches"."status" IN ('awaiting_approval', 'in_progress', 'finished')),
 	CONSTRAINT "batches_issues" CHECK (cardinality("batches"."issues") BETWEEN 1 AND 50),
 	CONSTRAINT "batches_started" CHECK (("batches"."status" = 'awaiting_approval') = ("batches"."started_at" IS NULL)),

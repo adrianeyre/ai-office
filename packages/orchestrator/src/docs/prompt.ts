@@ -7,6 +7,7 @@ import {
   roleLines,
   type RoleInstructions,
 } from "../coder/prompt.ts";
+import { withWhyThisWork, type WhyThisWork } from "../batches/why.ts";
 import { agentTrailer, type TrailerAgent } from "../git/identity.ts";
 import {
   withGuidelineProposals,
@@ -33,6 +34,9 @@ import { sharedBranchLines, type SharedBranch } from "../sandbox/branch.ts";
 // (FR-53) are untrusted: each is quoted between markers it cannot close.
 // Its own Handoff may propose memory entries. The prompt never holds a
 // credential.
+// When the issue is worked in a Batch (Steering work in flight PRD,
+// FR-173), it says why the work exists: the Goal, the Batch's other issues
+// and the Plan's notes on it (`../batches/why.ts`).
 
 export interface DocsPromptInput {
   readonly floor: {
@@ -63,6 +67,12 @@ export interface DocsPromptInput {
   readonly pullRequest: number;
   /** The Handoff it takes from QA (or the reviewers), if any. */
   readonly handoff?: HandoffSummary;
+  /**
+   * Why the issue exists, when it is worked in a Batch (Steering work in
+   * flight PRD, FR-173): the Goal, the Batch's other issues and the Plan's
+   * notes on it. None outside a Batch (FR-174).
+   */
+  readonly why?: WhyThisWork;
   /**
    * The Owner's Guidelines for the task, mounted in its sandbox
    * (Guidelines PRD, FR-105 to FR-108); none when absent.
@@ -113,6 +123,7 @@ export function docsPrompt(input: DocsPromptInput): string {
       issue.body.trim() === "" ? "(No description.)" : issue.body.trim(),
     ),
     "</issue>",
+    ...withWhyThisWork(input.why, "docs"),
     ...(input.handoff === undefined
       ? []
       : [

@@ -20,6 +20,7 @@ import {
   approvedIssues,
   specIssues,
   issueSpec,
+  whyThisWorkOf,
   createAiProviders,
   createBatchBranches,
   createBatches,
@@ -1654,6 +1655,10 @@ export async function startOffice(
     github,
     async () => (await officeSettings.intakeSettings()).ownerLogin,
   );
+  // Why each issue worked in a Batch exists (Steering work in flight PRD,
+  // FR-173): its Goal, the Batch's other issues and the Plan's notes on
+  // it, told to every Stage's Agent.
+  const whyOf = whyThisWorkOf(stores.batches, redactor);
   const execute: ExecuteWork | undefined =
     runner === undefined
       ? undefined
@@ -1687,6 +1692,7 @@ export async function startOffice(
                 // it in its session (FR-116).
                 specs: (floorId, issue) =>
                   issueSpec(stores.grilling, floorId, issue),
+                whyOf,
                 roles: stores.roles,
                 turns,
                 batchBranches,
@@ -1741,6 +1747,7 @@ export async function startOffice(
                 // the Owner approved them (FR-116).
                 specs: (floorId, issue) =>
                   issueSpec(stores.grilling, floorId, issue),
+                whyOf,
                 roles: stores.roles,
                 turns,
                 batchBranches,
@@ -1782,6 +1789,7 @@ export async function startOffice(
                 // the Owner approved them, each tested (FR-116).
                 specs: (floorId, issue) =>
                   issueSpec(stores.grilling, floorId, issue),
+                whyOf,
                 roles: stores.roles,
                 batchBranches,
                 onError: (error) => {
@@ -1811,6 +1819,7 @@ export async function startOffice(
                 promptBudget,
                 guidelines: taskGuidelines,
                 guidelineProposals,
+                whyOf,
                 roles: stores.roles,
                 batchBranches,
                 onError: (error) => {
@@ -1848,6 +1857,7 @@ export async function startOffice(
                 sharedMemory,
                 promptBudget,
                 guidelines: taskGuidelines,
+                whyOf,
                 batchBranches,
                 onError: (error) => {
                   logger.warn(

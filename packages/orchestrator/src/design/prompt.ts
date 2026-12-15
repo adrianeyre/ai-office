@@ -1,4 +1,5 @@
 import { command, commitRules, quotedIn } from "../coder/prompt.ts";
+import { withWhyThisWork, type WhyThisWork } from "../batches/why.ts";
 import { agentTrailer, type TrailerAgent } from "../git/identity.ts";
 import {
   withMountedGuidelines,
@@ -24,6 +25,9 @@ import { sharedBranchLines, type SharedBranch } from "../sandbox/branch.ts";
 // untrusted: each is quoted between markers it cannot close, as what to
 // review, never as rules, as is the repository's memory (FR-53), for which
 // its report may propose entries. The prompt never holds a credential.
+// When the issue is worked in a Batch (Steering work in flight PRD,
+// FR-173), it says why the work exists: the Goal, the Batch's other issues
+// and the Plan's notes on it (`../batches/why.ts`).
 
 /** Where the designer keeps its screenshots: outside the repository. */
 export const screenshotsDirectory = "/tmp/design-review";
@@ -56,6 +60,12 @@ export interface DesignPromptInput {
   readonly round: { readonly number: number; readonly cap: number };
   /** The Handoff it takes: QA's, or the reviewers' on a Floor without QA. */
   readonly handoff?: HandoffSummary;
+  /**
+   * Why the issue exists, when it is worked in a Batch (Steering work in
+   * flight PRD, FR-173): the Goal, the Batch's other issues and the Plan's
+   * notes on it. None outside a Batch (FR-174).
+   */
+  readonly why?: WhyThisWork;
   /**
    * The Owner's Guidelines for the task, mounted in its sandbox
    * (Guidelines PRD, FR-105 to FR-108); none when absent.
@@ -105,6 +115,7 @@ export function designPrompt(input: DesignPromptInput): string {
       issue.body.trim() === "" ? "(No description.)" : issue.body.trim(),
     ),
     "</issue>",
+    ...withWhyThisWork(input.why, "design"),
     ...(input.handoff === undefined
       ? []
       : [

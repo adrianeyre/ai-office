@@ -25,6 +25,7 @@ import {
 } from "../context/fresh-start.ts";
 import { modelOf } from "../agents/agents.ts";
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
+import type { WhyThisWorkOf } from "../batches/why.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import { AgentBlockedError } from "../coder/coder.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
@@ -179,6 +180,12 @@ export interface QaFlowOptions {
    * None without it.
    */
   readonly specs?: IssueSpecOf;
+  /**
+   * Why each issue exists, when it is worked in a Batch (Steering work in
+   * flight PRD, FR-173): its Goal, the Batch's other issues and the Plan's
+   * notes on it, told in the prompt. None without it, or outside a Batch.
+   */
+  readonly whyOf?: WhyThisWorkOf;
   /**
    * The office Role library (FR-98): each task reads its Agent's Role
    * from it as the task starts. The built-in Roles when absent.
@@ -603,6 +610,8 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
     });
     // The Spec it was filed from, as the Owner approved it (FR-116).
     const spec = await options.specs?.(floor.id, issue.number);
+    // Why it exists, when it is worked in a Batch (FR-173).
+    const why = await options.whyOf?.(floor.id, issue.number);
     // The repository's own verify Skill, which QA follows (FR-151).
     const verifySkill =
       (await options.verifySkill?.(floor.id).catch(() => false)) === true;
@@ -647,6 +656,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
           ...(handed === undefined ? {} : { handoff: handed.summary }),
           ...(guidelines === undefined ? {} : { guidelines }),
           ...(spec === undefined ? {} : { spec }),
+          ...(why === undefined ? {} : { why }),
           ...(verifySkill ? { verifySkill } : {}),
           ...(memory === undefined ? {} : { memory }),
           ...(agentMemory === undefined ? {} : { agentMemory }),

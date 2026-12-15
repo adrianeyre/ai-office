@@ -1207,6 +1207,13 @@ export {
   whiteboardPath,
 } from "./batches.ts";
 export {
+  batchGoalKinds,
+  batchGoalSchema,
+  maxBatchGoalLength,
+  type BatchGoal,
+  type BatchGoalKind,
+} from "./batches.ts";
+export {
   chatRequestFence,
   chatRequestSchema,
   maxOneOffRoleNameLength,

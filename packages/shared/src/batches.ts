@@ -460,6 +460,39 @@ export const planCheckSchema = z.object({
 });
 export type PlanCheck = z.infer<typeof planCheckSchema>;
 
+/**
+ * What a Batch was made for (Steering work in flight PRD, FR-173), which
+ * each Agent working one of its issues is told:
+ * - `chat`: a request the Owner made in the Manager chat;
+ * - `goal`: a `/goal` the Owner gave there;
+ * - `recurring_goal`: a run of one of the Owner's Recurring Goals;
+ * - `command`: a "complete issues …" command;
+ * - `spec`: filing a Spec's issues.
+ */
+export const batchGoalKinds = [
+  "chat",
+  "goal",
+  "recurring_goal",
+  "command",
+  "spec",
+] as const;
+export type BatchGoalKind = (typeof batchGoalKinds)[number];
+
+/** The most of the Goal's words a Batch keeps. */
+export const maxBatchGoalLength = 2000;
+
+/**
+ * A Batch's Goal: the Owner's words (the chat request, the `/goal` or the
+ * Recurring Goal's text), the command, or the Spec's title, redacted.
+ */
+export const batchGoalSchema = z.object({
+  kind: z.enum(batchGoalKinds),
+  text: z.string().max(maxBatchGoalLength),
+  /** A Recurring Goal's name; absent for the other kinds. */
+  name: z.string().optional(),
+});
+export type BatchGoal = z.infer<typeof batchGoalSchema>;
+
 /** A Batch, with its latest Plan. */
 export const batchSchema = z.object({
   id: z.number().int().positive(),

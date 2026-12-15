@@ -1464,6 +1464,14 @@ export function createChatRequests(options: ChatRequestsOptions): ChatRequests {
             plan,
             filed: numbers,
             ...(recurring === undefined ? {} : { awaitsOwner: true }),
+            // The Owner's words, which every Agent on its issues is told
+            // (Steering work in flight PRD, FR-173).
+            goal:
+              recurring !== undefined
+                ? { kind: "recurring_goal", text: asked, name: recurring.name }
+                : readGoalCommand(message.text) === undefined
+                  ? { kind: "chat", text: message.text }
+                  : { kind: "goal", text: asked },
           },
           { onePullRequest },
         );
