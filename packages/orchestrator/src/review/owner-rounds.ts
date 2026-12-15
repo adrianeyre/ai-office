@@ -1,5 +1,6 @@
 import type {
   OwnerSendBackRecord,
+  QaReportRecord,
   ReviewLoopStore,
   VerdictRecord,
 } from "./store.ts";
@@ -28,6 +29,32 @@ export const countedVerdicts = (
   ownerRounds: readonly number[],
 ): VerdictRecord[] =>
   verdicts.filter(({ round }) => !ownerRounds.includes(round));
+
+/**
+ * The rounds of QA that count toward the caps: all but those that followed
+ * a round of review that was the Owner's, which are part of the Owner's
+ * round. A round of QA follows the latest round of review with a verdict
+ * posted before it.
+ */
+export const countedQaReports = (
+  reports: readonly QaReportRecord[],
+  verdicts: readonly VerdictRecord[],
+  ownerRounds: readonly number[],
+): QaReportRecord[] =>
+  ownerRounds.length === 0
+    ? [...reports]
+    : reports.filter((report) => {
+        const followed = Math.max(
+          0,
+          ...verdicts
+            .filter(
+              ({ createdAt }) =>
+                createdAt.getTime() <= report.createdAt.getTime(),
+            )
+            .map(({ round }) => round),
+        );
+        return !ownerRounds.includes(followed);
+      });
 
 /**
  * How many rounds up to `round`, itself included, count toward the Round

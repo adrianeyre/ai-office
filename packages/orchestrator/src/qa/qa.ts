@@ -62,7 +62,11 @@ import {
   qaConflictOf,
 } from "../review/conflict.ts";
 import { createEscalation } from "../review/escalation.ts";
-import { countedVerdicts, ownerRounds } from "../review/owner-rounds.ts";
+import {
+  countedQaReports,
+  countedVerdicts,
+  ownerRounds,
+} from "../review/owner-rounds.ts";
 import type { ReviewLoopStore } from "../review/store.ts";
 import type { SandboxRun, SandboxRunner } from "../sandbox/runner.ts";
 import type { ExecuteWork } from "../work/queue.ts";
@@ -429,17 +433,19 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
     const verdicts = await reviews.verdicts(floor.id, issue.number);
     const reports = await reviews.qaReports(floor.id, issue.number);
     const pr = `PR #${String(pullRequest.number)} (#${String(issue.number)})`;
-    // The Owner's rounds of review count toward no cap (FR-185).
+    // The Owner's rounds count toward no cap (FR-185): neither their
+    // rounds of review nor the QA that followed them.
+    const owners = await ownerRounds(reviews, floor.id, issue.number);
+    const countedReports = countedQaReports(reports, verdicts, owners);
+    const countedQa = countedReports.length;
+    const ownersQa = reports.length - countedQa;
     const counted = roundsSoFar(
-      countedVerdicts(
-        verdicts,
-        await ownerRounds(reviews, floor.id, issue.number),
-      ),
-      reports,
+      countedVerdicts(verdicts, owners),
+      countedReports,
     );
     const cap =
-      round >= qaRoundCap
-        ? `QA Round Cap reached: ${pr} still fails QA after ${String(round)} ${round === 1 ? "round" : "rounds"}.`
+      countedQa >= qaRoundCap
+        ? `QA Round Cap reached: ${pr} still fails QA after ${String(countedQa)} ${countedQa === 1 ? "round" : "rounds"}${ownersQa === 0 ? "" : `, besides the Owner's ${String(ownersQa)}`}.`
         : counted >= overallRoundCap(floor.roundCap)
           ? `Overall cap reached: ${pr} still fails after ${String(counted)} rounds of review and QA.`
           : undefined;

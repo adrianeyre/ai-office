@@ -990,7 +990,9 @@ than a new one", or, at `needs-human`, from AI Office with
 - **The Owner's round counts toward no cap.** The round of review of what
   the coder delivers is the **Owner's round**. It counts toward no Round
   Cap: not the Review Loop's, not QA's, not the overall cap, nor the Merge
-  Policy's check that every cap was respected. Stall detection ignores it:
+  Policy's check that every cap was respected. The round of QA that
+  follows it is part of it, and counts toward no cap either: a QA Round
+  Cap Notice then reads "after 3 rounds, besides the Owner's 1". Stall detection ignores it:
   it is never judged stalled, and starts no Premise Round. So a Review
   Loop at its Round Cap minus one that the Owner sends back does not
   escalate if the Owner's round still has blocking comments: they go back
