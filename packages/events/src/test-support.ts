@@ -580,6 +580,18 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
       files: ["src/basket.ts"],
     },
   },
+  "push.refused_secret": {
+    type: "push.refused_secret",
+    version: 1,
+    floorId: "web-shop",
+    agentId: "ada",
+    issue: 4,
+    branch: "ai-office/4-add-a-basket",
+    found: [
+      { name: "TEST_DATABASE_URL", file: "test/fixtures/database.json" },
+      { name: "TEST_DATABASE_URL", file: null },
+    ],
+  },
   "pull_request.opened": {
     type: "pull_request.opened",
     version: 1,

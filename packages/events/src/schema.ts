@@ -952,6 +952,25 @@ const branchPushed = event("branch.pushed", {
     })
     .optional(),
 });
+// A push refused (Steering work in flight PRD, FR-193, FR-195; ADR 0023):
+// the branch held the value of one of the Floor's Secrets, so nothing was
+// pushed and the issue went to the Owner at `needs-human`. It names each
+// secret and the file it was in (null: a commit's message), never a value.
+const pushRefusedSecret = event("push.refused_secret", {
+  floorId,
+  agentId,
+  issue,
+  branch: z.string().min(1),
+  found: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(128),
+        file: z.string().min(1).max(1000).nullable(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
 const pullRequestOpened = event("pull_request.opened", {
   floorId,
   agentId,
@@ -1556,6 +1575,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   grillingIssueFiled,
   repositoryChanged,
   branchPushed,
+  pushRefusedSecret,
   pullRequestOpened,
   ownerComment,
   pullRequestMerged,

@@ -109,6 +109,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "grilling.issue_filed": "Grilling issue filed",
   "repository.changed": "Repository changed",
   "branch.pushed": "Branch pushed",
+  "push.refused_secret": "Push refused: Floor Secret",
   "pull_request.opened": "Pull request opened",
   "owner.comment": "Owner Comment",
   "pull_request.merged": "Pull request merged",
@@ -284,6 +285,7 @@ export const eventTypeGroups: readonly {
     types: [
       "repository.changed",
       "branch.pushed",
+      "push.refused_secret",
       "pull_request.opened",
       "grilling.documents_written",
       "grilling.pull_request_opened",
@@ -971,6 +973,13 @@ export function describeEvent(
               ? `, rebased onto ${event.rebase.onto} at ${event.rebase.base.slice(0, 7)}`
               : `, not rebased onto ${event.rebase.onto}: ${event.rebase.files === undefined || event.rebase.files.length === 0 ? "it conflicts" : `${event.rebase.files.join(", ")} conflict`}`
       }.`;
+    case "push.refused_secret":
+      return `${event.branch} not pushed for #${String(event.issue)}, by ${agent(event.agentId)}: ${event.found
+        .map(
+          ({ name, file }) =>
+            `Floor Secret ${name} is in ${file ?? "a commit message"}`,
+        )
+        .join("; ")}. Handed to the Owner.`;
     case "pull_request.opened":
       return `Pull request #${String(event.pullRequest)} opened for #${String(event.issue)}, by ${agent(event.agentId)}.`;
     case "grilling.documents_written":
