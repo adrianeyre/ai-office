@@ -709,20 +709,20 @@ describe("a Floor's Skills", () => {
     expect(
       (await events()).filter(({ type }) => type === "config.changed"),
     ).toEqual([
-      {
+      expect.objectContaining({
         type: "config.changed",
         version: 1,
         scope: "floor",
         floorId: "web-shop",
         keys: ["skills.pdf.qa"],
-      },
-      {
+      }),
+      expect.objectContaining({
         type: "config.changed",
         version: 1,
         scope: "floor",
         floorId: "web-shop",
         keys: ["skills.pdf.qa"],
-      },
+      }),
     ]);
   });
 

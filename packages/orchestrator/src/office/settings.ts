@@ -1,5 +1,12 @@
 import { officeSettings, schemaMeta, type Database } from "@ai-office/db";
-import type { EventBus } from "@ai-office/events";
+import {
+  configChanged,
+  sameValue,
+  settingChange,
+  settingChanges,
+  valueAt,
+  type EventBus,
+} from "@ai-office/events";
 import {
   defaultAutoRefreshSettings,
   defaultComboSettings,
@@ -1088,12 +1095,15 @@ export function createOfficeSettings(options: {
       }
       await store.setGitIdentity(identity, now());
       // Which setting changed, never its value.
-      await events.publish({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: ["gitIdentity"],
-      });
+      await events.publish(
+        configChanged({ scope: "office" }, [
+          settingChange(
+            "gitIdentity",
+            current.isDefault ? null : `${current.name} <${current.email}>`,
+            `${identity.name} <${identity.email}>`,
+          ),
+        ]),
+      );
       return { ...identity, isDefault: false };
     },
 
@@ -1111,12 +1121,12 @@ export function createOfficeSettings(options: {
         .map((key) => `intake.${key}`);
       await store.setIntakeSettings(settings, now());
       if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "office",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "office" },
+            settingChanges({ intake: current }, { intake: settings }, keys),
+          ),
+        );
       }
       return { ...settings };
     },
@@ -1135,12 +1145,15 @@ export function createOfficeSettings(options: {
         defaultSandboxConcurrencyLimit;
       await store.setSandboxConcurrencyLimit(concurrencyLimit, now());
       if (current !== concurrencyLimit) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "office",
-          keys: ["sandboxes.concurrencyLimit"],
-        });
+        await events.publish(
+          configChanged({ scope: "office" }, [
+            settingChange(
+              "sandboxes.concurrencyLimit",
+              current,
+              concurrencyLimit,
+            ),
+          ]),
+        );
       }
       return { concurrencyLimit };
     },
@@ -1153,12 +1166,11 @@ export function createOfficeSettings(options: {
       const current = (await store.gatewayStoreBodies()) ?? true;
       await store.setGatewayStoreBodies(settings.store, now());
       if (current !== settings.store) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "gateway",
-          keys: ["requestBodies.store"],
-        });
+        await events.publish(
+          configChanged({ scope: "gateway" }, [
+            settingChange("requestBodies.store", current, settings.store),
+          ]),
+        );
       }
       return { store: settings.store };
     },
@@ -1180,12 +1192,16 @@ export function createOfficeSettings(options: {
         .map((key) => `loadBalancing.${key}`);
       await store.setLoadBalancing(settings, now());
       if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "gateway",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "gateway" },
+            settingChanges(
+              { loadBalancing: current },
+              { loadBalancing: settings },
+              keys,
+            ),
+          ),
+        );
       }
       return { ...settings };
     },
@@ -1207,12 +1223,12 @@ export function createOfficeSettings(options: {
         .map((key) => `retries.${key}`);
       await store.setGatewayRetries(settings, now());
       if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "gateway",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "gateway" },
+            settingChanges({ retries: current }, { retries: settings }, keys),
+          ),
+        );
       }
       return { ...settings };
     },
@@ -1234,12 +1250,16 @@ export function createOfficeSettings(options: {
         .map((key) => `usageThrottling.${key}`);
       await store.setUsageThrottling(settings, now());
       if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "gateway",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "gateway" },
+            settingChanges(
+              { usageThrottling: current },
+              { usageThrottling: settings },
+              keys,
+            ),
+          ),
+        );
       }
       return { ...settings };
     },
@@ -1255,12 +1275,11 @@ export function createOfficeSettings(options: {
         (await store.promptCacheTtl()) ?? defaultPromptCacheSettings.ttl;
       await store.setPromptCacheTtl(settings.ttl, now());
       if (current !== settings.ttl) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "gateway",
-          keys: ["promptCache.ttl"],
-        });
+        await events.publish(
+          configChanged({ scope: "gateway" }, [
+            settingChange("promptCache.ttl", current, settings.ttl),
+          ]),
+        );
       }
       return { ttl: settings.ttl };
     },
@@ -1279,12 +1298,11 @@ export function createOfficeSettings(options: {
         defaultAutoRefreshSettings.enabled;
       await store.setGatewayAutoRefresh(settings.enabled, now());
       if (current !== settings.enabled) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "gateway",
-          keys: ["autoRefresh.enabled"],
-        });
+        await events.publish(
+          configChanged({ scope: "gateway" }, [
+            settingChange("autoRefresh.enabled", current, settings.enabled),
+          ]),
+        );
       }
       return { enabled: settings.enabled };
     },
@@ -1300,12 +1318,11 @@ export function createOfficeSettings(options: {
         (await store.gatewayCombos()) ?? defaultComboSettings.enabled;
       await store.setGatewayCombos(settings.enabled, now());
       if (current !== settings.enabled) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "gateway",
-          keys: ["comboSettings.enabled"],
-        });
+        await events.publish(
+          configChanged({ scope: "gateway" }, [
+            settingChange("comboSettings.enabled", current, settings.enabled),
+          ]),
+        );
       }
       return { enabled: settings.enabled };
     },
@@ -1327,12 +1344,16 @@ export function createOfficeSettings(options: {
         .map((key) => `keepAlive.${key}`);
       await store.setPromptCacheKeepAlive(settings, now());
       if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "gateway",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "gateway" },
+            settingChanges(
+              { keepAlive: current },
+              { keepAlive: settings },
+              keys,
+            ),
+          ),
+        );
       }
       return { ...settings };
     },
@@ -1392,12 +1413,16 @@ export function createOfficeSettings(options: {
         .map((key) => `outboundProxy.${key}`);
       await store.setGatewayOutboundProxy(next, now());
       if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "gateway",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "gateway" },
+            settingChanges(
+              { outboundProxy: current },
+              { outboundProxy: next },
+              keys,
+            ),
+          ),
+        );
       }
       return proxySettingsOf(next ?? undefined);
     },
@@ -1419,12 +1444,16 @@ export function createOfficeSettings(options: {
         .map((key) => `decisionModel.${key}`);
       await store.setDecisionModel(settings, now());
       if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "office",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "office" },
+            settingChanges(
+              { decisionModel: current },
+              { decisionModel: settings },
+              keys,
+            ),
+          ),
+        );
       }
       return { ...settings };
     },
@@ -1469,12 +1498,16 @@ export function createOfficeSettings(options: {
         .map((key) => `retention.${key}`);
       await store.setRetention(settings, now());
       if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "office",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "office" },
+            settingChanges(
+              { retention: current },
+              { retention: settings },
+              keys,
+            ),
+          ),
+        );
       }
       return { ...settings };
     },
@@ -1497,12 +1530,16 @@ export function createOfficeSettings(options: {
         .map((key) => `promptBudget.${key}`);
       await store.setPromptBudget(settings, now());
       if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "office",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "office" },
+            settingChanges(
+              { promptBudget: current },
+              { promptBudget: settings },
+              keys,
+            ),
+          ),
+        );
       }
       return { ...settings };
     },
@@ -1524,14 +1561,24 @@ export function createOfficeSettings(options: {
     },
 
     async setOwnerProfile(profile) {
+      const current = {
+        ...defaultOwnerProfile,
+        ...(await store.ownerProfile()),
+      };
       await store.setOwnerProfile(profile, now());
-      // Which setting changed, never its value.
-      await events.publish({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: ["ownerProfile"],
-      });
+      const keys = [
+        ...new Set([...Object.keys(current), ...Object.keys(profile)]),
+      ].filter(
+        (key) => !sameValue(valueAt(current, key), valueAt(profile, key)),
+      );
+      if (keys.length > 0) {
+        await events.publish(
+          configChanged(
+            { scope: "office" },
+            settingChanges(current, profile, keys, { prefix: "ownerProfile." }),
+          ),
+        );
+      }
       return { ...profile };
     },
 
@@ -1548,20 +1595,18 @@ export function createOfficeSettings(options: {
           `There is no Floor "${floorId}".`,
         );
       }
+      const before = await store.floorActivities();
       const activities = Object.fromEntries([
-        ...Object.entries(await store.floorActivities()).filter(
-          ([id]) => id !== floorId,
-        ),
+        ...Object.entries(before).filter(([id]) => id !== floorId),
         ...(disabled.length === 0 ? [] : [[floorId, [...disabled]]]),
       ]) as Record<string, string[]>;
       await store.setFloorActivities(activities, now());
-      await events.publish({
-        type: "config.changed",
-        version: 1,
-        scope: "floor",
-        floorId,
-        keys: ["activities"],
-      });
+      // The activities turned off on the Floor.
+      await events.publish(
+        configChanged({ scope: "floor", floorId }, [
+          settingChange("activities", before[floorId] ?? [], [...disabled]),
+        ]),
+      );
       return activities;
     },
 
@@ -1572,13 +1617,15 @@ export function createOfficeSettings(options: {
     },
 
     async setSeasonalEvents(seasonal) {
+      const before =
+        (await store.seasonalEvents()) ??
+        structuredClone(defaultSeasonalEvents);
       await store.setSeasonalEvents(seasonal, now());
-      await events.publish({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: ["seasonalEvents"],
-      });
+      await events.publish(
+        configChanged({ scope: "office" }, [
+          settingChange("seasonalEvents", before, seasonal),
+        ]),
+      );
       return structuredClone(seasonal);
     },
 
@@ -1610,12 +1657,12 @@ export function createOfficeSettings(options: {
       ];
       await store.setWatchdog(settings, now());
       if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "office",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "office" },
+            settingChanges({ watchdog: current }, { watchdog: settings }, keys),
+          ),
+        );
       }
       return structuredClone(settings);
     },
@@ -1631,25 +1678,25 @@ export function createOfficeSettings(options: {
         .map((key) => `currency.${key}`);
       await store.setCurrency(settings, now());
       if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "office",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "office" },
+            settingChanges({ currency: current }, { currency: settings }, keys),
+          ),
+        );
       }
       return { ...settings };
     },
 
     async setLobbyCharacter(role, character) {
+      const before = { ...defaultLobbyCast, ...(await store.lobbyCast()) };
       const cast = { ...(await store.lobbyCast()), [role]: character };
       await store.setLobbyCast(cast, now());
-      await events.publish({
-        type: "config.changed",
-        version: 1,
-        scope: "office",
-        keys: [`lobbyCast.${role}`],
-      });
+      await events.publish(
+        configChanged({ scope: "office" }, [
+          settingChange(`lobbyCast.${role}`, before[role], character),
+        ]),
+      );
       return { ...defaultLobbyCast, ...cast };
     },
   };

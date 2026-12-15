@@ -649,7 +649,13 @@ const cases: Case[] = [
       });
       expect((await setup.agent(ada.id))?.enabled).toBe(false);
       expect(await setup.eventsOf("config.changed")).toContainEqual(
-        expect.objectContaining({ agentId: ada.id, keys: ["enabled"] }),
+        expect.objectContaining({
+          agentId: ada.id,
+          keys: ["enabled"],
+          changes: [{ key: "enabled", before: true, after: false }],
+          // The Manager's own change.
+          by: { kind: "manager" },
+        }),
       );
       expect((await setup.notices.open()).map(({ title }) => title)).toEqual([
         `${manager.name} paused ${ada.name}: ${ada.name}'s last 3 tasks failed, on 3 issues. Resume ${ada.name} in the Agent editor.`,

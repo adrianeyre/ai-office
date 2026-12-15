@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 
-import { repositoryChanges, type EventBus } from "@ai-office/events";
+import {
+  configChanged,
+  hiddenChange,
+  repositoryChanges,
+  settingChange,
+  type EventBus,
+} from "@ai-office/events";
 import { parseWebhookPayload, verifyWebhookSignature } from "@ai-office/github";
 import {
   pipelineLabels,
@@ -212,18 +218,17 @@ export function createGitHubWebhooks(options: {
         { enabled: update.enabled, sealedSecret },
         now(),
       );
-      // Which setting changed, never the secret's value.
-      const keys = [
-        ...(kept.enabled === update.enabled ? [] : ["webhooks.enabled"]),
-        ...(update.secret === undefined ? [] : ["webhooks.secret"]),
+      // Never the secret's value.
+      const changes = [
+        ...(kept.enabled === update.enabled
+          ? []
+          : [settingChange("webhooks.enabled", kept.enabled, update.enabled)]),
+        ...(update.secret === undefined
+          ? []
+          : [hiddenChange("webhooks.secret")]),
       ];
-      if (keys.length > 0) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "office",
-          keys,
-        });
+      if (changes.length > 0) {
+        await events.publish(configChanged({ scope: "office" }, changes));
       }
       return { enabled: update.enabled, secretSet: sealedSecret !== null };
     },

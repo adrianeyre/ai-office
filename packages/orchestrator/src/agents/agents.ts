@@ -1,6 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import type { EventBus } from "@ai-office/events";
+import {
+  bySystem,
+  configChanged,
+  settingChange,
+  settingChanges,
+  type EventBus,
+} from "@ai-office/events";
 import {
   agentErrorCodes,
   allSizes,
@@ -650,13 +656,15 @@ export function createAgents(options: AgentsOptions): Agents {
     await options.floors.update(floorId, {
       requiredReviewerAgentIds: required,
     });
-    await events.publish({
-      type: "config.changed",
-      version: 1,
-      scope: "floor",
-      floorId,
-      keys: ["requiredReviewerAgentIds"],
-    });
+    await events.publish(
+      configChanged({ scope: "floor", floorId }, [
+        settingChange(
+          "requiredReviewerAgentIds",
+          current.requiredReviewerAgentIds,
+          required,
+        ),
+      ]),
+    );
   };
 
   /**
@@ -724,14 +732,12 @@ export function createAgents(options: AgentsOptions): Agents {
     if (!(await store.leave(agent.floorId, agent.id, at))) {
       return agent;
     }
-    await events.publish({
-      type: "config.changed",
-      version: 1,
-      scope: "agent",
-      floorId: agent.floorId,
-      agentId: agent.id,
-      keys: ["leaving"],
-    });
+    await events.publish(
+      configChanged(
+        { scope: "agent", floorId: agent.floorId, agentId: agent.id },
+        [settingChange("leaving", false, true)],
+      ),
+    );
     return { ...agent, leavingAt: at };
   };
 
@@ -1034,19 +1040,43 @@ export function createAgents(options: AgentsOptions): Agents {
     },
 
     async giveRoleAvatars() {
+      const everyAgent = async () =>
+        new Map(
+          (
+            await Promise.all(
+              (await options.floors.list({ includeArchived: true })).map(
+                ({ id }) => store.list(id),
+              ),
+            )
+          )
+            .flat()
+            .map((agent) => [agent.id, agent.avatar]),
+        );
+      const before = await everyAgent();
       const changed = await store.migrateAvatars(
         roleAvatarsMigration,
         (agent) => roleAvatar(agent.role, agent.name),
       );
+      const after = changed.length === 0 ? before : await everyAgent();
       for (const agent of changed) {
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "agent",
-          floorId: agent.floorId,
-          agentId: agent.id,
-          keys: ["avatar"],
-        });
+        // A migration as AI Office starts: no one's change.
+        await events.publish(
+          configChanged(
+            {
+              scope: "agent",
+              floorId: agent.floorId,
+              agentId: agent.id,
+              by: bySystem,
+            },
+            [
+              settingChange(
+                "avatar",
+                before.get(agent.id),
+                after.get(agent.id),
+              ),
+            ],
+          ),
+        );
       }
       return changed.map(({ id }) => id);
     },
@@ -1181,15 +1211,12 @@ export function createAgents(options: AgentsOptions): Agents {
       if (result === "not_found") {
         throw agentNotFound(agentId, found.name);
       }
-      await events.publish({
-        type: "config.changed",
-        version: 1,
-        scope: "agent",
-        floorId,
-        agentId,
-        // Which settings changed, never their values.
-        keys: changed,
-      });
+      await events.publish(
+        configChanged(
+          { scope: "agent", floorId, agentId },
+          settingChanges(current, next, changed),
+        ),
+      );
       return next;
     },
   };

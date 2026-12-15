@@ -159,6 +159,11 @@ const cases: Case[] = [
         ["webhooks.enabled"],
       ]);
       expect(JSON.stringify(changes)).not.toContain(secret);
+      // The secret's change is hidden; whether webhooks are on is not.
+      expect(changes[0]?.changes).toEqual([
+        { key: "webhooks.enabled", before: false, after: true },
+        { key: "webhooks.secret", hidden: true },
+      ]);
     },
   ],
   [

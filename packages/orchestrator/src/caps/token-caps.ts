@@ -1,4 +1,8 @@
-import type { EventBus } from "@ai-office/events";
+import {
+  configChanged,
+  settingChanges,
+  type EventBus,
+} from "@ai-office/events";
 import {
   addTokens,
   capPeriods,
@@ -111,11 +115,11 @@ export interface CapSubject {
 export interface TokenCapService {
   /** The office's default caps: the Owner's, or `defaultOfficeTokenCaps`. */
   officeCaps(): Promise<OfficeTokenCaps>;
-  /** Sets the office's caps; `config.changed` names them, not their values. */
+  /** Sets the office's caps; `config.changed` records them, before and after. */
   setOfficeCaps(caps: OfficeTokenCaps): Promise<OfficeTokenCaps>;
   /**
    * Sets an issue's caps on a Floor in use; null in both periods removes
-   * them. `config.changed` names the issue, not the caps.
+   * them. `config.changed` records the issue's caps, before and after.
    */
   setIssueCaps(
     floorId: string,
@@ -286,17 +290,17 @@ export function createTokenCaps(options: TokenCapsOptions): TokenCapService {
 
     async setOfficeCaps(caps) {
       const current = await officeCaps();
-      const keys = capPeriods
-        .filter((period) => caps[period] !== current[period])
-        .map((period) => `tokenCaps.${period}`);
-      if (keys.length > 0) {
+      const changed = capPeriods.filter(
+        (period) => caps[period] !== current[period],
+      );
+      if (changed.length > 0) {
         await store.setOfficeCaps(caps, now());
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "office",
-          keys,
-        });
+        await events.publish(
+          configChanged(
+            { scope: "office" },
+            settingChanges(current, caps, changed, { prefix: "tokenCaps." }),
+          ),
+        );
       }
       return officeCaps();
     },
@@ -315,15 +319,14 @@ export function createTokenCaps(options: TokenCapsOptions): TokenCapService {
       );
       if (changed.length > 0) {
         await store.setIssueCaps(floorId, issue, caps, now());
-        await events.publish({
-          type: "config.changed",
-          version: 1,
-          scope: "floor",
-          floorId,
-          keys: changed.map(
-            (period) => `issues.${String(issue)}.tokenCaps.${period}`,
+        await events.publish(
+          configChanged(
+            { scope: "floor", floorId },
+            settingChanges(current, caps, changed, {
+              prefix: `issues.${String(issue)}.tokenCaps.`,
+            }),
           ),
-        });
+        );
       }
       return { ...caps };
     },

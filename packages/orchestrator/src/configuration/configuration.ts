@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 
-import type { EventBus } from "@ai-office/events";
+import {
+  configChanged,
+  settingChange,
+  settingChanges,
+  type ConfigChange,
+  type EventBus,
+} from "@ai-office/events";
 import {
   agentAiProviders,
   aiProviders,
@@ -335,16 +341,9 @@ export function createConfiguration(
 
   const changed = (
     scope: "office" | "floor" | "agent",
-    keys: readonly string[],
+    changes: readonly ConfigChange[],
     subject: { floorId?: string; agentId?: string } = {},
-  ) =>
-    events.publish({
-      type: "config.changed",
-      version: 1,
-      scope,
-      ...subject,
-      keys: [...keys],
-    });
+  ) => events.publish(configChanged({ scope, ...subject }, changes));
 
   /** Every step an import takes, in order, and what stops it. */
   const plan = async (
@@ -397,8 +396,11 @@ export function createConfiguration(
         await stores.tokenCaps.setOfficeCaps(next.tokenCaps, now());
         await changed(
           "office",
-          differing(office.tokenCaps, next.tokenCaps).map(
-            (period) => `tokenCaps.${period}`,
+          settingChanges(
+            office.tokenCaps,
+            next.tokenCaps,
+            differing(office.tokenCaps, next.tokenCaps),
+            { prefix: "tokenCaps." },
           ),
         );
       },
@@ -442,7 +444,13 @@ export function createConfiguration(
               defaultModel,
               now(),
             );
-            await changed("office", [`aiProviders.${aiProvider}.defaultModel`]);
+            await changed("office", [
+              settingChange(
+                `aiProviders.${aiProvider}.defaultModel`,
+                current,
+                defaultModel,
+              ),
+            ]);
           },
         );
       }
@@ -1003,10 +1011,11 @@ export function createConfiguration(
           if (fields.length > 0) {
             step("agent", subject(current), "change", fields, async () => {
               await stores.agents.update({ ...current, ...agent });
-              await changed("agent", fields, {
-                floorId: floor.id,
-                agentId: agent.id,
-              });
+              await changed(
+                "agent",
+                settingChanges(agentOf(current), agent, fields),
+                { floorId: floor.id, agentId: agent.id },
+              );
             });
           }
         }
@@ -1015,7 +1024,11 @@ export function createConfiguration(
         if (fields.length > 0) {
           step("floor", floor.id, "change", fields, async () => {
             await stores.floors.update(floor.id, settingsOf(floor));
-            await changed("floor", fields, { floorId: floor.id });
+            await changed(
+              "floor",
+              settingChanges(settingsOf(here), settingsOf(floor), fields),
+              { floorId: floor.id },
+            );
             if (here.name !== floor.name) {
               await events.publish({
                 type: "floor.renamed",
@@ -1055,8 +1068,11 @@ export function createConfiguration(
               );
               await changed(
                 "floor",
-                fields.map(
-                  (period) => `issues.${String(issue)}.tokenCaps.${period}`,
+                settingChanges(
+                  current ?? { daily: null, monthly: null },
+                  wanted,
+                  fields,
+                  { prefix: `issues.${String(issue)}.tokenCaps.` },
                 ),
                 { floorId: floor.id },
               );
@@ -1088,7 +1104,13 @@ export function createConfiguration(
             await stores.floorSkills.set(floor.id, toggle, now());
             await changed(
               "floor",
-              [`skills.${toggle.skillName}.${toggle.role}`],
+              [
+                settingChange(
+                  `skills.${toggle.skillName}.${toggle.role}`,
+                  skillOnFor(toggles, toggle.skillName, toggle.role),
+                  toggle.enabled,
+                ),
+              ],
               { floorId: floor.id },
             );
           },
@@ -1371,7 +1393,10 @@ export function createConfiguration(
           await apply?.();
         }
         if (planned.steps.length > 0) {
-          await changed("office", ["configuration.imported"]);
+          // How many changes the import made; each has its own event too.
+          await changed("office", [
+            settingChange("configuration.imported", null, planned.steps.length),
+          ]);
         }
         return previewOf(planned);
       });

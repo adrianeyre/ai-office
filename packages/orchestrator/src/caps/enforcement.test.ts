@@ -297,14 +297,16 @@ const cases: Case[] = [
       expect(await enforcement.check(subjectOf(ada))).toBeUndefined();
       expect(await notices.open()).toEqual([]);
       const after = await events();
-      expect(after).toContainEqual({
-        type: "config.changed",
-        version: 1,
-        scope: "agent",
-        floorId: "web-shop",
-        agentId: ada.id,
-        keys: ["tokenCaps.daily"],
-      });
+      expect(after).toContainEqual(
+        expect.objectContaining({
+          type: "config.changed",
+          version: 1,
+          scope: "agent",
+          floorId: "web-shop",
+          agentId: ada.id,
+          keys: ["tokenCaps.daily"],
+        }),
+      );
       expect(after).toContainEqual({
         type: "agent.status_changed",
         version: 1,

@@ -1,4 +1,10 @@
-import type { EventBus, EventType } from "@ai-office/events";
+import {
+  byManager,
+  configChanged,
+  settingChange,
+  type EventBus,
+  type EventType,
+} from "@ai-office/events";
 import type { GitHubApp } from "@ai-office/github";
 import {
   createRedactor,
@@ -375,14 +381,17 @@ export function createWatchdog(options: WatchdogOptions): Watchdog {
         }
         if (agent.enabled) {
           await agents.update({ ...agent, enabled: false });
-          await events.publish({
-            type: "config.changed",
-            version: 1,
-            scope: "agent",
-            floorId: floor.id,
-            agentId: agent.id,
-            keys: ["enabled"],
-          });
+          await events.publish(
+            configChanged(
+              {
+                scope: "agent",
+                floorId: floor.id,
+                agentId: agent.id,
+                by: byManager,
+              },
+              [settingChange("enabled", true, false)],
+            ),
+          );
           queue.wake();
         }
         const issue = await github
