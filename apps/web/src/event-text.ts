@@ -4,6 +4,7 @@ import {
   connectionTypeNames,
   contextUsageText,
   dayName,
+  floorSecretStageNames,
   hookFailuresToTurnOff,
   hookTriggerText,
   issuePriorityLabels,
@@ -958,6 +959,15 @@ export function describeEvent(
         : `Auto-refresh's request to ${event.name} was not served, so no new ${names} window started. It is sent again only once a later window resets.`;
     }
     case "config.changed":
+      if (event.floorSecret !== undefined) {
+        const { name, stages, change } = event.floorSecret;
+        const given = stages
+          .map((stage) => floorSecretStageNames[stage])
+          .join(" and ");
+        return change === "deleted"
+          ? `Floor Secret ${name} deleted; it was given to ${given} sandboxes.`
+          : `Floor Secret ${name} ${change === "added" ? "added" : "changed"}: given to ${given} sandboxes.`;
+      }
       return `${
         {
           office: "Office",
