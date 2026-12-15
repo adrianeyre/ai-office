@@ -168,13 +168,9 @@ async function run(setup: Setup): Promise<void> {
 
   // Each change a config.changed event, with the name and Stages.
   expect(
-    setup.published
-      .filter((event) => event.type === "config.changed")
-      .map((event) =>
-        event.type === "config.changed"
-          ? [event.keys, event.floorSecret]
-          : undefined,
-      ),
+    setup.published.flatMap((event) =>
+      event.type === "config.changed" ? [[event.keys, event.floorSecret]] : [],
+    ),
   ).toEqual([
     [
       ["secrets.TEST_DATABASE_URL"],
