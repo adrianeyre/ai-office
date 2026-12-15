@@ -4,6 +4,8 @@ import {
   batchErrorCodes,
   createRedactor,
   floorErrorCodes,
+  intakeLabel,
+  maxCommandIssues,
   roleName,
   whiteboardPath,
   type BatchGoal,
@@ -14,6 +16,7 @@ import {
   type PlanCheck,
   type PlanDraft,
   type PlanEdit,
+  type PlanFiled,
   type PlanRevision,
   type PlanLeftOut,
   type Redactor,
@@ -30,7 +33,7 @@ import { FloorError } from "../floors/errors.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import { approvedIssue, UnapprovedIssueError } from "../intake/approved.ts";
 import { fromOwner, pickUpIssue, type IntakeQueue } from "../intake/intake.ts";
-import { managerGitHub } from "../manager/authority.ts";
+import { managerGitHub, type ManagerChatIssues } from "../manager/authority.ts";
 import { issueList } from "../manager/commands.ts";
 import { loads } from "../manager/dispatch.ts";
 import type { Triage, WorkRole } from "../manager/triage.ts";
@@ -88,6 +91,20 @@ import {
   type PlanIssue,
   type PlanTeam,
 } from "./plan.ts";
+import {
+  changedIssueBody,
+  changedIssueNote,
+  changedLeftOut,
+  filedDroppedNote,
+  readPlanChanges,
+  renumbered,
+  splitApprovedNote,
+  splitIssues,
+  splitNote,
+  stillFiled,
+  type ChangedIssue,
+  type PlanChangesRead,
+} from "./plan-changes.ts";
 import { parsePlanDraft, planPrompt, planRetryMessage } from "./prompt.ts";
 import type {
   AcknowledgementRecord,
@@ -140,6 +157,12 @@ import {
 // take them again. Approving the latest version starts the work as it
 // says, and closes the Notice. Edits and approvals name the version they
 // were made on, so a Plan that changed meanwhile is never approved unseen.
+// The Owner may instead send the Plan back with a note (FR-188), which the
+// Manager replans against; where it can file issues, the replan may split
+// an issue into new ones, drop one or add one (`plan-changes.ts`). The new
+// issues are filed at once but held, like the issue split, until the Owner
+// approves the version; approving it takes the split issue's `ai-office`
+// label off, so its work is done once, as its parts.
 //
 // "skip 4" and "move 5 up" in the Manager chat change the Floor's open
 // Batch holding the issue (FR-24, FR-25.4). Before approval they are edits
@@ -425,6 +448,15 @@ interface Replanning {
    * changes (FR-188): the replan may then put the issues in any order.
    */
   readonly request?: string;
+  /**
+   * With `request`, where AI Office can file issues: the Batch's issues,
+   * with their text, which the replan may split or drop, adding new ones
+   * (§5 scenario 6), at most `room` of them.
+   */
+  readonly filing?: {
+    readonly issues: readonly ChangedIssue[];
+    readonly room: number;
+  };
 }
 
 /** The action on a "Plan awaiting approval" Notice: open the whiteboard. */
@@ -480,6 +512,13 @@ export interface BatchesOptions {
    * in a Grilling Session (FR-81): the Owner's, though the App opened them.
    */
   readonly approved?: (floorId: string) => Promise<ReadonlySet<number>>;
+  /**
+   * The Manager's one path for filing issues (ADR 0004): a replan against
+   * the Owner's request for changes may file issues through it, splitting
+   * an issue or adding one (FR-188). Without it, a replan keeps the
+   * Batch's issues.
+   */
+  readonly issues?: Pick<ManagerChatIssues, "file">;
   /** The Agents paused at a Token Cap: the Plan gives work to others first. */
   readonly pausedAgents?: () => readonly string[];
   /** Where AI Office is reached, for the Notice's link to the Manager chat. */
@@ -661,6 +700,11 @@ export function createBatches(options: BatchesOptions): Batches {
           held.set(issue, batch.id);
         }
       }
+      // An issue split for a request for changes, out of the Plan, is
+      // held until its parts are done: never worked twice.
+      for (const issue of splitIssues(plan?.filed ?? [])) {
+        held.set(issue, batch.id);
+      }
     }
     return held;
   };
@@ -766,6 +810,8 @@ export function createBatches(options: BatchesOptions): Batches {
     plan: PlanContent;
     fallback?: string;
     decisions?: PlanRevision["decisions"];
+    /** The issues a replan against the Owner's note splits, drops or adds. */
+    changes?: PlanChangesRead;
   }> => {
     const named: PlanIssue[] = issues.map(({ number, title }) => ({
       number,
@@ -849,6 +895,7 @@ export function createBatches(options: BatchesOptions): Batches {
               ...(replanning.request === undefined
                 ? {}
                 : { request: replanning.request }),
+              ...(replanning.filing === undefined ? {} : { canFile: true }),
             },
           }),
     });
@@ -869,7 +916,29 @@ export function createBatches(options: BatchesOptions): Batches {
           ].join("\n");
     const messages: ModelMessage[] = [{ role: "user", content: user }];
     let decisions: PlanRevision["decisions"] | undefined;
-    const read = (text: string) => {
+    let changes: PlanChangesRead | undefined;
+    const read = (text: string): ParsedAnswer<PlanContent> => {
+      // A replan against the Owner's note that may split, drop or add
+      // issues: checked before anything is filed.
+      if (
+        check === undefined &&
+        replanning?.request !== undefined &&
+        replanning.filing !== undefined
+      ) {
+        const changed = readPlanChanges(
+          text,
+          replanning.filing.issues,
+          replanning.request,
+          replanning.filing.room,
+          (written) => redactor.redactText(written),
+          (planned, kept) => requestedFromDraft(planned, kept, team, leftOut),
+        );
+        if (!changed.ok) {
+          return changed;
+        }
+        changes = changed.value;
+        return { ok: true, value: changed.value.plan };
+      }
       let parsedDraft: ParsedAnswer<PlanDraft>;
       if (check === undefined) {
         parsedDraft = parsePlanDraft(text);
@@ -923,7 +992,7 @@ export function createBatches(options: BatchesOptions): Batches {
             };
       }
       return planned.ok
-        ? { plan: planned.value }
+        ? { plan: planned.value, ...(changes === undefined ? {} : { changes }) }
         : byRules(`${manager.name} gave no valid Plan: ${planned.problem}`);
     } catch (error) {
       if (check !== undefined) {
@@ -1883,7 +1952,17 @@ export function createBatches(options: BatchesOptions): Batches {
         fallback,
       };
     }
-    const content = { ...drafted.plan, editedFrom: plan.version };
+    // Issues filed for an earlier request for changes stay as filed while
+    // they are planned.
+    const content = {
+      ...drafted.plan,
+      editedFrom: plan.version,
+      filed: stillFiled(
+        plan.filed,
+        [],
+        drafted.plan.items.map(({ issue }) => issue),
+      ),
+    };
     const replanned = await store.addPlan(
       batch.id,
       batch.onePullRequest ? oneAtATime(content) : content,
@@ -1928,6 +2007,116 @@ export function createBatches(options: BatchesOptions): Batches {
         "you dropped it from the Plan",
       );
     });
+
+  /**
+   * Files the new issues a replan against the Owner's note asks for
+   * (FR-188, §5 scenario 6), in the Plan's order, as the Manager files a
+   * chat request's (ADR 0004): labelled ai-office, with a note that no work
+   * starts until the version is approved. Then notes the change on each
+   * issue split, and on each issue filed earlier that it drops. Answers the
+   * filed issues (redacted), their numbers by placeholder and the splits;
+   * or why they could not all be filed, leaving any filed unplanned.
+   */
+  const fileChanges = async (
+    floor: FloorRecord,
+    manager: AgentRecord,
+    batchId: number,
+    version: number,
+    note: string,
+    changes: PlanChangesRead,
+    planned: PlanContent,
+  ): Promise<
+    | {
+        readonly ok: true;
+        readonly issues: Issue[];
+        readonly numbers: Map<number, number>;
+        readonly splits: Map<number, number[]>;
+        readonly filed: PlanFiled[];
+      }
+    | { readonly ok: false; readonly problem: string }
+  > => {
+    const numbers = new Map<number, number>();
+    const issues: Issue[] = [];
+    const filed: PlanFiled[] = [];
+    const repository = github.repository(floor.repository);
+    const filing = options.issues;
+    const inOrder = planned.items.flatMap(({ issue, dependsOn }) => {
+      const issueOfPlan = changes.newIssues.find(
+        ({ placeholder }) => placeholder === issue,
+      );
+      return issueOfPlan === undefined ? [] : [{ issueOfPlan, dependsOn }];
+    });
+    try {
+      if (filing === undefined) {
+        throw new Error("AI Office cannot file issues here");
+      }
+      for (const { issueOfPlan, dependsOn } of inOrder) {
+        const created = await filing.file(floor.repository, {
+          title: shorten(issueOfPlan.title, 200),
+          body: changedIssueBody({
+            manager: manager.name,
+            batchId,
+            version: version - 1,
+            note,
+            splitFrom: issueOfPlan.replaces,
+            body: issueOfPlan.body,
+            acceptanceCriteria: issueOfPlan.acceptanceCriteria,
+            blockedBy: dependsOn.map(
+              (dependency) => numbers.get(dependency) ?? dependency,
+            ),
+          }),
+          note: changedIssueNote(manager.name, batchId, version),
+        });
+        numbers.set(issueOfPlan.placeholder, created.number);
+        filed.push({ issue: created.number, replaces: issueOfPlan.replaces });
+        issues.push({
+          ...created,
+          title: redactor.redactText(created.title),
+          body: redactor.redactText(created.body),
+        });
+      }
+    } catch (error) {
+      for (const { issue } of filed) {
+        await repository
+          .createComment(issue, filedDroppedNote(batchId, version))
+          .catch(report);
+      }
+      return {
+        ok: false,
+        problem: `${manager.name} could not file the new issues: ${reasonOf(error)}${
+          filed.length === 0
+            ? ""
+            : `; ${issueList(filed.map(({ issue }) => issue))} ${filed.length === 1 ? "was" : "were"} filed, and nothing works ${filed.length === 1 ? "it" : "them"}`
+        }`,
+      };
+    }
+    await store.addIssues(
+      batchId,
+      filed.map(({ issue }) => issue),
+    );
+    const splits = new Map<number, number[]>();
+    for (const { issue, replaces } of filed) {
+      if (replaces !== null) {
+        splits.set(replaces, [...(splits.get(replaces) ?? []), issue]);
+      }
+    }
+    // Each issue split, and each filed earlier that is dropped, is told
+    // why; a note that cannot be left changes nothing.
+    for (const [issue, into] of splits) {
+      await repository
+        .createComment(issue, splitNote(manager.name, batchId, version, into))
+        .catch(report);
+    }
+    const latest = await store.latestPlan(batchId);
+    for (const issue of changes.dropped) {
+      if (latest?.filed.some((earlier) => earlier.issue === issue) === true) {
+        await repository
+          .createComment(issue, filedDroppedNote(batchId, version))
+          .catch(report);
+      }
+    }
+    return { ok: true, issues, numbers, splits, filed };
+  };
 
   /**
    * The Owner sends `request.version` of a Plan awaiting approval back with
@@ -1996,7 +2185,11 @@ export function createBatches(options: BatchesOptions): Batches {
         request: note,
       };
       let issues: Issue[] | undefined;
-      let drafted: { plan: PlanContent; fallback?: string };
+      let drafted: {
+        plan: PlanContent;
+        fallback?: string;
+        changes?: PlanChangesRead;
+      };
       try {
         // Read again, as for the Owner's edits (P1-5).
         const repository = github.repository(floor.repository);
@@ -2012,20 +2205,69 @@ export function createBatches(options: BatchesOptions): Batches {
           }),
         );
         issues = read;
-        drafted = await draft(
-          floor,
-          manager,
-          read,
-          team,
-          plan.leftOut,
-          replanning,
-        );
+        drafted = await draft(floor, manager, read, team, plan.leftOut, {
+          ...replanning,
+          // Where AI Office can file issues, the replan may split, drop or
+          // add them as the note asks (§5 scenario 6).
+          ...(options.issues === undefined
+            ? {}
+            : {
+                filing: {
+                  issues: kept.map((issue) => ({
+                    ...issue,
+                    body:
+                      read.find(({ number }) => number === issue.number)
+                        ?.body ?? "",
+                  })),
+                  room: Math.max(0, maxCommandIssues - batch.issues.length),
+                },
+              }),
+        });
       } catch (error) {
         const fallback = `${manager.name} could not read the issues: ${reasonOf(error)}`;
         drafted = {
           plan: replanByRules(plan, kept, team, plan.leftOut, fallback),
           fallback,
         };
+      }
+      // The issues the replan splits, drops or adds: the new ones filed
+      // now, labelled ai-office, and held with the rest until approval.
+      const nextVersion = plan.version + 1;
+      let filedNow: PlanFiled[] = [];
+      let leftOut: readonly PlanLeftOut[] = plan.leftOut;
+      const changes = drafted.changes;
+      if (
+        issues !== undefined &&
+        changes !== undefined &&
+        (changes.newIssues.length > 0 || changes.dropped.length > 0)
+      ) {
+        const filed = await fileChanges(
+          floor,
+          manager,
+          batch.id,
+          nextVersion,
+          note,
+          changes,
+          drafted.plan,
+        );
+        if (filed.ok) {
+          const removed = new Set([...changes.dropped, ...filed.splits.keys()]);
+          issues = [
+            ...issues.filter(({ number }) => !removed.has(number)),
+            ...filed.issues,
+          ];
+          filedNow = filed.filed;
+          leftOut = changedLeftOut(plan.leftOut, filed.splits, changes.dropped);
+          drafted = {
+            plan: { ...renumbered(drafted.plan, filed.numbers), leftOut },
+          };
+        } else {
+          const fallback = filed.problem;
+          drafted = {
+            plan: replanByRules(plan, kept, team, plan.leftOut, fallback),
+            fallback,
+          };
+        }
       }
       // AI Office's rules can't answer a note: they keep the version as it
       // was, and say so.
@@ -2051,7 +2293,7 @@ export function createBatches(options: BatchesOptions): Batches {
               manager,
               issues,
               team,
-              plan.leftOut,
+              leftOut,
               drafted.plan,
             );
       const planned: PlanContent =
@@ -2070,8 +2312,14 @@ export function createBatches(options: BatchesOptions): Batches {
             };
       const content: PlanContent = {
         ...planned,
+        leftOut,
         editedFrom: plan.version,
         changesRequested: note,
+        filed: stillFiled(
+          plan.filed,
+          filedNow,
+          planned.items.map(({ issue }) => issue),
+        ),
       };
       // The Batch's Plan Check is now this version's, or none.
       const replanned = await store.addPlan(
@@ -2092,6 +2340,9 @@ export function createBatches(options: BatchesOptions): Batches {
         issues: replanned.items.map(({ issue }) => issue),
         editedFrom: plan.version,
         changesRequested: true,
+        ...(filedNow.length === 0
+          ? {}
+          : { filed: filedNow.map(({ issue }) => issue) }),
       });
       if (checked !== undefined) {
         await events.publish({
@@ -2428,6 +2679,37 @@ export function createBatches(options: BatchesOptions): Batches {
     ].join(" ");
   };
 
+  /**
+   * As the Owner approves a version that splits issues (FR-188, §5
+   * scenario 6): each issue split loses its ai-office label, so intake
+   * never works it once its parts are done, with a note saying so. One
+   * that cannot be changed stays held while the Batch is open.
+   */
+  const settleSplits = async (
+    floor: FloorRecord,
+    batchId: number,
+    plan: PlanRecord,
+  ): Promise<void> => {
+    const repository = github.repository(floor.repository);
+    for (const issue of splitIssues(plan.filed)) {
+      const into = plan.filed
+        .filter(({ replaces }) => replaces === issue)
+        .map(({ issue: part }) => part);
+      try {
+        const current = await repository.getIssue(issue);
+        if (current.labels.includes(intakeLabel)) {
+          await repository.removeLabel(issue, intakeLabel);
+        }
+        await repository.createComment(
+          issue,
+          splitApprovedNote(batchId, plan.version, into),
+        );
+      } catch (error) {
+        report(error);
+      }
+    }
+  };
+
   const approve = (
     floorId: string,
     batchId: number,
@@ -2457,6 +2739,7 @@ export function createBatches(options: BatchesOptions): Batches {
         planVersion: plan.version,
         agentId: manager.id,
       });
+      await settleSplits(floor, batch.id, plan);
       const started = await advance(floor, approved);
       await announce(
         floor,

@@ -968,6 +968,7 @@ CREATE TABLE "plans" (
 	"left_out" jsonb NOT NULL,
 	"edited_from" integer,
 	"changes_requested" text,
+	"filed" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "plans_batch_id_version_pk" PRIMARY KEY("batch_id","version"),
 	CONSTRAINT "plans_version" CHECK ("plans"."version" > 0),

@@ -33,6 +33,9 @@ import { parseAnswer, type ParsedAnswer } from "../review/verdict.ts";
 // When the Owner asks for changes in a note instead (Steering work in
 // flight PRD, FR-188), the prompt carries the note as the Owner's words,
 // and the Manager may reorder the issues as it asks, keeping each once.
+// Where AI Office can file issues for it, the Manager may also split an
+// issue into new ones, drop one, or add new work, as the note asks
+// (`planChangesSchema`, `plan-changes.ts`).
 //
 // On a Floor with several work Roles (ADR 0003), the prompt lists them with
 // their routing descriptions and asks for each issue's `roles`: the work
@@ -108,6 +111,11 @@ export interface PlanEditInput {
    * the Owner's edits.
    */
   readonly request?: string;
+  /**
+   * With `request`: AI Office can file issues for the replan, so it may
+   * split, drop or add issues as the note asks (FR-188, §5 scenario 6).
+   */
+  readonly canFile?: boolean;
 }
 
 export interface PlanPrompt {
@@ -162,6 +170,52 @@ const answerShapeWithRoles = JSON.stringify({
   ],
 });
 
+/** A replan that splits #4 in two, as the Owner asked. */
+const changesShape = JSON.stringify({
+  summary:
+    "#4 split in two, as you asked: the card form first, then the receipt.",
+  issues: [
+    {
+      issue: 1,
+      dependsOn: [],
+      files: ["src/basket.ts"],
+      agent: null,
+      note: "",
+    },
+    {
+      issue: "new-1",
+      dependsOn: [],
+      files: ["src/checkout.ts"],
+      agent: null,
+      note: "The first half of #4.",
+    },
+    {
+      issue: "new-2",
+      dependsOn: ["new-1"],
+      files: ["src/receipt.ts"],
+      agent: null,
+      note: "The second half of #4.",
+    },
+  ],
+  newIssues: [
+    {
+      id: "new-1",
+      replaces: 4,
+      title: "Take card payments at checkout",
+      body: "What to build, end to end.",
+      acceptanceCriteria: ["Shoppers can pay by card"],
+    },
+    {
+      id: "new-2",
+      replaces: 4,
+      title: "Email a receipt after payment",
+      body: "What to build, end to end.",
+      acceptanceCriteria: ["Shoppers get a receipt by email"],
+    },
+  ],
+  dropped: [],
+});
+
 const work = (load: number): string =>
   load === 0
     ? "nothing queued or running"
@@ -212,7 +266,21 @@ const editSection = (edit: PlanEditInput): string[] =>
     : [
         "## The changes the Owner asked for",
         "",
-        `The Owner asked for changes to version ${String(edit.version)} of your Plan on the whiteboard. Replan it as they ask: the order, which issues depend on which (only on issues before them), the likely files, the coders, the work Roles and the notes. List every issue in the Batch, ${issueRefs(edit.issues.map(({ number }) => number))}, exactly once: a Plan cannot add an issue, drop one or split one in two, so where the Owner asks for that, plan the issues as near to it as you can and say in the summary what they need to do themselves. Version ${String(edit.version)} said:`,
+        edit.canFile === true
+          ? `The Owner asked for changes to version ${String(edit.version)} of your Plan on the whiteboard. Replan it as they ask: the order, which issues depend on which (only on issues before them), the likely files, the coders, the work Roles and the notes. Plan every issue in the Batch, ${issueRefs(edit.issues.map(({ number }) => number))}, exactly once, unless the Owner's words ask you to split it or drop it:`
+          : `The Owner asked for changes to version ${String(edit.version)} of your Plan on the whiteboard. Replan it as they ask: the order, which issues depend on which (only on issues before them), the likely files, the coders, the work Roles and the notes. List every issue in the Batch, ${issueRefs(edit.issues.map(({ number }) => number))}, exactly once: a Plan cannot add an issue, drop one or split one in two, so where the Owner asks for that, plan the issues as near to it as you can and say in the summary what they need to do themselves. Version ${String(edit.version)} said:`,
+        ...(edit.canFile === true
+          ? [
+              "",
+              "- **Split.** To split an issue, write each of its parts as a new issue in `newIssues`, two or more, each with `replaces` the issue's number, and plan the parts in its place. The issue itself is then not planned.",
+              "- **Drop.** To take an issue out of the Batch, list its number in `dropped`, and do not plan it.",
+              "- **Add.** Only where the Owner's words ask for new work, write it as a new issue in `newIssues`, with `replaces` null.",
+              "- **New issues.** Name them new-1, new-2 and so on. Plan each once in `issues` under that name, and depend on it by that name. Give each a title, what to build in `body` and its `acceptanceCriteria`. Split only what the issue asks for, and add nothing the Owner did not ask for. AI Office files them on GitHub once your Plan holds; none is worked until the Owner approves the new version.",
+              "- Otherwise leave `newIssues` and `dropped` empty.",
+              "",
+              `Version ${String(edit.version)} said:`,
+            ]
+          : []),
         "",
         ...versionLines(edit),
         "",
@@ -286,6 +354,14 @@ export function planPrompt(input: PlanPromptInput): PlanPrompt {
     "",
     roles === undefined ? answerShape : answerShapeWithRoles,
     "",
+    ...(edit?.request !== undefined && edit.canFile === true
+      ? [
+          "With the changes the Owner asked for, it also has `newIssues` and `dropped`, as when splitting #4 in two:",
+          "",
+          changesShape,
+          "",
+        ]
+      : []),
     "- Never put a credential, a token or a secret in your answer.",
     ...(extra === ""
       ? []

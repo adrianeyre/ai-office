@@ -2811,6 +2811,12 @@ export const plans = pgTable(
     editedFrom: integer("edited_from"),
     /** The Owner's note sending `edited_from` back, which this answers; null if none. */
     changesRequested: text("changes_requested"),
+    /**
+     * The issues the Manager filed for the Owner's requests for changes
+     * that this version still plans, each with the issue it was split
+     * from (null for one the note added); empty for most versions.
+     */
+    filed: jsonb("filed").notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [

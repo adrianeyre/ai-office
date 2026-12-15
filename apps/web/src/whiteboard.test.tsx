@@ -116,6 +116,7 @@ const plan = (
   leftOut: [],
   editedFrom: null,
   changesRequested: null,
+  filed: [],
   createdAt: at(version),
   ...overrides,
 });
@@ -412,6 +413,37 @@ function stubServer(initial: BatchDetail[] = initialBatches()) {
               reason: "you dropped it from the Plan",
             })),
           editedFrom: detail.batch.plan.version,
+        });
+        return Response.json(
+          replace({
+            batch: { ...detail.batch, plan: next },
+            plans: [...detail.plans, next],
+            sizes: detail.sizes,
+          }),
+          { status: 201 },
+        );
+      }
+      if (
+        url.endsWith("/request-changes") &&
+        body.note?.startsWith("split #3") === true
+      ) {
+        // The Manager splits #3 into #8 and #9, filed for the note.
+        const kept = detail.batch.plan.items.filter(({ issue }) => issue !== 3);
+        const next = plan(2, detail.batch.plan.version + 1, {
+          summary: "#3 split in two, as you asked.",
+          items: [
+            ...kept,
+            item(8, "Tidy the footer's links"),
+            item(9, "Tidy the footer's address", { dependsOn: [8] }),
+          ],
+          parallel: [[...kept.map(({ issue }) => issue), 8], [9]],
+          leftOut: [{ issue: 3, reason: "split into #8 and #9, as you asked" }],
+          editedFrom: detail.batch.plan.version,
+          changesRequested: body.note,
+          filed: [
+            { issue: 8, replaces: 3 },
+            { issue: 9, replaces: 3 },
+          ],
         });
         return Response.json(
           replace({
@@ -788,6 +820,50 @@ describe("the whiteboard", () => {
     expect(
       screen.queryByRole("figure", { name: "The changes you asked for" }),
     ).toBeNull();
+  });
+
+  it("shows a version that splits an issue for the changes asked for: the new issues marked as filed in its place, and the issue split left out (FR-188, scenario 6)", async () => {
+    const user = userEvent.setup();
+    renderPage("/floors/web-shop/whiteboard?batch=2");
+    await screen.findByRole("heading", { name: "Batch 2: Awaiting approval" });
+    await user.click(screen.getByRole("button", { name: "Request changes" }));
+    await user.type(
+      screen.getByLabelText("What should the Manager change?"),
+      "split #3, it's two changes",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Ask the Manager to replan" }),
+    );
+    expect(
+      await screen.findByText(
+        "Version 2, replanned after you asked for changes to version 1, 9 Oct 2026, 10:02.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("figure", { name: "The changes you asked for" })
+        .textContent,
+    ).toBe("You asked for changes to version 1:split #3, it's two changes");
+    const issues = planIssues();
+    expect(issues.map((text) => text.slice(0, 3))).toEqual([
+      "#1 ",
+      "#2 ",
+      "#8 ",
+      "#9 ",
+    ]);
+    expect(issues[2]).toContain(
+      "New: filed for the changes you asked for, in place of #3.",
+    );
+    expect(issues[0]).not.toContain("New: filed");
+    expect(
+      within(screen.getByRole("list", { name: "Left out" })).getByText(
+        "#3 is left out: split into #8 and #9, as you asked.",
+      ),
+    ).toBeTruthy();
+    // Still awaiting approval: approving it is what starts the work.
+    expect(screen.getByRole("button", { name: "Approve Plan" })).toHaveProperty(
+      "disabled",
+      false,
+    );
   });
 
   it("shows the Kickoff's acknowledgements, concerns marked, and a finished Batch's Wrap-up: each issue's outcome, pull request, rounds, tokens and cost", async () => {

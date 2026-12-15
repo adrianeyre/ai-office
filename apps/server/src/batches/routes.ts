@@ -61,6 +61,7 @@ export const planBody = (plan: PlanRecord): Plan => ({
   })),
   parallel: plan.parallel.map((group) => [...group]),
   leftOut: plan.leftOut.map((left) => ({ ...left })),
+  filed: plan.filed.map((filed) => ({ ...filed })),
   createdAt: plan.createdAt.toISOString(),
 });
 

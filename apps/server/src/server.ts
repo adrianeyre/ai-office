@@ -2049,6 +2049,9 @@ export async function startOffice(
     settings: () => officeSettings.intakeSettings(),
     // Issues the App filed as the Owner approved them (FR-81).
     approved: (floorId) => approvedIssues(stores.grilling, floorId),
+    // A replan against the Owner's request for changes files the issues
+    // it splits one into, held until approval (FR-188).
+    issues: managerChatIssues(github),
     pausedAgents: () => capEnforcement.pausedAgents(),
     publicUrl: config.publicUrl,
     redactor,

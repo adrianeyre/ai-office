@@ -1167,6 +1167,7 @@ export {
   planRevisionSchema,
   planDrafters,
   planEditSchema,
+  planFiledSchema,
   planItemSchema,
   planLeftOutSchema,
   planOverlapSchema,
@@ -1197,6 +1198,7 @@ export {
   type PlanRevision,
   type PlanDrafter,
   type PlanEdit,
+  type PlanFiled,
   type PlanItem,
   type PlanLeftOut,
   type PlanOverlap,
@@ -1230,6 +1232,14 @@ export {
   type RequestIssue,
   type RequestReading,
 } from "./chat-requests.ts";
+export {
+  maxPlanNewIssues,
+  newIssueRefPattern,
+  planChangesSchema,
+  planNewIssueSchema,
+  type PlanChanges,
+  type PlanNewIssue,
+} from "./plan-changes.ts";
 export {
   maxMemoryEntries,
   maxMemoryEntryLength,

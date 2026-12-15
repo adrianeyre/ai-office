@@ -352,13 +352,11 @@ panel (`Whiteboard` in `apps/web/src/whiteboard.tsx`).
   `createBatches`) is told the version and what it said of each issue,
   and is given the note as the Owner's words, its instructions for this
   replan. It may reorder the issues, and settle again their dependencies,
-  likely files, coders, work Roles and notes, but it keeps every issue of
-  the Batch once: a Plan can't add, drop or split an issue, so where the
-  note asks for that, the Manager plans as near to it as it can and says
-  so in the summary. The Owner's notes on issues stay. Its answer is
-  checked as a draft is (`requestedFromDraft`), and sent back once if it
-  doesn't hold; when the Model can't be asked, or answers twice with no
-  Plan, AI Office's rules keep the version as it was, saying why. The
+  likely files, coders, work Roles and notes. The Owner's notes on issues
+  stay. Its answer is checked as a draft is (`requestedFromDraft`), and
+  sent back once if it doesn't hold; when the Model can't be asked, or
+  answers twice with no Plan, AI Office's rules keep the version as it
+  was, saying why. The
   [Plan Check](#the-plan-check) runs on the replan when it would on any
   Plan (three or more issues, or a large one), and the Batch's Plan Check
   is then the new version's. The replan is the next version, which shows
@@ -370,7 +368,50 @@ panel (`Whiteboard` in `apps/web/src/whiteboard.tsx`).
   [Recurring Goal's](#recurring-goals) Plan can be sent back the same
   way. Each request is a `plan.changes_requested` event with the version
   and the note (redacted), then a `batch.planned` event with `editedFrom`
-  and `changesRequested`.
+  and `changesRequested` (and `filed`, below).
+- **Splitting, dropping and adding issues** (§5 scenario 6). Where the
+  note asks for it, such as "split #4, it's two changes", the replan may
+  split an issue into two or more new ones, drop an issue, or add new
+  work the note asks for (`plan-changes.ts`). The Manager writes each new
+  issue (a title, what to build and its acceptance criteria) and plans it
+  as `new-1`, `new-2` and so on; plain code checks the answer before
+  anything is filed. Every issue of the Batch is planned once unless it
+  is split or dropped, every new issue once, and at most 10 new issues
+  are filed, within the Batch's 50. A new issue may not name a file only
+  the Owner can ask for (one holding secrets, saying what CI runs, or
+  read by Agents as instructions; see
+  [the fence on chat requests](events-and-chat.md#requests-batches-and-contractors))
+  unless the note, or the text of
+  the issue it splits, names it too. Then AI Office files the new issues
+  as the Manager files a chat request's: labelled `ai-office`, titles and
+  bodies redacted, each quoting the note, saying which issue it was split
+  from and what it is blocked by, with a comment that no work starts until
+  the Owner approves the version. They join the Batch, and the next
+  version plans them in place of the issue split, whose own place shows
+  in what the version leaves out ("split into #8 and #9, as you asked").
+  The whiteboard marks each "New: filed for the changes you asked for, in
+  place of #4". The [Plan Check](#the-plan-check) then checks the version
+  with its new issues. When filing fails part way, AI Office's rules keep
+  the version as it was, and the issues filed so far are told nothing
+  works them.
+- **Held until approval.** The App opened the new issues, so intake never
+  takes them; and the Batch holds them, like every issue in its latest
+  version. It also holds the issue split, out of its Plan, with a comment
+  linking its parts, so intake can't work it either. Approving the
+  version starts the new issues as any others, and takes the split
+  issue's `ai-office` label off, with a comment, so its work is done
+  once, as its parts: close it once they are merged. A Plan sent back
+  again keeps the issues filed earlier while it plans them; a split part
+  split again counts as split from the first issue. A filed issue a later
+  version drops, by a note or an edit, stays open and unworked (a note's
+  replan says so on it): close it, or remove its `ai-office` label and
+  add it again yourself to have it worked. A Batch never approved leaves its filed issues open and
+  unworked, as a Recurring Goal's run does, and the issue split goes back
+  to intake once nothing holds it. An issue dropped by a note leaves the
+  Batch as one dropped by an edit does. Without the GitHub App's filing
+  path, the replan keeps every issue once and says what the Owner needs
+  to do themselves. `plans.filed` keeps each version's filed issues, each
+  with the issue it was split from (null for one the note added).
 - **Approving** starts the work as the latest version says, in its order:
   each issue whose dependencies are done goes through triage into the
   pipeline, queued for its coder, and the rest wait, as with plan approval
