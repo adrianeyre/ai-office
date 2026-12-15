@@ -266,6 +266,7 @@ const cases: Case[] = [
         planFindingsAccepted: 0,
         premiseRounds: 0,
         premiseRoundsResolved: 0,
+        ownerRounds: 0,
         endedAt: current.clock.now,
       };
       expect(recorded).toEqual([
@@ -449,6 +450,44 @@ const cases: Case[] = [
         premiseRounds: 1,
         premiseRoundsResolved: 0,
       });
+    },
+  ],
+
+  [
+    "records the round the Owner sent back as a hand-back from the Owner to the coder, left out of the rounds to approval",
+    async (stores, bus) => {
+      current = await setUp(stores, bus);
+      const { coder } = current;
+      for (const event of worked(current, 4)) {
+        await current.publish(event);
+      }
+      // Round 1 asked for changes, and round 2 approved; round 1 was the
+      // Owner's: it reviewed what the coder did for the Owner's comment.
+      await reviewTwice(current);
+      const sentBack = await current.stores.reviews.addOwnerSendBack({
+        floorId: "web-shop",
+        issue: 4,
+        source: "comment",
+        text: "use the existing formatPrice helper",
+        createdAt: new Date("2026-11-20T00:30:00.000Z"),
+      });
+      await current.stores.reviews.updateOwnerSendBacks([sentBack.id], {
+        status: "taken",
+        fromStage: "needs-work",
+        takenBy: coder.id,
+        takenAt: new Date("2026-11-20T00:45:00.000Z"),
+        round: 1,
+      });
+      await current.publish(merged(4));
+
+      const recorded = await current.recorded();
+      const ofAgent = (agentId: string) =>
+        recorded.find((row) => row.agentId === agentId);
+      expect(ofAgent(coder.id)).toMatchObject({
+        ownerRounds: 1,
+        roundsToApproval: 1,
+      });
+      expect(ofAgent(current.reviewer.id)).toMatchObject({ ownerRounds: 0 });
     },
   ],
 
@@ -880,6 +919,7 @@ describe("adding the records up", () => {
         handedToOwner: 1,
         premiseRounds: 1,
         premiseRoundsResolved: 1,
+        ownerRounds: 0,
         tokens: 4000,
         estimatedCostUsd: 1.8,
         tokensPerMergedIssue: 2000,

@@ -60,7 +60,14 @@ import {
   reviewersHandoff,
   type BlockingComment,
 } from "../review/handoff.ts";
-import type { ReviewLoopStore } from "../review/store.ts";
+import type { OwnerSendBackRecord, ReviewLoopStore } from "../review/store.ts";
+import {
+  ownerComment,
+  ownerHandoff,
+  ownerHandoffFrom,
+  sendBacksToTake,
+} from "../owner-comments/instructions.ts";
+import { countedRound, ownerRoundsOf } from "../review/owner-rounds.ts";
 import { qaRoundCap } from "../qa/caps.ts";
 import { qaFailedHandoff } from "../qa/handoff.ts";
 import { parsePremise } from "../review/handoff.ts";
@@ -92,7 +99,11 @@ import { coderPrompt, type CoderPromptInput } from "./prompt.ts";
 // when that conflicts, it is pushed as it was, and its Handoff says so. When it cannot, it lets the issue go and
 // raises an action Notice saying why the Agent is blocked. Work sent back
 // by reviewers (the Review Loop) or by QA has what they found in its
-// prompt, with their Handoff. When its Agent was paused at a Token Cap
+// prompt, with their Handoff. Work the Owner sent back (Steering work in
+// flight PRD, FR-184) has what the Owner asked first, as blocking
+// comments from the Owner needing no Proof, ahead of the reviewers', with
+// the Owner's Handoff; its delivery is the Owner's round, which counts
+// toward no Round Cap. When its Agent was paused at a Token Cap
 // (FR-33), the run's end is the safe point: what it committed is pushed,
 // the issue is let go, and the work waits in the queue until the Agent
 // resumes. Its prompt has the repository's memory (FR-53), and the
@@ -372,7 +383,9 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
     files: readonly string[],
     batch: BatchBranch | undefined,
     /** The Premise Round's round, when this run is its fix (FR-162). */
-    premiseRound?: number,
+    premiseRound: number | undefined,
+    /** What the Owner sent back, which this run took (FR-184). */
+    owner: readonly OwnerSendBackRecord[],
   ): Promise<{
     readonly pullRequest: { readonly number: number; readonly url: string };
     readonly opened: boolean;
@@ -489,7 +502,7 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
       text: run.lastText,
       subjects: published.subjects,
       issue,
-      fixing,
+      fixing: [...owner.map(ownerComment), ...fixing],
       ...(fixingQa === undefined ? {} : { fixingQa }),
       ...(fixingDesign === undefined ? {} : { fixingDesign }),
       ...(published.rebase === undefined ? {} : { rebase: published.rebase }),
@@ -549,6 +562,13 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
     );
     // The last of its work Roles (or a fix) is done: on to review.
     await options.turns?.delivered(floor.id, issue.number, files);
+    // Delivered with what the Owner asked: its review is the Owner's round.
+    if (owner.length > 0) {
+      await options.reviews?.updateOwnerSendBacks(
+        owner.map(({ id }) => id),
+        { status: "taken", takenBy: agent.id, takenAt: now() },
+      );
+    }
     await pipeline.move(floor, issue.number, "needs-review", {
       agentId: agent.id,
     });
@@ -711,13 +731,16 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
     floor: FloorRecord,
     agent: AgentRecord,
     issue: number,
+    sentBack: readonly OwnerSendBackRecord[],
   ) => {
     if (options.reviews === undefined) {
       return undefined;
     }
     const verdicts = await options.reviews.verdicts(floor.id, issue);
-    const round = Math.max(0, ...verdicts.map((verdict) => verdict.round));
-    const last = verdicts.filter((verdict) => verdict.round === round);
+    const latest = Math.max(0, ...verdicts.map((verdict) => verdict.round));
+    // The Owner's rounds count toward no Round Cap (FR-185).
+    const round = countedRound(latest, ownerRoundsOf(sentBack));
+    const last = verdicts.filter((verdict) => verdict.round === latest);
     const onFloor = await options.agents.list(floor.id);
     const nameOf = (agentId: string) =>
       onFloor.find(({ id }) => id === agentId)?.name ?? "A reviewer";
@@ -728,11 +751,18 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
     if (comments.length === 0 || from === undefined) {
       return undefined;
     }
-    const handed = await options.reviews.latestHandoff(
+    const kept = await options.reviews.latestHandoff(
       floor.id,
       issue,
       "needs-work",
     );
+    // Theirs for this round: not an earlier round's, when this one went
+    // to the Owner without one.
+    const handed =
+      kept !== undefined &&
+      last.every(({ createdAt }) => createdAt <= kept.createdAt)
+        ? kept
+        : undefined;
     const handoff =
       handed?.summary ??
       reviewersHandoff({
@@ -753,6 +783,8 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
     });
     return {
       round,
+      /** The round of the Review Loop it follows, the Owner's counted. */
+      reviewRound: latest,
       roundCap: floor.roundCap,
       comments,
       handoff,
@@ -959,9 +991,27 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
       taking === undefined
         ? undefined
         : await turnsOf(floor, agent, issue.number, taking);
+    // What the Owner sent back, first (FR-184), with the Owner's Handoff.
+    const sentBack =
+      (await options.reviews?.ownerSendBacks(floor.id, issue.number)) ?? [];
+    const owner = sendBacksToTake(sentBack);
+    if (owner.length > 0) {
+      await events.publish({
+        type: "handoff",
+        version: 1,
+        floorId: floor.id,
+        issue: issue.number,
+        fromAgentId: ownerHandoffFrom,
+        toAgentId: agent.id,
+        stage: "needs-work",
+        summary: ownerHandoff(owner),
+      });
+    }
+    // Sent back from review, the reviewers' last comments were fixed.
     const feedback =
-      taking === undefined
-        ? await reviewFeedback(floor, agent, issue.number)
+      taking === undefined &&
+      !owner.some(({ fromStage }) => fromStage === "needs-review")
+        ? await reviewFeedback(floor, agent, issue.number, sentBack)
         : undefined;
     const fromQa =
       taking === undefined && feedback === undefined
@@ -1026,6 +1076,7 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
           agent: { ...trailer, extraInstructions: agent.extraInstructions },
           issue,
           branch,
+          ...(owner.length === 0 ? {} : { owner: owner.map(ownerComment) }),
           ...(batch === undefined
             ? {}
             : {
@@ -1098,7 +1149,8 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
         signal,
         files,
         batch,
-        feedback?.premiseRound === true ? feedback.round + 1 : undefined,
+        feedback?.premiseRound === true ? feedback.reviewRound + 1 : undefined,
+        owner,
       );
       void progress?.finish({
         outcome: "pull_request",

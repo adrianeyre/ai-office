@@ -89,9 +89,17 @@ export const blockingComments = (
       })),
   );
 
-/** One blocking comment on one line. */
+/**
+ * One blocking comment on one line; one on no line, or no file (the
+ * Owner's, written on the pull request as a whole), says only where it
+ * is, and whose.
+ */
 export const describeComment = (comment: BlockingComment): string =>
-  `${comment.path} line ${String(comment.line)} (${comment.reviewer}): ${comment.body}`;
+  comment.path === ""
+    ? `From ${comment.reviewer}: ${comment.body}`
+    : comment.line > 0
+      ? `${comment.path} line ${String(comment.line)} (${comment.reviewer}): ${comment.body}`
+      : `${comment.path} (${comment.reviewer}): ${comment.body}`;
 
 /** A Proof in a line: what it ran or cites. */
 export const describeProof = (proof: Proof): string =>
@@ -183,10 +191,16 @@ export function coderHandoff(input: {
 
 /** The reviewers' Handoff back to the coder, after a round with blocking comments. */
 export function reviewersHandoff(input: {
+  /** The rounds so far that count toward the Round Cap. */
   readonly round: number;
   readonly roundCap: number;
   readonly verdicts: readonly VerdictRecord[];
   readonly nameOf: (agentId: string) => string;
+  /**
+   * Whether the round was the Owner's (Steering work in flight PRD,
+   * FR-185), which counts toward no Round Cap.
+   */
+  readonly ownerRound?: boolean;
 }): HandoffSummary {
   const { round, roundCap, verdicts, nameOf } = input;
   const by = (kind: "approve" | "changes_requested") =>
@@ -204,7 +218,11 @@ export function reviewersHandoff(input: {
   const left = roundCap - round;
   return {
     changed: part(
-      `Round ${String(round)} of ${String(roundCap)}: ${names(by("changes_requested"))} requested changes${
+      `${
+        input.ownerRound === true
+          ? `The Owner's round, which counts toward no Round Cap (after round ${String(round)} of ${String(roundCap)})`
+          : `Round ${String(round)} of ${String(roundCap)}`
+      }: ${names(by("changes_requested"))} requested changes${
         approvers.length === 0 ? "" : `; ${names(approvers)} approved`
       }.`,
     ),

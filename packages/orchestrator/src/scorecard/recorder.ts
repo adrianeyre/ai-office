@@ -10,6 +10,7 @@ import {
 
 import type { AgentStore } from "../agents/store.ts";
 import type { FloorStore } from "../floors/store.ts";
+import { ownerRoundsOf } from "../review/owner-rounds.ts";
 import type { ReviewLoopStore } from "../review/store.ts";
 import type { RoleStore } from "../roles/store.ts";
 import type { ScorecardEntry, ScorecardStore } from "./store.ts";
@@ -42,7 +43,11 @@ import type { ScorecardEntry, ScorecardStore } from "./store.ts";
 //   Batch's findings count once;
 // - for work Agents (FR-171), the Premise Rounds each was given
 //   (`review.premise_round`, tested) and those that ended without a second
-//   stall.
+//   stall;
+// - for work Agents (Steering work in flight PRD, FR-185), the rounds the
+//   Owner sent back to each, as a hand-back from the Owner: those rounds
+//   count toward no Round Cap, so the rounds until approval leave them
+//   out.
 //
 // A piece of work that ends again (handed to the Owner, then merged) is
 // recorded afresh, in place of what it had.
@@ -69,7 +74,8 @@ export interface ScorecardRecorderOptions {
   readonly agents: Pick<AgentStore, "list">;
   readonly roles: Pick<RoleStore, "get">;
   readonly events: Pick<EventBus, "history" | "subscribe">;
-  readonly reviews: Pick<ReviewLoopStore, "verdicts" | "qaReports">;
+  readonly reviews: Pick<ReviewLoopStore, "verdicts" | "qaReports"> &
+    Partial<Pick<ReviewLoopStore, "ownerSendBacks">>;
   /** What the request history holds of an issue's Gateway requests. */
   readonly usage?: IssueUsageOf;
   /** The issue's Size from its triage (FR-135); none when absent. */
@@ -143,20 +149,28 @@ const workerOf = (event: OfficeEvent): string | undefined => {
   }
 };
 
-/** Review Loop rounds until every reviewer of a round approved. */
+/**
+ * Review Loop rounds until every reviewer of a round approved, leaving
+ * out the Owner's rounds before it, which count toward no cap.
+ */
 const roundsToApproval = (
   verdicts: readonly { round: number; verdict: { verdict: string } }[],
+  ownerRounds: readonly number[],
 ): number | null => {
   const rounds = [...new Set(verdicts.map(({ round }) => round))].sort(
     (a, b) => a - b,
   );
-  return (
-    rounds.find((round) =>
-      verdicts
-        .filter((verdict) => verdict.round === round)
-        .every(({ verdict }) => verdict.verdict === "approve"),
-    ) ?? null
+  const approved = rounds.find((round) =>
+    verdicts
+      .filter((verdict) => verdict.round === round)
+      .every(({ verdict }) => verdict.verdict === "approve"),
   );
+  return approved === undefined
+    ? null
+    : Math.max(
+        1,
+        approved - ownerRounds.filter((round) => round < approved).length,
+      );
 };
 
 export function createScorecardRecorder(
@@ -287,7 +301,8 @@ export function createScorecardRecorder(
     const info = await agentInfo(floorId, [...workers]);
     const verdicts = await reviews.verdicts(floorId, issue);
     const reports = await reviews.qaReports(floorId, issue);
-    const approval = roundsToApproval(verdicts);
+    const sentBack = (await reviews.ownerSendBacks?.(floorId, issue)) ?? [];
+    const approval = roundsToApproval(verdicts, ownerRoundsOf(sentBack));
     const qaRoundsFailed = reports.filter(
       ({ result }) => result === "fail",
     ).length;
@@ -385,6 +400,10 @@ export function createScorecardRecorder(
           premiseRounds: first ? given : 0,
           premiseRoundsResolved: first
             ? Math.max(0, given - (stalledAgain.get(agentId) ?? 0))
+            : 0,
+          // Each a hand-back from the Owner to it (FR-185).
+          ownerRounds: first
+            ? sentBack.filter(({ takenBy }) => takenBy === agentId).length
             : 0,
           inputTokens: sums.inputTokens,
           outputTokens: sums.outputTokens,

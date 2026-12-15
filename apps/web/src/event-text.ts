@@ -1027,7 +1027,8 @@ export function describeEvent(
     case "design.reported":
       return `${agent(event.agentId)} reviewed the UI of pull request #${String(event.pullRequest)} for #${String(event.issue)} (design round ${String(event.round)}): ${event.result === "pass" ? "approved" : "changes requested"}.`;
     case "handoff":
-      return `${agent(event.fromAgentId)} handed #${String(event.issue)} to ${agent(event.toAgentId)} (${event.stage}): ${event.summary.changed}`;
+      // The Owner's own, sending work back to the coder (ADR 0022).
+      return `${event.fromAgentId === "owner" ? "The Owner" : agent(event.fromAgentId)} handed #${String(event.issue)} to ${agent(event.toAgentId)} (${event.stage}): ${event.summary.changed}`;
     case "model_call.completed": {
       const caller =
         event.agentId !== undefined

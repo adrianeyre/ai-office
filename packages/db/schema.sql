@@ -956,6 +956,27 @@ CREATE TABLE "owner_passwords" (
 	CONSTRAINT "owner_passwords_password_hash_argon2id" CHECK ("owner_passwords"."password_hash" LIKE '$argon2id$%')
 );
 
+CREATE TABLE "owner_send_backs" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "owner_send_backs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"source" text NOT NULL,
+	"text" text NOT NULL,
+	"path" text,
+	"line" integer,
+	"url" text,
+	"status" text NOT NULL,
+	"from_stage" text,
+	"created_at" timestamp with time zone NOT NULL,
+	"applied_at" timestamp with time zone,
+	"taken_by" text,
+	"taken_at" timestamp with time zone,
+	"round" integer,
+	CONSTRAINT "owner_send_backs_source" CHECK ("owner_send_backs"."source" IN ('comment', 'ai-office')),
+	CONSTRAINT "owner_send_backs_status" CHECK ("owner_send_backs"."status" IN ('pending', 'applied', 'taken', 'dropped')),
+	CONSTRAINT "owner_send_backs_counts" CHECK ("owner_send_backs"."issue" > 0 AND ("owner_send_backs"."line" IS NULL OR "owner_send_backs"."line" > 0) AND ("owner_send_backs"."round" IS NULL OR "owner_send_backs"."round" > 0))
+);
+
 CREATE TABLE "plans" (
 	"batch_id" bigint NOT NULL,
 	"version" integer NOT NULL,
@@ -1135,6 +1156,7 @@ CREATE TABLE "scorecard_records" (
 	"plan_findings_accepted" integer DEFAULT 0 NOT NULL,
 	"premise_rounds" integer DEFAULT 0 NOT NULL,
 	"premise_rounds_resolved" integer DEFAULT 0 NOT NULL,
+	"owner_rounds" integer DEFAULT 0 NOT NULL,
 	"input_tokens" bigint DEFAULT 0 NOT NULL,
 	"output_tokens" bigint DEFAULT 0 NOT NULL,
 	"estimated_cost_usd" double precision DEFAULT 0 NOT NULL,
@@ -1143,7 +1165,7 @@ CREATE TABLE "scorecard_records" (
 	CONSTRAINT "scorecard_records_outcome" CHECK ("scorecard_records"."outcome" IN ('merged', 'closed', 'handed_to_owner')),
 	CONSTRAINT "scorecard_records_stage" CHECK ("scorecard_records"."stage" IN ('work', 'review', 'qa', 'docs')),
 	CONSTRAINT "scorecard_records_size" CHECK ("scorecard_records"."size" IS NULL OR "scorecard_records"."size" IN ('small', 'medium', 'large')),
-	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
+	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."owner_rounds" >= 0 AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
 );
 
 CREATE TABLE "sessions" (
@@ -1268,6 +1290,7 @@ ALTER TABLE "memory_proposals" ADD CONSTRAINT "memory_proposals_curation_id_memo
 ALTER TABLE "notices" ADD CONSTRAINT "notices_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "owner_comment_polls" ADD CONSTRAINT "owner_comment_polls_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "owner_comments" ADD CONSTRAINT "owner_comments_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "owner_send_backs" ADD CONSTRAINT "owner_send_backs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "plans" ADD CONSTRAINT "plans_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "qa_reports" ADD CONSTRAINT "qa_reports_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "recurring_goal_runs" ADD CONSTRAINT "recurring_goal_runs_goal_id_recurring_goals_id_fk" FOREIGN KEY ("goal_id") REFERENCES "public"."recurring_goals"("id") ON DELETE cascade ON UPDATE no action;
@@ -1330,6 +1353,7 @@ CREATE INDEX "memory_curations_floor_idx" ON "memory_curations" USING btree ("fl
 CREATE INDEX "memory_proposals_pending_idx" ON "memory_proposals" USING btree ("floor_id","id") WHERE "memory_proposals"."curation_id" IS NULL;
 CREATE INDEX "notices_open_idx" ON "notices" USING btree ("created_at") WHERE "notices"."dismissed_at" IS NULL AND "notices"."acted_at" IS NULL;
 CREATE INDEX "notices_floor_id_idx" ON "notices" USING btree ("floor_id","created_at");
+CREATE INDEX "owner_send_backs_issue_idx" ON "owner_send_backs" USING btree ("floor_id","issue");
 CREATE UNIQUE INDEX "qa_reports_one_per_round" ON "qa_reports" USING btree ("floor_id","issue","round");
 CREATE INDEX "recurring_goal_runs_goal_idx" ON "recurring_goal_runs" USING btree ("goal_id","id");
 CREATE UNIQUE INDEX "recurring_goals_name_unique" ON "recurring_goals" USING btree ("floor_id",lower("name"));

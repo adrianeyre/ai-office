@@ -36,6 +36,8 @@ import {
   createDocsFlow,
   createIntake,
   createOwnerComments,
+  createOwnerSendBacks,
+  routeOwnerComments,
   withApprovedIssues,
   createManagerChat,
   createManagerChatSessions,
@@ -1673,6 +1675,23 @@ export async function startOffice(
   // coder flow hands it from one to the next, the Review Loop sends a fix
   // to the Role it concerns, and the work queue dispatches by them.
   const turns = createWorkTurns({ store: stores.workTurns });
+  // The Owner sends work in flight back to the coder (ADR 0022), once the
+  // step running on it ends: the work queue's steps run `around` it.
+  const sendBacks = createOwnerSendBacks({
+    floors: stores.floors,
+    github,
+    pipeline,
+    notices,
+    events,
+    reviews: stores.reviews,
+    queue: { enqueue: (work) => workQueue.enqueue(work) },
+    turns,
+    batchBranches,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A send-back was not applied in full.");
+    },
+  });
   // Every Stage works the issue's text as the Owner approved it, never an
   // edit by someone else since (PRD FR-8; pen-test finding P1-5).
   const stageGitHub = withApprovedIssues(
@@ -1682,7 +1701,11 @@ export async function startOffice(
   // Why each issue worked in a Batch exists (Steering work in flight PRD,
   // FR-173): its Goal, the Batch's other issues and the Plan's notes on
   // it, told to every Stage's Agent.
-  const whyOf = whyThisWorkOf(stores.batches, redactor);
+  const whyOf = whyThisWorkOf(
+    stores.batches,
+    redactor,
+    sendBacks.sentBackSince,
+  );
   const execute: ExecuteWork | undefined =
     runner === undefined
       ? undefined
@@ -1941,7 +1964,7 @@ export async function startOffice(
     events,
     limit: async () =>
       (await officeSettings.sandboxSettings()).concurrencyLimit,
-    ...(execute === undefined ? {} : { execute }),
+    ...(execute === undefined ? {} : { execute: sendBacks.around(execute) }),
     pausedAgents: () => capEnforcement.pausedAgents(),
     stoppedFloors: () => floorStops.stopped(),
     issuePriority: (floorId: string, issue: number) =>
@@ -2146,8 +2169,14 @@ export async function startOffice(
     },
   });
   // Owner Comments (ADR 0022): read from webhook deliveries and intake's
-  // poll alike, acted on once. For now each is recorded and given 👀.
+  // poll alike, acted on once and given 👀. In flight, each sends the work
+  // back to the coder; ready to merge, merged or closed, the App replies
+  // there is nothing to send back.
   const ownerComments = createOwnerComments({
+    handler: routeOwnerComments({
+      inFlight: sendBacks.inFlight,
+      settled: sendBacks.settled,
+    }),
     github,
     events,
     store: stores.ownerComments,

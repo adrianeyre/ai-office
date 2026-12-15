@@ -609,6 +609,28 @@ describe("event text", () => {
         { agent: (id) => (id === "ada" ? "Ada" : "Grace") },
       ),
     ).toBe("Ada handed #4 to Grace (needs-review): Added the basket.");
+    // The Owner's Handoff, sending the work back to the coder (ADR 0022).
+    expect(
+      describeEvent(
+        {
+          type: "handoff",
+          version: 1,
+          floorId: "web-shop",
+          issue: 4,
+          fromAgentId: "owner",
+          toAgentId: "ada",
+          stage: "needs-work",
+          summary: {
+            changed: "The Owner sent it back, on GitHub.",
+            check: "",
+            risks: "",
+          },
+        },
+        { agent: (id) => (id === "ada" ? "Ada" : id) },
+      ),
+    ).toBe(
+      "The Owner handed #4 to Ada (needs-work): The Owner sent it back, on GitHub.",
+    );
     const statusUpdate: Extract<OfficeEvent, { type: "status_update.given" }> =
       {
         type: "status_update.given",

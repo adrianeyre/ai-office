@@ -190,6 +190,22 @@ export {
   type OwnerCommentStore,
 } from "./owner-comments/store.ts";
 export {
+  createOwnerSendBacks,
+  maxOwnerInstruction,
+  type OwnerInstruction,
+  type OwnerSendBacks,
+  type OwnerSendBacksOptions,
+  type SendBackInput,
+  type SendBackResult,
+  type SettledStage,
+} from "./owner-comments/send-back.ts";
+export { nothingToSendBack } from "./owner-comments/instructions.ts";
+export {
+  countedRound,
+  countedVerdicts,
+  ownerRoundsOf,
+} from "./review/owner-rounds.ts";
+export {
   createGitHubConnections,
   githubConnectionErrorCodes,
   GitHubConnectionError,
@@ -378,6 +394,11 @@ export {
   databaseReviewLoopStore,
   memoryReviewLoopStore,
   type HandoffRecord,
+  type NewOwnerSendBack,
+  type OwnerSendBackChanges,
+  type OwnerSendBackRecord,
+  type OwnerSendBackSource,
+  type OwnerSendBackStatus,
   type DesignReviewRecord,
   type HandoffSummary,
   type QaReportRecord,

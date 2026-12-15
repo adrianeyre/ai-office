@@ -61,6 +61,7 @@ import {
   qaConflictOf,
 } from "../review/conflict.ts";
 import { createEscalation } from "../review/escalation.ts";
+import { countedVerdicts, ownerRounds } from "../review/owner-rounds.ts";
 import type { ReviewLoopStore } from "../review/store.ts";
 import type { SandboxRun, SandboxRunner } from "../sandbox/runner.ts";
 import type { ExecuteWork } from "../work/queue.ts";
@@ -93,7 +94,8 @@ import { parseQaReport, type QaCriterion, type QaReport } from "./report.ts";
 // QA's own Round Cap (3), or the overall cap on the pull request's rounds
 // of review and QA together: reaching either hands the pull request to the
 // Owner (`needs-human` and an action Notice linking each round), as the
-// Review Loop's Round Cap does. Below them, QA failing again, as before,
+// Review Loop's Round Cap does; the Owner's rounds of review count toward
+// neither (Steering work in flight PRD, FR-185). Below them, QA failing again, as before,
 // what every reviewer approved twice in a row is a conflict between Roles
 // (FR-30), handed to the Owner with both positions rather than looping. A
 // QA Agent paused at a Token Cap stops at the run's end, as the coder does,
@@ -421,11 +423,19 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
     const verdicts = await reviews.verdicts(floor.id, issue.number);
     const reports = await reviews.qaReports(floor.id, issue.number);
     const pr = `PR #${String(pullRequest.number)} (#${String(issue.number)})`;
+    // The Owner's rounds of review count toward no cap (FR-185).
+    const counted = roundsSoFar(
+      countedVerdicts(
+        verdicts,
+        await ownerRounds(reviews, floor.id, issue.number),
+      ),
+      reports,
+    );
     const cap =
       round >= qaRoundCap
         ? `QA Round Cap reached: ${pr} still fails QA after ${String(round)} ${round === 1 ? "round" : "rounds"}.`
-        : roundsSoFar(verdicts, reports) >= overallRoundCap(floor.roundCap)
-          ? `Overall cap reached: ${pr} still fails after ${String(roundsSoFar(verdicts, reports))} rounds of review and QA.`
+        : counted >= overallRoundCap(floor.roundCap)
+          ? `Overall cap reached: ${pr} still fails after ${String(counted)} rounds of review and QA.`
           : undefined;
     if (cap !== undefined) {
       await escalate({
