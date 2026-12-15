@@ -11,6 +11,7 @@ import { grants, type FakeGitHub, type FakeTokenScope } from "./fake.ts";
 import type {
   CheckRun,
   Commit,
+  InlineReviewComment,
   Issue,
   IssueComment,
   IssueVersion,
@@ -99,9 +100,25 @@ const restPullRequest = (pull: PullRequest) => ({
 
 const restComment = (comment: IssueComment) => ({
   id: comment.id,
+  node_id: comment.nodeId,
   body: comment.body,
   user: user(comment.author),
   created_at: comment.createdAt,
+  updated_at: comment.updatedAt,
+  html_url: comment.htmlUrl,
+});
+
+const restReviewComment = (comment: InlineReviewComment) => ({
+  id: comment.id,
+  node_id: comment.nodeId,
+  pull_request_review_id: comment.reviewId,
+  path: comment.path,
+  line: comment.line,
+  original_line: comment.line,
+  body: comment.body,
+  user: user(comment.author),
+  created_at: comment.createdAt,
+  updated_at: comment.updatedAt,
   html_url: comment.htmlUrl,
 });
 
@@ -115,9 +132,11 @@ const restLabelEvent = (event: LabelEvent, id: number) => ({
 
 const restReview = (review: Review) => ({
   id: review.id,
+  node_id: review.nodeId,
   body: review.body,
   state: review.state,
   user: user(review.author),
+  submitted_at: review.submittedAt,
   commit_id: review.commitSha,
   html_url: review.htmlUrl,
 });
@@ -571,11 +590,88 @@ export async function serveFakeGitHub(
     },
   );
 
-  // GraphQL: the one query AI Office makes, for an issue's versions
-  // (pen-test finding P1-5). GitHub keeps a title's changes as renamed
-  // events, and a body's as edits, the first of them the body as opened.
+  /**
+   * GraphQL by a comment's node id (Owner Comments, ADR 0022): its text and
+   * edits, or a reaction to it. Like GitHub, an id the token cannot reach
+   * is not found.
+   */
+  const commentNode = async (
+    request: IncomingMessage,
+    query: string,
+    variables: Record<string, unknown>,
+  ): Promise<{ status?: number; body?: unknown }> => {
+    const nodeId = String(variables["id"]);
+    const fullName = fake.repositoryOfNode(nodeId);
+    const mutation = query.includes("addReaction");
+    const notFound = {
+      body: {
+        data: mutation ? { addReaction: null } : { node: null },
+        errors: [
+          {
+            type: "NOT_FOUND",
+            message: `Could not resolve to a node with the global id of '${nodeId}'`,
+          },
+        ],
+      },
+    };
+    if (fullName === undefined) {
+      return notFound;
+    }
+    try {
+      requireRepository(
+        request,
+        fullName,
+        nodeId.startsWith("IC_") ? "issues" : "pull_requests",
+        mutation ? "write" : "read",
+      );
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 404) {
+        return notFound;
+      }
+      throw error;
+    }
+    const repo = fake.repository(fullName);
+    if (mutation) {
+      if (variables["content"] !== "EYES") {
+        throw new HttpError(422, "Unknown reaction content");
+      }
+      await repo.react(nodeId, "eyes");
+      return {
+        body: { data: { addReaction: { reaction: { content: "EYES" } } } },
+      };
+    }
+    const history = fake.commentHistory(fullName, nodeId);
+    const edits = history.versions.length > 1 ? history.versions : [];
+    return {
+      body: {
+        data: {
+          node: {
+            body: history.body,
+            includesCreatedEdit: edits.length > 0,
+            userContentEdits: {
+              totalCount: edits.length,
+              nodes: edits.map((version) => ({
+                editedAt: version.at,
+                deletedAt: version.body === null ? version.at : null,
+                diff: version.body,
+              })),
+            },
+          },
+        },
+      },
+    };
+  };
+
+  // GraphQL: the query AI Office makes for an issue's versions (pen-test
+  // finding P1-5). GitHub keeps a title's changes as renamed events, and a
+  // body's as edits, the first of them the body as opened. And those by a
+  // comment's node id (`commentNode`).
   route("POST", "/graphql", async ({ request, body }) => {
     const variables = (body["variables"] ?? {}) as Record<string, unknown>;
+    const query = text(body, "query") ?? "";
+    if (query.includes("node(id:") || query.includes("addReaction")) {
+      return commentNode(request, query, variables);
+    }
     const fullName = `${String(variables["owner"])}/${String(variables["name"])}`;
     requireRepository(request, fullName, "issues", "read");
     const versions = await fake
@@ -661,8 +757,14 @@ export async function serveFakeGitHub(
     "GET",
     "/issues/:number/comments",
     "issues",
-    async ({ repo, params }) => ({
-      body: (await repo.listComments(number(params[0]))).map(restComment),
+    async ({ repo, params, query }) => ({
+      body: (
+        await repo.listComments(number(params[0]), {
+          ...(query.get("since") === null
+            ? {}
+            : { since: query.get("since") ?? "" }),
+        })
+      ).map(restComment),
     }),
   );
   repoRoute(
@@ -973,6 +1075,20 @@ export async function serveFakeGitHub(
     "pull_requests",
     async ({ repo, params }) => ({
       body: (await repo.listReviews(number(params[0]))).map(restReview),
+    }),
+  );
+  repoRoute(
+    "GET",
+    "/pulls/:number/comments",
+    "pull_requests",
+    async ({ repo, params, query }) => ({
+      body: (
+        await repo.listReviewComments(number(params[0]), {
+          ...(query.get("since") === null
+            ? {}
+            : { since: query.get("since") ?? "" }),
+        })
+      ).map(restReviewComment),
     }),
   );
   repoRoute(

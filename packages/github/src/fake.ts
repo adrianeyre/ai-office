@@ -9,6 +9,7 @@ import type {
   Commit,
   DirectoryEntry,
   GitHubApp,
+  InlineReviewComment,
   Installation,
   InstallationToken,
   Issue,
@@ -19,6 +20,7 @@ import type {
   MergeMethod,
   PullRequest,
   PullRequestFile,
+  Reaction,
   Repository,
   RepositoryClient,
   Review,
@@ -186,6 +188,52 @@ export interface FakeGitHub extends GitHubApp {
       readonly method?: MergeMethod;
     },
   ): string;
+  /**
+   * Someone (the repository's owner unless `author` says) comments on an
+   * issue or pull request.
+   */
+  comment(
+    fullName: string,
+    issue: number,
+    body: string,
+    options?: { readonly author?: string },
+  ): IssueComment;
+  /**
+   * Someone (the repository's owner unless `author` says) submits a review
+   * of a pull request, `COMMENTED` unless `state` says, with a body, inline
+   * comments on lines of its diff, or both.
+   */
+  review(
+    fullName: string,
+    pullRequest: number,
+    review: {
+      readonly body?: string;
+      readonly comments?: readonly ReviewComment[];
+      readonly author?: string;
+      readonly state?: string;
+    },
+  ): Review & { readonly comments: readonly InlineReviewComment[] };
+  /**
+   * Someone (the comment's author unless `actor` says) edits a comment, a
+   * review's body or an inline review comment, by its node id: GitHub
+   * keeps the text before as an edit.
+   */
+  editComment(
+    fullName: string,
+    nodeId: string,
+    body: string,
+    options?: { readonly actor?: string },
+  ): void;
+  /**
+   * Someone deletes a version of a comment's text from its history, as
+   * GitHub lets a comment's author and maintainers do.
+   */
+  forgetCommentVersion(fullName: string, nodeId: string, index: number): void;
+  /** The reactions on a comment, a review or an inline review comment. */
+  reactions(
+    fullName: string,
+    nodeId: string,
+  ): { readonly content: Reaction; readonly user: string }[];
   /** The inline comments of a pull request's reviews, oldest first. */
   reviewComments(
     fullName: string,
@@ -230,6 +278,25 @@ export interface FakeGitHub extends GitHubApp {
   /** The installation covering `fullName`, if the App is installed there. */
   installationOf(fullName: string): number | undefined;
   /**
+   * The repository (`owner/name`) a comment, review or inline review
+   * comment is on, by its node id; undefined when there is none.
+   */
+  repositoryOfNode(nodeId: string): string | undefined;
+  /**
+   * A comment's text now, and as written then after each edit (null once
+   * deleted from its history), by its node id.
+   */
+  commentHistory(
+    fullName: string,
+    nodeId: string,
+  ): {
+    readonly body: string;
+    readonly versions: readonly {
+      readonly body: string | null;
+      readonly at: string;
+    }[];
+  };
+  /**
    * `base...head` on `fullName` as GitHub's compare pages it: with every
    * one of `head`'s own commits, oldest first.
    */
@@ -273,7 +340,40 @@ interface PullState {
   mergedBy: string | null;
   /** The commits its merge brought into its base, the merge's own too. */
   brought: ReadonlySet<string>;
-  readonly reviews: (Review & { readonly comments: ReviewComment[] })[];
+  readonly reviews: ReviewRecord[];
+}
+
+/** What a comment, a review or an inline review comment keeps. */
+interface WrittenRecord {
+  readonly id: number;
+  /** `IC_…`, `PRR_…` or `PRRC_…`, as GitHub's GraphQL ids are. */
+  readonly nodeId: string;
+  /** Whoever wrote it: an edit by someone else keeps it. */
+  readonly author: string;
+  readonly createdAt: string;
+  updatedAt: string;
+  body: string;
+  /** Its text as written, then after each edit; null once deleted. */
+  readonly versions: {
+    body: string | null;
+    readonly editor: string;
+    readonly at: string;
+  }[];
+  readonly reactions: { readonly content: Reaction; readonly user: string }[];
+  readonly htmlUrl: string;
+}
+
+interface InlineRecord extends WrittenRecord {
+  readonly reviewId: number;
+  readonly path: string;
+  readonly line: number;
+}
+
+interface ReviewRecord extends WrittenRecord {
+  readonly state: string;
+  readonly commitSha: string;
+  readonly submittedAt: string;
+  readonly comments: InlineRecord[];
 }
 
 interface IssueRecord {
@@ -283,7 +383,7 @@ interface IssueRecord {
   state: "open" | "closed";
   labels: string[];
   readonly author: string;
-  readonly comments: IssueComment[];
+  readonly comments: WrittenRecord[];
   readonly labelEvents: LabelEvent[];
   /** Its title and body as opened, then after each edit. */
   readonly versions: IssueVersion[];
@@ -647,6 +747,163 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     ),
   });
 
+  /** A new comment, review or inline review comment, written now. */
+  const written = (
+    kind: "IC" | "PRR" | "PRRC",
+    author: string,
+    body: string,
+    url: (id: number) => string,
+  ): WrittenRecord => {
+    const writtenId = id();
+    const at = stamp();
+    return {
+      id: writtenId,
+      nodeId: `${kind}_${String(writtenId)}`,
+      author,
+      createdAt: at,
+      updatedAt: at,
+      body,
+      versions: [{ body, editor: author, at }],
+      reactions: [],
+      htmlUrl: url(writtenId),
+    };
+  };
+
+  /** Someone edits what was written: GitHub keeps each version. */
+  const rewrite = (
+    record: WrittenRecord,
+    body: string,
+    editor: string,
+  ): void => {
+    if (record.body === body) {
+      return;
+    }
+    const at = stamp();
+    record.body = body;
+    record.updatedAt = at;
+    record.versions.push({ body, editor, at });
+  };
+
+  /** Every comment, review and inline review comment on the repository. */
+  const writtenOn = (state: RepositoryState): WrittenRecord[] =>
+    [...state.issues.values()].flatMap((issue) => [
+      ...issue.comments,
+      ...(issue.pull?.reviews ?? []).flatMap((review) => [
+        review,
+        ...review.comments,
+      ]),
+    ]);
+
+  const nodeOf = (state: RepositoryState, nodeId: string): WrittenRecord => {
+    const record = writtenOn(state).find((each) => each.nodeId === nodeId);
+    if (record === undefined) {
+      throw notFound(`comment ${nodeId}`);
+    }
+    return record;
+  };
+
+  const toComment = (record: WrittenRecord): IssueComment => ({
+    id: record.id,
+    nodeId: record.nodeId,
+    body: record.body,
+    author: record.author,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    htmlUrl: record.htmlUrl,
+  });
+
+  const toReview = (record: ReviewRecord): Review => ({
+    id: record.id,
+    nodeId: record.nodeId,
+    body: record.body,
+    state: record.state,
+    author: record.author,
+    submittedAt: record.submittedAt,
+    commitSha: record.commitSha,
+    htmlUrl: record.htmlUrl,
+  });
+
+  const toInline = (record: InlineRecord): InlineReviewComment => ({
+    id: record.id,
+    nodeId: record.nodeId,
+    reviewId: record.reviewId,
+    path: record.path,
+    line: record.line,
+    body: record.body,
+    author: record.author,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    htmlUrl: record.htmlUrl,
+  });
+
+  /** Whether `record`'s text was written or edited at or after `since`. */
+  const changedSince = (
+    record: WrittenRecord,
+    since: string | undefined,
+  ): boolean =>
+    since === undefined || Date.parse(record.updatedAt) >= Date.parse(since);
+
+  /**
+   * A review of a pull request, by `author`: GitHub takes inline comments
+   * only on lines of the diff.
+   */
+  const submitReview = (
+    repo: RepositoryState,
+    pullRequest: number,
+    input: {
+      readonly body: string;
+      readonly comments: readonly ReviewComment[];
+      readonly author: string;
+      readonly state: string;
+      readonly commitSha?: string | undefined;
+    },
+  ): ReviewRecord => {
+    const issue = pullOf(repo, pullRequest);
+    const pull = toPullRequest(repo, issue);
+    const files = pullFiles(repo, issue.pull);
+    const head = treeOf(repo, issue.pull.headSha);
+    for (const comment of input.comments) {
+      const file = files.find(({ path }) => path === comment.path);
+      const lines = linesOf(head.get(comment.path) ?? "").length;
+      if (
+        file === undefined ||
+        file.status === "removed" ||
+        !Number.isInteger(comment.line) ||
+        comment.line < 1 ||
+        comment.line > lines
+      ) {
+        throw unprocessable(
+          "Unprocessable Entity: Pull request review thread line must be part of the diff",
+        );
+      }
+    }
+    const base = written(
+      "PRR",
+      input.author,
+      input.body,
+      (reviewId) => `${pull.htmlUrl}#pullrequestreview-${String(reviewId)}`,
+    );
+    const review: ReviewRecord = {
+      ...base,
+      state: input.state,
+      commitSha: input.commitSha ?? pull.head.sha,
+      submittedAt: base.createdAt,
+      comments: input.comments.map((comment) => ({
+        ...written(
+          "PRRC",
+          input.author,
+          comment.body,
+          (commentId) => `${pull.htmlUrl}#discussion_r${String(commentId)}`,
+        ),
+        reviewId: base.id,
+        path: comment.path,
+        line: comment.line,
+      })),
+    };
+    issue.pull.reviews.push(review);
+    return review;
+  };
+
   const toPullRequest = (
     state: RepositoryState,
     issue: IssueRecord & { pull: PullState },
@@ -1003,45 +1260,34 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
           if (body.trim() === "") {
             throw unprocessable("Validation Failed: body is missing");
           }
-          const commentId = id();
-          const comment: IssueComment = {
-            id: commentId,
-            body,
-            author: botLogin,
-            createdAt: now().toISOString(),
-            htmlUrl: htmlUrl(
+          const comment = written("IC", botLogin, body, (commentId) =>
+            htmlUrl(
               state(),
               `${record.pull === undefined ? "issues" : "pull"}/${String(issue)}#issuecomment-${String(commentId)}`,
             ),
-          };
+          );
           record.comments.push(comment);
-          return { ...comment };
+          return toComment(comment);
         }),
-      listComments: (issue) =>
-        run(() => issueOf(state(), issue).comments.map((c) => ({ ...c }))),
+      listComments: (issue, { since } = {}) =>
+        run(() =>
+          issueOf(state(), issue)
+            .comments.filter((comment) => changedSince(comment, since))
+            .map(toComment),
+        ),
       updateComment: (commentId, body) =>
         run(() => {
-          const comments = [...state().issues.values()].flatMap(
-            ({ comments: onIssue }) => onIssue,
-          );
-          const index = comments.findIndex(
-            ({ id: known }) => known === commentId,
-          );
-          const comment = comments[index];
+          const comment = [...state().issues.values()]
+            .flatMap(({ comments: onIssue }) => onIssue)
+            .find(({ id: known }) => known === commentId);
           if (comment === undefined) {
             throw notFound(`comment ${String(commentId)}`);
           }
           if (body.trim() === "") {
             throw unprocessable("Validation Failed: body is missing");
           }
-          const updated: IssueComment = { ...comment, body };
-          for (const issue of state().issues.values()) {
-            const at = issue.comments.indexOf(comment);
-            if (at !== -1) {
-              issue.comments[at] = updated;
-            }
-          }
-          return { ...updated };
+          rewrite(comment, body, botLogin);
+          return toComment(comment);
         }),
 
       getBranch: (name) =>
@@ -1212,56 +1458,45 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
 
       createReview: (pullRequest, { body, comments = [], commitSha }) =>
         run(() => {
-          const repo = state();
-          const issue = pullOf(repo, pullRequest);
-          const pull = toPullRequest(repo, issue);
           if (body.trim() === "") {
             throw unprocessable("Validation Failed: a review needs a body");
           }
-          // GitHub takes comments only on lines of the diff.
-          const files = pullFiles(repo, issue.pull);
-          const head = treeOf(repo, issue.pull.headSha);
-          for (const comment of comments) {
-            const file = files.find(({ path }) => path === comment.path);
-            const lines = linesOf(head.get(comment.path) ?? "").length;
-            if (
-              file === undefined ||
-              file.status === "removed" ||
-              !Number.isInteger(comment.line) ||
-              comment.line < 1 ||
-              comment.line > lines
-            ) {
-              throw unprocessable(
-                "Unprocessable Entity: Pull request review thread line must be part of the diff",
-              );
-            }
-          }
-          const reviewId = id();
-          const review: Review = {
-            id: reviewId,
-            body,
-            state: "COMMENTED",
-            author: botLogin,
-            commitSha: commitSha ?? pull.head.sha,
-            htmlUrl: `${pull.htmlUrl}#pullrequestreview-${String(reviewId)}`,
-          };
-          issue.pull.reviews.push({
-            ...review,
-            comments: comments.map((comment) => ({ ...comment })),
-          });
-          return { ...review };
+          return toReview(
+            submitReview(state(), pullRequest, {
+              body,
+              comments,
+              author: botLogin,
+              state: "COMMENTED",
+              commitSha,
+            }),
+          );
         }),
       listReviews: (pullRequest) =>
+        run(() => pullOf(state(), pullRequest).pull.reviews.map(toReview)),
+      listReviewComments: (pullRequest, { since } = {}) =>
         run(() =>
-          pullOf(state(), pullRequest).pull.reviews.map((review): Review => ({
-            id: review.id,
-            body: review.body,
-            state: review.state,
-            author: review.author,
-            commitSha: review.commitSha,
-            htmlUrl: review.htmlUrl,
-          })),
+          pullOf(state(), pullRequest)
+            .pull.reviews.flatMap(({ comments }) => comments)
+            .filter((comment) => changedSince(comment, since))
+            .map(toInline),
         ),
+
+      commentAsCreated: (nodeId) =>
+        run(() => {
+          const [created] = nodeOf(state(), nodeId).versions;
+          return created?.body ?? null;
+        }),
+      react: (nodeId, reaction) =>
+        run(() => {
+          const { reactions } = nodeOf(state(), nodeId);
+          // GitHub keeps one of each reaction by each user.
+          const given = new Set(
+            reactions.map(({ content, user }) => `${content} ${user}`),
+          );
+          if (!given.has(`${reaction} ${botLogin}`)) {
+            reactions.push({ content: reaction, user: botLogin });
+          }
+        }),
 
       mergePullRequest: (pullRequest, { method, sha, title }) =>
         run(() => ({
@@ -1551,10 +1786,67 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       });
     },
 
+    comment(fullName, issue, body, { author } = {}) {
+      const state = stateOf(fullName);
+      const record = issueOf(state, issue);
+      if (body.trim() === "") {
+        throw unprocessable("Validation Failed: body is missing");
+      }
+      const comment = written(
+        "IC",
+        author ?? state.repository.owner,
+        body,
+        (commentId) =>
+          htmlUrl(
+            state,
+            `${record.pull === undefined ? "issues" : "pull"}/${String(issue)}#issuecomment-${String(commentId)}`,
+          ),
+      );
+      record.comments.push(comment);
+      return toComment(comment);
+    },
+
+    review(fullName, pullRequest, { body = "", comments = [], author, state }) {
+      const repo = stateOf(fullName);
+      if (body.trim() === "" && comments.length === 0) {
+        throw unprocessable("Validation Failed: a review needs a body");
+      }
+      const review = submitReview(repo, pullRequest, {
+        body,
+        comments,
+        author: author ?? repo.repository.owner,
+        state: state ?? "COMMENTED",
+      });
+      return { ...toReview(review), comments: review.comments.map(toInline) };
+    },
+
+    editComment(fullName, nodeId, body, { actor } = {}) {
+      const record = nodeOf(stateOf(fullName), nodeId);
+      rewrite(record, body, actor ?? record.author);
+    },
+
+    forgetCommentVersion(fullName, nodeId, index) {
+      const version = nodeOf(stateOf(fullName), nodeId).versions[index];
+      if (version !== undefined) {
+        version.body = null;
+      }
+    },
+
+    reactions(fullName, nodeId) {
+      return nodeOf(stateOf(fullName), nodeId).reactions.map((reaction) => ({
+        ...reaction,
+      }));
+    },
+
     reviewComments(fullName, pullRequest) {
       return pullOf(stateOf(fullName), pullRequest).pull.reviews.flatMap(
         ({ id: reviewId, comments }) =>
-          comments.map((comment) => ({ ...comment, reviewId })),
+          comments.map(({ path, line, body }) => ({
+            path,
+            line,
+            body,
+            reviewId,
+          })),
       );
     },
 
@@ -1584,6 +1876,20 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
 
     installationOf(fullName) {
       return repositories.get(fullName.toLowerCase())?.installationId;
+    },
+
+    commentHistory(fullName, nodeId) {
+      const record = nodeOf(stateOf(fullName), nodeId);
+      return {
+        body: record.body,
+        versions: record.versions.map(({ body, at }) => ({ body, at })),
+      };
+    },
+
+    repositoryOfNode(nodeId) {
+      return [...repositories.values()].find((state) =>
+        writtenOn(state).some((each) => each.nodeId === nodeId),
+      )?.repository.fullName;
     },
 
     compare(fullName, base, head) {

@@ -30,11 +30,14 @@ export {
   writingPermissions,
 } from "./types.ts";
 export {
+  parseWebhookComment,
   parseWebhookPayload,
   signWebhook,
   verifyWebhookSignature,
   webhookDeliveryHeader,
   webhookEventHeader,
   webhookSignatureHeader,
+  type CommentKind,
+  type WebhookComment,
   type WebhookPayload,
 } from "./webhooks.ts";

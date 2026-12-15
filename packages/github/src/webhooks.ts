@@ -94,3 +94,129 @@ export function parseWebhookPayload(
     ...(label === undefined ? {} : { label }),
   };
 }
+
+/** The kinds of comment GitHub delivers, and AI Office reads (ADR 0022). */
+export type CommentKind = "comment" | "review" | "review-comment";
+
+/**
+ * A comment a delivery says was written: on an issue or pull request
+ * (`issue_comment`), a review's body (`pull_request_review`), or an inline
+ * review comment (`pull_request_review_comment`). Its text is as it was
+ * written, as GitHub signed it.
+ */
+export interface WebhookComment {
+  readonly kind: CommentKind;
+  readonly id: number;
+  /** GitHub's global id, for its GraphQL API. */
+  readonly nodeId: string;
+  /** The issue or pull request it is on. */
+  readonly issue: number;
+  /** Whether that is a pull request. */
+  readonly onPullRequest: boolean;
+  /** The login of whoever wrote it, as GitHub reports it. */
+  readonly author: string;
+  readonly body: string;
+  readonly createdAt: string;
+  readonly htmlUrl: string;
+  /** An inline review comment's file. */
+  readonly path?: string;
+  /** An inline review comment's line, in the new version of the file. */
+  readonly line?: number;
+}
+
+/** The action that writes a comment, by event: an edit never does. */
+const commentWritten: Readonly<Record<string, string>> = {
+  issue_comment: "created",
+  pull_request_review: "submitted",
+  pull_request_review_comment: "created",
+};
+
+const numberAt = (
+  record: Record<string, unknown>,
+  key: string,
+): number | undefined => {
+  const value = record[key];
+  return typeof value === "number" && Number.isInteger(value)
+    ? value
+    : undefined;
+};
+
+/**
+ * The comment a delivery of `event` (once its signature is verified) says
+ * was written: an `issue_comment` or `pull_request_review_comment` that
+ * was `created`, or a `pull_request_review` that was `submitted`.
+ * Undefined for anything else, an edit or a deletion included, and for a
+ * payload without what a comment needs.
+ */
+export function parseWebhookComment(
+  event: string | undefined,
+  body: string | Uint8Array,
+): WebhookComment | undefined {
+  const written = event === undefined ? undefined : commentWritten[event];
+  if (written === undefined) {
+    return undefined;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(
+      typeof body === "string" ? body : Buffer.from(body).toString("utf8"),
+    );
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(parsed) || parsed["action"] !== written) {
+    return undefined;
+  }
+  const kind: CommentKind =
+    event === "issue_comment"
+      ? "comment"
+      : event === "pull_request_review"
+        ? "review"
+        : "review-comment";
+  const comment = parsed[kind === "review" ? "review" : "comment"];
+  const on = parsed[kind === "comment" ? "issue" : "pull_request"];
+  if (!isRecord(comment) || !isRecord(on)) {
+    return undefined;
+  }
+  const id = numberAt(comment, "id");
+  const nodeId = stringAt(comment, "node_id");
+  const issue = numberAt(on, "number");
+  const author = stringAt(comment, "user", "login");
+  const createdAt = stringAt(
+    comment,
+    kind === "review" ? "submitted_at" : "created_at",
+  );
+  const htmlUrl = stringAt(comment, "html_url");
+  // A review with no body has `null`: it is an empty one.
+  const text = comment["body"] === null ? "" : stringAt(comment, "body");
+  if (
+    id === undefined ||
+    nodeId === undefined ||
+    issue === undefined ||
+    author === undefined ||
+    createdAt === undefined ||
+    htmlUrl === undefined ||
+    text === undefined
+  ) {
+    return undefined;
+  }
+  const path =
+    kind === "review-comment" ? stringAt(comment, "path") : undefined;
+  const line =
+    kind === "review-comment"
+      ? (numberAt(comment, "line") ?? numberAt(comment, "original_line"))
+      : undefined;
+  return {
+    kind,
+    id,
+    nodeId,
+    issue,
+    onPullRequest: kind !== "comment" || isRecord(on["pull_request"]),
+    author,
+    body: text,
+    createdAt,
+    htmlUrl,
+    ...(path === undefined ? {} : { path }),
+    ...(line === undefined ? {} : { line }),
+  };
+}
