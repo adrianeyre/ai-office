@@ -65,7 +65,7 @@ export const maxPlanRoles = 5;
 const issueNumberSchema = z.number().int().positive().max(maxIssueNumber);
 
 /** One issue of the Plan the Manager's Model drafts, as it must answer it. */
-const draftIssueSchema = z.strictObject({
+export const draftIssueSchema = z.strictObject({
   issue: z
     .number({ error: "issue is the issue's number." })
     .int({ error: "issue is the issue's number." })
@@ -193,6 +193,21 @@ export const planLeftOutSchema = z.object({
 });
 export type PlanLeftOut = z.infer<typeof planLeftOutSchema>;
 
+/**
+ * An issue the Manager filed for a version as the Owner asked for changes
+ * to the one before (Steering work in flight PRD, FR-188, §5 scenario 6):
+ * one of the issues it split an issue into, or a new one.
+ */
+export const planFiledSchema = z.object({
+  issue: issueNumberSchema,
+  /**
+   * The Batch's issue it was split from, which the version leaves out and
+   * holds until it is approved; null for an issue the note added.
+   */
+  replaces: issueNumberSchema.nullable(),
+});
+export type PlanFiled = z.infer<typeof planFiledSchema>;
+
 /** One version of a Batch's Plan. */
 export const planSchema = z.object({
   batchId: z.number().int().positive(),
@@ -224,6 +239,11 @@ export const planSchema = z.object({
    * replanned against as this one (redacted); null for any other version.
    */
   changesRequested: z.string().nullable().default(null),
+  /**
+   * The issues the Manager filed for the Owner's requests for changes that
+   * this version still plans (FR-188): none for most versions.
+   */
+  filed: z.array(planFiledSchema).default([]),
   createdAt: z.iso.datetime({ offset: true }),
 });
 export type Plan = z.infer<typeof planSchema>;

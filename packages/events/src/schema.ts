@@ -333,6 +333,12 @@ const batchPlanned = event("batch.planned", {
    */
   changesRequested: z.literal(true).optional(),
   /**
+   * The issues the Manager filed for that note (FR-188, §5 scenario 6):
+   * those it split an issue into, or the note added; absent for none.
+   * Labelled ai-office, they wait unworked until the version is approved.
+   */
+  filed: z.array(issue).min(1).max(maxCommandIssues).optional(),
+  /**
    * The `/spec` Grilling Session whose issues the Batch was made for, as
    * they were filed (FR-115); absent for any other Batch, and on replans.
    */
