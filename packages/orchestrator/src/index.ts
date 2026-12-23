@@ -236,6 +236,12 @@ export {
   type FloorsOptions,
 } from "./floors/floors.ts";
 export {
+  databaseRepositoryStore,
+  memoryRepositoryStore,
+  type RepositoryStore,
+  type SavedRepository,
+} from "./floors/repositories.ts";
+export {
   databaseFloorStore,
   memoryFloorStore,
   type CreateFloorResult,

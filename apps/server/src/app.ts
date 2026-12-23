@@ -798,6 +798,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       store: stores.floors,
       github: options.github,
       events,
+      repositories: stores.githubRepositories,
       agents: stores.agents,
       defaultModels,
       roles: stores.roles,

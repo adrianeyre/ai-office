@@ -93,6 +93,13 @@ export function registerFloorRoutes(
     },
   );
 
+  // Those GitHub gave last time, at once; the route above asks it again.
+  app.get(
+    "/api/github/repositories/saved",
+    { config: { access: "owner" } },
+    async () => ({ repositories: await floors.savedRepositories() }),
+  );
+
   app.get<{ Params: RepositoryParams }>(
     "/api/github/repositories/:owner/:name",
     { config: { access: "owner" } },

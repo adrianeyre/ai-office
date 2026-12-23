@@ -490,6 +490,14 @@ CREATE TABLE "github_connections" (
 	CONSTRAINT "github_connections_read_only_token_sealed" CHECK ("github_connections"."read_only_token" IS NULL OR "github_connections"."read_only_token" LIKE 'aio1:%')
 );
 
+CREATE TABLE "github_repositories" (
+	"id" bigint PRIMARY KEY NOT NULL,
+	"full_name" text NOT NULL,
+	"default_branch" text NOT NULL,
+	"private" boolean NOT NULL,
+	"html_url" text NOT NULL
+);
+
 CREATE TABLE "google_sign_in" (
 	"id" integer PRIMARY KEY NOT NULL,
 	"client_id" text NOT NULL,

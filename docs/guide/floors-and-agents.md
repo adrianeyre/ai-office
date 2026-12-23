@@ -88,12 +88,22 @@ labels AI Office creates, and what intake picks up.
 - `GET /api/github/repositories` lists every GitHub App's and access
   token's repositories, each once, with the Floor each one is (if any).
   Without an App or a token it answers `503 github_not_configured`. When
-  GitHub cannot be reached it answers `502 github_unavailable`.
+  GitHub cannot be reached it answers `502 github_unavailable`. Listing
+  hundreds takes GitHub a while, so its answer is saved in the
+  `github_repositories` table, in place of the last one: new repositories
+  are added, and those deleted or no longer reached are removed. When only
+  some of the connections could be asked, nothing is removed, unless the
+  others' credentials were refused (`401`). With no connection left, none
+  is kept.
+- `GET /api/github/repositories/saved` gives those saved, at once, with
+  the Floor each one is now. **Add a Floor** shows them while it asks
+  GitHub again, then shows GitHub's answer. Until the first answer there
+  are none, and it waits for GitHub.
 - `GET /api/github/repositories/:owner/:name` asks GitHub for one
   repository by name, without listing them all, with its Floor if any. One
   the App is not installed on is `422 repository_not_installed`. **Add a
-  Floor** shows its search box at once: while the list is still coming, or
-  when it has no repository of that name, a name typed in full
+  Floor** shows its search box at once: while the first list is still
+  coming, or when it has no repository of that name, a name typed in full
   (`owner/name`) is looked up this way once the typing pauses.
 - The GitHub Apps and access tokens are the Owner's to add in Floor
   Settings' **GitHub** card, and are kept in the `github_connections`

@@ -167,6 +167,9 @@ describe("several GitHub connections", () => {
       baseUrl: good.server.url,
     });
     const github = combineGitHubConnections([bad, good.app]);
+    const missed: unknown[] = [];
+    await github.repositories((error) => missed.push(error));
+    expect(missed).toEqual([expect.objectContaining({ status: 401 })]);
     expect(
       (await github.repositories()).map(({ fullName }) => fullName),
     ).toEqual(["adrianeyre/web-shop"]);

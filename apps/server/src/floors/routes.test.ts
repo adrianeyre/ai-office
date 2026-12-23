@@ -109,6 +109,33 @@ const cases: Case[] = [
     },
   ],
   [
+    "gives the repositories saved when GitHub last listed them, without asking it",
+    async (setup) => {
+      const saved = async () =>
+        installedRepositoryListSchema
+          .parse(
+            (
+              await request(setup, "GET", "/api/github/repositories/saved")
+            ).json(),
+          )
+          .repositories.map(({ fullName, floorId }) => [fullName, floorId]);
+      expect(await saved()).toEqual([]);
+      await request(setup, "GET", "/api/github/repositories");
+      setup.fake.installRepository("adrianeyre/new");
+      await addWebShop(setup);
+      expect(await saved()).toEqual([
+        ["adrianeyre/blog", null],
+        ["adrianeyre/web-shop", "web-shop"],
+      ]);
+      await request(setup, "GET", "/api/github/repositories");
+      expect(await saved()).toEqual([
+        ["adrianeyre/blog", null],
+        ["adrianeyre/new", null],
+        ["adrianeyre/web-shop", "web-shop"],
+      ]);
+    },
+  ],
+  [
     "finds one repository the App is installed on by its name",
     async (setup) => {
       await addWebShop(setup);

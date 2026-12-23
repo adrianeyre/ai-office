@@ -21,11 +21,12 @@ const cannotReach = (error: unknown): boolean =>
 /**
  * Every result of `each` connection that answered; if none did, the
  * first one's error. One connection whose credentials have gone bad does
- * not hide the others' repositories.
+ * not hide the others' repositories; its error is given to `onMissed`.
  */
 async function fromEvery<Item>(
   connections: readonly GitHubApp[],
   each: (connection: GitHubApp) => Promise<Item[]>,
+  onMissed?: (error: unknown) => void,
 ): Promise<Item[]> {
   const settled = await Promise.allSettled(connections.map(each));
   const answered = settled.flatMap((result) =>
@@ -34,6 +35,11 @@ async function fromEvery<Item>(
   const failed = settled.find((result) => result.status === "rejected");
   if (answered.length === 0 && failed?.status === "rejected") {
     throw failed.reason;
+  }
+  for (const result of settled) {
+    if (result.status === "rejected") {
+      onMissed?.(result.reason);
+    }
   }
   return answered.flat();
 }
@@ -84,10 +90,14 @@ export function combineGitHubConnections(
   return {
     installations: () =>
       fromEvery<Installation>(connections, (each) => each.installations()),
-    async repositories() {
+    async repositories(onMissed) {
       const seen = new Set<string>();
       return (
-        await fromEvery<Repository>(connections, (each) => each.repositories())
+        await fromEvery<Repository>(
+          connections,
+          (each) => each.repositories(),
+          onMissed,
+        )
       ).filter(({ fullName }) => {
         const key = fullName.toLowerCase();
         if (seen.has(key)) {
@@ -220,7 +230,8 @@ export function createLiveGitHub(
       return size;
     },
     installations: () => Promise.resolve().then(() => now().installations()),
-    repositories: () => Promise.resolve().then(() => now().repositories()),
+    repositories: (onMissed) =>
+      Promise.resolve().then(() => now().repositories(onMissed)),
     repository(fullName) {
       const client: Record<string, unknown> = { fullName };
       for (const name of callsOfRepository()) {
