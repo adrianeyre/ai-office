@@ -479,23 +479,16 @@ export type LimitState = Pick<
 const planLimitPercent = 100;
 
 /**
- * Why an account is held back at `at`, and until when; undefined if not.
- * A limit the AI Gateway stored comes first; otherwise a usage window that
- * has reached the Owner's pause threshold holds it back until it resets.
- * So does a full window, for an account that offers extra usage while
- * the Owner has it off (FR-41).
+ * Whether a usage window has reached the most the Owner lets the account
+ * use of it, which holds it back until the window resets: their pause
+ * threshold, or 100% where they set none. Only extra usage, where the AI
+ * Provider offers it and the Owner has it on, goes past that 100%; while
+ * it is off, a full window's reason says so (FR-41).
  */
-export const limitOf = (
+const usageStopOf = (
   account: LimitState,
   at: Date,
 ): { reason: AiAccountLimitReason; until: Date } | undefined => {
-  if (
-    account.limitReason !== null &&
-    account.limitedUntil !== null &&
-    account.limitedUntil > at
-  ) {
-    return { reason: account.limitReason, until: account.limitedUntil };
-  }
   const windows = [
     [
       account.fiveHourUtilization,
@@ -521,23 +514,41 @@ export const limitOf = (
         );
       })
       .map(([, resetsAt]) => resetsAt?.getTime() ?? 0);
-  const reached = reachedAt((owners) => owners);
-  if (reached.length > 0) {
-    return { reason: "usage_threshold", until: new Date(Math.max(...reached)) };
-  }
-  const extraUsageOff =
-    account.extraUsage === false &&
+  const extraUsageOffered =
     account.aiProvider !== undefined &&
     account.accountType !== undefined &&
     offersExtraUsage({
       aiProvider: account.aiProvider,
       accountType: account.accountType,
     });
-  const full = extraUsageOff ? reachedAt(() => planLimitPercent) : [];
+  const reached = reachedAt(
+    (owners) => owners ?? (extraUsageOffered ? null : planLimitPercent),
+  );
+  if (reached.length > 0) {
+    return { reason: "usage_threshold", until: new Date(Math.max(...reached)) };
+  }
+  const full =
+    extraUsageOffered && account.extraUsage === false
+      ? reachedAt(() => planLimitPercent)
+      : [];
   return full.length === 0
     ? undefined
     : { reason: "extra_usage", until: new Date(Math.max(...full)) };
 };
+
+/**
+ * Why an account is held back at `at`, and until when; undefined if not.
+ * A limit the AI Gateway stored comes first, then its usage windows.
+ */
+export const limitOf = (
+  account: LimitState,
+  at: Date,
+): { reason: AiAccountLimitReason; until: Date } | undefined =>
+  account.limitReason !== null &&
+  account.limitedUntil !== null &&
+  account.limitedUntil > at
+    ? { reason: account.limitReason, until: account.limitedUntil }
+    : usageStopOf(account, at);
 
 /** No usage windows reported, and no thresholds: a new account's. */
 const noUsage = {
@@ -2306,10 +2317,22 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
             `The forced AI Account "${account.name}" cannot serve this request.`,
           );
         }
+        // The Owner's maximum usage is a hard stop, so forcing the account
+        // does not go past it. Asked of its windows alone: a stored limit
+        // (an overload, say) must not hide that they are used up.
+        const stop = usageStopOf(account, at);
+        if (stop !== undefined) {
+          throw new AccountsUnavailableError(
+            529,
+            `The forced AI Account "${account.name}" has reached its maximum usage.`,
+            stop.until,
+          );
+        }
         return chosenWith(account, sentTo(account));
       }
 
-      // A forced account is a probe, so it is tried even while held back.
+      // A forced account is a probe, so it is tried even while rate-limited,
+      // overloaded or failing.
       // Otherwise FR-38's checks follow, in order: the strategy ranks the
       // accounts that can serve (or a Combo's slots stand in their order),
       // the model-capacity filter leaves out those exhausted for the

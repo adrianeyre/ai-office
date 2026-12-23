@@ -270,6 +270,55 @@ const cases: [string, (office: Office) => Promise<void>][] = [
     },
   ],
   [
+    "is a hard stop: a forced account does not go past it either, though a stored limit is met first",
+    async (office) => {
+      const id = office.ids["First"] ?? "";
+      const first = await office.accounts.select({
+        agentTool: null,
+        forcedAccount: "First",
+      });
+      if (first === undefined) {
+        throw new Error("No account First.");
+      }
+      await report(office, "First");
+      await office.accounts.update(id, { fiveHourPauseThreshold: 80 });
+      const forced = () =>
+        office.accounts.select({ agentTool: null, forcedAccount: "First" });
+      const refusal = {
+        status: 529,
+        message: 'The forced AI Account "First" has reached its maximum usage.',
+        retryAt: fiveHourReset,
+      };
+      await expect(forced()).rejects.toMatchObject(refusal);
+      await office.accounts.report(first, {
+        kind: "overloaded",
+        until: new Date(start + 60_000),
+      });
+      await expect(forced()).rejects.toMatchObject(refusal);
+      // Until the window resets.
+      office.at(fiveHourReset.getTime() - start);
+      expect((await forced())?.name).toBe("First");
+    },
+  ],
+  [
+    "stops at 100% where the Owner set no maximum",
+    async (office) => {
+      await report(office, "First", usedAt("0.99"));
+      expect((await office.accounts.select({ agentTool: null }))?.name).toBe(
+        "First",
+      );
+      await report(office, "First", usedAt("1"));
+      expect((await office.accounts.select({ agentTool: null }))?.name).toBe(
+        "Second",
+      );
+      expect((await office.limitEvents()).at(-1)).toMatchObject({
+        name: "First",
+        reason: "usage_threshold",
+        until: fiveHourReset.toISOString(),
+      });
+    },
+  ],
+  [
     "force-reset clears a rate-limit state, the circuit breaker and the windows",
     async (office) => {
       const first = await office.accounts.select({

@@ -3,6 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -901,7 +902,7 @@ describe("the AI Accounts in AI Settings", () => {
       const usage = within(row).getByRole("list", {
         name: "Claude Max's usage",
       });
-      expect(usage.textContent).toContain("even pace 40% · pauses at 80%");
+      expect(usage.textContent).toContain("even pace 40%");
       const meter = within(row).getByRole("meter", {
         name: "5-hour window used",
       });
@@ -965,7 +966,13 @@ describe("the AI Accounts in AI Settings", () => {
       name: "Claude Max's usage",
     });
     expect(usage.textContent).toContain("5-hour:82%, resets");
-    expect(usage.textContent).toContain("pauses at 80%");
+    const maximum = (window: string) =>
+      view.getByRole<HTMLInputElement>("slider", {
+        name: `Maximum ${window} usage of Claude Max`,
+      });
+    expect(maximum("5-hour").value).toBe("80");
+    // 100% unless the Owner sets another.
+    expect(maximum("weekly").value).toBe("100");
     expect(row.textContent).toContain("Paused at its usage threshold until");
     expect(
       within(row)
@@ -997,24 +1004,30 @@ describe("the AI Accounts in AI Settings", () => {
       ["Weekly", "36.4%"],
     ]);
 
-    // Thresholds: the weekly one set, the five-hour one removed.
-    await user.click(view.getByRole("button", { name: "Edit Claude Max" }));
-    const form = view.getByRole("form", { name: "Edit Claude Max" });
-    await user.clear(
-      within(form).getByLabelText("Pause at (% of the 5-hour window)"),
-    );
-    await user.type(
-      within(form).getByLabelText("Pause at (% of the weekly window)"),
-      "90",
-    );
-    await user.click(within(form).getByRole("button", { name: "Save" }));
+    // Dragged, the weekly maximum is saved only as the slider is let go.
+    const before = sent.length;
+    fireEvent.input(maximum("weekly"), { target: { value: "95" } });
+    expect(maximum("weekly").getAttribute("aria-valuetext")).toBe("95%");
+    expect(sent).toHaveLength(before);
+    fireEvent.change(maximum("weekly"), { target: { value: "90" } });
+    await waitFor(() => {
+      expect(sent.at(-1)).toEqual({
+        method: "PATCH",
+        url: "/api/ai-accounts/account-max",
+        body: { weeklyPauseThreshold: 90 },
+        csrf: "csrf-token-1",
+      });
+    });
+    // Back at 100%, the default, the five-hour one is no longer stored.
+    fireEvent.change(maximum("5-hour"), { target: { value: "100" } });
     await waitFor(() => {
       expect(sent.at(-1)).toMatchObject({
         method: "PATCH",
-        url: "/api/ai-accounts/account-max",
-        body: { fiveHourPauseThreshold: null, weeklyPauseThreshold: 90 },
+        body: { fiveHourPauseThreshold: null },
       });
     });
+    expect(maximum("weekly").value).toBe("90");
+    expect(maximum("5-hour").value).toBe("100");
 
     // Force-reset: it serves again at once.
     await user.click(
@@ -1033,6 +1046,25 @@ describe("the AI Accounts in AI Settings", () => {
     expect(
       view.queryByRole("button", { name: "Reset Claude Max's limits" }),
     ).toBeNull();
+  });
+
+  it("puts a maximum back, saying why, when it is not saved", async () => {
+    stubServer([{ ...max, ...freshToken }]);
+    const view = await card();
+    const slider = await view.findByRole<HTMLInputElement>("slider", {
+      name: "Maximum 5-hour usage of Claude Max",
+    });
+    const answer = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation((url, init) =>
+      init?.method === "PATCH"
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : (answer?.(url, init) ?? Promise.reject(new Error("No stub."))),
+    );
+    fireEvent.change(slider, { target: { value: "50" } });
+    expect((await view.findByRole("alert")).textContent).toBe(
+      "The maximum was not saved.",
+    );
+    expect(slider.value).toBe("100");
   });
 
   it("shows a Claude subscription's five-hour and weekly usage, and reads it again on demand", async () => {
@@ -1398,19 +1430,16 @@ describe("the AI Accounts in AI Settings", () => {
     }
   });
 
-  it("refuses a threshold it cannot take", async () => {
+  it("refuses a priority it cannot take", async () => {
     const { sent } = stubServer([work]);
     const user = userEvent.setup();
     const view = await card();
     await user.click(await view.findByRole("button", { name: "Edit Work" }));
     const form = view.getByRole("form", { name: "Edit Work" });
-    await user.type(
-      within(form).getByLabelText("Pause at (% of the 5-hour window)"),
-      "120",
-    );
+    await user.type(within(form).getByLabelText("Priority"), "000");
     await user.click(within(form).getByRole("button", { name: "Save" }));
     expect((await within(form).findByRole("alert")).textContent).toBe(
-      "The five-hour pause threshold is at most 100%.",
+      "The priority is at most 100.",
     );
     expect(sent).toEqual([]);
   });

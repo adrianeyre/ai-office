@@ -43,7 +43,13 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { Badge, type BadgeTone } from "@/components/ui/badge.tsx";
@@ -511,12 +517,141 @@ export function UsageBar({
 }
 
 /**
+ * The most of one usage window the account may use, on a slider under its
+ * bar: a hard stop, saved as the slider is let go. 100% is the default (no
+ * threshold stored), which only extra usage goes past.
+ */
+function UsageLimitSlider({
+  account,
+  window,
+  threshold,
+  csrfToken,
+  onChanged,
+}: {
+  account: AiAccount;
+  window: UsageWindow;
+  threshold: number | null;
+  csrfToken: string | undefined;
+  onChanged: () => Promise<void>;
+}) {
+  // Where the slider was moved to, until that is saved and read back.
+  const [draft, setDraft] = useState<number>();
+  const [problems, setProblems] = useState<string[]>([]);
+  const saved = threshold ?? maxPauseThreshold;
+  const value = draft ?? saved;
+
+  const slider = useRef<HTMLInputElement>(null);
+  /** The maximum to save next, and whether one is being saved. */
+  const next = useRef<number>(undefined);
+  const saving = useRef(false);
+
+  const send = async (limit: number): Promise<string[]> => {
+    const stored = limit === maxPauseThreshold ? null : limit;
+    const fallback = "The maximum was not saved.";
+    try {
+      const response = await sendJson(
+        "PATCH",
+        accountUrl(account),
+        window === "five_hour"
+          ? { fiveHourPauseThreshold: stored }
+          : { weeklyPauseThreshold: stored },
+        csrfToken,
+      );
+      if (!response.ok) {
+        return await problemsOf(response, fallback);
+      }
+      await onChanged();
+      return [];
+    } catch {
+      return [fallback];
+    }
+  };
+
+  // One save at a time, so the last move has the last word; the moves
+  // made meanwhile (an arrow key held down) are saved as one.
+  const save = useEffectEvent(async (limit: number) => {
+    next.current = limit;
+    if (saving.current) {
+      return;
+    }
+    saving.current = true;
+    let last = limit;
+    let failed: string[] = [];
+    while (next.current !== undefined) {
+      last = next.current;
+      next.current = undefined;
+      failed = await send(last);
+    }
+    saving.current = false;
+    setProblems(failed);
+    // Left alone if it is being moved again.
+    setDraft((current) => (current === last ? undefined : current));
+  });
+  // React's `onChange` is the DOM's `input`, sent all along a drag; the
+  // DOM's own `change` comes once, as the slider is let go.
+  useEffect(() => {
+    const input = slider.current;
+    const onRelease = () => {
+      if (input !== null) {
+        void save(Number(input.value));
+      }
+    };
+    input?.addEventListener("change", onRelease);
+    return () => {
+      input?.removeEventListener("change", onRelease);
+    };
+  }, []);
+
+  const id = `ai-account-${account.id}-${window}-limit`;
+  return (
+    <div>
+      {/* As wide as the bar above it, so the two read against each other. */}
+      <input
+        ref={slider}
+        id={id}
+        type="range"
+        min={minPauseThreshold}
+        max={maxPauseThreshold}
+        step={1}
+        className="block w-full accent-primary"
+        value={value}
+        aria-label={`Maximum ${usageWindowLabels[window].toLowerCase()} usage of ${account.name}`}
+        aria-valuetext={`${String(value)}%`}
+        disabled={csrfToken === undefined}
+        onChange={(event) => {
+          setDraft(Number(event.target.value));
+        }}
+      />
+      <p className="flex justify-between gap-3">
+        <label htmlFor={id}>Maximum</label>
+        <span className="tabular-nums">{value}%</span>
+      </p>
+      {value === maxPauseThreshold &&
+        threshold === null &&
+        account.extraUsage === true && (
+          <p className="text-xs">Extra usage is on, and goes past 100%.</p>
+        )}
+      <Problems problems={problems} />
+    </div>
+  );
+}
+
+/**
  * An account's usage windows as its AI Provider last reported them, and
- * where it pauses (FR-36): "5-hour: 82%, resets 14:00 · pauses at 80%",
- * over a full-width bar marking where an even pace would be by now.
+ * the most the Owner lets it use (FR-36): "5-hour: 82%, resets 14:00",
+ * over a full-width bar marking where an even pace would be by now, and
+ * the slider that sets its maximum.
  * A Claude or ChatGPT subscription always shows both.
  */
-function UsageSummary({ account }: { account: AiAccount }) {
+function UsageSummary({
+  account,
+  csrfToken,
+  onChanged,
+}: {
+  account: AiAccount;
+  csrfToken: string | undefined;
+  onChanged: () => Promise<void>;
+}) {
   const now = useNow();
   const shown = windowsOf(account).filter(
     ({ state, threshold }) =>
@@ -548,14 +683,7 @@ function UsageSummary({ account }: { account: AiAccount }) {
                 )}
               </span>
               <span className="tabular-nums">
-                {[
-                  pace === undefined ? undefined : `even pace ${percent(pace)}`,
-                  threshold === null
-                    ? undefined
-                    : `pauses at ${String(threshold)}%`,
-                ]
-                  .filter((part) => part !== undefined)
-                  .join(" · ")}
+                {pace !== undefined && `even pace ${percent(pace)}`}
               </span>
             </p>
             {state !== null && (
@@ -566,6 +694,13 @@ function UsageSummary({ account }: { account: AiAccount }) {
                 now={now}
               />
             )}
+            <UsageLimitSlider
+              account={account}
+              window={window}
+              threshold={threshold}
+              csrfToken={csrfToken}
+              onChanged={onChanged}
+            />
           </li>
         );
       })}
@@ -768,21 +903,19 @@ function UsageHistory({ account }: { account: AiAccount }) {
 interface EditValues {
   name: string;
   priority: string;
-  fiveHourPauseThreshold: string;
-  weeklyPauseThreshold: string;
   forcedModel: string;
   contextWindow: string;
   extraUsage: boolean;
 }
 
 /** A number field's value: a number, or null when left empty. */
-const thresholdOf = (value: string): number | null =>
+const numberOf = (value: string): number | null =>
   value.trim() === "" ? null : Number(value);
 
 /**
- * Renames and reprioritises one account, sets its pause thresholds, forces
- * a Model, sets the context window of the Models it serves and, where its
- * AI Provider offers it, turns extra usage on or off (FR-41).
+ * Renames and reprioritises one account, forces a Model, sets the context
+ * window of the Models it serves and, where its AI Provider offers it,
+ * turns extra usage on or off (FR-41).
  */
 function EditForm({
   account,
@@ -802,14 +935,6 @@ function EditForm({
     defaultValues: {
       name: account.name,
       priority: String(account.priority),
-      fiveHourPauseThreshold:
-        account.fiveHourPauseThreshold === null
-          ? ""
-          : String(account.fiveHourPauseThreshold),
-      weeklyPauseThreshold:
-        account.weeklyPauseThreshold === null
-          ? ""
-          : String(account.weeklyPauseThreshold),
       forcedModel: account.forcedModel ?? "",
       contextWindow:
         account.contextWindow == null ? "" : String(account.contextWindow),
@@ -823,14 +948,6 @@ function EditForm({
       ...(dirtyFields.priority === true
         ? { priority: Number(values.priority) }
         : {}),
-      ...(dirtyFields.fiveHourPauseThreshold === true
-        ? {
-            fiveHourPauseThreshold: thresholdOf(values.fiveHourPauseThreshold),
-          }
-        : {}),
-      ...(dirtyFields.weeklyPauseThreshold === true
-        ? { weeklyPauseThreshold: thresholdOf(values.weeklyPauseThreshold) }
-        : {}),
       ...(dirtyFields.forcedModel === true
         ? {
             forcedModel:
@@ -838,7 +955,7 @@ function EditForm({
           }
         : {}),
       ...(dirtyFields.contextWindow === true
-        ? { contextWindow: thresholdOf(values.contextWindow) }
+        ? { contextWindow: numberOf(values.contextWindow) }
         : {}),
       ...(dirtyFields.extraUsage === true
         ? { extraUsage: values.extraUsage }
@@ -890,28 +1007,6 @@ function EditForm({
             {...register("priority")}
           />
         </Field>
-        {(
-          [
-            ["fiveHourPauseThreshold", "five_hour"],
-            ["weeklyPauseThreshold", "weekly"],
-          ] as const
-        ).map(([field, window]) => (
-          <Field
-            key={field}
-            id={`${id}-${field}`}
-            label={`Pause at (% of the ${usageWindowLabels[window].toLowerCase()} window)`}
-            hint={`From ${String(minPauseThreshold)} to ${String(maxPauseThreshold)}; empty never pauses. It applies where the AI Provider reports the window.`}
-          >
-            <Input
-              id={`${id}-${field}`}
-              type="number"
-              min={minPauseThreshold}
-              max={maxPauseThreshold}
-              aria-describedby={`${id}-${field}-hint`}
-              {...register(field)}
-            />
-          </Field>
-        ))}
         <Field
           id={`${id}-forcedModel`}
           label="Forced Model"
@@ -1353,7 +1448,11 @@ function AccountRow({
         />
       )}
       <div className="w-full text-sm text-muted-foreground">
-        <UsageSummary account={account} />
+        <UsageSummary
+          account={account}
+          csrfToken={csrfToken}
+          onChanged={onChanged}
+        />
         <AccountUsageBars account={account} />
       </div>
       {showHistory && (
