@@ -1,3 +1,9 @@
+## [2.4.0](https://github.com/adrianeyre/ai-office/compare/v2.3.1...v2.4.0) (2026-12-23)
+
+### Features
+
+* **floors:** show GitHub repositories saved in the database at once ([e69a051](https://github.com/adrianeyre/ai-office/commit/e69a051aa95b87eae42e4532565b42b16d7ad412))
+
 ## [2.3.1](https://github.com/adrianeyre/ai-office/compare/v2.3.0...v2.3.1) (2026-12-15)
 
 ### Bug Fixes
