@@ -1,3 +1,9 @@
+## [2.5.0](https://github.com/adrianeyre/ai-office/compare/v2.4.0...v2.5.0) (2026-12-23)
+
+### Features
+
+* **ai-accounts:** sliders for the most of each usage window an account may use ([abeefb6](https://github.com/adrianeyre/ai-office/commit/abeefb6de93d05e329503e4b090da25fdfc8d61d))
+
 ## [2.4.0](https://github.com/adrianeyre/ai-office/compare/v2.3.1...v2.4.0) (2026-12-23)
 
 ### Features
