@@ -712,7 +712,8 @@ in this order:
    whatever its priority or the strategy; if it does not exist, is paused
    or cannot serve the request (a subscription, for anything but Claude
    Code), the request is refused with `503` naming why, rather than served
-   elsewhere. Agents' requests cannot force an account (their sandboxes
+   elsewhere. At its [maximum usage](#usage-windows-pause-thresholds-and-force-reset)
+   it is refused with `529`. Agents' requests cannot force an account (their sandboxes
    are untrusted); the header is ignored from them, and never forwarded.
 2. **The strategy**, among the unpaused accounts that can serve the
    request. Session, session affinity and least used share the load across
@@ -855,8 +856,9 @@ error body, as Anthropic, OpenAI-compatible APIs and Google write them.
   `ai_account.limit_changed` event. When an AI Provider has no account left,
   an action Notice, "No Claude AI Account left", offers **Open AI
   Accounts**; it closes once an account of that AI Provider serves again.
-- A forced account (`x-ai-office-account`) is tried once, held back or not,
-  so it can be used to probe a limit.
+- A forced account (`x-ai-office-account`) is tried once, even while
+  rate-limited, overloaded or failing, so it can be used to probe a limit;
+  but never past its maximum usage.
 - AI Settings' **Retries** card sets the attempts, the first wait, the
   multiplier, and the circuit breaker's threshold and cooldown at runtime
   (`GET` and `PUT /api/office/retries` with `{"attempts","delayMs",
@@ -957,12 +959,18 @@ error body, as Anthropic, OpenAI-compatible APIs and Google write them.
 
   Like the usage windows, none of these is an event: the card reads the
   list again each minute.
-- **Pause thresholds.** Each account can pause at a share of each window,
-  from 1% to 100%: `PATCH /api/ai-accounts/:id` with
-  `fiveHourPauseThreshold` and `weeklyPauseThreshold` (null for none), or
-  **Edit** in the card. At its threshold the account is held back until
-  that window resets ("Paused at its usage threshold"). This is
-  throttling: when no other account can serve, the Gateway answers `529`.
+- **Pause thresholds: an account's maximum usage.** Under each window's bar
+  in the card, the **Maximum** slider sets the most of that window the
+  account may use, from 1% to 100% (the default), saved as it is let go:
+  `PATCH /api/ai-accounts/:id` with `fiveHourPauseThreshold` and
+  `weeklyPauseThreshold` (null for the default). It is a hard stop: once
+  the AI Provider reports that much used, the account is sent nothing more,
+  forced (`x-ai-office-account`) or not, until that window resets ("Paused
+  at its usage threshold"). Only extra usage, where it is on, goes past the
+  default 100%; a lower maximum stops it too. Requests already under way
+  when the maximum is reached are finished, so usage can end slightly over
+  it. This is throttling: when no other account can serve, the Gateway
+  answers `529`.
   An AI Provider left with no account raises the "No AI Account left"
   Notice too.
 - **Force-reset.** **Reset limits** (`POST

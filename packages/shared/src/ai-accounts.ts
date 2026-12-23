@@ -1211,7 +1211,7 @@ const pauseThreshold = (window: string) =>
 
 /**
  * The body of `PATCH /api/ai-accounts/:id`: rename, reprioritise, pause,
- * set the usage pause thresholds (null for none), force a Model (null for
+ * set the usage pause thresholds (null for 100%, the default), force a Model (null for
  * none), turn extra usage on or off where its AI Provider offers it, and
  * set the context window of the Models it serves (null for the model
  * catalogue's).

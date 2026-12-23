@@ -13,9 +13,12 @@ const key = "sk-ant-api03-e2etestkey-Qw3Er4Ty5Ui6Op7As8Df9Gh0";
 let provider: Server;
 let providerURL = "";
 const keysReceived: (string | undefined)[] = [];
+/** Headers the AI Provider answers with, such as its usage windows. */
+let usageHeaders: Record<string, string> = {};
 
 test.beforeEach(async () => {
   keysReceived.length = 0;
+  usageHeaders = {};
   provider = createServer((request, response) => {
     // The calls the Gateway serves; adding the account also fetches its
     // Models for the catalogue.
@@ -23,7 +26,10 @@ test.beforeEach(async () => {
       keysReceived.push(request.headers["x-api-key"] as string | undefined);
     }
     request.resume();
-    response.writeHead(200, { "content-type": "application/json" });
+    response.writeHead(200, {
+      "content-type": "application/json",
+      ...usageHeaders,
+    });
     response.end(JSON.stringify({ input_tokens: 7 }));
   });
   await new Promise<void>((resolve) => {
@@ -114,4 +120,61 @@ test("adds an AI Account, pauses it, then deletes it", async ({
   expect(await page.content()).not.toContain(key);
   expect(office.log()).toContain("An AI Account was added.");
   expect(office.log()).not.toContain(key);
+});
+
+test("stops an AI Account at the maximum usage its slider sets", async ({
+  office,
+  page,
+}) => {
+  await office.setUp();
+  await signIn(page);
+  await page.getByRole("link", { name: "AI Settings" }).click();
+  const gatewayKey = await makeGatewayKey(page, "e2e tool");
+  const count = () => countTokens(office.gatewayURL, gatewayKey);
+  const form = page.getByRole("form", { name: "Add an AI Account" });
+  await form.getByLabel("Name").fill("Work");
+  await form.getByLabel("API key").fill(key);
+  await form.getByLabel("Custom endpoint URL").fill(providerURL);
+  await form.getByRole("button", { name: "Add AI Account" }).click();
+  await expect(form.getByRole("status")).toContainText("Added Work.");
+
+  // Its AI Provider reports 60% of the five-hour window used, 20% weekly.
+  const inHours = (hours: number) =>
+    String(Math.floor(Date.now() / 1000) + hours * 3600);
+  usageHeaders = {
+    "anthropic-ratelimit-unified-5h-utilization": "0.6",
+    "anthropic-ratelimit-unified-5h-reset": inHours(2),
+    "anthropic-ratelimit-unified-7d-utilization": "0.2",
+    "anthropic-ratelimit-unified-7d-reset": inHours(72),
+  };
+  expect((await count()).status).toBe(200);
+  await page.reload();
+  const work = page
+    .getByRole("list", { name: "AI Accounts" })
+    .getByRole("listitem", { name: "Work" });
+  const fiveHour = page.getByRole("slider", {
+    name: "Maximum 5-hour usage of Work",
+  });
+  const weekly = page.getByRole("slider", {
+    name: "Maximum weekly usage of Work",
+  });
+  await expect(fiveHour).toHaveValue("100");
+  await expect(weekly).toHaveValue("100");
+  expect((await count()).status).toBe(200);
+
+  // Clicked halfway along, below what is used: it stops at once.
+  await fiveHour.click();
+  await expect(work).toContainText("Paused at its usage threshold");
+  const chosen = Number(await fiveHour.inputValue());
+  expect(Math.abs(chosen - 50)).toBeLessThanOrEqual(2);
+  const served = keysReceived.length;
+  expect((await count()).status).toBe(529);
+  expect(keysReceived).toHaveLength(served);
+  await page.reload();
+  await expect(fiveHour).toHaveValue(String(chosen));
+
+  // Back at 100% with the keyboard, it serves again.
+  await fiveHour.press("End");
+  await expect(work).not.toContainText("Paused at its usage threshold");
+  expect((await count()).status).toBe(200);
 });
