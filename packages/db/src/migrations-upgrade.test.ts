@@ -76,6 +76,7 @@ describe("upgrading a database from the previous release", () => {
           "0001_round_cap_100_and_stall_detection.sql",
           "0002_proofs_plan_checks_and_sweeps.sql",
           "0003_steering_work_in_flight.sql",
+          "0004_github_repositories.sql",
         ],
       });
 

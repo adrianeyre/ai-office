@@ -75,12 +75,48 @@ export const floorQuery = (floorId: string) =>
       getJson(`/api/floors/${encodeURIComponent(floorId)}`, floorSchema),
   });
 
-/** The repositories the App is installed on (`GET /api/github/repositories`). */
-export const installedRepositoriesQuery = queryOptions({
-  queryKey: ["github", "repositories"],
+const repositoriesKey = ["github", "repositories"] as const;
+
+/**
+ * The repositories GitHub gave when it was last asked for them all
+ * (`GET /api/github/repositories/saved`): shown at once, while
+ * `installedRepositoriesQuery` asks it again. None before the first time.
+ */
+export const savedRepositoriesQuery = queryOptions({
+  queryKey: [...repositoriesKey, "saved"],
   queryFn: async () =>
-    (await getJson("/api/github/repositories", installedRepositoryListSchema))
-      .repositories,
+    (
+      await getJson(
+        "/api/github/repositories/saved",
+        installedRepositoryListSchema,
+      )
+    ).repositories,
+});
+
+/**
+ * The repositories the App is installed on, asked of GitHub
+ * (`GET /api/github/repositories`), which takes a while when there are
+ * hundreds. The answer takes the place of those saved, so new ones appear
+ * and those gone, or no longer reached, go.
+ */
+export const installedRepositoriesQuery = queryOptions({
+  queryKey: [...repositoriesKey, "installed"],
+  queryFn: async ({ client }) => {
+    try {
+      const { repositories } = await getJson(
+        "/api/github/repositories",
+        installedRepositoryListSchema,
+      );
+      // One still being read is older than this.
+      await client.cancelQueries(savedRepositoriesQuery);
+      client.setQueryData(savedRepositoriesQuery.queryKey, repositories);
+      return repositories;
+    } catch (error) {
+      // With no GitHub connection left, none is saved any more.
+      void client.invalidateQueries(savedRepositoriesQuery);
+      throw error;
+    }
+  },
   // A GitHub that is not configured or not reachable is said at once.
   retry: false,
 });
@@ -92,7 +128,7 @@ export const installedRepositoriesQuery = queryOptions({
  */
 export const installedRepositoryQuery = (fullName: string) =>
   queryOptions({
-    queryKey: [...installedRepositoriesQuery.queryKey, fullName],
+    queryKey: [...repositoriesKey, "named", fullName],
     queryFn: () =>
       getJson(
         `/api/github/repositories/${fullName.split("/").map(encodeURIComponent).join("/")}`,
@@ -100,6 +136,21 @@ export const installedRepositoryQuery = (fullName: string) =>
       ),
     // Not installed, or GitHub not reachable, is said at once.
     retry: false,
+  });
+
+/** Asks GitHub for the repositories again: what it is reached through changed. */
+export const refreshRepositories = (client: QueryClient): Promise<void> =>
+  client.invalidateQueries({ queryKey: repositoriesKey });
+
+/**
+ * Reads again which repositories are Floors, once one is added or
+ * archived. GitHub's list is the same, so it is not asked for it again.
+ */
+export const refreshRepositoryFloors = (client: QueryClient): Promise<void> =>
+  client.invalidateQueries({
+    queryKey: repositoriesKey,
+    predicate: ({ queryKey }) =>
+      queryKey[2] !== installedRepositoriesQuery.queryKey[2],
   });
 
 /** The Floor Templates a Floor is added from (`GET /api/floor-templates`). */

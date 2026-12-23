@@ -242,6 +242,8 @@ function stubServer(
     floors?: Floor[];
     /** The App's repositories as listed; `"still listing"` never answers. */
     repositories?: InstalledRepository[] | Response | "still listing";
+    /** Those saved when GitHub last listed them; none if absent. */
+    saved?: InstalledRepository[];
     /** What GitHub has when asked for one by name; the listed ones if absent. */
     installed?: InstalledRepository[];
     agents?: Agent[];
@@ -294,6 +296,17 @@ function stubServer(
     state.agents = state.agents.filter(({ id }) => id !== removed.id);
     return { added: [], removed: [removed], leaving: [] };
   };
+  let saved = options.saved ?? [];
+  /** GitHub's answer while it is "still listing", given by `answerList`. */
+  const listing = Promise.withResolvers<Response>();
+  const answerList = (answer: InstalledRepository[] | Response) => {
+    if (Array.isArray(answer)) {
+      saved = answer;
+    }
+    listing.resolve(
+      Array.isArray(answer) ? Response.json({ repositories: answer }) : answer,
+    );
+  };
   const calls: Call[] = [];
   const fetch = vi.fn((url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
@@ -337,11 +350,20 @@ function stubServer(
             repo.fullName === fullName ? { ...repo, floorId: added.id } : repo,
           );
         }
+        saved = saved.map((repo) =>
+          repo.fullName === fullName ? { ...repo, floorId: added.id } : repo,
+        );
         return Response.json(added, { status: 201 });
+      }
+      if (url === "/api/github/repositories/saved") {
+        return Response.json({ repositories: saved });
       }
       if (url === "/api/github/repositories") {
         if (state.repositories === "still listing") {
           throw new Error("A list still coming is never answered.");
+        }
+        if (Array.isArray(state.repositories)) {
+          saved = state.repositories;
         }
         return Array.isArray(state.repositories)
           ? Response.json({ repositories: state.repositories })
@@ -597,12 +619,12 @@ function stubServer(
       url === "/api/github/repositories" &&
       state.repositories === "still listing"
     ) {
-      return new Promise<Response>(() => undefined);
+      return listing.promise;
     }
     return Promise.resolve(reply());
   });
   vi.stubGlobal("fetch", fetch);
-  return { state, calls };
+  return { state, calls, answerList };
 }
 
 function renderAt(path: string) {
@@ -796,6 +818,77 @@ describe("the Floors in Floor Settings", () => {
     expect((search as HTMLInputElement).value).toBe("");
   });
 
+  const listedNames = (floors: Awaited<ReturnType<typeof card>>) =>
+    within(
+      floors.getByRole("list", {
+        name: "Repositories the App is installed on",
+      }),
+    )
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+
+  it("shows the repositories saved at once, then GitHub's: the new added, the gone removed", async () => {
+    const { calls, answerList } = stubServer({
+      repositories: "still listing",
+      saved: [repository("acme/gone"), repository("acme/web-shop")],
+    });
+    renderAt("/floor-settings");
+    const floors = await card("Floors");
+    await floors.findByRole("link", { name: "acme/gone" });
+    expect(floors.getByText("Checking GitHub for changes…")).toBeDefined();
+
+    // One is added as a Floor without waiting for GitHub's list.
+    const add = floors.getByRole<HTMLButtonElement>("button", {
+      name: "Add acme/web-shop as a Floor",
+    });
+    await vi.waitFor(() => {
+      expect(add.disabled).toBe(false);
+    });
+    await userEvent.click(add);
+    await vi.waitFor(() => {
+      expect(listedNames(floors)).toEqual([
+        "acme/goneAdd Floor",
+        "acme/web-shopAlready a Floor",
+      ]);
+    });
+    expect(
+      calls.filter(({ url }) => url === "/api/github/repositories"),
+    ).toHaveLength(1);
+
+    await userEvent.type(floors.getByLabelText("Find a repository"), "acme");
+    answerList([
+      repository("acme/new"),
+      repository("acme/web-shop", "web-shop"),
+    ]);
+    await vi.waitFor(() => {
+      expect(listedNames(floors)).toEqual([
+        "acme/newAdd Floor",
+        "acme/web-shopAlready a Floor",
+      ]);
+    });
+    expect(floors.queryByText("Checking GitHub for changes…")).toBeNull();
+    // What was typed meanwhile stays.
+    expect(
+      floors.getByLabelText<HTMLInputElement>("Find a repository").value,
+    ).toBe("acme");
+  });
+
+  it("keeps showing the repositories saved when GitHub cannot be asked", async () => {
+    stubServer({
+      repositories: Response.json(
+        { error: "github_unavailable", message: "GitHub could not be asked." },
+        { status: 502 },
+      ),
+      saved: [repository("acme/web-shop")],
+    });
+    renderAt("/floor-settings");
+    const floors = await card("Floors");
+    expect((await floors.findByRole("alert")).textContent).toBe(
+      "GitHub could not be asked. These are the repositories as last listed.",
+    );
+    expect(listedNames(floors)).toEqual(["acme/web-shopAdd Floor"]);
+  });
+
   it("finds a repository typed in full while GitHub is still listing them, and adds it", async () => {
     const { calls } = stubServer({
       repositories: "still listing",
@@ -822,7 +915,7 @@ describe("the Floors in Floor Settings", () => {
     expect(
       calls
         .map(({ url }) => url)
-        .filter((url) => url.startsWith("/api/github/repositories/")),
+        .filter((url) => /^\/api\/github\/repositories\/.+\//.test(url)),
     ).toEqual(["/api/github/repositories/acme/web-shop"]);
 
     const add = within(found).getByRole("button", {

@@ -327,8 +327,13 @@ export interface InstallationToken {
 /** The AI Office GitHub App, acting on the repositories it is installed on. */
 export interface GitHubApp {
   installations(): Promise<Installation[]>;
-  /** Every repository the App is installed on, across its installations. */
-  repositories(): Promise<Repository[]>;
+  /**
+   * Every repository the App is installed on, across its installations.
+   * With several connections, one that fails while another answers is
+   * given to `onMissed`: its repositories are not in the list, though
+   * they may still be there.
+   */
+  repositories(onMissed?: (error: unknown) => void): Promise<Repository[]>;
   /**
    * The calls AI Office makes on one repository, as the App, with an
    * installation token scoped to that repository alone. Nothing is called

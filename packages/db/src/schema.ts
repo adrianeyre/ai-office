@@ -3153,6 +3153,20 @@ export const githubConnections = pgTable(
   ],
 );
 
+// The repositories the GitHub connections reached when GitHub was last
+// asked, so Add a Floor shows them at once: listing them takes GitHub a
+// while when there are hundreds. A copy, replaced each time GitHub lists
+// them; what may be done with a repository is always asked of GitHub.
+export const githubRepositories = pgTable("github_repositories", {
+  /** GitHub's id: it survives a rename. */
+  id: bigint("id", { mode: "number" }).primaryKey(),
+  /** `owner/name`. */
+  fullName: text("full_name").notNull(),
+  defaultBranch: text("default_branch").notNull(),
+  private: boolean("private").notNull(),
+  htmlUrl: text("html_url").notNull(),
+});
+
 // Floor Secrets (Steering work in flight PRD, FR-190, FR-191; ADR 0023):
 // named values the Owner gives a Floor, which its sandboxes at the Stages
 // each is ticked for (`work`, `qa`) get in their environment. The value is

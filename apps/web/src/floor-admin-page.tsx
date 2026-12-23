@@ -42,7 +42,7 @@ import {
   agentsQuery,
   floorQuery,
   floorsQuery,
-  installedRepositoriesQuery,
+  refreshRepositoryFloors,
 } from "./floors.ts";
 import {
   hourlyStatusUpdatesHint,
@@ -733,7 +733,7 @@ function ArchiveSection({
     );
     await Promise.all([
       queryClient.invalidateQueries(floorsQuery),
-      queryClient.invalidateQueries(installedRepositoriesQuery),
+      refreshRepositoryFloors(queryClient),
     ]);
     await navigate({ to: "/floor-settings" });
   };

@@ -18,6 +18,11 @@ import { describe, expect, it } from "vitest";
 import { FloorError } from "./errors.ts";
 import { createFloors, floorSlug, type Floors } from "./floors.ts";
 import {
+  databaseRepositoryStore,
+  memoryRepositoryStore,
+  type RepositoryStore,
+} from "./repositories.ts";
+import {
   databaseFloorStore,
   memoryFloorStore,
   type FloorStore,
@@ -524,6 +529,172 @@ describe("Floors, kept in Postgres 18", () => {
       ).toBe("id_taken");
     },
   );
+});
+
+/** GitHub's answers to being asked for every repository, one after another. */
+interface SavedSetup {
+  readonly floors: Floors;
+  readonly names: () => Promise<string[]>;
+  answer: GitHubApp["repositories"];
+}
+
+function savedSetUp(
+  store: FloorStore,
+  repositories: RepositoryStore,
+): SavedSetup {
+  const fake = createFakeGitHub();
+  const floors = createFloors({
+    store,
+    github: {
+      installations: () => fake.installations(),
+      repositories: (onMissed) => setup.answer(onMissed),
+      repository: (fullName) => fake.repository(fullName),
+    },
+    repositories,
+    events: createEventBus({ store: memoryEventStore() }),
+  });
+  fake.installRepository("adrianeyre/blog");
+  const setup: SavedSetup = {
+    floors,
+    names: async () =>
+      (await floors.savedRepositories()).map(({ fullName }) => fullName),
+    answer: () => fake.repositories(),
+  };
+  return setup;
+}
+
+const listed = (id: number, fullName: string) => ({
+  id,
+  fullName,
+  owner: fullName.split("/")[0] ?? "",
+  name: fullName.split("/")[1] ?? "",
+  defaultBranch: "main",
+  private: true,
+  htmlUrl: `https://github.com/${fullName}`,
+});
+
+const savedCases: [name: string, run: (setup: SavedSetup) => Promise<void>][] =
+  [
+    [
+      "are none until GitHub is asked, then as it gave them, with their Floors now",
+      async ({ floors }) => {
+        expect(await floors.savedRepositories()).toEqual([]);
+        const given = await floors.installedRepositories();
+        expect(given).toHaveLength(1);
+        expect(await floors.savedRepositories()).toEqual(given);
+        await floors.add("adrianeyre/blog");
+        expect(await floors.savedRepositories()).toEqual([
+          { ...given[0], floorId: "blog" },
+        ]);
+      },
+    ],
+    [
+      "gain the new, lose the gone and follow a rename when GitHub is asked again",
+      async (setup) => {
+        setup.answer = () =>
+          Promise.resolve([
+            listed(1, "acme/a"),
+            listed(2, "acme/b"),
+            listed(3, "acme/c"),
+          ]);
+        await setup.floors.installedRepositories();
+        setup.answer = () =>
+          Promise.resolve([
+            listed(1, "acme/a"),
+            listed(3, "acme/renamed"),
+            listed(4, "acme/new"),
+            // Listed twice, as the list changed while it was read.
+            listed(4, "acme/new"),
+          ]);
+        await setup.floors.installedRepositories();
+        expect(await setup.names()).toEqual([
+          "acme/a",
+          "acme/new",
+          "acme/renamed",
+        ]);
+      },
+    ],
+    [
+      "are more than one INSERT holds",
+      async (setup) => {
+        setup.answer = () =>
+          Promise.resolve(
+            Array.from({ length: 2500 }, (_, index) =>
+              listed(index + 1, `acme/repo-${String(index)}`),
+            ),
+          );
+        await setup.floors.installedRepositories();
+        expect(await setup.names()).toHaveLength(2500);
+      },
+    ],
+    [
+      "are kept while GitHub, or one of the connections, cannot be asked",
+      async (setup) => {
+        setup.answer = () =>
+          Promise.resolve([listed(1, "acme/a"), listed(2, "other/b")]);
+        await setup.floors.installedRepositories();
+
+        const down = new GitHubError(502, "Bad gateway");
+        setup.answer = () => Promise.reject(down);
+        await refusal(setup.floors.installedRepositories());
+        expect(await setup.names()).toEqual(["acme/a", "other/b"]);
+
+        setup.answer = (onMissed) => {
+          onMissed?.(down);
+          return Promise.resolve([listed(3, "acme/new")]);
+        };
+        await setup.floors.installedRepositories();
+        expect(await setup.names()).toEqual(["acme/a", "acme/new", "other/b"]);
+
+        // Its credentials refused, it reaches nothing any more.
+        setup.answer = (onMissed) => {
+          onMissed?.(new GitHubError(401, "Bad credentials"));
+          return Promise.resolve([listed(3, "acme/new")]);
+        };
+        await setup.floors.installedRepositories();
+        expect(await setup.names()).toEqual(["acme/new"]);
+      },
+    ],
+    [
+      "are none once no GitHub connection is left",
+      async (setup) => {
+        await setup.floors.installedRepositories();
+        expect(await setup.names()).toHaveLength(1);
+        setup.answer = () => createLiveGitHub().repositories();
+        expect((await refusal(setup.floors.installedRepositories())).code).toBe(
+          floorErrorCodes.githubNotConfigured,
+        );
+        expect(await setup.names()).toEqual([]);
+      },
+    ],
+    [
+      "are not replaced by an older answer that comes later",
+      async (setup) => {
+        const slow = Promise.withResolvers<ReturnType<typeof listed>[]>();
+        setup.answer = () => slow.promise;
+        const first = setup.floors.installedRepositories();
+        setup.answer = () => Promise.resolve([listed(2, "acme/newer")]);
+        await setup.floors.installedRepositories();
+        slow.resolve([listed(1, "acme/older")]);
+        await first;
+        expect(await setup.names()).toEqual(["acme/newer"]);
+      },
+    ],
+  ];
+
+describe("the repositories saved", () => {
+  for (const [name, run] of savedCases) {
+    it(`${name}, in memory`, () =>
+      run(savedSetUp(memoryFloorStore(), memoryRepositoryStore())));
+    postgresTest(`${name}, in Postgres 18`, ({ database }) =>
+      run(
+        savedSetUp(
+          databaseFloorStore(database.db),
+          databaseRepositoryStore(database.db),
+        ),
+      ),
+    );
+  }
 });
 
 describe("Floors without a working GitHub", () => {

@@ -51,6 +51,36 @@ test("adds a Floor from Floor Settings", async ({ page }) => {
   ).toBeChecked();
 });
 
+test("shows the repositories saved last time while GitHub is asked again", async ({
+  office,
+  page,
+}) => {
+  const items = page
+    .getByRole("list", { name: "Repositories the App is installed on" })
+    .getByRole("listitem");
+  await page.goto("/floor-settings");
+  await expect(items).toHaveCount(2);
+
+  // GitHub's next answer, with a new repository, is held back.
+  office.github.installRepository("adrianeyre/new");
+  const held = Promise.withResolvers<undefined>();
+  await page.route("**/api/github/repositories", async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(items).toHaveText([/adrianeyre\/blog/, /adrianeyre\/web-shop/]);
+  await expect(page.getByText("Checking GitHub for changes…")).toBeVisible();
+
+  held.resolve(undefined);
+  await expect(items).toHaveText([
+    /adrianeyre\/blog/,
+    /adrianeyre\/new/,
+    /adrianeyre\/web-shop/,
+  ]);
+  await expect(page.getByText("Checking GitHub for changes…")).toBeHidden();
+});
+
 test("adds a Floor from the Floor Template picked", async ({ page }) => {
   await page.goto("/floor-settings");
   const picker = page.getByRole("group", { name: "Floor Template" });

@@ -39,6 +39,11 @@ import type { RoleRecord, RoleStore } from "../roles/store.ts";
 import { skillDigest } from "../skills/skills.ts";
 import type { SkillStore } from "../skills/store.ts";
 import { FloorError } from "./errors.ts";
+import {
+  memoryRepositoryStore,
+  type RepositoryStore,
+  type SavedRepository,
+} from "./repositories.ts";
 import type { FloorRecord, FloorStore } from "./store.ts";
 
 // Floors (PRD §6.2): the Owner adds one by picking a repository the App is
@@ -55,8 +60,19 @@ import type { FloorRecord, FloorStore } from "./store.ts";
 // nothing reads the template again: everything it set up stays editable.
 
 export interface Floors {
-  /** Every repository the App is installed on, with its Floor if any. */
+  /**
+   * Every repository the App is installed on, with its Floor if any, asked
+   * of GitHub, which takes a while when there are hundreds. They are saved
+   * for `savedRepositories`: new ones added, and those gone or no longer
+   * reached removed.
+   */
   installedRepositories(): Promise<InstalledRepository[]>;
+  /**
+   * The repositories GitHub gave when it was last asked for them all, with
+   * their Floors as they are now, at once: GitHub is not asked. None
+   * before the first time.
+   */
+  savedRepositories(): Promise<InstalledRepository[]>;
   /**
    * The repository `owner/name` with its Floor if any, asked of GitHub on
    * its own, so one whose name is known is found without listing them all.
@@ -91,6 +107,8 @@ export interface FloorsOptions {
   /** The GitHub App; absent until the Owner has configured it. */
   readonly github: GitHubApp | undefined;
   readonly events: EventBus;
+  /** Where the repositories GitHub gave are saved; memory when absent. */
+  readonly repositories?: RepositoryStore;
   /**
    * The Floors' Agents, whom required reviewers are chosen from (FR-27).
    * Without them, no required reviewer can be chosen.
@@ -153,6 +171,10 @@ export function createFloors(options: FloorsOptions): Floors {
   const { store, events } = options;
   const now = options.now ?? (() => new Date());
   const random = options.random ?? Math.random;
+  const saved = options.repositories ?? memoryRepositoryStore();
+  /** Each time GitHub is asked for every repository, and the last saved. */
+  let asked = 0;
+  let lastSaved = 0;
 
   const github = (): GitHubApp => {
     if (options.github === undefined) {
@@ -327,7 +349,7 @@ export function createFloors(options: FloorsOptions): Floors {
     );
 
   const installed = (
-    repository: Repository,
+    repository: SavedRepository,
     all: readonly FloorRecord[],
   ): InstalledRepository => ({
     fullName: repository.fullName,
@@ -339,6 +361,16 @@ export function createFloors(options: FloorsOptions): Floors {
         ?.id ?? null,
   });
 
+  /** With each one's Floor as it is now, A to Z. */
+  const withFloors = async (
+    repositories: readonly SavedRepository[],
+  ): Promise<InstalledRepository[]> => {
+    const all = await store.list({ includeArchived: true });
+    return repositories
+      .map((repository) => installed(repository, all))
+      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+  };
+
   const floorExists = (repository: Repository, floorId?: string) =>
     new FloorError(
       floorErrorCodes.floorExists,
@@ -349,15 +381,55 @@ export function createFloors(options: FloorsOptions): Floors {
 
   return {
     async installedRepositories() {
-      const app = github();
-      const [repositories, all] = await Promise.all([
-        onGitHub(() => app.repositories()),
-        store.list({ includeArchived: true }),
-      ]);
-      return repositories
-        .map((repository) => installed(repository, all))
-        .sort((a, b) => a.fullName.localeCompare(b.fullName));
+      asked += 1;
+      const turn = asked;
+      // Asked again meanwhile (a connection was added, say), and that
+      // answer is saved already: this older one does not replace it.
+      const save = async (repositories: readonly SavedRepository[]) => {
+        if (turn > lastSaved) {
+          lastSaved = turn;
+          await saved.replace(repositories);
+        }
+      };
+      const unanswered: unknown[] = [];
+      let listed: Repository[];
+      try {
+        const app = github();
+        listed = await onGitHub(() =>
+          app.repositories((error) => {
+            // A refused credential reaches nothing any more. Any other
+            // failure says nothing about the connection's repositories.
+            if (!isGitHubError(error, 401)) {
+              unanswered.push(error);
+            }
+          }),
+        );
+      } catch (error) {
+        if (
+          error instanceof FloorError &&
+          error.code === floorErrorCodes.githubNotConfigured
+        ) {
+          // No connection is left to reach any of them.
+          await save([]);
+        }
+        throw error;
+      }
+      // Each once: GitHub may give one twice when they change as it lists.
+      const found = new Map<number, SavedRepository>(
+        (unanswered.length > 0 ? await saved.list() : []).map((each) => [
+          each.id,
+          each,
+        ]),
+      );
+      for (const repository of listed) {
+        found.set(repository.id, repository);
+      }
+      const repositories = [...found.values()];
+      await save(repositories);
+      return withFloors(repositories);
     },
+
+    savedRepositories: async () => withFloors(await saved.list()),
 
     async installedRepository(fullName) {
       const app = github();

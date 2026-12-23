@@ -53,6 +53,8 @@ import {
   floorTemplatesQuery,
   installedRepositoriesQuery,
   installedRepositoryQuery,
+  refreshRepositoryFloors,
+  savedRepositoriesQuery,
 } from "./floors.ts";
 import {
   browse,
@@ -458,9 +460,10 @@ function RepositoryLookup({
  * The repositories that can become Floors, a page at a time: found by
  * typing any part of a name, and narrowed to one GitHub organisation or
  * user when they belong to several. An access token can reach hundreds,
- * and listing them all takes GitHub a while, so the search is offered at
- * once: a name typed in full (`owner/name`) is asked of GitHub on its own
- * while the list is still coming (`repositories` undefined).
+ * and listing them all takes GitHub a while, so the first time, with none
+ * saved yet, the search is offered at once: a name typed in full
+ * (`owner/name`) is asked of GitHub on its own while the list is still
+ * coming (`repositories` undefined).
  */
 function RepositoryBrowser({
   repositories,
@@ -679,7 +682,7 @@ function RemoveFloor({ floor }: { floor: Floor }) {
     floorSchema.parse(await response.json());
     await Promise.all([
       queryClient.invalidateQueries(floorsQuery),
-      queryClient.invalidateQueries(installedRepositoriesQuery),
+      refreshRepositoryFloors(queryClient),
     ]);
   };
   return confirming ? (
@@ -900,7 +903,16 @@ function FloorRow({ floor }: { floor: Floor }) {
 export function FloorsCard() {
   const queryClient = useQueryClient();
   const floors = useQuery(floorsQuery);
-  const repositories = useQuery(installedRepositoriesQuery);
+  // Those saved, at once, while GitHub is asked for them again, its answer
+  // taking their place. With none saved yet, GitHub's answer is waited for.
+  const saved = useQuery(savedRepositoriesQuery);
+  const checked = useQuery(installedRepositoriesQuery);
+  const repositories =
+    saved.data !== undefined && saved.data.length > 0
+      ? saved.data
+      : checked.isError
+        ? undefined
+        : checked.data;
   const { data: session } = useQuery(sessionQuery);
   const templates = useQuery(floorTemplatesQuery);
   const [chosen, setChosen] = useState<string>();
@@ -908,7 +920,7 @@ export function FloorsCard() {
   const onAdded = async () => {
     await Promise.all([
       queryClient.invalidateQueries(floorsQuery),
-      queryClient.invalidateQueries(installedRepositoriesQuery),
+      refreshRepositoryFloors(queryClient),
     ]);
   };
 
@@ -950,22 +962,32 @@ export function FloorsCard() {
             Add a Floor
           </h3>
           <TemplatePicker chosen={chosen} onChoose={setChosen} />
-          {repositories.isError && (
+          {checked.isError && (
             <p role="alert" className="text-sm text-destructive">
-              {repositories.error.message}
+              {checked.error.message}
+              {repositories !== undefined &&
+                repositories.length > 0 &&
+                " These are the repositories as last listed."}
             </p>
           )}
-          {repositories.data?.length === 0 && (
+          {repositories !== undefined &&
+            repositories.length > 0 &&
+            checked.isFetching && (
+              <LoadingMessage className="text-sm">
+                Checking GitHub for changes…
+              </LoadingMessage>
+            )}
+          {repositories?.length === 0 && (
             <p className="text-sm text-muted-foreground">
               The GitHub App is not installed on any repository yet. Install it
               on the repositories you want as Floors.
             </p>
           )}
-          {(repositories.isPending ||
-            (repositories.data !== undefined &&
-              repositories.data.length > 0)) && (
+          {(repositories === undefined
+            ? checked.isPending
+            : repositories.length > 0) && (
             <RepositoryBrowser
-              repositories={repositories.data}
+              repositories={repositories}
               template={chosen ?? templates.data?.defaultTemplate}
               ready={!templates.isPending}
               csrfToken={session?.csrfToken}

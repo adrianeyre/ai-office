@@ -43,6 +43,11 @@ import {
   type FloorStore,
 } from "./floors/store.ts";
 import {
+  databaseRepositoryStore,
+  memoryRepositoryStore,
+  type RepositoryStore,
+} from "./floors/repositories.ts";
+import {
   databaseDecisionStore,
   memoryDecisionStore,
   type DecisionStore,
@@ -244,6 +249,8 @@ export interface OfficeStores {
   readonly storage: StorageStore;
   /** The GitHub Apps and access tokens the Owner added (ADR 0011). */
   readonly githubConnections: GitHubConnectionStore;
+  /** The repositories they reached when GitHub was last asked. */
+  readonly githubRepositories: RepositoryStore;
   /** Each Floor's Floor Secrets, their values sealed (ADR 0023). */
   readonly floorSecrets: FloorSecretStore;
 }
@@ -299,6 +306,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   officeMemory: databaseOfficeMemoryStore(db),
   storage: databaseStorageStore(db),
   githubConnections: databaseGitHubConnectionStore(db),
+  githubRepositories: databaseRepositoryStore(db),
   floorSecrets: databaseFloorSecretStore(db),
 });
 
@@ -381,6 +389,7 @@ export function memoryStores(): OfficeStores & {
     officeMemory,
     storage: memoryStorageStore(),
     githubConnections: memoryGitHubConnectionStore(),
+    githubRepositories: memoryRepositoryStore(),
     floorSecrets: memoryFloorSecretStore(),
   };
 }

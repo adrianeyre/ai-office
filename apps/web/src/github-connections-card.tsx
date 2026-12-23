@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 
 import { getJson, postJson, sendDelete, sendJson } from "./api.ts";
-import { installedRepositoriesQuery } from "./floors.ts";
+import { refreshRepositories } from "./floors.ts";
 import { Problems, problemsOf } from "./gateway-keys-card.tsx";
 import { sessionQuery } from "./session.ts";
 
@@ -421,7 +421,7 @@ export function GitHubConnectionsCard() {
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries(githubConnectionsQuery),
-      queryClient.invalidateQueries(installedRepositoriesQuery),
+      refreshRepositories(queryClient),
     ]);
   };
 
