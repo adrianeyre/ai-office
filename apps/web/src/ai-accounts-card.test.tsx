@@ -902,7 +902,7 @@ describe("the AI Accounts in AI Settings", () => {
       const usage = within(row).getByRole("list", {
         name: "Claude Max's usage",
       });
-      expect(usage.textContent).toContain("even pace 40%");
+      expect(usage.textContent).toContain("even pace 40% · maximum 80%");
       const meter = within(row).getByRole("meter", {
         name: "5-hour window used",
       });
@@ -910,6 +910,14 @@ describe("the AI Accounts in AI Settings", () => {
         "55% used; an even pace would be 40%",
       );
       expect(meter.className).toContain("w-full");
+      // The maximum is a marker on that same bar, not a bar of its own.
+      const stop = within(row).getByRole("slider", {
+        name: "Maximum 5-hour usage of Claude Max",
+      });
+      expect(meter.parentElement?.contains(stop)).toBe(true);
+      expect(
+        meter.querySelector<HTMLElement>(".usage-past-stop")?.style.left,
+      ).toBe("80%");
       // A window whose reset has passed has no pace to mark.
       expect(
         within(row)

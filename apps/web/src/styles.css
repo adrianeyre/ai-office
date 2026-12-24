@@ -313,6 +313,66 @@
   }
 }
 
+/* A usage bar's hard stop (UsageBar, ai-accounts-card.tsx): the share past
+   it, hatched as out of use. */
+.usage-past-stop {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in oklab, var(--destructive) 45%, transparent) 0 2px,
+    transparent 2px 5px
+  );
+}
+
+/* The stop itself, a range input laid over the bar with only its thumb
+   drawn. A thumb's centre travels the input's width less its own, from the
+   lowest maximum, 1%, to 100%: these edges put it at its percentage of the
+   bar exactly. */
+.usage-stop {
+  --stop-width: 10px;
+  appearance: none;
+  position: absolute;
+  top: 50%;
+  left: calc(1% - var(--stop-width) / 2);
+  width: calc(99% + var(--stop-width));
+  height: 24px;
+  margin: 0;
+  translate: 0 -50%;
+  background: transparent;
+  border-radius: 4px;
+}
+
+.usage-stop::-webkit-slider-runnable-track {
+  height: 24px;
+  background: transparent;
+}
+
+.usage-stop::-moz-range-track {
+  height: 24px;
+  background: transparent;
+}
+
+/* Two rules, as a browser drops one naming a thumb it does not know. The
+   border sets the stop off from the bar, and draws it in forced colours. */
+.usage-stop::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--stop-width);
+  height: 20px;
+  margin-top: 2px;
+  border: 2px solid var(--card);
+  border-radius: 4px;
+  background: var(--destructive);
+}
+
+.usage-stop::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--stop-width);
+  height: 20px;
+  border: 2px solid var(--card);
+  border-radius: 4px;
+  background: var(--destructive);
+}
+
 /* Chart tokens for the analytics dashboards (PRD FR-43). Series take the
    categorical slots in this order, never cycled; status colours are kept
    for status and always come with an icon and a label. Both modes were

@@ -959,9 +959,9 @@ error body, as Anthropic, OpenAI-compatible APIs and Google write them.
 
   Like the usage windows, none of these is an event: the card reads the
   list again each minute.
-- **Pause thresholds: an account's maximum usage.** Under each window's bar
-  in the card, the **Maximum** slider sets the most of that window the
-  account may use, from 1% to 100% (the default), saved as it is let go:
+- **Pause thresholds: an account's maximum usage.** The red marker on
+  each window's bar in the card is a slider: drag it to the most of that
+  window the account may use, the rest being hatched off, from 1% to 100% (the default), saved as it is let go:
   `PATCH /api/ai-accounts/:id` with `fiveHourPauseThreshold` and
   `weeklyPauseThreshold` (null for the default). It is a hard stop: once
   the AI Provider reports that much used, the account is sent nothing more,

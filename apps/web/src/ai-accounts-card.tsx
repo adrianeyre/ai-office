@@ -455,8 +455,9 @@ const percent = (value: number): string =>
 
 /**
  * One usage window as a full-width bar (FR-36): how much is used, a line
- * where an even pace from its start to its reset would be by now, and a
- * dashed one where the account pauses.
+ * where an even pace from its start to its reset would be by now, and
+ * where the account stops: the share past it is hatched, and marked with a
+ * dashed line, or with `stop` where the Owner can move it.
  */
 export function UsageBar({
   window,
@@ -464,40 +465,58 @@ export function UsageBar({
   threshold,
   now,
   label = `${usageWindowLabels[window]} window used`,
+  stop,
 }: {
   window: UsageWindow;
-  state: UsageWindowState;
+  /** Null draws an empty bar, its usage not reported. */
+  state: UsageWindowState | null;
   threshold: number | null;
   now: Date;
   /** The meter's name, where the window alone is not enough to tell it. */
   label?: string;
+  /** What marks the threshold, in place of the dashed line. */
+  stop?: ReactNode;
 }) {
-  const used = Math.min(100, state.utilization);
-  const pace = paceOf(window, state, now);
-  const ahead = pace !== undefined && state.utilization > pace;
+  const pace = state === null ? undefined : paceOf(window, state, now);
+  const track =
+    "relative block h-2 w-full overflow-hidden rounded-full bg-muted";
+  const pastStop = threshold !== null && (
+    <span
+      aria-hidden
+      className="usage-past-stop absolute inset-y-0 right-0"
+      style={{ left: `${String(threshold)}%` }}
+    />
+  );
   return (
     <div className="relative py-1">
-      <span
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={used}
-        aria-valuetext={
-          pace === undefined
-            ? `${percent(state.utilization)} used`
-            : `${percent(state.utilization)} used; an even pace would be ${percent(pace)}`
-        }
-        className="block h-2 w-full overflow-hidden rounded-full bg-muted"
-      >
+      {state === null ? (
+        <span className={track}>{pastStop}</span>
+      ) : (
         <span
-          className={`block h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${
-            ahead ? "bg-tone-warning-foreground" : "bg-primary"
-          }`}
-          style={{ width: `${String(used)}%` }}
-        />
-      </span>
-      {threshold !== null && (
+          role="meter"
+          aria-label={label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.min(100, state.utilization)}
+          aria-valuetext={
+            pace === undefined
+              ? `${percent(state.utilization)} used`
+              : `${percent(state.utilization)} used; an even pace would be ${percent(pace)}`
+          }
+          className={track}
+        >
+          {pastStop}
+          <span
+            className={`relative block h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${
+              pace !== undefined && state.utilization > pace
+                ? "bg-tone-warning-foreground"
+                : "bg-primary"
+            }`}
+            style={{ width: `${String(Math.min(100, state.utilization))}%` }}
+          />
+        </span>
+      )}
+      {threshold !== null && stop === undefined && (
         <span
           aria-hidden
           className="absolute inset-y-0 border-l border-dashed border-destructive"
@@ -512,25 +531,31 @@ export function UsageBar({
           style={{ left: `${String(pace)}%` }}
         />
       )}
+      {stop}
     </div>
   );
 }
 
 /**
- * The most of one usage window the account may use, on a slider under its
- * bar: a hard stop, saved as the slider is let go. 100% is the default (no
- * threshold stored), which only extra usage goes past.
+ * One of an account's usage windows: "5-hour: 82%, resets 14:00", over its
+ * bar. The marker on the bar is a slider: the most of the window the
+ * account may use, a hard stop, saved as it is let go. 100% is the default
+ * (no threshold stored), which only extra usage goes past.
  */
-function UsageLimitSlider({
+function UsageWindowSummary({
   account,
   window,
+  state,
   threshold,
+  now,
   csrfToken,
   onChanged,
 }: {
   account: AiAccount;
   window: UsageWindow;
+  state: UsageWindowState | null;
   threshold: number | null;
+  now: Date;
   csrfToken: string | undefined;
   onChanged: () => Promise<void>;
 }) {
@@ -602,45 +627,67 @@ function UsageLimitSlider({
     };
   }, []);
 
-  const id = `ai-account-${account.id}-${window}-limit`;
+  const pace = state === null ? undefined : paceOf(window, state, now);
   return (
-    <div>
-      {/* As wide as the bar above it, so the two read against each other. */}
-      <input
-        ref={slider}
-        id={id}
-        type="range"
-        min={minPauseThreshold}
-        max={maxPauseThreshold}
-        step={1}
-        className="block w-full accent-primary"
-        value={value}
-        aria-label={`Maximum ${usageWindowLabels[window].toLowerCase()} usage of ${account.name}`}
-        aria-valuetext={`${String(value)}%`}
-        disabled={csrfToken === undefined}
-        onChange={(event) => {
-          setDraft(Number(event.target.value));
-        }}
-      />
-      <p className="flex justify-between gap-3">
-        <label htmlFor={id}>Maximum</label>
-        <span className="tabular-nums">{value}%</span>
+    <li className="space-y-1">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span>
+          <span className="font-medium text-foreground">
+            {usageWindowLabels[window]}:
+          </span>
+          {state === null ? (
+            <span className="ml-1">not reported</span>
+          ) : (
+            <span className="ml-1 tabular-nums">
+              {percent(state.utilization)},{" "}
+              {state.resetsAt === null
+                ? "not started"
+                : `resets ${new Date(state.resetsAt).toLocaleString()}`}
+            </span>
+          )}
+        </span>
+        <span className="tabular-nums">
+          {pace !== undefined && `even pace ${percent(pace)} · `}
+          {`maximum ${String(value)}%`}
+        </span>
       </p>
+      <UsageBar
+        window={window}
+        state={state}
+        threshold={value}
+        now={now}
+        stop={
+          <input
+            ref={slider}
+            type="range"
+            min={minPauseThreshold}
+            max={maxPauseThreshold}
+            step={1}
+            className="usage-stop"
+            value={value}
+            aria-label={`Maximum ${usageWindowLabels[window].toLowerCase()} usage of ${account.name}`}
+            aria-valuetext={`${String(value)}%`}
+            title={`Maximum: stops at ${String(value)}%`}
+            disabled={csrfToken === undefined}
+            onChange={(event) => {
+              setDraft(Number(event.target.value));
+            }}
+          />
+        }
+      />
       {value === maxPauseThreshold &&
         threshold === null &&
         account.extraUsage === true && (
           <p className="text-xs">Extra usage is on, and goes past 100%.</p>
         )}
       <Problems problems={problems} />
-    </div>
+    </li>
   );
 }
 
 /**
  * An account's usage windows as its AI Provider last reported them, and
- * the most the Owner lets it use (FR-36): "5-hour: 82%, resets 14:00",
- * over a full-width bar marking where an even pace would be by now, and
- * the slider that sets its maximum.
+ * the most the Owner lets it use (FR-36), each on one full-width bar.
  * A Claude or ChatGPT subscription always shows both.
  */
 function UsageSummary({
@@ -662,48 +709,18 @@ function UsageSummary({
   }
   return (
     <ul aria-label={`${account.name}'s usage`} className="space-y-2">
-      {shown.map(({ window, state, threshold }) => {
-        const pace = state === null ? undefined : paceOf(window, state, now);
-        return (
-          <li key={window} className="space-y-1">
-            <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <span>
-                <span className="font-medium text-foreground">
-                  {usageWindowLabels[window]}:
-                </span>
-                {state === null ? (
-                  <span className="ml-1">not reported</span>
-                ) : (
-                  <span className="ml-1 tabular-nums">
-                    {percent(state.utilization)},{" "}
-                    {state.resetsAt === null
-                      ? "not started"
-                      : `resets ${new Date(state.resetsAt).toLocaleString()}`}
-                  </span>
-                )}
-              </span>
-              <span className="tabular-nums">
-                {pace !== undefined && `even pace ${percent(pace)}`}
-              </span>
-            </p>
-            {state !== null && (
-              <UsageBar
-                window={window}
-                state={state}
-                threshold={threshold}
-                now={now}
-              />
-            )}
-            <UsageLimitSlider
-              account={account}
-              window={window}
-              threshold={threshold}
-              csrfToken={csrfToken}
-              onChanged={onChanged}
-            />
-          </li>
-        );
-      })}
+      {shown.map(({ window, state, threshold }) => (
+        <UsageWindowSummary
+          key={window}
+          account={account}
+          window={window}
+          state={state}
+          threshold={threshold}
+          now={now}
+          csrfToken={csrfToken}
+          onChanged={onChanged}
+        />
+      ))}
     </ul>
   );
 }

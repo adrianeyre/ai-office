@@ -278,7 +278,7 @@ The AI Gateway is built into AI Office ([ADR 0001](../architectural-decision-rec
 - **FR-36 (account management):**
   - Add accounts through guided OAuth flows or by entering a key.
   - Rename, set priority, pause and resume.
-  - Set usage pause thresholds (five-hour and weekly): sliders under each usage bar, 100% by default, each a hard stop.
+  - Set usage pause thresholds (five-hour and weekly): a slider marker on each usage bar, 100% by default, each a hard stop.
   - Force-reset a rate-limit state.
   - Re-authenticate.
   - See token health in real time: valid, expiring or expired, with automatic refresh ahead of expiry.
