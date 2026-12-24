@@ -1,3 +1,9 @@
+## [2.5.1](https://github.com/adrianeyre/ai-office/compare/v2.5.0...v2.5.1) (2026-12-24)
+
+### Bug Fixes
+
+* **ai-accounts:** mark an account's maximum usage on its usage bar ([1649399](https://github.com/adrianeyre/ai-office/commit/1649399cb5ee430a6789a93b355344f149ed7a2c))
+
 ## [2.5.0](https://github.com/adrianeyre/ai-office/compare/v2.4.0...v2.5.0) (2026-12-23)
 
 ### Features
