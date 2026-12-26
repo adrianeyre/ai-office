@@ -23,6 +23,7 @@ import {
   whyThisWorkOf,
   createAiProviders,
   createBatchBranches,
+  createBackups,
   createBatches,
   communicationsCapRefusal,
   ownerToolCapRefusal,
@@ -107,6 +108,7 @@ import {
   createContextUsage,
   createFreshStarts,
   databaseStores,
+  postgresBackupDatabase,
   databaseWorkQueueStore,
   dockerSandbox,
   executeByStage,
@@ -203,6 +205,7 @@ import { keysAtWork } from "./gateway-keys/agent-keys.ts";
 import { createLogHub } from "./gateway-requests/log-hub.ts";
 import { createLogger } from "./logger.ts";
 import { resealWithCurrentKey } from "./reseal.ts";
+import { appVersion } from "./backups/app-version.ts";
 import { retentionTargets } from "./retention.ts";
 import type { VersionCheckOptions } from "./version/routes.ts";
 
@@ -647,6 +650,27 @@ export async function startOffice(
     },
     { types: ["config.changed"] },
   );
+  // Backups (Backups PRD, FR-267 to FR-276; ADR 0026): the whole database,
+  // daily, encrypted, and shown to restore.
+  const backups = createBackups({
+    store: stores.backups,
+    database: postgresBackupDatabase({
+      pool: database.pool,
+      databaseUrl: config.databaseUrl,
+    }),
+    encryptor,
+    events,
+    notices,
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    appVersion: await appVersion(),
+    redactor,
+    onSecret: (secret) => {
+      redactor.register(secret);
+    },
+    onError: (error, what) => {
+      logger.warn({ err: error }, what);
+    },
+  });
   // Token Caps are enforced as Agents call models (FR-33): the day's and
   // the month's use is kept in memory, from the request history and each
   // request as it is recorded, so the Gateway asks it before every call
@@ -1546,6 +1570,7 @@ export async function startOffice(
     checkDatabase: () => ping(database.pool),
     events,
     stores,
+    backups,
     notices,
     guidelineApprovals,
     guidelineProposals,
@@ -2513,6 +2538,7 @@ export async function startOffice(
     clearInterval(tokenRefresh);
     clearInterval(usageRefresh);
     await retention.stop();
+    await backups.stop();
     clearInterval(keepCachesWarm);
     reauthentication.stop();
     noAccountLeft.stop();
@@ -2612,6 +2638,7 @@ export async function startOffice(
   memoryCuration.start();
   roleMemoryReview.start();
   retention.start();
+  backups.start();
   scorecard.start();
   recurringGoals.start();
   await communications

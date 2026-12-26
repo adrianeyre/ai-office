@@ -26,6 +26,8 @@ import {
   type WatchdogTrigger,
 } from "@ai-office/shared";
 
+import { formatBytes } from "./bytes.ts";
+
 // How events read to the Owner: in the Activity Feed (PRD FR-52) and an
 // Agent's live view. Text only; links are `sourceLinks`.
 
@@ -158,6 +160,9 @@ export const eventTypeLabels: Record<EventType, string> = {
   "google.signed_in": "Signed in to Google",
   "google.signed_out": "Signed out of Google",
   "google.grant_revoked": "Google sign-in revoked",
+  "backup.started": "Backup started",
+  "backup.passed": "Backup made and tested",
+  "backup.failed": "Backup failed",
   "sign_in.succeeded": "Signed in",
   "sign_in.failed": "Sign-in failed",
   "sign_in.locked_out": "Sign-ins locked out",
@@ -352,6 +357,10 @@ export const eventTypeGroups: readonly {
       "google.signed_out",
       "google.grant_revoked",
     ],
+  },
+  {
+    label: "Backups",
+    types: ["backup.started", "backup.passed", "backup.failed"],
   },
   {
     label: "Sign-ins",
@@ -1289,6 +1298,14 @@ export function describeEvent(
           ? "1 Google Connection is"
           : `${String(event.connections)} Google Connections are`
       } failing until the Owner signs in again.`;
+    case "backup.started":
+      return event.trigger === "owner"
+        ? "A Backup was started by the Owner."
+        : "The daily Backup was started.";
+    case "backup.passed":
+      return `A Backup (${formatBytes(event.sizeBytes)}) was sent to ${event.destination}, and restored successfully in a test.`;
+    case "backup.failed":
+      return `A Backup failed: ${event.reason}`;
     case "sign_in.succeeded":
       return `The Owner signed in from ${event.ip}${
         event.secondFactor === undefined

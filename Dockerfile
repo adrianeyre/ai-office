@@ -83,6 +83,14 @@ COPY packages/orchestrator/src packages/orchestrator/src
 COPY packages/shared/src packages/shared/src
 COPY --from=build /app/apps/web/dist apps/web/dist
 
+# Where Backups kept in a folder go (compose mounts a volume here, which
+# takes this directory's owner), and what `pnpm restore` dumps first.
+RUN mkdir --mode=0700 /backups && chown node:node /backups
+ENV AI_OFFICE_BACKUP_DIR=/backups
+# `pnpm restore` runs here with only the server's dependencies installed,
+# which pnpm must not take for an install to finish first.
+ENV pnpm_config_verify_deps_before_run=false
+
 USER node
 # The app (compose sets PORT=3045), which serves the AI Gateway's /v1 paths
 # too; the Gateway's own port, 3047, is the sandboxes' way in and never

@@ -1,5 +1,6 @@
 import {
   aiAccountLimitReasons,
+  backupTriggers,
   connectionTypes,
   floorSecretStages,
   issuePriorities,
@@ -1456,6 +1457,27 @@ const googleGrantRevoked = event("google.grant_revoked", {
   connections: count,
 });
 
+// Backups (Backups PRD, FR-276): each one started, and how it ended. It
+// passed once a test restored it. A reason is redacted; none holds a
+// credential or the passphrase.
+const backupName = z.string().min(1);
+const backupStarted = event("backup.started", {
+  name: backupName,
+  trigger: z.enum(backupTriggers),
+});
+const backupPassed = event("backup.passed", {
+  name: backupName,
+  trigger: z.enum(backupTriggers),
+  sizeBytes: count,
+  /** Where it was sent, in words. */
+  destination: z.string().min(1),
+});
+const backupFailed = event("backup.failed", {
+  name: backupName,
+  trigger: z.enum(backupTriggers),
+  reason: z.string().min(1),
+});
+
 // The office Skill library (PRD FR-72, FR-76): every add, change and
 // removal. A Skill is named; its contents stay in the library.
 const skillId = z.string().min(1);
@@ -1694,6 +1716,9 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   googleSignedIn,
   googleSignedOut,
   googleGrantRevoked,
+  backupStarted,
+  backupPassed,
+  backupFailed,
   skillAdded,
   skillChanged,
   skillRemoved,

@@ -1485,3 +1485,30 @@ export {
   createPreviewSuggestions,
   type PreviewSuggestions,
 } from "./previews/suggest.ts";
+export {
+  BackupError,
+  backupsAction,
+  createBackups,
+  type Backups,
+  type BackupsOptions,
+} from "./backups/backups.ts";
+export {
+  noBackupDatabase,
+  postgresBackupDatabase,
+  type BackupDatabase,
+} from "./backups/database.ts";
+export {
+  BackupFileError,
+  backupFileOf,
+  dumpIn,
+  type BackupFileProblem,
+} from "./backups/file.ts";
+export { opensKeyCheck, sealKeyCheck } from "./backups/key-check.ts";
+export { createFolderStorage, type BackupStorage } from "./backups/storage.ts";
+export {
+  databaseBackupStore,
+  memoryBackupStore,
+  type BackupRecord,
+  type BackupSettingsRecord,
+  type BackupStore,
+} from "./backups/store.ts";

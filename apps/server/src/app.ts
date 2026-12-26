@@ -68,7 +68,9 @@ import {
   createGuidelineProposals,
   createGuidelinesAdmin,
   createHookRunner,
+  createBackups,
   createRecurringGoals,
+  noBackupDatabase,
   createHooksAdmin,
   floorChatSkills,
   createRepositoryMemoryShelf,
@@ -90,6 +92,7 @@ import {
   ModelCallError,
   type Agents,
   type AiProviders,
+  type Backups,
   type Batches,
   type Branches,
   type ContextUsage,
@@ -186,6 +189,7 @@ import { registerConfigurationRoutes } from "./configuration/routes.ts";
 import { registerPricingRoutes } from "./pricing/routes.ts";
 import type { ExchangeRates } from "./office/exchange-rates.ts";
 import { registerOfficeRoutes } from "./office/routes.ts";
+import { registerBackupRoutes } from "./backups/routes.ts";
 import { registerStorageRoutes } from "./storage/routes.ts";
 import { registerTokenCapRoutes } from "./token-caps/routes.ts";
 import { registerAnalyticsRoutes } from "./analytics/routes.ts";
@@ -305,6 +309,11 @@ export interface AppOptions {
    * passes their tables; without them (in tests) they are kept in memory.
    */
   readonly stores?: OfficeStores;
+  /**
+   * Backups (ADR 0026). The server passes the ones it started; made from
+   * `stores` when not given (in tests), with no database to back up.
+   */
+  readonly backups?: Backups;
   /**
    * The Notices, with the action handlers their sources registered. Made
    * from `stores` and `events` when not given.
@@ -1143,6 +1152,21 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // Each Floor's Recurring Goals (FR-136, ADR 0018): made and changed only
   // by the Owner, in the Floor admin's Recurring Goals card.
   const timeZone = async () => (await officeSettings.ownerProfile()).timeZone;
+  registerBackupRoutes(app, {
+    backups:
+      options.backups ??
+      createBackups({
+        store: stores.backups,
+        database: noBackupDatabase,
+        encryptor: options.auth.encryptor,
+        events,
+        notices,
+        timeZone,
+        appVersion: "0.0.0",
+        now,
+      }),
+    proveOwner,
+  });
   registerRecurringGoalRoutes(app, {
     floors: stores.floors,
     timeZone,

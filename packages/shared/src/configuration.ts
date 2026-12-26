@@ -63,9 +63,10 @@ import { officeTokenCapsSchema, tokenCapsSchema } from "./token-caps.ts";
 // office Role library (FR-98, FR-101) with it, so a Floor's Agents arrive
 // with their Roles, and the Owner's own Floor Templates. AI
 // Accounts, Gateway Keys, the password and TOTP are credentials or hold
-// them, so they are never in it; nor is anything AI Office recorded
-// rather than was told (requests, events, Notices, Batches). Importing a
-// document is previewed first: what it adds and changes, and anything
+// them, so they are never in it, and Backups' settings are left out too:
+// where a Backup goes and what opens it are this Office's alone. Nor is
+// anything AI Office recorded rather than was told (requests, events,
+// Notices, Batches). Importing a document is previewed first: what it adds and changes, and anything
 // that stops it. An import adds and changes; it never removes.
 
 /** What a document says it is, so another JSON file is not mistaken for one. */

@@ -23,19 +23,22 @@ import { useSecondFactor } from "./totp-routes.ts";
 // it counts against the sign-in limiter and is recorded as a sign-in
 // attempt is (A1-4): a session learns no faster than a sign-in would
 // whether a candidate is an Owner password. Replacing an Owner password
-// needs that password itself (A1-9), not just any of them.
+// needs that password itself (A1-9), not just any of them. Changing the
+// Backups settings needs a proof too: they say where a copy of everything
+// is sent, and what opens it.
 
 /**
  * Checks the proof `request` carries. True when it holds; otherwise the
  * refusal has been sent on `reply`, and the route must stop. `of` names
  * the password `currentPassword` must be: null for the first, or a
- * further one's id; any of them when absent.
+ * further one's id; any of them when absent. `why` begins what the Owner is
+ * told when no proof was given: that it adds a way to sign in, when absent.
  */
 export type ProveOwner = (
   request: FastifyRequest,
   reply: FastifyReply,
   proof: OwnerProof,
-  options?: { readonly of?: string | null },
+  options?: { readonly of?: string | null; readonly why?: string },
 ) => Promise<boolean>;
 
 const refuse = (
@@ -59,13 +62,14 @@ export function createOwnerProof(options: {
 }): ProveOwner {
   const { store, encryptor, loginLimiter, events, now } = options;
 
-  return async (request, reply, proof, { of } = {}) => {
+  return async (request, reply, proof, options = {}) => {
+    const { of, why = "This adds a way to sign in" } = options;
     if ((sessionOf(request).gatewayKeyId ?? null) !== null) {
       return refuse(
         reply,
         403,
         apiErrorCodes.proofRequired,
-        "This adds a way to sign in, so it needs your password: a session begun with an API key cannot. Sign in with a password first.",
+        `${why}, so it needs your password: a session begun with an API key cannot. Sign in with a password first.`,
       );
     }
     const totp = await store.totp();
@@ -79,8 +83,8 @@ export function createOwnerProof(options: {
         403,
         apiErrorCodes.proofRequired,
         totpOn
-          ? "This adds a way to sign in: confirm it with your current password and a code from your authenticator app."
-          : "This adds a way to sign in: confirm it with your current password.",
+          ? `${why}: confirm it with your current password and a code from your authenticator app.`
+          : `${why}: confirm it with your current password.`,
       );
     }
     const client = clientKey(request.ip);
@@ -102,7 +106,7 @@ export function createOwnerProof(options: {
       );
       request.log.warn(
         { client, ...(secondFactor === undefined ? {} : { secondFactor }) },
-        "A change that adds a way to sign in was refused: the proof was wrong.",
+        "A change that needs the Owner's password was refused: the proof was wrong.",
       );
     };
 

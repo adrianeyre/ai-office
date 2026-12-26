@@ -307,6 +307,13 @@ describe("docker-compose.yml", () => {
     expect(sandboxDir.environment?.["APP_GID"]).toBe("1000");
     expect(sandboxDir.network_mode).toBe("none");
   });
+
+  it("gives the app /backups, for Backups kept in a folder and what pnpm restore dumps first, in a volume of its own unless told otherwise", () => {
+    expect(app.volumes).toContain(
+      "${AI_OFFICE_BACKUP_FOLDER:-backups}:/backups",
+    );
+    expect(compose.volumes).toHaveProperty("backups");
+  });
 });
 
 describe("the tls profile", () => {
@@ -548,6 +555,20 @@ describe("the Dockerfile", async () => {
     );
     expect(dockerfile).toContain(
       "COPY --from=build /app/apps/web/dist apps/web/dist\n",
+    );
+  });
+
+  it("has pnpm restore's command, and a /backups the node user may write to", async () => {
+    const { scripts } = JSON.parse(await read("package.json")) as {
+      scripts: Record<string, string>;
+    };
+    const command = /(\S+\.ts)$/.exec(scripts["restore"] ?? "")?.[1] ?? "";
+    expect(command).toMatch(/^apps\/server\/src\//);
+    await expect(read(command)).resolves.toContain("pnpm restore");
+    expect(dockerfile).toContain("chown node:node /backups");
+    expect(dockerfile).toContain("ENV AI_OFFICE_BACKUP_DIR=/backups");
+    expect(dockerfile).toContain(
+      "ENV pnpm_config_verify_deps_before_run=false",
     );
   });
 

@@ -1017,6 +1017,27 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     version: 1,
     connections: 1,
   },
+  "backup.started": {
+    type: "backup.started",
+    version: 1,
+    name: "ai-office-20261226T020000Z-0123abcd.aiobackup",
+    trigger: "schedule",
+  },
+  "backup.passed": {
+    type: "backup.passed",
+    version: 1,
+    name: "ai-office-20261226T020000Z-0123abcd.aiobackup",
+    trigger: "schedule",
+    sizeBytes: 1_234_567,
+    destination: "backups/office at s3.eu-west-2.amazonaws.com",
+  },
+  "backup.failed": {
+    type: "backup.failed",
+    version: 1,
+    name: "ai-office-20261226T020000Z-0123abcd.aiobackup",
+    trigger: "owner",
+    reason: "The storage answered 403: AccessDenied",
+  },
   "connection.delivery_expired": {
     type: "connection.delivery_expired",
     version: 1,
