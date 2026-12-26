@@ -523,6 +523,7 @@ const cases: Case[] = [
         activityDays: 365,
         connectionDeliveriesDays: 90,
         scorecardDays: 365,
+        visualEvidenceDays: 30,
       });
       await office.retention.run();
       expect((await office.requests.get(id ?? 0))?.bodies).toBeNull();

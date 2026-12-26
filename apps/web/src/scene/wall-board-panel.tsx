@@ -1,4 +1,5 @@
 import {
+  pullRequestPath,
   stageNames,
   type Agent,
   type CapUse,
@@ -12,8 +13,10 @@ import { useId, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils.ts";
 
+import { AppLink } from "../app-link.tsx";
 import { agentsQuery } from "../floors.ts";
 import { noticesQuery } from "../notices.ts";
+import { OpenPreview } from "../preview.tsx";
 import { SendBackToCoder } from "../send-back-to-coder.tsx";
 import { ScheduledMark } from "../scheduled-mark.tsx";
 import { capUseText, floorTokenUsageQuery } from "../token-caps.tsx";
@@ -40,7 +43,8 @@ import { LoadingMessage } from "@/components/ui/spinner.tsx";
 // links to GitHub, and every Agent's name flies to it in the Office (FR-63).
 // An issue handed to the Owner at `needs-human` waits for them, and its
 // card offers "Send back to the coder", with a note (Steering work in
-// flight PRD, FR-189).
+// flight PRD, FR-189). An issue with a pull request has its screenshots and
+// Open preview (Seeing the change PRD, FR-255, FR-258).
 
 /** A link to GitHub, opened in a new tab. */
 export function GitHubLink({
@@ -211,6 +215,21 @@ function IssueEntry({
         {entry.qaRounds > 0 &&
           ` · QA rounds ${String(entry.qaRounds)} of ${String(qaRoundCap)}`}
       </p>
+      {pullRequest !== null && (
+        <>
+          <AppLink
+            href={pullRequestPath(floorId, pullRequest.number)}
+            className="text-xs"
+          >
+            Screenshots
+          </AppLink>
+          <OpenPreview
+            floorId={floorId}
+            pullRequest={pullRequest.number}
+            stream={false}
+          />
+        </>
+      )}
       {stage === "needs-human" && pullRequest !== null && (
         <SendBackToCoder floorId={floorId} issue={issue} />
       )}

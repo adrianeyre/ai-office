@@ -13,7 +13,7 @@ A Preview runs a pull request's branch and shows it in the Owner's browser. That
 ## Consequences
 
 - The Owner needs a second domain with wildcard DNS and HTTPS certificates. AI Office refuses a preview domain that is the same site as its own address.
-- The link from AI Office works once, for one Preview, and is exchanged for a cookie on that Preview's host name only. The relay removes that cookie before passing the request on.
-- AI Office's API refuses requests whose `Origin` is a Preview's, so that a local install, where the sites are less separate, is covered too.
-- The preview relay joins each Preview's network and forwards only to its configured port. The Preview still reaches out only through the sandbox relay, to the hosts the Owner allowed (ADR 0008), and holds no Gateway Key or GitHub token.
+- The link from AI Office works once, for one Preview, and is exchanged for a cookie on that Preview's host name only. AI Office removes that cookie before passing the request on.
+- AI Office's API refuses requests from a Preview's pages, and any a browser marks as another site's, so that a local install, where the sites are less separate, is covered too.
+- The preview relay joins each Preview's network and forwards only to its configured port. The Preview reaches out only through that relay too, to the hosts the Owner allowed (ADR 0008), and holds no Gateway Key or GitHub token. It is not joined to the sandbox relay, which would offer it the AI Gateway.
 - **The Owner's browser is not fenced.** A Preview's page can make the browser send what the page knows to any address. So Floor Secrets reach a Preview only when ticked for it, and must be test-only (ADR 0023).

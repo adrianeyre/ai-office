@@ -29,6 +29,7 @@ import { cn, selectClass } from "@/lib/utils.ts";
 
 import { track } from "./activity.ts";
 import { getJson, postJson, readApiError } from "./api.ts";
+import { BackupsReminder } from "./backups-reminder.tsx";
 import { useEventStream } from "./event-stream.ts";
 import { ScheduledMark } from "./scheduled-mark.tsx";
 import { StageBadge } from "./scene/wall-board-panel.tsx";
@@ -745,6 +746,7 @@ export function OverviewPage({
       <p role="status" className="text-sm empty:hidden">
         {stopped}
       </p>
+      <BackupsReminder />
 
       {stale && (
         <p

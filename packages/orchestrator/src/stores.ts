@@ -143,10 +143,20 @@ import {
   type HookStore,
 } from "./hooks/store.ts";
 import {
+  databasePreviewStore,
+  memoryPreviewStore,
+  type PreviewStore,
+} from "./previews/store.ts";
+import {
   databaseRecurringGoalStore,
   memoryRecurringGoalStore,
   type RecurringGoalStore,
 } from "./recurring-goals/store.ts";
+import {
+  databaseVisualEvidenceStore,
+  memoryVisualEvidenceStore,
+  type VisualEvidenceStore,
+} from "./evidence/store.ts";
 import {
   databaseScorecardStore,
   memoryScorecardStore,
@@ -183,6 +193,12 @@ import {
   memoryOfficeSettingsStore,
   type OfficeSettingsStore,
 } from "./office/settings.ts";
+
+import {
+  databaseBackupStore,
+  memoryBackupStore,
+  type BackupStore,
+} from "./backups/store.ts";
 
 /**
  * Where the Office's settings (and its AI Providers'), Floors, Agents, the
@@ -238,6 +254,10 @@ export interface OfficeStores {
   readonly hooks: HookStore;
   /** How each piece of work turned out, for the Scorecard (FR-126). */
   readonly scorecards: ScorecardStore;
+  /** The screenshots of what pull requests change (Seeing the change PRD). */
+  readonly visualEvidence: VisualEvidenceStore;
+  /** Each pull request's latest Preview (Seeing the change PRD). */
+  readonly previews: PreviewStore;
   /** Each Floor's Recurring Goals and their runs (FR-136). */
   readonly recurringGoals: RecurringGoalStore;
   readonly batches: BatchStore;
@@ -253,6 +273,8 @@ export interface OfficeStores {
   readonly githubRepositories: RepositoryStore;
   /** Each Floor's Floor Secrets, their values sealed (ADR 0023). */
   readonly floorSecrets: FloorSecretStore;
+  /** The Backups' settings, and each Backup made (Backups PRD). */
+  readonly backups: BackupStore;
 }
 
 /**
@@ -267,7 +289,8 @@ export interface OfficeStores {
  * `owner_comment_polls`, `manager_decisions`, `batches`,
  * `plans`, `batch_issues`, `issue_work_turns`, `memory_proposals`,
  * `memory_curations`,
- * `office_memory`, `role_memory`, `github_connections` and `floor_secrets`
+ * `office_memory`, `role_memory`, `github_connections`, `floor_secrets`,
+ * `backup_settings` and `backups`
  * tables; and the
  * storage the histories take.
  */
@@ -299,6 +322,8 @@ export const databaseStores = (db: Database): OfficeStores => ({
   guidelineProposals: databaseGuidelineProposalStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
+  visualEvidence: databaseVisualEvidenceStore(db),
+  previews: databasePreviewStore(db),
   recurringGoals: databaseRecurringGoalStore(db),
   batches: databaseBatchStore(db),
   workTurns: databaseWorkTurnsStore(db),
@@ -308,6 +333,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   githubConnections: databaseGitHubConnectionStore(db),
   githubRepositories: databaseRepositoryStore(db),
   floorSecrets: databaseFloorSecretStore(db),
+  backups: databaseBackupStore(db),
 });
 
 /** Office settings, Floors, Agents, Notices, caps, Skills and chats in memory: for tests. */
@@ -382,6 +408,8 @@ export function memoryStores(): OfficeStores & {
     guidelineProposals: memoryGuidelineProposalStore(),
     hooks: memoryHookStore(),
     scorecards: memoryScorecardStore(),
+    visualEvidence: memoryVisualEvidenceStore(),
+    previews: memoryPreviewStore(),
     recurringGoals: memoryRecurringGoalStore(),
     batches: memoryBatchStore(),
     workTurns: memoryWorkTurnsStore(),
@@ -391,5 +419,6 @@ export function memoryStores(): OfficeStores & {
     githubConnections: memoryGitHubConnectionStore(),
     githubRepositories: memoryRepositoryStore(),
     floorSecrets: memoryFloorSecretStore(),
+    backups: memoryBackupStore(),
   };
 }

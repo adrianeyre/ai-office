@@ -565,9 +565,9 @@ Each agent tool has a sandbox image (PRD FR-16):
 
 | Agent tool | Dockerfile | Tag | Pinned version |
 | --- | --- | --- | --- |
-| Claude Code | `docker/sandbox-claude/Dockerfile` | `ai-office/sandbox-claude:6` | `@anthropic-ai/claude-code` 2.1.287 |
-| Codex | `docker/sandbox-codex/Dockerfile` | `ai-office/sandbox-codex:6` | `@openai/codex` 0.162.1 |
-| opencode | `docker/sandbox-opencode/Dockerfile` | `ai-office/sandbox-opencode:6` | `opencode-ai` 1.19.0 |
+| Claude Code | `docker/sandbox-claude/Dockerfile` | `ai-office/sandbox-claude:7` | `@anthropic-ai/claude-code` 2.1.287 |
+| Codex | `docker/sandbox-codex/Dockerfile` | `ai-office/sandbox-codex:7` | `@openai/codex` 0.162.1 |
+| opencode | `docker/sandbox-opencode/Dockerfile` | `ai-office/sandbox-opencode:7` | `opencode-ai` 1.19.0 |
 
 Each has:
 
@@ -578,6 +578,9 @@ Each has:
   `package-lock.json` beside the Dockerfile, which pin each package's
   version and SHA-512 and name the only install scripts that may run.
   Claude Code and opencode are told never to update themselves;
+- Chromium, with fonts, and `playwright-core` to drive it, for the
+  screenshots QA and designers take
+  ([Visual Evidence](#visual-evidence));
 - a non-root `agent` user, with the UID and GID of the user that runs AI
   Office, so files an Agent writes in the bind-mounted worktree belong
   to that user (Sandcastle refuses to start an image built for another
@@ -1238,6 +1241,104 @@ twice.)
 A QA Agent paused at a Token Cap stops at its run's end, keeps the tests it
 committed, and its work waits, as the coder's does.
 
+### Visual Evidence
+
+So the Owner can judge a visual change without running anything, QA also
+captures the screens a pull request changes, before and after (Seeing the
+change PRD, FR-250 to FR-256; `createVisualEvidence`).
+
+- **What QA takes.** Once its checks are done, it starts the app as the
+  repository's `verify` Skill says, or as the repository documents, and
+  captures each changed screen at 1280 px and 390 px wide, on the pull
+  request's base ("before") and on its head ("after"), up to 20 screens. A
+  new screen has only an "after". The sandbox images have Chromium and
+  Playwright for it.
+- **It never blocks.** A change with no screens says "No screens changed".
+  When the app does not start, the evidence says "No screenshots", with the
+  reason, and the issue moves on with QA's own result.
+- **What is accepted.** QA saves the images in a directory of its own,
+  mounted beside the clone, with a manifest naming each, so none is
+  committed. AI Office takes only PNG, JPEG and WebP images, recognised by
+  their content rather than their name, up to 4 MB each, 80 images and
+  60 MB in all. It follows no link out of the directory.
+- **The designer** gets QA's screenshots read-only, and adds any it takes
+  to the same evidence. One that shows an older commit than the pull
+  request's head as QA or the designer last saw it is marked **Not the
+  latest**. QA's next round replaces them all.
+- **Where they are shown.** In the action Notice, beside **Approve and
+  merge**, and on the pull request's own page in AI Office, each with its
+  screen, width and commit. The App's comment on the pull request links to
+  that page and says it needs the Owner's sign-in. It embeds no image:
+  they are kept in AI Office (`visual_evidence_images`), and only the
+  signed-in Owner is sent one.
+- **How long.** 30 days, unless the Owner changes it in General Settings'
+  [Retention](running.md#retention) card. The **Storage** card shows what
+  they take.
+
+### Previews
+
+To try a change rather than look at it, the Owner presses **Open preview**.
+AI Office runs the pull request's branch in a container of its own and
+opens it in a new tab (Seeing the change PRD, FR-257 to FR-266, ADR 0025;
+`createPreviews`).
+
+**Setting them up.**
+
+- Each Floor needs a **Start command** and a **Port**, in its settings
+  (`previewCommand` and `previewPort` in `PATCH /api/floors/:floorId`).
+  The command runs after the Floor's setup command, in a fresh clone, and
+  keeps running. The app must listen on `0.0.0.0`: `HOST` and `PORT` are
+  set to say so. **Suggest Start command and Port** asks the Manager to
+  read them from the repository's `verify` Skill, `package.json` or
+  README. Only the Owner saves them.
+- AI Office needs a **preview domain**, in General Settings' **Previews**
+  card (`GET` and `PUT /api/office/previews`). It must be a different site
+  from AI Office's own address: with AI Office at `office.example.com`,
+  `previews.example.net` will do, but `previews.example.com` is refused.
+  A local install needs none: it uses `*.localhost`. See
+  [Deploying to EC2](../processes/deploying-to-ec2.md#previews) for its DNS
+  and certificates.
+- Until both are set, **Open preview** says what is missing.
+
+**Opening one.** The button is wherever AI Office shows an open pull
+request: its Notice, its issue's card on the wall board and in the 2D
+Office, the Branches page, and the pull request's own page. Only the
+signed-in Owner can start one, and it runs the head at that moment. The new
+tab shows the start and its output, then goes on to the app. The link in it
+works once, within a minute, for that Preview only.
+
+**Its state.** Beside the button are its state (starting, running, failed
+or stopped), the commit it runs, and how many commits it is behind the
+pull request. **Restart** runs the new head; nothing restarts by itself. A
+start that fails says why and keeps its recent output, redacted. Starting,
+running, stopping and failing are in the Activity Feed.
+
+**Stopping.** A Preview stops after 30 minutes without a request, when its
+pull request closes, on **Stop**, when its app ends, and when AI Office
+restarts. Its container, network and files go with it. One runs at a time
+unless the **Previews** card allows more, up to 10. They take no sandbox
+from the Agents' limit.
+
+**At approval.** When the Owner has opened a Preview of the pull request,
+but not of the commit about to merge, the Notice says so beside **Approve
+and merge**: "You previewed c0ffee1, not d00d1e5, the commit about to
+merge."
+
+**What it can reach.** The branch is an Agent's code, not yet merged, so it
+is kept apart:
+
+- It is on a network of its own with no route out. The **preview relay**
+  is the only way in, and the only way out: over HTTPS, to the hosts
+  `SANDBOX_EGRESS_HOSTS` names. It cannot reach another Preview, the AI
+  Gateway, Postgres or the instance metadata address.
+- It holds no Gateway Key and no GitHub token. It gets only the
+  [Floor Secrets](floors-and-agents.md#floor-secrets) ticked for
+  **Preview**. Its pages run in the Owner's browser, which can send what
+  they know anywhere, so tick only test credentials.
+- AI Office's cookies and address never reach it, and AI Office's API
+  refuses every request that comes from its pages, or from any other
+  site's.
+
 ### Conflicts between Roles
 
 When QA and the reviewers hold opposite positions on a pull request,
@@ -1288,8 +1389,9 @@ without a designer skips it.
    UI's existing look), read the branch's diff, start the UI as the
    repository does, and **take screenshots with Playwright** of each screen
    the change touches, at 1280 px and 390 px and in each state it adds.
-   Screenshots stay in `/tmp/design-review/` in the sandbox and are never
-   committed. It reviews them against the guide: colours, typography,
+   It starts from the screenshots QA took, and the ones it takes join
+   them in the pull request's [Visual Evidence](#visual-evidence), never in
+   a commit. It reviews them against the guide: colours, typography,
    spacing and alignment, components, states, phones and accessibility.
    A repository without a UI, or a change that touches none, passes.
 2. **Its own fixes.** Small, contained styling fixes (CSS, a component's

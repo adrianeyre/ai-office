@@ -51,7 +51,7 @@ import {
 } from "../sandbox/fake-sandbox.ts";
 import { gitBackedGitHub, gitIn } from "../sandbox/git-backed-github.ts";
 import { createSandboxRunner } from "../sandbox/runner.ts";
-import type { SkillMount } from "../sandbox/skills.ts";
+import type { SandboxMount } from "../sandbox/skills.ts";
 import { createFloorSkills } from "../skills/floor.ts";
 import { databaseStores, memoryStores, type OfficeStores } from "../stores.ts";
 import {
@@ -254,7 +254,7 @@ const handoff = (changed: string, check: string): object =>
 
 /** The Skills mounted into a sandbox, by name, as its Agent finds them. */
 const mountedSkills = async (
-  mounts: readonly SkillMount[],
+  mounts: readonly SandboxMount[],
 ): Promise<string[]> => {
   const names: string[] = [];
   for (const { hostPath } of mounts) {
@@ -368,7 +368,7 @@ async function scenario(
   });
 
   const runs: Run[] = [];
-  let mounts: readonly SkillMount[] = [];
+  let mounts: readonly SandboxMount[] = [];
   const working = async (
     context: FakeAgentContext,
     role: string,

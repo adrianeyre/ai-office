@@ -53,6 +53,11 @@ const labels: Record<
     description:
       "How each piece of work turned out, for the Scorecard on Analytics.",
   },
+  visual_evidence: {
+    label: "Visual Evidence",
+    description:
+      "The screenshots QA and designers took of the screens pull requests change.",
+  },
 };
 
 export const storageCategoryInfo = Object.fromEntries(

@@ -5,6 +5,7 @@ import {
   freshStartThresholdSchema,
 } from "./context-usage.ts";
 import { gitIdentitySchema } from "./git-identity.ts";
+import { previewCommandSchema, previewPortSchema } from "./previews.ts";
 import { tokenCapSchema } from "./token-caps.ts";
 
 // Floors and their settings (PRD §6.2), as the API sends and takes them.
@@ -130,6 +131,13 @@ export const floorSettingsSchema = z.object({
   testCommand: z
     .string()
     .max(4000, { error: "Use at most 4000 characters for a command." }),
+  /**
+   * Starts the app for a Preview (Seeing the change PRD, FR-257); empty for
+   * none. Only the Owner sets it.
+   */
+  previewCommand: previewCommandSchema,
+  /** The port the Start command serves on; null until it is set. */
+  previewPort: previewPortSchema,
   mergePolicy: z.enum(mergePolicies, {
     error: "The Merge Policy is send_to_me or auto_merge.",
   }),
@@ -212,6 +220,8 @@ export type FloorSettings = z.infer<typeof floorSettingsSchema>;
 export const defaultFloorSettings = {
   setupCommand: "",
   testCommand: "",
+  previewCommand: "",
+  previewPort: null,
   mergePolicy: "send_to_me",
   roundCap: defaultRoundCap,
   stallDetection: true,

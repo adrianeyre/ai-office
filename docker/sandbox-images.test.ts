@@ -112,12 +112,12 @@ const image = (name: SandboxImageName): Image => {
  * same tag.
  */
 const dockerfileVersions: Record<string, string> = {
-  "ai-office/sandbox-claude:6":
-    "6c57c9887854d5160b7a28722d91b15bd2f3e92f5cdd9d8af5913cea8cea79fd",
-  "ai-office/sandbox-codex:6":
-    "687f8097544c3f3db91b83900d803373ca0c9484cb91a1b1237114f5d4cfa21e",
-  "ai-office/sandbox-opencode:6":
-    "8736b3de3d22685663fdc7da775af7c069671906d546f4b4a0ded2ca9056fb7a",
+  "ai-office/sandbox-claude:7":
+    "69cd63e42e5b822da4f6db8ee41d1ab56e29ecbad8b1418a3e4817cc32984a6a",
+  "ai-office/sandbox-codex:7":
+    "3acea324ec484e9da647d194995a9189c892bf0a248be3279656f7217ee0324c",
+  "ai-office/sandbox-opencode:7":
+    "2c4cc9bf325a475809f705eadedf575ff06a2b2bc7656f8647973250cb2ebd91",
 };
 
 const skipOrFail = (
@@ -186,6 +186,11 @@ describe.each(images)("the $name sandbox image's Dockerfile", (current) => {
     expect(pnpmVersion).toBe(
       current.lockfile.packages["node_modules/pnpm"]?.version,
     );
+  });
+
+  it("installs Chromium and what drives it, for screenshots (Seeing the change PRD, FR-250)", () => {
+    expect(dockerfile).toMatch(/^ {4}chromium \\$/m);
+    expect(current.manifest.dependencies["playwright-core"]).toBeDefined();
   });
 
   it("installs from npm only what package-lock.json pins, each package checked against its SHA-512", () => {
@@ -279,7 +284,7 @@ describe("each agent tool's install", () => {
     ({ name, dockerfile, manifest }) => {
       const { npmPackage } = sandboxImageSpecs[name];
       expect(Object.keys(manifest.dependencies).sort()).toEqual(
-        [npmPackage, "pnpm"].sort(),
+        [npmPackage, "playwright-core", "pnpm"].sort(),
       );
       // Install scripts run only where named, for one version each: a new
       // version's must be allowed again.

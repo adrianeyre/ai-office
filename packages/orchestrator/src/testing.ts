@@ -1,0 +1,8 @@
+// Stand-ins other packages' tests use: Previews without Docker, and the fake
+// GitHub over a real local Git remote.
+export {
+  fakePreviewHost,
+  type FakePreview,
+  type FakePreviewHost,
+} from "./previews/fake-host.ts";
+export { gitBackedGitHub, gitIn } from "./sandbox/git-backed-github.ts";

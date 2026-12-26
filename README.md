@@ -93,6 +93,11 @@ It:
 If the new app fails, the script puts the previous image back. See
 [Redeploying](docs/guide/running.md#redeploying-pnpm-redeploy).
 
+AI Office can also back itself up every day, encrypted with a passphrase of
+your own, to S3-compatible storage or a folder, and restores each Backup in
+a test before it counts. Set it up in General Settings, and put one back with
+`pnpm restore`. See [Backups](docs/guide/running.md#backups).
+
 ## How it works
 
 - **Floors and Agents.** Each Floor is a repository with a Manager and a
@@ -107,6 +112,10 @@ If the new app fails, the script puts the previous image back. See
 - **The AI Gateway.** One endpoint for every Agent and your own tools,
   balancing requests across your AI Accounts, with Token Caps, analytics
   and request history. See [The AI Gateway](docs/guide/ai-gateway.md).
+- **Seeing a change.** Each pull request shows its screens before and
+  after, and **Open preview** runs its branch for you to try. See
+  [Visual Evidence](docs/guide/issue-pipeline.md#visual-evidence) and
+  [Previews](docs/guide/issue-pipeline.md#previews).
 - **The issue pipeline.** Intake, triage, sandboxes, review, QA, the
   designer, docs, the Merge Policy and the Manager's watchdog. See
   [The issue pipeline](docs/guide/issue-pipeline.md).

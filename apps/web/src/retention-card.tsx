@@ -41,6 +41,7 @@ const formValues = (settings: RetentionSettings): FormValues => ({
   activityDays: String(settings.activityDays),
   connectionDeliveriesDays: String(settings.connectionDeliveriesDays),
   scorecardDays: String(settings.scorecardDays),
+  visualEvidenceDays: String(settings.visualEvidenceDays),
 });
 
 /** Each field: its label, what it deletes, and its bounds. */
@@ -80,6 +81,12 @@ const fields: readonly {
     hint: "How each piece of work turned out, for the Scorecard on Analytics; 365 by default, and at least 90. They outlive the events and requests they were built from.",
     min: retentionMinDays.scorecardDays,
   },
+  {
+    key: "visualEvidenceDays",
+    label: "Visual Evidence (days)",
+    hint: "The screenshots QA and designers took of the screens pull requests change; 30 by default, and at least 1.",
+    min: retentionMinDays.visualEvidenceDays,
+  },
 ];
 
 const numberOrUndefined = (value: string): number | undefined =>
@@ -107,6 +114,7 @@ function RetentionForm({ settings }: { settings: RetentionSettings }) {
         values.connectionDeliveriesDays,
       ),
       scorecardDays: numberOrUndefined(values.scorecardDays),
+      visualEvidenceDays: numberOrUndefined(values.visualEvidenceDays),
     });
     if (!parsed.success) {
       setProblems(parsed.error.issues.map(({ message }) => message));

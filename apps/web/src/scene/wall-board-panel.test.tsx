@@ -247,17 +247,23 @@ beforeEach(() => {
               csrfToken: "csrf-token-1",
               expiresAt: "2026-10-15T12:00:00.000Z",
             })
-          : url === "/api/notices?floorId=web-shop"
-            ? Response.json({ notices: server.notices })
-            : url === "/api/floors/web-shop/wall-board"
-              ? server.failBoard
-                ? Response.json({ error: "internal" }, { status: 500 })
-                : Response.json(server.board)
-              : url === "/api/floors/web-shop/token-usage"
-                ? Response.json(server.usage)
-                : url === "/api/floors/web-shop/agents"
-                  ? Response.json({ agents: team })
-                  : Response.json({}, { status: 404 }),
+          : /^\/api\/floors\/web-shop\/pull-requests\/\d+\/preview$/.test(url)
+            ? Response.json({
+                unavailable: null,
+                preview: null,
+                openedSha: null,
+              })
+            : url === "/api/notices?floorId=web-shop"
+              ? Response.json({ notices: server.notices })
+              : url === "/api/floors/web-shop/wall-board"
+                ? server.failBoard
+                  ? Response.json({ error: "internal" }, { status: 500 })
+                  : Response.json(server.board)
+                : url === "/api/floors/web-shop/token-usage"
+                  ? Response.json(server.usage)
+                  : url === "/api/floors/web-shop/agents"
+                    ? Response.json({ agents: team })
+                    : Response.json({}, { status: 404 }),
       );
     }),
   );
@@ -361,13 +367,15 @@ describe("a Floor's wall board panel", () => {
       .map((item) => item.textContent);
     expect(issues).toEqual([
       "#4WorkWorkingBy BoReview rounds 0 of 3",
-      "#7ReviewWaitingPR #12For CyReview rounds 1 of 3 · QA rounds 1 of 3",
+      "#7ReviewWaitingPR #12For CyReview rounds 1 of 3 · QA rounds 1 of 3ScreenshotsOpen preview",
       "#9WorkWaitingFor BoReview rounds 0 of 3",
     ]);
     expect(linksIn(inProgress)).toEqual([
       ["#4", issueUrl(4)],
       ["#7", issueUrl(7)],
       ["PR #12", pullUrl(12)],
+      ["Screenshots", "/floors/web-shop/pull-requests/12"],
+      ["Open preview", "/floors/web-shop/pull-requests/12/preview"],
       ["#9", issueUrl(9)],
     ]);
     // Each stage in its colour, from the palette.
@@ -466,7 +474,7 @@ describe("a Floor's wall board panel", () => {
       .map((item) => item.textContent);
     expect(issues).toEqual([
       "#4WorkWorkingScheduledBy BoReview rounds 0 of 3",
-      "#7ReviewWaitingPR #12For CyReview rounds 1 of 3 · QA rounds 1 of 3",
+      "#7ReviewWaitingPR #12For CyReview rounds 1 of 3 · QA rounds 1 of 3ScreenshotsOpen preview",
       "#9WorkWaitingScheduledwaiting behind your workFor BoReview rounds 0 of 3",
     ]);
     expect(

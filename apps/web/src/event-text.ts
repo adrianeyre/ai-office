@@ -14,16 +14,20 @@ import {
   hookFailuresToTurnOff,
   hookTriggerText,
   issuePriorityLabels,
+  previewStopReasonText,
   recurringGoalFailuresToTurnOff,
   recurringGoalSkipText,
   reviewVerdictLabels,
   roleName,
+  shortSha,
   type OwnerCommentAction,
   type RouteJudge,
   type TriageJudge,
   type WatchdogTrigger,
   visibleText,
 } from "@ai-office/shared";
+
+import { formatBytes } from "./bytes.ts";
 
 // How events read to the Owner: in the Activity Feed (PRD FR-52) and an
 // Agent's live view. Text only; links are `sourceLinks`.
@@ -123,6 +127,11 @@ export const eventTypeLabels: Record<EventType, string> = {
   "review.premise_round": "Premise Round",
   "qa.reported": "QA result",
   "design.reported": "Design review",
+  "visual_evidence.captured": "Visual Evidence",
+  "preview.starting": "Preview starting",
+  "preview.running": "Preview running",
+  "preview.stopped": "Preview stopped",
+  "preview.failed": "Preview failed",
   handoff: "Handoff",
   "model_call.completed": "Model call",
   "notice.raised": "Notice raised",
@@ -155,6 +164,9 @@ export const eventTypeLabels: Record<EventType, string> = {
   "google.signed_in": "Signed in to Google",
   "google.signed_out": "Signed out of Google",
   "google.grant_revoked": "Google sign-in revoked",
+  "backup.started": "Backup started",
+  "backup.passed": "Backup made and tested",
+  "backup.failed": "Backup failed",
   "sign_in.succeeded": "Signed in",
   "sign_in.failed": "Sign-in failed",
   "sign_in.locked_out": "Sign-ins locked out",
@@ -302,6 +314,11 @@ export const eventTypeGroups: readonly {
       "review.premise_round",
       "qa.reported",
       "design.reported",
+      "visual_evidence.captured",
+      "preview.starting",
+      "preview.running",
+      "preview.stopped",
+      "preview.failed",
       "pull_request.merged",
       "pull_request.held_back",
     ],
@@ -344,6 +361,10 @@ export const eventTypeGroups: readonly {
       "google.signed_out",
       "google.grant_revoked",
     ],
+  },
+  {
+    label: "Backups",
+    types: ["backup.started", "backup.passed", "backup.failed"],
   },
   {
     label: "MCP Servers",
@@ -1113,6 +1134,22 @@ export function describeEvent(
       return `${agent(event.agentId)} checked pull request #${String(event.pullRequest)} for #${String(event.issue)} (QA round ${String(event.round)}): ${event.result === "pass" ? "passed" : "failed"}.`;
     case "design.reported":
       return `${agent(event.agentId)} reviewed the UI of pull request #${String(event.pullRequest)} for #${String(event.issue)} (design round ${String(event.round)}): ${event.result === "pass" ? "approved" : "changes requested"}.`;
+    case "visual_evidence.captured": {
+      const what = `pull request #${String(event.pullRequest)} for #${String(event.issue)}`;
+      return event.outcome === "captured"
+        ? `${agent(event.agentId)} captured ${String(event.screens)} ${event.screens === 1 ? "screen" : "screens"} of ${what}.`
+        : event.outcome === "no_screens"
+          ? `${agent(event.agentId)} took no screenshots of ${what}: it changes no screens.`
+          : `${agent(event.agentId)} could take no screenshots of ${what}.`;
+    }
+    case "preview.starting":
+      return `A Preview of pull request #${String(event.pullRequest)} is starting, at ${shortSha(event.headSha)}.`;
+    case "preview.running":
+      return `The Preview of pull request #${String(event.pullRequest)} is running, at ${shortSha(event.headSha)}.`;
+    case "preview.stopped":
+      return `The Preview of pull request #${String(event.pullRequest)} stopped: ${previewStopReasonText[event.reason]}.`;
+    case "preview.failed":
+      return `The Preview of pull request #${String(event.pullRequest)} failed: ${event.reason}`;
     case "handoff":
       // The Owner's own, sending work back to the coder (ADR 0022).
       return `${event.fromAgentId === "owner" ? "The Owner" : agent(event.fromAgentId)} handed #${String(event.issue)} to ${agent(event.toAgentId)} (${event.stage}): ${event.summary.changed}`;
@@ -1294,6 +1331,14 @@ export function describeEvent(
           ? "1 Google Connection is"
           : `${String(event.connections)} Google Connections are`
       } failing until the Owner signs in again.`;
+    case "backup.started":
+      return event.trigger === "owner"
+        ? "A Backup was started by the Owner."
+        : "The daily Backup was started.";
+    case "backup.passed":
+      return `A Backup (${formatBytes(event.sizeBytes)}) was sent to ${event.destination}, and restored successfully in a test.`;
+    case "backup.failed":
+      return `A Backup failed: ${event.reason}`;
     case "sign_in.succeeded":
       return `The Owner signed in from ${event.ip}${
         event.secondFactor === undefined

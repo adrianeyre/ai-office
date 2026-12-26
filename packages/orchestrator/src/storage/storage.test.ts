@@ -6,9 +6,11 @@ import {
   events,
   gatewayRequestBodies,
   gatewayRequests,
+  floors,
   gatewayUsageDays,
   scorecardRecords,
   signInEvents,
+  visualEvidence,
 } from "@ai-office/db";
 import { postgresTest } from "@ai-office/db/testing";
 import { sql } from "drizzle-orm";
@@ -122,6 +124,27 @@ describe("storage, in Postgres 18", () => {
           endedAt,
         })),
       );
+      // Visual Evidence (Seeing the change PRD, FR-256), by when it was taken.
+      await db.insert(floors).values({
+        id: "web-shop",
+        githubRepositoryId: 1,
+        repository: "adrianeyre/web-shop",
+        name: "Web shop",
+        defaultBranch: "main",
+        createdAt: old,
+      });
+      await db.insert(visualEvidence).values(
+        [old, recent].map((createdAt, index) => ({
+          floorId: "web-shop",
+          issue: index + 1,
+          pullRequest: 9,
+          outcome: "no_screens",
+          reason: "",
+          headSha: "c0ffee1",
+          problems: [],
+          createdAt,
+        })),
+      );
       const storage = databaseStorageStore(db);
 
       const usage = await storage.usage();
@@ -140,6 +163,7 @@ describe("storage, in Postgres 18", () => {
       expect(await storage.prune("sign_ins", cutoff)).toBe(1);
       expect(await storage.prune("connection_deliveries", cutoff)).toBe(1);
       expect(await storage.prune("scorecards", cutoff)).toBe(1);
+      expect(await storage.prune("visual_evidence", cutoff)).toBe(1);
       // The request whose body went stays, until its own turn.
       expect(
         (await storage.usage()).categories.find(
