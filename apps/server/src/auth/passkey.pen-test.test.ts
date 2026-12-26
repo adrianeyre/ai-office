@@ -26,7 +26,7 @@ import {
 } from "./passkey-test-support.ts";
 import { sessionCookie } from "./sessions.ts";
 
-// Probes of Passkey sign-in (passkeys.md §5, FR-329): what an attacker who
+// Probes of Passkey sign-in (passkeys.md §5, FR-362): what an attacker who
 // has seen, kept or changed a response could try. Each is refused alike.
 
 const minute = 60_000;
@@ -408,7 +408,7 @@ describe("a Passkey that should no longer sign in", () => {
   });
 });
 
-describe("the limits (FR-330)", () => {
+describe("the limits (FR-363)", () => {
   it("failed Passkeys and wrong passwords share one count, and one lockout", async () => {
     const probed = await office();
     const { server, device, feed } = probed;
@@ -472,7 +472,7 @@ describe("the limits (FR-330)", () => {
 });
 
 describe("a session begun with an API key", () => {
-  it("can neither add nor remove one, even with the password (FR-325)", async () => {
+  it("can neither add nor remove one, even with the password (FR-358)", async () => {
     const { server, owner, passkey, store } = await office();
     const { key } = createdGatewayKeySchema.parse(
       (

@@ -68,7 +68,7 @@ export const managerCommandSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("report") }),
   /**
    * "release", or "release web-shop": propose a release of the Floor's
-   * repository (Releases PRD, FR-309). Nothing is tagged until the Owner
+   * repository (Releases PRD, FR-342). Nothing is tagged until the Owner
    * approves it.
    */
   z.object({ kind: z.literal("release") }),

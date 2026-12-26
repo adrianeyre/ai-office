@@ -68,7 +68,7 @@ export function registerAuthRoutes(
     readonly uiKeys?: UiKeys | undefined;
     /** The address AI Office is reached at (PUBLIC_URL), if known. */
     readonly publicUrl?: string | undefined;
-    /** Where Passkeys sign in (FR-331). */
+    /** Where Passkeys sign in (FR-364). */
     readonly passkeyAddress: PasskeyAddress;
     /**
      * The one-time setup token, written to a file as the server started

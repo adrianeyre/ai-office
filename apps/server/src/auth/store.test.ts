@@ -149,7 +149,7 @@ describe("databaseAuthStore against Postgres 18", () => {
   );
 
   postgresTest(
-    "keeps the Owner's Passkeys, up to a limit however many are added at once (FR-323)",
+    "keeps the Owner's Passkeys, up to a limit however many are added at once (FR-356)",
     async ({ database }) => {
       const store = databaseAuthStore(database.db);
       await store.createPasswordHash(await hashPassword(password));
@@ -178,7 +178,7 @@ describe("databaseAuthStore against Postgres 18", () => {
   );
 
   postgresTest(
-    "accepts a Passkey's signature counter only once it grows, one of several at once (FR-329)",
+    "accepts a Passkey's signature counter only once it grows, one of several at once (FR-362)",
     async ({ database }) => {
       const store = databaseAuthStore(database.db);
       const at = new Date("2026-10-09T12:00:00.000Z");

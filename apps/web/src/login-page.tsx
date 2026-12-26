@@ -31,7 +31,7 @@ type FormValues = z.infer<typeof loginRequestSchema>;
 /**
  * The login page (PRD FR-2): the password, then, when TOTP is on (FR-3),
  * a code from the authenticator app or a recovery code. Or a Passkey, where
- * the browser has them, which needs neither (FR-327). Or an API key whose
+ * the browser has them, which needs neither (FR-360). Or an API key whose
  * access is the AI proxy and UI, made in API Key Management. Just
  * signed out everywhere, it says once what still signs in (A1-3).
  */

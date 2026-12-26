@@ -86,7 +86,7 @@ describe("the Manager's authority", () => {
       ["github_create_issue", client.createIssue({ title: "Anything" })],
       ["github_delete_branch", client.deleteBranch("main")],
       ["github_create_review", client.createReview(1, { body: "LGTM" })],
-      // Only the Owner releases (Releases PRD, FR-309, FR-318).
+      // Only the Owner releases (Releases PRD, FR-342, FR-351).
       ["release", client.createTag("v1.0.0", "a".repeat(40))],
       [
         "release",

@@ -367,7 +367,7 @@ export interface AppOptions {
    */
   readonly recurringGoals?: RecurringGoals;
   /**
-   * Each Floor's release proposals (Releases PRD, FR-309 to FR-322). The
+   * Each Floor's release proposals (Releases PRD, FR-342 to FR-355). The
    * server passes the one its Manager chat proposes with; made from
    * `stores` and `github` when not given (in tests).
    */
@@ -796,7 +796,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     events,
     now,
   });
-  // Where Passkeys are made and accepted (FR-331): PUBLIC_URL's address,
+  // Where Passkeys are made and accepted (FR-364): PUBLIC_URL's address,
   // whatever address a request was for.
   const passkeysAt = passkeyAddress(
     options.publicUrl ?? "http://localhost:3045",
@@ -1355,7 +1355,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       contextUsage,
       models: options.models ?? noModels,
       defaultModels,
-      // "release" proposes one (Releases PRD, FR-309).
+      // "release" proposes one (Releases PRD, FR-342).
       carryOut: (floorId, command, messageId) =>
         command.kind === "release"
           ? releases.propose(floorId, messageId)
@@ -1673,7 +1673,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           floorStops.end(event.floorId),
           managerChat.end(event.floorId),
           directChats.end(event.floorId),
-          // An archived Floor has no release proposal (Releases PRD, FR-310).
+          // An archived Floor has no release proposal (Releases PRD, FR-343).
           releases.end(event.floorId),
         ]);
       }

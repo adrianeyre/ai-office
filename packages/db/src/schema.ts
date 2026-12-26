@@ -687,7 +687,7 @@ export const ownerPasswords = pgTable(
   ],
 );
 
-// The Owner's Passkeys (FR-323 to FR-333): a public key each, which signs
+// The Owner's Passkeys (FR-356 to FR-366): a public key each, which signs
 // in on its own at the one host it was made for. The private key never
 // leaves the authenticator, so nothing here can sign in. Removing one ends
 // its sessions.
@@ -702,12 +702,12 @@ export const passkeys = pgTable(
     publicKey: text("public_key").notNull(),
     /**
      * The authenticator's signature counter when it last signed in, which
-     * must grow (FR-329); 0 for one that keeps none.
+     * must grow (FR-362); 0 for one that keeps none.
      */
     signCount: bigint("sign_count", { mode: "number" }).notNull(),
     /** How a browser reaches it: `internal`, `usb`, `hybrid` and so on. */
     transports: text("transports").array().notNull(),
-    /** The host it was made for (FR-331, FR-332): PUBLIC_URL's, then. */
+    /** The host it was made for (FR-364, FR-365): PUBLIC_URL's, then. */
     rpId: text("rp_id").notNull(),
     /**
      * The further Owner password that confirmed it, whose person it signs
@@ -752,7 +752,7 @@ export const sessions = pgTable(
      */
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
     /**
-     * The Passkey that signed in, if one did (FR-330); `password_id` is
+     * The Passkey that signed in, if one did (FR-363); `password_id` is
      * then whose it is.
      */
     passkeyId: text("passkey_id").references(() => passkeys.id, {
@@ -4245,7 +4245,7 @@ export const recurringGoalRuns = pgTable(
   ],
 );
 
-// Release proposals (Releases PRD, FR-310, FR-319, FR-320): what "release"
+// Release proposals (Releases PRD, FR-343, FR-352, FR-353): what "release"
 // in a Floor's Manager chat proposed. One is `open` until the Owner approves
 // it; `publishing` is kept before GitHub is asked for anything, with the
 // version and notes approved, so approving again after a crash or a failure

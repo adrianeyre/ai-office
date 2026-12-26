@@ -3,7 +3,7 @@ import { parse } from "yaml";
 
 import { shellCommands } from "./shell.ts";
 
-// Whether a repository releases itself from CI (Releases PRD, FR-316),
+// Whether a repository releases itself from CI (Releases PRD, FR-349),
 // read from its files at the commit to be released, in plain code: a
 // semantic-release or release-please configuration, or a workflow that
 // runs one of them, or makes a GitHub release other than when a tag is

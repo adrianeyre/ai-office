@@ -29,7 +29,7 @@ const exemptions: Readonly<Record<string, RouteAccess>> = {
   // cookie that a right password starts.
   "POST /api/login/totp": "sign-in",
   "POST /api/login/api-key": "sign-in",
-  // Signing in with a Passkey (FR-327): the first gives a challenge, the
+  // Signing in with a Passkey (FR-360): the first gives a challenge, the
   // second needs it signed.
   "POST /api/login/passkey/options": "sign-in",
   "POST /api/login/passkey": "sign-in",

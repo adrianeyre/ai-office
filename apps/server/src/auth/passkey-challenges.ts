@@ -6,7 +6,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { clientKey } from "./login-limiter.ts";
 import { readCookie } from "./sessions.ts";
 
-// The challenges a Passkey signs (FR-329). Each is random, kept here alone,
+// The challenges a Passkey signs (FR-362). Each is random, kept here alone,
 // and taken the first time it is answered, whatever comes of the answer; an
 // unanswered one is forgotten after five minutes, or by a restart. Those for
 // adding a Passkey and those for signing in with one are kept apart, so

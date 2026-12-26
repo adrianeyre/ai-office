@@ -23,7 +23,7 @@ import {
   tryToSignIn,
 } from "./passkey-test-support.ts";
 
-// The Owner's Passkeys (FR-323 to FR-333), through the whole app, with a
+// The Owner's Passkeys (FR-356 to FR-366), through the whole app, with a
 // software authenticator that signs real responses.
 
 const samsPassword = "Correct-Horse-Battery-9";
@@ -49,7 +49,7 @@ const sessionStatus = async (
     .statusCode;
 
 describe("adding, naming and removing Passkeys", () => {
-  it("adds several, on a platform authenticator and a security key, and lists each (FR-323, FR-324)", async () => {
+  it("adds several, on a platform authenticator and a security key, and lists each (FR-356, FR-357)", async () => {
     const { server, owner, clock } = await office();
     expect(await listed(server, owner)).toEqual({
       passkeys: [],
@@ -77,7 +77,7 @@ describe("adding, naming and removing Passkeys", () => {
     expect((await listed(server, owner)).passkeys).toEqual([laptop, key]);
   });
 
-  it("asks for one kept on the authenticator that verifies the Owner, not one it holds already (FR-327, FR-328)", async () => {
+  it("asks for one kept on the authenticator that verifies the Owner, not one it holds already (FR-360, FR-361)", async () => {
     const { server, owner, store } = await office();
     await addPasskey(server, owner, authenticator());
     const [kept] = await store.passkeys();
@@ -97,7 +97,7 @@ describe("adding, naming and removing Passkeys", () => {
     });
   });
 
-  it("needs a fresh proof to add or remove, and only the session to rename (FR-325)", async () => {
+  it("needs a fresh proof to add or remove, and only the session to rename (FR-358)", async () => {
     const { server, owner } = await office();
     const laptop = await addPasskey(server, owner, authenticator());
     const remove = `/api/passkeys/${laptop.id}/remove`;
@@ -132,7 +132,7 @@ describe("adding, naming and removing Passkeys", () => {
     expect((await listed(server, owner)).passkeys).toEqual([]);
   });
 
-  it("asks for the authenticator app's code too when TOTP is on (FR-325)", async () => {
+  it("asks for the authenticator app's code too when TOTP is on (FR-358)", async () => {
     const probed = await office();
     const { server, owner, clock } = probed;
     const { secret } = await enableTotp(probed, owner);
@@ -173,7 +173,7 @@ describe("adding, naming and removing Passkeys", () => {
     ).toBe(404);
   });
 
-  it(`keeps at most ${String(maxPasskeys)}, however many are being added (FR-323)`, async () => {
+  it(`keeps at most ${String(maxPasskeys)}, however many are being added (FR-356)`, async () => {
     const { server, owner, store } = await office();
     for (let made = 1; made < maxPasskeys; made += 1) {
       await addPasskey(server, owner, authenticator(), {
@@ -204,7 +204,7 @@ describe("adding, naming and removing Passkeys", () => {
     expect(await store.passkeys()).toHaveLength(maxPasskeys);
   });
 
-  it("is in the Activity Feed by name, never by key (FR-326)", async () => {
+  it("is in the Activity Feed by name, never by key (FR-359)", async () => {
     const { server, owner, feed, lines, store } = await office();
     const { id } = await addPasskey(server, owner, authenticator());
     const [kept] = await store.passkeys();
@@ -253,7 +253,7 @@ describe("adding, naming and removing Passkeys", () => {
     expect(await sessionStatus(server, owner.cookie)).toBe(200);
   });
 
-  it("removing the last one leaves the password signing in (FR-333)", async () => {
+  it("removing the last one leaves the password signing in (FR-366)", async () => {
     const { server, owner } = await office();
     const device = authenticator();
     const { id } = await addPasskey(server, owner, device);
@@ -270,7 +270,7 @@ describe("adding, naming and removing Passkeys", () => {
 });
 
 describe("signing in with a Passkey", () => {
-  it("starts a session as a password does, with no name, password or code asked for (FR-327, FR-330)", async () => {
+  it("starts a session as a password does, with no name, password or code asked for (FR-360, FR-363)", async () => {
     const probed = await office();
     const { server, owner, clock, store, feed } = probed;
     const device = authenticator();
@@ -319,7 +319,7 @@ describe("signing in with a Passkey", () => {
     }
   });
 
-  it("ends with sign out everywhere, which says the Passkey still signs in (FR-330)", async () => {
+  it("ends with sign out everywhere, which says the Passkey still signs in (FR-363)", async () => {
     const { server, owner } = await office();
     const device = authenticator();
     const { id } = await addPasskey(server, owner, device);
@@ -384,7 +384,7 @@ describe("signing in with a Passkey", () => {
   });
 });
 
-describe("the address (FR-331, FR-332)", () => {
+describe("the address (FR-364, FR-365)", () => {
   it.each([
     ["https://office.example", "office.example", null],
     ["https://office.example:8443/", "office.example", null],

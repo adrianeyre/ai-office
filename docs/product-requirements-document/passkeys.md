@@ -30,23 +30,23 @@ The Owner signs in with a fingerprint, a face or a security key. A Passkey canno
 
 ### 4.1 Passkeys
 
-- **FR-323 (several):** the Owner can add up to 20 Passkeys, on platform authenticators (a phone's or computer's own) and security keys. Each has a name, which the Owner gives and may change.
-- **FR-324 (the list):** each is shown with its name, when it was added, when it was last used and the address it was made for, and can be removed.
-- **FR-325 (a fresh proof):** adding or removing one needs a sign-in made then and there: one of the Owner's passwords, and an authenticator or recovery code when those are on, as adding a password does. A session begun with an API key cannot. Each check counts against the sign-in limits. Renaming needs only the session.
-- **FR-326 (told):** adding, renaming and removing one is a `config.changed` event in the Activity Feed. It never holds a key.
+- **FR-356 (several):** the Owner can add up to 20 Passkeys, on platform authenticators (a phone's or computer's own) and security keys. Each has a name, which the Owner gives and may change.
+- **FR-357 (the list):** each is shown with its name, when it was added, when it was last used and the address it was made for, and can be removed.
+- **FR-358 (a fresh proof):** adding or removing one needs a sign-in made then and there: one of the Owner's passwords, and an authenticator or recovery code when those are on, as adding a password does. A session begun with an API key cannot. Each check counts against the sign-in limits. Renaming needs only the session.
+- **FR-359 (told):** adding, renaming and removing one is a `config.changed` event in the Activity Feed. It never holds a key.
 
 ### 4.2 Signing in
 
-- **FR-327 (without typing):** the sign-in page offers **Sign in with a passkey** beside the password when the browser supports it. No name or password is asked for.
-- **FR-328 (verified):** the authenticator must verify the Owner. A response without it is refused, both when adding and when signing in.
-- **FR-329 (what is refused):** a response to a challenge AI Office did not make, has already used or made over five minutes ago; one changed on its way; one for another origin or relying party; one from a Passkey that was removed or made for another address; and one whose signature counter went backwards. Each challenge is used once, whether it succeeds or not, and one for adding cannot be used to sign in.
-- **FR-330 (the same limits):** a failed attempt counts against the sign-in limiter with passwords, is recorded in the sign-in history and starts the same lockouts. The session is the same as a password's: its length, its cookie and "sign out everywhere".
+- **FR-360 (without typing):** the sign-in page offers **Sign in with a passkey** beside the password when the browser supports it. No name or password is asked for.
+- **FR-361 (verified):** the authenticator must verify the Owner. A response without it is refused, both when adding and when signing in.
+- **FR-362 (what is refused):** a response to a challenge AI Office did not make, has already used or made over five minutes ago; one changed on its way; one for another origin or relying party; one from a Passkey that was removed or made for another address; and one whose signature counter went backwards. Each challenge is used once, whether it succeeds or not, and one for adding cannot be used to sign in.
+- **FR-363 (the same limits):** a failed attempt counts against the sign-in limiter with passwords, is recorded in the sign-in history and starts the same lockouts. The session is the same as a password's: its length, its cookie and "sign out everywhere".
 
 ### 4.3 The address
 
-- **FR-331 (relying party):** Passkeys are made for the host of `PUBLIC_URL` and accept only its origin. When a browser cannot use Passkeys there, as over plain HTTP other than on `localhost` or at a bare IP address, the settings say why.
-- **FR-332 (another address):** a Passkey made for another host is listed as "made for old.example", and cannot sign in here.
-- **FR-333 (never locked out):** a password always works, whatever Passkeys there are. Removing the last one is allowed and says that sign-in goes back to the password.
+- **FR-364 (relying party):** Passkeys are made for the host of `PUBLIC_URL` and accept only its origin. When a browser cannot use Passkeys there, as over plain HTTP other than on `localhost` or at a bare IP address, the settings say why.
+- **FR-365 (another address):** a Passkey made for another host is listed as "made for old.example", and cannot sign in here.
+- **FR-366 (never locked out):** a password always works, whatever Passkeys there are. Removing the last one is allowed and says that sign-in goes back to the password.
 
 ## 5. Verification
 

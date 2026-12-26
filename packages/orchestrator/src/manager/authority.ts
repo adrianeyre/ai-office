@@ -165,7 +165,7 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
   requiredChecks: (branch) => client.requiredChecks(branch),
   listCommitStatuses: (sha) => client.listCommitStatuses(sha),
 
-  // A release is the Owner's to approve (Releases PRD, FR-309, FR-318).
+  // A release is the Owner's to approve (Releases PRD, FR-342, FR-351).
   listTags: () => client.listTags(),
   getTag: (name) => client.getTag(name),
   createTag: refuse("release"),

@@ -3,7 +3,7 @@ import { maxReleaseNotesLength } from "@ai-office/shared";
 
 import { changeKind, type ChangeKind } from "./version.ts";
 
-// A release's notes (Releases PRD, FR-314): every pull request it covers,
+// A release's notes (Releases PRD, FR-347): every pull request it covers,
 // each linked, grouped by what kind of change it is. A title is whatever
 // its author wrote, so it is shown as text: no markup of its own, nobody
 // mentioned, no other issue referred to, and no link but the pull

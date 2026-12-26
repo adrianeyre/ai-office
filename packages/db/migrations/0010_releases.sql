@@ -1,6 +1,6 @@
 -- from: 56313c661e62bc48dff0fcbf03f47ff2c73a9c9fdb8966fbeac587a72ccbceeb
 -- to: 1bebe48725285c960ffd741850616999beed1a3e01c81ea2a13e2f7052f72c68
--- The release proposals of each Floor (Releases PRD, FR-310, FR-320). None
+-- The release proposals of each Floor (Releases PRD, FR-343, FR-353). None
 -- exist yet, so no row changes.
 
 CREATE TABLE "release_proposals" (

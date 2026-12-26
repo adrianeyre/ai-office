@@ -12,12 +12,12 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { sendInvalidRequest } from "../auth/responses.ts";
 import { sendFloorError } from "../floors/routes.ts";
 
-// A Floor's release proposal (Releases PRD, FR-310, FR-315 to FR-322), a
+// A Floor's release proposal (Releases PRD, FR-343, FR-348 to FR-355), a
 // thin adapter over the orchestrator's Releases: read the open one, approve
 // it with the version and notes as the Owner left them, or discard it. One
 // is asked for in the Manager chat. Only the Owner reaches these: every
 // route needs the Owner's session, and nothing else in AI Office approves
-// a release (FR-318).
+// a release (FR-351).
 
 interface ProposalParams {
   readonly floorId: string;

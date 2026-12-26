@@ -26,7 +26,7 @@ import { releaseNotes } from "./notes.ts";
 import type { ReleaseRecord, ReleaseStore } from "./store.ts";
 import { changeKind, nextVersion, versionTags } from "./version.ts";
 
-// Releases (Releases PRD, FR-309 to FR-322): "release" in a Floor's Manager
+// Releases (Releases PRD, FR-342 to FR-355): "release" in a Floor's Manager
 // chat proposes a version and notes from the pull requests merged since the
 // last release, read from GitHub and written in plain code: no Model is
 // asked, and none can propose, approve or publish one. Nothing is tagged
@@ -53,21 +53,21 @@ export class ReleaseError extends Error {
 export interface Releases {
   /**
    * Proposes a release of the Floor's repository, in answer to the Owner's
-   * message, or says why there is none to propose, in words (FR-309 to
-   * FR-316).
+   * message, or says why there is none to propose, in words (FR-342 to
+   * FR-349).
    */
   propose(floorId: string, messageId: number | null): Promise<string>;
   /** The Floor's open proposal, with its commit's checks as they are now. */
   current(floorId: string): Promise<ReleaseProposal | null>;
-  /** Tags and publishes it, as the Owner approved it (FR-315 to FR-321). */
+  /** Tags and publishes it, as the Owner approved it (FR-348 to FR-354). */
   approve(
     floorId: string,
     id: number,
     approval: ReleaseApproval,
   ): Promise<PublishedRelease>;
-  /** Discards it (FR-322): it can no longer be approved. */
+  /** Discards it (FR-355): it can no longer be approved. */
   discard(floorId: string, id: number): Promise<void>;
-  /** Discards an archived Floor's, as it has none (FR-310). */
+  /** Discards an archived Floor's, as it has none (FR-343). */
   end(floorId: string): Promise<void>;
 }
 
@@ -106,7 +106,7 @@ const unreadChecks: ReleaseChecks = {
   statusesRead: true,
 };
 
-/** The checks on a commit, each by its latest run (FR-317). */
+/** The checks on a commit, each by its latest run (FR-350). */
 async function checksOn(
   client: RepositoryClient,
   sha: string,
@@ -156,7 +156,7 @@ async function checksOn(
   };
 }
 
-/** The highest version tag among a commit's ancestors (FR-312). */
+/** The highest version tag among a commit's ancestors (FR-345). */
 async function lastRelease(
   client: RepositoryClient,
   tags: readonly Tag[],
@@ -443,7 +443,7 @@ export function createReleases(options: ReleasesOptions): Releases {
       return why;
     };
     const { defaultBranch: branch } = await client.get();
-    // The commit from here on: whatever merges next is not in it (FR-319).
+    // The commit from here on: whatever merges next is not in it (FR-352).
     const head = await client.getBranch(branch);
     if (head === undefined) {
       return none(`${repository} has no commit to release on ${branch}.`);
@@ -469,7 +469,7 @@ export function createReleases(options: ReleasesOptions): Releases {
           : `No pull request has merged into ${branch} since ${last.name}, so there is nothing to release.`,
       );
     }
-    // Archived meanwhile: an archived Floor has no proposal (FR-310).
+    // Archived meanwhile: an archived Floor has no proposal (FR-343).
     await floorInUse(floorId);
     await store.propose(
       {

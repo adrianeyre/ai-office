@@ -32,7 +32,7 @@ const openByIntent: Readonly<Record<string, string>> = {
   "POST /api/login": "sign-in",
   "POST /api/login/totp": "sign-in",
   "POST /api/login/api-key": "sign-in",
-  // FR-327: a Passkey's challenge, and the challenge signed.
+  // FR-360: a Passkey's challenge, and the challenge signed.
   "POST /api/login/passkey/options": "sign-in",
   "POST /api/login/passkey": "sign-in",
   // FR-2 and FR-47: compose's health check.
