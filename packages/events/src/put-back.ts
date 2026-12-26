@@ -176,6 +176,10 @@ const rules: readonly Rule[] = [
   // (A1-3), which only its own page asks for.
   { scope: "gateway", key: /^gatewayKeys\.revoked$/, to: "gone" },
   { scope: "gateway", key: /^gatewayKeys\./, to: "unsupported" },
+  // An MCP Server gives Agents and API keys the Owner's accounts, so giving
+  // access or loosening a tool needs a fresh proof of the Owner (MCP Servers
+  // PRD, FR-290), which only its own page asks for.
+  { scope: "mcp", key: /./, to: "unsupported" },
   // A Floor.
   { scope: "floor", key: /^activities$/, to: "activities" },
   {

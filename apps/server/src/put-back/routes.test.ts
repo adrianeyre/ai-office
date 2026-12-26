@@ -654,6 +654,10 @@ const notPutBack: readonly string[] = [
   "PUT /api/owner-passwords/:passwordId",
   "PUT /api/gateway-keys/:keyId/profile",
   "PUT /api/google/client",
+  // Unsupported: what the Owner's accounts elsewhere are opened to.
+  "PATCH /api/mcp-servers/:serverId",
+  "PUT /api/mcp-servers/:serverId/tools",
+  "PUT /api/mcp-servers/access",
 ];
 
 /** What a page reads, without what changes by itself. */
@@ -780,6 +784,7 @@ describe("Put back", () => {
       "security",
       "communications",
       "google",
+      "mcp",
     ] as const;
     const keys = files.flatMap((file) =>
       [
