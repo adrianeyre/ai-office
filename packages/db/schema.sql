@@ -614,6 +614,14 @@ CREATE TABLE "headroom_waits" (
 	CONSTRAINT "headroom_waits_issue" CHECK ("headroom_waits"."issue" > 0)
 );
 
+CREATE TABLE "held_hook_events" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "held_hook_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"occurrence" jsonb NOT NULL,
+	"causes" bigint[] NOT NULL,
+	"held_at" timestamp with time zone NOT NULL
+);
+
 CREATE TABLE "hook_push_heads" (
 	"floor_id" text PRIMARY KEY NOT NULL,
 	"sha" text NOT NULL,
@@ -1335,6 +1343,7 @@ ALTER TABLE "guideline_proposals" ADD CONSTRAINT "guideline_proposals_floor_id_f
 ALTER TABLE "guideline_suggestions" ADD CONSTRAINT "guideline_suggestions_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "handoffs" ADD CONSTRAINT "handoffs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "headroom_waits" ADD CONSTRAINT "headroom_waits_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "held_hook_events" ADD CONSTRAINT "held_hook_events_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "hook_push_heads" ADD CONSTRAINT "hook_push_heads_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "hook_runs" ADD CONSTRAINT "hook_runs_hook_id_hooks_id_fk" FOREIGN KEY ("hook_id") REFERENCES "public"."hooks"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "hook_runs" ADD CONSTRAINT "hook_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;

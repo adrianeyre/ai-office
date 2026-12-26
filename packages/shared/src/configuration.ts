@@ -7,6 +7,7 @@ import {
   maxExtraInstructions,
 } from "./agents.ts";
 import { avatarSchema } from "./avatar.ts";
+import { defaultHeadroomSettings, headroomSettingsSchema } from "./capacity.ts";
 import { freshStartThresholdSchema } from "./context-usage.ts";
 import {
   floorTemplateFilesSchema,
@@ -51,6 +52,7 @@ import {
   skillSources,
 } from "./skills.ts";
 import { officeTokenCapsSchema, tokenCapsSchema } from "./token-caps.ts";
+import { workHoursSchema } from "./work-hours.ts";
 
 // Configuration export and import (PRD FR-65): everything the Owner has
 // configured, as one JSON document, without a single credential: the
@@ -116,6 +118,7 @@ export const configurationFloorSchema = floorSettingsSchema
     mostAgents: mostAgentsSchema.default(defaultMostAgents),
     spinOffFromChat: z.boolean().default(true),
     hourlyStatusUpdates: z.boolean().default(true),
+    workHours: workHoursSchema.default(null),
     stallDetection: z.boolean().default(true),
     proofsRequired: z.boolean().default(false),
     ownerOnlyPaths: ownerOnlyPathsSchema.default([]),
@@ -265,6 +268,11 @@ export const configurationOfficeSchema = z.strictObject({
   /** The TTL the Gateway gives prompt-cache breakpoints (§6.8). */
   promptCache: promptCacheSettingsSchema,
   tokenCaps: officeTokenCapsSchema,
+  /**
+   * The Headroom Check (Capacity and forecasts PRD, FR-235); on in a
+   * document exported before it.
+   */
+  headroom: headroomSettingsSchema.default(defaultHeadroomSettings),
   retention: retentionSettingsSchema,
 });
 export type ConfigurationOffice = z.infer<typeof configurationOfficeSchema>;

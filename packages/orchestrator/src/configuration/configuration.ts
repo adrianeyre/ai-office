@@ -163,6 +163,7 @@ const settingsOf = (floor: FloorSettings): FloorSettings => ({
   mostAgents: floor.mostAgents,
   spinOffFromChat: floor.spinOffFromChat,
   hourlyStatusUpdates: floor.hourlyStatusUpdates,
+  workHours: floor.workHours,
   freshStartThreshold: floor.freshStartThreshold,
   gitIdentity: floor.gitIdentity,
 });
@@ -241,6 +242,7 @@ export function createConfiguration(
         ...defaultOfficeTokenCaps,
         ...(await stores.tokenCaps.officeCaps()),
       },
+      headroom: await settings.headroomSettings(),
       retention: await settings.retentionSettings(),
     };
   };
@@ -404,6 +406,7 @@ export function createConfiguration(
           ),
         );
       },
+      headroom: () => settings.setHeadroomSettings(next.headroom),
       retention: () => settings.setRetentionSettings(next.retention),
     };
     for (const key of Object.keys(groups) as (keyof ConfigurationOffice)[]) {

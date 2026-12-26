@@ -155,6 +155,7 @@ const toRecord = (row: FloorRow): FloorRecord => ({
   mostAgents: row.mostAgents,
   spinOffFromChat: row.spinOffFromChat,
   hourlyStatusUpdates: row.hourlyStatusUpdates,
+  workHours: row.workHours,
   freshStartThreshold: row.freshStartThreshold,
   gitIdentity:
     row.gitName === null || row.gitEmail === null

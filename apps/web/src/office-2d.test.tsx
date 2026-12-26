@@ -72,6 +72,7 @@ const floor = (id: string): Floor => ({
   mostAgents: 8,
   spinOffFromChat: true,
   hourlyStatusUpdates: true,
+  workHours: null,
   freshStartThreshold: 85,
   gitIdentity: null,
   createdAt: at(0),

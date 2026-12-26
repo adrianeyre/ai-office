@@ -149,6 +149,13 @@ export interface RecurringGoalsOptions {
   readonly events: EventBus;
   /** The Office's time zone: the Owner's profile's. */
   readonly timeZone: () => Promise<string>;
+  /**
+   * When work next starts on a Floor from `at`; undefined when it may start
+   * then, as it always may without this. A run that comes due outside its
+   * Floor's Work Hours waits for the next opening (Capacity and forecasts
+   * PRD, FR-237); Run now does not.
+   */
+  readonly opensAt?: (floorId: string, at: Date) => Promise<Date | undefined>;
   /** The office's daily Token Cap: a run's cap when it sets none. */
   readonly officeTokenCap: () => Promise<number>;
   /**
@@ -223,6 +230,18 @@ export function createRecurringGoals(
       ? nextRecurringRun(goal.schedule, after, await options.timeZone())
       : null;
 
+  /** When a run due then starts: later, when that is outside Work Hours. */
+  const startOf = async (
+    floorId: string,
+    due: Date | null,
+  ): Promise<Date | null> =>
+    due === null
+      ? null
+      : ((await options.opensAt?.(
+          floorId,
+          new Date(Math.max(due.getTime(), now().getTime())),
+        )) ?? due);
+
   /** A Recurring Goal as the API sends it. */
   const body = async (goal: RecurringGoalRecord): Promise<RecurringGoal> => {
     const [last] = await store.runs(goal.id, 1);
@@ -237,7 +256,8 @@ export function createRecurringGoals(
       sweep: goal.sweep,
       failures: goal.failures,
       createdAt: goal.createdAt.toISOString(),
-      nextRunAt: goal.nextRunAt?.toISOString() ?? null,
+      nextRunAt:
+        (await startOf(goal.floorId, goal.nextRunAt))?.toISOString() ?? null,
       lastRun:
         last === undefined
           ? null
@@ -952,7 +972,12 @@ export function createRecurringGoals(
   const runDue = async (): Promise<void> => {
     const due = await store.due(now());
     await Promise.all(
-      due.map((goal) => launch(goal, "schedule") ?? Promise.resolve()),
+      due.map(async (goal) => {
+        // Outside Work Hours it stays due, and runs once they open.
+        if ((await options.opensAt?.(goal.floorId, now())) === undefined) {
+          await launch(goal, "schedule");
+        }
+      }),
     );
   };
 

@@ -51,7 +51,8 @@ export type NoticeActionHandler = (notice: NoticeRecord) => Promise<void>;
 export interface Notices {
   /**
    * Puts a Notice on the Notice Board. Each action it offers must have a
-   * handler registered; an info Notice offers none.
+   * handler registered; an info Notice's are a choice the Owner may leave,
+   * as "Start anyway" is for an issue that starts by itself later.
    */
   raise(notice: NewNotice): Promise<NoticeRecord>;
   /** The open Notices, newest first: every Floor's, or one Floor's. */
@@ -144,9 +145,6 @@ export function createNotices(options: NoticesOptions): Notices {
   return {
     async raise(input) {
       const parsed = newNoticeSchema.parse(input);
-      if (parsed.kind === "info" && parsed.actions.length > 0) {
-        throw new TypeError("An info Notice offers no actions.");
-      }
       const unregistered = parsed.actions.filter(({ id }) => !handlers.has(id));
       if (unregistered.length > 0) {
         throw new NoticeError(

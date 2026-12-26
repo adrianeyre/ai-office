@@ -1,7 +1,8 @@
 -- from: a2af993c430ea94944186a8e708b3002e448513c9d9437f57181beddbbd50a86
--- to: 88ece78b87c30929ed252ce6ef56287c78c307eeef3c3d2f0ae88d9f4f6cc602
+-- to: 2a5d45a57c5f5d0774a7b6c945d24788d644829cc3a5082f3b02c3cf4c8a58d3
 -- Capacity and forecasts (PRD, FR-230 to FR-249): Work Hours for a Floor,
--- the Headroom Check's waits, the Owner's "Start anyway", Spend Caps, and
+-- the Headroom Check's waits, the events its Hooks wait
+-- with, the Owner's "Start anyway", Spend Caps, and
 -- each Batch's first Forecast. Every Floor works at any time and there is
 -- no Spend Cap, as before; the Headroom Check is on by default.
 
@@ -44,6 +45,14 @@ CREATE TABLE "headroom_waits" (
 	CONSTRAINT "headroom_waits_issue" CHECK ("headroom_waits"."issue" > 0)
 );
 
+CREATE TABLE "held_hook_events" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "held_hook_events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"occurrence" jsonb NOT NULL,
+	"causes" bigint[] NOT NULL,
+	"held_at" timestamp with time zone NOT NULL
+);
+
 CREATE TABLE "spend_cap_pauses" (
 	"agent_id" text PRIMARY KEY NOT NULL,
 	"floor_id" text NOT NULL,
@@ -84,6 +93,7 @@ CREATE TABLE "start_anyway" (
 );
 
 ALTER TABLE "headroom_waits" ADD CONSTRAINT "headroom_waits_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "held_hook_events" ADD CONSTRAINT "held_hook_events_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "spend_cap_pauses" ADD CONSTRAINT "spend_cap_pauses_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "spend_cap_pauses" ADD CONSTRAINT "spend_cap_pauses_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "spend_cap_pauses" ADD CONSTRAINT "spend_cap_pauses_cap_floor_id_floors_id_fk" FOREIGN KEY ("cap_floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;

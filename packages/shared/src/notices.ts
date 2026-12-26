@@ -93,7 +93,7 @@ export const newNoticeSchema = z.strictObject({
   links: z.array(noticeLinkSchema).max(10).default([]),
   /** The two sides of a conflict between Roles, in the order they arose. */
   positions: z.array(noticePositionSchema).max(2).default([]),
-  /** Its one-click actions; an info Notice has none. */
+  /** Its one-click actions; an info Notice's need nothing of the Owner. */
   actions: z.array(noticeActionSchema).max(4).default([]),
 });
 export type NewNotice = z.input<typeof newNoticeSchema>;

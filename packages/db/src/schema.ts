@@ -1421,7 +1421,7 @@ export const workQueue = pgTable(
 );
 
 // Notices (PRD §6.9, FR-48): what the Owner should see or act on. An
-// action Notice offers one-click actions; an info Notice offers none. Each
+// action Notice offers one-click actions; an info Notice's may be left. Each
 // stays on the Notice Board until the Owner dismisses it or takes one of
 // its actions; the row is kept either way, until retention deletes it a
 // year after it closed (PRD §7). Titles, links and positions are redacted
@@ -2890,6 +2890,21 @@ export const hookPushHeads = pgTable(
     check("hook_push_heads_sha", sql`${table.sha} ~ '^[0-9a-f]{40,64}$'`),
   ],
 );
+
+// The events a Floor's Hooks watch that came outside its Work Hours
+// (Capacity and forecasts PRD, FR-237): each fires its Hooks at the next
+// opening, and its row goes then.
+export const heldHookEvents = pgTable("held_hook_events", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  floorId: text("floor_id")
+    .notNull()
+    .references(() => floors.id),
+  /** The event, as the orchestrator's `HookOccurrence` has it. */
+  occurrence: jsonb("occurrence").notNull(),
+  /** The Hooks whose runs led to it (FR-119), which it never fires. */
+  causes: bigint("causes", { mode: "number" }).array().notNull(),
+  heldAt: timestamp("held_at", { withTimezone: true }).notNull(),
+});
 
 // Batches (PRD FR-25, §5 scenario 1): the issues the Owner handed a
 // Floor's Manager in one command, such as "complete issues 1 to 5", in the

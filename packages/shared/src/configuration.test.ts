@@ -90,6 +90,7 @@ const configuration: Configuration = {
     usageThrottling: defaultUsageThrottlingSettings,
     promptCache: defaultPromptCacheSettings,
     tokenCaps: defaultOfficeTokenCaps,
+    headroom: { headroomCheck: true },
     retention: defaultRetentionSettings,
   },
   aiProviders: [{ aiProvider: "Claude", defaultModel: "claude-opus-5-5" }],

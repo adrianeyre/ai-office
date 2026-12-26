@@ -195,6 +195,7 @@ const cases: Case[] = [
         concurrencyLimit: null,
         planApproval: true,
         hourlyStatusUpdates: true,
+        workHours: null,
         archivedAt: null,
       });
 

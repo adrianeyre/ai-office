@@ -1852,3 +1852,17 @@ export {
   type FloorSecretStage,
   type FloorSecretUpdate,
 } from "./floor-secrets.ts";
+export {
+  defaultHeadroomSettings,
+  estimateDays,
+  estimateIssues,
+  headroomActions,
+  headroomSettingsSchema,
+  headroomWaitSchema,
+  heldText,
+  heldWorkSchema,
+  neverEnough,
+  type HeadroomSettings,
+  type HeldWork,
+  type HeadroomWait,
+} from "./capacity.ts";

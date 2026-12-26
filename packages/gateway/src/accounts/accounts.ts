@@ -2530,7 +2530,8 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
       // before, so a session moved off one is known to have fallen back,
       // and returns to the better accounts once their circuit closes.
       const chosen = route(
-        balancer,
+        // A probe leaves the strategy's turns and sessions as they are.
+        request.probe === true ? inOrder : balancer,
         serving,
         { sessionKey: request.sessionKey ?? null, avoid: request.avoid ?? [] },
         at,
@@ -2557,6 +2558,7 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
   aiAccounts.select = async (request) => {
     const chosen = await selectAccount(request);
     if (
+      request.probe === true ||
       chosen?.id == null ||
       chosen.codeAssistProject !== undefined ||
       chosen.cloud !== undefined

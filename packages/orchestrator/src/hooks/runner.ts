@@ -74,6 +74,10 @@ import type { HookRecord, HookRunRecord, HookStore } from "./store.ts";
 // the Owner's work queued or running before one that has some, so the
 // Owner's work keeps the Agents that are free (FR-176).
 
+// Outside a Floor's Work Hours no Hook runs (Capacity and forecasts PRD,
+// FR-237): the event is kept, and fires its Hooks at the next opening.
+// Run now, which the Owner presses, runs at any time.
+
 const causes = new AsyncLocalStorage<readonly number[]>();
 
 /** The Hooks whose runs led to what is going on now, if any. */
@@ -81,6 +85,9 @@ export const hookCauses = (): readonly number[] => causes.getStore() ?? [];
 
 /** The Notice action that sends the Owner to a Floor's Hooks card. */
 export const openHooksAction = "open_hooks";
+
+/** How often events held outside Work Hours are looked at again. */
+const heldPollMs = 60_000;
 
 /** How often the default branch of a Floor with a push Hook is looked at. */
 export const hookPushPollMs = 60_000;
@@ -134,6 +141,8 @@ export interface HookRunner {
     floor: FloorRecord,
     hook: HookRecord,
   ): Promise<HookRunRecord | RunNowRefusal>;
+  /** Fires the events held whose Floor's Work Hours have opened. */
+  releaseHeld(): Promise<void>;
   /** Resolves once every run going has ended: for tests. */
   idle(): Promise<void>;
 }
@@ -160,6 +169,15 @@ export interface HookRunnerOptions {
    * (FR-176); without it, the least busy Agent runs it.
    */
   readonly work?: Pick<WorkQueueStore, "active">;
+  /**
+   * When a Floor's scheduled work next starts, for an event about `issue`
+   * or none; undefined while it may start now, as it always may without
+   * this (Capacity and forecasts PRD, FR-237).
+   */
+  readonly heldUntil?: (
+    floorId: string,
+    issue: number | undefined,
+  ) => Promise<Date | undefined>;
   readonly now?: () => Date;
   /** How often push Hooks look at the default branch; 0 for never. */
   readonly pushPollMs?: number;
@@ -808,6 +826,12 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
     if (watching.length === 0) {
       return;
     }
+    if (
+      (await options.heldUntil?.(floorId, issueOf(occurrence))) !== undefined
+    ) {
+      await store.holdEvent({ floorId, occurrence, causes: chain }, now());
+      return;
+    }
     const read = detailsOf(floor, occurrence);
     for (const hook of watching) {
       try {
@@ -872,6 +896,25 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
         chain,
       );
     });
+
+  let releasing: Promise<void> | undefined;
+  const releaseHeld = (): Promise<void> =>
+    (releasing ??= (async () => {
+      for (const held of await store.heldEvents()) {
+        // Kept by this runner, in the shape it takes.
+        const occurrence = held.occurrence as HookOccurrence;
+        if (
+          (await options.heldUntil?.(held.floorId, issueOf(occurrence))) ===
+          undefined
+        ) {
+          // Released first, so it never fires its Hooks twice.
+          await store.releaseEvent(held.id);
+          await fire(held.floorId, occurrence, held.causes);
+        }
+      }
+    })().finally(() => {
+      releasing = undefined;
+    }));
 
   const occurrenceOf = (event: OfficeEvent): HookOccurrence | undefined => {
     switch (event.type) {
@@ -1002,12 +1045,18 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
             }, pushPollMs)
           : undefined;
       poll?.unref();
+      const heldPoll = setInterval(() => {
+        void releaseHeld().catch(report);
+      }, heldPollMs);
+      heldPoll.unref();
+      void releaseHeld().catch(report);
       return () => {
         unsubscribe();
         unregister();
         if (poll !== undefined) {
           clearInterval(poll);
         }
+        clearInterval(heldPoll);
       };
     },
 
@@ -1023,6 +1072,8 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
       // Run now is never on a pull request.
       return started === "ran_already" ? "already_running" : started;
     },
+
+    releaseHeld,
 
     async idle() {
       while (inFlight.size > 0) {

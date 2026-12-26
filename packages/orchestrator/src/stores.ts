@@ -1,5 +1,10 @@
 import type { Database } from "@ai-office/db";
 import {
+  databaseCapacityStore,
+  memoryCapacityStore,
+  type CapacityStore,
+} from "./capacity/store.ts";
+import {
   databaseFloorStopStore,
   memoryFloorStopStore,
   type FloorStopStore,
@@ -203,6 +208,8 @@ export interface OfficeStores {
   /** The Owner's own Floor Templates (FR-101). */
   readonly floorTemplates: FloorTemplateStore;
   readonly notices: NoticeStore;
+  /** What waits for headroom, and what the Owner started anyway. */
+  readonly capacity: CapacityStore;
   readonly tokenCaps: TokenCapStore;
   readonly capPauses: CapPauseStore;
   /** The Floors where the Owner stopped everything. */
@@ -299,6 +306,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   guidelineProposals: databaseGuidelineProposalStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
+  capacity: databaseCapacityStore(db),
   recurringGoals: databaseRecurringGoalStore(db),
   batches: databaseBatchStore(db),
   workTurns: databaseWorkTurnsStore(db),
@@ -382,6 +390,7 @@ export function memoryStores(): OfficeStores & {
     guidelineProposals: memoryGuidelineProposalStore(),
     hooks: memoryHookStore(),
     scorecards: memoryScorecardStore(),
+    capacity: memoryCapacityStore(),
     recurringGoals: memoryRecurringGoalStore(),
     batches: memoryBatchStore(),
     workTurns: memoryWorkTurnsStore(),
