@@ -35,3 +35,31 @@ finding's ID, unless another file is given.
 - The severities are those the review claimed. Triage is the Owner's alone, and
   no comment on an issue records it.
 - The retest was an AI reviewer's too, not a person's or an outside firm's.
+
+## The checks
+
+Run on 2026-12-26 on Linux (Node 26.15.1), on a machine busy with other work,
+with `main` merged at `7b74fed` (2.10.0), which holds the MCP Catalogue.
+
+| Check | Result |
+| --- | --- |
+| `pnpm lint`, `pnpm typecheck`, `pnpm build` | Pass |
+| `pnpm test` | 9,142 passed, 19 failed, 26 skipped: see below |
+| `e2e/tests/mcp-servers.spec.ts` | **Not shown here.** In this machine's browser every test stops at the sign-in page, those of `sign-in.spec.ts` too. Left to CI |
+
+Of the 19, none is in the tests of MCP Servers:
+
+- **Five fail on `main` too**, as its CI does at `c2c75a6`, where features merged
+  the same day met. A Skill's past version has a "restore" route, which a
+  Backups test took for a Backup's, and the glossary now avoids "registry",
+  which two Floor Templates use of packages. The browser test of the MCP
+  Catalogue also fails there: "Search" names three things on its page. All are
+  put right here.
+- **The other fourteen** passed when their files were run again, but for one
+  case of `fact-finding-scenario.test.ts`, which passed the time after. Most had
+  timed out.
+
+The MCP Catalogue changed two rules these fixes rest on, and both still hold.
+A server has a service's mark only at an address the catalogue's entry can make
+(M1-3). A sign-in on another host goes unsaid only where the catalogue names
+every host the service can be at (M1-13).
