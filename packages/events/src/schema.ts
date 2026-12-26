@@ -5,7 +5,9 @@ import {
   backupTriggers,
   connectionTypes,
   floorSecretStages,
+  issueMatchKinds,
   issuePriorities,
+  maxMatchReasonLength,
   issueSizes,
   maxCommandIssues,
   maxDismissedRequests,
@@ -18,6 +20,8 @@ import {
   maxMemoryProposals,
   memoryCurationReasons,
   memoryCurators,
+  mergeWatchChoices,
+  jointBatchChanges,
   maxOfficeMemoryLength,
   maxRoleMemoryReasonLength,
   roleMemoryDeciders,
@@ -231,6 +235,23 @@ const issueTriaged = event("issue.triaged", {
    */
   size: z.enum(issueSizes).optional(),
   judgedBy: z.enum(triageJudges),
+});
+/**
+ * Triage's duplicate check flagged an issue (Duplicate check PRD, FR-312):
+ * it looks like it repeats another open issue, or is already fixed, and
+ * waits for the Owner.
+ */
+const issueFlagged = event("issue.flagged", {
+  floorId,
+  issue,
+  /** The Floor's Manager. */
+  agentId,
+  /** What it repeats (`issue`), or what fixed it. */
+  kind: z.enum(issueMatchKinds),
+  /** The issue's or pull request's number, or the commit's SHA. */
+  ref: z.string().min(1),
+  url: z.url(),
+  reason: z.string().min(1).max(maxMatchReasonLength),
 });
 /**
  * The work Role chosen for an issue on a Floor with several (PRD FR-23,
@@ -587,7 +608,7 @@ const correctionsRunFailed = event("corrections.run_failed", {
   reason: z.string().min(1).max(500),
   tokens: count,
 });
-// The Request Inbox (Request inbox PRD, FR-326): an issue somebody else
+// The Request Inbox (Request inbox PRD, FR-354): an issue somebody else
 // opened (`from`) adopted as a new one in the Owner's words, and those the
 // Owner dismissed. Numbers only: none of the originals' text.
 const requestAdopted = event("request.adopted", {
@@ -603,7 +624,7 @@ const requestDismissed = event("request.dismissed", {
   floorId,
   issues: z.array(issue).min(1).max(maxDismissedRequests),
 });
-// Reviewer Trials (Reviewer trials PRD, FR-346): one started, and ended with
+// Reviewer Trials (Reviewer trials PRD, FR-374): one started, and ended with
 // how many of its pull requests every Model reviewed.
 const trialId = z.number().int().positive();
 const reviewerTrialStarted = event("reviewer_trial.started", {
@@ -625,7 +646,7 @@ const reviewerTrialEnded = event("reviewer_trial.ended", {
   /** Why it failed; empty otherwise. */
   reason: z.string().max(300),
 });
-// Security Alerts (Security alerts PRD, FR-318): an issue filed for them,
+// Security Alerts (Security alerts PRD, FR-346): an issue filed for them,
 // more added to one, one whose alerts have all closed on GitHub (and
 // whether AI Office closed it too), and alerts that could not be read.
 // `subject` is the package, or the rule and file: untrusted, redacted.
@@ -1141,6 +1162,90 @@ const pullRequestHeldBack = event("pull_request.held_back", {
   limit: z.number().int().positive().optional(),
 });
 
+// Merge Watch (its own PRD, FR-214): how the default branch stands after
+// what merged or was pushed to it. A Suspect is a pull request, by its
+// number, or a direct push, by its commit.
+const watchedSha = z.string().regex(/^[0-9a-f]{40,64}$/);
+const checkName = z.string().min(1).max(300);
+/** A check that passed before now fails, or another one does (FR-203). */
+const mergeWatchBroken = event("merge_watch.broken", {
+  floorId,
+  branch: z.string().min(1),
+  /** The commit the first of the checks failed on. */
+  sha: watchedSha,
+  url: z.url(),
+  checks: z.array(checkName).min(1).max(50),
+  /** The most likely cause first (FR-210). */
+  suspects: z
+    .array(
+      z.strictObject({
+        pullRequest: issue.optional(),
+        sha: watchedSha,
+        url: z.url(),
+      }),
+    )
+    .max(50),
+});
+/** A failed check is re-run, once (FR-204). */
+const mergeWatchCheckRerun = event("merge_watch.check_rerun", {
+  floorId,
+  sha: watchedSha,
+  check: checkName,
+  /** The run that failed. */
+  url: z.url(),
+});
+/** How the re-run ended: a pass makes the first failure a flaky one. */
+const mergeWatchRerunFinished = event("merge_watch.rerun_finished", {
+  floorId,
+  sha: watchedSha,
+  check: checkName,
+  url: z.url(),
+  result: z.enum(["passed", "failed"]),
+});
+/** A pull request the gate let merge waits for the branch (FR-207). */
+const mergeWatchMergeHeld = event("merge_watch.merge_held", {
+  floorId,
+  issue,
+  pullRequest: issue,
+  url: z.url(),
+  checks: z.array(checkName).min(1).max(50),
+});
+/** The GitHub App opened a pull request reverting the Suspect (FR-211). */
+const mergeWatchRevertOpened = event("merge_watch.revert_opened", {
+  floorId,
+  pullRequest: issue,
+  url: z.url(),
+  /** The pull request it reverts. */
+  reverts: issue,
+});
+/** What the Owner chose for the break (FR-212). */
+const mergeWatchChosen = event("merge_watch.chosen", {
+  floorId,
+  choice: z.enum(mergeWatchChoices),
+  /** The revert merged or closed, when there was one. */
+  pullRequest: issue.optional(),
+  /** The issue filed for the coder. */
+  issue: issue.optional(),
+});
+/** Every check that broke the branch passes on its head (FR-205). */
+const mergeWatchGreen = event("merge_watch.green", {
+  floorId,
+  branch: z.string().min(1),
+  sha: watchedSha,
+});
+
+// A Joint Batch (its own PRD, FR-323 to FR-336): published on each of its
+// Floors, so every whiteboard that shows it follows.
+const jointBatchChanged = event("joint_batch.changed", {
+  floorId,
+  jointBatchId: z.number().int().positive(),
+  /** The Floor its Goal was typed on. */
+  leadFloorId: floorId,
+  change: z.enum(jointBatchChanges),
+  /** The version of its Plan this is about, once it has one. */
+  planVersion: z.number().int().positive().optional(),
+});
+
 // Reviews (PRD FR-20, FR-27): a reviewer Agent's verdict, posted on the
 // pull request by the GitHub App.
 const reviewPosted = event("review.posted", {
@@ -1628,9 +1733,22 @@ const skillChanged = event("skill.changed", {
   name: skillName,
   /**
    * `edited`: its files changed; `reviewed`: the Owner reviewed its full
-   * contents, which enables it; `enabled` and `disabled`: turned on or off.
+   * contents, which enables it; `enabled` and `disabled`: turned on or off;
+   * `updated`: its files replaced by its Git source's (FR-320); `restored`:
+   * taken back to an earlier version (FR-318); `configured`: replaced by a
+   * configuration import.
    */
-  change: z.enum(["edited", "reviewed", "enabled", "disabled"]),
+  change: z.enum([
+    "edited",
+    "reviewed",
+    "enabled",
+    "disabled",
+    "updated",
+    "restored",
+    "configured",
+  ]),
+  /** The version gone back to; only when `restored`. */
+  restoredFrom: z.number().int().min(1).optional(),
   /**
    * Each field's change (FR-178), as `config.changed` records them: its
    * name, its description, each file's contents by path (`files.SKILL.md`),
@@ -1751,6 +1869,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   agentContextUsage,
   issuePickedUp,
   issueTriaged,
+  issueFlagged,
   issueRouted,
   issueAssigned,
   issueLabelChanged,
@@ -1823,6 +1942,14 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   ownerComment,
   pullRequestMerged,
   pullRequestHeldBack,
+  mergeWatchBroken,
+  mergeWatchCheckRerun,
+  mergeWatchRerunFinished,
+  mergeWatchMergeHeld,
+  mergeWatchRevertOpened,
+  mergeWatchChosen,
+  mergeWatchGreen,
+  jointBatchChanged,
   reviewPosted,
   reviewDependentCode,
   reviewProofHeld,

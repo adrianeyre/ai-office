@@ -5,8 +5,8 @@ import {
   type Redactor,
 } from "@ai-office/shared";
 
-// How Security Alerts become issues (Security alerts PRD, FR-312 to
-// FR-317): grouped by package, or by code-scanning rule and file; ordered
+// How Security Alerts become issues (Security alerts PRD, FR-340 to
+// FR-345): grouped by package, or by code-scanning rule and file; ordered
 // most severe first; and written out. An alert's texts are untrusted (an
 // advisory's author, or whoever wrote the code it is about, wrote them),
 // so each is redacted, cut, put on one line and shown as code, where GitHub
@@ -36,7 +36,7 @@ export const bySeverity = (
 export const worse = (a: AlertSeverity, b: AlertSeverity): AlertSeverity =>
   rank(a) <= rank(b) ? a : b;
 
-/** What alerts share an issue by (FR-312). */
+/** What alerts share an issue by (FR-340). */
 export const alertKey = (alert: SecurityAlert): string =>
   JSON.stringify(
     alert.package === null
@@ -67,7 +67,7 @@ const code = (redactor: Redactor, text: string): string => {
   return line === "" ? "(nothing)" : `\`${line}\``;
 };
 
-/** The open alerts as the issues they make, most severe first (FR-314). */
+/** The open alerts as the issues they make, most severe first (FR-342). */
 export function groupAlerts(
   alerts: readonly SecurityAlert[],
   redactor: Redactor,
@@ -137,7 +137,7 @@ const alertLines = (
 export const alertMarker = (id: string): string =>
   `<!-- ai-office:security-alert:${id} -->`;
 
-/** The issue's text (FR-312). */
+/** The issue's text (FR-340). */
 export function alertIssueBody(
   redactor: Redactor,
   id: string,
@@ -164,7 +164,7 @@ export function alertIssueBody(
   ].join("\n");
 }
 
-/** The comment that adds alerts to an issue already filed (FR-313). */
+/** The comment that adds alerts to an issue already filed (FR-341). */
 export const addedComment = (
   redactor: Redactor,
   alerts: readonly SecurityAlert[],

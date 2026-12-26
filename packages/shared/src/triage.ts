@@ -82,10 +82,41 @@ export const triageJudges = [
 ] as const;
 export type TriageJudge = (typeof triageJudges)[number];
 
-/** The action on an unclear issue's Notice that has it worked as it is. */
+/** The actions on a waiting issue's Notice: have it worked as it is, say. */
 export const triageActions = {
   workAsItIs: "work_issue_as_it_is",
+  /** On a flagged issue's Notice (Duplicate check PRD, FR-313). */
+  notADuplicate: "not_a_duplicate",
+  notFixedYet: "not_fixed_yet",
 } as const;
+
+/**
+ * What an issue may match (Duplicate check PRD, FR-310): another open issue
+ * it repeats, or the merged pull request or the commit that fixed it.
+ */
+export const issueMatchKinds = ["issue", "pull_request", "commit"] as const;
+export type IssueMatchKind = (typeof issueMatchKinds)[number];
+
+/** The most characters of a match's reason. */
+export const maxMatchReasonLength = 500;
+
+/** What an issue matches, as the Manager's Model must answer it (FR-311). */
+export const matchVerdictSchema = z.strictObject({
+  /** The id of what it matches, from those listed; null for none. */
+  match: z
+    .string({ error: "match is one of the ids listed, or null." })
+    .trim()
+    .min(1, { error: "match is one of the ids listed, or null." })
+    .nullable(),
+  reason: z
+    .string({ error: "Give the reason for your judgement." })
+    .trim()
+    .min(1, { error: "Give the reason for your judgement." })
+    .max(maxMatchReasonLength, {
+      error: `The reason is at most ${String(maxMatchReasonLength)} characters.`,
+    }),
+});
+export type MatchVerdict = z.infer<typeof matchVerdictSchema>;
 
 /** The most questions one triage asks the Owner. */
 export const maxTriageQuestions = 5;

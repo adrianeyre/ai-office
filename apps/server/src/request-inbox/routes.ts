@@ -13,7 +13,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { sendInvalidRequest } from "../auth/responses.ts";
 import { sendFloorError } from "../floors/routes.ts";
 
-// A Floor's Request Inbox (Request inbox PRD; ADR 0028), a thin adapter
+// A Floor's Request Inbox (Request inbox PRD; ADR 0029), a thin adapter
 // over the orchestrator's: list the issues other people opened, adopt one
 // in the Owner's words, or dismiss several. Only the Owner reaches these.
 

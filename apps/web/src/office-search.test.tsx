@@ -22,7 +22,7 @@ import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { useUiStore } from "./ui-store.ts";
 
-// The search box (Office search PRD, FR-329 to FR-331, FR-336): its
+// The search box (Office search PRD, FR-357 to FR-359, FR-364): its
 // shortcut, choosing with the keyboard, what a screen reader is told,
 // narrowing, and where each kind opens. And that every setting it can find
 // has a place on its page.
@@ -244,7 +244,7 @@ describe("the search box", () => {
   });
 });
 
-describe("the settings it finds (FR-331)", () => {
+describe("the settings it finds (FR-359)", () => {
   it("each have their place on their page", () => {
     const sources = Object.values(
       import.meta.glob<string>("./**/*.tsx", {

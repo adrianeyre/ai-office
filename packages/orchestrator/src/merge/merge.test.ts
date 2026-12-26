@@ -16,7 +16,12 @@ import type { VerdictRecord } from "../review/store.ts";
 import { issueBranch } from "../sandbox/branch.ts";
 import { memoryStores } from "../stores.ts";
 import type { WorkItem } from "../work/store.ts";
-import { chatIssueReason, createMergeFlow, type MergeFlow } from "./merge.ts";
+import {
+  chatIssueReason,
+  createMergeFlow,
+  type MergeFlow,
+  type MergeFlowOptions,
+} from "./merge.ts";
 import {
   guidelinesAndSpecsReason,
   guidelinesReason,
@@ -83,6 +88,8 @@ const setUp = async (
     /** The Floor's Owner-only Paths and changed-lines limit (FR-122). */
     readonly ownerOnlyPaths?: readonly string[];
     readonly changedLinesLimit?: number | null;
+    /** What Merge Watch says of the pull request (its PRD, FR-207). */
+    readonly mergeWatch?: MergeFlowOptions["mergeWatch"];
   } = {},
 ): Promise<Setup> => {
   const fake = createFakeGitHub();
@@ -184,6 +191,9 @@ const setUp = async (
     events: bus,
     reviews: stores.reviews,
     batches: stores.batches,
+    ...(options.mergeWatch === undefined
+      ? {}
+      : { mergeWatch: options.mergeWatch }),
     ownerLogin: () => Promise.resolve("adrianeyre"),
     ...(options.contextWindow === undefined
       ? {}
@@ -654,6 +664,51 @@ describe("send to me", () => {
     await current.notices.act(notice?.id ?? "", mergeActions.approveAndMerge);
     expect(await merges(current)).toEqual([]);
     expect(await current.openNotices()).toEqual([]);
+  });
+});
+
+describe("Merge Watch at the gate (its PRD, FR-207, FR-211, FR-213)", () => {
+  const labels = [{ name: "ai-office:auto-merge" }];
+  const hold = "the default branch, main, is broken (test fails)";
+
+  it("holds what the gate would merge while the branch is broken, whatever its labels say", async () => {
+    let broken: string | undefined = hold;
+    current = await setUp({
+      policy: "auto_merge",
+      labels,
+      mergeWatch: {
+        hold: () => Promise.resolve(broken),
+        ownerOnly: () => Promise.resolve(undefined),
+      },
+    });
+    await current.approved(1);
+    current.fake.finishCI(repository, branch, { name: "test" });
+    expect(await current.run()).toBe("finished");
+    expect((await pullRequest(current)).merged).toBe(false);
+    // Once green it goes through the whole gate again.
+    broken = undefined;
+    expect(await current.run()).toBe("finished");
+    expect((await pullRequest(current)).merged).toBe(true);
+  });
+
+  it("never merges a revert, or a fix for the broken branch, by itself on any Floor or with any label", async () => {
+    for (const policy of ["auto_merge", "send_to_me"] as const) {
+      current = await setUp({
+        policy,
+        labels,
+        mergeWatch: {
+          hold: () => Promise.resolve(undefined),
+          ownerOnly: () =>
+            Promise.resolve("it reverts a merge, and only you merge a revert"),
+        },
+      });
+      await current.approved(1);
+      current.fake.finishCI(repository, branch, { name: "test" });
+      await heldBackFor(
+        current,
+        "it reverts a merge, and only you merge a revert",
+      );
+    }
   });
 });
 

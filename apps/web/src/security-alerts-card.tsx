@@ -23,8 +23,8 @@ import { getJson, readApiError, sendJson } from "./api.ts";
 import { floorQuery, floorsQuery } from "./floors.ts";
 import { sessionQuery } from "./session.ts";
 
-// A Floor's Security Alerts in its settings (Security alerts PRD, FR-310,
-// FR-311, FR-314): the severities issues are filed for, saved as each is
+// A Floor's Security Alerts in its settings (Security alerts PRD, FR-338,
+// FR-339, FR-342): the severities issues are filed for, saved as each is
 // ticked; whether each kind of alert can be read, and what is missing when
 // it cannot; and the issues with alerts still open, most severe first.
 

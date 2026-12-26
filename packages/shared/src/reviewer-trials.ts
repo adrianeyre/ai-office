@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Reviewer Trials (Reviewer trials PRD, FR-337 to FR-346): two or more
+// Reviewer Trials (Reviewer trials PRD, FR-365 to FR-374): two or more
 // Models review past pull requests whose bugs the Owner knows, and AI Office
 // counts what each caught, wrongly blocked and cost.
 
@@ -13,12 +13,12 @@ export const maxTrialModels = 4;
 export const minTrialTokens = 50_000;
 export const maxTrialTokens = 5_000_000;
 export const defaultTrialTokens = 500_000;
-/** A blocking comment catches a bug within this many lines of it (FR-342). */
+/** A blocking comment catches a bug within this many lines of it (FR-370). */
 export const caughtWithinLines = 10;
 export const maxKnownBugsOnFloor = 200;
 export const maxKnownBugDescription = 2000;
 
-/** `POST /api/floors/:floorId/known-bugs` (FR-337). */
+/** `POST /api/floors/:floorId/known-bugs` (FR-365). */
 export const addKnownBugSchema = z.strictObject({
   pullRequest: z
     .number({ error: "Give the pull request's number." })
@@ -62,7 +62,7 @@ export const knownBugSchema = z.object({
 });
 export type KnownBug = z.infer<typeof knownBugSchema>;
 
-/** `POST /api/floors/:floorId/reviewer-trials` (FR-339). */
+/** `POST /api/floors/:floorId/reviewer-trials` (FR-367). */
 export const startReviewerTrialSchema = z.strictObject({
   models: z
     .array(z.string().trim().min(1).max(200))
@@ -106,7 +106,7 @@ export const wrongBlockSchema = z.object({
 });
 export type WrongBlock = z.infer<typeof wrongBlockSchema>;
 
-/** What one Model did over the trial's finished pull requests (FR-345). */
+/** What one Model did over the trial's finished pull requests (FR-373). */
 export const trialModelResultSchema = z.object({
   model: z.string(),
   caught: z.number().int().min(0),

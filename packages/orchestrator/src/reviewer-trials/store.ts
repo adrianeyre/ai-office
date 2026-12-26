@@ -13,7 +13,7 @@ import {
 import { and, asc, desc, eq, notExists, sql } from "drizzle-orm";
 
 // Where Known Bugs and Reviewer Trials are kept (Reviewer trials PRD,
-// FR-337 to FR-345): `reviewed_pull_requests`, `known_bugs`,
+// FR-365 to FR-373): `reviewed_pull_requests`, `known_bugs`,
 // `reviewer_trials` and `reviewer_trial_reviews`, or memory for tests.
 
 /** A pull request as it stood when it was reviewed. */

@@ -149,6 +149,7 @@ const toRecord = (row: FloorRow): FloorRecord => ({
   roundCap: row.roundCap,
   stallDetection: row.stallDetection,
   proofsRequired: row.proofsRequired,
+  mergeWatch: row.mergeWatch,
   ownerOnlyPaths: row.ownerOnlyPaths,
   changedLinesLimit: row.changedLinesLimit,
   tokenCaps: { daily: row.dailyTokenCap, monthly: row.monthlyTokenCap },

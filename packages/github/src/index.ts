@@ -23,9 +23,12 @@ export {
 } from "./tokens.ts";
 export type * from "./types.ts";
 export {
+  actionsAppSlug,
   appPermissions,
   listingPermissions,
   maxComparedCommits,
+  maxListedCommits,
+  optionalPermissions,
   readOnlyPermissions,
   securityAlertPermissions,
   writingPermissions,

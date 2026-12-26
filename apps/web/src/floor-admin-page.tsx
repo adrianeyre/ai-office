@@ -7,6 +7,7 @@ import {
   mergePolicies,
   maxRoundCap,
   mergePolicyLabels,
+  notWatchedText,
   previewSuggestionSchema,
   type Floor,
   type FloorSettingsUpdate,
@@ -57,6 +58,7 @@ import {
 } from "./hourly-status-setting.tsx";
 import { sessionQuery } from "./session.ts";
 import { floorTokenUsageQuery } from "./token-caps.tsx";
+import { brokenBranch, wallBoardQuery } from "./wall-board.ts";
 
 // The Floor admin (PRD FR-66): the Floor's settings (FR-7), required
 // reviewers included; its team size per Role (FR-10); its Agents, with
@@ -83,6 +85,8 @@ interface FormValues {
   stallDetection: boolean;
   /** Whether blocking review comments need a Proof (FR-152; ADR 0021). */
   proofsRequired: boolean;
+  /** Whether the default branch is watched (Merge Watch PRD, FR-202). */
+  mergeWatch: boolean;
   /** Owner-only Paths (FR-122): one glob a line. */
   ownerOnlyPaths: string;
   /** The changed-lines limit (FR-122): blank for none. */
@@ -125,6 +129,7 @@ const formValues = (floor: Floor): FormValues => ({
   roundCap: String(floor.roundCap),
   stallDetection: floor.stallDetection,
   proofsRequired: floor.proofsRequired,
+  mergeWatch: floor.mergeWatch,
   ownerOnlyPaths: floor.ownerOnlyPaths.join("\n"),
   changedLinesLimit: text(floor.changedLinesLimit),
   freshStartThreshold: String(floor.freshStartThreshold),
@@ -167,6 +172,7 @@ function settingsUpdate(
     "mergePolicy",
     "stallDetection",
     "proofsRequired",
+    "mergeWatch",
     "planApproval",
     "spinOffFromChat",
     "hourlyStatusUpdates",
@@ -366,6 +372,12 @@ function SettingsForm({
     }
   }, [required, getFieldState, resetField]);
   const archived = floor.archivedAt !== null;
+  const { data: board } = useQuery({
+    ...wallBoardQuery(floor.id),
+    enabled: !archived,
+  });
+  const watchText =
+    board?.mergeWatch?.state === "no_ci" ? notWatchedText : brokenBranch(board);
   const { data: agents } = useQuery(agentsQuery(floor.id));
   // Its review-Stage Agents, whatever their Role is called (ADR 0003).
   const reviewers = (agents ?? []).filter(
@@ -518,6 +530,29 @@ function SettingsForm({
             ))}
           </select>
         </Field>
+        <div className="space-y-1 self-end pb-2">
+          <div className="flex items-center gap-2">
+            <input
+              id="floor-merge-watch"
+              type="checkbox"
+              className="size-4"
+              aria-describedby="floor-merge-watch-hint"
+              {...register("mergeWatch")}
+            />
+            <Label htmlFor="floor-merge-watch">Merge Watch</Label>
+          </div>
+          <p
+            id="floor-merge-watch-hint"
+            className="text-xs text-muted-foreground"
+          >
+            Reads the checks on the default branch after every merge and push.
+            When one that passed now fails, you are told what may have broken
+            it, and nothing merges automatically until it passes again.
+          </p>
+          {floor.mergeWatch && watchText !== undefined && (
+            <p className="text-xs font-medium">{watchText}</p>
+          )}
+        </div>
         <Field
           id="floor-round-cap"
           label="Round Cap"

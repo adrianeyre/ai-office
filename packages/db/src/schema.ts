@@ -838,6 +838,12 @@ export const floors = pgTable(
      */
     proofsRequired: boolean("proofs_required").notNull().default(false),
     /**
+     * Whether its default branch's checks are watched after each merge and
+     * push (Merge Watch PRD, FR-206), holding automatic merges while they
+     * are broken.
+     */
+    mergeWatch: boolean("merge_watch").notNull().default(true),
+    /**
      * Globs whose changes are never merged automatically (Scorecards PRD,
      * FR-122): the pull request goes to the Owner.
      */
@@ -900,7 +906,7 @@ export const floors = pgTable(
     correctionsTokenCap: bigint("corrections_token_cap", { mode: "number" }),
     /**
      * The severities of Security Alert issues are filed for (Security
-     * alerts PRD, FR-311); empty files none.
+     * alerts PRD, FR-339); empty files none.
      */
     alertSeverities: text("alert_severities")
       .array()
@@ -977,7 +983,7 @@ export const floors = pgTable(
   ],
 );
 
-// Security Alerts (Security alerts PRD, FR-309 to FR-318): the issues AI
+// Security Alerts (Security alerts PRD, FR-337 to FR-346): the issues AI
 // Office files for GitHub's alerts, each for one package or one
 // code-scanning rule in one file (`key`), and which alert each is for.
 // `issue` is null from before it is filed until GitHub has answered, so one
@@ -1014,7 +1020,7 @@ export const securityAlertIssues = pgTable(
 );
 
 // The alerts AI Office has filed an issue for, by their number on GitHub:
-// each has one row, so one issue (FR-312).
+// each has one row, so one issue (FR-340).
 export const securityAlerts = pgTable(
   "security_alerts",
   {
@@ -1040,7 +1046,7 @@ export const securityAlerts = pgTable(
   ],
 );
 
-// How reading each kind of alert last went on each Floor (FR-310).
+// How reading each kind of alert last went on each Floor (FR-338).
 export const securityAlertReads = pgTable(
   "security_alert_reads",
   {
@@ -1062,7 +1068,7 @@ export const securityAlertReads = pgTable(
 );
 
 // The issues other people opened that the Owner has dealt with in the
-// Request Inbox (Request inbox PRD, FR-325; ADR 0028): adopted, as the
+// Request Inbox (Request inbox PRD, FR-353; ADR 0029): adopted, as the
 // issue `adopted_as` in the Owner's own words, or dismissed (null). Only
 // numbers are kept, never the issue's text.
 export const handledRequests = pgTable(
@@ -1084,7 +1090,7 @@ export const handledRequests = pgTable(
   ],
 );
 
-// The pull requests with Known Bugs (Reviewer trials PRD, FR-337), as they
+// The pull requests with Known Bugs (Reviewer trials PRD, FR-365), as they
 // stood when they were reviewed: the commits, and the issue as the Owner had
 // approved it by then. A Reviewer Trial shows Models these, so a pull
 // request changed since is reviewed as it was. Kept while it has a Known Bug.
@@ -1115,7 +1121,7 @@ export const reviewedPullRequests = pgTable(
   ],
 );
 
-// Known Bugs (Reviewer trials PRD, FR-337): bugs the Owner knows a past pull
+// Known Bugs (Reviewer trials PRD, FR-365): bugs the Owner knows a past pull
 // request had. The description is redacted, and no Model is given it.
 export const knownBugs = pgTable(
   "known_bugs",
@@ -1145,7 +1151,7 @@ export const knownBugs = pgTable(
   ],
 );
 
-// Reviewer Trials (Reviewer trials PRD, FR-339 to FR-345), until the Owner
+// Reviewer Trials (Reviewer trials PRD, FR-367 to FR-373), until the Owner
 // deletes them. One runs at a time on a Floor.
 export const reviewerTrials = pgTable(
   "reviewer_trials",
@@ -1185,8 +1191,8 @@ export const reviewerTrials = pgTable(
   ],
 );
 
-// What each Model made of each pull request of a Reviewer Trial (FR-342,
-// FR-345). A pull request's rows are written together once every Model has
+// What each Model made of each pull request of a Reviewer Trial (FR-370,
+// FR-373). A pull request's rows are written together once every Model has
 // reviewed it, so the Models are only ever compared on the same ones.
 export const reviewerTrialReviews = pgTable(
   "reviewer_trial_reviews",
@@ -1221,7 +1227,7 @@ const tsvector = customType<{ data: string }>({
   dataType: () => "tsvector",
 });
 
-// What Office Search finds (Office search PRD, FR-327 to FR-335): one row
+// What Office Search finds (Office search PRD, FR-355 to FR-363): one row
 // for each issue, chat message, Batch's latest Plan, Notice and Guideline
 // in force, its text redacted before it is written here. It refers to what
 // it came from, so whatever deletes that, such as retention, deletes this
@@ -1284,7 +1290,7 @@ export const searchEntries = pgTable(
 );
 
 // How far each Floor's issues have been read from GitHub for Office Search
-// (FR-334): those changed since `read_at` are read next, and all of them
+// (FR-362): those changed since `read_at` are read next, and all of them
 // once a day, so one deleted on GitHub goes.
 export const searchIssueReads = pgTable("search_issue_reads", {
   floorId: text("floor_id")
@@ -1732,6 +1738,11 @@ export const workQueue = pgTable(
      * before it (FR-176).
      */
     scheduled: boolean("scheduled").notNull().default(false),
+    /**
+     * Work at the front of its Floor's queue (Merge Watch PRD, FR-213): an
+     * issue the Owner asked for, to fix the broken default branch.
+     */
+    front: boolean("front").notNull().default(false),
   },
   (table) => [
     index("work_queue_status_idx").on(table.status, table.createdAt),
@@ -2258,8 +2269,25 @@ export const skills = pgTable(
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    /** The number of the version it holds now, from 1 (FR-316). */
+    version: integer("version").notNull().default(1),
+    /** How that version was made, as `skill_versions.change`. */
+    versionChange: text("version_change").notNull().default("added"),
+    versionAt: timestamp("version_at", { withTimezone: true }).notNull(),
+    /** Who made it, as `config.changed` names them; null when not known. */
+    versionBy: jsonb("version_by"),
+    /**
+     * For a Skill imported from Git, the SHA-256 of the files as last read
+     * from there: `digest` differs once the Owner edits it. Null when it is
+     * not known.
+     */
+    importedDigest: text("imported_digest"),
   },
   (table) => [
+    check(
+      "skills_version_change",
+      sql`${table.versionChange} IN ('added', 'edited', 'updated', 'restored', 'configured')`,
+    ),
     check(
       "skills_source",
       sql`${table.source} IN ('upload', 'git', 'editor', 'template')`,
@@ -2276,6 +2304,59 @@ export const skills = pgTable(
     check("skills_digest", sql`${table.digest} ~ '^[0-9a-f]{64}$'`),
   ],
 );
+
+// Each library Skill's past versions (Skill history PRD, FR-316): the files
+// and details it had before an edit, an update from its source, going back
+// to an earlier version, or a configuration import. The 20 newest of each
+// Skill are kept, and go with it. The version it holds now is in `skills`.
+export const skillVersions = pgTable(
+  "skill_versions",
+  {
+    skillId: text("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    name: text("name").notNull(),
+    description: text("description").notNull(),
+    source: text("source").notNull(),
+    gitUrl: text("git_url"),
+    gitRef: text("git_ref"),
+    gitCommit: text("git_commit"),
+    gitPath: text("git_path"),
+    files: jsonb("files").notNull(),
+    digest: text("digest").notNull(),
+    importedDigest: text("imported_digest"),
+    /** When the Owner reviewed it; null if they never did. */
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    /** `added`, `edited`, `updated`, `restored` or `configured`. */
+    versionChange: text("version_change").notNull(),
+    versionAt: timestamp("version_at", { withTimezone: true }).notNull(),
+    versionBy: jsonb("version_by"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.skillId, table.version] }),
+    check(
+      "skill_versions_change",
+      sql`${table.versionChange} IN ('added', 'edited', 'updated', 'restored', 'configured')`,
+    ),
+  ],
+);
+
+// What the source of each Skill imported from Git held when it was last
+// read (FR-319), which is compared with the Skill to say whether there is
+// an update. These files reach no Agent. `error` is why the last check
+// failed (FR-322), leaving what was read before; null when it did not.
+export const skillSourceChecks = pgTable("skill_source_checks", {
+  skillId: text("skill_id")
+    .primaryKey()
+    .references(() => skills.id, { onDelete: "cascade" }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  error: text("error"),
+  // Null until the source has been read once.
+  gitCommit: text("git_commit"),
+  digest: text("digest"),
+  files: jsonb("files"),
+});
 
 // The Owner's own Floor Templates (PRD FR-101): duplicated from another
 // template, saved from a Floor's set-up, or imported from a file or a Git
@@ -2629,8 +2710,10 @@ export const issueTriage = pgTable(
     /** The issue's number on its Floor's repository. */
     issue: integer("issue").notNull(),
     /**
-     * `clear` (it may be worked), `waiting` (for the Owner's answer) or
-     * `routing` (clear, waiting for the Owner to choose its work Role).
+     * `clear` (it may be worked), `waiting` (for the Owner's answer),
+     * `routing` (clear, waiting for the Owner to choose its work Role) or
+     * `flagged` (it looks like a duplicate, or already fixed, and waits for
+     * the Owner: Duplicate check PRD, FR-312).
      */
     status: text("status").notNull(),
     /** `high`, `normal` or `low`. */
@@ -2666,6 +2749,11 @@ export const issueTriage = pgTable(
      * reads them with the issue.
      */
     answers: jsonb("answers").notNull().default([]),
+    /**
+     * What it repeats, or what fixed it, while `flagged` (Duplicate check
+     * PRD, FR-312): `{ kind, ref, title, url, reason }`.
+     */
+    match: jsonb("match"),
   },
   (table) => [
     primaryKey({ columns: [table.floorId, table.issue] }),
@@ -2676,7 +2764,7 @@ export const issueTriage = pgTable(
     ),
     check(
       "issue_triage_status",
-      sql`${table.status} IN ('clear', 'waiting', 'routing')`,
+      sql`${table.status} IN ('clear', 'waiting', 'routing', 'flagged')`,
     ),
     check(
       "issue_triage_priority",
@@ -2685,6 +2773,36 @@ export const issueTriage = pgTable(
     check(
       "issue_triage_judged_by",
       sql`${table.judgedBy} IN ('model', 'decision_model', 'rules', 'owner')`,
+    ),
+  ],
+);
+
+// The matches the Owner turned down (Duplicate check PRD, FR-313): "Not a
+// duplicate" of another issue, kept under the lower number so it holds from
+// both sides, or "Not fixed yet" by a pull request or commit. Such a pair is
+// never flagged again.
+export const dismissedMatches = pgTable(
+  "dismissed_matches",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    /** The issue's number; of two issues, the lower. */
+    issue: integer("issue").notNull(),
+    /** `issue`, `pull_request` or `commit`. */
+    kind: text("kind").notNull(),
+    /** The higher issue's number, the pull request's, or the commit's SHA. */
+    ref: text("ref").notNull(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.floorId, table.issue, table.kind, table.ref],
+    }),
+    check("dismissed_matches_issue", sql`${table.issue} > 0`),
+    check(
+      "dismissed_matches_kind",
+      sql`${table.kind} IN ('issue', 'pull_request', 'commit')`,
     ),
   ],
 );
@@ -4027,6 +4145,12 @@ export const scorecardRecords = pgTable(
      * the Owner sent back to it, which counted toward no Round Cap.
      */
     ownerRounds: integer("owner_rounds").notNull().default(0),
+    /**
+     * How often its merge broke the default branch (Merge Watch PRD,
+     * FR-214): only as the single Suspect, once the Owner merged its revert
+     * or asked for the fix.
+     */
+    defaultBranchBreaks: integer("default_branch_breaks").notNull().default(0),
     inputTokens: bigint("input_tokens", { mode: "number" })
       .notNull()
       .default(0),
@@ -4057,7 +4181,189 @@ export const scorecardRecords = pgTable(
     ),
     check(
       "scorecard_records_counts",
-      sql`${table.issue} > 0 AND (${table.roundsToApproval} IS NULL OR ${table.roundsToApproval} > 0) AND ${table.qaRoundsFailed} >= 0 AND ${table.stalls} >= 0 AND ${table.failures} >= 0 AND ${table.roundsReviewed} >= 0 AND ${table.blockingComments} >= 0 AND ${table.unprovenComments} >= 0 AND ${table.proofsHeld} >= 0 AND ${table.planFindingsAccepted} >= 0 AND ${table.planFindingsAccepted} <= ${table.planFindingsRaised} AND ${table.premiseRoundsResolved} >= 0 AND ${table.premiseRoundsResolved} <= ${table.premiseRounds} AND ${table.ownerRounds} >= 0 AND ${table.inputTokens} >= 0 AND ${table.outputTokens} >= 0 AND ${table.estimatedCostUsd} >= 0`,
+      sql`${table.issue} > 0 AND (${table.roundsToApproval} IS NULL OR ${table.roundsToApproval} > 0) AND ${table.qaRoundsFailed} >= 0 AND ${table.stalls} >= 0 AND ${table.failures} >= 0 AND ${table.roundsReviewed} >= 0 AND ${table.blockingComments} >= 0 AND ${table.unprovenComments} >= 0 AND ${table.proofsHeld} >= 0 AND ${table.planFindingsAccepted} >= 0 AND ${table.planFindingsAccepted} <= ${table.planFindingsRaised} AND ${table.premiseRoundsResolved} >= 0 AND ${table.premiseRoundsResolved} <= ${table.premiseRounds} AND ${table.ownerRounds} >= 0 AND ${table.defaultBranchBreaks} >= 0 AND ${table.inputTokens} >= 0 AND ${table.outputTokens} >= 0 AND ${table.estimatedCostUsd} >= 0`,
+    ),
+  ],
+);
+
+// Merge Watch (its own PRD, FR-202 to FR-214; ADR 0024): what is watched on
+// each Floor, from which commit, and the failed checks re-run there, each
+// commit's once. The rest is read from GitHub each time.
+export const mergeWatches = pgTable("merge_watches", {
+  floorId: text("floor_id")
+    .primaryKey()
+    .references(() => floors.id),
+  /** The default branch watched: another starts a new watch. */
+  branch: text("branch").notNull(),
+  /** Its head when watching began: nothing broken before it is reported. */
+  sinceSha: text("since_sha").notNull(),
+  /** Whether any check ran on it; there is nothing to watch without. */
+  hasCi: boolean("has_ci").notNull().default(true),
+  /** The re-runs asked for, by commit, as the orchestrator keeps them. */
+  reruns: jsonb("reruns")
+    .notNull()
+    .default(sql`'[]'`),
+});
+
+// Each time a Floor's default branch broke (FR-203): the checks that broke
+// it with their Suspects, the revert pull request prepared (FR-211), what
+// the Owner chose (FR-212), the issue filed for a coder (FR-213) and the
+// merges held meanwhile (FR-207). One is open on a Floor at a time, until
+// the branch is green.
+export const mergeBreaks = pgTable(
+  "merge_breaks",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    branch: text("branch").notNull(),
+    /** Each check that broke it, with its Suspects. */
+    checks: jsonb("checks").notNull(),
+    brokenAt: timestamp("broken_at", { withTimezone: true }).notNull(),
+    /** When it was green again, or no longer watched; null while open. */
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** Its Notice on the Notice Board. */
+    noticeId: text("notice_id"),
+    /** The revert pull request, or why there is none. */
+    revert: jsonb("revert"),
+    /** `revert`, `fix` or `leave`; null until the Owner chooses. */
+    choice: text("choice"),
+    /** The issue filed for a coder. */
+    fixIssue: integer("fix_issue"),
+    /** The merges held until it is green, with the Notice of each. */
+    held: jsonb("held")
+      .notNull()
+      .default(sql`'[]'`),
+    /** The issues the Scorecard counts it against, once it does. */
+    blamedIssues: integer("blamed_issues")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+  },
+  (table) => [
+    uniqueIndex("merge_breaks_one_open")
+      .on(table.floorId)
+      .where(sql`${table.endedAt} IS NULL`),
+    index("merge_breaks_fix_idx").on(table.floorId, table.fixIssue),
+    check(
+      "merge_breaks_choice",
+      sql`${table.choice} IS NULL OR ${table.choice} IN ('revert', 'fix', 'leave')`,
+    ),
+    check(
+      "merge_breaks_fix_issue",
+      sql`${table.fixIssue} IS NULL OR ${table.fixIssue} > 0`,
+    ),
+  ],
+);
+
+// Joint Batches (their own PRD, FR-323 to FR-336; ADR 0028): one Goal
+// worked across up to three Floors. The first of `floor_ids` leads. Each
+// version of the combined Plan is kept (`joint_batch_plans`), and each issue
+// once it is filed (`joint_batch_issues`), with the ordinary Batch that
+// works it on its Floor.
+export const jointBatches = pgTable(
+  "joint_batches",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    leadFloorId: text("lead_floor_id")
+      .notNull()
+      .references(() => floors.id),
+    /** Fixed when the Goal is typed (FR-325). */
+    floorIds: text("floor_ids").array().notNull(),
+    /** The Owner's words, redacted. */
+    goal: text("goal").notNull(),
+    status: text("status").notNull(),
+    chatMessageId: bigint("chat_message_id", { mode: "number" }).references(
+      (): AnyPgColumn => managerChatMessages.id,
+    ),
+    /** The version being worked; null until one is approved. */
+    approvedVersion: integer("approved_version"),
+    /** Why it could not be planned, or filed; null otherwise. */
+    problem: text("problem"),
+    /** Its open Notice: a Plan to approve, or what holds it back. */
+    noticeId: text("notice_id"),
+    /** What that Notice says is failing, so it is raised once. */
+    noticeAbout: text("notice_about"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("joint_batches_floors_idx").using("gin", table.floorIds),
+    index("joint_batches_status_idx").on(table.status),
+    check(
+      "joint_batches_status",
+      sql`${table.status} IN ('planning', 'awaiting_approval', 'in_progress', 'finished', 'stopped', 'discarded', 'not_planned')`,
+    ),
+    check(
+      "joint_batches_floors",
+      sql`cardinality(${table.floorIds}) BETWEEN 2 AND 3 AND ${table.floorIds}[1] = ${table.leadFloorId}`,
+    ),
+  ],
+);
+
+export const jointBatchPlans = pgTable(
+  "joint_batch_plans",
+  {
+    jointBatchId: bigint("joint_batch_id", { mode: "number" })
+      .notNull()
+      .references(() => jointBatches.id),
+    version: integer("version").notNull(),
+    summary: text("summary").notNull(),
+    /** Another Floor the Goal would need, in the Manager's words. */
+    suggestion: text("suggestion").notNull(),
+    /** The Owner's note it answers. */
+    note: text("note"),
+    /** Its issues in order, each with its Floor and what it depends on. */
+    items: jsonb("items").notNull(),
+    /** What each other Floor's Manager said (FR-327). */
+    checks: jsonb("checks").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.jointBatchId, table.version] }),
+    check("joint_batch_plans_version", sql`${table.version} > 0`),
+  ],
+);
+
+export const jointBatchIssues = pgTable(
+  "joint_batch_issues",
+  {
+    jointBatchId: bigint("joint_batch_id", { mode: "number" })
+      .notNull()
+      .references(() => jointBatches.id),
+    /** Its number in the Joint Batch, the same in every version. */
+    key: integer("key").notNull(),
+    /** The latest approved version it is in. */
+    version: integer("version").notNull(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    issue: integer("issue").notNull(),
+    url: text("url").notNull(),
+    /** The Batch that works it; null until it is made. */
+    batchId: bigint("batch_id", { mode: "number" }).references(
+      () => batches.id,
+    ),
+    state: text("state").notNull(),
+    pullRequest: integer("pull_request"),
+    pullRequestUrl: text("pull_request_url"),
+    /** The commit its pull request merged as (FR-330). */
+    mergeSha: text("merge_sha"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.jointBatchId, table.key] }),
+    uniqueIndex("joint_batch_issues_issue_idx").on(table.floorId, table.issue),
+    check(
+      "joint_batch_issues_state",
+      sql`${table.state} IN ('waiting', 'working', 'merged', 'failed', 'dropped')`,
+    ),
+    check(
+      "joint_batch_issues_numbers",
+      sql`${table.key} > 0 AND ${table.version} > 0 AND ${table.issue} > 0 AND (${table.pullRequest} IS NULL OR ${table.pullRequest} > 0)`,
     ),
   ],
 );

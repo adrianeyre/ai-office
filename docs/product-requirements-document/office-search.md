@@ -39,25 +39,25 @@ Finding an old decision means knowing which Floor and page it is on.
 
 ## 6. Functional requirements
 
-- **FR-327 (what is searched):** issues on each Floor's repository (title and text); the Owner's chats with Managers, Agents and the Terminal; every Plan's latest version; Notices, open or closed; the Guidelines in force; and settings, by name and description, never by value.
-- **FR-328 (matching):** every word must be in the result, as a word or the start of one, in any order and any case.
-- **FR-329 (ranking):** as §3. At most 50 results are shown, with a line saying when there are more.
-- **FR-330 (a result):** its kind, Floor, title, date and a short extract. It can be narrowed by kind and by Floor. Archived Floors are left out unless **Include archived Floors** is ticked.
-- **FR-331 (opening):** an issue opens on GitHub. A chat opens at its message, a Plan on its whiteboard, a Notice on the Notice Board, open or closed, a Guideline at its card and a setting at its place on its page.
-- **FR-332 (no credentials):** text is redacted before it is indexed and again before it is shown, so a credential is not in the index and cannot be found. When a new secret is registered, the index is redacted again.
-- **FR-333 (retention):** an index entry goes with what it came from, in the same transaction.
-- **FR-334 (fresh):** what AI Office holds is found within a minute, and a change to an issue on GitHub within ten.
-- **FR-335 (speed):** results come back from the server within 500 ms with a year of data: 20 Floors, 10,000 issues, 100,000 chat messages, 2,000 Plans and 10,000 Notices.
-- **FR-336 (for everyone):** it works by keyboard alone, tells a screen reader how many results there are and which is chosen, and fills the screen on a phone, where a button opens it.
+- **FR-355 (what is searched):** issues on each Floor's repository (title and text); the Owner's chats with Managers, Agents and the Terminal; every Plan's latest version; Notices, open or closed; the Guidelines in force; and settings, by name and description, never by value.
+- **FR-356 (matching):** every word must be in the result, as a word or the start of one, in any order and any case.
+- **FR-357 (ranking):** as §3. At most 50 results are shown, with a line saying when there are more.
+- **FR-358 (a result):** its kind, Floor, title, date and a short extract. It can be narrowed by kind and by Floor. Archived Floors are left out unless **Include archived Floors** is ticked.
+- **FR-359 (opening):** an issue opens on GitHub. A chat opens at its message, a Plan on its whiteboard, a Notice on the Notice Board, open or closed, a Guideline at its card and a setting at its place on its page.
+- **FR-360 (no credentials):** text is redacted before it is indexed and again before it is shown, so a credential is not in the index and cannot be found. When a new secret is registered, the index is redacted again.
+- **FR-361 (retention):** an index entry goes with what it came from, in the same transaction.
+- **FR-362 (fresh):** what AI Office holds is found within a minute, and a change to an issue on GitHub within ten.
+- **FR-363 (speed):** results come back from the server within 500 ms with a year of data: 20 Floors, 10,000 issues, 100,000 chat messages, 2,000 Plans and 10,000 Notices.
+- **FR-364 (for everyone):** it works by keyboard alone, tells a screen reader how many results there are and which is chosen, and fills the screen on a phone, where a button opens it.
 
 ## 7. Verification
 
-- **Tests with real Postgres:** each kind found and opened; ranking; filters; archived Floors; redaction; retention; and the time taken at the size in FR-335.
+- **Tests with real Postgres:** each kind found and opened; ranking; filters; archived Floors; redaction; retention; and the time taken at the size in FR-363.
 - **Pen-test case:** credentials in each kind, searched for in the index and in results.
 - **Component and accessibility tests:** the shortcut, arrow keys, Escape, announcements and phone width.
 
 ## 8. Split into issues
 
-1. The index, kept up to date, redacted and in step with retention (FR-327, FR-332 to FR-335).
-2. Searching and ranking (FR-328 to FR-331).
-3. The search box (FR-330, FR-331, FR-336).
+1. The index, kept up to date, redacted and in step with retention (FR-355, FR-360 to FR-363).
+2. Searching and ranking (FR-356 to FR-359).
+3. The search box (FR-358, FR-359, FR-364).

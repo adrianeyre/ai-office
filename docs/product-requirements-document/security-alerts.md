@@ -38,16 +38,16 @@ A Floor learns of a vulnerable dependency only when the code health Sweep is run
 
 ## 6. Functional requirements
 
-- **FR-309 (reading):** once an hour AI Office reads the open Dependabot and code-scanning alerts of each Floor in use.
-- **FR-310 (permissions):** reading needs the App's **Dependabot alerts** and **Code scanning alerts** permissions, read-only. Both are optional, are asked for only when granted, and are never given to a sandbox. For each, Floor Settings says that it is working, that the permission is missing, that GitHub has it turned off for the repository, or that it could not be read.
-- **FR-311 (severities):** a Floor files critical and high alerts by default. The Owner chooses any of critical, high, medium and low, or none, which files nothing.
-- **FR-312 (one issue):** open alerts for one package, or for one code-scanning rule in one file, share one issue. It gives the severity (the highest), the package or file, the fixed version where GitHub gives one, and a link to each alert. An alert is written to at most one issue, even after a restart part-way through filing.
-- **FR-313 (later alerts):** a new alert for a package or rule whose issue is open is added to it as a comment. When that raises its severity, its label changes too. If its issue has closed, the new alert files a new one. An alert that reopens is commented on its own issue, with an info Notice.
-- **FR-314 (order):** issues are filed most severe first, at most 20 in one reading, and the rest at the next. Floor Settings lists the open ones, most severe first.
-- **FR-315 (waiting):** an issue is labelled `security-alert` and `severity:<level>`, never `ai-office`, so no Agent works it until the Owner labels it.
-- **FR-316 (closing):** once none of an issue's alerts is open on GitHub, it is closed with a comment if not handed over, and otherwise only commented on, once. Alerts that cannot be read never count as closed.
-- **FR-317 (untrusted):** alert text is untrusted. It is redacted, cut to a limit and quoted in the issue so that it cannot mention anyone, close its quote or add a label. Agents get it as they get any issue's text: quoted, as data.
-- **FR-318 (events):** filing, adding to, closing and failing to read are events in the Activity Feed.
+- **FR-337 (reading):** once an hour AI Office reads the open Dependabot and code-scanning alerts of each Floor in use.
+- **FR-338 (permissions):** reading needs the App's **Dependabot alerts** and **Code scanning alerts** permissions, read-only. Both are optional, are asked for only when granted, and are never given to a sandbox. For each, Floor Settings says that it is working, that the permission is missing, that GitHub has it turned off for the repository, or that it could not be read.
+- **FR-339 (severities):** a Floor files critical and high alerts by default. The Owner chooses any of critical, high, medium and low, or none, which files nothing.
+- **FR-340 (one issue):** open alerts for one package, or for one code-scanning rule in one file, share one issue. It gives the severity (the highest), the package or file, the fixed version where GitHub gives one, and a link to each alert. An alert is written to at most one issue, even after a restart part-way through filing.
+- **FR-341 (later alerts):** a new alert for a package or rule whose issue is open is added to it as a comment. When that raises its severity, its label changes too. If its issue has closed, the new alert files a new one. An alert that reopens is commented on its own issue, with an info Notice.
+- **FR-342 (order):** issues are filed most severe first, at most 20 in one reading, and the rest at the next. Floor Settings lists the open ones, most severe first.
+- **FR-343 (waiting):** an issue is labelled `security-alert` and `severity:<level>`, never `ai-office`, so no Agent works it until the Owner labels it.
+- **FR-344 (closing):** once none of an issue's alerts is open on GitHub, it is closed with a comment if not handed over, and otherwise only commented on, once. Alerts that cannot be read never count as closed.
+- **FR-345 (untrusted):** alert text is untrusted. It is redacted, cut to a limit and quoted in the issue so that it cannot mention anyone, close its quote or add a label. Agents get it as they get any issue's text: quoted, as data.
+- **FR-346 (events):** filing, adding to, closing and failing to read are events in the Activity Feed.
 
 ## 7. Verification
 
@@ -58,6 +58,6 @@ A Floor learns of a vulnerable dependency only when the code health Sweep is run
 
 ## 8. Split into issues
 
-1. Read alerts with optional permissions, and say what is missing (FR-309, FR-310).
-2. File, group and order the issues (FR-311 to FR-315, FR-317, FR-318).
-3. Follow alerts that close or reopen (FR-313, FR-316).
+1. Read alerts with optional permissions, and say what is missing (FR-337, FR-338).
+2. File, group and order the issues (FR-339 to FR-343, FR-345, FR-346).
+3. Follow alerts that close or reopen (FR-341, FR-344).

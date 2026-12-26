@@ -116,6 +116,19 @@ describe("what each token is minted for", () => {
     ]);
   });
 
+  it("the token that writes asks for Actions when, and only when, the Owner granted it, so Merge Watch may re-run a failed check (FR-204)", async () => {
+    const { fake, server, app } = await setUp();
+    fake.grantPermissions(webShop, { actions: "write" });
+    await app.repository(webShop).installationToken();
+    // Granted to read alone, it would re-run nothing: not asked for.
+    fake.grantPermissions(blog, { actions: "read" });
+    await app.repository(blog).installationToken();
+    expect(server.mintedTokens[0]?.permissions).toEqual({
+      ...appPermissions,
+      actions: "write",
+    });
+  });
+
   it("W1-2: the token that lists the installation's repositories reads metadata only", async () => {
     const { server, app } = await setUp();
     await app.repositories();

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import {
   configChanged,
+  currentChangedBy,
   sameValue,
   settingChanges,
   type EventBus,
@@ -325,6 +326,7 @@ export function createFloors(options: FloorsOptions): Floors {
         reviewedAt: at,
         createdAt: at,
         updatedAt: at,
+        addedBy: await currentChangedBy()(),
       };
       // Added meanwhile, by the Owner or another Floor: theirs is kept.
       if ((await library.add(record)) === "name_taken") {

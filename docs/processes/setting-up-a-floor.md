@@ -192,8 +192,8 @@ These are all AI Office asks for: `appPermissions` in
 `@ai-office/github` holds the same list, and a test fails if this table
 and that list disagree. AI Office also asks for no more each time it
 mints an installation token, whatever the installation was granted: its
-own token asks for this table (and **Workflows**, below, only if you
-granted it), and the token it lists your repositories with asks for
+own token asks for this table (and **Actions** and **Workflows**, below,
+only if you granted them), and the token it lists your repositories with asks for
 **Metadata** alone. So a permission granted beyond the table, by mistake
 or for something else, is in no token AI Office holds.
 
@@ -205,6 +205,12 @@ can do nothing else, and no sandbox gets one.
 
 Not asked for, on purpose:
 
+- **Actions.** Optional. [Merge Watch](../guide/issue-pipeline.md#merge-watch)
+  uses it to re-run a failed GitHub Actions check on the default branch
+  once, before it tells you the branch is broken. Without it the first
+  failure counts, and the Notice says "not re-run, so this may be a flaky
+  test". Give the App **Actions: Read and write** if your tests are
+  sometimes flaky.
 - **Administration.** AI Office never changes a repository's settings
   or its branch protection, so the protection you set below is yours to
   change, not an Agent's. The Manager may never change repository
@@ -262,7 +268,8 @@ first App that is installed on it
 [fine-grained personal access tokens](https://github.com/settings/personal-access-tokens/new)
 for the repositories: one with **Contents**, **Issues** and **Pull
 requests** read and write and **Commit statuses** and **Checks** read
-(**Workflows** too, to let Agents change CI), and one with the same
+(**Workflows** too, to let Agents change CI, and **Actions**, to have
+Merge Watch re-run a failed check), and one with the same
 read-only. Sandboxes are given only the read-only one, as a token cannot
 make narrower ones the way an App does. Add both in the **GitHub** card,
 under **Add an access token**.

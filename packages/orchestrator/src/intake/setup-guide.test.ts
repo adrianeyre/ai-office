@@ -77,6 +77,7 @@ describe("the setup guide, docs/processes/setting-up-a-floor.md", () => {
       .slice(lines.indexOf("Not asked for, on purpose:"))
       .flatMap((line) => /^- \*\*(.+?)\.\*\*/.exec(line)?.[1] ?? []);
     expect(notAsked).toEqual([
+      "Actions",
       "Administration",
       "Workflows",
       "Commit statuses",

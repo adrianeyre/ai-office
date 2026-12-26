@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
@@ -25,6 +26,8 @@ import {
   createBatchBranches,
   createBackups,
   createBatches,
+  createJointBatches,
+  withMergedWork,
   communicationsCapRefusal,
   ownerToolCapRefusal,
   createCapEnforcement,
@@ -59,6 +62,7 @@ import {
   publishingGrillingStore,
   createMemoryCuration,
   createMergeFlow,
+  createMergeWatch,
   createNotices,
   createOfficeSettings,
   createPipeline,
@@ -87,6 +91,9 @@ import {
   createReviewFlow,
   renameRetiredLabels,
   createFloorSkills,
+  createSkillLibrary,
+  createSkillSourceChecker,
+  gitSkillRepository,
   repositoryVerifySkill,
   floorChatSkills,
   createSandboxFactFinder,
@@ -99,7 +106,9 @@ import {
   createStatusUpdates,
   createHourlyStatusUpdates,
   createTokenCaps,
+  createDuplicateCheck,
   createTriage,
+  relatedIssues,
   createVisualEvidence,
   createPreviews,
   createPreviewSuggestions,
@@ -148,6 +157,7 @@ import {
   defaultWatchdogSettings,
   designerRole,
   leastUsedWindowMs,
+  triageActions,
   watchdogLimitsFor,
   type OutboundProxy,
   type PromptCacheTtl,
@@ -1160,6 +1170,23 @@ export async function startOffice(
     logger.warn({ err: error }, "Adrian was not given his own look.");
   }
 
+  // The office Skill library (FR-72), and the daily look at the source of
+  // each Skill imported from Git (FR-319), which changes no Skill.
+  const skillLibrary = createSkillLibrary({
+    store: stores.skills,
+    events,
+    repository: gitSkillRepository({ scratchDir: tmpdir() }),
+  });
+  const skillSources = createSkillSourceChecker({
+    library: skillLibrary,
+    onChecked: (checks) => {
+      logger.info(checks, "Imported Skills' sources were checked.");
+    },
+    onError: (error) => {
+      logger.warn({ err: error }, "Imported Skills' sources were not checked.");
+    },
+  });
+
   // Each Floor's Skills (FR-72): the library's and its repository's, read
   // through the GitHub App for the Manager chat and from the run's clone
   // for a sandbox.
@@ -1219,6 +1246,9 @@ export async function startOffice(
       }
       return { first: batch.issues[0] === issue, check: batch.planCheck };
     },
+    // A break of the default branch counts, once (Merge Watch PRD, FR-214).
+    defaultBranchBreaks: (floorId, issue) =>
+      stores.mergeWatch.blamedFor(floorId, issue),
     github,
     onError: (error) => {
       logger.warn(
@@ -1380,6 +1410,38 @@ export async function startOffice(
     floors: stores.floors,
     github,
   });
+  // Joint Batches (their PRD; ADR 0028): "/goal across web-shop: …" planned
+  // across the Floors it names, each working its part as an ordinary Batch.
+  const jointBatches = createJointBatches({
+    store: stores.jointBatches,
+    floors: stores.floors,
+    agents: workingAgents,
+    github,
+    files: chatFiles,
+    models,
+    defaultModels: () => aiProviders.defaultModels(),
+    pausedAgents: () => capEnforcement.pausedAgents(),
+    issues: managerChatIssues(github),
+    // Made below, once the pipeline is.
+    batches: {
+      create: (...args) => batches.create(...args),
+      endJointPart: (...args) => batches.endJointPart(...args),
+      trigger: () => batches.trigger(),
+    },
+    batchStore: stores.batches,
+    mergeWatch: { since: (floorId, sha) => mergeWatch.since(floorId, sha) },
+    notices,
+    events,
+    chat: (floorId, text, replyTo) =>
+      managerChat.postReport(floorId, text, replyTo ?? undefined),
+    redactor,
+    onError: (error) => {
+      logger.warn(
+        { err: error },
+        "A Joint Batch could not be planned, filed or followed.",
+      );
+    },
+  });
 
   // Each Floor's Manager chat (FR-24), whose "status" is answered with the
   // Manager's status report (FR-23), whose "complete issues …" hands the
@@ -1432,6 +1494,7 @@ export async function startOffice(
     // Contractors (ADR 0004), as above.
     requests: chatRequests,
     sweeps,
+    jointBatches,
     verification: verificationSkill,
     report: (floorId, replyTo) => statusReports.write(floorId, { replyTo }),
     carryOut: (floorId, command) => {
@@ -1637,7 +1700,7 @@ export async function startOffice(
     },
   });
   // GitHub's Security Alerts on each Floor's repository, as issues that wait
-  // for the Owner (Security alerts PRD, FR-309).
+  // for the Owner (Security alerts PRD, FR-337).
   const securityAlerts = createSecurityAlerts({
     store: stores.securityAlerts,
     floors: stores.floors,
@@ -1653,7 +1716,7 @@ export async function startOffice(
     },
   });
   // Office Search's index of every Floor, kept up to date in the background
-  // (Office search PRD, FR-334).
+  // (Office search PRD, FR-362).
   const officeSearch = createOfficeSearch({
     store: stores.search,
     floors: stores.floors,
@@ -1670,7 +1733,7 @@ export async function startOffice(
     },
   });
   // Models tried against each other on past pull requests (Reviewer trials
-  // PRD, FR-339): only the reviewers' Model client and reading GitHub.
+  // PRD, FR-367): only the reviewers' Model client and reading GitHub.
   const reviewerTrials = createReviewerTrials({
     store: stores.reviewerTrials,
     floors: stores.floors,
@@ -1784,6 +1847,7 @@ export async function startOffice(
     githubConnections,
     floorSecrets,
     github,
+    skills: skillLibrary,
     // Made below; a delivery arrives only once the server listens.
     webhookTargets: {
       intake: {
@@ -1793,17 +1857,29 @@ export async function startOffice(
         },
       },
       batches: {
-        trigger: () => batches.trigger(),
+        // What a pull request closed is read first: another Floor's issue
+        // may wait for it.
+        trigger: async () => {
+          await jointBatches.trigger();
+          await batches.trigger();
+        },
       },
       merge: {
         ciChanged: (floorId: string) => {
           mergeFlow.ciChanged(floorId);
         },
       },
+      mergeWatch: {
+        changed: (floorId: string) => {
+          mergeWatch.changed(floorId);
+        },
+      },
       ownerComments: {
         received: (floor, comment) => ownerComments.received(floor, comment),
       },
     },
+    mergeWatch: { status: (floorId) => mergeWatch.status(floorId) },
+    jointBatches,
     webDistDir: config.webDistDir,
     ...(config.trustProxy === undefined
       ? {}
@@ -1913,6 +1989,29 @@ export async function startOffice(
   // The Batches handed over "in one PR" (ADR 0010): every Stage works
   // their issues on the Batch's one branch, into its one pull request.
   const batchBranches = createBatchBranches(stores.batches);
+  // Merge Watch (its PRD; ADR 0024) reads the checks on each Floor's
+  // default branch after every change to it. While one is broken it tells
+  // the Owner, prepares a revert and holds automatic merges.
+  const mergeWatch = createMergeWatch({
+    store: stores.mergeWatch,
+    floors: stores.floors,
+    github,
+    notices,
+    events,
+    pipeline,
+    queue: { enqueue: (work) => workQueue.enqueue(work) },
+    gitIdentity: (floorId) => officeSettings.floorGitIdentity(floorId),
+    scratchDir: config.sandboxes.workDir,
+    onBlamed: (floorId, issue, breaks) =>
+      stores.scorecards.setDefaultBranchBreaks(floorId, issue, breaks),
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "Merge Watch could not read a Floor's default branch; trying again.",
+      );
+    },
+  });
   // The Merge Policy (PRD FR-29) at ready-to-merge, and the "Approve and
   // merge" action of the Notices it raises: the GitHub App merges.
   const mergeFlow = createMergeFlow({
@@ -1924,6 +2023,7 @@ export async function startOffice(
     reviews: stores.reviews,
     batches: stores.batches,
     batchBranches,
+    mergeWatch,
     pipeline,
     // Commits pushed after the reviewers approved go back to them.
     queue: { enqueue: (work) => workQueue.enqueue(work) },
@@ -1975,10 +2075,11 @@ export async function startOffice(
   // Why each issue worked in a Batch exists (Steering work in flight PRD,
   // FR-173): its Goal, the Batch's other issues and the Plan's notes on
   // it, told to every Stage's Agent.
-  const whyOf = whyThisWorkOf(
-    stores.batches,
-    redactor,
-    sendBacks.sentBackSince,
+  // It is also told what the merged work it builds on changed, when it is
+  // part of a Joint Batch (its PRD, FR-331).
+  const whyOf = withMergedWork(
+    whyThisWorkOf(stores.batches, redactor, sendBacks.sentBackSince),
+    jointBatches,
   );
   const execute: ExecuteWork | undefined =
     runner === undefined
@@ -2236,6 +2337,28 @@ export async function startOffice(
     // An issue filed from a Spec is clear by construction: no model is
     // asked of it (Guidelines, Specs and Hooks PRD, FR-115).
     specIssues: (floorId) => specIssues(stores.grilling, floorId),
+    // What is asked for, or done, already waits for the Owner (Duplicate
+    // check PRD).
+    duplicates: createDuplicateCheck({
+      github,
+      models,
+      defaultModels: () => aiProviders.defaultModels(),
+      triage: stores.triage,
+      dismissed: stores.dismissedMatches,
+      related: (floorId, issue) =>
+        relatedIssues(
+          { ...stores, groups: (on) => jointBatches.groups(on) },
+          floorId,
+          issue,
+        ),
+      redactor,
+      onError: (error) => {
+        logger.warn(
+          { err: error },
+          "An issue was not checked for duplicates: triage carries on.",
+        );
+      },
+    }),
     redactor,
     ...memory,
     guidelines: taskGuidelines,
@@ -2262,6 +2385,9 @@ export async function startOffice(
     // A Recurring Goal's Batch queues behind the Owner's work (FR-175).
     scheduledIssue: (floorId: string, issue: number) =>
       stores.batches.scheduledIssue(floorId, issue),
+    // The fix for a broken default branch goes first (FR-213).
+    frontIssue: (floorId: string, issue: number) =>
+      mergeWatch.isFix(floorId, issue),
     // The Role whose turn it is, of those a Plan gave the issue; otherwise
     // the one its triage chose.
     issueRole: async (floorId: string, issue: number) =>
@@ -2362,7 +2488,7 @@ export async function startOffice(
     turns,
     settings: () => officeSettings.intakeSettings(),
     // Issues the App filed as the Owner approved them (FR-81).
-    // And those the Owner adopted in their own words (ADR 0028).
+    // And those the Owner adopted in their own words (ADR 0029).
     approved: async (floorId) =>
       new Set([
         ...(await approvedIssues(stores.grilling, floorId)),
@@ -2376,6 +2502,8 @@ export async function startOffice(
     redactor,
     ...memory,
     guidelines: taskGuidelines,
+    // When an issue of a Joint Batch may start, and its Batch finish.
+    joint: jointBatches,
     // The Spec an issue was filed from, whose design.md the Wrap-up
     // compares the merged work with (FR-117).
     issueSpec: (floorId, issue) => issueSpec(stores.grilling, floorId, issue),
@@ -2529,8 +2657,9 @@ export async function startOffice(
       }
     },
   });
-  // The Owner's choice of a waiting issue's work Role (FR-23), or answer
-  // to triage's questions (FR-183), lets it into the pipeline: intake
+  // The Owner's choice of a waiting issue's work Role (FR-23), answer to
+  // triage's questions (FR-183), or word that it is no duplicate or not
+  // fixed yet (FR-313), lets it into the pipeline: intake
   // looks at once, rather than at its next poll.
   events.subscribe(
     ({ event }) => {
@@ -2538,12 +2667,22 @@ export async function startOffice(
         (event.type === "issue.routed" && event.routedBy === "owner") ||
         (event.type === "owner.comment" &&
           event.action === "answered_triage") ||
-        event.type === "request.adopted"
+        event.type === "request.adopted" ||
+        (event.type === "notice.acted_on" &&
+          (event.action === triageActions.notADuplicate ||
+            event.action === triageActions.notFixedYet))
       ) {
         intake.wake();
       }
     },
-    { types: ["issue.routed", "owner.comment", "request.adopted"] },
+    {
+      types: [
+        "issue.routed",
+        "owner.comment",
+        "request.adopted",
+        "notice.acted_on",
+      ],
+    },
   );
   // Published prices are refreshed at start and once a day.
   const refreshPrices = () => {
@@ -2743,9 +2882,11 @@ export async function startOffice(
     await securityAlerts.stop();
     await officeSearch.stop();
     await reviewerTrials.stop();
+    await skillSources.stop();
     capEnforcement.stop();
     workingAgents.stop();
     await intake.stop();
+    await jointBatches.stop();
     await batches.stop();
     chatReports.stop();
     chatTasks.stop();
@@ -2754,6 +2895,7 @@ export async function startOffice(
     await roleMemoryReview.stop();
     triage.stop();
     mergeFlow.stop();
+    await mergeWatch.stop();
     await watchdog?.stop();
     await statusReports.stop();
     await hourlyStatusUpdates.stop();
@@ -2830,9 +2972,13 @@ export async function startOffice(
   // again (for another Agent of their Role), so they go now.
   settle();
   watchdog?.start();
+  mergeWatch.start();
   statusReports.start();
   hourlyStatusUpdates.start();
   batches.start();
+  await jointBatches.start().catch((error: unknown) => {
+    logger.warn({ err: error }, "The Joint Batches could not be read.");
+  });
   chatReports.start();
   chatTasks.start();
   contractorDepartures.start();
@@ -2849,6 +2995,7 @@ export async function startOffice(
   await reviewerTrials.recover().catch((error: unknown) => {
     logger.warn({ err: error }, "A Reviewer Trial cut short was not ended.");
   });
+  skillSources.start();
   await communications
     .start()
     .then(async () =>

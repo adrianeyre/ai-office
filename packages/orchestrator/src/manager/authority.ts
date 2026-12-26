@@ -138,6 +138,7 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
   deleteBranch: refuse("github_delete_branch"),
   listBranches: (prefix) => client.listBranches(prefix),
   compareBranches: (base, head) => client.compareBranches(base, head),
+  listCommits: (ref, limit) => client.listCommits(ref, limit),
   lastCommitChanging: (path, ref) => client.lastCommitChanging(path, ref),
   mergedPullRequestOf: (sha) => client.mergedPullRequestOf(sha),
   pusherOf: (sha, branch) => client.pusherOf(sha, branch),
@@ -153,6 +154,7 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
   listFiles: (ref) => client.listFiles(ref),
   compareCommits: (base, head) => client.compareCommits(base, head),
 
+  closePullRequest: refuse("github_close_pull_request"),
   createReview: refuse("github_create_review"),
   listReviews: (pullRequest) => client.listReviews(pullRequest),
   listReviewComments: (pullRequest, options) =>
@@ -166,6 +168,8 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
   requiredChecks: (branch) => client.requiredChecks(branch),
   // Their text is untrusted, and only filing issues needs it.
   securityAlerts: refuse("read_security_alerts"),
+  checkOutput: (id) => client.checkOutput(id),
+  rerunFailedChecks: refuse("github_rerun_checks"),
 });
 
 /**
@@ -250,7 +254,7 @@ export function managerChatIssues(app: GitHubApp): ManagerChatIssues {
  * The open issues of a repository, by number and title, read with the
  * Manager's own client, which only reads (ADR 0012): what a chat request
  * may work. Their titles go in the Manager's prompt, so an issue somebody
- * else opened is left out until the Owner labels it (ADR 0028), and one
+ * else opened is left out until the Owner labels it (ADR 0029), and one
  * the Owner adopted has the title the Owner gave it, whoever edited it
  * since.
  */

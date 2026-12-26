@@ -2,7 +2,7 @@ import { handledRequests, type Database } from "@ai-office/db";
 import { and, eq, isNotNull } from "drizzle-orm";
 
 // Which issues of other people's the Owner has adopted or dismissed
-// (Request inbox PRD, FR-325): the `handled_requests` table, or memory for
+// (Request inbox PRD, FR-353): the `handled_requests` table, or memory for
 // tests. None of an issue's text is kept, only its number.
 
 export interface RequestInboxStore {

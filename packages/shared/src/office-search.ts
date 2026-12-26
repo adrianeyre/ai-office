@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Office Search (Office search PRD, FR-327 to FR-336): what the Owner asks,
+// Office Search (Office search PRD, FR-355 to FR-364): what the Owner asks,
 // what comes back, and how words are matched, on the server and in tests.
 
 export const searchKinds = [
@@ -26,7 +26,7 @@ export const searchKindNames: Record<
   setting: { one: "Setting", several: "Settings" },
 };
 
-/** The most results shown (FR-329). */
+/** The most results shown (FR-357). */
 export const maxSearchResults = 50;
 export const maxSearchLength = 200;
 /** Words past this many are left out: more only slow the search. */
@@ -94,7 +94,7 @@ export const foundConversationSchema = z.object({
 export type FoundConversation = z.infer<typeof foundConversationSchema>;
 
 /**
- * A text's words, as they are indexed and looked for (FR-328): runs of
+ * A text's words, as they are indexed and looked for (FR-356): runs of
  * letters and digits, without case. Everything else only separates them.
  */
 export const wordsOf = (text: string): string[] =>

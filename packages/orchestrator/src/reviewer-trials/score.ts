@@ -8,7 +8,7 @@ import {
 
 import type { TrialReview } from "./store.ts";
 
-// How a Reviewer Trial is scored (Reviewer trials PRD, FR-342, FR-345):
+// How a Reviewer Trial is scored (Reviewer trials PRD, FR-370, FR-373):
 // pure functions, over what a Model's verdict blocked and the bugs known.
 
 /** Where a Known Bug is. */

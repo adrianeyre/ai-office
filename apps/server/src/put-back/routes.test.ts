@@ -489,6 +489,7 @@ const edits: Readonly<
         proofsRequired: true,
         ownerOnlyPaths: ["infra/**"],
         changedLinesLimit: 400,
+        mergeWatch: false,
         tokenCaps: { daily: 1_000_000, monthly: 9_000_000 },
         concurrencyLimit: 2,
         priority: 4,

@@ -1,7 +1,7 @@
--- from: 2bf6e80f5b884b618aa7cf1c3c8e72c30072f85975b27e42a355aef8c34db2bd
--- to: d4df7950596b008a2d4f76919d73ed00ad618bc88a390b0528fcf7a12621605d
+-- from: f3dbc617ebf4e4024bbf83c5956235816ba3e9452433cf117ff76335ec2fd421
+-- to: 3d1a79735c338394e46a048dbc4c2b7cabef449f01a94aa68b9b875849289c46
 -- Security Alerts (PRD "Security alerts", #144): each Floor files issues for
--- critical and high alerts until the Owner chooses otherwise (FR-311). None
+-- critical and high alerts until the Owner chooses otherwise (FR-339). None
 -- has been filed yet, so the first reading files them.
 
 ALTER TABLE "floors"

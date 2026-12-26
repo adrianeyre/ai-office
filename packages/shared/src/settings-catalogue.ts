@@ -1,4 +1,4 @@
-// Every setting Office Search can find (Office search PRD, FR-327, FR-331):
+// Every setting Office Search can find (Office search PRD, FR-355, FR-359):
 // its name, what it does, and its place, the page and the element there.
 // Names and words only, never what a setting is set to. A Floor's settings
 // are offered once for each Floor.
@@ -52,6 +52,11 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "floor-merge-policy",
     "Merge Policy",
     "What happens to a pull request that passes its Review Loop.",
+  ),
+  onFloor(
+    "floor-merge-watch",
+    "Merge Watch",
+    "Reads the default branch's checks after every merge, and holds automatic merges while it is broken.",
   ),
   onFloor(
     "floor-round-cap",

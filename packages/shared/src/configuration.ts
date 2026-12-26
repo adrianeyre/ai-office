@@ -140,6 +140,8 @@ export const configurationFloorSchema = floorSettingsSchema
     hourlyStatusUpdates: z.boolean().default(true),
     stallDetection: z.boolean().default(true),
     proofsRequired: z.boolean().default(false),
+    /** Merge Watch (FR-206): on for a configuration exported before it. */
+    mergeWatch: z.boolean().default(true),
     ownerOnlyPaths: ownerOnlyPathsSchema.default([]),
     changedLinesLimit: changedLinesLimitSchema.default(null),
     learnFromCorrections: z.boolean().default(true),

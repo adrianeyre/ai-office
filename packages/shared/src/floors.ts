@@ -172,6 +172,12 @@ export const floorSettingsSchema = z.object({
    */
   proofsRequired: z.boolean(),
   /**
+   * Whether AI Office watches the default branch's checks after each merge
+   * and push (Merge Watch PRD, FR-206), and holds automatic merges while
+   * they are broken.
+   */
+  mergeWatch: z.boolean(),
+  /**
    * Paths whose changes the Merge Policy never merges automatically
    * (Scorecards PRD, FR-122): the pull request goes to the Owner.
    */
@@ -236,7 +242,7 @@ export const floorSettingsSchema = z.object({
    * Token Cap, which an issue's work is held to unless it has its own.
    */
   correctionsTokenCap: tokenCap,
-  /** The Security Alerts issues are filed for (Security alerts PRD, FR-311). */
+  /** The Security Alerts issues are filed for (Security alerts PRD, FR-339). */
   alertSeverities: alertSeveritiesSchema,
   /** Who this Floor's commits are by (FR-68); null uses the office's. */
   gitIdentity: gitIdentitySchema.nullable(),
@@ -253,6 +259,7 @@ export const defaultFloorSettings = {
   roundCap: defaultRoundCap,
   stallDetection: true,
   proofsRequired: false,
+  mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   tokenCaps: { daily: null, monthly: null },

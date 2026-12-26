@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils.ts";
 
 import { ApiRequestError, getJson } from "./api.ts";
 
-// What Office Search opens (Office search PRD, FR-331): a chat at the
+// What Office Search opens (Office search PRD, FR-359): a chat at the
 // message found, though the conversation was cleared or moved on long ago;
 // a Notice closed since; and a page at the setting or card its address
 // names.

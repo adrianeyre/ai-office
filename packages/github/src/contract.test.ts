@@ -61,10 +61,12 @@ interface Harness {
    * would; absent for the real App, which would push them one by one.
    */
   readonly pushCommits?: (branch: string, count: number) => void;
-  /** The fake GitHub, to raise alerts on; absent for the real App. */
-  readonly fake?: FakeGitHub;
   /** GitHub's REST API, for calls with a token; absent in memory. */
   readonly apiUrl?: string;
+  /** The fake's scenario API; absent for the real App. */
+  readonly fake?: FakeGitHub;
+  /** A client whose next token is minted anew, with what is granted now. */
+  readonly reconnect?: () => RepositoryClient;
   close(): Promise<void>;
 }
 
@@ -72,6 +74,8 @@ interface Target {
   readonly name: string;
   /** Why it is skipped, if it is. */
   readonly skip?: string;
+  /** Whether its harness has the fake's scenario API. */
+  readonly scenario?: true;
   setUp(): Promise<Harness>;
 }
 
@@ -79,6 +83,7 @@ const fakeRepository = "adrianeyre/web-shop";
 
 const inMemory: Target = {
   name: "the in-memory fake GitHub",
+  scenario: true,
   setUp() {
     const fake = createFakeGitHub();
     fake.installRepository(fakeRepository);
@@ -117,6 +122,7 @@ const inMemory: Target = {
 
 const overHttp: Target = {
   name: "the App client against the fake GitHub over HTTP",
+  scenario: true,
   async setUp() {
     const fake = createFakeGitHub();
     fake.installRepository(fakeRepository);
@@ -125,6 +131,12 @@ const overHttp: Target = {
     return {
       app: createGitHubApp({ appId: "4242", privateKey, baseUrl: server.url }),
       fake,
+      reconnect: () =>
+        createGitHubApp({
+          appId: "4242",
+          privateKey,
+          baseUrl: server.url,
+        }).repository(fakeRepository),
       repository: fakeRepository,
       apiUrl: server.url,
       pushCommit: (branch, { path, content }) =>
@@ -1008,6 +1020,98 @@ for (const target of [inMemory, overHttp, realApp]) {
           status: "turned_off",
         });
       });
+
+      it("lists a branch's newest commits, with their parents", async () => {
+        const { defaultBranch } = await repo.get();
+        const base = await repo.getBranch(defaultBranch);
+        const branch = `ai-office/contract-history-${run}`;
+        branches.push(branch);
+        await repo.createBranch(branch, base?.sha ?? "");
+        const first = await harness.pushCommit(branch, {
+          path: `ai-office-contract/${randomBytes(6).toString("hex")}.md`,
+          content: "One.\n",
+        });
+        const second = await harness.pushCommit(branch, {
+          path: `ai-office-contract/${randomBytes(6).toString("hex")}.md`,
+          content: "Two.\n",
+        });
+        const listed = await repo.listCommits(branch, 2);
+        expect(listed.map(({ sha }) => sha)).toEqual([second, first]);
+        expect(listed.map(({ parents }) => parents)).toEqual([
+          [first],
+          [base?.sha],
+        ]);
+      });
+
+      it("closes a pull request without merging it", async () => {
+        const { defaultBranch } = await repo.get();
+        const base = await repo.getBranch(defaultBranch);
+        const branch = `ai-office/contract-closed-${run}`;
+        branches.push(branch);
+        await repo.createBranch(branch, base?.sha ?? "");
+        await harness.pushCommit(branch, {
+          path: `ai-office-contract/${randomBytes(6).toString("hex")}.md`,
+          content: "Never merged.\n",
+        });
+        const opened = await repo.createPullRequest({
+          title: "Close me",
+          body: "",
+          head: branch,
+          base: defaultBranch,
+        });
+        expect(await repo.closePullRequest(opened.number)).toMatchObject({
+          number: opened.number,
+          state: "closed",
+          merged: false,
+        });
+      });
+
+      it.runIf(target.scenario === true)(
+        "reads what a check says, and re-runs failed Actions jobs where it may",
+        async () => {
+          const { fake } = harness;
+          if (fake === undefined) {
+            throw new Error("The target has no scenario API.");
+          }
+          const { defaultBranch } = await repo.get();
+          const annotation = {
+            path: "src/cart.ts",
+            line: 4,
+            title: "cart.test.ts",
+            message: "expected 2 to be 3",
+          };
+          const failed = fake.finishCI(harness.repository, defaultBranch, {
+            name: "test",
+            conclusion: "failure",
+            output: { title: "1 failed", annotations: [annotation] },
+          });
+          const elsewhere = fake.finishCI(harness.repository, defaultBranch, {
+            name: "scan",
+            conclusion: "failure",
+            app: "other-ci",
+          });
+          expect(await repo.checkOutput(failed.id)).toEqual({
+            title: "1 failed",
+            summary: "",
+            text: "",
+            annotations: [annotation],
+          });
+          expect(
+            (await repo.listCheckRuns(defaultBranch)).map(({ app }) => app),
+          ).toEqual(["github-actions", "other-ci"]);
+
+          // Actions was not granted.
+          expect(await repo.rerunFailedChecks([failed.id])).toEqual([]);
+          fake.grantPermissions(harness.repository, { actions: "write" });
+          const granted = harness.reconnect?.() ?? repo;
+          expect(
+            await granted.rerunFailedChecks([failed.id, elsewhere.id]),
+          ).toEqual([failed.id]);
+          const [rerun] = await granted.listCheckRuns(defaultBranch);
+          expect(rerun).toMatchObject({ name: "test", status: "in_progress" });
+          expect(rerun?.id).not.toBe(failed.id);
+        },
+      );
 
       it("fails with GitHub's status for what does not exist", async () => {
         await rejectsWith(repo.getIssue(999_999_999), 404);

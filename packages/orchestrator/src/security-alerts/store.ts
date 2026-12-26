@@ -15,7 +15,7 @@ import {
 import { and, asc, eq } from "drizzle-orm";
 
 // Which issue each Security Alert was filed in, and how reading them last
-// went (Security alerts PRD, FR-310, FR-312): the `security_alert_issues`,
+// went (Security alerts PRD, FR-338, FR-340): the `security_alert_issues`,
 // `security_alerts` and `security_alert_reads` tables, or memory for tests.
 
 /** An issue for the alerts of one package, or of one rule in one file. */

@@ -32,7 +32,7 @@ import { floorsQuery } from "./floors.ts";
 import { sessionQuery } from "./session.ts";
 import { useDebounced } from "./use-debounced.ts";
 
-// The search box (Office search PRD, FR-329 to FR-331, FR-336): Ctrl+K, or
+// The search box (Office search PRD, FR-357 to FR-359, FR-364): Ctrl+K, or
 // Cmd+K on a Mac, opens it on any page, and so does a button. What is typed
 // is searched for as the typing pauses. The arrows choose a result and
 // Enter opens it, the box keeping the keyboard throughout; a screen reader

@@ -11,7 +11,7 @@ import { reviewerPrompt } from "../review/prompt.ts";
 import { memoryStores } from "../stores.ts";
 import { createSecurityAlerts } from "./security-alerts.ts";
 
-// Pen-test (Security alerts PRD, FR-317): an alert's words come from
+// Pen-test (Security alerts PRD, FR-345): an alert's words come from
 // whoever wrote the advisory, the manifest or the code. Here each of them
 // gives instructions, mentions a user, links, closes its quote, forges AI
 // Office's marker and carries a credential. In the issue every one stays

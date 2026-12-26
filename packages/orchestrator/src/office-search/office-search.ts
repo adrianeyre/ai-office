@@ -29,15 +29,15 @@ import {
   type SearchDocument,
 } from "./store.ts";
 
-// Office Search (Office search PRD, FR-327 to FR-336): an index of what is
+// Office Search (Office search PRD, FR-355 to FR-364): an index of what is
 // on every Floor, kept up to date in rounds, and searching it. It asks no
 // Model, and only the Owner has it. Every text is redacted before it is
 // indexed and again before it is shown, and when a new secret is registered
-// the whole index is redacted again (FR-332).
+// the whole index is redacted again (FR-360).
 
-/** How often the index is brought up to date (FR-334). */
+/** How often the index is brought up to date (FR-362). */
 const roundMs = 30_000;
-/** How often a Floor's changed issues are read from GitHub (FR-334). */
+/** How often a Floor's changed issues are read from GitHub (FR-362). */
 const issuesEveryMs = 9 * 60_000;
 /** How often all are, so that one deleted on GitHub goes. */
 const allIssuesEveryMs = 24 * 60 * 60_000;

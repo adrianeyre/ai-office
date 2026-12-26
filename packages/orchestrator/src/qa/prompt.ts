@@ -198,7 +198,7 @@ export function qaPrompt(input: QaPromptInput): string {
     ...(input.spec === undefined
       ? []
       : ["", ...qaSpecSection(input.spec, input.budget?.spec)]),
-    ...withWhyThisWork(input.why, "qa"),
+    ...withWhyThisWork(input.why, "qa", input.budget?.mergedWork),
     ...(input.handoff === undefined
       ? []
       : [

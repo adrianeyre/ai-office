@@ -10,8 +10,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RequestInboxCard } from "./request-inbox-card.tsx";
 
-// A Floor's Request inbox card (Request inbox PRD, FR-321, FR-322, FR-324,
-// FR-325): others' text is inert, and never in the boxes the Owner writes
+// A Floor's Request inbox card (Request inbox PRD, FR-349, FR-350, FR-352,
+// FR-353): others' text is inert, and never in the boxes the Owner writes
 // in; adopting and dismissing work from the keyboard.
 
 const at = "2026-12-26T09:00:00.000Z";

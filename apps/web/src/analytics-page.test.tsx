@@ -248,6 +248,7 @@ function scorecardFor(url: URL) {
       premiseRounds: 2,
       premiseRoundsResolved: 1,
       ownerRounds: 2,
+      defaultBranchBreaks: 1,
       tokens: 1_400_000,
       estimatedCostUsd: 12.74,
       tokensPerMergedIssue: 100_000,
@@ -284,6 +285,7 @@ function scorecardFor(url: URL) {
       proofsHeldShare: 0.6,
       planFindingsRaised: 5,
       planFindingsAccepted: 3,
+      defaultBranchBreaks: 1,
       tokens: 500_000,
       estimatedCostUsd: 2,
     },
@@ -614,7 +616,7 @@ describe("the analytics dashboards", () => {
 });
 
 describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => {
-  it("shows work, QA and docs: issues merged, rounds, QA failures, stalls, failures, hand-offs, hand-backs from the Owner and cost per merged issue, with a table view", async () => {
+  it("shows work, QA and docs: issues merged, rounds, QA failures, stalls, failures, hand-offs, hand-backs from the Owner, breaks of the default branch and cost per merged issue, with a table view", async () => {
     const { asked } = stubServer();
     renderAt("/analytics?range=30d");
     const card = await cardOf("Scorecard: work, QA and docs");
@@ -629,6 +631,9 @@ describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => 
     const [first] = within(bars).getAllByRole("listitem");
     fireEvent.focus(first ?? bars);
     expect(card.getByRole("status").textContent).toContain("1.2rounds");
+    expect(card.getByRole("status").textContent).toContain(
+      "1broke the default branch",
+    );
     const table = card.getByRole("table", {
       name: "The Scorecard by Agent: work, QA and docs",
     });
@@ -654,6 +659,7 @@ describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => 
         "2",
         "1",
         "2",
+        "1",
         "100K",
         "$0.91",
       ],
@@ -667,6 +673,7 @@ describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => 
         "3",
         "0",
         "3",
+        "0",
         "0",
         "0",
         "0",
@@ -714,6 +721,7 @@ describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => 
       "60%",
       "5",
       "3",
+      "1",
       "500K",
       "$2.00",
       // Nothing reviewed: none, and zero.
@@ -724,6 +732,7 @@ describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => 
       "–",
       "none",
       "none",
+      "0",
       "0",
       "0",
       "0",

@@ -72,6 +72,7 @@ const floor = (overrides: Partial<Floor> = {}): Floor => ({
   roundCap: 3,
   stallDetection: true,
   proofsRequired: false,
+  mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   previewCommand: "",
@@ -260,7 +261,9 @@ function stubServer(
     agentCaps?: Record<string, FloorTokenUsage["agents"][number]["caps"]>;
     issues?: FloorTokenUsage["issues"];
     /** The Floor's issues in progress; none if absent. */
-    wallBoard?: Pick<FloorWallBoard, "issues" | "agents">;
+    wallBoard?: Partial<
+      Pick<FloorWallBoard, "issues" | "agents" | "mergeWatch">
+    >;
     /** The office-wide sandbox limit; 3 if absent. */
     sandboxLimit?: number;
     /** The Agents in the middle of a task: removing one leaves it leaving. */
@@ -504,6 +507,9 @@ function stubServer(
           queues: [],
           issues: options.wallBoard?.issues ?? [],
           agents: options.wallBoard?.agents ?? [],
+          ...(options.wallBoard?.mergeWatch === undefined
+            ? {}
+            : { mergeWatch: options.wallBoard.mergeWatch }),
         } satisfies FloorWallBoard);
       }
       const teamSize = /^\/api\/floors\/([^/]+)\/team\/([a-z]+)$/.exec(url);
@@ -1272,6 +1278,38 @@ describe("a Floor's own settings page", () => {
       correctionsTime: "17:30",
       correctionsTokenCap: 50_000,
     });
+  });
+
+  it("switches Merge Watch off beside the Merge Policy, saying when there is no CI to watch (Merge Watch PRD, FR-202, FR-206)", async () => {
+    const { calls } = stubServer({
+      floors: [floor()],
+      wallBoard: {
+        mergeWatch: {
+          floorId: "web-shop",
+          state: "no_ci",
+          branch: "main",
+          checks: [],
+          brokenAt: null,
+          held: [],
+        },
+      },
+    });
+    renderAt("/floor-settings/web-shop");
+    const settings = await card("Settings");
+    const watch = settings.getByLabelText<HTMLInputElement>("Merge Watch");
+    expect(watch.checked).toBe(true);
+    await settings.findByText("Not watched: no CI on the default branch");
+    await userEvent.click(watch);
+    await userEvent.click(
+      settings.getByRole("button", { name: "Save settings" }),
+    );
+    expect((await settings.findByRole("status")).textContent).toBe("Saved.");
+    expect(changes(calls).map(({ body }) => body)).toEqual([
+      { mergeWatch: false },
+    ]);
+    expect(
+      settings.queryByText("Not watched: no CI on the default branch"),
+    ).toBeNull();
   });
 
   it("sets the Round Cap from 1 to 100 and stall detection, saying what more rounds cost (FR-28)", async () => {

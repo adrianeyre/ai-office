@@ -52,6 +52,59 @@ const filesAt = async (
   return files;
 };
 
+/** The branch the pull request merges into, merged there on the remote. */
+const mergedOnRemote = async (
+  remote: string,
+  base: string,
+  head: string,
+  method: "merge" | "squash" | "rebase",
+  message: string,
+): Promise<string> => {
+  const tree = await gitIn(remote, "merge-tree", "--write-tree", base, head);
+  const sha = await gitIn(
+    remote,
+    "commit-tree",
+    tree,
+    "-p",
+    base,
+    ...(method === "merge" ? ["-p", head] : []),
+    "-m",
+    message,
+  );
+  await gitIn(remote, "update-ref", `refs/heads/${base}`, sha);
+  return sha;
+};
+
+/**
+ * Merges a pull request on the remote and on the fake alike, as GitHub
+ * does: by the App (or by `actor`), into one commit of its own.
+ */
+export async function mergeOnRemote(
+  fake: FakeGitHub,
+  remote: string,
+  fullName: string,
+  pullRequest: number,
+  options: {
+    readonly actor?: string;
+    readonly method?: "merge" | "squash" | "rebase";
+  } = {},
+): Promise<string> {
+  const { method = "merge" } = options;
+  const current = await fake.repository(fullName).getPullRequest(pullRequest);
+  const sha = await mergedOnRemote(
+    remote,
+    current.base,
+    current.head.name,
+    method,
+    `Merge pull request #${String(pullRequest)}`,
+  );
+  return fake.mergePullRequest(fullName, pullRequest, {
+    ...options,
+    sha,
+    files: Object.fromEntries(await filesAt(remote, sha)),
+  });
+}
+
 export function gitBackedGitHub(fake: FakeGitHub, remote: string): GitHubApp {
   const catchUp = async (client: RepositoryClient) => {
     const refs = await gitIn(
@@ -104,6 +157,32 @@ export function gitBackedGitHub(fake: FakeGitHub, remote: string): GitHubApp {
           await catchUp(client);
           return client.getPullRequest(number);
         },
+        async mergePullRequest(number, options) {
+          await catchUp(client);
+          const { state, head } = await client.getPullRequest(number);
+          if (
+            state !== "open" ||
+            (options.sha !== undefined && options.sha !== head.sha) ||
+            // Not pushed to the remote: only the fake knows it.
+            !(await gitIn(
+              remote,
+              "cat-file",
+              "-e",
+              `${head.sha}^{commit}`,
+            ).then(
+              () => true,
+              () => false,
+            ))
+          ) {
+            return client.mergePullRequest(number, options);
+          }
+          return {
+            sha: await mergeOnRemote(fake, remote, client.fullName, number, {
+              method: options.method,
+              actor: fake.botLogin,
+            }),
+          };
+        },
         async compareCommits(base, head) {
           await catchUp(client);
           return client.compareCommits(base, head);
@@ -115,6 +194,10 @@ export function gitBackedGitHub(fake: FakeGitHub, remote: string): GitHubApp {
         async compareBranches(base, head) {
           await catchUp(client);
           return client.compareBranches(base, head);
+        },
+        async listCommits(ref, limit) {
+          await catchUp(client);
+          return client.listCommits(ref, limit);
         },
         async getFileContent(path, ref) {
           await catchUp(client);

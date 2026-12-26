@@ -36,6 +36,7 @@ const floor = (id: string, name: string) => ({
   roundCap: 3,
   stallDetection: true,
   proofsRequired: false,
+  mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   previewCommand: "",

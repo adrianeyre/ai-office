@@ -9,7 +9,7 @@ import { createFloors } from "../floors/floors.ts";
 import { databaseStores } from "../stores.ts";
 import { createOfficeSearch } from "./office-search.ts";
 
-// The time a search takes with a year of data (Office search PRD, FR-335):
+// The time a search takes with a year of data (Office search PRD, FR-363):
 // 20 Floors, 10,000 issues, 100,000 chat messages, 2,000 Plans and 10,000
 // Notices in Postgres 18, each search within 500 ms. The rows are written
 // by Postgres itself, chats through the index's own query, so that this

@@ -16,7 +16,7 @@ import { canary } from "../pen-test/hostile-content.ts";
 import { databaseStores, memoryStores, type OfficeStores } from "../stores.ts";
 import { createOfficeSearch, type OfficeSearch } from "./office-search.ts";
 
-// Office Search (Office search PRD, §5 and FR-327 to FR-335), in memory and
+// Office Search (Office search PRD, §5 and FR-355 to FR-363), in memory and
 // in Postgres 18: every kind found and where it opens, ranking, filters,
 // archived Floors, retention, redaction (its pen-test), and what changes on
 // GitHub. The time taken with a year of data is office-search.speed.test.ts.
@@ -187,7 +187,7 @@ async function batch(s: Setup, floorId: string, summary: string) {
   };
 }
 
-/** Every kind found, and where each opens (AC2, FR-327, FR-331). */
+/** Every kind found, and where each opens (AC2, FR-355, FR-359). */
 async function everyKind(stores: OfficeStores): Promise<void> {
   const s = await setUp(stores);
   s.github.createIssue("adrianeyre/web-shop", {
@@ -237,7 +237,7 @@ async function everyKind(stores: OfficeStores): Promise<void> {
   expect(await s.find("first thoughts")).toEqual([]);
   expect(await s.find("second thoughts")).toHaveLength(1);
 
-  // The message is shown among those around it (FR-331).
+  // The message is shown among those around it (FR-359).
   await chat(s, "ledger", "Another Floor's");
   await chat(s, "web-shop", "And after it");
   expect(await s.office.conversation("manager", said.id)).toMatchObject({
@@ -257,7 +257,7 @@ async function everyKind(stores: OfficeStores): Promise<void> {
   });
 }
 
-/** Ranking, filters and archived Floors (FR-328 to FR-330). */
+/** Ranking, filters and archived Floors (FR-356 to FR-358). */
 async function ranking(stores: OfficeStores): Promise<void> {
   const s = await setUp(stores);
   for (let number = 1; number <= 14; number += 1) {
@@ -315,7 +315,7 @@ async function ranking(stores: OfficeStores): Promise<void> {
   expect(many.more).toBe(true);
 }
 
-/** What goes, changes or is deleted on GitHub (FR-333, FR-334). */
+/** What goes, changes or is deleted on GitHub (FR-361, FR-362). */
 async function keepingUp(stores: OfficeStores): Promise<void> {
   const s = await setUp(stores);
   const repository = "adrianeyre/web-shop";
@@ -358,7 +358,7 @@ async function keepingUp(stores: OfficeStores): Promise<void> {
 const key = "sk-ant-api03-inanindex-Qw3Er4Ty5Ui6Op7As8Df9";
 const later = "hunter2-the-newly-registered";
 
-/** The pen-test: a credential in each kind (FR-332, AC4). */
+/** The pen-test: a credential in each kind (FR-360, AC4). */
 async function credentials(
   stores: OfficeStores,
   dump: () => Promise<string>,
@@ -440,7 +440,7 @@ describe("Office Search, in Postgres 18", () => {
   );
 
   postgresTest(
-    "deletes an entry with what it came from, in the same transaction (FR-333)",
+    "deletes an entry with what it came from, in the same transaction (FR-361)",
     async ({ database }) => {
       const { db } = database;
       const s = await setUp(databaseStores(db));

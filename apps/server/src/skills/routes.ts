@@ -4,7 +4,9 @@ import {
   type FloorSkills,
   type SkillLibrary,
   type SkillRecord,
+  type SkillVersionRecord,
 } from "@ai-office/orchestrator";
+import type { SkillVersion, SkillVersionDetail } from "@ai-office/events";
 import {
   addSkillRequestSchema,
   floorSkillToggleSchema,
@@ -13,12 +15,14 @@ import {
   reviewSkillRequestSchema,
   skillErrorCodes,
   skillUpdateSchema,
+  updateSkillFromSourceSchema,
   type ApiError,
   type FloorSkillDetail,
   type FloorSkillList,
   type RepositorySkillDetail,
   type Skill,
   type SkillErrorCode,
+  type SkillSourceStatus,
   type SkillSummary,
 } from "@ai-office/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -29,14 +33,19 @@ import { sendFloorError } from "../floors/routes.ts";
 // The office Skill library API (PRD FR-71, FR-72, FR-76), a thin adapter
 // over the orchestrator's Skill library: list Skills, read one in full,
 // add one by upload or from the editor, import one from a Git repository,
-// edit it, review it, turn it on or off, and remove it. Every route needs
-// a signed-in session.
+// edit it, review it, turn it on or off, and remove it; read its versions
+// and go back to one; and check its Git source, read what changed there
+// and update to it (Skill history PRD, FR-316 to FR-322). Every route
+// needs a signed-in session.
 
 const statusFor: Record<SkillErrorCode, number> = {
   [skillErrorCodes.skillNotFound]: 404,
   [skillErrorCodes.skillNameTaken]: 409,
   [skillErrorCodes.skillNotReviewed]: 409,
   [skillErrorCodes.skillChanged]: 409,
+  [skillErrorCodes.skillVersionNotFound]: 404,
+  [skillErrorCodes.noSkillUpdate]: 404,
+  [skillErrorCodes.skillUpdateChanged]: 409,
   [skillErrorCodes.importFailed]: 502,
   [skillErrorCodes.noSkillInRepository]: 422,
   [skillErrorCodes.skillPathRequired]: 422,
@@ -61,8 +70,13 @@ const skillFields = (skill: SkillRecord) => ({
 });
 
 /** A Skill as `GET /api/skills` lists it: its files' paths and sizes. */
-export const skillSummaryBody = (skill: SkillRecord): SkillSummary => ({
+export const skillSummaryBody = (
+  skill: SkillRecord,
+  sourceStatus: SkillSourceStatus | undefined,
+): SkillSummary => ({
   ...skillFields(skill),
+  version: skill.version,
+  sourceStatus: sourceStatus ?? null,
   files: skill.files.map(({ path, content }) => ({
     path,
     bytes: Buffer.byteLength(content),
@@ -73,6 +87,22 @@ export const skillSummaryBody = (skill: SkillRecord): SkillSummary => ({
 export const skillBody = (skill: SkillRecord): Skill => ({
   ...skillFields(skill),
   files: skill.files.map(({ path, content }) => ({ path, content })),
+});
+
+/** A version as `GET /api/skills/:id/versions` lists it. */
+const versionBody = (
+  version: SkillVersionRecord,
+  current: boolean,
+): SkillVersion => ({
+  version: version.version,
+  current,
+  name: version.name,
+  description: version.description,
+  change: version.made.change,
+  at: version.made.at.toISOString(),
+  by: version.made.by,
+  reviewed: version.reviewedAt !== null,
+  commit: version.origin?.commit ?? null,
 });
 
 /** Answers a `SkillError` with its status; anything else is rethrown. */
@@ -92,15 +122,28 @@ interface SkillParams {
   readonly skillId: string;
 }
 
+interface SkillVersionParams extends SkillParams {
+  readonly version: string;
+}
+
+/** A version's number in a path; one that is none matches no version. */
+const versionNumber = (text: string): number =>
+  /^[1-9]\d{0,8}$/.test(text) ? Number(text) : 0;
+
 export function registerSkillRoutes(
   app: FastifyInstance,
   options: { readonly skills: SkillLibrary },
 ): void {
   const { skills } = options;
 
-  app.get("/api/skills", { config: { access: "owner" } }, async () => ({
-    skills: (await skills.list()).map(skillSummaryBody),
-  }));
+  app.get("/api/skills", { config: { access: "owner" } }, async () => {
+    const statuses = await skills.sourceStatuses();
+    return {
+      skills: (await skills.list()).map((skill) =>
+        skillSummaryBody(skill, statuses.get(skill.id)),
+      ),
+    };
+  });
 
   app.get<{ Params: SkillParams }>(
     "/api/skills/:skillId",
@@ -190,6 +233,112 @@ export function registerSkillRoutes(
         request.log.info(
           { skillId: skill.id },
           "A Skill was reviewed and enabled.",
+        );
+        return skillBody(skill);
+      } catch (error) {
+        return sendSkillError(reply, error);
+      }
+    },
+  );
+
+  app.get<{ Params: SkillParams }>(
+    "/api/skills/:skillId/versions",
+    { config: { access: "owner" } },
+    async (request, reply) => {
+      try {
+        const versions = await skills.versions(request.params.skillId);
+        return {
+          versions: versions.map((each, index) =>
+            versionBody(each, index === 0),
+          ),
+        };
+      } catch (error) {
+        return sendSkillError(reply, error);
+      }
+    },
+  );
+
+  app.get<{ Params: SkillVersionParams }>(
+    "/api/skills/:skillId/versions/:version",
+    { config: { access: "owner" } },
+    async (request, reply) => {
+      try {
+        const wanted = versionNumber(request.params.version);
+        const versions = await skills.versions(request.params.skillId);
+        const index = versions.findIndex(({ version }) => version === wanted);
+        const found = versions[index];
+        if (found === undefined) {
+          throw new SkillError(
+            skillErrorCodes.skillVersionNotFound,
+            "The Skill has no such version: only its latest are kept.",
+          );
+        }
+        const detail: SkillVersionDetail = {
+          ...versionBody(found, index === 0),
+          files: found.files.map(({ path, content }) => ({ path, content })),
+        };
+        return detail;
+      } catch (error) {
+        return sendSkillError(reply, error);
+      }
+    },
+  );
+
+  app.post<{ Params: SkillVersionParams }>(
+    "/api/skills/:skillId/versions/:version/restore",
+    { config: { access: "owner" } },
+    async (request, reply) => {
+      try {
+        const skill = await skills.restore(
+          request.params.skillId,
+          versionNumber(request.params.version),
+        );
+        request.log.info(
+          { skillId: skill.id, version: skill.version },
+          "A Skill was taken back to an earlier version.",
+        );
+        return skillBody(skill);
+      } catch (error) {
+        return sendSkillError(reply, error);
+      }
+    },
+  );
+
+  // Reads every Git Skill's source now. It changes no Skill (FR-319).
+  app.post(
+    "/api/skills/check-updates",
+    { config: { access: "owner" } },
+    async () => skills.checkSources(),
+  );
+
+  app.get<{ Params: SkillParams }>(
+    "/api/skills/:skillId/update",
+    { config: { access: "owner" } },
+    async (request, reply) => {
+      try {
+        return await skills.availableUpdate(request.params.skillId);
+      } catch (error) {
+        return sendSkillError(reply, error);
+      }
+    },
+  );
+
+  app.post<{ Params: SkillParams }>(
+    "/api/skills/:skillId/update",
+    { config: { access: "owner" } },
+    async (request, reply) => {
+      const parsed = updateSkillFromSourceSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return sendInvalidRequest(reply, parsed.error);
+      }
+      try {
+        const skill = await skills.updateFromSource(
+          request.params.skillId,
+          parsed.data.digest,
+        );
+        request.log.info(
+          { skillId: skill.id, version: skill.version },
+          "A Skill was updated from its source.",
         );
         return skillBody(skill);
       } catch (error) {

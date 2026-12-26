@@ -1,4 +1,5 @@
 import {
+  notWatchedText,
   pullRequestPath,
   stageNames,
   type Agent,
@@ -358,6 +359,9 @@ export function FloorWallBoardPanel({
                   <li key={reason}>{reason}</li>
                 ))}
               </ul>
+            )}
+            {board.data?.mergeWatch?.state === "no_ci" && (
+              <p className="text-muted-foreground">{notWatchedText}.</p>
             )}
           </>
         )}

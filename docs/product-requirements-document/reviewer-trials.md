@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Built: issue #147 (2026-12-26), but for Merge Watch's confirmed breaks (FR-338), which wait for #114 |
+| **Status** | Built: issue #147 (2026-12-26), but for Merge Watch's confirmed breaks (FR-366), which wait for #114 |
 | **Label** | `prd:reviewer-trials` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
@@ -40,19 +40,19 @@ The Scorecard compares reviewer Models only on live work, where a bug nobody not
 
 ### 6.1 Known Bugs
 
-- **FR-337 (adding):** the Owner gives a pull request's number, a file it changes, a line and what was wrong. AI Office keeps the commits it was reviewed at: the last commit AI Office reviewed, or its head if none. Only a file changed there is accepted.
-- **FR-338 (from Merge Watch):** each break Merge Watch confirms can be added as a Known Bug. *Waits for #114.*
+- **FR-365 (adding):** the Owner gives a pull request's number, a file it changes, a line and what was wrong. AI Office keeps the commits it was reviewed at: the last commit AI Office reviewed, or its head if none. Only a file changed there is accepted.
+- **FR-366 (from Merge Watch):** each break Merge Watch confirms can be added as a Known Bug. *Waits for #114.*
 
 ### 6.2 A trial
 
-- **FR-339 (starting):** the Owner picks two to four Models and a token limit from 50,000 to 5,000,000. One trial runs at a time on a Floor, and the Owner can stop it.
-- **FR-340 (the same work):** each Model gets the same prompt for the same pull requests, as they stood at the review: the diff, the changed files and the issue as it was then.
-- **FR-341 (not told):** the prompt is a live review's. It does not say that it is a trial or that a bug is known. Guidelines and memory are left out, as either may have been written because of the bug.
-- **FR-342 (caught):** a Known Bug is caught by a blocking comment on its file within 10 lines of it. A blocking comment that catches none is counted as a wrong block. The Owner can read each one, since it may have found something real.
-- **FR-343 (limit):** the Models take each pull request in turn. A pull request is started only if what is left should cover it for every Model. When it would not, the trial stops and reports those it finished. A trial cut short by a restart does the same.
-- **FR-344 (no trace elsewhere):** a trial posts nothing on GitHub, moves no issue, records no verdict and does not count on the Scorecard. Its tokens count in Analytics and in the AI Accounts' usage, as they were used.
-- **FR-345 (results):** for each Model: Known Bugs caught, wrong blocks, answers that could not be read, tokens and estimated cost. Results are kept until the Owner deletes them.
-- **FR-346 (events):** starting and ending are events in the Activity Feed.
+- **FR-367 (starting):** the Owner picks two to four Models and a token limit from 50,000 to 5,000,000. One trial runs at a time on a Floor, and the Owner can stop it.
+- **FR-368 (the same work):** each Model gets the same prompt for the same pull requests, as they stood at the review: the diff, the changed files and the issue as it was then.
+- **FR-369 (not told):** the prompt is a live review's. It does not say that it is a trial or that a bug is known. Guidelines and memory are left out, as either may have been written because of the bug.
+- **FR-370 (caught):** a Known Bug is caught by a blocking comment on its file within 10 lines of it. A blocking comment that catches none is counted as a wrong block. The Owner can read each one, since it may have found something real.
+- **FR-371 (limit):** the Models take each pull request in turn. A pull request is started only if what is left should cover it for every Model. When it would not, the trial stops and reports those it finished. A trial cut short by a restart does the same.
+- **FR-372 (no trace elsewhere):** a trial posts nothing on GitHub, moves no issue, records no verdict and does not count on the Scorecard. Its tokens count in Analytics and in the AI Accounts' usage, as they were used.
+- **FR-373 (results):** for each Model: Known Bugs caught, wrong blocks, answers that could not be read, tokens and estimated cost. Results are kept until the Owner deletes them.
+- **FR-374 (events):** starting and ending are events in the Activity Feed.
 
 ## 7. Verification
 
@@ -63,6 +63,6 @@ The Scorecard compares reviewer Models only on live work, where a bug nobody not
 
 ## 8. Split into issues
 
-1. Known Bugs the Owner adds (FR-337).
-2. Running and scoring a trial (FR-339 to FR-346).
-3. Known Bugs from Merge Watch, after #114 (FR-338).
+1. Known Bugs the Owner adds (FR-365).
+2. Running and scoring a trial (FR-367 to FR-374).
+3. Known Bugs from Merge Watch, after #114 (FR-366).

@@ -493,6 +493,7 @@ describe("the Skill library, kept in Postgres 18", () => {
           enabled: true,
           createdAt: new Date(),
           updatedAt: new Date(),
+          versionAt: new Date(),
         }),
       ).rejects.toThrow();
       expect((await library.get(imported.id)).enabled).toBe(false);

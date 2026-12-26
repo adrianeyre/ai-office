@@ -38,6 +38,16 @@ import {
   type TokenCapStore,
 } from "./caps/store.ts";
 import {
+  databaseJointBatchStore,
+  memoryJointBatchStore,
+  type JointBatchStore,
+} from "./joint-batches/store.ts";
+import {
+  databaseMergeWatchStore,
+  memoryMergeWatchStore,
+  type MergeWatchStore,
+} from "./merge-watch/store.ts";
+import {
   databaseFloorStore,
   memoryFloorStore,
   type FloorStore,
@@ -82,6 +92,11 @@ import {
   memoryManagerChatStore,
   type ManagerChatStore,
 } from "./manager/store.ts";
+import {
+  databaseDismissedMatchStore,
+  memoryDismissedMatchStore,
+  type DismissedMatchStore,
+} from "./manager/match-store.ts";
 import {
   databaseTriageStore,
   memoryTriageStore,
@@ -262,6 +277,12 @@ export interface OfficeStores {
   /** Each Floor's Status updates, one a day (FR-23a). */
   readonly statusUpdates: StatusUpdateStore;
   readonly triage: TriageStore;
+  /** The matches of the duplicate check the Owner turned down. */
+  readonly dismissedMatches: DismissedMatchStore;
+  /** Each default branch watched, and each time one broke (Merge Watch). */
+  readonly mergeWatch: MergeWatchStore;
+  /** Goals worked across several Floors (Joint Batches PRD). */
+  readonly jointBatches: JointBatchStore;
   /** The Owner Comments acted on, and each Floor's last poll (ADR 0022). */
   readonly ownerComments: OwnerCommentStore;
   readonly decisions: DecisionStore;
@@ -280,12 +301,12 @@ export interface OfficeStores {
    * repeat (Learning from corrections PRD, FR-222, FR-223).
    */
   readonly corrections: CorrectionStore;
-  /** The issues filed for GitHub's Security Alerts (FR-312). */
+  /** The issues filed for GitHub's Security Alerts (FR-340). */
   readonly securityAlerts: SecurityAlertStore;
-  /** The Request Inbox's issues the Owner adopted or dismissed (FR-325). */
+  /** The Request Inbox's issues the Owner adopted or dismissed (FR-353). */
   readonly requestInbox: RequestInboxStore;
   readonly reviewerTrials: ReviewerTrialStore;
-  /** Office Search's index (Office search PRD, FR-327). */
+  /** Office Search's index (Office search PRD, FR-355). */
   readonly search: OfficeSearchStore;
   /** Each Floor's Hooks and their runs (Guidelines PRD, FR-118 to FR-121). */
   readonly hooks: HookStore;
@@ -323,7 +344,9 @@ export interface OfficeStores {
  * `guideline_proposals`, `corrections`, `guideline_proposal_corrections`,
  * `correction_runs`, `correction_schedules`, `hooks`, `hook_runs`, `hook_push_heads`,
  * `scorecard_records`, `recurring_goals`, `recurring_goal_runs`,
- * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`, `owner_comments`,
+ * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`,
+ * `dismissed_matches`, `merge_watches`, `merge_breaks`, `joint_batches`,
+ * `joint_batch_plans`, `joint_batch_issues`, `owner_comments`,
  * `owner_comment_polls`, `manager_decisions`, `batches`,
  * `plans`, `batch_issues`, `issue_work_turns`, `memory_proposals`,
  * `memory_curations`,
@@ -352,6 +375,9 @@ export const databaseStores = (db: Database): OfficeStores => ({
   grilling: databaseGrillingStore(db),
   statusUpdates: databaseStatusUpdateStore(db),
   triage: databaseTriageStore(db),
+  dismissedMatches: databaseDismissedMatchStore(db),
+  mergeWatch: databaseMergeWatchStore(db),
+  jointBatches: databaseJointBatchStore(db),
   ownerComments: databaseOwnerCommentStore(db),
   decisions: databaseDecisionStore(db),
   floorSkills: databaseFloorSkillToggleStore(db),
@@ -398,6 +424,7 @@ export function memoryStores(): OfficeStores & {
   readonly directChats: ReturnType<typeof memoryDirectChatStore>;
   readonly grilling: ReturnType<typeof memoryGrillingStore>;
   readonly triage: ReturnType<typeof memoryTriageStore>;
+  readonly mergeWatch: ReturnType<typeof memoryMergeWatchStore>;
   readonly ownerComments: ReturnType<typeof memoryOwnerCommentStore>;
   readonly decisions: ReturnType<typeof memoryDecisionStore>;
   readonly hooks: ReturnType<typeof memoryHookStore>;
@@ -449,6 +476,9 @@ export function memoryStores(): OfficeStores & {
     grilling: memoryGrillingStore(),
     statusUpdates: memoryStatusUpdateStore(),
     triage: memoryTriageStore(),
+    dismissedMatches: memoryDismissedMatchStore(),
+    mergeWatch: memoryMergeWatchStore(),
+    jointBatches: memoryJointBatchStore(),
     ownerComments: memoryOwnerCommentStore(),
     decisions: memoryDecisionStore(),
     floorSkills: memoryFloorSkillToggleStore(),

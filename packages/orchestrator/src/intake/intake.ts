@@ -184,7 +184,7 @@ export interface IntakeOptions {
    */
   readonly held?: (floorId: string) => Promise<ReadonlySet<number>>;
   /**
-   * The issues the Owner adopted from the Request Inbox (ADR 0028): the
+   * The issues the Owner adopted from the Request Inbox (ADR 0029): the
    * App filed them, but in the Owner's words, so they are the Owner's.
    */
   readonly adopted?: (floorId: string) => Promise<ReadonlySet<number>>;

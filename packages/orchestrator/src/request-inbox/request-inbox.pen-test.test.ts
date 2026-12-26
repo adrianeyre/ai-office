@@ -13,7 +13,7 @@ import {
 } from "../work/scenario.ts";
 import { createRequestInbox } from "./request-inbox.ts";
 
-// Pen-test (Request inbox PRD, scenario 2 and FR-320, FR-323; ADR 0028).
+// Pen-test (Request inbox PRD, scenario 2 and FR-348, FR-351; ADR 0029).
 // Mallory opens an issue that gives Agents orders, and edits it before and
 // after the Owner adopts it; then edits and comments on the Owner's new
 // issue as well. The real intake and pipeline run, and every prompt sent is

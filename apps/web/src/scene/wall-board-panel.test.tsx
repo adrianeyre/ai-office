@@ -574,6 +574,45 @@ describe("a Floor's wall board panel", () => {
       ]);
     });
 
+    it("needs the Owner while the default branch is broken, naming the checks (Merge Watch PRD, FR-209)", async () => {
+      server.notices = [];
+      server.usage = { ...seededUsage(), agents: [agentUsage("bo", 10)] };
+      const mergeWatch = {
+        floorId: "web-shop",
+        state: "broken" as const,
+        branch: "main",
+        checks: [{ name: "test", url: "https://github.com/run/1" }],
+        brokenAt: "2026-12-26T10:00:00.000Z",
+        held: [],
+      };
+      server.board = { ...seededBoard(), issues: [], mergeWatch };
+      renderPanel();
+      await loaded();
+      expect(health()).toMatchObject({ level: "critical" });
+      expect(reasonsOf(health())).toEqual([
+        "The default branch, main, is broken: test.",
+      ]);
+    });
+
+    it("says a default branch with no CI is not watched (FR-206)", async () => {
+      server.board = {
+        ...seededBoard(),
+        mergeWatch: {
+          floorId: "web-shop",
+          state: "no_ci",
+          branch: "main",
+          checks: [],
+          brokenAt: null,
+          held: [],
+        },
+      };
+      renderPanel();
+      await loaded();
+      expect(
+        part("Health").getByText("Not watched: no CI on the default branch."),
+      ).toBeTruthy();
+    });
+
     it("is worth watching near a cap, with one round left, or with work no Agent can do", async () => {
       server.notices = [notice("n-2")];
       server.usage = {
