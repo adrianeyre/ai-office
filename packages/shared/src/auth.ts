@@ -58,8 +58,9 @@ export const ownerPasswordSchema = z.string().superRefine((password, ctx) => {
 /**
  * A fresh proof of the Owner (A1-3): one of the Owner's passwords, and a
  * TOTP or recovery code when TOTP is on. A change that adds a way to sign
- * in needs one: adding an Owner password, making or widening an API key
- * with UI access, and turning TOTP on. A session begun with an API key
+ * in needs one: adding an Owner password or a Passkey, making or widening
+ * an API key with UI access, and turning TOTP on; so does removing a
+ * Passkey (FR-325). A session begun with an API key
  * cannot give one. Each check counts against the sign-in rate limit and is
  * recorded as a sign-in attempt is (A1-4).
  */
@@ -146,6 +147,11 @@ export const sessionResponseSchema = z.object({
    */
   passwordId: z.string().nullable().default(null),
   /**
+   * The Passkey that signed in, if one did (FR-330); `passwordId` is then
+   * whose it is.
+   */
+  passkeyId: z.string().nullable().default(null),
+  /**
    * The internal hosts an address the Owner gives may name
    * (ALLOWED_INTERNAL_HOSTS, ADR 0007), so the web app's forms agree with
    * the server.
@@ -160,13 +166,15 @@ const signInCredentialSchema = z.object({ id: z.string(), name: z.string() });
 /**
  * The body of `POST /api/logout/everywhere`: how many sessions ended, and
  * what still signs in (A1-3), so the Owner can remove what they do not
- * recognise. Ending sessions removes no password and no API key.
+ * recognise. Ending sessions removes no password, no Passkey and no API key.
  */
 export const signedOutEverywhereSchema = z.object({
   sessionsEnded: z.number().int().min(0),
   stillSignIn: z.object({
     /** The Owner's passwords, the first (set at setup) first. */
     passwords: z.array(signInCredentialSchema),
+    /** The Passkeys made for AI Office's address (FR-330). */
+    passkeys: z.array(signInCredentialSchema).default([]),
     /** API keys with UI access, enabled and not revoked. */
     apiKeys: z.array(signInCredentialSchema),
   }),
@@ -227,6 +235,20 @@ export const apiErrorCodes = {
   /** The first password, set at setup, cannot be removed, only replaced. */
   firstPasswordNotRemovable: "first_password_not_removable",
   ownerPasswordNotFound: "owner_password_not_found",
+  /**
+   * The Passkey, or what its browser sent, was refused (FR-329): never
+   * which check failed, or whether AI Office knows the Passkey.
+   */
+  passkeyRefused: "passkey_refused",
+  /** No challenge to add a Passkey with, or it took too long (FR-329). */
+  passkeyExpired: "passkey_expired",
+  /** No browser can use Passkeys at AI Office's address (FR-331). */
+  passkeysUnavailable: "passkeys_unavailable",
+  /** The Owner has as many Passkeys as they may (FR-323). */
+  tooManyPasskeys: "too_many_passkeys",
+  /** That Passkey is already one of the Owner's. */
+  passkeyExists: "passkey_exists",
+  passkeyNotFound: "passkey_not_found",
 } as const;
 
 /** The body of every API error response. */

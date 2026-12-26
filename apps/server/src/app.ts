@@ -144,6 +144,8 @@ import {
 import { registerAccess } from "./auth/access.ts";
 import { changedByOfSession, registerChangedBy } from "./auth/changed-by.ts";
 import { restoreLimiter } from "./auth/attempts.ts";
+import { passkeyAddress } from "./auth/passkeys.ts";
+import { registerPasskeyRoutes } from "./auth/passkey-routes.ts";
 import { registerOwnerPasswordRoutes } from "./auth/password-routes.ts";
 import { notFoundBody } from "./auth/responses.ts";
 import { createOwnerProof } from "./auth/owner-proof.ts";
@@ -656,7 +658,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const events =
     options.events ?? createEventBus({ store: memoryEventStore() });
   // One limit for every check of the Owner's credentials: sign-ins, and
-  // the fresh proof a change that adds a way to sign in needs (A1-3, A1-4).
+  // the fresh proof a change to how the Owner signs in needs (A1-3, A1-4).
   const loginLimits = { ...defaultLoginLimits, ...options.auth.loginLimits };
   const loginLimiter = createLoginLimiter({ ...loginLimits, now });
   // Gateway Keys presented at /v1: the same limits, apart (I2-3).
@@ -696,6 +698,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     events,
     now,
   });
+  // Where Passkeys are made and accepted (FR-331): PUBLIC_URL's address,
+  // whatever address a request was for.
+  const passkeysAt = passkeyAddress(
+    options.publicUrl ?? "http://localhost:3045",
+  );
   const access = registerAccess(app, {
     store: options.auth.store,
     sessions,
@@ -721,6 +728,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           .map(({ id, name }) => ({ id, name })),
     },
     publicUrl: options.publicUrl,
+    passkeyAddress: passkeysAt,
     setupToken: options.setupToken,
     proveOwner,
   });
@@ -849,6 +857,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerOwnerPasswordRoutes(app, {
     store: options.auth.store,
     settings: officeSettings,
+    now,
+    proveOwner,
+    events,
+    sessions,
+  });
+  registerPasskeyRoutes(app, {
+    store: options.auth.store,
+    ownerProfile: () => officeSettings.ownerProfile(),
+    address: passkeysAt,
+    secureCookie: options.auth.secureCookie,
+    loginLimiter,
     now,
     proveOwner,
     events,

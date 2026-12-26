@@ -92,7 +92,7 @@ export async function signIn(
 ): Promise<void> {
   await page.goto("/login");
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
 /**
@@ -248,11 +248,15 @@ function controller(server: ChildProcess) {
   };
 }
 
-export const test = base.extend<{ office: Office }>({
-  // Playwright reads a fixture's dependencies from its destructuring
-  // pattern, so a fixture that depends on nothing destructures nothing.
-  // eslint-disable-next-line no-empty-pattern
-  office: async ({}, use, testInfo) => {
+export const test = base.extend<{
+  office: Office;
+  /** The host each test's AI Office is opened at, and its PUBLIC_URL's. */
+  publicHost: string;
+}>({
+  // An IP address, unless a test needs a name: no browser makes a passkey
+  // for an address.
+  publicHost: ["127.0.0.1", { option: true }],
+  office: async ({ publicHost }, use, testInfo) => {
     const skipReason = process.env[skipEnv];
     testInfo.skip(skipReason !== undefined, skipReason);
     const serverUrl = process.env[postgresServerEnv];
@@ -288,7 +292,7 @@ export const test = base.extend<{ office: Office }>({
       let started: ChildProcess | undefined;
       for (let attempt = 1; started === undefined; attempt += 1) {
         const [port, gatewayPort] = [await freePort(), await freePort()];
-        baseURL = `http://127.0.0.1:${String(port)}`;
+        baseURL = `http://${publicHost}:${String(port)}`;
         gatewayURL = `http://127.0.0.1:${String(gatewayPort)}`;
         output.length = 0;
         server = spawn(

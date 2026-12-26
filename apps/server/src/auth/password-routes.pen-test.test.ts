@@ -180,6 +180,7 @@ describe("A1-3: a session adds credentials that outlive it, with no fresh proof 
     expect(out.statusCode).toBe(200);
     expect(signedOutEverywhereSchema.parse(out.json()).stillSignIn).toEqual({
       passwords: [{ id: "first", name: "The first password, set at setup" }],
+      passkeys: [],
       apiKeys: [],
     });
     expect(store.state.sessions.size).toBe(0);

@@ -1048,6 +1048,9 @@ above the API keys:
   the first) signs it out everywhere.
 - **Two-factor sign-in**, when on, applies to every password: they share
   the authenticator app's codes.
+- **[Passkeys](running.md#passkeys)** are listed below the passwords. Each
+  belongs to whoever's password confirmed it: it signs in as them, and is
+  removed with their password.
 - **API.** `GET /api/owner-passwords`; `POST` with `{"name", "password",
   "currentPassword"}`, and `"code"` when TOTP is on (`403
   proof_required` without them, or from a session begun with an API key;

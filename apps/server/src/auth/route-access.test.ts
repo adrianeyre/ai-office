@@ -25,6 +25,10 @@ const exemptions: Readonly<Record<string, RouteAccess>> = {
   // cookie that a right password starts.
   "POST /api/login/totp": "sign-in",
   "POST /api/login/api-key": "sign-in",
+  // Signing in with a Passkey (FR-327): the first gives a challenge, the
+  // second needs it signed.
+  "POST /api/login/passkey/options": "sign-in",
+  "POST /api/login/passkey": "sign-in",
   // GitHub's webhook deliveries (FR-8): GitHub has no session, so each is
   // believed only when signed with the webhook secret, and the path is a
   // 404 while webhooks are off.

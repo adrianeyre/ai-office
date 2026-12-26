@@ -37,9 +37,10 @@ describe("the cookie policy", () => {
       .map((cell) => cell.textContent);
     expect(names.sort()).toEqual(
       [
-        // The server's session and two-step sign-in cookies.
+        // The server's session, two-step sign-in and passkey cookies.
         "ai_office_session",
         "ai_office_sign_in",
+        "ai_office_passkey",
         appearanceStorageKey,
         useSceneSettings.persist.getOptions().name,
         useSoundSettings.persist.getOptions().name,
