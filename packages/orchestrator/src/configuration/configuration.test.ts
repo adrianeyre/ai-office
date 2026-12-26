@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import { createFloors } from "../floors/floors.ts";
 import { createOfficeSettings } from "../office/settings.ts";
 import { createSkillLibrary } from "../skills/skills.ts";
+import { noBackupSettings } from "../backups/store.ts";
 import { databaseStores, memoryStores, type OfficeStores } from "../stores.ts";
 import { createFloorTemplateLibrary } from "../templates/library.ts";
 import { loadFloorTemplates } from "../templates/load.ts";
@@ -872,8 +873,23 @@ const cases: Case[] = [
         ...agent,
         extraInstructions: `Call the API with ${aiAccountKey} if stuck.`,
       });
+      // Backups' settings, with their storage's credentials (issue #135).
+      await source.stores.backups.saveSettings({
+        ...noBackupSettings,
+        destination: "s3",
+        s3: {
+          endpoint: "https://s3.example.com",
+          region: "eu-west-2",
+          bucket: "the-owners-backups",
+          folder: "",
+        },
+        s3Credentials: "aio1:1:sealed-storage-credentials",
+        passphrase: "aio1:1:sealed-passphrase",
+      });
       const text = JSON.stringify(await source.configuration.export());
       expect(text).not.toContain(aiAccountKey);
+      expect(text).not.toContain("aio1:");
+      expect(text).not.toContain("the-owners-backups");
       expect(text).toContain("[REDACTED]");
       // And no field that could hold one.
       expect(text).not.toMatch(

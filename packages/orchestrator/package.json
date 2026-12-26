@@ -5,7 +5,8 @@
   "description": "Pipeline, Manager, Batches, Review Loop, caps, Notices.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing/s3": "./src/backups/s3-server.ts"
   },
   "scripts": {
     "typecheck": "tsc",
@@ -22,6 +23,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "testcontainers": "^12.2.1",
     "vitest": "^5.1.0"
   }
 }

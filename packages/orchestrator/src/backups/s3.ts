@@ -1,6 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
 import { Readable } from "node:stream";
-import type { ReadableStream } from "node:stream/web";
 import { setTimeout as delay } from "node:timers/promises";
 
 import {
@@ -90,10 +89,7 @@ export function signedHeaders(request: SignedRequest): Record<string, string> {
   const scope = `${day}/${region}/s3/aws4_request`;
   const text = ["AWS4-HMAC-SHA256", time, scope, sha256(canonical)].join("\n");
   const key = hmac(
-    hmac(
-      hmac(hmac(`AWS4${credentials.secretAccessKey}`, day), region),
-      "s3",
-    ),
+    hmac(hmac(hmac(`AWS4${credentials.secretAccessKey}`, day), region), "s3"),
     "aws4_request",
   );
   return {
@@ -122,9 +118,9 @@ const unescapeXml = (text: string): string =>
   );
 /** The text of each `<name>` in S3's answers, which never nest one. */
 const elements = (xml: string, name: string): string[] =>
-  [...xml.matchAll(new RegExp(`<${name}(?: [^>]*)?>([^]*?)</${name}>`, "g"))].map(
-    ([, content]) => content ?? "",
-  );
+  [
+    ...xml.matchAll(new RegExp(`<${name}(?: [^>]*)?>([^]*?)</${name}>`, "g")),
+  ].map(([, content]) => content ?? "");
 const element = (xml: string, name: string): string | undefined => {
   const [content] = elements(xml, name);
   return content === undefined ? undefined : unescapeXml(content);
@@ -225,10 +221,7 @@ export function createS3Storage(options: S3StorageOptions): BackupStorage {
   };
 
   /** A request, tried again when it fails, unless its host is refused. */
-  const ask = async (
-    method: string,
-    request: S3Request,
-  ): Promise<Response> => {
+  const ask = async (method: string, request: S3Request): Promise<Response> => {
     for (let attempt = 0; ; attempt += 1) {
       try {
         return await once(method, request);
@@ -327,9 +320,9 @@ export function createS3Storage(options: S3StorageOptions): BackupStorage {
     } catch (error) {
       if (uploadId !== undefined) {
         // Left to be removed later if this fails: it is never listed.
-        await once("DELETE", { key, query: { uploadId } }).then(done).catch(
-          () => undefined,
-        );
+        await once("DELETE", { key, query: { uploadId } })
+          .then(done)
+          .catch(() => undefined);
       }
       throw error;
     }
@@ -352,9 +345,7 @@ export function createS3Storage(options: S3StorageOptions): BackupStorage {
 
   const read = async (key: string): Promise<Readable> => {
     const { body } = await ask("GET", { key });
-    return body === null
-      ? Readable.from([])
-      : Readable.fromWeb(body as ReadableStream);
+    return body === null ? Readable.from([]) : Readable.fromWeb(body);
   };
 
   return {

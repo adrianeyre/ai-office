@@ -58,7 +58,9 @@ async function whole(
 }
 
 const again = async function* (chunks: readonly Buffer[]) {
-  yield* chunks;
+  for (const chunk of chunks) {
+    yield await Promise.resolve(chunk);
+  }
 };
 
 const testDatabases = async ({ pool }: TestDatabase): Promise<string[]> =>
@@ -201,12 +203,9 @@ describe("the temporary database of a test restore", () => {
     },
   );
 
-  postgresTest(
-    "is never another database",
-    async ({ database: office }) => {
-      await expect(dropTestDatabase(office.pool, "ai_office")).rejects.toThrow(
-        /not a database AI Office made/,
-      );
-    },
-  );
+  postgresTest("is never another database", async ({ database: office }) => {
+    await expect(dropTestDatabase(office.pool, "ai_office")).rejects.toThrow(
+      /not a database AI Office made/,
+    );
+  });
 });

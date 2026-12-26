@@ -326,11 +326,11 @@ export async function readDump(
   const { into } = options;
   const frames = framesOf(source);
   const next = async () => {
-    const { value, done } = await frames.next();
-    if (done === true) {
+    const frame = await frames.next();
+    if (frame.done === true) {
       throw new DumpError("The Backup was cut short.");
     }
-    return value;
+    return frame.value;
   };
   try {
     const first = await next();

@@ -184,6 +184,12 @@ import {
   type OfficeSettingsStore,
 } from "./office/settings.ts";
 
+import {
+  databaseBackupStore,
+  memoryBackupStore,
+  type BackupStore,
+} from "./backups/store.ts";
+
 /**
  * Where the Office's settings (and its AI Providers'), Floors, Agents, the
  * Role library, Notices, Token Caps and the Agents paused at them, the
@@ -253,6 +259,8 @@ export interface OfficeStores {
   readonly githubRepositories: RepositoryStore;
   /** Each Floor's Floor Secrets, their values sealed (ADR 0023). */
   readonly floorSecrets: FloorSecretStore;
+  /** The Backups' settings, and each Backup made (Backups PRD). */
+  readonly backups: BackupStore;
 }
 
 /**
@@ -267,7 +275,8 @@ export interface OfficeStores {
  * `owner_comment_polls`, `manager_decisions`, `batches`,
  * `plans`, `batch_issues`, `issue_work_turns`, `memory_proposals`,
  * `memory_curations`,
- * `office_memory`, `role_memory`, `github_connections` and `floor_secrets`
+ * `office_memory`, `role_memory`, `github_connections`, `floor_secrets`,
+ * `backup_settings` and `backups`
  * tables; and the
  * storage the histories take.
  */
@@ -308,6 +317,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   githubConnections: databaseGitHubConnectionStore(db),
   githubRepositories: databaseRepositoryStore(db),
   floorSecrets: databaseFloorSecretStore(db),
+  backups: databaseBackupStore(db),
 });
 
 /** Office settings, Floors, Agents, Notices, caps, Skills and chats in memory: for tests. */
@@ -391,5 +401,6 @@ export function memoryStores(): OfficeStores & {
     githubConnections: memoryGitHubConnectionStore(),
     githubRepositories: memoryRepositoryStore(),
     floorSecrets: memoryFloorSecretStore(),
+    backups: memoryBackupStore(),
   };
 }

@@ -210,11 +210,11 @@ export async function* openBackup(
   /** The next `length` bytes, or undefined when the file ends first. */
   const take = async (length: number): Promise<Buffer | undefined> => {
     while (held.length < length) {
-      const { value, done } = await parts.next();
-      if (done === true) {
+      const part = await parts.next();
+      if (part.done === true) {
         return undefined;
       }
-      held = Buffer.concat([held, value]);
+      held = Buffer.concat([held, part.value]);
     }
     const taken = held.subarray(0, length);
     held = held.subarray(length);
@@ -250,11 +250,11 @@ export async function* openBackup(
         yield held;
       }
       for (;;) {
-        const { value, done } = await parts.next();
-        if (done === true) {
+        const part = await parts.next();
+        if (part.done === true) {
           return;
         }
-        yield value;
+        yield part.value;
       }
     })();
     let number = 0;

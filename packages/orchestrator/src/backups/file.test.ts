@@ -30,7 +30,7 @@ const inParts = async function* (bytes: Buffer, size = 700_001) {
   }
 };
 
-const problem = (name: BackupFileError["problem"]) =>
+const problem = (name: BackupFileError["problem"]): unknown =>
   expect.objectContaining({ name: "BackupFileError", problem: name });
 
 const chunk = 1024 * 1024;
@@ -53,13 +53,15 @@ describe("a Backup's file", () => {
       all(sealBackup(inParts(content), passphrase)),
       all(sealBackup(inParts(content), passphrase)),
     ]);
-    expect(one?.equals(two ?? Buffer.alloc(0))).toBe(false);
-    expect(one?.includes("a secret")).toBe(false);
-    expect(one?.includes(passphrase)).toBe(false);
+    expect(one.equals(two)).toBe(false);
+    expect(one.includes("a secret")).toBe(false);
+    expect(one.includes(passphrase)).toBe(false);
   });
 
   it("is refused with a wrong passphrase, before any of it is read", async () => {
-    const file = await all(sealBackup(inParts(Buffer.from("rows")), passphrase));
+    const file = await all(
+      sealBackup(inParts(Buffer.from("rows")), passphrase),
+    );
     await expect(
       all(openBackup(inParts(file), `${passphrase}.`)),
     ).rejects.toEqual(problem("wrong_passphrase"));
@@ -137,7 +139,9 @@ describe("a Backup's file", () => {
   });
 
   it("asks for no more memory than it may, whatever its header says", async () => {
-    const file = await all(sealBackup(inParts(Buffer.from("rows")), passphrase));
+    const file = await all(
+      sealBackup(inParts(Buffer.from("rows")), passphrase),
+    );
     const length = file.readUInt16BE(8);
     const header = JSON.parse(file.toString("utf8", 10, 10 + length)) as {
       key: { N: number };
@@ -166,7 +170,9 @@ describe("a Backup's file", () => {
 
 describe("a dump as a Backup's file", () => {
   it("is compressed, and comes back whole", async () => {
-    const content = Buffer.from("the same words again and again. ".repeat(9999));
+    const content = Buffer.from(
+      "the same words again and again. ".repeat(9999),
+    );
     const file = await all(backupFileOf(inParts(content, 10_000), passphrase));
     expect(file.length).toBeLessThan(content.length / 10);
     expect((await all(dumpIn(inParts(file), passphrase))).equals(content)).toBe(
@@ -185,7 +191,9 @@ describe("a dump as a Backup's file", () => {
   });
 
   it("fails as the file does", async () => {
-    const file = await all(backupFileOf(inParts(randomBytes(5000)), passphrase));
+    const file = await all(
+      backupFileOf(inParts(randomBytes(5000)), passphrase),
+    );
     await expect(
       all(dumpIn(inParts(file.subarray(0, -1)), passphrase)),
     ).rejects.toEqual(problem("changed"));

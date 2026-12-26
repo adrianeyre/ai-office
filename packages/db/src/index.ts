@@ -29,11 +29,7 @@ export {
   type ReadDumpOptions,
   type RowCounts,
 } from "./dump.ts";
-export {
-  loadMigrations,
-  migrationPath,
-  type Migration,
-} from "./migrations.ts";
+export { loadMigrations, migrationPath, type Migration } from "./migrations.ts";
 export {
   deleteConnectionDeliveriesBefore,
   deleteEventsBefore,
