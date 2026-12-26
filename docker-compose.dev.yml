@@ -59,6 +59,31 @@ services:
       - sandboxes
     restart: unless-stopped
 
+  # The preview relay, as docker-compose.yml's: the only way into and out of
+  # a Preview (docker/preview-relay/relay.ts, ADR 0025).
+  preview-relay:
+    image: node:26.10.0-slim@sha256:930557a230abacbc3f4fd9b8648abf8f4bee1e17cb72195dcdfb2f709bc85b33
+    user: node
+    command: ["node", "/relay/preview-relay/relay.ts"]
+    environment:
+      SANDBOX_EGRESS_HOSTS: ${SANDBOX_EGRESS_HOSTS:-}
+    ports:
+      # Where AI Office, on this machine, connects (PREVIEW_RELAY). A
+      # connection goes nowhere without a running Preview's token.
+      - 127.0.0.1:3050:3050
+    volumes:
+      - ./docker/preview-relay/relay.ts:/relay/preview-relay/relay.ts:ro
+      - ./docker/sandbox-relay/relay.ts:/relay/sandbox-relay/relay.ts:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - default
+      - previews
+    restart: unless-stopped
+
 volumes:
   postgres-data:
 
@@ -68,6 +93,12 @@ networks:
   # with inter-container traffic off: nothing else is on it.
   sandboxes:
     name: ai-office-sandboxes
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"
+  # Where AI Office finds the preview relay, as above.
+  previews:
+    name: ai-office-previews
     internal: true
     driver_opts:
       com.docker.network.bridge.enable_icc: "false"

@@ -16,6 +16,8 @@ import {
   webhookSecretContext,
 } from "@ai-office/orchestrator";
 import {
+  backupPassphraseContext,
+  backupS3CredentialsContext,
   floorSecretValueContext,
   githubConnectionSecretContext,
 } from "@ai-office/shared";
@@ -97,6 +99,18 @@ export const sealedColumns: readonly SealedColumn[] = [
     key: "id",
     column: "github_webhook_secret",
     context: () => webhookSecretContext,
+  },
+  {
+    table: "backup_settings",
+    key: "id",
+    column: "passphrase",
+    context: () => backupPassphraseContext,
+  },
+  {
+    table: "backup_settings",
+    key: "id",
+    column: "s3_credentials",
+    context: () => backupS3CredentialsContext,
   },
   {
     table: "github_connections",

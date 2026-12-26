@@ -37,8 +37,22 @@ export const wallBoardQuery = (floorId: string) =>
       ),
   });
 
+/**
+ * The events that change a pull request's Preview, or the head it is held
+ * against (Seeing the change PRD, FR-264).
+ */
+export const previewEventTypes: readonly EventType[] = [
+  "preview.starting",
+  "preview.running",
+  "preview.stopped",
+  "preview.failed",
+  "branch.pushed",
+  "repository.changed",
+];
+
 /** The events that change what a wall board shows. */
 export const wallBoardEventTypes: readonly EventType[] = [
+  ...previewEventTypes,
   ...noticeEventTypes,
   "issue.picked_up",
   "issue.assigned",
@@ -80,6 +94,11 @@ export function useLiveWallBoard(
     { floorId, types: wallBoardEventTypes },
     {
       onEvent: (event, client) => {
+        if (previewEventTypes.includes(event.event.type)) {
+          void client.invalidateQueries({
+            queryKey: ["floors", floorId, "pull-requests"],
+          });
+        }
         refreshWallBoard(client, floorId);
         // A change to the Floor's settings, such as its name.
         refreshFloorsOn(event.event, client);

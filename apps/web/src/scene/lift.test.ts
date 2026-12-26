@@ -40,6 +40,8 @@ const floor = (id: string, name: string, archivedAt: string | null = null) =>
     mergeWatch: true,
     ownerOnlyPaths: [],
     changedLinesLimit: null,
+    previewCommand: "",
+    previewPort: null,
     tokenCaps: { daily: null, monthly: null },
     concurrencyLimit: null,
     priority: 0,

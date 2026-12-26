@@ -25,7 +25,8 @@ import { useSecondFactor } from "./totp-routes.ts";
 // whether a candidate is an Owner password. Replacing an Owner password
 // needs that password itself (A1-9), not just any of them. Giving Agents or
 // API keys more of an outside service needs one too (MCP Servers PRD,
-// FR-290).
+// FR-290), and so does changing the Backups settings, which say where a
+// copy of everything is sent and what opens it.
 
 /**
  * Checks the proof `request` carries. True when it holds; otherwise the

@@ -191,6 +191,8 @@ const cases: Case[] = [
         stallDetection: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
+        previewCommand: "",
+        previewPort: null,
         tokenCaps: { daily: null, monthly: null },
         concurrencyLimit: null,
         planApproval: true,

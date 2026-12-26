@@ -24,13 +24,18 @@ FROM node:${NODE_VERSION}-bookworm@sha256:e6cfc3514df35d1cb534e83f9279a242ad6e57
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # git for the commits, curl and ca-certificates for the GitHub CLI below,
-# jq for the agent's own use. Versions come with the pinned base image:
+# jq for the agent's own use, and Chromium with fonts for the screenshots QA
+# and designers take (Seeing the change PRD, FR-250), which playwright-core
+# below drives. Versions come with the pinned base image:
 # Debian drops exact package versions as security updates land.
 # hadolint ignore=DL3008
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     ca-certificates \
+    chromium \
     curl \
+    fonts-liberation \
+    fonts-noto-color-emoji \
     git \
     jq \
   && rm -rf /var/lib/apt/lists/*

@@ -5,6 +5,7 @@ import {
   roleLines,
   type RoleInstructions,
 } from "../coder/prompt.ts";
+import { qaScreenshotLines } from "../evidence/prompt.ts";
 import { withWhyThisWork, type WhyThisWork } from "../batches/why.ts";
 import { agentTrailer, type TrailerAgent } from "../git/identity.ts";
 import { qaSpecSection, type IssueSpec } from "../grilling/issue-spec.ts";
@@ -101,6 +102,12 @@ export interface QaPromptInput {
    * as it was.
    */
   readonly verifySkill?: boolean;
+  /**
+   * Whether it captures the screens the pull request changes, for the Owner
+   * (Seeing the change PRD, FR-250 to FR-252). Without it, the prompt is as
+   * it was.
+   */
+  readonly takesScreenshots?: boolean;
   /** The repository's memory, redacted, if it has any (FR-53). */
   readonly memory?: string;
   /** The office-wide and Role memory mounted in its sandbox (FR-54, FR-55). */
@@ -217,6 +224,12 @@ export function qaPrompt(input: QaPromptInput): string {
       ? "1. The repository names no test command: find its tests and checks, and run them."
       : `1. Run the tests:${command(test)}`,
     ...roleLines(role),
+    ...(input.takesScreenshots === true
+      ? qaScreenshotLines({
+          defaultBranch: floor.defaultBranch,
+          since: input.shared?.since ?? null,
+        })
+      : []),
     "",
     "## How to work",
     "",

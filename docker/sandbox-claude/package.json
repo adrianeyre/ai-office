@@ -4,6 +4,7 @@
   "description": "What the Claude Code sandbox image installs from npm, at exact versions; package-lock.json records each package's SHA-512, which npm ci checks.",
   "dependencies": {
     "@anthropic-ai/claude-code": "2.1.287",
+    "playwright-core": "1.65.0",
     "pnpm": "12.10.0"
   },
   "allowScripts": {

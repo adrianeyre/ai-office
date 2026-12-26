@@ -95,6 +95,8 @@ const cases: Case[] = [
         mergeWatch: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
+        previewCommand: "",
+        previewPort: null,
         tokenCaps: { daily: null, monthly: null },
         concurrencyLimit: null,
         // Queued work starts in age order with other Floors' (#25).
@@ -506,6 +508,8 @@ describe("Floors, kept in Postgres 18", () => {
         mergeWatch: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
+        previewCommand: "",
+        previewPort: null,
         tokenCaps: { daily: null, monthly: null },
         concurrencyLimit: null,
         priority: 0,

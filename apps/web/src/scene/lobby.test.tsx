@@ -102,6 +102,8 @@ const floor = (id: string, name: string) => ({
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  previewCommand: "",
+  previewPort: null,
   tokenCaps: { daily: null, monthly: null },
   concurrencyLimit: null,
   priority: 0,

@@ -69,7 +69,9 @@ import {
   createGuidelineProposals,
   createGuidelinesAdmin,
   createHookRunner,
+  createBackups,
   createRecurringGoals,
+  noBackupDatabase,
   createHooksAdmin,
   floorChatSkills,
   createRepositoryMemoryShelf,
@@ -77,6 +79,9 @@ import {
   createRoleLibrary,
   createSkillLibrary,
   createBranches,
+  createPreviews,
+  previewDomainProblem,
+  previewHostId,
   createStatusUpdates,
   createWallBoard,
   gitSkillRepository,
@@ -88,6 +93,7 @@ import {
   ModelCallError,
   type Agents,
   type AiProviders,
+  type Backups,
   type Batches,
   type Branches,
   type MergeWatch,
@@ -108,6 +114,8 @@ import {
   type Notices,
   type OfficeStores,
   type OwnerSendBacks,
+  type Previews,
+  type PreviewSuggestions,
   type SharedMemory,
   type RoleLibrary,
   type SkillLibrary,
@@ -116,7 +124,9 @@ import {
   type WorkQueueStore,
 } from "@ai-office/orchestrator";
 import {
+  apiErrorCodes,
   defaultOfficeTokenCaps,
+  type ApiError,
   type FloorTemplate,
   type HealthResponse,
   type Redactor,
@@ -170,10 +180,13 @@ import {
 import { registerEventHistory } from "./events/history.ts";
 import { registerEventStream } from "./events/stream.ts";
 import { registerFloorTemplateRoutes } from "./floor-templates/routes.ts";
+import { registerEvidenceRoutes } from "./evidence/routes.ts";
+import { createPreviewDoor } from "./previews/door.ts";
+import { registerPreviewRoutes } from "./previews/routes.ts";
 import { registerBranchRoutes } from "./branches/routes.ts";
 import { registerFloorRoutes } from "./floors/routes.ts";
 import { registerWorkingNowRoutes } from "./working-now/routes.ts";
-import { gatewayEntry } from "./gateway-entry.ts";
+import { fromPreviewBody, gatewayEntry } from "./gateway-entry.ts";
 import { keepAgentKeys } from "./gateway-keys/agent-keys.ts";
 import { createKeyGuesses } from "./gateway-keys/key-guesses.ts";
 import { createLogHub, type LogHub } from "./gateway-requests/log-hub.ts";
@@ -185,6 +198,7 @@ import { registerConfigurationRoutes } from "./configuration/routes.ts";
 import { registerPricingRoutes } from "./pricing/routes.ts";
 import type { ExchangeRates } from "./office/exchange-rates.ts";
 import { registerOfficeRoutes } from "./office/routes.ts";
+import { registerBackupRoutes } from "./backups/routes.ts";
 import { registerStorageRoutes } from "./storage/routes.ts";
 import { registerTokenCapRoutes } from "./token-caps/routes.ts";
 import { registerAnalyticsRoutes } from "./analytics/routes.ts";
@@ -292,10 +306,23 @@ export interface AppOptions {
    */
   readonly floorSecrets?: FloorSecrets;
   /**
+   * Pull requests' Previews (Seeing the change PRD, ADR 0025). The server
+   * passes its own, run by Docker, and serves them on their own host names;
+   * without them (in tests) there is nowhere to run one.
+   */
+  readonly previews?: Previews;
+  /** The Manager's suggestions of Floors' Start commands (FR-257). */
+  readonly previewSuggestions?: PreviewSuggestions;
+  /**
    * Where office settings, Floors, Agents and Notices live. The server
    * passes their tables; without them (in tests) they are kept in memory.
    */
   readonly stores?: OfficeStores;
+  /**
+   * Backups (ADR 0026). The server passes the ones it started; made from
+   * `stores` when not given (in tests), with no database to back up.
+   */
+  readonly backups?: Backups;
   /**
    * The Notices, with the action handlers their sources registered. Made
    * from `stores` and `events` when not given.
@@ -597,6 +624,19 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     trust === undefined
       ? (request.socket.remoteAddress ?? "")
       : proxyAddr(request, trust);
+  const officeUrl = options.publicUrl ?? "http://localhost:3045";
+  // Previews answer on host names of their own, before anything below, and
+  // their pages may ask AI Office for nothing (FR-262).
+  const door =
+    options.previews === undefined
+      ? undefined
+      : createPreviewDoor({
+          previews: options.previews,
+          officeUrl,
+          onError: (error) => {
+            options.logger.error({ err: error }, "A Preview was not opened.");
+          },
+        });
   const app = Fastify({
     loggerInstance: options.logger,
     // Runs on every request before anything reads it, the request's own log
@@ -606,7 +646,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       believeProxy(request);
       return request.url ?? "/";
     },
-    ...(options.gateway === undefined
+    ...(options.gateway === undefined && door === undefined
       ? {}
       : {
           // The Gateway's `/v1` requests never reach `rewriteUrl` or the
@@ -615,24 +655,28 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           // request history or an AI Provider; the answer carries the
           // security headers (A1-6); and the Gateway Key a client presents
           // is limited and recorded, as a sign-in is (I2-3).
-          serverFactory: gatewayEntry(options.gateway, (request, response) => {
-            believeProxy(request);
-            limitKeyCheck(request, () =>
-              keyGuesses.check(
-                clientAddress(request),
-                request.headers["user-agent"],
-              ),
-            );
-            const headers = securityHeaders({
-              https:
-                servedOverHttps ||
-                (options.trustProxy !== undefined &&
-                  forwardedProto(request) === "https"),
-            });
-            for (const [name, value] of Object.entries(headers)) {
-              response.setHeader(name, value);
-            }
-          }),
+          serverFactory: gatewayEntry(
+            options.gateway,
+            (request, response) => {
+              believeProxy(request);
+              limitKeyCheck(request, () =>
+                keyGuesses.check(
+                  clientAddress(request),
+                  request.headers["user-agent"],
+                ),
+              );
+              const headers = securityHeaders({
+                https:
+                  servedOverHttps ||
+                  (options.trustProxy !== undefined &&
+                    forwardedProto(request) === "https"),
+              });
+              for (const [name, value] of Object.entries(headers)) {
+                response.setHeader(name, value);
+              }
+            },
+            door,
+          ),
         }),
     ...(trust === undefined ? {} : { trustProxy: trust }),
   });
@@ -647,6 +691,28 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       reply.raw.setHeader(name, value);
     }
     done();
+  });
+  // AI Office's API takes no request a page of another site sends, a
+  // Preview's above all: not even one it could not read the answer to, or
+  // that carries no cookie. A local install's Previews are on `localhost`
+  // names too, so this is checked here and not left to the browser (ADR
+  // 0025). What has no page behind it (GitHub, Caddy, a script) sends
+  // neither header.
+  app.addHook("onRequest", async (request, reply) => {
+    if (!/^\/api(?:[/?#]|$)/.test(request.url)) {
+      return;
+    }
+    const site = request.headers["sec-fetch-site"];
+    if (door?.fromPreview(request.raw) === true) {
+      return reply.code(403).send(fromPreviewBody);
+    }
+    if (site === "same-site" || site === "cross-site") {
+      const body: ApiError = {
+        error: apiErrorCodes.csrf,
+        message: "Requests from other sites are refused.",
+      };
+      return reply.code(403).send(body);
+    }
   });
   const now = options.auth.now ?? (() => new Date());
   // The API keys that may use the web app: the Gateway Keys, made below.
@@ -843,6 +909,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
   registerOfficeRoutes(app, {
     settings: officeSettings,
+    publicUrl: officeUrl,
     ...(options.exchangeRates === undefined
       ? {}
       : { exchangeRates: options.exchangeRates }),
@@ -1107,6 +1174,21 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // Each Floor's Recurring Goals (FR-136, ADR 0018): made and changed only
   // by the Owner, in the Floor admin's Recurring Goals card.
   const timeZone = async () => (await officeSettings.ownerProfile()).timeZone;
+  registerBackupRoutes(app, {
+    backups:
+      options.backups ??
+      createBackups({
+        store: stores.backups,
+        database: noBackupDatabase,
+        encryptor: options.auth.encryptor,
+        events,
+        notices,
+        timeZone,
+        appVersion: "0.0.0",
+        now,
+      }),
+    proveOwner,
+  });
   registerRecurringGoalRoutes(app, {
     floors: stores.floors,
     timeZone,
@@ -1388,6 +1470,37 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         now,
       }),
   });
+  // What QA captured of the screens each pull request changes (Seeing the
+  // change PRD, FR-255), for the signed-in Owner alone.
+  registerEvidenceRoutes(app, {
+    evidence: stores.visualEvidence,
+    floors: stores.floors,
+    github: options.github,
+  });
+  registerPreviewRoutes(app, {
+    previews:
+      options.previews ??
+      createPreviews({
+        store: stores.previews,
+        floors: stores.floors,
+        github: options.github ?? {
+          installations: noGitHub,
+          repositories: noGitHub,
+          repository: () => {
+            throw new GitHubNotConfiguredError();
+          },
+        },
+        events,
+        settings: () => officeSettings.previewSettings(),
+        officeUrl,
+        workDir: join(tmpdir(), "ai-office-previews"),
+        now,
+      }),
+    suggestions: options.previewSuggestions,
+    floors: stores.floors,
+    idOfHost: (host) =>
+      previewHostId(host, options.previews?.domain() ?? null, officeUrl),
+  });
   const pricing =
     options.pricing ??
     createPricing({ store: memoryModelPriceStore(), events, now });
@@ -1397,6 +1510,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerConfigurationRoutes(app, {
     proveOwner,
     configuration: createConfiguration({
+      previewDomainProblem: (domain) => previewDomainProblem(domain, officeUrl),
       stores,
       events,
       builtInTemplates: templates,
@@ -1459,6 +1573,12 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     },
     { types: ["floor.archived"] },
   );
+  // Before the server waits for its connections to end: an upgraded one, a
+  // Preview's WebSocket, would keep it waiting.
+  app.addHook("preClose", (done) => {
+    door?.close();
+    done();
+  });
   app.addHook("onClose", (_instance, done) => {
     endRemovedFloors();
     agentKeys.stop();

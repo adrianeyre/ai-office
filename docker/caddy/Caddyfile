@@ -29,6 +29,48 @@
 # none, as on Caddy's own answers when the app is down. The Gateway's /v1
 # answers carry the app's too.
 
+# Previews (ADR 0025) are on a domain of their own, AI_OFFICE_PREVIEW_DOMAIN,
+# each under its own name, and never on this site's: the app answers those
+# names with the Preview alone. With `on_demand`, Caddy gets each name's
+# certificate as it is first opened, once the app says it is a live
+# Preview's (`ask`), so nobody can have it ask for others. With `files`, it
+# serves your own wildcard certificate. A Preview's answers are its app's:
+# the security headers below are not put on them.
+{
+	on_demand_tls {
+		ask http://app:3045/api/preview-certificate
+	}
+}
+
+(preview_tls_on_demand) {
+	tls {
+		on_demand
+	}
+}
+
+(preview_tls_files) {
+	tls /preview-certs/cert.pem /preview-certs/key.pem
+}
+
+*.{$AI_OFFICE_PREVIEW_DOMAIN:previews.invalid} {
+	import preview_tls_{$AI_OFFICE_PREVIEW_TLS:on_demand}
+
+	reverse_proxy app:3045 {
+		header_up X-AI-Office-Proxy {env.PROXY_SECRET}
+		flush_interval -1
+	}
+
+	log {
+		output stdout
+		# A one-time link's token is in its address.
+		format filter {
+			request>uri query {
+				replace link REDACTED
+			}
+		}
+	}
+}
+
 {$AI_OFFICE_DOMAIN} {
 	reverse_proxy app:3045 {
 		header_up X-AI-Office-Proxy {env.PROXY_SECRET}

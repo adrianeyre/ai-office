@@ -94,4 +94,8 @@ export const browser = {
   load(url: string): void {
     window.location.assign(url);
   },
+  /** The same, leaving no way back to the page it was asked from. */
+  replace(url: string): void {
+    window.location.replace(url);
+  },
 };

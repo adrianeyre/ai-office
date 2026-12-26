@@ -37,6 +37,8 @@ const floorOf = (id: string, name: string) => ({
   stallDetection: true,
   proofsRequired: false,
   mergeWatch: true,
+  previewCommand: "",
+  previewPort: null,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   tokenCaps: { daily: null, monthly: null },

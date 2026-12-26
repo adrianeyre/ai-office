@@ -138,6 +138,11 @@ export interface ConfigurationOptions {
   /** Knows the Owner's own secrets, which never leave in an export. */
   readonly redactor?: Redactor;
   /**
+   * Why a preview domain cannot be used here (ADR 0025), such as one on the
+   * same site as AI Office's address; null when it can.
+   */
+  readonly previewDomainProblem?: (domain: string) => string | null;
+  /**
    * The built-in Floor Templates, whose ids and names an imported
    * template of the Owner's cannot take; none when absent.
    */
@@ -171,6 +176,8 @@ const settingsOf = (floor: FloorSettings): FloorSettings => ({
   defaultBranch: floor.defaultBranch,
   setupCommand: floor.setupCommand,
   testCommand: floor.testCommand,
+  previewCommand: floor.previewCommand,
+  previewPort: floor.previewPort,
   mergePolicy: floor.mergePolicy,
   roundCap: floor.roundCap,
   stallDetection: floor.stallDetection,
@@ -267,6 +274,7 @@ export function createConfiguration(
         ...(await stores.tokenCaps.officeCaps()),
       },
       retention: await settings.retentionSettings(),
+      previews: await settings.previewSettings(),
     };
   };
 
@@ -433,7 +441,15 @@ export function createConfiguration(
         );
       },
       retention: () => settings.setRetentionSettings(next.retention),
+      previews: () => settings.setPreviewSettings(next.previews),
     };
+    const domainProblem =
+      next.previews.domain === null
+        ? null
+        : (options.previewDomainProblem?.(next.previews.domain) ?? null);
+    if (domainProblem !== null) {
+      problems.push(domainProblem);
+    }
     for (const key of Object.keys(groups) as (keyof ConfigurationOffice)[]) {
       const current: unknown = office[key];
       const wanted: unknown = next[key];

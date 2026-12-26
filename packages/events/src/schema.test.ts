@@ -10,12 +10,13 @@ import {
 import { exampleEvents } from "./test-support.ts";
 
 describe("officeEventSchema", () => {
-  it("covers Floor, Agent, Contractor, issue, Manager decision, Batch, Joint Batch, Merge Watch, Plan Check, Sweep, Status update, memory, Guideline, sandbox, Grilling Session fact-finding, documents and issues, repository, branch, pull request, review, QA, design review, Handoff, model call, Notice, Owner Comment, refused push, cap, AI Account, config, Connection, Google sign-in, MCP Server, Skill, Role, Floor Template, sign-in and Gateway Key events", () => {
+  it("covers Floor, Agent, Contractor, issue, Manager decision, Batch, Joint Batch, Merge Watch, Plan Check, Sweep, Status update, memory, Guideline, sandbox, Grilling Session fact-finding, documents and issues, repository, branch, pull request, review, QA, design review, Visual Evidence, Preview, Handoff, model call, Notice, Owner Comment, refused push, cap, AI Account, config, Connection, Google sign-in, Backup, MCP Server, Skill, Role, Floor Template, sign-in and Gateway Key events", () => {
     const families = new Set(eventTypes.map((type) => type.split(".")[0]));
     expect([...families].sort()).toEqual(
       [
         "agent",
         "ai_account",
+        "backup",
         "batch",
         "branch",
         "cap",
@@ -41,6 +42,7 @@ describe("officeEventSchema", () => {
         "notice",
         "owner",
         "plan",
+        "preview",
         "pull_request",
         "push",
         "qa",
@@ -54,6 +56,7 @@ describe("officeEventSchema", () => {
         "skill",
         "status_update",
         "sweep",
+        "visual_evidence",
       ].sort(),
     );
     expect(Object.keys(exampleEvents).sort()).toEqual([...eventTypes].sort());

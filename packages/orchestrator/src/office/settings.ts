@@ -29,6 +29,7 @@ import {
   defaultPromptBudgetSettings,
   defaultPromptCacheSettings,
   defaultRetentionSettings,
+  defaultPreviewLimit,
   defaultSandboxConcurrencyLimit,
   defaultUsageThrottlingSettings,
   floorErrorCodes,
@@ -55,6 +56,7 @@ import {
   type PromptCacheTtl,
   type RequestBodiesSettings,
   type RetentionSettings,
+  type PreviewSettings,
   type SandboxSettings,
   type UsageThrottlingSettings,
   defaultWatchdogSettings,
@@ -113,6 +115,9 @@ export interface OfficeSettingsStore {
   /** The office-wide sandbox limit set in the admin; undefined if never. */
   sandboxConcurrencyLimit(): Promise<number | undefined>;
   setSandboxConcurrencyLimit(limit: number, at: Date): Promise<void>;
+  /** The Preview settings set in the admin; each unset one absent. */
+  previews(): Promise<Partial<PreviewSettings>>;
+  setPreviews(settings: PreviewSettings, at: Date): Promise<void>;
   /** Whether the Gateway keeps request bodies; undefined if never set. */
   gatewayStoreBodies(): Promise<boolean | undefined>;
   setGatewayStoreBodies(store: boolean, at: Date): Promise<void>;
@@ -217,6 +222,7 @@ export function memoryOfficeSettingsStore(): OfficeSettingsStore {
   let outboundProxy: StoredOutboundProxy | undefined;
   let decisionModel: Partial<DecisionModelSettings> = {};
   let retention: Partial<RetentionSettings> = {};
+  let previews: Partial<PreviewSettings> = {};
   let budget: Partial<PromptBudgetSettings> = {};
   let webhooks: StoredWebhooks = { enabled: false, sealedSecret: null };
   let profile: OwnerProfile | undefined;
@@ -241,6 +247,11 @@ export function memoryOfficeSettingsStore(): OfficeSettingsStore {
     sandboxConcurrencyLimit: () => Promise.resolve(sandboxLimit),
     setSandboxConcurrencyLimit(limit) {
       sandboxLimit = limit;
+      return Promise.resolve();
+    },
+    previews: () => Promise.resolve({ ...previews }),
+    setPreviews(settings) {
+      previews = { ...settings };
       return Promise.resolve();
     },
     gatewayStoreBodies: () => Promise.resolve(storeBodies),
@@ -451,6 +462,30 @@ export function databaseOfficeSettingsStore(db: Database): OfficeSettingsStore {
     },
     async setSandboxConcurrencyLimit(limit, at) {
       const values = { sandboxConcurrencyLimit: limit, updatedAt: at };
+      await db
+        .insert(officeSettings)
+        .values({ id: 1, ...values })
+        .onConflictDoUpdate({ target: officeSettings.id, set: values });
+    },
+    async previews() {
+      const [row] = await db
+        .select({
+          domain: officeSettings.previewDomain,
+          limit: officeSettings.previewLimit,
+        })
+        .from(officeSettings)
+        .where(eq(officeSettings.id, 1));
+      return {
+        ...(row?.domain == null ? {} : { domain: row.domain }),
+        ...(row?.limit == null ? {} : { limit: row.limit }),
+      };
+    },
+    async setPreviews(settings, at) {
+      const values = {
+        previewDomain: settings.domain,
+        previewLimit: settings.limit,
+        updatedAt: at,
+      };
       await db
         .insert(officeSettings)
         .values({ id: 1, ...values })
@@ -706,6 +741,7 @@ export function databaseOfficeSettingsStore(db: Database): OfficeSettingsStore {
           connectionDeliveriesDays:
             officeSettings.retentionConnectionDeliveriesDays,
           scorecardDays: officeSettings.retentionScorecardDays,
+          visualEvidenceDays: officeSettings.retentionVisualEvidenceDays,
         })
         .from(officeSettings)
         .where(eq(officeSettings.id, 1));
@@ -725,6 +761,7 @@ export function databaseOfficeSettingsStore(db: Database): OfficeSettingsStore {
         retentionActivityDays: settings.activityDays,
         retentionConnectionDeliveriesDays: settings.connectionDeliveriesDays,
         retentionScorecardDays: settings.scorecardDays,
+        retentionVisualEvidenceDays: settings.visualEvidenceDays,
         updatedAt: at,
       };
       await db
@@ -928,6 +965,13 @@ export interface OfficeSettings {
   sandboxSettings(): Promise<SandboxSettings>;
   /** Sets the office-wide sandbox limit, recording that it changed. */
   setSandboxSettings(settings: SandboxSettings): Promise<SandboxSettings>;
+  /** The preview domain, none until it is set, and the limit of 1. */
+  previewSettings(): Promise<PreviewSettings>;
+  /**
+   * Sets them, recording which changed. Whether the domain may be used is
+   * for the caller to have checked (`previewDomainProblem`).
+   */
+  setPreviewSettings(settings: PreviewSettings): Promise<PreviewSettings>;
   /** Whether the AI Gateway keeps request bodies: on until it is set. */
   requestBodiesSettings(): Promise<RequestBodiesSettings>;
   /** Turns body storage on or off, recording that it changed. */
@@ -1156,6 +1200,35 @@ export function createOfficeSettings(options: {
         );
       }
       return { concurrencyLimit };
+    },
+
+    async previewSettings() {
+      return {
+        domain: null,
+        limit: defaultPreviewLimit,
+        ...(await store.previews()),
+      };
+    },
+
+    async setPreviewSettings(settings) {
+      const current = {
+        domain: null,
+        limit: defaultPreviewLimit,
+        ...(await store.previews()),
+      };
+      await store.setPreviews(settings, now());
+      const changes = settingChanges(
+        current,
+        settings,
+        (["domain", "limit"] as const).filter(
+          (key) => current[key] !== settings[key],
+        ),
+        { prefix: "previews." },
+      );
+      if (changes.length > 0) {
+        await events.publish(configChanged({ scope: "office" }, changes));
+      }
+      return { ...settings };
     },
 
     async requestBodiesSettings() {

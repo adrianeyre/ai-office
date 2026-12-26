@@ -42,6 +42,14 @@ export const sandboxNetwork = "ai-office-pen-test-sandboxes";
  * packages/orchestrator/src/sandbox/docker.ts.
  */
 export const sandboxNetworkLabel = "ai-office.sandbox-network";
+
+/**
+ * The label on each Preview's container and its own network, valued with
+ * the network its preview relay is on: `previewLabel` in
+ * packages/orchestrator/src/previews/container.ts.
+ */
+export const previewLabel = "ai-office.preview";
+export const previewNetwork = "ai-office-pen-test-previews";
 export const postgresVolume = "ai-office-pen-test-postgres-data";
 export const image = "ai-office:pen-test";
 export const defaultPort = "3145";
@@ -548,9 +556,17 @@ export function standUp(
     "stub-upstream",
   ]);
   docker.run([...stack, "run", "--rm", "ai-accounts"]);
-  // The app, and the sandbox relay: the sandboxes' one way to the AI Gateway
-  // and out (pen-testing S2-1).
-  docker.run([...stack, "up", "--detach", "--wait", "app", "sandbox-relay"]);
+  // The app, the sandbox relay: the sandboxes' one way to the AI Gateway
+  // and out (pen-testing S2-1), and the preview relay (ADR 0025).
+  docker.run([
+    ...stack,
+    "up",
+    "--detach",
+    "--wait",
+    "app",
+    "sandbox-relay",
+    "preview-relay",
+  ]);
   // The fixtures and the hostile-content corpus (E2, #188), once the app is up.
   docker.run([...stack, "run", "--rm", "seed"]);
 
@@ -748,8 +764,9 @@ export const teardownList = (
   credentialsDir = "",
 ): string[] => [
   `every sandbox container, on a network of its own or on the ${sandboxNetwork} network, and those networks of their own`,
+  "every Preview's container, and its network",
   `the stack's containers (project ${projectName})`,
-  `its networks, ${projectName}_default and ${sandboxNetwork}`,
+  `its networks, ${projectName}_default, ${sandboxNetwork} and ${previewNetwork}`,
   `its database volume, ${postgresVolume}`,
   workDir === ""
     ? "its sandbox work directory (none is set)"
@@ -866,6 +883,23 @@ export function teardown(
     );
   }
 
+  // Previews the app started, and their networks, by their label.
+  const previewFilter = ["--filter", `label=${previewLabel}=${previewNetwork}`];
+  const previews = docker.lines(["ps", "--all", "--quiet", ...previewFilter]);
+  if (previews.length > 0) {
+    docker.run(["rm", "--force", "--volumes", ...previews]);
+    removed.push(
+      `${String(previews.length)} Preview container(s): ${previews.join(", ")}`,
+    );
+  }
+  const previewNetworks = docker.lines([
+    "network",
+    "ls",
+    "--format",
+    "{{.Name}}",
+    ...previewFilter,
+  ]);
+
   const named = (kind: "network" | "volume") =>
     docker.lines([
       kind,
@@ -890,6 +924,11 @@ export function teardown(
   if (sandboxNetworks.length > 0) {
     docker.run(["network", "rm", ...sandboxNetworks]);
     removed.push(`sandbox network(s): ${sandboxNetworks.join(", ")}`);
+  }
+
+  if (previewNetworks.length > 0) {
+    docker.run(["network", "rm", ...previewNetworks]);
+    removed.push(`Preview network(s): ${previewNetworks.join(", ")}`);
   }
 
   // Anything `down` left behind is removed by name; then no volume may

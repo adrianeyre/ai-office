@@ -9,6 +9,7 @@ import {
   gatewayRequests,
   scorecardRecords,
   signInEvents,
+  visualEvidence,
   type Database,
 } from "@ai-office/db";
 import {
@@ -50,8 +51,8 @@ export function memoryStorageStore(): StorageStore {
   };
 }
 
-/** Each category's table, as Postgres names it. */
-const tables: Record<StorageCategory, string> = {
+/** Each category's table (or tables), as Postgres names it. */
+const tables: Record<StorageCategory, string | readonly string[]> = {
   activity: "events",
   request_bodies: "gateway_request_bodies",
   requests: "gateway_requests",
@@ -59,6 +60,7 @@ const tables: Record<StorageCategory, string> = {
   sign_ins: "sign_in_events",
   connection_deliveries: "connection_deliveries",
   scorecards: "scorecard_records",
+  visual_evidence: ["visual_evidence", "visual_evidence_images"],
 };
 
 const bytesOf = async (db: Database, table: string): Promise<number> => {
@@ -110,6 +112,10 @@ const countsOf = async (
         return db
           .select({ rows: count(), oldest: min(scorecardRecords.endedAt) })
           .from(scorecardRecords);
+      case "visual_evidence":
+        return db
+          .select({ rows: count(), oldest: min(visualEvidence.createdAt) })
+          .from(visualEvidence);
     }
   })();
   return { rows: row?.rows ?? 0, oldest: row?.oldest ?? null };
@@ -124,7 +130,11 @@ export function databaseStorageStore(db: Database): StorageStore {
         categories.push({
           category,
           rows,
-          bytes: await bytesOf(db, tables[category]),
+          bytes: (
+            await Promise.all(
+              [tables[category]].flat().map((table) => bytesOf(db, table)),
+            )
+          ).reduce((total, bytes) => total + bytes, 0),
           oldest: oldest?.toISOString() ?? null,
         });
       }
@@ -171,6 +181,13 @@ export function databaseStorageStore(db: Database): StorageStore {
           const deleted = await db
             .delete(scorecardRecords)
             .where(lt(scorecardRecords.endedAt, before));
+          return deleted.rowCount ?? 0;
+        }
+        case "visual_evidence": {
+          // Its images go with it.
+          const deleted = await db
+            .delete(visualEvidence)
+            .where(lt(visualEvidence.createdAt, before));
           return deleted.rowCount ?? 0;
         }
       }
