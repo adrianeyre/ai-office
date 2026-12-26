@@ -118,6 +118,10 @@ _Avoid_: Combined PR, mega-PR, stacked PRs
 The Manager's proposal for a Batch (order, dependencies, assignments), shown on the Floor's whiteboard.
 _Avoid_: Roadmap, schedule
 
+**Forecast**:
+The range of working time and tokens a Plan will probably take, worked out from past issues of the same Sizes and updated as its Batch runs.
+_Avoid_: Estimate, ETA, deadline
+
 **Kickoff**:
 The meeting-room step where the Manager presents a Plan and each assigned Agent acknowledges it once.
 _Avoid_: Meeting, standup, briefing
@@ -145,6 +149,18 @@ _Avoid_: Mention, command
 **Send back**:
 The Owner returning work to the coder with a note, by an Owner Comment or from AI Office, whether it is in review, QA, docs or `needs-human`. A round the Owner sends back counts toward no Round Cap.
 _Avoid_: Reject, bounce
+
+**Correction**:
+A change to an Agent's work or Plan that the Owner asked for, or that a reviewer blocked on and the coder made. Ones that repeat become proposed Guidelines.
+_Avoid_: Feedback, lesson, mistake
+
+**Visual Evidence**:
+Screenshots of the screens a pull request changes, before and after, taken by QA and kept in AI Office for the Owner's approval.
+_Avoid_: Snapshot, visual test
+
+**Preview**:
+A pull request's branch running for the Owner to use in their browser, at an address of its own, until it is idle or the pull request closes.
+_Avoid_: Staging, deployment, demo
 
 **Skill**:
 A named, reusable set of instructions an Agent can follow, run by the Owner with `/skill-name` or chosen by the Manager.
@@ -220,6 +236,10 @@ _Avoid_: Integration, channel, plugin
 A periodic summary that a Connection sends of what happened since the last one, instead of or as well as individual messages.
 _Avoid_: Report, newsletter, roundup
 
+**Put back**:
+The Owner returning a setting to an earlier value from its entry in the Activity Feed.
+_Avoid_: Undo, revert (a pull request's), rollback
+
 **Activity Feed**:
 The complete, read-only record of everything that happens in the Office, filterable by Floor, Agent and issue.
 _Avoid_: Log, history, timeline
@@ -229,6 +249,18 @@ _Avoid_: Log, history, timeline
 **Token Cap**:
 A limit on tokens an Agent may use in a period, set office-wide by default and overridable per Floor, per Agent and per issue.
 _Avoid_: Budget, quota, spend limit
+
+**Spend Cap**:
+A daily or monthly limit in money on requests to AI Accounts billed by use, for the Office or one Floor. Subscriptions never count.
+_Avoid_: Budget, billing limit
+
+**Headroom Check**:
+The check, before an issue's first work starts, that its Token Caps can probably finish it and an AI Account is available to serve it.
+_Avoid_: Capacity check, pre-flight
+
+**Work Hours**:
+The hours in which a Floor's Agents may start work. A Stage already running finishes.
+_Avoid_: Quiet hours (a Connection's), shift, schedule
 
 **Review Loop**:
 The repeated cycle of reviewer Agents reviewing a pull request and the coder Agent fixing blocking comments, until all reviewers approve or the Round Cap is reached.
@@ -258,6 +290,14 @@ _Avoid_: Loop detection, early stop
 The one round of a Review Loop, after it first stalls, in which the coder writes down the assumption its failed fixes shared and tests it directly before fixing again or answering the reviewer. Only a second stall hands the pull request to the Owner. It counts toward the Round Cap.
 _Avoid_: Retry, reset round
 
+**Merge Watch**:
+AI Office following a Floor's default branch after each change to it. When a check that passed before now fails, the branch is broken: automatic merges pause and the Owner is told.
+_Avoid_: Post-merge check, build monitor
+
+**Suspect**:
+A merge or push that may have broken a default branch, because it came after the last commit on which the failed check passed.
+_Avoid_: Culprit, offender
+
 **Merge Policy**:
 A Floor's rule for what happens when a pull request passes its Review Loop: merge automatically, or send it to the Owner via a Notice. Overridable per issue.
 _Avoid_: Auto-merge setting, approval mode
@@ -269,3 +309,9 @@ _Avoid_: Protected path, sensitive file, CODEOWNERS
 **Scorecard**:
 How the work of each Agent, Role and Model has turned out: issues merged, rounds needed, failures, stalls, hand-offs to the Owner and what each merged issue cost. Work counts toward the Model that actually served it.
 _Avoid_: Leaderboard, performance, stats
+
+## Safekeeping
+
+**Backup**:
+An encrypted copy of AI Office's whole database, made daily, kept where the Owner chooses, and shown to restore.
+_Avoid_: Dump, snapshot, export (a configuration export is something else)
