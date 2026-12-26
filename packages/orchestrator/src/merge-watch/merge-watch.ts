@@ -371,7 +371,7 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
         suspects[suspects.length - 1] = { ...last, before };
         continue;
       }
-      if (merged === undefined || merged.base !== floor.defaultBranch) {
+      if (merged?.base !== floor.defaultBranch) {
         const by = await client.pusherOf(commit.sha, floor.defaultBranch);
         suspects.push({
           kind: "push",
@@ -975,7 +975,6 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
     notices.registerAction(
       mergeWatchActions.fix,
       choice(async (floor, client, record) => {
-        let current = record;
         const marker = fixMarker(record.id);
         const filed =
           record.fixIssue === null
@@ -1011,7 +1010,7 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
         }
         // Recorded first: its work is queued at the front because of it.
         const first = record.choice !== "fix";
-        current = await update(record, {
+        const chosen = await update(record, {
           choice: "fix",
           fixIssue: issue.number,
         });
@@ -1022,7 +1021,7 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
             issue,
           );
         }
-        await blame(current);
+        await blame(chosen);
         if (first) {
           await publish({
             type: "merge_watch.chosen",

@@ -60,7 +60,8 @@ export function jointFloorsOf(
         `No Floor in use is called ${quotedName(name)}. ${
           inUse.length <= 1
             ? "This is the only Floor."
-            : `The other Floors are ${inUse
+            : `The other Floors are ${[...inUse]
+                .sort((one, two) => one.name.localeCompare(two.name))
                 .filter(({ id }) => id !== lead.id)
                 .map((other) => other.name)
                 .join(", ")}.`

@@ -322,7 +322,7 @@ export function createJointBatches(options: JointBatchesOptions): JointBatches {
     const floors: FloorRecord[] = [];
     for (const floorId of joint.floorIds) {
       const floor = await options.floors.get(floorId);
-      if (floor === undefined || floor.archivedAt !== null) {
+      if (floor?.archivedAt !== null) {
         throw new NotPlanned(`the Floor ${floor?.name ?? floorId} is archived`);
       }
       floors.push(floor);
@@ -500,7 +500,10 @@ export function createJointBatches(options: JointBatchesOptions): JointBatches {
       floors,
       signal,
     };
-    type Drafted = { draft: JointPlanDraft; items: readonly JointPlanItem[] };
+    interface Drafted {
+      draft: JointPlanDraft;
+      items: readonly JointPlanItem[];
+    }
     const askPlan = (): Promise<Drafted> =>
       ask<JointPlanDraft, Drafted>(
         conversation,
@@ -998,7 +1001,7 @@ export function createJointBatches(options: JointBatchesOptions): JointBatches {
       try {
         const floor = await options.floors.get(kept.floorId);
         // Work on archived Floors stops (FR-9).
-        if (floor === undefined || floor.archivedAt !== null) {
+        if (floor?.archivedAt !== null) {
           continue;
         }
         const read = await readIssue(joint, floor, kept);
@@ -1476,8 +1479,7 @@ export function createJointBatches(options: JointBatchesOptions): JointBatches {
           filed === undefined ? undefined : await store.get(filed.jointBatchId);
         if (
           filed !== undefined &&
-          joint !== undefined &&
-          filed.version === joint.approvedVersion &&
+          filed.version === joint?.approvedVersion &&
           !stopping.has(joint.id) &&
           ["planning", "awaiting_approval", "in_progress"].includes(
             joint.status,

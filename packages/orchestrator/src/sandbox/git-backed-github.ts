@@ -164,7 +164,12 @@ export function gitBackedGitHub(fake: FakeGitHub, remote: string): GitHubApp {
             state !== "open" ||
             (options.sha !== undefined && options.sha !== head.sha) ||
             // Not pushed to the remote: only the fake knows it.
-            !(await gitIn(remote, "cat-file", "-e", `${head.sha}^{commit}`).then(
+            !(await gitIn(
+              remote,
+              "cat-file",
+              "-e",
+              `${head.sha}^{commit}`,
+            ).then(
               () => true,
               () => false,
             ))
