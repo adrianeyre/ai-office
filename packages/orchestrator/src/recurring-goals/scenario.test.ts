@@ -11,6 +11,7 @@ import {
   chatRequestFence,
   createRedactor,
   defaultIntakeSettings,
+  nextOpening,
   type ChatRequest,
   type RecurringGoalInput,
 } from "@ai-office/shared";
@@ -273,6 +274,13 @@ async function setUp(
     notices,
     events: bus,
     timeZone: () => Promise.resolve("Europe/London"),
+    // The Floor's Work Hours: at any time, until a case sets them.
+    opensAt: async (floorId, at) =>
+      nextOpening(
+        (await stores.floors.get(floorId))?.workHours ?? null,
+        at,
+        "Europe/London",
+      ),
     officeTokenCap: () => Promise.resolve(5_000_000),
     tokensUsed: () => Promise.resolve(usage.tokens),
     capPollMs: 5,
@@ -779,6 +787,35 @@ const cases: Case[] = [
           await stores.recurringGoals.get("web-shop", id)
         )?.nextRunAt?.toISOString(),
       ).toBe("2026-12-07T09:00:00.000Z");
+    },
+  ],
+  [
+    "comes due outside Work Hours: it waits for the next opening, and Run now does not",
+    async (setup) => {
+      const { model, manager, stores, goals, clock } = setup;
+      const id = await made(setup);
+      const floor = await stores.floors.get("web-shop");
+      await stores.floors.update("web-shop", {
+        workHours: [{ day: 1, from: "19:00", to: "23:00" }],
+      });
+      expect(floor?.workHours).toBeNull();
+      // Due on Monday at 09:00, it starts when they open.
+      expect((await goals.list("web-shop"))[0]?.nextRunAt).toBe(
+        "2026-11-30T19:00:00.000Z",
+      );
+      clock.at = Date.parse("2026-11-30T09:00:00.000Z");
+      await goals.runDue();
+      expect(setup.ofType("recurring_goal.run_started")).toEqual([]);
+
+      model.answer(manager.id, filing("Test the prices"));
+      await setup.run(id);
+      clock.at = Date.parse("2026-11-30T19:00:00.000Z");
+      model.answer(manager.id, filing("Test the basket"));
+      await goals.runDue();
+      await goals.idle();
+      expect(
+        setup.ofType("recurring_goal.run_started").map(({ by }) => by),
+      ).toEqual(["owner", "schedule"]);
     },
   ],
   [

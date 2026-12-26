@@ -204,6 +204,26 @@ async function run(stores: OfficeStores): Promise<void> {
   await hooks.setPushHead("web-shop", "b".repeat(40), at(41));
   expect(await hooks.pushHead("web-shop")).toBe("b".repeat(40));
 
+  // Events held for the next opening of Work Hours, oldest first.
+  const occurrence = { trigger: "stage", stage: "needs-review", issue: 7 };
+  await hooks.holdEvent(
+    { floorId: "web-shop", occurrence, causes: [] },
+    at(42),
+  );
+  await hooks.holdEvent(
+    { floorId: "blog", occurrence, causes: [added.id] },
+    at(43),
+  );
+  const held = await hooks.heldEvents();
+  expect(held).toEqual([
+    { id: held[0]?.id, floorId: "web-shop", occurrence, causes: [] },
+    { id: held[1]?.id, floorId: "blog", occurrence, causes: [added.id] },
+  ]);
+  await hooks.releaseEvent(held[0]?.id ?? 0);
+  expect((await hooks.heldEvents()).map(({ floorId }) => floorId)).toEqual([
+    "blog",
+  ]);
+
   // Deleting a Hook deletes its runs.
   expect(await hooks.remove("web-shop", added.id)).toMatchObject({
     id: added.id,

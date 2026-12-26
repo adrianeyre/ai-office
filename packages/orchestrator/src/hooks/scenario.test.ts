@@ -26,7 +26,11 @@ import { skillDigest } from "../skills/skills.ts";
 import { memoryStores } from "../stores.ts";
 import { memoryWorkQueueStore, type WorkQueueStore } from "../work/store.ts";
 import { createHooksAdmin } from "./admin.ts";
-import { createHookRunner, openHooksAction } from "./runner.ts";
+import {
+  createHookRunner,
+  openHooksAction,
+  type HookRunnerOptions,
+} from "./runner.ts";
 
 // Hooks at work (Guidelines, Specs and Hooks PRD, FR-118 to FR-121; ADR
 // 0016), against a fake GitHub and a fake AI Gateway: a Hook runs on its
@@ -60,7 +64,10 @@ const deferred = <Value>() => {
 };
 
 async function setUp(
-  options: { readonly work?: Pick<WorkQueueStore, "active"> } = {},
+  options: {
+    readonly work?: Pick<WorkQueueStore, "active">;
+    readonly heldUntil?: HookRunnerOptions["heldUntil"];
+  } = {},
 ) {
   let clock = new Date("2026-11-24T10:00:00Z");
   const now = () => clock;
@@ -136,6 +143,9 @@ async function setUp(
     now,
     pushPollMs: 0,
     ...(options.work === undefined ? {} : { work: options.work }),
+    ...(options.heldUntil === undefined
+      ? {}
+      : { heldUntil: options.heldUntil }),
     onError: (error) => errors.push(error),
   });
   const stop = await runner.start();
@@ -283,6 +293,39 @@ const inputOf = (
 
 const issue = (setup: Setup, title: string, labels: readonly string[] = []) =>
   setup.github.createIssue(repository, { title, labels });
+
+describe("outside Work Hours", () => {
+  it("an event waits for the next opening, one on an issue started anyway does not, and Run now runs", async () => {
+    const opens = new Date("2026-11-24T19:00:00Z");
+    let open = false;
+    const s = await setUp({
+      heldUntil: (_floorId, issue) =>
+        Promise.resolve(open || issue === 2 ? undefined : opens),
+    });
+    const stage = { trigger: "stage", stage: "needs-review" } as const;
+    const hook = await s.addHook(stage);
+    await s.moveTo(1, "needs-review");
+    expect(s.runsOf(hook.id)).toEqual([]);
+    await s.moveTo(2, "needs-review");
+    expect(s.runsOf(hook.id).map(({ issue }) => issue)).toEqual([2]);
+
+    const now = await s.addHook({ name: "On demand", trigger: "run_now" });
+    await s.admin.runNow(floorId, now.id);
+    await s.runner.idle();
+    expect(s.runsOf(now.id)).toHaveLength(1);
+
+    // Still closed: nothing more runs. Open: it runs, once.
+    await s.runner.releaseHeld();
+    expect(s.runsOf(hook.id)).toHaveLength(1);
+    open = true;
+    await s.runner.releaseHeld();
+    await s.runner.releaseHeld();
+    await s.runner.idle();
+    expect(s.runsOf(hook.id).map(({ issue }) => issue)).toEqual([2, 1]);
+    expect(await s.stores.hooks.heldEvents()).toEqual([]);
+    s.stop();
+  });
+});
 
 describe("a Hook runs on its trigger", () => {
   it("on a pull request opened: its Agent follows the Skill, given the event as untrusted data, and its answer is posted on the pull request", async () => {
