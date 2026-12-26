@@ -120,6 +120,14 @@ const pairs: [string, string, number][] = [
     4.5,
   ]),
   ["success", "success-soft", 3],
+  // The MCP Servers map: each state's words on a server and, faded, on the
+  // page; AI Office's own column; and the lines.
+  ...["working", "slow", "sign-in", "broken", "checking"].flatMap(
+    (state): [string, string, number][] =>
+      ["card", "background"].map((surface) => [`mcp-${state}`, surface, 4.5]),
+  ),
+  ["mcp-office-foreground", "mcp-office", 4.5],
+  ["mcp-line", "background", 3],
   // A Grilling Session's paper (grilling.tsx): the success tone, with muted
   // text and the page's own text on it too.
   ["muted-foreground", "tone-success", 4.5],

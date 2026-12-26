@@ -59,6 +59,16 @@
   --tone-violet-foreground: #5b21b6;
   --tone-indigo: #e0e7ff;
   --tone-indigo-foreground: #3730a3;
+  /* The MCP Servers map (mcp-servers/): AI Office in the middle, a line for
+     each access (3:1 on the page), and each state's ink on a card. */
+  --mcp-office: #1e1b4b;
+  --mcp-office-foreground: #e0e7ff;
+  --mcp-line: #858aa3;
+  --mcp-working: #15803d;
+  --mcp-slow: #a16207;
+  --mcp-sign-in: #6d28d9;
+  --mcp-broken: #b91c1c;
+  --mcp-checking: #0369a1;
   color-scheme: light;
 }
 
@@ -105,6 +115,14 @@
   --tone-violet-foreground: #ddd6fe;
   --tone-indigo: #272463;
   --tone-indigo-foreground: #c7d2fe;
+  --mcp-office: #272463;
+  --mcp-office-foreground: #e0e7ff;
+  --mcp-line: #747a94;
+  --mcp-working: #4ade80;
+  --mcp-slow: #fbbf24;
+  --mcp-sign-in: #c4b5fd;
+  --mcp-broken: #f87171;
+  --mcp-checking: #7dd3fc;
   color-scheme: dark;
 }
 
@@ -232,6 +250,14 @@
   --color-tone-violet-foreground: var(--tone-violet-foreground);
   --color-tone-indigo: var(--tone-indigo);
   --color-tone-indigo-foreground: var(--tone-indigo-foreground);
+  --color-mcp-office: var(--mcp-office);
+  --color-mcp-office-foreground: var(--mcp-office-foreground);
+  --color-mcp-line: var(--mcp-line);
+  --color-mcp-working: var(--mcp-working);
+  --color-mcp-slow: var(--mcp-slow);
+  --color-mcp-sign-in: var(--mcp-sign-in);
+  --color-mcp-broken: var(--mcp-broken);
+  --color-mcp-checking: var(--mcp-checking);
 }
 
 /* Type and elevation. Inter for the interface and JetBrains Mono for code,
@@ -754,4 +780,90 @@ html:has(dialog[open]) {
 
 [data-waiting-sweep] {
   animation: waiting-sweep 1.4s ease-in-out infinite;
+}
+
+/* ---------- The MCP Servers map (mcp-servers/mcp-map.tsx) ----------
+   A line's look: plain, chosen or faded; broken where its last call
+   stopped. A pulse is a real call, moved by the browser itself. */
+.mcp-lines path {
+  fill: none;
+  stroke: var(--mcp-line);
+  stroke-width: 1.5;
+  transition: stroke 150ms;
+}
+
+.mcp-lines[data-busy] > path:not([data-break], [data-look="chosen"]) {
+  stroke: color-mix(in oklab, var(--mcp-line) 62%, var(--background));
+  stroke-width: 1;
+}
+
+.mcp-lines [data-trunk] path {
+  stroke-width: 2.5;
+}
+
+.mcp-lines [data-state="slow"] path {
+  stroke: var(--mcp-slow);
+}
+
+.mcp-lines [data-state="paused"] path,
+.mcp-lines [data-state="checking"] path {
+  stroke-dasharray: 5 5;
+}
+
+.mcp-lines path[data-look="chosen"],
+.mcp-lines [data-look="chosen"] path {
+  stroke: var(--primary);
+}
+
+.mcp-lines path[data-look="chosen"] {
+  stroke-width: 2.25;
+}
+
+.mcp-lines path[data-break] {
+  stroke: var(--mcp-broken);
+}
+
+.mcp-lines path[data-break="caller"] {
+  stroke-dasharray: 3 6;
+}
+
+.mcp-lines > path[data-look="faded"]:nth-child(n),
+.mcp-lines [data-look="faded"] path {
+  stroke: color-mix(in oklab, var(--border) 60%, transparent);
+}
+
+.mcp-lines path[data-lit] {
+  stroke: var(--mcp-working);
+  stroke-width: 3;
+}
+
+[data-pulse] {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: var(--mcp-checking);
+  box-shadow: 0 0 0 4px
+    color-mix(in oklab, var(--mcp-checking) 28%, transparent);
+  will-change: transform;
+}
+
+[data-pulse="back"] {
+  background: var(--mcp-working);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--mcp-working) 28%, transparent);
+}
+
+@media (forced-colors: active) {
+  .mcp-lines path {
+    stroke: CanvasText;
+  }
+  .mcp-lines path[data-look="chosen"],
+  .mcp-lines [data-look="chosen"] path {
+    stroke: Highlight;
+  }
+  [data-pulse] {
+    background: Highlight;
+  }
 }
