@@ -1700,7 +1700,7 @@ export async function startOffice(
     },
   });
   // GitHub's Security Alerts on each Floor's repository, as issues that wait
-  // for the Owner (Security alerts PRD, FR-337).
+  // for the Owner (Security alerts PRD, FR-342).
   const securityAlerts = createSecurityAlerts({
     store: stores.securityAlerts,
     floors: stores.floors,
@@ -1716,7 +1716,7 @@ export async function startOffice(
     },
   });
   // Office Search's index of every Floor, kept up to date in the background
-  // (Office search PRD, FR-362).
+  // (Office search PRD, FR-367).
   const officeSearch = createOfficeSearch({
     store: stores.search,
     floors: stores.floors,
@@ -1733,7 +1733,7 @@ export async function startOffice(
     },
   });
   // Models tried against each other on past pull requests (Reviewer trials
-  // PRD, FR-367): only the reviewers' Model client and reading GitHub.
+  // PRD, FR-372): only the reviewers' Model client and reading GitHub.
   const reviewerTrials = createReviewerTrials({
     store: stores.reviewerTrials,
     floors: stores.floors,

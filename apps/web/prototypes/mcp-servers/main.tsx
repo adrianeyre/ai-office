@@ -16,6 +16,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { eventSources } from "../../src/event-stream.ts";
+import type { CatalogueSearch } from "../../src/mcp-servers/catalogue-search.ts";
+import { McpCataloguePage } from "../../src/mcp-servers/mcp-catalogue-page.tsx";
 import {
   McpServersPage,
   type McpServersSearch,
@@ -86,6 +88,29 @@ const page = createRoute({
     );
   },
 });
+const catalogue = createRoute({
+  getParentRoute: () => root,
+  path: "/mcp-servers/catalogue",
+  validateSearch: (search): CatalogueSearch => search,
+  component: function Catalogue() {
+    const search = catalogue.useSearch();
+    const navigate = catalogue.useNavigate();
+    return (
+      <McpCataloguePage
+        search={search}
+        onSearchChange={(next) => {
+          void navigate({ search: next, replace: true });
+        }}
+        onAdded={({ id }) => {
+          void navigate({
+            to: "/mcp-servers",
+            search: { server: id, added: true },
+          });
+        }}
+      />
+    );
+  },
+});
 const board = createRoute({
   getParentRoute: () => root,
   path: "/notices",
@@ -100,7 +125,7 @@ const board = createRoute({
 });
 
 const router = createRouter({
-  routeTree: root.addChildren([page, board]),
+  routeTree: root.addChildren([page, catalogue, board]),
   history: createMemoryHistory({
     initialEntries: [
       `/mcp-servers${asked.get("open") === null ? "" : `?server=${asked.get("open") ?? ""}`}`,

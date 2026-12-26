@@ -25,7 +25,7 @@ import {
   type RequestInboxService,
 } from "./request-inbox.ts";
 
-// The Request Inbox (Request inbox PRD, §5 and FR-347 to FR-354), against
+// The Request Inbox (Request inbox PRD, §5 and FR-352 to FR-359), against
 // the fake GitHub: what is in it, scenarios 1 and 3 in memory and in
 // Postgres 18, and what goes wrong. Scenario 2 is the pen-test's.
 
@@ -227,7 +227,7 @@ describe("the Request Inbox, in Postgres 18", () => {
   });
 });
 
-describe("what is in the inbox (FR-347)", () => {
+describe("what is in the inbox (FR-352)", () => {
   it("holds others' open issues, and no Owner's, App's, closed or Owner-labelled one", async () => {
     const s = await setUp();
     const client = s.github.repository(repository);

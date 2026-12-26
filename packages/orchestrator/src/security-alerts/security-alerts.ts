@@ -39,7 +39,7 @@ import type {
   SecurityAlertStore,
 } from "./store.ts";
 
-// Security Alerts (Security alerts PRD, FR-337 to FR-346): once an hour,
+// Security Alerts (Security alerts PRD, FR-342 to FR-351): once an hour,
 // each Floor in use has GitHub's open alerts on its repository read, and an
 // issue filed for each package, or each code-scanning rule in a file, most
 // severe first.
@@ -53,7 +53,7 @@ import type {
 // - **What cannot be read closes nothing.** Only a reading that worked says
 //   which alerts are no longer open.
 
-/** The most issues one reading files (FR-342). */
+/** The most issues one reading files (FR-347). */
 export const maxFiledPerReading = 20;
 
 const hourMs = 60 * 60 * 1000;
@@ -73,7 +73,7 @@ export interface SecurityAlertsOptions {
 export interface SecurityAlerts {
   /** Reads one Floor's alerts now, and files, adds to and closes issues. */
   read(floor: FloorRecord): Promise<void>;
-  /** What Floor Settings shows (FR-338, FR-342). */
+  /** What Floor Settings shows (FR-343, FR-347). */
   overview(floorId: string): Promise<SecurityAlertOverview>;
   /** Reads every Floor now, then every hour, until stopped. */
   start(): void;
@@ -210,7 +210,7 @@ export function createSecurityAlerts(
     }
   };
 
-  /** Adds a group to the issue it has already (FR-341). */
+  /** Adds a group to the issue it has already (FR-346). */
   const addTo = async (
     floor: FloorRecord,
     repository: RepositoryClient,

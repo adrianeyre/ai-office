@@ -301,12 +301,12 @@ export interface OfficeStores {
    * repeat (Learning from corrections PRD, FR-222, FR-223).
    */
   readonly corrections: CorrectionStore;
-  /** The issues filed for GitHub's Security Alerts (FR-340). */
+  /** The issues filed for GitHub's Security Alerts (FR-345). */
   readonly securityAlerts: SecurityAlertStore;
-  /** The Request Inbox's issues the Owner adopted or dismissed (FR-353). */
+  /** The Request Inbox's issues the Owner adopted or dismissed (FR-358). */
   readonly requestInbox: RequestInboxStore;
   readonly reviewerTrials: ReviewerTrialStore;
-  /** Office Search's index (Office search PRD, FR-355). */
+  /** Office Search's index (Office search PRD, FR-360). */
   readonly search: OfficeSearchStore;
   /** Each Floor's Hooks and their runs (Guidelines PRD, FR-118 to FR-121). */
   readonly hooks: HookStore;

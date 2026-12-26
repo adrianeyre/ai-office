@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Security Alerts (Security alerts PRD, FR-337 to FR-346): GitHub's
+// Security Alerts (Security alerts PRD, FR-342 to FR-351): GitHub's
 // dependency and code-scanning alerts on a Floor's repository, which AI
 // Office files as issues. They wait for the Owner to hand them over.
 
@@ -8,7 +8,7 @@ import { z } from "zod";
 export const alertSeverities = ["critical", "high", "medium", "low"] as const;
 export type AlertSeverity = (typeof alertSeverities)[number];
 
-/** Filed for unless the Floor says otherwise (FR-339). */
+/** Filed for unless the Floor says otherwise (FR-344). */
 export const defaultAlertSeverities: readonly AlertSeverity[] = [
   "critical",
   "high",
@@ -28,7 +28,7 @@ export const alertSeveritiesSchema = z
 export const alertKinds = ["dependency", "code_scanning"] as const;
 export type AlertKind = (typeof alertKinds)[number];
 
-/** Each kind as the Owner reads it, and the permission it needs (FR-338). */
+/** Each kind as the Owner reads it, and the permission it needs (FR-343). */
 export const alertKindNames: Readonly<
   Record<AlertKind, { readonly name: string; readonly permission: string }>
 > = {
@@ -43,7 +43,7 @@ export const alertKindNames: Readonly<
 };
 
 /**
- * How reading a kind of alert last went (FR-338): `working`; the App lacks
+ * How reading a kind of alert last went (FR-343): `working`; the App lacks
  * its permission; GitHub has it turned off; or it failed.
  */
 export const alertReadStatuses = [
@@ -54,7 +54,7 @@ export const alertReadStatuses = [
 ] as const;
 export type AlertReadStatus = (typeof alertReadStatuses)[number];
 
-/** The label on every issue filed for an alert; never `ai-office` (FR-343). */
+/** The label on every issue filed for an alert; never `ai-office` (FR-348). */
 export const securityAlertLabel = "security-alert";
 
 export const severityLabel = (severity: AlertSeverity): string =>
@@ -105,7 +105,7 @@ export const securityAlertOverviewSchema = z.object({
       readAt: z.iso.datetime(),
     }),
   ),
-  /** The issues with open alerts, most severe first (FR-342). */
+  /** The issues with open alerts, most severe first (FR-347). */
   issues: z.array(securityAlertIssueSchema),
 });
 export type SecurityAlertOverview = z.infer<typeof securityAlertOverviewSchema>;

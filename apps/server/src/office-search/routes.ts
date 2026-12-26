@@ -10,7 +10,7 @@ import { z } from "zod";
 import { sendInvalidRequest } from "../auth/responses.ts";
 import { noticeBody } from "../notices/routes.ts";
 
-// Office Search's API (Office search PRD, FR-356 to FR-359): searching, and
+// Office Search's API (Office search PRD, FR-361 to FR-364): searching, and
 // opening a message or a Notice that was found, wherever its conversation
 // or the Notice Board now stand. Only the Owner reaches these.
 

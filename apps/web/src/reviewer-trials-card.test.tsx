@@ -11,8 +11,8 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { ReviewerTrialsCard } from "./reviewer-trials-card.tsx";
 
-// A Floor's Reviewer trials card (Reviewer trials PRD, FR-365, FR-367,
-// FR-370, FR-373): adding a Known Bug, starting a trial, and its results,
+// A Floor's Reviewer trials card (Reviewer trials PRD, FR-370, FR-372,
+// FR-375, FR-378): adding a Known Bug, starting a trial, and its results,
 // marked when they are too few to compare.
 
 const at = "2026-12-26T09:00:00.000Z";

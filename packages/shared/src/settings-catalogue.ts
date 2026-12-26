@@ -1,4 +1,4 @@
-// Every setting Office Search can find (Office search PRD, FR-355, FR-359):
+// Every setting Office Search can find (Office search PRD, FR-360, FR-364):
 // its name, what it does, and its place, the page and the element there.
 // Names and words only, never what a setting is set to. A Floor's settings
 // are offered once for each Floor.

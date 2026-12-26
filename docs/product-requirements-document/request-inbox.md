@@ -39,14 +39,14 @@ Only the Owner's issues reach Agents, so a collaborator's bug report has to be r
 
 ## 6. Functional requirements
 
-- **FR-347 (what is in it):** a Floor's inbox holds its repository's open issues that somebody other than the Owner or AI Office opened, newest first, unless adopted, dismissed or labelled `ai-office` by the Owner.
-- **FR-348 (kept from Agents):** no title or text of such an issue is put in any Agent's prompt, the Manager's list of open issues included, until the Owner has labelled it themselves, as before.
-- **FR-349 (inert):** the inbox shows the title and text as plain text. No link, image, HTML or Markdown in them works.
-- **FR-350 (adopting):** the Owner writes the title and description in empty boxes. AI Office files exactly that as a new issue, labelled `ai-office`, and it is taken in like the Owner's own. A comment on it, which Agents are not given, links the original.
-- **FR-351 (only the Owner's wording):** Agents get the adopted issue's text only as the Owner wrote it. The original's text, and later edits to either issue by anyone else, never reach them.
-- **FR-352 (telling the reporter):** one comment on the original, on by default, gives the new issue's number. If it cannot be posted the adoption stands, and the Owner is told.
-- **FR-353 (dismissing):** one or several at once, up to 100. Nothing is posted. A dismissed or adopted issue does not come back, whatever happens to it on GitHub.
-- **FR-354 (events):** adopting and dismissing are events in the Activity Feed, which give numbers and never the original's text.
+- **FR-352 (what is in it):** a Floor's inbox holds its repository's open issues that somebody other than the Owner or AI Office opened, newest first, unless adopted, dismissed or labelled `ai-office` by the Owner.
+- **FR-353 (kept from Agents):** no title or text of such an issue is put in any Agent's prompt, the Manager's list of open issues included, until the Owner has labelled it themselves, as before.
+- **FR-354 (inert):** the inbox shows the title and text as plain text. No link, image, HTML or Markdown in them works.
+- **FR-355 (adopting):** the Owner writes the title and description in empty boxes. AI Office files exactly that as a new issue, labelled `ai-office`, and it is taken in like the Owner's own. A comment on it, which Agents are not given, links the original.
+- **FR-356 (only the Owner's wording):** Agents get the adopted issue's text only as the Owner wrote it. The original's text, and later edits to either issue by anyone else, never reach them.
+- **FR-357 (telling the reporter):** one comment on the original, on by default, gives the new issue's number. If it cannot be posted the adoption stands, and the Owner is told.
+- **FR-358 (dismissing):** one or several at once, up to 100. Nothing is posted. A dismissed or adopted issue does not come back, whatever happens to it on GitHub.
+- **FR-359 (events):** adopting and dismissing are events in the Activity Feed, which give numbers and never the original's text.
 
 ## 7. Verification
 
@@ -57,5 +57,5 @@ Only the Owner's issues reach Agents, so a collaborator's bug report has to be r
 
 ## 8. Split into issues
 
-1. The inbox and dismissing (FR-347 to FR-349, FR-353).
-2. Adopting (FR-350 to FR-352, FR-354).
+1. The inbox and dismissing (FR-352 to FR-354, FR-358).
+2. Adopting (FR-355 to FR-357, FR-359).

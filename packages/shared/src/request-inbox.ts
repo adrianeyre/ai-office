@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-// The Request Inbox (Request inbox PRD, FR-347 to FR-354; ADR 0029): issues
+// The Request Inbox (Request inbox PRD, FR-352 to FR-359; ADR 0029): issues
 // other people opened on a Floor's repository, which the Owner adopts in
 // their own words or dismisses. No Agent is given one.
 
-/** The most requests dismissed at once (FR-353). */
+/** The most requests dismissed at once (FR-358). */
 export const maxDismissedRequests = 100;
 export const maxAdoptedTitleLength = 200;
 export const maxAdoptedBodyLength = 20_000;
@@ -45,7 +45,7 @@ export const adoptRequestSchema = z.strictObject({
     .max(maxAdoptedBodyLength, {
       error: `The description is at most ${String(maxAdoptedBodyLength)} characters.`,
     }),
-  /** Whether the reporter gets one comment saying it was taken up (FR-352). */
+  /** Whether the reporter gets one comment saying it was taken up (FR-357). */
   tellReporter: z.boolean(),
 });
 export type AdoptRequest = z.infer<typeof adoptRequestSchema>;

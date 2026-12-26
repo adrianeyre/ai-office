@@ -25,8 +25,8 @@ import { Label } from "@/components/ui/label.tsx";
 import { getJson, readApiError, sendJson } from "./api.ts";
 import { sessionQuery } from "./session.ts";
 
-// A Floor's Request Inbox in its settings (Request inbox PRD, FR-347,
-// FR-349, FR-350, FR-352, FR-353; ADR 0029): the issues other people
+// A Floor's Request Inbox in its settings (Request inbox PRD, FR-352,
+// FR-354, FR-355, FR-357, FR-358; ADR 0029): the issues other people
 // opened. Their titles and text are somebody else's, so they are shown as
 // plain text and never put in the boxes the Owner writes in: adopting one
 // files only what the Owner types.

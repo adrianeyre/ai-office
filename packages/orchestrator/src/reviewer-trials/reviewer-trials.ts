@@ -55,7 +55,7 @@ import type {
   TrialReview,
 } from "./store.ts";
 
-// Reviewer Trials (Reviewer trials PRD, FR-365 to FR-374): past pull
+// Reviewer Trials (Reviewer trials PRD, FR-370 to FR-379): past pull
 // requests whose bugs the Owner knows, and Models reviewing them again.
 //
 // Every Model of a trial is given the same prompt, a live review's, of the

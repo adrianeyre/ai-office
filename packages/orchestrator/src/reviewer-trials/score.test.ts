@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { compareModels, scoreVerdict } from "./score.ts";
 
-// A Reviewer Trial's scoring (Reviewer trials PRD, FR-370, FR-373).
+// A Reviewer Trial's scoring (Reviewer trials PRD, FR-375, FR-378).
 
 const comment = (
   path: string,

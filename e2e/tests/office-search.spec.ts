@@ -3,7 +3,7 @@ import { devices, type Page } from "@playwright/test";
 import { expectAccessible } from "../support/accessibility.ts";
 import { expect, signIn, test, type Office } from "../support/office.ts";
 
-// Office Search (Office search PRD, FR-359, FR-364) in a real browser,
+// Office Search (Office search PRD, FR-364, FR-369) in a real browser,
 // against the built app, Postgres and a fake GitHub: opened with Ctrl+K,
 // used by the keyboard alone, and filling the screen on a phone; and the
 // box, a Notice closed since and a setting each opened at the right place.

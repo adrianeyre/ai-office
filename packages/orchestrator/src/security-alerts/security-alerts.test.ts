@@ -26,8 +26,8 @@ import {
   type SecurityAlerts,
 } from "./security-alerts.ts";
 
-// Security Alerts end to end (Security alerts PRD, §5 and FR-337 to
-// FR-346), against the fake GitHub: scenarios 1 to 4 in memory and in
+// Security Alerts end to end (Security alerts PRD, §5 and FR-342 to
+// FR-351), against the fake GitHub: scenarios 1 to 4 in memory and in
 // Postgres 18, then a restart, reopening and the order issues are filed in.
 
 const repository = "adrianeyre/web-shop";
@@ -161,12 +161,12 @@ async function scenarios(stores: OfficeStores, bus: EventBus): Promise<void> {
     expect(issue?.body).toContain(part);
   }
 
-  // Read again, nothing is filed again (FR-340).
+  // Read again, nothing is filed again (FR-345).
   await setup.read();
   expect(await issuesOf(setup)).toHaveLength(1);
   expect(await commentsOn(setup, 1)).toEqual([]);
 
-  // No Agent works it until the Owner hands it over (FR-343).
+  // No Agent works it until the Owner hands it over (FR-348).
   expect(await setup.intake()).toEqual([]);
 
   // A fourth joins it as a comment.
@@ -231,7 +231,7 @@ async function scenarios(stores: OfficeStores, bus: EventBus): Promise<void> {
     { issue: 2, closed: true },
   ]);
 
-  // One that opens again is said on its own issue, with a Notice (FR-341).
+  // One that opens again is said on its own issue, with a Notice (FR-346).
   github.reopenAlert(repository, "code_scanning", 2);
   await setup.read();
   await setup.read();

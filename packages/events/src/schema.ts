@@ -608,7 +608,7 @@ const correctionsRunFailed = event("corrections.run_failed", {
   reason: z.string().min(1).max(500),
   tokens: count,
 });
-// The Request Inbox (Request inbox PRD, FR-354): an issue somebody else
+// The Request Inbox (Request inbox PRD, FR-359): an issue somebody else
 // opened (`from`) adopted as a new one in the Owner's words, and those the
 // Owner dismissed. Numbers only: none of the originals' text.
 const requestAdopted = event("request.adopted", {
@@ -624,7 +624,7 @@ const requestDismissed = event("request.dismissed", {
   floorId,
   issues: z.array(issue).min(1).max(maxDismissedRequests),
 });
-// Reviewer Trials (Reviewer trials PRD, FR-374): one started, and ended with
+// Reviewer Trials (Reviewer trials PRD, FR-379): one started, and ended with
 // how many of its pull requests every Model reviewed.
 const trialId = z.number().int().positive();
 const reviewerTrialStarted = event("reviewer_trial.started", {
@@ -646,7 +646,7 @@ const reviewerTrialEnded = event("reviewer_trial.ended", {
   /** Why it failed; empty otherwise. */
   reason: z.string().max(300),
 });
-// Security Alerts (Security alerts PRD, FR-346): an issue filed for them,
+// Security Alerts (Security alerts PRD, FR-351): an issue filed for them,
 // more added to one, one whose alerts have all closed on GitHub (and
 // whether AI Office closed it too), and alerts that could not be read.
 // `subject` is the package, or the rule and file: untrusted, redacted.

@@ -7,7 +7,7 @@ import {
   wordsOf,
 } from "./office-search.ts";
 
-describe("the words of a search (FR-356)", () => {
+describe("the words of a search (FR-361)", () => {
   it("splits on anything but letters and digits, without case", () => {
     expect(wordsOf("Round-Cap: src/basket_total.ts, ÉTÉ #214")).toEqual([
       "round",
@@ -31,7 +31,7 @@ describe("the words of a search (FR-356)", () => {
   });
 });
 
-describe("a result's extract (FR-358)", () => {
+describe("a result's extract (FR-363)", () => {
   it("is one line around the first word found", () => {
     expect(extractOf("One\n two  three", ["two"])).toBe("One two three");
     const long = `${"before ".repeat(40)}needle ${"after ".repeat(60)}`;

@@ -39,10 +39,10 @@ import type { FloorStore } from "../floors/store.ts";
 import type { ChatMessageRecord } from "../manager/store.ts";
 import type { NoticeRecord } from "../notices/store.ts";
 
-// Where Office Search's index is kept (Office search PRD, FR-355 to
-// FR-363): the `search_entries` table, or memory for tests. An entry refers
+// Where Office Search's index is kept (Office search PRD, FR-360 to
+// FR-368): the `search_entries` table, or memory for tests. An entry refers
 // to what it came from, so whatever deletes that deletes the entry too, in
-// the same transaction (FR-361). The text given to it is redacted already;
+// the same transaction (FR-366). The text given to it is redacted already;
 // what it reads from the other tables to be indexed is not.
 
 /** The kinds kept in the index; settings are in the code. */

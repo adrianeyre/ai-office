@@ -19,7 +19,7 @@ import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import { fromOwner } from "../intake/intake.ts";
 import type { RequestInboxStore } from "./store.ts";
 
-// The Request Inbox (Request inbox PRD, FR-347 to FR-354; ADR 0029): the
+// The Request Inbox (Request inbox PRD, FR-352 to FR-359; ADR 0029): the
 // open issues somebody else opened on a Floor's repository, for the Owner
 // alone. They are read from GitHub each time and kept nowhere, so no
 // prompt can be given one. Adopting one files a new issue holding exactly

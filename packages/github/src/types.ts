@@ -52,7 +52,7 @@ export type SecurityAlertSeverity = "critical" | "high" | "medium" | "low";
 
 /**
  * An open alert GitHub raised on a repository (Security alerts PRD,
- * FR-337). Its texts are untrusted: an advisory's author, or whoever wrote
+ * FR-342). Its texts are untrusted: an advisory's author, or whoever wrote
  * the code it is about, wrote them.
  */
 export interface SecurityAlert {
@@ -79,7 +79,7 @@ export interface SecurityAlert {
 }
 
 /**
- * What reading one kind of alert came to (FR-338): the open ones; or that
+ * What reading one kind of alert came to (FR-343): the open ones; or that
  * the App (or access token) may not read them; or that GitHub has them
  * turned off, or has never run them, on the repository.
  */
@@ -405,7 +405,7 @@ export function writingPermissions(
 
 /**
  * The permission each kind of Security Alert needs, read-only (Security
- * alerts PRD, FR-338). They are optional: AI Office reads alerts with a
+ * alerts PRD, FR-343). They are optional: AI Office reads alerts with a
  * token of their own, minted only where the Owner granted them, so neither
  * the App's own token nor a sandbox's ever holds them.
  */
@@ -732,7 +732,7 @@ export interface RepositoryClient {
    */
   requiredChecks(branch: string): Promise<string[]>;
 
-  // Security Alerts (Security alerts PRD, FR-337, FR-338)
+  // Security Alerts (Security alerts PRD, FR-342, FR-343)
   /** The repository's open alerts of `kind`, or why there are none to read. */
   securityAlerts(kind: SecurityAlertKind): Promise<SecurityAlertsRead>;
 }

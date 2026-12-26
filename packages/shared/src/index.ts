@@ -2158,11 +2158,20 @@ export {
   type UpdateMcpServerRequest,
 } from "./mcp-servers.ts";
 export {
-  mcpGallery,
-  mcpGalleryEntry,
-  type McpGalleryEntry,
-  type McpGalleryStep,
-} from "./mcp-gallery.ts";
+  mcpBlankProblem,
+  mcpCatalogue,
+  mcpCatalogueCovers,
+  mcpCatalogueEntry,
+  mcpCatalogueKnowsHost,
+  mcpCatalogueUrl,
+  mcpCategories,
+  mcpSignInTypes,
+  type McpCatalogueBlank,
+  type McpCatalogueEntry,
+  type McpCatalogueStep,
+  type McpCategory,
+  type McpSignInType,
+} from "./mcp-catalogue.ts";
 export {
   adoptedRequestSchema,
   adoptRequestSchema,

@@ -8,8 +8,8 @@ import type { FastifyInstance } from "fastify";
 
 import { sendFloorError } from "../floors/routes.ts";
 
-// A Floor's Security Alerts in its settings (Security alerts PRD, FR-338,
-// FR-342): how reading them last went, and the issues with open ones, most
+// A Floor's Security Alerts in its settings (Security alerts PRD, FR-343,
+// FR-347): how reading them last went, and the issues with open ones, most
 // severe first. Which severities are filed is a Floor setting.
 
 export function registerSecurityAlertRoutes(

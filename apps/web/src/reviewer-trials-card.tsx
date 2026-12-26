@@ -35,8 +35,8 @@ import { getJson, postJson, readApiError, sendDelete } from "./api.ts";
 import { formatTotal, useMoney } from "./money.ts";
 import { sessionQuery } from "./session.ts";
 
-// A Floor's Reviewer Trials in its settings (Reviewer trials PRD, FR-365,
-// FR-367, FR-370, FR-373): the Known Bugs the Owner adds, starting a trial of
+// A Floor's Reviewer Trials in its settings (Reviewer trials PRD, FR-370,
+// FR-372, FR-375, FR-378): the Known Bugs the Owner adds, starting a trial of
 // two to four Models over them, and what each Model caught, wrongly blocked
 // and cost. The Owner decides from it; nothing here changes a Model.
 

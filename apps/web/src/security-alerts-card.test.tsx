@@ -10,8 +10,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SecurityAlertsCard } from "./security-alerts-card.tsx";
 
-// A Floor's Security alerts card (Security alerts PRD, FR-338, FR-339,
-// FR-342): the severities, what is missing, and the issues in order.
+// A Floor's Security alerts card (Security alerts PRD, FR-343, FR-344,
+// FR-347): the severities, what is missing, and the issues in order.
 
 const at = "2026-12-26T09:00:00.000Z";
 

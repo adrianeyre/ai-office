@@ -906,7 +906,7 @@ export const floors = pgTable(
     correctionsTokenCap: bigint("corrections_token_cap", { mode: "number" }),
     /**
      * The severities of Security Alert issues are filed for (Security
-     * alerts PRD, FR-339); empty files none.
+     * alerts PRD, FR-344); empty files none.
      */
     alertSeverities: text("alert_severities")
       .array()
@@ -983,7 +983,7 @@ export const floors = pgTable(
   ],
 );
 
-// Security Alerts (Security alerts PRD, FR-337 to FR-346): the issues AI
+// Security Alerts (Security alerts PRD, FR-342 to FR-351): the issues AI
 // Office files for GitHub's alerts, each for one package or one
 // code-scanning rule in one file (`key`), and which alert each is for.
 // `issue` is null from before it is filed until GitHub has answered, so one
@@ -1020,7 +1020,7 @@ export const securityAlertIssues = pgTable(
 );
 
 // The alerts AI Office has filed an issue for, by their number on GitHub:
-// each has one row, so one issue (FR-340).
+// each has one row, so one issue (FR-345).
 export const securityAlerts = pgTable(
   "security_alerts",
   {
@@ -1046,7 +1046,7 @@ export const securityAlerts = pgTable(
   ],
 );
 
-// How reading each kind of alert last went on each Floor (FR-338).
+// How reading each kind of alert last went on each Floor (FR-343).
 export const securityAlertReads = pgTable(
   "security_alert_reads",
   {
@@ -1068,7 +1068,7 @@ export const securityAlertReads = pgTable(
 );
 
 // The issues other people opened that the Owner has dealt with in the
-// Request Inbox (Request inbox PRD, FR-353; ADR 0029): adopted, as the
+// Request Inbox (Request inbox PRD, FR-358; ADR 0029): adopted, as the
 // issue `adopted_as` in the Owner's own words, or dismissed (null). Only
 // numbers are kept, never the issue's text.
 export const handledRequests = pgTable(
@@ -1090,7 +1090,7 @@ export const handledRequests = pgTable(
   ],
 );
 
-// The pull requests with Known Bugs (Reviewer trials PRD, FR-365), as they
+// The pull requests with Known Bugs (Reviewer trials PRD, FR-370), as they
 // stood when they were reviewed: the commits, and the issue as the Owner had
 // approved it by then. A Reviewer Trial shows Models these, so a pull
 // request changed since is reviewed as it was. Kept while it has a Known Bug.
@@ -1121,7 +1121,7 @@ export const reviewedPullRequests = pgTable(
   ],
 );
 
-// Known Bugs (Reviewer trials PRD, FR-365): bugs the Owner knows a past pull
+// Known Bugs (Reviewer trials PRD, FR-370): bugs the Owner knows a past pull
 // request had. The description is redacted, and no Model is given it.
 export const knownBugs = pgTable(
   "known_bugs",
@@ -1151,7 +1151,7 @@ export const knownBugs = pgTable(
   ],
 );
 
-// Reviewer Trials (Reviewer trials PRD, FR-367 to FR-373), until the Owner
+// Reviewer Trials (Reviewer trials PRD, FR-372 to FR-378), until the Owner
 // deletes them. One runs at a time on a Floor.
 export const reviewerTrials = pgTable(
   "reviewer_trials",
@@ -1191,8 +1191,8 @@ export const reviewerTrials = pgTable(
   ],
 );
 
-// What each Model made of each pull request of a Reviewer Trial (FR-370,
-// FR-373). A pull request's rows are written together once every Model has
+// What each Model made of each pull request of a Reviewer Trial (FR-375,
+// FR-378). A pull request's rows are written together once every Model has
 // reviewed it, so the Models are only ever compared on the same ones.
 export const reviewerTrialReviews = pgTable(
   "reviewer_trial_reviews",
@@ -1227,7 +1227,7 @@ const tsvector = customType<{ data: string }>({
   dataType: () => "tsvector",
 });
 
-// What Office Search finds (Office search PRD, FR-355 to FR-363): one row
+// What Office Search finds (Office search PRD, FR-360 to FR-368): one row
 // for each issue, chat message, Batch's latest Plan, Notice and Guideline
 // in force, its text redacted before it is written here. It refers to what
 // it came from, so whatever deletes that, such as retention, deletes this
@@ -1290,7 +1290,7 @@ export const searchEntries = pgTable(
 );
 
 // How far each Floor's issues have been read from GitHub for Office Search
-// (FR-362): those changed since `read_at` are read next, and all of them
+// (FR-367): those changed since `read_at` are read next, and all of them
 // once a day, so one deleted on GitHub goes.
 export const searchIssueReads = pgTable("search_issue_reads", {
   floorId: text("floor_id")
@@ -4572,7 +4572,7 @@ export const mcpServers = pgTable(
     name: text("name").notNull(),
     /** Its name as its tools carry it: `slack` in `slack__send_message`. */
     slug: text("slug").notNull().unique(),
-    /** The gallery entry it was added from; null for any other address. */
+    /** The MCP Catalogue entry it was added from; null for any other address. */
     service: text("service"),
     url: text("url").notNull(),
     /** `none`, `token` or `oauth`. */

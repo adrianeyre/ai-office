@@ -118,6 +118,18 @@ servers, and `?office=empty` none. `pnpm --filter @ai-office/e2e prototype`
 measures the map's frame rate there and takes its pictures in
 `docs/images/`.
 
+### Checking the MCP Catalogue
+
+`pnpm mcp:check-catalogue` asks every service in the MCP Catalogue
+(`packages/shared/src/mcp-catalogue.ts`) whether it still answers and signs
+in as its entry says, and whether its links open. Name entries by id to
+check only those: `pnpm mcp:check-catalogue slack stripe`. It uses AI
+Office's own client, no account and no credential, registers nothing, and
+takes under a minute. It exits with an error when an entry is wrong. Run it
+before a release and after changing an entry, then correct the entry and
+its `checked` date. It is not in CI, where another company's outage would
+fail the build.
+
 ### Scene screenshot tests
 
 `pnpm scenes` compares the 3D Office's key scenes with reference
