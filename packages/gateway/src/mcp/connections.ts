@@ -4,12 +4,14 @@ import {
   mcpCallbackPath,
   mcpErrorWords,
   mcpServerErrorCodes,
+  minimumSecretLength,
   type McpCallbackRequest,
   type McpServerErrorCode,
 } from "@ai-office/shared";
 import type { Encryptor } from "@ai-office/shared/crypto";
 
 import { pkcePair } from "../accounts/oauth.ts";
+import { scrubbed } from "../scrub.ts";
 import type { McpClient, McpListedTool, McpToolResult } from "./client.ts";
 import { McpError } from "./errors.ts";
 import {
@@ -33,7 +35,8 @@ import type { McpServerRecord, McpServerStore } from "./store.ts";
 // it and to nothing else, renews it before it expires, once however many
 // calls want it, and begins and finishes the Owner's sign-in. Every secret
 // is told to the redactor as it is first held, and taken back once it is
-// neither in use nor lately replaced.
+// neither in use nor lately replaced. Whatever a server answers leaves here
+// with none of them in it.
 
 /** Why an operation on an MCP Server was refused. */
 export class McpServerError extends Error {
@@ -116,11 +119,15 @@ async function noting<Result>(
 }
 
 export interface McpConnections {
-  /** Lists a server's tools, as itself: signed in, if it is to be. */
+  /**
+   * Lists a server's tools, as itself: signed in, if it is to be. What they
+   * say of themselves holds none of its credentials.
+   */
   listTools(server: McpServerRecord): Promise<{
     readonly tools: readonly McpListedTool[];
     readonly protocolVersion: string;
   }>;
+  /** Calls a tool; what it answers holds none of the server's credentials. */
   callTool(
     server: McpServerRecord,
     call: {
@@ -130,11 +137,6 @@ export interface McpConnections {
       readonly signal?: AbortSignal;
     },
   ): Promise<McpToolResult>;
-  /**
-   * Every credential a call to a server may have been sent with, those just
-   * replaced too, to be scrubbed from its answers.
-   */
-  secretsOf(server: McpServerRecord): string[];
   /** Seals a value for a server's own column. */
   seal(id: string, column: McpSealedColumn, value: string): string;
   /** Whether the server has what it signs in with. */
@@ -412,43 +414,102 @@ export function createMcpConnections(
     protocolVersion: server.protocolVersion,
   });
 
-  return {
-    callbackUrl,
-
-    listTools: (server) =>
-      as(server, (token) => client.listTools(targetOf(server, token))),
-
-    callTool: (server, call) =>
-      as(server, (token) =>
-        client.callTool(targetOf(server, token), {
-          ...call,
-          maxResultBytes: server.maxResultBytes,
-        }),
-      ),
-
-    secretsOf(server) {
-      const secrets = [
+  /**
+   * Every credential an answer of a server's may hold, as JSON writes them:
+   * those kept for it, those just replaced, and those the request was `sent`
+   * with, which a renewal on the way, or its removal, leaves in neither.
+   */
+  const secretsOf = (
+    server: McpServerRecord,
+    sent: readonly string[],
+  ): string[] => {
+    const kept = (
+      [
         ["token", server.token],
         ["client_secret", server.clientSecret],
         ["access_token", server.accessToken],
         ["refresh_token", server.refreshToken],
-      ] as const;
-      const kept = secrets.flatMap(([column, sealed]) => {
-        try {
-          const value = open(server.id, column, sealed);
-          return value === null ? [] : [value];
-        } catch {
-          return [];
-        }
-      });
-      // A renewal on the way changes what a call is sent with.
-      return [
-        ...new Set([
-          ...kept,
-          ...[...(held.get(server.id)?.values() ?? [])].flat(),
-        ]),
-      ];
-    },
+      ] as const
+    ).flatMap(([column, sealed]) => {
+      try {
+        return sealed === null
+          ? []
+          : [encryptor.decrypt(sealed, mcpSecretContext(server.id, column))];
+      } catch {
+        return [];
+      }
+    });
+    const all = [
+      ...kept,
+      ...sent,
+      ...[...(held.get(server.id)?.values() ?? [])].flat(),
+    ];
+    return [
+      ...new Set(
+        all.flatMap((secret) => [secret, JSON.stringify(secret).slice(1, -1)]),
+      ),
+    ]
+      .filter(({ length }) => length >= minimumSecretLength)
+      .sort((a, b) => b.length - a.length);
+  };
+
+  /** Asks a server, and gives its answer with what is `secret` taken out. */
+  const asking = async <Result, Clean>(
+    server: McpServerRecord,
+    work: (token: string | undefined) => Promise<Result>,
+    clean: (result: Result, secrets: readonly string[]) => Clean,
+  ): Promise<Clean> => {
+    const sent: string[] = [];
+    const result = await as(server, (token) => {
+      if (token !== undefined) {
+        sent.push(token);
+      }
+      return work(token);
+    });
+    return clean(result, secretsOf(server, sent));
+  };
+
+  /** `value` with every one of `secrets` replaced, wherever it is in it. */
+  const without = <Value>(value: Value, secrets: readonly string[]): Value => {
+    if (secrets.length === 0) {
+      return value;
+    }
+    const text = JSON.stringify(value);
+    return secrets.some((secret) => text.includes(secret))
+      ? (JSON.parse(scrubbed(text, secrets)) as Value)
+      : value;
+  };
+
+  return {
+    callbackUrl,
+
+    listTools: (server) =>
+      asking(
+        server,
+        (token) => client.listTools(targetOf(server, token)),
+        ({ tools, protocolVersion }, secrets) => ({
+          protocolVersion,
+          tools: without(
+            // A tool is called by its name, so one that holds a credential
+            // cannot be cleaned of it: it is left out.
+            tools.filter(
+              ({ name }) => !secrets.some((secret) => name.includes(secret)),
+            ),
+            secrets,
+          ),
+        }),
+      ),
+
+    callTool: (server, call) =>
+      asking(
+        server,
+        (token) =>
+          client.callTool(targetOf(server, token), {
+            ...call,
+            maxResultBytes: server.maxResultBytes,
+          }),
+        without,
+      ),
 
     seal,
 

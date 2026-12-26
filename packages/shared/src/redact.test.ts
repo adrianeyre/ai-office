@@ -383,4 +383,26 @@ describe("redact (objects)", () => {
       expect(performance.now() - began, unit).toBeLessThan(2000);
     }
   });
+
+  it("reads what only begins like a JWT once, not once for each beginning (M1-1)", () => {
+    const redactor = createRedactor();
+    for (const text of [
+      "eyJ-".repeat(50_000),
+      `${"eyJ-".repeat(1000)}aaaaaaaa.eyJ${"a".repeat(200_000)}`,
+    ]) {
+      const began = performance.now();
+      expect(redactor.redactText(text)).toBe(text);
+      expect(performance.now() - began).toBeLessThan(200);
+    }
+  });
+
+  it("removes a JWT whatever word it follows", () => {
+    const jwt = `eyJ${chars(5000)}.eyJ${chars(120)}.${chars(43)}`;
+    const redactor = createRedactor();
+    for (const before of ["", "token ", "session-", "a.b-", "id."]) {
+      expect(redactor.redactText(`${before}${jwt}, then`)).toBe(
+        `${before}${redactedText}, then`,
+      );
+    }
+  });
 });
