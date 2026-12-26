@@ -118,8 +118,8 @@ too.
 ## 3. Restrict access
 
 AI Office signs in with any of your Owner passwords (and, once you turn
-it on, TOTP) or with an API key that has UI access, which asks for no
-TOTP; but it should not be reachable by anyone else in the first place.
+it on, TOTP), with a [passkey](../guide/running.md#passkeys) or with an API
+key that has UI access, neither of which asks for TOTP; but it should not be reachable by anyone else in the first place.
 Choose one way. Whichever you choose, never open ports 3045, 3047 or
 3048.
 
@@ -307,7 +307,9 @@ AI Office recommends it whenever it is not served from `localhost`
 
 Signing in with an Owner password then takes the password and a code.
 An API key with UI access still signs in without one: keep such keys as
-safe as a password, or make none.
+safe as a password, or make none. So does a passkey, which is two factors
+on its own: add one in **API Key Management** once AI Office is at its
+final HTTPS address, as a passkey works only at the address it was made for.
 
 ## 9. Back up
 

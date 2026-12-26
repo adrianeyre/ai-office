@@ -12,10 +12,18 @@ import {
 // device or security key to make one, or to sign in with one, from the
 // options the server sent. The key itself never reaches the page.
 
+/** Whether a page's hostname is an IPv4 or (in brackets) IPv6 address. */
+const isIpAddress = (hostname: string): boolean =>
+  /^(\d+\.){3}\d+$/.test(hostname) || hostname.startsWith("[");
+
 /** What the browser does with Passkeys; tests replace it. */
 export const passkeyBrowser = {
-  /** Whether this browser can use Passkeys on this page. */
-  supported: (): boolean => browserSupportsWebAuthn(),
+  /**
+   * Whether this browser can use Passkeys on this page. It leaves them out
+   * over plain HTTP itself; at a bare IP address it only refuses (FR-331).
+   */
+  supported: (): boolean =>
+    browserSupportsWebAuthn() && !isIpAddress(window.location.hostname),
   /** The address this page was opened at. */
   origin: (): string => window.location.origin,
   /** Makes a Passkey from what `POST /api/passkeys/options` answered. */

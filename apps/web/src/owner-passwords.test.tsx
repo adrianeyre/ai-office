@@ -358,7 +358,7 @@ describe("the Owner's passwords in API Key Management", () => {
       ),
     ).toBeDefined();
     await userEvent.click(
-      owner.getByRole("button", { name: "Change Owner's password" }),
+      owner.getByRole("button", { name: "Change password for Owner" }),
     );
     const change = within(
       owner.getByRole("form", { name: "Change Owner's password" }),

@@ -291,7 +291,7 @@ function PasswordStep({
     browser.load("/");
     return undefined;
   };
-  const usePasskey = async () => {
+  const signInByPasskey = async () => {
     setProblem(undefined);
     setUsingPasskey(true);
     try {
@@ -347,7 +347,7 @@ function PasswordStep({
             className="w-full"
             pending={usingPasskey}
             disabled={isSubmitting || usingPasskey}
-            onClick={() => void usePasskey()}
+            onClick={() => void signInByPasskey()}
           >
             <Fingerprint aria-hidden />
             {usingPasskey ? "Follow your browser…" : "Sign in with a passkey"}

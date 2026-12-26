@@ -224,7 +224,7 @@ describe("a challenge", () => {
     expect(await probed.store.passkeys()).toHaveLength(2);
   });
 
-  it("is kept in bounds however many are asked for, without spoiling another client's", async () => {
+  it("is kept in bounds however many are asked for, without spoiling another client's", () => {
     const book = createChallengeBook<number>({ now: () => new Date(0) });
     book.open("owner", 1, "the Owner");
     for (let asked = 0; asked < 100; asked += 1) {

@@ -242,7 +242,7 @@ function ChangePassword({ password }: { password: OwnerPasswordInfo }) {
         <Button
           size="sm"
           variant="outline"
-          aria-label={`Change ${password.name}'s password`}
+          aria-label={`Change password for ${password.name}`}
           onClick={() => {
             setOpen(true);
           }}

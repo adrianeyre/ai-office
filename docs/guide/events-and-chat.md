@@ -144,8 +144,8 @@ and after, and who changed it. A Skill's files are named by their path:
 - **Long text** shows its length only. A value longer than 500
   characters, such as Role instructions or a Skill's body, reads
   "changed (1,204 → 1,388 characters)".
-- **Who:** the name of the Owner password the session signed in with (the
-  first password goes by the Owner's name), `API key` and the key's name,
+- **Who:** the name of the Owner password the session signed in with, or
+  that confirmed its passkey (the first password goes by the Owner's name), `API key` and the key's name,
   `the Manager`, or `AI Office` for its own changes (a migration as it
   starts, an Agent paused after too many Fresh Starts).
 - **Changed by** filters the feed to one of them, across settings, Role

@@ -32,7 +32,7 @@ test("a key with UI access signs in and is greeted by its nickname; disabled, it
   await page.waitForURL("**/login");
   await page.getByRole("button", { name: "Use an API key instead" }).click();
   await page.getByLabel("API key", { exact: true }).fill(key);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL((url) => url.pathname === "/");
   await expect(
     page.getByRole("status").filter({ hasText: "says:" }),
@@ -44,7 +44,7 @@ test("a key with UI access signs in and is greeted by its nickname; disabled, it
   await page.waitForURL("**/login");
   await page.getByRole("button", { name: "Use an API key instead" }).click();
   await page.getByLabel("API key", { exact: true }).fill(key);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "That API key cannot sign in",
   );
