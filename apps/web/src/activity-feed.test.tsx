@@ -132,6 +132,7 @@ const floor = (id: string) => ({
   roundCap: 3,
   stallDetection: true,
   proofsRequired: false,
+  mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   previewCommand: "",
@@ -1124,6 +1125,33 @@ describe("event text", () => {
     expect(describeEvent({ ...routed, routedBy: "plan" }, names)).toBe(
       "Ada gave #4 to the copywriter Role (by its Batch's Plan).",
     );
+  });
+
+  it("says what an issue was flagged for, and why", () => {
+    const flagged = {
+      type: "issue.flagged",
+      version: 1,
+      floorId: "web-shop",
+      issue: 40,
+      agentId: "ada",
+      kind: "issue",
+      ref: "12",
+      url: "https://github.com/adrianeyre/web-shop/issues/12",
+      reason: "Both ask for a dark theme.",
+    } as const;
+    const names = { agent: () => "Ada" };
+    expect(describeEvent(flagged, names)).toBe(
+      'Ada flagged #40: it looks like a duplicate of #12, so it waits for the Owner. "Both ask for a dark theme."',
+    );
+    expect(
+      describeEvent({ ...flagged, kind: "pull_request", ref: "38" }, names),
+    ).toContain("it looks like pull request #38 fixed it already");
+    expect(
+      describeEvent(
+        { ...flagged, kind: "commit", ref: "0123456789abcdef" },
+        names,
+      ),
+    ).toContain("it looks like commit 0123456 fixed it already");
   });
 
   it("says what the Manager's watchdog decided, and what it was refused", () => {

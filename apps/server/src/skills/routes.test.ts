@@ -3,6 +3,8 @@ import {
   createEventBus,
   databaseEventStore,
   memoryEventStore,
+  skillVersionDetailSchema,
+  skillVersionListSchema,
   type EventBus,
 } from "@ai-office/events";
 import {
@@ -18,6 +20,8 @@ import {
   skillErrorCodes,
   skillListSchema,
   skillSchema,
+  skillSourceChecksSchema,
+  skillSourceUpdateSchema,
   type ImportSkillRequest,
   type SkillFile,
 } from "@ai-office/shared";
@@ -49,11 +53,13 @@ interface Setup {
   readonly bus: EventBus;
   /** What the fake repository was asked for. */
   readonly imports: ImportSkillRequest[];
+  /** What `pdf-processing` holds there now; changed by a case. */
+  readonly sourceHolds: { files: SkillFile[]; commit: string };
 }
 
 /** A repository holding `pdf-processing`, and `release-notes` beside it. */
 const fakeRepository =
-  (imports: ImportSkillRequest[]) =>
+  (imports: ImportSkillRequest[], holds: Setup["sourceHolds"]) =>
   (request: ImportSkillRequest): Promise<FetchedSkill> => {
     imports.push(request);
     if (request.path === undefined) {
@@ -66,15 +72,18 @@ const fakeRepository =
       );
     }
     return Promise.resolve({
-      files: pdfFiles,
+      ...holds,
       folder: "pdf-processing",
-      commit: "0123456789abcdef0123456789abcdef01234567",
       path: request.path,
     });
   };
 
 async function setUp(store: SkillStore, bus: EventBus): Promise<Setup> {
   const imports: ImportSkillRequest[] = [];
+  const sourceHolds = {
+    files: pdfFiles,
+    commit: "0123456789abcdef0123456789abcdef01234567",
+  };
   let tick = 0;
   const server = await buildApp({
     logger: createLogger({ level: "silent", secrets: [] }),
@@ -85,11 +94,11 @@ async function setUp(store: SkillStore, bus: EventBus): Promise<Setup> {
     skills: createSkillLibrary({
       store,
       events: bus,
-      repository: fakeRepository(imports),
+      repository: fakeRepository(imports, sourceHolds),
       now: () => new Date(Date.UTC(2026, 9, 9, 12, 0, tick++)),
     }),
   });
-  return { server, owner: await signIn(server), bus, imports };
+  return { server, owner: await signIn(server), bus, imports, sourceHolds };
 }
 
 const request = (
@@ -161,6 +170,12 @@ const cases: Case[] = [
             },
             { path: "scripts/extract.py", bytes: 14 },
           ],
+          version: 1,
+          sourceStatus: {
+            checkedAt: imported.createdAt,
+            error: null,
+            updateAvailable: false,
+          },
         },
       ]);
       const read = await request(setup, "GET", `/api/skills/${imported.id}`);
@@ -370,6 +385,93 @@ const cases: Case[] = [
         ],
       });
       expect(large.files[1]?.content).toHaveLength(3_800_000);
+    },
+  ],
+  [
+    "gives a Skill's versions, one in full, and goes back to one",
+    async (setup) => {
+      const skill = await created(setup, "/api/skills", {
+        source: "editor",
+        files: pdfFiles,
+      });
+      const at = `/api/skills/${skill.id}`;
+      await request(setup, "PATCH", at, { files: pdfFiles.slice(0, 1) });
+      const listed = await request(setup, "GET", `${at}/versions`);
+      expect(
+        skillVersionListSchema.parse(listed.json()).versions,
+      ).toMatchObject([
+        { version: 2, current: true, change: "edited" },
+        { version: 1, current: false, change: "added", reviewed: true },
+      ]);
+      // Named for whoever is signed in.
+      expect(
+        skillVersionListSchema.parse(listed.json()).versions[0]?.by?.kind,
+      ).toBe("password");
+      const first = await request(setup, "GET", `${at}/versions/1`);
+      expect(skillVersionDetailSchema.parse(first.json()).files).toEqual(
+        pdfFiles,
+      );
+      const back = await request(setup, "POST", `${at}/versions/1/restore`, {});
+      expect(skillSchema.parse(back.json()).files).toEqual(pdfFiles);
+      const list = await request(setup, "GET", "/api/skills");
+      expect(skillListSchema.parse(list.json()).skills).toMatchObject([
+        { version: 3, sourceStatus: null },
+      ]);
+      for (const missing of ["9", "0", "1e1", "x"]) {
+        const none = await request(setup, "GET", `${at}/versions/${missing}`);
+        expect(none.statusCode).toBe(404);
+        expect(apiErrorSchema.parse(none.json()).error).toBe(
+          skillErrorCodes.skillVersionNotFound,
+        );
+      }
+    },
+  ],
+  [
+    "checks sources, shows an update, and takes only the one read",
+    async (setup) => {
+      const skill = await created(setup, "/api/skills/import", {
+        url: repositoryUrl,
+        path: "skills/pdf-processing",
+      });
+      const at = `/api/skills/${skill.id}/update`;
+      expect((await request(setup, "GET", at)).statusCode).toBe(404);
+
+      setup.sourceHolds.files = pdfFiles.slice(0, 1);
+      setup.sourceHolds.commit = "b".repeat(40);
+      const checked = await request(
+        setup,
+        "POST",
+        "/api/skills/check-updates",
+        {},
+      );
+      expect(skillSourceChecksSchema.parse(checked.json())).toEqual({
+        checked: 1,
+        available: 1,
+        failed: 0,
+      });
+      const list = await request(setup, "GET", "/api/skills");
+      expect(
+        skillListSchema.parse(list.json()).skills[0]?.sourceStatus,
+      ).toMatchObject({ updateAvailable: true, error: null });
+      const update = skillSourceUpdateSchema.parse(
+        (await request(setup, "GET", at)).json(),
+      );
+      const unread = await request(setup, "POST", at, {
+        digest: "0".repeat(64),
+      });
+      expect(unread.statusCode).toBe(409);
+      expect(apiErrorSchema.parse(unread.json()).error).toBe(
+        skillErrorCodes.skillUpdateChanged,
+      );
+      expect((await request(setup, "POST", at, {})).statusCode).toBe(400);
+      const taken = await request(setup, "POST", at, {
+        digest: update.digest,
+      });
+      expect(skillSchema.parse(taken.json())).toMatchObject({
+        files: pdfFiles.slice(0, 1),
+        enabled: false,
+        reviewedAt: null,
+      });
     },
   ],
 ];

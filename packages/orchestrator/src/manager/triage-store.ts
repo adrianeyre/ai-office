@@ -7,16 +7,21 @@ import {
 } from "@ai-office/shared";
 import { and, eq } from "drizzle-orm";
 
+import type { IssueMatch } from "./match-store.ts";
+
 // Where the Manager's triage of each issue is kept (PRD FR-23): the
 // `issue_triage` table, or memory for tests. One record per issue: its
 // latest triage, with the work Role chosen for it (ADR 0003), and the
-// Owner's answers to its questions (Steering work in flight PRD, FR-183).
+// Owner's answers to its questions (Steering work in flight PRD, FR-183), or
+// what the duplicate check found it to match (Duplicate check PRD, FR-312).
 
 /**
  * `clear`: it may be worked. `waiting`: for the Owner's answer. `routing`:
  * clear, but waiting for the Owner to choose which work Role works it.
+ * `flagged`: it looks like a duplicate, or already fixed, and waits for the
+ * Owner to say.
  */
-export type TriageStatus = "clear" | "waiting" | "routing";
+export type TriageStatus = "clear" | "waiting" | "routing" | "flagged";
 
 /**
  * The Owner's answer to triage's questions: an Owner Comment on the issue
@@ -56,6 +61,8 @@ export interface TriageRecord {
   readonly size: IssueSize | null;
   /** The Owner's answers to its questions, oldest first; none when absent. */
   readonly answers?: readonly TriageAnswer[];
+  /** What it repeats, or what fixed it, while `flagged`; none otherwise. */
+  readonly match?: IssueMatch | null;
   readonly triagedAt: Date;
 }
 
@@ -108,6 +115,7 @@ const toRecord = (row: TriageRow): TriageRecord => ({
   candidates: row.candidates as string[],
   size: issueSizes.find((size) => size === row.size) ?? null,
   answers: row.answers as TriageAnswer[],
+  match: row.match as IssueMatch | null,
   triagedAt: row.triagedAt,
 });
 
@@ -131,6 +139,7 @@ export function databaseTriageStore(db: Database): TriageStore {
           ...record,
           candidates: [...record.candidates],
           answers: [...(record.answers ?? [])],
+          match: record.match ?? null,
         })
         .onConflictDoUpdate({
           target: [issueTriage.floorId, issueTriage.issue],
@@ -145,6 +154,7 @@ export function databaseTriageStore(db: Database): TriageStore {
             candidates: [...record.candidates],
             size: record.size,
             answers: [...(record.answers ?? [])],
+            match: record.match ?? null,
             triagedAt: record.triagedAt,
           },
         });

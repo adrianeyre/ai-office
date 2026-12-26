@@ -24,6 +24,8 @@ import {
 
 import { modelOf } from "../agents/agents.ts";
 import { noneTakes } from "./dispatch.ts";
+import type { DuplicateCheck } from "./duplicate-check.ts";
+import type { IssueMatch } from "./match-store.ts";
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import type {
@@ -105,6 +107,14 @@ import type {
 // written. When no model judges, AI Office's rules say `medium`. The Size
 // is in the triage comment and its event, and kept with the triage; a
 // `size:` label added later changes it without triaging the issue again.
+//
+// The duplicate check (Duplicate check PRD, FR-309 to FR-315) comes before
+// all that whenever an issue is judged afresh. An issue that looks like a
+// duplicate of another, or already fixed, waits with an action Notice that
+// links the other and says why. Nothing is written on GitHub, and nothing
+// is closed. "Not a duplicate" or "Not fixed yet" has it triaged at the
+// next check, and that pair is never flagged again. An edit, or the other
+// issue being closed, also has it triaged again.
 
 /** Whether a picked-up issue may go into the pipeline now. */
 export type TriageDecision =
@@ -201,6 +211,11 @@ export interface TriageOptions {
   readonly specIssues?: (
     floorId: string,
   ) => Promise<ReadonlyMap<number, IssueSize | null>>;
+  /**
+   * Looks for what the issue repeats, or what has fixed it already
+   * (Duplicate check PRD). No issue is flagged without it.
+   */
+  readonly duplicates?: DuplicateCheck;
   readonly now?: () => Date;
   /** Told when a comment could not be written or a Notice closed. */
   readonly onError?: (error: unknown) => void;
@@ -394,6 +409,14 @@ const reasonOf = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error))
     .replaceAll(/\s+/g, " ")
     .trim();
+
+/** What an issue matches, as a Notice's title names it. */
+const matchName = ({ kind, ref }: IssueMatch): string =>
+  kind === "issue"
+    ? `#${ref}`
+    : kind === "pull_request"
+      ? `pull request #${ref}`
+      : `commit ${ref.slice(0, 7)}`;
 
 /** Text as a Markdown quote, line by line. */
 const blockQuote = (text: string): string =>
@@ -1043,8 +1066,103 @@ export function createTriage(options: TriageOptions): Triage {
     }
   };
 
+  /**
+   * Holds an issue that looks like a duplicate, or already fixed, and asks
+   * the Owner with an action Notice (Duplicate check PRD, FR-312).
+   */
+  const flag = async (
+    floor: FloorRecord,
+    issue: Issue,
+    manager: AgentRecord,
+    match: IssueMatch,
+    answers: readonly TriageAnswer[],
+  ): Promise<TriageDecision> => {
+    const number = String(issue.number);
+    const duplicate = match.kind === "issue";
+    const notice = await notices.raise({
+      kind: "action",
+      title: (duplicate
+        ? `#${number} looks like a duplicate of ${matchName(match)}: ${issue.title}`
+        : `#${number} looks already fixed by ${matchName(match)}: ${issue.title}`
+      ).slice(0, 200),
+      floorId: floor.id,
+      agentId: manager.id,
+      issue: { number: issue.number, url: issue.htmlUrl },
+      positions: [
+        {
+          label: `${matchName(match)} ${match.title}`.slice(0, 80),
+          text: match.reason,
+          url: match.url,
+        },
+      ],
+      actions: [
+        duplicate
+          ? { id: triageActions.notADuplicate, label: "Not a duplicate" }
+          : { id: triageActions.notFixedYet, label: "Not fixed yet" },
+      ],
+    });
+    await store.put({
+      floorId: floor.id,
+      issue: issue.number,
+      status: "flagged",
+      priority: defaultIssuePriority,
+      size: null,
+      judgedBy: "model",
+      agentId: manager.id,
+      fingerprint: issueFingerprint(issue, answers),
+      answers,
+      noticeId: notice.id,
+      role: null,
+      candidates: [],
+      match,
+      triagedAt: now(),
+    });
+    await events.publish({
+      type: "issue.flagged",
+      version: 1,
+      floorId: floor.id,
+      issue: issue.number,
+      agentId: manager.id,
+      kind: match.kind,
+      ref: match.ref,
+      url: match.url,
+      reason: match.reason,
+    });
+    return { proceed: false };
+  };
+
+  /**
+   * The Owner says the issue is not a duplicate, or not fixed yet (FR-313):
+   * that pair is never flagged again, and the issue is triaged at the next
+   * check, as if it never had been.
+   */
+  const notAMatch = async (notice: NoticeRecord): Promise<void> => {
+    const number = notice.issue?.number;
+    if (notice.floorId === null || number === undefined) {
+      throw new Error("That Notice names no issue.");
+    }
+    const record = await store.get(notice.floorId, number);
+    if (
+      record?.status !== "flagged" ||
+      record.noticeId !== notice.id ||
+      record.match == null
+    ) {
+      return;
+    }
+    await options.duplicates?.dismiss(notice.floorId, number, record.match);
+    // No text has this fingerprint: the next check judges it afresh.
+    await store.put({
+      ...record,
+      fingerprint: "",
+      noticeId: null,
+      match: null,
+    });
+  };
+
   const unregister = [
     notices.registerAction(triageActions.workAsItIs, workAsItIs),
+    notices.registerAction(triageActions.notADuplicate, notAMatch),
+    notices.registerAction(triageActions.notFixedYet, notAMatch),
     ...routingActions.map((action, index) =>
       notices.registerAction(action, chooseRole(index)),
     ),
@@ -1065,6 +1183,16 @@ export function createTriage(options: TriageOptions): Triage {
     answered: boolean,
   ): Promise<TriageDecision> => {
     const manager = await managerOf(floor);
+    // Asked for, or done, already? An answer to triage's questions leaves
+    // the text as it was checked, and the Owner approved what a Spec asks.
+    const match =
+      answered || (await fromASpec(floor, issue))
+        ? undefined
+        : await options.duplicates?.find(floor, manager, issue);
+    if (match !== undefined) {
+      await closeStale(previous?.noticeId);
+      return flag(floor, issue, manager, match, answers);
+    }
     const workRoles = await choosableRolesOf(floor);
     const labelled = rolesLabelled(issue.labels, workRoles);
     // The Model chooses the Role only when neither the Plan nor a label
@@ -1144,6 +1272,10 @@ export function createTriage(options: TriageOptions): Triage {
     return { proceed: false };
   };
 
+  /** Whether the App filed the issue from one of the Floor's Specs. */
+  const fromASpec = async (floor: FloorRecord, issue: Issue) =>
+    (await options.specIssues?.(floor.id))?.has(issue.number) === true;
+
   /** The Notice, while it is still open; undefined otherwise. */
   const openNotice = async (
     noticeId: string | null | undefined,
@@ -1173,6 +1305,16 @@ export function createTriage(options: TriageOptions): Triage {
         given.planned === undefined || given.planned.length === 0
           ? undefined
           : plannedRouting(await workRolesOf(floor), given.planned);
+      if (
+        previous?.fingerprint === fingerprint &&
+        previous.status === "flagged"
+      ) {
+        // It waits for the Owner while what it repeats is still open.
+        return previous.match != null &&
+          (await options.duplicates?.stands(floor, previous.match)) === true
+          ? { proceed: false }
+          : triageAfresh(floor, issue, previous, planned, answers, false);
+      }
       if (previous?.fingerprint === fingerprint) {
         // A `size:` label added since changes the Size, not the triage.
         const forced = sizeOfLabels(issue.labels);

@@ -50,6 +50,11 @@ function stubServer(
       path,
       bytes: content.length,
     })),
+    version: 1,
+    sourceStatus:
+      skill.origin === null
+        ? null
+        : { checkedAt: skill.createdAt, error: null, updateAvailable: false },
   });
   const added = (
     files: SkillFile[],

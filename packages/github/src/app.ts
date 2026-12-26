@@ -27,6 +27,7 @@ import type {
 import {
   listingPermissions,
   maxComparedCommits,
+  maxListedCommits,
   readOnlyPermissions,
   writingPermissions,
 } from "./types.ts";
@@ -162,6 +163,7 @@ interface RestPullRequest {
   state: string;
   merged?: boolean;
   merged_at: string | null;
+  merge_commit_sha?: string | null;
   draft?: boolean;
   user: { login: string } | null;
   head: { ref: string; sha: string };
@@ -175,6 +177,10 @@ const toPullRequest = (pull: RestPullRequest): PullRequest => ({
   body: pull.body ?? "",
   state: pull.state === "closed" ? "closed" : "open",
   merged: pull.merged ?? pull.merged_at !== null,
+  // Before the merge, GitHub gives a test merge's commit here.
+  ...((pull.merged ?? pull.merged_at !== null) && pull.merge_commit_sha != null
+    ? { mergeSha: pull.merge_commit_sha }
+    : {}),
   draft: pull.draft ?? false,
   author: login(pull.user),
   head: { name: pull.head.ref, sha: pull.head.sha },
@@ -552,6 +558,7 @@ const toCheckRun = (run: {
   head_sha: string;
   html_url: string | null;
   details_url: string | null;
+  app?: { slug?: string } | null;
 }): CheckRun => ({
   id: run.id,
   name: run.name,
@@ -562,6 +569,7 @@ const toCheckRun = (run: {
   conclusion: run.conclusion as CheckRun["conclusion"],
   headSha: run.head_sha,
   htmlUrl: run.html_url ?? run.details_url ?? "",
+  ...(run.app?.slug === undefined ? {} : { app: run.app.slug }),
 });
 
 /** The GitHub App client, acting through GitHub's REST API. */
@@ -883,6 +891,20 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
             sha: object.sha,
           }))
           .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
+      listCommits: async (ref, limit = maxListedCommits) =>
+        (
+          await call(() =>
+            rest.repos.listCommits({
+              owner,
+              repo,
+              sha: ref,
+              per_page: Math.min(limit, maxListedCommits),
+            }),
+          )
+        ).data.map((commit) => ({
+          ...toCommit(commit),
+          parents: commit.parents.map(({ sha }) => sha),
+        })),
       compareBranches: async (base, head): Promise<BranchComparison> => {
         // GitHub pages the commits oldest first: a branch with more than a
         // page's has its newest on the last pages.
@@ -1034,6 +1056,19 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
                 pull_number: number,
                 ...(title === undefined ? {} : { title }),
                 ...(body === undefined ? {} : { body }),
+              }),
+            )
+          ).data,
+        ),
+      closePullRequest: async (number) =>
+        toPullRequest(
+          (
+            await call(() =>
+              rest.pulls.update({
+                owner,
+                repo,
+                pull_number: number,
+                state: "closed",
               }),
             )
           ).data,
@@ -1252,6 +1287,75 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
             }),
           )
         ).map(toCheckRun),
+
+      checkOutput: async (checkRun) => {
+        const { output } = (
+          await call(() =>
+            rest.checks.get({ owner, repo, check_run_id: checkRun }),
+          )
+        ).data;
+        const annotations =
+          output.annotations_count === 0
+            ? []
+            : (
+                await call(() =>
+                  rest.checks.listAnnotations({
+                    owner,
+                    repo,
+                    check_run_id: checkRun,
+                    per_page: perPage,
+                  }),
+                )
+              ).data;
+        return {
+          title: output.title ?? "",
+          summary: output.summary ?? "",
+          text: output.text ?? "",
+          annotations: annotations.map((annotation) => ({
+            path: annotation.path,
+            line: annotation.start_line,
+            title: annotation.title ?? "",
+            message: annotation.message ?? "",
+          })),
+        };
+      },
+      rerunFailedChecks: async (checkRuns) => {
+        // A job's id is its check run's. GitHub re-runs every failed job
+        // of a workflow run at once, so each run is asked once.
+        const jobs = new Map<number, number[]>();
+        const refused = (error: unknown): boolean =>
+          error instanceof GitHubError &&
+          (error.status === 404 ||
+            (error.status === 403 && !/already running/i.test(error.message)));
+        for (const id of checkRuns) {
+          try {
+            const { run_id } = (
+              await call(() =>
+                rest.actions.getJobForWorkflowRun({ owner, repo, job_id: id }),
+              )
+            ).data;
+            jobs.set(run_id, [...(jobs.get(run_id) ?? []), id]);
+          } catch (error) {
+            if (!refused(error)) {
+              throw error;
+            }
+          }
+        }
+        const rerun: number[] = [];
+        for (const [run_id, ids] of jobs) {
+          try {
+            await call(() =>
+              rest.actions.reRunWorkflowFailedJobs({ owner, repo, run_id }),
+            );
+            rerun.push(...ids);
+          } catch (error) {
+            if (!refused(error)) {
+              throw error;
+            }
+          }
+        }
+        return rerun;
+      },
 
       requiredChecks: async (branch) => {
         const { data } = await call(() =>

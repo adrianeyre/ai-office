@@ -373,7 +373,7 @@ export function coderPrompt(input: CoderPromptInput): string {
     ...(input.spec === undefined
       ? []
       : ["", ...coderSpecSection(input.spec, input.budget?.spec)]),
-    ...withWhyThisWork(input.why, "work"),
+    ...withWhyThisWork(input.why, "work", input.budget?.mergedWork),
     ...(input.owner === undefined || input.owner.length === 0
       ? []
       : ownerSection(input.owner)),
