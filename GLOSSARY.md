@@ -242,6 +242,10 @@ _Avoid_: Evidence, repro
 A blocking review comment whose Proof is missing, didn't show the failure it claims, or couldn't run. It stays on the pull request, marked as unproven, but does not send it back to the coder.
 _Avoid_: Soft comment, nit, advisory
 
+**Dependent Code**:
+Lines elsewhere in the repository that use a name a pull request changes or removes, shown to its reviewers so they can judge what the change may break. Found by matching text, so a line may use another thing of the same name.
+_Avoid_: Callers, usages, impact, blast radius
+
 **Round Cap**:
 The maximum number of rounds a Review Loop may run before the pull request is handed to the Owner: set per Floor, from 1 to 100, 10 by default.
 _Avoid_: Iteration limit, max retries

@@ -236,6 +236,15 @@ AI Office makes the whole system visible, bounded and controllable, and makes it
   - **Auto-merge:** when every required reviewer approves, no blocking comments remain, CI passes and every cap was respected, the GitHub App merges and a Notice records it.
   - **Send to me:** an action Notice links to the pull request for the Owner to approve and merge.
 - **FR-30:** Conflicts between Roles, such as QA rejecting what reviewers approved, escalate to the Owner rather than looping.
+- **FR-196:** Each review round looks for **Dependent Code**: lines elsewhere in the repository that use a name the pull request changes or removes. AI Office finds the names from the diff by fixed rules, never by asking a Model: functions, classes, types and constants declared on a changed or removed line, and the one enclosing each changed block, when declared at the top level of a file or marked `export`, `pub` or `public`. On a Batch's shared branch, only this issue's changes give names.
+- **FR-197:** The search runs once per round, for all its reviewers, over a temporary clone at the pull request's head commit, made with a read-only token and deleted afterwards. It matches whole words as text and runs nothing from the repository. It covers every file except those whose text the reviewers are given, so changed files whose text is not sent are searched too.
+- **FR-198:** Dependent Code is at most 12,000 characters of a prompt, and at most a tenth of a small known context window. It never lowers how much of the diff a reviewer is shown.
+  - Removed names come first, then names with the fewest matches. Within a name, product code comes first, then tests, then imports, at most 10 lines a name.
+  - Each match shows its path, line number, the line (cut at 200 characters) and, where Git can tell, the function it is in.
+  - A name with more than 50 matches shows only its count. The prompt says how many matches were left out.
+- **FR-199:** Every Agent in the review Stage is given the round's Dependent Code on every Floor, with no setting. It is quoted as untrusted text, and the prompt says that matches are by text, so a line may use another thing of the same name. A reviewer may block a pull request for breaking Dependent Code: the comment goes on the changed line that causes it and names the file and line affected. On a Floor that requires Proofs, it needs one like any other blocking comment.
+- **FR-200:** The clone and search have 60 seconds together. If they fail or run out of time, the review goes on without Dependent Code and the prompt says it could not be searched for. This never holds up a round, uses up a round or raises a Notice.
+- **FR-201:** Each round's search is an Activity Feed event with the names searched for, the matches found and shown, the time taken and, if it failed, why. It never holds the matched lines.
 
 ### 6.7 Token Caps
 
@@ -802,4 +811,5 @@ Settled during design review (2026-10-08):
 - **Visual bar:** a stylised premium indie look; 60 fps on an integrated GPU; quality settings; a 2D view on phones; sound muted by default.
 - **Retention:** bodies 7 days, metadata 90 days, Activity Feed and Notices 1 year.
 - **Steering work in flight** (added 2026-12-15): every task in a Batch is told its Goal and Plan notes; Recurring Goal and Hook work queues behind the Owner's; `config.changed` records values and who changed them; `@ai-office` comments by the Owner on GitHub answer triage or send work back, outside the Round Caps (ADR 0022); Plans and `needs-human` pull requests can be sent back from AI Office with a note; Floor Secrets reach work and QA sandboxes and never leave in a push (ADR 0023).
+- **Dependent Code** (added 2026-12-26): reviewers are shown where else the repository uses the names a pull request changes or removes, found by text search rather than a code index, with fixed limits and no setting (FR-196 to FR-201).
 - **Out of scope for now:** multiple users, cross-repository issues, signed commits, 3D on phones, acting on Notices from outside AI Office, non-Floor repositories, issues from other authors.
