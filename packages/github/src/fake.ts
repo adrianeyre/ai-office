@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
+import { firstParents } from "./app.ts";
 import { GitHubError } from "./errors.ts";
 import type {
   Branch,
@@ -7,6 +8,7 @@ import type {
   CheckRun,
   CheckRunConclusion,
   Commit,
+  CommitStatus,
   DirectoryEntry,
   GitHubApp,
   InlineReviewComment,
@@ -21,10 +23,12 @@ import type {
   PullRequest,
   PullRequestFile,
   Reaction,
+  Release,
   Repository,
   RepositoryClient,
   Review,
   ReviewComment,
+  Tag,
   TokenPermissions,
 } from "./types.ts";
 import {
@@ -267,6 +271,22 @@ export interface FakeGitHub extends GitHubApp {
     names: readonly string[],
   ): void;
 
+  /** Someone pushes a tag marking the commit `sha`. */
+  pushTag(fullName: string, name: string, sha: string): void;
+  /** The repository's tags. */
+  tags(fullName: string): Tag[];
+  /** The releases published on it, oldest first. */
+  releases(fullName: string): Release[];
+  /** CI reports a commit status on a commit, or on a branch's head commit. */
+  setStatus(
+    fullName: string,
+    ref: string,
+    status: {
+      readonly context: string;
+      readonly state: CommitStatus["state"];
+    },
+  ): void;
+
   /**
    * The Owner grants the App more permissions on `fullName`'s installation,
    * which accepts them: such as **Workflows**, or anything granted by
@@ -308,6 +328,17 @@ export interface FakeGitHub extends GitHubApp {
   activity(fullName: string): FakeActivity[];
   /** Who merged a pull request, as GitHub records it; null until merged. */
   mergerOf(fullName: string, pullRequest: number): string | null;
+  /** The commit its merge made; null until merged. */
+  mergeCommitOf(fullName: string, pullRequest: number): string | null;
+  /** `sha` and every commit it descends from, newest first. */
+  log(fullName: string, sha: string): Commit[];
+  /** A commit's parents. */
+  parentsOf(fullName: string, sha: string): readonly string[];
+  /**
+   * A commit's statuses, newest first; `listCommitStatuses` gives them
+   * only once the App is granted **Commit statuses**.
+   */
+  statuses(fullName: string, sha: string): CommitStatus[];
   /** What an installation was granted: a token minted with none has these. */
   installationPermissions(installationId: number): TokenPermissions;
   /** The repositories an installation covers. */
@@ -338,6 +369,8 @@ interface PullState {
   merged: boolean;
   /** Who merged it, as GitHub records it; null until merged. */
   mergedBy: string | null;
+  /** The commit its merge made; null until merged. */
+  mergeSha: string | null;
   /** The commits its merge brought into its base, the merge's own too. */
   brought: ReadonlySet<string>;
   readonly reviews: ReviewRecord[];
@@ -413,6 +446,12 @@ interface RepositoryState {
   readonly labels: Map<string, FakeLabel>;
   readonly issues: Map<number, IssueRecord>;
   readonly checkRuns: CheckRun[];
+  /** Each commit's statuses, oldest first. */
+  readonly statuses: Map<string, CommitStatus[]>;
+  /** Each tag's commit. */
+  readonly tags: Map<string, string>;
+  /** Each release, by its tag. */
+  readonly releases: Map<string, Release>;
   /** Each protected branch's required checks, by branch. */
   readonly requiredChecks: Map<string, readonly string[]>;
   /**
@@ -646,6 +685,16 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     }
     return sha;
   };
+
+  const tagsOf = (state: RepositoryState): Tag[] =>
+    [...state.tags].map(([name, sha]) => ({ name, sha }));
+
+  /** The latest status of each context. */
+  const latestStatuses = (
+    statuses: readonly CommitStatus[],
+  ): CommitStatus[] => [
+    ...new Map(statuses.map((status) => [status.context, status])).values(),
+  ];
 
   const byOrder =
     (state: RepositoryState) =>
@@ -1000,6 +1049,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     const onBase = ancestry(repo, baseSha);
     issue.pull.merged = true;
     issue.pull.mergedBy = actor;
+    issue.pull.mergeSha = merged;
     issue.pull.brought = new Set(
       [...ancestry(repo, merged)].filter((each) => !onBase.has(each)),
     );
@@ -1367,6 +1417,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
               draft: draft ?? false,
               merged: false,
               mergedBy: null,
+              mergeSha: null,
               brought: new Set(),
               reviews: [],
             },
@@ -1584,6 +1635,86 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
           }
           return [...(repo.requiredChecks.get(branch) ?? [])];
         }),
+      listCommitStatuses: (sha) =>
+        run(() => {
+          const repo = state();
+          return grants(grantedTo(repo.installationId), "statuses", "read")
+            ? latestStatuses(repo.statuses.get(resolveRef(repo, sha)) ?? [])
+            : undefined;
+        }),
+
+      listTags: () => run(() => tagsOf(state())),
+      getTag: (name) =>
+        run(() => {
+          const sha = state().tags.get(name);
+          return sha === undefined ? undefined : { name, sha };
+        }),
+      createTag: (name, sha) =>
+        run(() => {
+          const repo = state();
+          if (repo.tags.has(name)) {
+            throw unprocessable("Reference already exists");
+          }
+          if (!repo.commits.has(sha)) {
+            throw unprocessable("Object does not exist");
+          }
+          repo.tags.set(name, sha);
+          return { name, sha };
+        }),
+      getRelease: (tag) =>
+        run(() => {
+          const release = state().releases.get(tag);
+          return release === undefined ? undefined : { ...release };
+        }),
+      createRelease: ({ tag, name, body, sha }) =>
+        run(() => {
+          const repo = state();
+          if (repo.releases.has(tag)) {
+            throw unprocessable("Validation Failed: already_exists");
+          }
+          // GitHub makes a tag that does not exist; one that does stays.
+          if (!repo.tags.has(tag)) {
+            repo.tags.set(tag, resolveRef(repo, sha));
+          }
+          const release: Release = {
+            tag,
+            name,
+            body,
+            htmlUrl: htmlUrl(repo, `releases/tag/${tag}`),
+          };
+          repo.releases.set(tag, release);
+          return { ...release };
+        }),
+      pullRequestsLanded: (since, head) =>
+        run(() => {
+          const repo = state();
+          const before =
+            since === null
+              ? new Set<string>()
+              : ancestry(repo, commitOf(repo, since));
+          const commits = new Map(
+            [...ancestry(repo, commitOf(repo, head))]
+              .filter((sha) => !before.has(sha))
+              .map((sha) => [sha, repo.history.get(sha)?.parents[0]]),
+          );
+          const chain = firstParents(commits, head);
+          return [...repo.issues.values()]
+            .filter(({ pull }) => {
+              const sha = pull?.mergeSha;
+              return (
+                sha != null &&
+                commits.has(sha) &&
+                (pull?.base === repo.repository.defaultBranch || chain.has(sha))
+              );
+            })
+            .map(({ number, title, body }) => ({
+              number,
+              title,
+              body,
+              htmlUrl: htmlUrl(repo, `pull/${String(number)}`),
+            }))
+            .sort((a, b) => a.number - b.number);
+        }),
     };
   };
 
@@ -1637,6 +1768,9 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         labels: new Map(),
         issues: new Map(),
         checkRuns: [],
+        statuses: new Map(),
+        tags: new Map(),
+        releases: new Map(),
         requiredChecks: new Map(),
         activity: [],
         nextNumber: 1,
@@ -1866,6 +2000,30 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       stateOf(fullName).requiredChecks.set(branch, [...names]);
     },
 
+    pushTag(fullName, name, sha) {
+      const state = stateOf(fullName);
+      state.tags.set(name, resolveRef(state, sha));
+    },
+
+    tags(fullName) {
+      return tagsOf(stateOf(fullName));
+    },
+
+    releases(fullName) {
+      return [...stateOf(fullName).releases.values()].map((release) => ({
+        ...release,
+      }));
+    },
+
+    setStatus(fullName, ref, status) {
+      const state = stateOf(fullName);
+      const sha = resolveRef(state, ref);
+      state.statuses.set(sha, [
+        ...(state.statuses.get(sha) ?? []),
+        { ...status, url: null },
+      ]);
+    },
+
     grantPermissions(fullName, permissions) {
       const { installationId } = stateOf(fullName);
       granted.set(installationId, {
@@ -1914,6 +2072,26 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
 
     mergerOf(fullName, pullRequest) {
       return pullOf(stateOf(fullName), pullRequest).pull.mergedBy;
+    },
+
+    mergeCommitOf(fullName, pullRequest) {
+      return pullOf(stateOf(fullName), pullRequest).pull.mergeSha;
+    },
+
+    log(fullName, sha) {
+      const state = stateOf(fullName);
+      return [...ancestry(state, commitOf(state, sha))]
+        .sort(byOrder(state))
+        .reverse()
+        .map((each) => toCommit(state, each));
+    },
+
+    parentsOf(fullName, sha) {
+      return stateOf(fullName).history.get(sha)?.parents ?? [];
+    },
+
+    statuses(fullName, sha) {
+      return [...(stateOf(fullName).statuses.get(sha) ?? [])].reverse();
     },
 
     installationPermissions: grantedTo,

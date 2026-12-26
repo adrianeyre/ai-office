@@ -273,6 +273,37 @@ export interface CheckRun {
   readonly htmlUrl: string;
 }
 
+/** A commit status: what CI that reports no check runs says of a commit. */
+export interface CommitStatus {
+  readonly context: string;
+  readonly state: "success" | "pending" | "failure" | "error";
+  /** Where it says more; null when it gives no page. */
+  readonly url: string | null;
+}
+
+/** A tag, and the commit it marks: an annotated tag's own commit. */
+export interface Tag {
+  readonly name: string;
+  readonly sha: string;
+}
+
+/** A GitHub release, published on its tag. */
+export interface Release {
+  readonly tag: string;
+  readonly name: string;
+  readonly body: string;
+  readonly htmlUrl: string;
+}
+
+/** A pull request merged into the default branch, for a release's notes. */
+export interface LandedPullRequest {
+  readonly number: number;
+  /** As whoever opened it wrote it: untrusted text. */
+  readonly title: string;
+  readonly body: string;
+  readonly htmlUrl: string;
+}
+
 /** What an installation token may do, by permission (`contents`, …). */
 export type TokenPermissions = Readonly<Record<string, "read" | "write">>;
 
@@ -602,4 +633,41 @@ export interface RepositoryClient {
    * none; a 404 when there is no such branch.
    */
   requiredChecks(branch: string): Promise<string[]>;
+  /**
+   * The commit statuses on a commit, the latest of each context. Undefined
+   * when GitHub does not let the connection read them: the App does not
+   * ask for **Commit statuses** (the setup guide), though an access token
+   * may have it.
+   */
+  listCommitStatuses(sha: string): Promise<CommitStatus[] | undefined>;
+
+  // Tags and releases (Releases PRD)
+  /** Every tag, with the commit it marks. */
+  listTags(): Promise<Tag[]>;
+  /** The tag, or undefined if there is none by that name. */
+  getTag(name: string): Promise<Tag | undefined>;
+  /** Tags the commit `sha`; a 422 if the tag already exists. */
+  createTag(name: string, sha: string): Promise<Tag>;
+  /** The release published on `tag`, or undefined if there is none. */
+  getRelease(tag: string): Promise<Release | undefined>;
+  /** Publishes a release on `tag`; a 422 if it already has one. */
+  createRelease(input: {
+    readonly tag: string;
+    readonly name: string;
+    /** Its notes, as Markdown. */
+    readonly body: string;
+    /** The commit tagged. */
+    readonly sha: string;
+  }): Promise<Release>;
+  /**
+   * Every pull request merged into the default branch among the commits
+   * `head` has and `since` does not (every commit of `head`'s, when
+   * `since` is null), by number. Merged, squashed or rebased alike, each
+   * is known by the commit GitHub says its merge made. Both are commits.
+   * It fails rather than leave any out.
+   */
+  pullRequestsLanded(
+    since: string | null,
+    head: string,
+  ): Promise<LandedPullRequest[]>;
 }

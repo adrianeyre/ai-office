@@ -18,6 +18,7 @@ import type {
   LabelEvent,
   PullRequest,
   PullRequestFile,
+  Release,
   Repository,
   Review,
   ReviewComment,
@@ -84,11 +85,15 @@ const restIssue = (issue: Issue) => ({
   ...(issue.htmlUrl.includes("/pull/") ? { pull_request: {} } : {}),
 });
 
-const restPullRequest = (pull: PullRequest) => ({
+const restPullRequest = (
+  pull: PullRequest,
+  mergeSha: string | null = null,
+) => ({
   number: pull.number,
   title: pull.title,
   body: pull.body,
   state: pull.state,
+  merge_commit_sha: mergeSha,
   merged: pull.merged,
   merged_at: pull.merged ? new Date(0).toISOString() : null,
   draft: pull.draft,
@@ -177,7 +182,7 @@ const reviewComments = (value: unknown): ReviewComment[] => {
 };
 
 /** A commit as GitHub's compare lists it: Git's view, and GitHub's. */
-const restCommit = (commit: Commit) => ({
+const restCommit = (commit: Commit, parents: readonly string[] = []) => ({
   sha: commit.sha,
   html_url: commit.htmlUrl,
   commit: {
@@ -186,7 +191,7 @@ const restCommit = (commit: Commit) => ({
     committer: { name: commit.author, email: "", date: commit.authoredAt },
   },
   author: null,
-  parents: [],
+  parents: parents.map((sha) => ({ sha })),
 });
 
 const restCheckRun = (run: CheckRun) => ({
@@ -198,6 +203,40 @@ const restCheckRun = (run: CheckRun) => ({
   html_url: run.htmlUrl,
   details_url: null,
 });
+
+const restRelease = (release: Release) => ({
+  tag_name: release.tag,
+  name: release.name,
+  body: release.body,
+  html_url: release.htmlUrl,
+  draft: false,
+  prerelease: false,
+});
+
+/**
+ * One page of `items`, as GitHub pages a list: the `Link` header names the
+ * next page while there is one.
+ */
+const page = <Item>(
+  request: IncomingMessage,
+  query: URLSearchParams,
+  items: readonly Item[],
+): { items: readonly Item[]; headers: Record<string, string> } => {
+  const size = Math.min(100, Number(query.get("per_page") ?? 30));
+  const number = Math.max(1, Number(query.get("page") ?? 1));
+  const next = new URL(
+    request.url ?? "/",
+    `http://${request.headers.host ?? "fake.github"}`,
+  );
+  next.searchParams.set("page", String(number + 1));
+  return {
+    items: items.slice((number - 1) * size, number * size),
+    headers:
+      number * size < items.length
+        ? { link: `<${next.href}>; rel="next"` }
+        : {},
+  };
+};
 
 const readBody = async (request: IncomingMessage): Promise<unknown> => {
   const chunks: Buffer[] = [];
@@ -346,7 +385,11 @@ export async function serveFakeGitHub(
     readonly params: readonly string[];
     readonly query: URLSearchParams;
     readonly body: Body;
-  }) => Promise<{ status?: number; body?: unknown }>;
+  }) => Promise<{
+    status?: number;
+    body?: unknown;
+    headers?: Record<string, string>;
+  }>;
 
   const routes: [string, RegExp, Handler][] = [];
   const route = (method: string, pattern: string, handler: Handler): void => {
@@ -364,11 +407,12 @@ export async function serveFakeGitHub(
     pattern: string,
     permission: string,
     handler: (context: {
+      readonly request: IncomingMessage;
       readonly repo: ReturnType<FakeGitHub["repository"]>;
       readonly params: readonly string[];
       readonly query: URLSearchParams;
       readonly body: Body;
-    }) => Promise<{ status?: number; body?: unknown }>,
+    }) => ReturnType<Handler>,
   ): void => {
     route(method, `/repos/:owner/:repo${pattern}`, async (context) => {
       const [owner = "", name = "", ...params] = context.params;
@@ -834,8 +878,15 @@ export async function serveFakeGitHub(
   );
   repoRoute("POST", "/git/refs", "contents", async ({ repo, body }) => {
     const ref = text(body, "ref") ?? "";
+    if (ref.startsWith("refs/tags/")) {
+      const tag = await repo.createTag(
+        ref.slice("refs/tags/".length),
+        text(body, "sha") ?? "",
+      );
+      return { status: 201, body: { ref, object: { sha: tag.sha } } };
+    }
     if (!ref.startsWith("refs/heads/")) {
-      throw new HttpError(422, "The fake only creates branches");
+      throw new HttpError(422, "The fake only creates branches and tags");
     }
     const branch = await repo.createBranch(
       ref.slice("refs/heads/".length),
@@ -869,21 +920,106 @@ export async function serveFakeGitHub(
       }),
     ),
   }));
-  repoRoute("GET", "/pulls", "pull_requests", async ({ repo, query }) => {
-    const state = query.get("state");
-    // `owner:branch`, as GitHub takes it.
-    const head = query.get("head")?.split(":").slice(1).join(":");
+  repoRoute(
+    "GET",
+    "/pulls",
+    "pull_requests",
+    async ({ request, repo, query }) => {
+      const state = query.get("state");
+      // `owner:branch`, as GitHub takes it.
+      const head = query.get("head")?.split(":").slice(1).join(":");
+      const pulls = await repo.listPullRequests({
+        ...(state === "open" || state === "closed" || state === "all"
+          ? { state }
+          : {}),
+        ...(head === undefined ? {} : { head }),
+      });
+      if (query.get("direction") === "asc") {
+        pulls.reverse();
+      }
+      const { items, headers } = page(request, query, pulls);
+      return {
+        headers,
+        body: items.map((pull) =>
+          restPullRequest(pull, fake.mergeCommitOf(repo.fullName, pull.number)),
+        ),
+      };
+    },
+  );
+  repoRoute("GET", "/tags", "contents", async ({ request, repo, query }) => {
+    const { items, headers } = page(request, query, await repo.listTags());
     return {
-      body: (
-        await repo.listPullRequests({
-          ...(state === "open" || state === "closed" || state === "all"
-            ? { state }
-            : {}),
-          ...(head === undefined ? {} : { head }),
-        })
-      ).map(restPullRequest),
+      headers,
+      body: items.map(({ name, sha }) => ({ name, commit: { sha } })),
     };
   });
+  repoRoute(
+    "GET",
+    "/git/ref/:rest",
+    "contents",
+    async ({ repo, params }) => {
+      const ref = params[0] ?? "";
+      if (!ref.startsWith("tags/")) {
+        throw new HttpError(422, "The fake only reads tags");
+      }
+      const tag = await repo.getTag(ref.slice("tags/".length));
+      if (tag === undefined) {
+        throw new HttpError(404, "Not Found");
+      }
+      return {
+        body: {
+          ref: `refs/tags/${tag.name}`,
+          object: { type: "commit", sha: tag.sha },
+        },
+      };
+    },
+  );
+  repoRoute(
+    "GET",
+    "/releases/tags/:rest",
+    "contents",
+    async ({ repo, params }) => {
+      const release = await repo.getRelease(params[0] ?? "");
+      if (release === undefined) {
+        throw new HttpError(404, "Not Found");
+      }
+      return { body: restRelease(release) };
+    },
+  );
+  repoRoute("POST", "/releases", "contents", async ({ repo, body }) => {
+    const tag = text(body, "tag_name") ?? "";
+    return {
+      status: 201,
+      body: restRelease(
+        await repo.createRelease({
+          tag,
+          name: text(body, "name") ?? tag,
+          body: text(body, "body") ?? "",
+          sha: text(body, "target_commitish") ?? "",
+        }),
+      ),
+    };
+  });
+  repoRoute(
+    "GET",
+    "/commits/:ref/statuses",
+    "statuses",
+    ({ request, repo, params, query }) => {
+      const { items, headers } = page(
+        request,
+        query,
+        fake.statuses(repo.fullName, params[0] ?? ""),
+      );
+      return Promise.resolve({
+        headers,
+        body: items.map(({ context, state, url }) => ({
+          context,
+          state,
+          target_url: url,
+        })),
+      });
+    },
+  );
   repoRoute(
     "GET",
     "/pulls/:number",
@@ -957,7 +1093,9 @@ export async function serveFakeGitHub(
           behind_by: comparison.behindBy,
           total_commits: comparison.aheadBy,
           merge_base_commit: restCommit(comparison.mergeBase),
-          commits: commits.map(restCommit),
+          commits: commits.map((commit) =>
+            restCommit(commit, fake.parentsOf(repo.fullName, commit.sha)),
+          ),
           files: (
             await repo.compareCommits(
               await commitSha(base),
@@ -1010,9 +1148,10 @@ export async function serveFakeGitHub(
       },
     }),
   );
+  // The repository's top is `/contents/`, with no path.
   repoRoute(
     "GET",
-    "/contents/:rest",
+    "/contents/(.*)",
     "contents",
     async ({ repo, params, query }) => {
       const path = params[0] ?? "";
@@ -1116,16 +1255,30 @@ export async function serveFakeGitHub(
     },
   );
 
-  // The fake lists only the newest commit that changed a path.
-  repoRoute("GET", "/commits", "contents", async ({ repo, query }) => {
+  // A branch's or commit's history, newest first; of a path's, the fake
+  // lists only the newest commit that changed it.
+  repoRoute("GET", "/commits", "contents", async ({ request, repo, query }) => {
     const path = query.get("path");
-    if (path === null || query.get("per_page") !== "1") {
+    const ref = query.get("sha") ?? (await repo.get()).defaultBranch;
+    if (path === null) {
+      const { items, headers } = page(
+        request,
+        query,
+        fake.log(repo.fullName, ref),
+      );
+      return {
+        headers,
+        body: items.map((commit) =>
+          restCommit(commit, fake.parentsOf(repo.fullName, commit.sha)),
+        ),
+      };
+    }
+    if (query.get("per_page") !== "1") {
       throw new HttpError(
         422,
         "The fake lists only the newest commit that changed a path",
       );
     }
-    const ref = query.get("sha") ?? (await repo.get()).defaultBranch;
     const commit = await repo.lastCommitChanging(path, ref);
     return { body: commit === undefined ? [] : [restCommit(commit)] };
   });
@@ -1186,13 +1339,17 @@ export async function serveFakeGitHub(
     response: ServerResponse,
     status: number,
     body?: unknown,
+    headers: Record<string, string> = {},
   ): void => {
     if (body === undefined) {
       response.writeHead(status).end();
       return;
     }
     response
-      .writeHead(status, { "content-type": "application/json; charset=utf-8" })
+      .writeHead(status, {
+        "content-type": "application/json; charset=utf-8",
+        ...headers,
+      })
       .end(JSON.stringify(body));
   };
 
@@ -1213,7 +1370,7 @@ export async function serveFakeGitHub(
           query: url.searchParams,
           body: (await readBody(request)) as Body,
         });
-        respond(response, result.status ?? 200, result.body);
+        respond(response, result.status ?? 200, result.body, result.headers);
       } catch (error) {
         const status =
           error instanceof HttpError || error instanceof GitHubError
