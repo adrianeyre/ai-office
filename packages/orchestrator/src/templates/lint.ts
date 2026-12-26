@@ -70,7 +70,8 @@ export const readGlossary = async (
  * measured in points: "performance" and "points" are avoided only as names
  * for the Scorecard and a Size. A Role is told never to deploy or publish
  * anything, and a page is published: "deploy", "publish" and "ship" are
- * avoided only as names for a Release.
+ * avoided only as names for a Release. Packages and components come from a
+ * registry: "registry" is avoided only as a name for the MCP Catalogue.
  */
 const everydayWords = new Set([
   "run",
@@ -84,6 +85,7 @@ const everydayWords = new Set([
   "deploy",
   "publish",
   "ship",
+  "registry",
 ]);
 
 /**
