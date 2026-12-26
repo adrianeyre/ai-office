@@ -448,6 +448,19 @@ export {
   type MergeFlowOptions,
 } from "./merge/merge.ts";
 export {
+  createJointBatches,
+  JointBatchError,
+  withMergedWork,
+  type JointBatches,
+  type JointBatchesOptions,
+} from "./joint-batches/joint-batches.ts";
+export {
+  databaseJointBatchStore,
+  memoryJointBatchStore,
+  type JointBatchRecord,
+  type JointBatchStore,
+} from "./joint-batches/store.ts";
+export {
   createMergeWatch,
   type MergeWatch,
   type MergeWatchOptions,

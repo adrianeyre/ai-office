@@ -791,6 +791,15 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     branch: "main",
     sha: "0123456789abcdef0123456789abcdef01234567",
   },
+  "joint_batch.changed": {
+    type: "joint_batch.changed",
+    version: 1,
+    floorId: "web-shop",
+    jointBatchId: 3,
+    leadFloorId: "api",
+    change: "approved",
+    planVersion: 1,
+  },
   "review.posted": {
     type: "review.posted",
     version: 1,

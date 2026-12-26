@@ -3648,6 +3648,115 @@ export const mergeBreaks = pgTable(
   ],
 );
 
+// Joint Batches (their own PRD, FR-323 to FR-336; ADR 0028): one Goal
+// worked across up to three Floors. The first of `floor_ids` leads. Each
+// version of the combined Plan is kept (`joint_batch_plans`), and each issue
+// once it is filed (`joint_batch_issues`), with the ordinary Batch that
+// works it on its Floor.
+export const jointBatches = pgTable(
+  "joint_batches",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    leadFloorId: text("lead_floor_id")
+      .notNull()
+      .references(() => floors.id),
+    /** Fixed when the Goal is typed (FR-325). */
+    floorIds: text("floor_ids").array().notNull(),
+    /** The Owner's words, redacted. */
+    goal: text("goal").notNull(),
+    status: text("status").notNull(),
+    chatMessageId: bigint("chat_message_id", { mode: "number" }).references(
+      (): AnyPgColumn => managerChatMessages.id,
+    ),
+    /** The version being worked; null until one is approved. */
+    approvedVersion: integer("approved_version"),
+    /** Why it could not be planned, or filed; null otherwise. */
+    problem: text("problem"),
+    /** Its open Notice: a Plan to approve, or what holds it back. */
+    noticeId: text("notice_id"),
+    /** What that Notice says is failing, so it is raised once. */
+    noticeAbout: text("notice_about"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("joint_batches_floors_idx").using("gin", table.floorIds),
+    index("joint_batches_status_idx").on(table.status),
+    check(
+      "joint_batches_status",
+      sql`${table.status} IN ('planning', 'awaiting_approval', 'in_progress', 'finished', 'stopped', 'discarded', 'not_planned')`,
+    ),
+    check(
+      "joint_batches_floors",
+      sql`cardinality(${table.floorIds}) BETWEEN 2 AND 3 AND ${table.floorIds}[1] = ${table.leadFloorId}`,
+    ),
+  ],
+);
+
+export const jointBatchPlans = pgTable(
+  "joint_batch_plans",
+  {
+    jointBatchId: bigint("joint_batch_id", { mode: "number" })
+      .notNull()
+      .references(() => jointBatches.id),
+    version: integer("version").notNull(),
+    summary: text("summary").notNull(),
+    /** Another Floor the Goal would need, in the Manager's words. */
+    suggestion: text("suggestion").notNull(),
+    /** The Owner's note it answers. */
+    note: text("note"),
+    /** Its issues in order, each with its Floor and what it depends on. */
+    items: jsonb("items").notNull(),
+    /** What each other Floor's Manager said (FR-327). */
+    checks: jsonb("checks").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.jointBatchId, table.version] }),
+    check("joint_batch_plans_version", sql`${table.version} > 0`),
+  ],
+);
+
+export const jointBatchIssues = pgTable(
+  "joint_batch_issues",
+  {
+    jointBatchId: bigint("joint_batch_id", { mode: "number" })
+      .notNull()
+      .references(() => jointBatches.id),
+    /** Its number in the Joint Batch, the same in every version. */
+    key: integer("key").notNull(),
+    /** The latest approved version it is in. */
+    version: integer("version").notNull(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    issue: integer("issue").notNull(),
+    url: text("url").notNull(),
+    /** The Batch that works it; null until it is made. */
+    batchId: bigint("batch_id", { mode: "number" }).references(
+      () => batches.id,
+    ),
+    state: text("state").notNull(),
+    pullRequest: integer("pull_request"),
+    pullRequestUrl: text("pull_request_url"),
+    /** The commit its pull request merged as (FR-330). */
+    mergeSha: text("merge_sha"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.jointBatchId, table.key] }),
+    uniqueIndex("joint_batch_issues_issue_idx").on(table.floorId, table.issue),
+    check(
+      "joint_batch_issues_state",
+      sql`${table.state} IN ('waiting', 'working', 'merged', 'failed', 'dropped')`,
+    ),
+    check(
+      "joint_batch_issues_numbers",
+      sql`${table.key} > 0 AND ${table.version} > 0 AND ${table.issue} > 0 AND (${table.pullRequest} IS NULL OR ${table.pullRequest} > 0)`,
+    ),
+  ],
+);
+
 // Each Floor's Recurring Goals (Scorecards PRD, FR-136 to FR-141; ADR
 // 0018): a Goal the Owner saved with a schedule, daily or weekly on chosen
 // days (`days`, 0 for Sunday) at a time (`time`, HH:MM) in the Office's

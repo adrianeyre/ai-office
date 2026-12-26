@@ -115,7 +115,7 @@ export function designPrompt(input: DesignPromptInput): string {
       issue.body.trim() === "" ? "(No description.)" : issue.body.trim(),
     ),
     "</issue>",
-    ...withWhyThisWork(input.why, "design"),
+    ...withWhyThisWork(input.why, "design", input.budget?.mergedWork),
     ...(input.handoff === undefined
       ? []
       : [

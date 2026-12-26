@@ -138,6 +138,8 @@ export interface PullRequest {
   readonly body: string;
   readonly state: IssueState;
   readonly merged: boolean;
+  /** The commit its merge made on the base branch; only once merged. */
+  readonly mergeSha?: string;
   readonly draft: boolean;
   readonly author: string;
   readonly head: Branch;

@@ -163,6 +163,7 @@ interface RestPullRequest {
   state: string;
   merged?: boolean;
   merged_at: string | null;
+  merge_commit_sha?: string | null;
   draft?: boolean;
   user: { login: string } | null;
   head: { ref: string; sha: string };
@@ -176,6 +177,10 @@ const toPullRequest = (pull: RestPullRequest): PullRequest => ({
   body: pull.body ?? "",
   state: pull.state === "closed" ? "closed" : "open",
   merged: pull.merged ?? pull.merged_at !== null,
+  // Before the merge, GitHub gives a test merge's commit here.
+  ...((pull.merged ?? pull.merged_at !== null) && pull.merge_commit_sha != null
+    ? { mergeSha: pull.merge_commit_sha }
+    : {}),
   draft: pull.draft ?? false,
   author: login(pull.user),
   head: { name: pull.head.ref, sha: pull.head.sha },

@@ -713,6 +713,52 @@ CREATE TABLE "issue_work_turns" (
 	CONSTRAINT "issue_work_turns_turn" CHECK ("issue_work_turns"."turn" >= 0 AND "issue_work_turns"."turn" < jsonb_array_length("issue_work_turns"."roles"))
 );
 
+CREATE TABLE "joint_batch_issues" (
+	"joint_batch_id" bigint NOT NULL,
+	"key" integer NOT NULL,
+	"version" integer NOT NULL,
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"url" text NOT NULL,
+	"batch_id" bigint,
+	"state" text NOT NULL,
+	"pull_request" integer,
+	"pull_request_url" text,
+	"merge_sha" text,
+	CONSTRAINT "joint_batch_issues_joint_batch_id_key_pk" PRIMARY KEY("joint_batch_id","key"),
+	CONSTRAINT "joint_batch_issues_state" CHECK ("joint_batch_issues"."state" IN ('waiting', 'working', 'merged', 'failed', 'dropped')),
+	CONSTRAINT "joint_batch_issues_numbers" CHECK ("joint_batch_issues"."key" > 0 AND "joint_batch_issues"."version" > 0 AND "joint_batch_issues"."issue" > 0 AND ("joint_batch_issues"."pull_request" IS NULL OR "joint_batch_issues"."pull_request" > 0))
+);
+
+CREATE TABLE "joint_batch_plans" (
+	"joint_batch_id" bigint NOT NULL,
+	"version" integer NOT NULL,
+	"summary" text NOT NULL,
+	"suggestion" text NOT NULL,
+	"note" text,
+	"items" jsonb NOT NULL,
+	"checks" jsonb NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "joint_batch_plans_joint_batch_id_version_pk" PRIMARY KEY("joint_batch_id","version"),
+	CONSTRAINT "joint_batch_plans_version" CHECK ("joint_batch_plans"."version" > 0)
+);
+
+CREATE TABLE "joint_batches" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "joint_batches_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"lead_floor_id" text NOT NULL,
+	"floor_ids" text[] NOT NULL,
+	"goal" text NOT NULL,
+	"status" text NOT NULL,
+	"chat_message_id" bigint,
+	"approved_version" integer,
+	"problem" text,
+	"notice_id" text,
+	"notice_about" text,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "joint_batches_status" CHECK ("joint_batches"."status" IN ('planning', 'awaiting_approval', 'in_progress', 'finished', 'stopped', 'discarded', 'not_planned')),
+	CONSTRAINT "joint_batches_floors" CHECK (cardinality("joint_batches"."floor_ids") BETWEEN 2 AND 3 AND "joint_batches"."floor_ids"[1] = "joint_batches"."lead_floor_id")
+);
+
 CREATE TABLE "manager_chat_attachments" (
 	"id" text PRIMARY KEY NOT NULL,
 	"floor_id" text NOT NULL,
@@ -1362,6 +1408,12 @@ ALTER TABLE "issue_token_caps" ADD CONSTRAINT "issue_token_caps_floor_id_floors_
 ALTER TABLE "issue_triage" ADD CONSTRAINT "issue_triage_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "issue_work_turns" ADD CONSTRAINT "issue_work_turns_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "issue_work_turns" ADD CONSTRAINT "issue_work_turns_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "joint_batch_issues" ADD CONSTRAINT "joint_batch_issues_joint_batch_id_joint_batches_id_fk" FOREIGN KEY ("joint_batch_id") REFERENCES "public"."joint_batches"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "joint_batch_issues" ADD CONSTRAINT "joint_batch_issues_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "joint_batch_issues" ADD CONSTRAINT "joint_batch_issues_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "joint_batch_plans" ADD CONSTRAINT "joint_batch_plans_joint_batch_id_joint_batches_id_fk" FOREIGN KEY ("joint_batch_id") REFERENCES "public"."joint_batches"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "joint_batches" ADD CONSTRAINT "joint_batches_lead_floor_id_floors_id_fk" FOREIGN KEY ("lead_floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "joint_batches" ADD CONSTRAINT "joint_batches_chat_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("chat_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "manager_chat_attachments" ADD CONSTRAINT "manager_chat_attachments_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "manager_chat_attachments" ADD CONSTRAINT "manager_chat_attachments_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "manager_chat_messages" ADD CONSTRAINT "manager_chat_messages_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
@@ -1433,6 +1485,9 @@ CREATE UNIQUE INDEX "guideline_proposals_waiting" ON "guideline_proposals" USING
 CREATE INDEX "handoffs_issue_idx" ON "handoffs" USING btree ("floor_id","issue","stage","created_at");
 CREATE INDEX "hook_runs_hook" ON "hook_runs" USING btree ("hook_id","started_at");
 CREATE UNIQUE INDEX "hooks_name_unique" ON "hooks" USING btree ("floor_id",lower("name"));
+CREATE UNIQUE INDEX "joint_batch_issues_issue_idx" ON "joint_batch_issues" USING btree ("floor_id","issue");
+CREATE INDEX "joint_batches_floors_idx" ON "joint_batches" USING gin ("floor_ids");
+CREATE INDEX "joint_batches_status_idx" ON "joint_batches" USING btree ("status");
 CREATE INDEX "manager_chat_attachments_message_idx" ON "manager_chat_attachments" USING btree ("message_id");
 CREATE INDEX "manager_chat_attachments_unsent_idx" ON "manager_chat_attachments" USING btree ("created_at") WHERE "manager_chat_attachments"."message_id" IS NULL;
 CREATE INDEX "manager_chat_messages_floor_idx" ON "manager_chat_messages" USING btree ("floor_id","id");

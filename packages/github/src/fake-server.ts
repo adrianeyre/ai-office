@@ -91,6 +91,7 @@ const restPullRequest = (pull: PullRequest) => ({
   state: pull.state,
   merged: pull.merged,
   merged_at: pull.merged ? new Date(0).toISOString() : null,
+  merge_commit_sha: pull.mergeSha ?? null,
   draft: pull.draft,
   user: user(pull.author),
   head: { ref: pull.head.name, sha: pull.head.sha },

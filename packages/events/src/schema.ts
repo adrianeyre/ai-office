@@ -15,6 +15,7 @@ import {
   memoryCurationReasons,
   memoryCurators,
   mergeWatchChoices,
+  jointBatchChanges,
   maxOfficeMemoryLength,
   maxRoleMemoryReasonLength,
   roleMemoryDeciders,
@@ -1129,6 +1130,18 @@ const mergeWatchGreen = event("merge_watch.green", {
   sha: watchedSha,
 });
 
+// A Joint Batch (its own PRD, FR-323 to FR-336): published on each of its
+// Floors, so every whiteboard that shows it follows.
+const jointBatchChanged = event("joint_batch.changed", {
+  floorId,
+  jointBatchId: z.number().int().positive(),
+  /** The Floor its Goal was typed on. */
+  leadFloorId: floorId,
+  change: z.enum(jointBatchChanges),
+  /** The version of its Plan this is about, once it has one. */
+  planVersion: z.number().int().positive().optional(),
+});
+
 // Reviews (PRD FR-20, FR-27): a reviewer Agent's verdict, posted on the
 // pull request by the GitHub App.
 const reviewPosted = event("review.posted", {
@@ -1739,6 +1752,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   mergeWatchRevertOpened,
   mergeWatchChosen,
   mergeWatchGreen,
+  jointBatchChanged,
   reviewPosted,
   reviewDependentCode,
   reviewProofHeld,

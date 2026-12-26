@@ -122,6 +122,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "merge_watch.revert_opened": "Revert opened",
   "merge_watch.chosen": "Your choice for the default branch",
   "merge_watch.green": "Default branch green again",
+  "joint_batch.changed": "Joint Batch",
   "review.posted": "Review posted",
   "review.dependent_code": "Dependent Code",
   "review.proof_held": "Proof held",
@@ -323,6 +324,7 @@ export const eventTypeGroups: readonly {
       "merge_watch.green",
     ],
   },
+  { label: "Joint Batches", types: ["joint_batch.changed"] },
   { label: "Model calls", types: ["model_call.completed"] },
   {
     label: "Notices",
@@ -1129,6 +1131,24 @@ export function describeEvent(
           : "The Owner will fix the default branch. Automatic merges stay paused until it is green.";
     case "merge_watch.green":
       return `The default branch, ${event.branch}, is green again at ${event.sha.slice(0, 7)}.`;
+    case "joint_batch.changed": {
+      const joint = `Joint Batch ${String(event.jointBatchId)}`;
+      const version =
+        event.planVersion === undefined
+          ? ""
+          : ` version ${String(event.planVersion)} of`;
+      return {
+        planning: `The leading Manager is planning ${joint} across its Floors.`,
+        planned: `Every Floor's Manager has checked${version} the Plan of ${joint}: it waits for the Owner.`,
+        not_planned: `${joint} could not be planned, so nothing new was filed.`,
+        approved: `The Owner approved${version} the Plan of ${joint}: each Floor's issues are filed, and its Batch starts.`,
+        discarded: `The Owner discarded${version} the Plan of ${joint}.`,
+        failed: `An issue of ${joint} needs the Owner: only what depends on it waits.`,
+        recovered: `Nothing holds ${joint} back any more.`,
+        stopped: `The Owner stopped ${joint}. What merged stays.`,
+        finished: `${joint} finished.`,
+      }[event.change];
+    }
     case "review.posted":
       return `${agent(event.agentId)} reviewed pull request #${String(event.pullRequest)} for #${String(event.issue)} (round ${String(event.round)}): ${reviewVerdictLabels[event.verdict].toLowerCase()}, with ${String(event.blocking)} blocking ${event.blocking === 1 ? "comment" : "comments"} and ${String(event.nits)} ${event.nits === 1 ? "nit" : "nits"}.`;
     case "review.dependent_code": {

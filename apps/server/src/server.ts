@@ -25,6 +25,8 @@ import {
   createAiProviders,
   createBatchBranches,
   createBatches,
+  createJointBatches,
+  withMergedWork,
   communicationsCapRefusal,
   ownerToolCapRefusal,
   createCapEnforcement,
@@ -1294,6 +1296,38 @@ export async function startOffice(
     floors: stores.floors,
     github,
   });
+  // Joint Batches (their PRD; ADR 0028): "/goal across web-shop: …" planned
+  // across the Floors it names, each working its part as an ordinary Batch.
+  const jointBatches = createJointBatches({
+    store: stores.jointBatches,
+    floors: stores.floors,
+    agents: workingAgents,
+    github,
+    files: chatFiles,
+    models,
+    defaultModels: () => aiProviders.defaultModels(),
+    pausedAgents: () => capEnforcement.pausedAgents(),
+    issues: managerChatIssues(github),
+    // Made below, once the pipeline is.
+    batches: {
+      create: (...args) => batches.create(...args),
+      endJointPart: (...args) => batches.endJointPart(...args),
+      trigger: () => batches.trigger(),
+    },
+    batchStore: stores.batches,
+    mergeWatch: { since: (floorId, sha) => mergeWatch.since(floorId, sha) },
+    notices,
+    events,
+    chat: (floorId, text, replyTo) =>
+      managerChat.postReport(floorId, text, replyTo ?? undefined),
+    redactor,
+    onError: (error) => {
+      logger.warn(
+        { err: error },
+        "A Joint Batch could not be planned, filed or followed.",
+      );
+    },
+  });
 
   // Each Floor's Manager chat (FR-24), whose "status" is answered with the
   // Manager's status report (FR-23), whose "complete issues …" hands the
@@ -1346,6 +1380,7 @@ export async function startOffice(
     // Contractors (ADR 0004), as above.
     requests: chatRequests,
     sweeps,
+    jointBatches,
     verification: verificationSkill,
     report: (floorId, replyTo) => statusReports.write(floorId, { replyTo }),
     carryOut: (floorId, command) => {
@@ -1586,7 +1621,12 @@ export async function startOffice(
         },
       },
       batches: {
-        trigger: () => batches.trigger(),
+        // What a pull request closed is read first: another Floor's issue
+        // may wait for it.
+        trigger: async () => {
+          await jointBatches.trigger();
+          await batches.trigger();
+        },
       },
       merge: {
         ciChanged: (floorId: string) => {
@@ -1603,6 +1643,7 @@ export async function startOffice(
       },
     },
     mergeWatch: { status: (floorId) => mergeWatch.status(floorId) },
+    jointBatches,
     webDistDir: config.webDistDir,
     ...(config.trustProxy === undefined
       ? {}
@@ -1777,10 +1818,11 @@ export async function startOffice(
   // Why each issue worked in a Batch exists (Steering work in flight PRD,
   // FR-173): its Goal, the Batch's other issues and the Plan's notes on
   // it, told to every Stage's Agent.
-  const whyOf = whyThisWorkOf(
-    stores.batches,
-    redactor,
-    sendBacks.sentBackSince,
+  // It is also told what the merged work it builds on changed, when it is
+  // part of a Joint Batch (its PRD, FR-331).
+  const whyOf = withMergedWork(
+    whyThisWorkOf(stores.batches, redactor, sendBacks.sentBackSince),
+    jointBatches,
   );
   const execute: ExecuteWork | undefined =
     runner === undefined
@@ -2042,7 +2084,12 @@ export async function startOffice(
       defaultModels: () => aiProviders.defaultModels(),
       triage: stores.triage,
       dismissed: stores.dismissedMatches,
-      related: (floorId, issue) => relatedIssues(stores, floorId, issue),
+      related: (floorId, issue) =>
+        relatedIssues(
+          { ...stores, groups: (on) => jointBatches.groups(on) },
+          floorId,
+          issue,
+        ),
       redactor,
       onError: (error) => {
         logger.warn(
@@ -2188,6 +2235,8 @@ export async function startOffice(
     redactor,
     ...memory,
     guidelines: taskGuidelines,
+    // When an issue of a Joint Batch may start, and its Batch finish.
+    joint: jointBatches,
     // The Spec an issue was filed from, whose design.md the Wrap-up
     // compares the merged work with (FR-117).
     issueSpec: (floorId, issue) => issueSpec(stores.grilling, floorId, issue),
@@ -2555,6 +2604,7 @@ export async function startOffice(
     capEnforcement.stop();
     workingAgents.stop();
     await intake.stop();
+    await jointBatches.stop();
     await batches.stop();
     chatReports.stop();
     chatTasks.stop();
@@ -2632,6 +2682,9 @@ export async function startOffice(
   statusReports.start();
   hourlyStatusUpdates.start();
   batches.start();
+  await jointBatches.start().catch((error: unknown) => {
+    logger.warn({ err: error }, "The Joint Batches could not be read.");
+  });
   chatReports.start();
   chatTasks.start();
   contractorDepartures.start();

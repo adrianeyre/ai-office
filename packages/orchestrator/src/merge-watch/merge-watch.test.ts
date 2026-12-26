@@ -371,6 +371,8 @@ const cases: readonly (readonly [string, Case])[] = [
       ).toBeUndefined();
       await floor.push({ x: "1" });
       await floor.breaks();
+      // Another Floor's merges are its own.
+      expect(await floor.watch.hold("blog", 7, pullRequest)).toBeUndefined();
       expect(await floor.watch.hold("web-shop", 7, pullRequest)).toBe(
         "the default branch, main, is broken (test fails)",
       );

@@ -38,6 +38,11 @@ import {
   type TokenCapStore,
 } from "./caps/store.ts";
 import {
+  databaseJointBatchStore,
+  memoryJointBatchStore,
+  type JointBatchStore,
+} from "./joint-batches/store.ts";
+import {
   databaseMergeWatchStore,
   memoryMergeWatchStore,
   type MergeWatchStore,
@@ -235,6 +240,8 @@ export interface OfficeStores {
   readonly dismissedMatches: DismissedMatchStore;
   /** Each default branch watched, and each time one broke (Merge Watch). */
   readonly mergeWatch: MergeWatchStore;
+  /** Goals worked across several Floors (Joint Batches PRD). */
+  readonly jointBatches: JointBatchStore;
   /** The Owner Comments acted on, and each Floor's last poll (ADR 0022). */
   readonly ownerComments: OwnerCommentStore;
   readonly decisions: DecisionStore;
@@ -278,7 +285,8 @@ export interface OfficeStores {
  * `guideline_proposals`, `hooks`, `hook_runs`, `hook_push_heads`,
  * `scorecard_records`, `recurring_goals`, `recurring_goal_runs`,
  * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`,
- * `dismissed_matches`, `merge_watches`, `merge_breaks`, `owner_comments`,
+ * `dismissed_matches`, `merge_watches`, `merge_breaks`, `joint_batches`,
+ * `joint_batch_plans`, `joint_batch_issues`, `owner_comments`,
  * `owner_comment_polls`, `manager_decisions`, `batches`,
  * `plans`, `batch_issues`, `issue_work_turns`, `memory_proposals`,
  * `memory_curations`,
@@ -308,6 +316,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   triage: databaseTriageStore(db),
   dismissedMatches: databaseDismissedMatchStore(db),
   mergeWatch: databaseMergeWatchStore(db),
+  jointBatches: databaseJointBatchStore(db),
   ownerComments: databaseOwnerCommentStore(db),
   decisions: databaseDecisionStore(db),
   floorSkills: databaseFloorSkillToggleStore(db),
@@ -394,6 +403,7 @@ export function memoryStores(): OfficeStores & {
     triage: memoryTriageStore(),
     dismissedMatches: memoryDismissedMatchStore(),
     mergeWatch: memoryMergeWatchStore(),
+    jointBatches: memoryJointBatchStore(),
     ownerComments: memoryOwnerCommentStore(),
     decisions: memoryDecisionStore(),
     floorSkills: memoryFloorSkillToggleStore(),

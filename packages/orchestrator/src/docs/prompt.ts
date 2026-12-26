@@ -123,7 +123,7 @@ export function docsPrompt(input: DocsPromptInput): string {
       issue.body.trim() === "" ? "(No description.)" : issue.body.trim(),
     ),
     "</issue>",
-    ...withWhyThisWork(input.why, "docs"),
+    ...withWhyThisWork(input.why, "docs", input.budget?.mergedWork),
     ...(input.handoff === undefined
       ? []
       : [

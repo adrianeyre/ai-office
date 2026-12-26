@@ -358,6 +358,10 @@ interface PullState {
   merged: boolean;
   /** Who merged it, as GitHub records it; null until merged. */
   mergedBy: string | null;
+  /** The commit its merge made; undefined until merged. */
+  mergeSha?: string;
+  /** What it changed, as it was when it merged. */
+  mergedFiles?: PullRequestFile[];
   /** The commits its merge brought into its base, the merge's own too. */
   brought: ReadonlySet<string>;
   readonly reviews: ReviewRecord[];
@@ -949,6 +953,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       body: issue.body,
       state: issue.state,
       merged: pull.merged,
+      ...(pull.mergeSha === undefined ? {} : { mergeSha: pull.mergeSha }),
       draft: pull.draft,
       author: issue.author,
       head: { name: pull.head, sha: pull.headSha },
@@ -1016,6 +1021,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     }
     const merged = made?.sha ?? newSha();
     const baseSha = resolveRef(repo, current.base);
+    issue.pull.mergedFiles = pullFiles(repo, issue.pull);
     addCommit(
       repo,
       merged,
@@ -1036,6 +1042,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     const onBase = ancestry(repo, baseSha);
     issue.pull.merged = true;
     issue.pull.mergedBy = actor;
+    issue.pull.mergeSha = merged;
     issue.pull.brought = new Set(
       [...ancestry(repo, merged)].filter((each) => !onBase.has(each)),
     );
@@ -1476,7 +1483,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
           const repo = state();
           const issue = pullOf(repo, pullRequest);
           toPullRequest(repo, issue);
-          return pullFiles(repo, issue.pull);
+          return issue.pull.mergedFiles ?? pullFiles(repo, issue.pull);
         }),
       compareCommits: (base, head) =>
         run(() => {

@@ -150,6 +150,16 @@ describe("a Recurring Goal as the Owner writes it", () => {
       problems({ ...goal, schedule: { frequency: "monthly", time: "09:00" } }),
     ).toEqual(["A Recurring Goal comes round daily or weekly."]);
     expect(problems({ ...goal, tokenCap: 0 })).toHaveLength(1);
+    // Work across Floors is asked for in the Manager chat (Joint Batches
+    // PRD, FR-324).
+    for (const words of [
+      "across web-shop: tidy up",
+      "/goal across api, web-shop: tidy up",
+    ]) {
+      expect(problems({ ...goal, words })[0]).toContain(
+        "works its own Floor only",
+      );
+    }
     expect(problems({ ...goal, words: " " })).toEqual([
       "Say what the Goal is.",
     ]);
