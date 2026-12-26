@@ -1,7 +1,12 @@
 import { agentListSchema } from "@ai-office/shared";
 
 import { standInFailure } from "../support/control.ts";
-import { expect, signIn, test } from "../support/office.ts";
+import {
+  expect,
+  signIn,
+  startWithoutAiAccounts,
+  test,
+} from "../support/office.ts";
 
 // The Manager's status report (PRD FR-23, "Reporting"), in a real browser
 // against the built app, Postgres and a fake GitHub. An issue is picked up
@@ -17,6 +22,7 @@ test('"status" in the Manager chat: the report lists the blocked issue and those
   office.github.installRepository("adrianeyre/web-shop");
   await office.setUp();
   await signIn(page);
+  await startWithoutAiAccounts(page, office);
   await page.getByRole("link", { name: "Floor Settings" }).click();
   await page
     .getByRole("button", { name: "Add adrianeyre/web-shop as a Floor" })

@@ -1,6 +1,11 @@
 import { agentListSchema, batchListSchema } from "@ai-office/shared";
 
-import { expect, signIn, test } from "../support/office.ts";
+import {
+  expect,
+  signIn,
+  startWithoutAiAccounts,
+  test,
+} from "../support/office.ts";
 
 // A Batch command drafts a Plan (PRD FR-25 (1), §5 scenario 1), in a real
 // browser against the built app, Postgres and a fake GitHub. With plan
@@ -17,6 +22,7 @@ test('"complete issues 1 and 2" with plan approval off: the Plan is kept, shown 
   office.github.installRepository("adrianeyre/web-shop");
   await office.setUp();
   await signIn(page);
+  await startWithoutAiAccounts(page, office);
   await page.getByRole("link", { name: "Floor Settings" }).click();
   await page
     .getByRole("button", { name: "Add adrianeyre/web-shop as a Floor" })

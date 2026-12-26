@@ -1,6 +1,11 @@
 import { agentListSchema, batchListSchema } from "@ai-office/shared";
 
-import { expect, signIn, test } from "../support/office.ts";
+import {
+  expect,
+  signIn,
+  startWithoutAiAccounts,
+  test,
+} from "../support/office.ts";
 
 // Plan approval, editing and replanning on the whiteboard (PRD FR-25.3,
 // FR-49, FR-58; §5 scenario 1), in a real browser against the built app,
@@ -21,6 +26,7 @@ test("edit then approve a Plan on the whiteboard: the Manager replans, and work 
   office.github.installRepository("adrianeyre/web-shop");
   await office.setUp();
   await signIn(page);
+  await startWithoutAiAccounts(page, office);
   await page.getByRole("link", { name: "Floor Settings" }).click();
   await page
     .getByRole("button", { name: "Add adrianeyre/web-shop as a Floor" })

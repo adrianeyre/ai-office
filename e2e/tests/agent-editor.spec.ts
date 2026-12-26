@@ -4,7 +4,12 @@ import type { AddressInfo } from "node:net";
 import { agentListSchema } from "@ai-office/shared";
 
 import { standInFailure } from "../support/control.ts";
-import { expect, signIn, test } from "../support/office.ts";
+import {
+  expect,
+  signIn,
+  startWithoutAiAccounts,
+  test,
+} from "../support/office.ts";
 
 // The Agent editor in the Floor's settings (PRD FR-11, FR-12), in a real
 // browser against the built app, Postgres and a fake GitHub. The Owner
@@ -63,6 +68,7 @@ test("an Agent's new AI Provider and Model are what its next task uses", async (
   office.github.installRepository("adrianeyre/web-shop");
   await office.setUp();
   await signIn(page);
+  await startWithoutAiAccounts(page, office);
   await page.getByRole("link", { name: "AI Settings" }).click();
 
   // An xAI key, the catalogue fetched with it, and Grok's default Model.

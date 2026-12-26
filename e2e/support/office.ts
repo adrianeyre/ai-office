@@ -119,6 +119,28 @@ export async function makeGatewayKey(
   return key;
 }
 
+/**
+ * Turns the Headroom Check off, for a test whose work must start: its Office
+ * has no AI Account, so the check would hold every issue (Capacity and
+ * forecasts PRD, FR-232). Call it once signed in.
+ */
+export async function startWithoutAiAccounts(
+  page: Page,
+  office: Pick<Office, "baseURL">,
+): Promise<void> {
+  await page.getByRole("heading", { name: "Office", level: 1 }).waitFor();
+  const { csrfToken } = (await (
+    await page.request.get("/api/session")
+  ).json()) as { csrfToken: string };
+  const saved = await page.request.put("/api/office/headroom-check", {
+    data: { headroomCheck: false },
+    headers: { "x-csrf-token": csrfToken, origin: office.baseURL },
+  });
+  if (!saved.ok()) {
+    throw new Error(`The Headroom Check stayed on: ${await saved.text()}`);
+  }
+}
+
 const freePort = (): Promise<number> =>
   new Promise((resolve, reject) => {
     const server = createServer();
