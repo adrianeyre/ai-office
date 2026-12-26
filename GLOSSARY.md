@@ -160,11 +160,11 @@ _Avoid_: Feedback, lesson, mistake
 
 **Visual Evidence**:
 Screenshots of the screens a pull request changes, before and after, taken by QA and kept in AI Office for the Owner's approval.
-_Avoid_: Snapshot, visual test
+_Avoid_: Visual test
 
 **Preview**:
 A pull request's branch running for the Owner to use in their browser, at an address of its own, until it is idle or the pull request closes.
-_Avoid_: Staging, deployment, demo
+_Avoid_: Deployment, demo
 
 **Skill**:
 A named, reusable set of instructions an Agent can follow, run by the Owner with `/skill-name` or chosen by the Manager.
@@ -318,4 +318,4 @@ _Avoid_: Leaderboard, performance, stats
 
 **Backup**:
 An encrypted copy of AI Office's whole database, made daily, kept where the Owner chooses, and shown to restore.
-_Avoid_: Dump, snapshot, export (a configuration export is something else)
+_Avoid_: Dump, export (a configuration export is something else)
