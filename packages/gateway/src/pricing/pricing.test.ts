@@ -199,6 +199,11 @@ const cases: Case[] = [
       expect(prices.estimate("claude-opus-5-5", million)).toBe(4);
       expect(prices.estimate("gpt-5.5", million)).toBeNull();
       expect(prices.estimate(null, million)).toBeNull();
+      expect(
+        ["claude-opus-5-5", "gpt-5.5", null].map((model) =>
+          prices.hasPrice(model),
+        ),
+      ).toEqual([true, false, false]);
       expect(prices.list().map(({ model, source }) => [model, source])).toEqual(
         [
           ["claude-haiku-5-5", "table"],

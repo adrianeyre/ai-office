@@ -477,13 +477,19 @@ export function changedByText(by: ChangedBy): string {
   }
 }
 
-/** A setting's key, for people: a Token Cap by its period. */
+/** A setting's key, for people: a Token Cap or Spend Cap by its period. */
 const settingName = (key: string): string => {
   const cap = /^(?:issues\.(\d+)\.)?tokenCaps\.(daily|monthly)$/.exec(key);
   if (cap !== null) {
     return `${cap[1] === undefined ? "" : `#${cap[1]} `}${cap[2] ?? ""} Token Cap`;
   }
-  return key;
+  const spend = /^spendCaps\.(daily|monthly)$/.exec(key);
+  if (spend !== null) {
+    return `${spend[1] ?? ""} Spend Cap`;
+  }
+  return key === "spendCaps.unpricedModels"
+    ? "Models with no price under Spend Caps"
+    : key;
 };
 
 type SettingValue = Extract<ConfigChange, { before: unknown }>["before"];

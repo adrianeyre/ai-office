@@ -62,6 +62,8 @@ import {
   publishingGrillingStore,
   createNotices,
   createOfficeSettings,
+  createSpendCaps,
+  type SpendCapService,
   createTokenCaps,
   createFloorSkills,
   createGuidelineApprovals,
@@ -174,9 +176,10 @@ import { registerNoticeRoutes } from "./notices/routes.ts";
 import { registerSendBackRoutes } from "./send-back/routes.ts";
 import { registerConfigurationRoutes } from "./configuration/routes.ts";
 import { registerPricingRoutes } from "./pricing/routes.ts";
-import type { ExchangeRates } from "./office/exchange-rates.ts";
+import { officeRate, type ExchangeRates } from "./office/exchange-rates.ts";
 import { registerOfficeRoutes } from "./office/routes.ts";
 import { registerStorageRoutes } from "./storage/routes.ts";
+import { registerSpendCapRoutes } from "./spend-caps/routes.ts";
 import { registerTokenCapRoutes } from "./token-caps/routes.ts";
 import { registerAnalyticsRoutes } from "./analytics/routes.ts";
 import { registerDirectChatRoutes } from "./direct-chats/routes.ts";
@@ -468,10 +471,17 @@ export interface AppOptions {
    */
   readonly workingAgents?: WorkingAgentStore;
   /**
-   * Whether an Agent is paused at a Token Cap, which wall boards show. The
-   * server passes its cap enforcement's; without it none is.
+   * Whether an Agent is paused at a Token Cap or a Spend Cap, which wall
+   * boards show. The server passes its cap enforcement's; without it none
+   * is.
    */
   readonly capPaused?: (agentId: string) => boolean;
+  /**
+   * Spend Caps (Capacity and forecasts PRD, FR-244). The server passes its
+   * own, which its AI Gateway asks; without them (in tests) they are kept
+   * in `stores` and nothing is spent.
+   */
+  readonly spendCaps?: SpendCapService;
   /**
    * The Floors where the Owner stopped everything. The server passes its
    * own, which interrupt its work queue's work; without them (in tests)
@@ -1302,6 +1312,29 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       usage: (from, to) => requestHistory.tokenUsage(from, to),
       now,
     }),
+  });
+  // Spend Caps and what was spent against them (Capacity and forecasts
+  // PRD, FR-249).
+  registerSpendCapRoutes(app, {
+    spendCaps:
+      options.spendCaps ??
+      createSpendCaps({
+        store: stores.spendCaps,
+        floors: stores.floors,
+        notices,
+        events,
+        spending: () => Promise.resolve([]),
+        hasPrice: (model) => pricing.hasPrice(model),
+        timeZone,
+        currency: async () =>
+          officeRate(
+            await officeSettings.currencySettings(),
+            options.exchangeRates ?? {
+              current: () => Promise.resolve(undefined),
+            },
+          ),
+        now,
+      }),
   });
   // Each Floor's wall board (FR-50, FR-57): its issues in progress and its
   // queues, from the work queue, the Review Loop and the events, and what

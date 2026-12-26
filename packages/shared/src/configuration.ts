@@ -50,6 +50,7 @@ import {
   skillOriginSchema,
   skillSources,
 } from "./skills.ts";
+import { configurationSpendCapSchema } from "./spend-caps.ts";
 import { officeTokenCapsSchema, tokenCapsSchema } from "./token-caps.ts";
 
 // Configuration export and import (PRD FR-65): everything the Owner has
@@ -109,6 +110,18 @@ export const configurationAgentSchema = z.strictObject({
 });
 export type ConfigurationAgent = z.infer<typeof configurationAgentSchema>;
 
+/**
+ * The Office's or a Floor's Spend Caps (Capacity and forecasts PRD, FR-244):
+ * at most one a period; none in a document exported before them.
+ */
+const spendCapsSchema = z
+  .array(configurationSpendCapSchema)
+  .refine(
+    (caps) => new Set(caps.map(({ period }) => period)).size === caps.length,
+    { error: "Give each period one Spend Cap at most." },
+  )
+  .default([]);
+
 /** A Floor: its repository, its settings (FR-7) and what hangs off it. */
 export const configurationFloorSchema = floorSettingsSchema
   .extend({
@@ -140,6 +153,7 @@ export const configurationFloorSchema = floorSettingsSchema
         caps: tokenCapsSchema,
       }),
     ),
+    spendCaps: spendCapsSchema,
     /** Skills turned on or off for a Role (FR-75). */
     skillToggles: z.array(
       z.strictObject({
@@ -265,6 +279,9 @@ export const configurationOfficeSchema = z.strictObject({
   /** The TTL the Gateway gives prompt-cache breakpoints (§6.8). */
   promptCache: promptCacheSettingsSchema,
   tokenCaps: officeTokenCapsSchema,
+  spendCaps: spendCapsSchema,
+  /** Whether Models with no known price may be used under them (FR-247). */
+  spendUnpricedModels: z.boolean().default(false),
   retention: retentionSettingsSchema,
 });
 export type ConfigurationOffice = z.infer<typeof configurationOfficeSchema>;
@@ -382,6 +399,7 @@ export const configurationAreas = [
   "floor",
   "agent",
   "issue_token_caps",
+  "spend_cap",
   "skill_toggle",
   "role_memory",
   "hook",

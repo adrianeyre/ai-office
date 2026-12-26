@@ -1481,6 +1481,28 @@ describe("event text", () => {
     );
   });
 
+  it("names the Spend Caps a change is of, in both currencies", () => {
+    expect(
+      describeEvent({
+        type: "config.changed",
+        version: 1,
+        scope: "office",
+        keys: ["spendCaps.monthly", "spendCaps.unpricedModels"],
+        changes: [
+          {
+            key: "spendCaps.monthly",
+            before: null,
+            after: "£100.00 (US$125.00)",
+          },
+          { key: "spendCaps.unpricedModels", before: false, after: true },
+        ],
+        by: { kind: "system" },
+      }),
+    ).toMatch(
+      /monthly Spend Cap .* → £100\.00 \(US\$125\.00\).*Models with no price under Spend Caps/,
+    );
+  });
+
   it("says an Agent proposed a Guideline, new or changed, which waits for the Owner", () => {
     const proposed: OfficeEvent = {
       type: "guideline.proposed",

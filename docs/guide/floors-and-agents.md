@@ -1113,6 +1113,9 @@ Each is shown with its use:
 Every change is a `config.changed` event naming the caps, never their
 values.
 
+Token Caps limit tokens. To limit money on AI Accounts billed by use, set
+[Spend Caps](ai-gateway.md#spend-caps), for the Office or a Floor.
+
 ### Enforcement
 
 Token Caps are enforced as Agents call models (PRD FR-33, §5 scenario 5).
