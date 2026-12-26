@@ -12,6 +12,7 @@ import {
   maxMemoryProposals,
   memoryCurationReasons,
   memoryCurators,
+  mergeWatchChoices,
   maxOfficeMemoryLength,
   maxRoleMemoryReasonLength,
   roleMemoryDeciders,
@@ -1037,6 +1038,78 @@ const pullRequestHeldBack = event("pull_request.held_back", {
   limit: z.number().int().positive().optional(),
 });
 
+// Merge Watch (its own PRD, FR-214): how the default branch stands after
+// what merged or was pushed to it. A Suspect is a pull request, by its
+// number, or a direct push, by its commit.
+const watchedSha = z.string().regex(/^[0-9a-f]{40,64}$/);
+const checkName = z.string().min(1).max(300);
+/** A check that passed before now fails, or another one does (FR-203). */
+const mergeWatchBroken = event("merge_watch.broken", {
+  floorId,
+  branch: z.string().min(1),
+  /** The commit the first of the checks failed on. */
+  sha: watchedSha,
+  url: z.url(),
+  checks: z.array(checkName).min(1).max(50),
+  /** The most likely cause first (FR-210). */
+  suspects: z
+    .array(
+      z.strictObject({
+        pullRequest: issue.optional(),
+        sha: watchedSha,
+        url: z.url(),
+      }),
+    )
+    .max(50),
+});
+/** A failed check is re-run, once (FR-204). */
+const mergeWatchCheckRerun = event("merge_watch.check_rerun", {
+  floorId,
+  sha: watchedSha,
+  check: checkName,
+  /** The run that failed. */
+  url: z.url(),
+});
+/** How the re-run ended: a pass makes the first failure a flaky one. */
+const mergeWatchRerunFinished = event("merge_watch.rerun_finished", {
+  floorId,
+  sha: watchedSha,
+  check: checkName,
+  url: z.url(),
+  result: z.enum(["passed", "failed"]),
+});
+/** A pull request the gate let merge waits for the branch (FR-207). */
+const mergeWatchMergeHeld = event("merge_watch.merge_held", {
+  floorId,
+  issue,
+  pullRequest: issue,
+  url: z.url(),
+  checks: z.array(checkName).min(1).max(50),
+});
+/** The GitHub App opened a pull request reverting the Suspect (FR-211). */
+const mergeWatchRevertOpened = event("merge_watch.revert_opened", {
+  floorId,
+  pullRequest: issue,
+  url: z.url(),
+  /** The pull request it reverts. */
+  reverts: issue,
+});
+/** What the Owner chose for the break (FR-212). */
+const mergeWatchChosen = event("merge_watch.chosen", {
+  floorId,
+  choice: z.enum(mergeWatchChoices),
+  /** The revert merged or closed, when there was one. */
+  pullRequest: issue.optional(),
+  /** The issue filed for the coder. */
+  issue: issue.optional(),
+});
+/** Every check that broke the branch passes on its head (FR-205). */
+const mergeWatchGreen = event("merge_watch.green", {
+  floorId,
+  branch: z.string().min(1),
+  sha: watchedSha,
+});
+
 // Reviews (PRD FR-20, FR-27): a reviewer Agent's verdict, posted on the
 // pull request by the GitHub App.
 const reviewPosted = event("review.posted", {
@@ -1626,6 +1699,13 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   ownerComment,
   pullRequestMerged,
   pullRequestHeldBack,
+  mergeWatchBroken,
+  mergeWatchCheckRerun,
+  mergeWatchRerunFinished,
+  mergeWatchMergeHeld,
+  mergeWatchRevertOpened,
+  mergeWatchChosen,
+  mergeWatchGreen,
   reviewPosted,
   reviewDependentCode,
   reviewProofHeld,

@@ -48,6 +48,9 @@ import type { ScorecardEntry, ScorecardStore } from "./store.ts";
 //   Owner sent back to each, as a hand-back from the Owner: those rounds
 //   count toward no Round Cap, so the rounds until approval leave them
 //   out.
+// - whether its merge broke the default branch (Merge Watch PRD, FR-214):
+//   counted later, when the Owner merges its revert or asks for the fix,
+//   on the rows recorded when it merged.
 //
 // A piece of work that ends again (handed to the Owner, then merged) is
 // recorded afresh, in place of what it had.
@@ -93,6 +96,14 @@ export interface ScorecardRecorderOptions {
   ) => Promise<
     { readonly first: boolean; readonly check: PlanCheck } | undefined
   >;
+  /**
+   * How often the issue's merge broke the default branch, as Merge Watch
+   * counts it (Merge Watch PRD, FR-214); none when absent.
+   */
+  readonly defaultBranchBreaks?: (
+    floorId: string,
+    issue: number,
+  ) => Promise<number>;
   /** For the sweep for issues closed without being merged. */
   readonly github?: GitHubApp;
   readonly now?: () => Date;
@@ -306,6 +317,8 @@ export function createScorecardRecorder(
     const qaRoundsFailed = reports.filter(
       ({ result }) => result === "fail",
     ).length;
+    const breaks =
+      (await options.defaultBranchBreaks?.(floorId, issue)) ?? 0;
     const size = (await options.sizeOf?.(floorId, issue)) ?? null;
 
     const entries: ScorecardEntry[] = [];
@@ -405,6 +418,8 @@ export function createScorecardRecorder(
           ownerRounds: first
             ? sentBack.filter(({ takenBy }) => takenBy === agentId).length
             : 0,
+          // The issue's own, on each of its rows, as its outcome is.
+          defaultBranchBreaks: breaks,
           inputTokens: sums.inputTokens,
           outputTokens: sums.outputTokens,
           estimatedCostUsd: Math.round(sums.estimatedCostUsd * 1e6) / 1e6,

@@ -114,6 +114,13 @@ export const eventTypeLabels: Record<EventType, string> = {
   "owner.comment": "Owner Comment",
   "pull_request.merged": "Pull request merged",
   "pull_request.held_back": "Pull request held back",
+  "merge_watch.broken": "Default branch broken",
+  "merge_watch.check_rerun": "Check re-run",
+  "merge_watch.rerun_finished": "Re-run finished",
+  "merge_watch.merge_held": "Merge held",
+  "merge_watch.revert_opened": "Revert opened",
+  "merge_watch.chosen": "Your choice for the default branch",
+  "merge_watch.green": "Default branch green again",
   "review.posted": "Review posted",
   "review.dependent_code": "Dependent Code",
   "review.proof_held": "Proof held",
@@ -300,6 +307,18 @@ export const eventTypeGroups: readonly {
       "design.reported",
       "pull_request.merged",
       "pull_request.held_back",
+    ],
+  },
+  {
+    label: "Merge Watch",
+    types: [
+      "merge_watch.broken",
+      "merge_watch.check_rerun",
+      "merge_watch.rerun_finished",
+      "merge_watch.merge_held",
+      "merge_watch.revert_opened",
+      "merge_watch.chosen",
+      "merge_watch.green",
     ],
   },
   { label: "Model calls", types: ["model_call.completed"] },
@@ -1070,6 +1089,32 @@ export function describeEvent(
       ];
       return `Pull request #${String(event.pullRequest)} for #${String(event.issue)} was not merged automatically${why.length === 0 ? "" : `, as ${why.join(", and ")}`}: it went to the Owner.`;
     }
+    case "merge_watch.broken": {
+      const suspects = event.suspects.map(({ pullRequest, sha }) =>
+        pullRequest === undefined
+          ? `the push ${sha.slice(0, 7)}`
+          : `PR #${String(pullRequest)}`,
+      );
+      return `The default branch, ${event.branch}, is broken: ${event.checks.join(", ")} ${event.checks.length === 1 ? "fails" : "fail"} at ${event.sha.slice(0, 7)}.${suspects.length === 0 ? "" : ` Suspects: ${suspects.join(", ")}.`}`;
+    }
+    case "merge_watch.check_rerun":
+      return `${event.check} failed on the default branch at ${event.sha.slice(0, 7)}, and is being re-run once.`;
+    case "merge_watch.rerun_finished":
+      return event.result === "passed"
+        ? `${event.check} passed when re-run at ${event.sha.slice(0, 7)}: a flaky failure, so the default branch is not broken.`
+        : `${event.check} failed again when re-run at ${event.sha.slice(0, 7)}.`;
+    case "merge_watch.merge_held":
+      return `Pull request #${String(event.pullRequest)} for #${String(event.issue)} is held: the default branch is broken (${event.checks.join(", ")}).`;
+    case "merge_watch.revert_opened":
+      return `Pull request #${String(event.pullRequest)} opened to revert pull request #${String(event.reverts)}. Only the Owner merges it.`;
+    case "merge_watch.chosen":
+      return event.choice === "revert"
+        ? `The Owner merged the revert${event.pullRequest === undefined ? "" : `, pull request #${String(event.pullRequest)}`}.`
+        : event.choice === "fix"
+          ? `The Owner asked for a fix${event.issue === undefined ? "" : `: issue #${String(event.issue)} was filed, at the front of the queue`}.`
+          : "The Owner will fix the default branch. Automatic merges stay paused until it is green.";
+    case "merge_watch.green":
+      return `The default branch, ${event.branch}, is green again at ${event.sha.slice(0, 7)}.`;
     case "review.posted":
       return `${agent(event.agentId)} reviewed pull request #${String(event.pullRequest)} for #${String(event.issue)} (round ${String(event.round)}): ${reviewVerdictLabels[event.verdict].toLowerCase()}, with ${String(event.blocking)} blocking ${event.blocking === 1 ? "comment" : "comments"} and ${String(event.nits)} ${event.nits === 1 ? "nit" : "nits"}.`;
     case "review.dependent_code": {

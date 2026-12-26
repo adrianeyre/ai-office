@@ -149,7 +149,9 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
   listDirectory: (path, ref) => client.listDirectory(path, ref),
   listFiles: (ref) => client.listFiles(ref),
   compareCommits: (base, head) => client.compareCommits(base, head),
+  listCommits: (ref, limit) => client.listCommits(ref, limit),
 
+  closePullRequest: refuse("github_close_pull_request"),
   createReview: refuse("github_create_review"),
   listReviews: (pullRequest) => client.listReviews(pullRequest),
   listReviewComments: (pullRequest, options) =>
@@ -161,6 +163,8 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
 
   listCheckRuns: (ref) => client.listCheckRuns(ref),
   requiredChecks: (branch) => client.requiredChecks(branch),
+  checkOutput: (id) => client.checkOutput(id),
+  rerunFailedChecks: refuse("github_rerun_checks"),
 });
 
 /**

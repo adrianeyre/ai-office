@@ -98,6 +98,8 @@ export const scorecardRecordSchema = z.object({
    * Owner sent back to it, which counted toward no Round Cap.
    */
   ownerRounds: count.default(0),
+  /** How often its merge broke the default branch (Merge Watch, FR-214). */
+  defaultBranchBreaks: count.default(0),
   // What its requests on the issue used, with this Model.
   inputTokens: count,
   outputTokens: count,
@@ -162,6 +164,8 @@ export const scorecardWorkItemSchema = z.object({
   premiseRoundsResolved: count.default(0),
   /** Rounds the Owner sent back (FR-185), which counted toward no Round Cap. */
   ownerRounds: count.default(0),
+  /** Times its merges broke the default branch (Merge Watch, FR-214). */
+  defaultBranchBreaks: count.default(0),
   tokens: count,
   estimatedCostUsd: z.number().min(0),
   /** Tokens and estimated cost per merged issue; null with none merged. */
@@ -192,6 +196,8 @@ export const scorecardReviewItemSchema = z.object({
   /** Plan Check findings it raised, and those the Manager accepted. */
   planFindingsRaised: count.default(0),
   planFindingsAccepted: count.default(0),
+  /** Times merges it reviewed broke the default branch (FR-214). */
+  defaultBranchBreaks: count.default(0),
   tokens: count,
   estimatedCostUsd: z.number().min(0),
 });

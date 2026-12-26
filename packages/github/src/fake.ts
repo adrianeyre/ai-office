@@ -5,10 +5,12 @@ import type {
   Branch,
   BranchComparison,
   CheckRun,
+  CheckOutput,
   CheckRunConclusion,
   Commit,
   DirectoryEntry,
   GitHubApp,
+  HistoryCommit,
   InlineReviewComment,
   Installation,
   InstallationToken,
@@ -28,8 +30,10 @@ import type {
   TokenPermissions,
 } from "./types.ts";
 import {
+  actionsAppSlug,
   appPermissions,
   maxComparedCommits,
+  maxListedCommits,
   readOnlyPermissions,
   writingPermissions,
 } from "./types.ts";
@@ -243,7 +247,11 @@ export interface FakeGitHub extends GitHubApp {
   startCI(
     fullName: string,
     ref: string,
-    options?: { readonly name?: string },
+    options?: {
+      readonly name?: string;
+      /** The App that reports it; GitHub Actions unless it says. */
+      readonly app?: string;
+    },
   ): CheckRun;
   /**
    * CI finishes on a commit, or on a branch's head commit: the check run
@@ -255,8 +263,17 @@ export interface FakeGitHub extends GitHubApp {
     options?: {
       readonly conclusion?: CheckRunConclusion;
       readonly name?: string;
+      /** The App that reports it; GitHub Actions unless it says. */
+      readonly app?: string;
+      /** What it says of its result; nothing unless it says. */
+      readonly output?: Partial<CheckOutput>;
     },
   ): CheckRun;
+  /**
+   * Re-runs a failed GitHub Actions check by its id, as GitHub's own page
+   * does; false when it is no such check.
+   */
+  rerunCheck(fullName: string, checkRun: number): boolean;
   /**
    * The Owner protects a branch: the checks named must pass before
    * anything merges into it (none, to lift it).
@@ -413,6 +430,8 @@ interface RepositoryState {
   readonly labels: Map<string, FakeLabel>;
   readonly issues: Map<number, IssueRecord>;
   readonly checkRuns: CheckRun[];
+  /** What each check run says of its result, by its id. */
+  readonly checkOutputs: Map<number, CheckOutput>;
   /** Each protected branch's required checks, by branch. */
   readonly requiredChecks: Map<string, readonly string[]>;
   /**
@@ -424,6 +443,13 @@ interface RepositoryState {
   })[];
   nextNumber: number;
 }
+
+const noOutput: CheckOutput = {
+  title: "",
+  summary: "",
+  text: "",
+  annotations: [],
+};
 
 const tokenLifetimeMs = 60 * 60 * 1000;
 
@@ -1064,10 +1090,11 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     state: RepositoryState,
     ref: string,
     name: string,
+    app: string,
   ): { run: CheckRun; index: number } => {
     const sha = resolveRef(state, ref);
     const index = state.checkRuns.findIndex(
-      (run) => run.headSha === sha && run.name === name,
+      (run) => run.headSha === sha && run.name === name && run.app === app,
     );
     const existing = state.checkRuns[index];
     if (existing !== undefined) {
@@ -1081,9 +1108,33 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       conclusion: null,
       headSha: sha,
       htmlUrl: `${state.repository.htmlUrl}/runs/${String(runId)}`,
+      app,
     };
     state.checkRuns.push(run);
     return { run, index: state.checkRuns.length - 1 };
+  };
+
+  /**
+   * Re-runs a failed GitHub Actions check, as GitHub does: a new check run
+   * takes the failed one's place. False when it is no such check.
+   */
+  const rerun = (state: RepositoryState, checkRun: number): boolean => {
+    const index = state.checkRuns.findIndex(
+      ({ id: known }) => known === checkRun,
+    );
+    const failed = state.checkRuns[index];
+    if (failed?.app !== actionsAppSlug || failed.status !== "completed") {
+      return false;
+    }
+    const runId = id();
+    state.checkRuns[index] = {
+      ...failed,
+      id: runId,
+      status: "in_progress",
+      conclusion: null,
+      htmlUrl: `${state.repository.htmlUrl}/runs/${String(runId)}`,
+    };
+    return true;
   };
 
   const mintToken = (
@@ -1330,6 +1381,22 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
           };
         }),
 
+      listCommits: (ref, limit = maxListedCommits) =>
+        run(() => {
+          const repo = state();
+          return [...ancestry(repo, resolveRef(repo, ref))]
+            .map((sha): HistoryCommit => ({
+              ...toCommit(repo, sha),
+              parents: [...(repo.history.get(sha)?.parents ?? [])],
+            }))
+            .sort(
+              (a, b) =>
+                (repo.history.get(b.sha)?.order ?? 0) -
+                (repo.history.get(a.sha)?.order ?? 0),
+            )
+            .slice(0, Math.min(limit, maxListedCommits));
+        }),
+
       createPullRequest: ({ title, body, head, base, draft }) =>
         run(() => {
           const repo = state();
@@ -1378,6 +1445,14 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         }),
       getPullRequest: (number) =>
         run(() => toPullRequest(state(), pullOf(state(), number))),
+      closePullRequest: (number) =>
+        run(() => {
+          const repo = state();
+          const issue = pullOf(repo, number);
+          toPullRequest(repo, issue);
+          issue.state = "closed";
+          return toPullRequest(repo, issue);
+        }),
       updatePullRequest: (number, { title, body }) =>
         run(() => {
           const repo = state();
@@ -1576,6 +1651,22 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
             .map((check) => ({ ...check }));
         }),
 
+      checkOutput: (checkRun) =>
+        run(() => {
+          const repo = state();
+          if (!repo.checkRuns.some(({ id: known }) => known === checkRun)) {
+            throw notFound(`check run ${String(checkRun)}`);
+          }
+          return repo.checkOutputs.get(checkRun) ?? noOutput;
+        }),
+      rerunFailedChecks: (checkRuns) =>
+        run(() => {
+          const repo = state();
+          return grants(grantedTo(repo.installationId), "actions", "write")
+            ? checkRuns.filter((checkRun) => rerun(repo, checkRun))
+            : [];
+        }),
+
       requiredChecks: (branch) =>
         run(() => {
           const repo = state();
@@ -1637,6 +1728,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         labels: new Map(),
         issues: new Map(),
         checkRuns: [],
+        checkOutputs: new Map(),
         requiredChecks: new Map(),
         activity: [],
         nextNumber: 1,
@@ -1850,16 +1942,30 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       );
     },
 
-    startCI(fullName, ref, { name = "CI" } = {}) {
-      return { ...checkRun(stateOf(fullName), ref, name).run };
+    startCI(fullName, ref, { name = "CI", app = actionsAppSlug } = {}) {
+      return { ...checkRun(stateOf(fullName), ref, name, app).run };
     },
 
-    finishCI(fullName, ref, { conclusion = "success", name = "CI" } = {}) {
+    finishCI(
+      fullName,
+      ref,
+      {
+        conclusion = "success",
+        name = "CI",
+        app = actionsAppSlug,
+        output = {},
+      } = {},
+    ) {
       const state = stateOf(fullName);
-      const { run, index } = checkRun(state, ref, name);
+      const { run, index } = checkRun(state, ref, name, app);
+      state.checkOutputs.set(run.id, { ...noOutput, ...output });
       const finished: CheckRun = { ...run, status: "completed", conclusion };
       state.checkRuns[index] = finished;
       return { ...finished };
+    },
+
+    rerunCheck(fullName, checkRun) {
+      return rerun(stateOf(fullName), checkRun);
     },
 
     requireChecks(fullName, branch, names) {

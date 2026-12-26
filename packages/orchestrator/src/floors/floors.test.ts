@@ -92,6 +92,7 @@ const cases: Case[] = [
         stallDetection: true,
         // Proofs (FR-152): off without a template that turns them on.
         proofsRequired: false,
+        mergeWatch: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
         tokenCaps: { daily: null, monthly: null },
@@ -502,6 +503,7 @@ describe("Floors, kept in Postgres 18", () => {
         roundCap: 3,
         stallDetection: true,
         proofsRequired: false,
+        mergeWatch: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
         tokenCaps: { daily: null, monthly: null },

@@ -830,6 +830,12 @@ export const floors = pgTable(
      */
     proofsRequired: boolean("proofs_required").notNull().default(false),
     /**
+     * Whether its default branch's checks are watched after each merge and
+     * push (Merge Watch PRD, FR-206), holding automatic merges while they
+     * are broken.
+     */
+    mergeWatch: boolean("merge_watch").notNull().default(true),
+    /**
      * Globs whose changes are never merged automatically (Scorecards PRD,
      * FR-122): the pull request goes to the Owner.
      */
@@ -1361,6 +1367,11 @@ export const workQueue = pgTable(
      * before it (FR-176).
      */
     scheduled: boolean("scheduled").notNull().default(false),
+    /**
+     * Work at the front of its Floor's queue (Merge Watch PRD, FR-213): an
+     * issue the Owner asked for, to fix the broken default branch.
+     */
+    front: boolean("front").notNull().default(false),
   },
   (table) => [
     index("work_queue_status_idx").on(table.status, table.createdAt),
@@ -3416,6 +3427,12 @@ export const scorecardRecords = pgTable(
      * the Owner sent back to it, which counted toward no Round Cap.
      */
     ownerRounds: integer("owner_rounds").notNull().default(0),
+    /**
+     * How often its merge broke the default branch (Merge Watch PRD,
+     * FR-214): only as the single Suspect, once the Owner merged its revert
+     * or asked for the fix.
+     */
+    defaultBranchBreaks: integer("default_branch_breaks").notNull().default(0),
     inputTokens: bigint("input_tokens", { mode: "number" })
       .notNull()
       .default(0),
@@ -3446,7 +3463,80 @@ export const scorecardRecords = pgTable(
     ),
     check(
       "scorecard_records_counts",
-      sql`${table.issue} > 0 AND (${table.roundsToApproval} IS NULL OR ${table.roundsToApproval} > 0) AND ${table.qaRoundsFailed} >= 0 AND ${table.stalls} >= 0 AND ${table.failures} >= 0 AND ${table.roundsReviewed} >= 0 AND ${table.blockingComments} >= 0 AND ${table.unprovenComments} >= 0 AND ${table.proofsHeld} >= 0 AND ${table.planFindingsAccepted} >= 0 AND ${table.planFindingsAccepted} <= ${table.planFindingsRaised} AND ${table.premiseRoundsResolved} >= 0 AND ${table.premiseRoundsResolved} <= ${table.premiseRounds} AND ${table.ownerRounds} >= 0 AND ${table.inputTokens} >= 0 AND ${table.outputTokens} >= 0 AND ${table.estimatedCostUsd} >= 0`,
+      sql`${table.issue} > 0 AND (${table.roundsToApproval} IS NULL OR ${table.roundsToApproval} > 0) AND ${table.qaRoundsFailed} >= 0 AND ${table.stalls} >= 0 AND ${table.failures} >= 0 AND ${table.roundsReviewed} >= 0 AND ${table.blockingComments} >= 0 AND ${table.unprovenComments} >= 0 AND ${table.proofsHeld} >= 0 AND ${table.planFindingsAccepted} >= 0 AND ${table.planFindingsAccepted} <= ${table.planFindingsRaised} AND ${table.premiseRoundsResolved} >= 0 AND ${table.premiseRoundsResolved} <= ${table.premiseRounds} AND ${table.ownerRounds} >= 0 AND ${table.defaultBranchBreaks} >= 0 AND ${table.inputTokens} >= 0 AND ${table.outputTokens} >= 0 AND ${table.estimatedCostUsd} >= 0`,
+    ),
+  ],
+);
+
+// Merge Watch (its own PRD, FR-202 to FR-214; ADR 0024): what is watched on
+// each Floor, from which commit, and the failed checks re-run there, each
+// commit's once. The rest is read from GitHub each time.
+export const mergeWatches = pgTable("merge_watches", {
+  floorId: text("floor_id")
+    .primaryKey()
+    .references(() => floors.id),
+  /** The default branch watched: another starts a new watch. */
+  branch: text("branch").notNull(),
+  /** Its head when watching began: nothing broken before it is reported. */
+  sinceSha: text("since_sha").notNull(),
+  /** Whether any check ran on it; there is nothing to watch without. */
+  hasCi: boolean("has_ci").notNull().default(true),
+  /** The re-runs asked for, by commit, as the orchestrator keeps them. */
+  reruns: jsonb("reruns")
+    .notNull()
+    .default(sql`'[]'`),
+});
+
+// Each time a Floor's default branch broke (FR-203): the checks that broke
+// it with their Suspects, the revert pull request prepared (FR-211), what
+// the Owner chose (FR-212), the issue filed for a coder (FR-213) and the
+// merges held meanwhile (FR-207). One is open on a Floor at a time, until
+// the branch is green.
+export const mergeBreaks = pgTable(
+  "merge_breaks",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    branch: text("branch").notNull(),
+    /** Each check that broke it, with its Suspects. */
+    checks: jsonb("checks").notNull(),
+    brokenAt: timestamp("broken_at", { withTimezone: true }).notNull(),
+    /** When it was green again, or no longer watched; null while open. */
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** Its Notice on the Notice Board. */
+    noticeId: text("notice_id"),
+    /** The revert pull request, or why there is none. */
+    revert: jsonb("revert"),
+    /** `revert`, `fix` or `leave`; null until the Owner chooses. */
+    choice: text("choice"),
+    /** The issue filed for a coder. */
+    fixIssue: integer("fix_issue"),
+    /** The merges held until it is green, with the Notice of each. */
+    held: jsonb("held")
+      .notNull()
+      .default(sql`'[]'`),
+    /** The issues the Scorecard counts it against, once it does. */
+    blamedIssues: integer("blamed_issues")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+  },
+  (table) => [
+    uniqueIndex("merge_breaks_one_open")
+      .on(table.floorId)
+      .where(sql`${table.endedAt} IS NULL`),
+    index("merge_breaks_fix_idx").on(table.floorId, table.fixIssue),
+    check(
+      "merge_breaks_choice",
+      sql`${table.choice} IS NULL OR ${table.choice} IN ('revert', 'fix', 'leave')`,
+    ),
+    check(
+      "merge_breaks_fix_issue",
+      sql`${table.fixIssue} IS NULL OR ${table.fixIssue} > 0`,
     ),
   ],
 );

@@ -102,6 +102,15 @@ export interface Commit {
   readonly htmlUrl: string;
 }
 
+/** A commit in a branch's history, with the commits it was made on. */
+export interface HistoryCommit extends Commit {
+  /** The first is the branch's own; a merge has the merged one's second. */
+  readonly parents: readonly string[];
+}
+
+/** The most commits `listCommits` gives. */
+export const maxListedCommits = 100;
+
 /**
  * How a branch stands against another, as GitHub compares `base...head`
  * (and `git rev-list --left-right --count base...head` counts).
@@ -271,6 +280,34 @@ export interface CheckRun {
   readonly headSha: string;
   /** The check run's page on GitHub. */
   readonly htmlUrl: string;
+  /**
+   * The slug of the GitHub App that reported it: `github-actions` for a
+   * GitHub Actions job. Absent when GitHub does not say.
+   */
+  readonly app?: string;
+}
+
+/** The slug of the App that reports GitHub Actions' jobs as check runs. */
+export const actionsAppSlug = "github-actions";
+
+/** A place in a file a check run points at. */
+export interface CheckAnnotation {
+  readonly path: string;
+  readonly line: number;
+  readonly title: string;
+  readonly message: string;
+}
+
+/**
+ * What a check run says of its result. Anyone whose code CI runs can write
+ * it, so it is untrusted text.
+ */
+export interface CheckOutput {
+  readonly title: string;
+  readonly summary: string;
+  readonly text: string;
+  /** Its first hundred annotations. */
+  readonly annotations: readonly CheckAnnotation[];
 }
 
 /** What an installation token may do, by permission (`contents`, …). */
@@ -292,18 +329,26 @@ export const appPermissions: TokenPermissions = {
   checks: "read",
 };
 
+/** What the Owner may also grant the App, each to read and write. */
+export const optionalPermissions = ["workflows", "actions"] as const;
+
 /**
  * What the App's own token asks for, the one that pushes, merges, labels
- * and comments: `appPermissions`, and **Workflows** only when the Owner
- * granted it, so Agents may change CI as the setup guide offers (W1-2).
- * Nothing else the installation was granted is asked for.
+ * and comments: `appPermissions`, and the optional permissions only when
+ * the Owner granted them, as the setup guide offers: **Workflows**, so
+ * Agents may change CI (W1-2), and **Actions**, so a failed check on the
+ * default branch may be re-run (Merge Watch PRD, FR-204). Nothing else the
+ * installation was granted is asked for.
  */
 export function writingPermissions(
   granted: TokenPermissions,
 ): TokenPermissions {
-  return granted["workflows"] === "write"
-    ? { ...appPermissions, workflows: "write" }
-    : appPermissions;
+  const optional = Object.fromEntries(
+    optionalPermissions
+      .filter((permission) => granted[permission] === "write")
+      .map((permission) => [permission, "write" as const]),
+  );
+  return { ...appPermissions, ...optional };
 }
 
 /** What the token that lists the installation's repositories asks for. */
@@ -456,6 +501,12 @@ export interface RepositoryClient {
    */
   compareBranches(base: string, head: string): Promise<BranchComparison>;
 
+  /**
+   * The newest commits of `ref` (a branch or a commit), newest first: at
+   * most `limit`, and `maxListedCommits`.
+   */
+  listCommits(ref: string, limit?: number): Promise<HistoryCommit[]>;
+
   // Who changed a file (ADR 0014): GitHub's record, never a commit's author
   /**
    * The newest commit on `ref` (a branch or a commit) that changed the
@@ -497,6 +548,8 @@ export interface RepositoryClient {
     pullRequest: number,
     changes: { readonly title?: string; readonly body?: string },
   ): Promise<PullRequest>;
+  /** Closes the pull request without merging it. */
+  closePullRequest(pullRequest: number): Promise<PullRequest>;
   /** The files the pull request changes, as GitHub lists them. */
   listPullRequestFiles(pullRequest: number): Promise<PullRequestFile[]>;
   /** Open ones unless `state` says; only those from `head` if given. */
@@ -595,6 +648,15 @@ export interface RepositoryClient {
   // Check runs (CI)
   /** The check runs on a commit, or on a branch's head commit. */
   listCheckRuns(ref: string): Promise<CheckRun[]>;
+  /** What a check run says of its result, with its annotations. */
+  checkOutput(checkRun: number): Promise<CheckOutput>;
+  /**
+   * Re-runs the failed GitHub Actions jobs behind these check runs, by id:
+   * GitHub gives each a new check run. Resolves with those being re-run,
+   * leaving out any the App may not re-run (**Actions** was not granted) or
+   * that is no Actions job.
+   */
+  rerunFailedChecks(checkRuns: readonly number[]): Promise<number[]>;
   /**
    * The checks that must pass before anything merges into `branch`, by
    * name: its branch protection's required status checks and its

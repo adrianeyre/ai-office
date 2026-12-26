@@ -153,6 +153,7 @@ const settingsOf = (floor: FloorSettings): FloorSettings => ({
   roundCap: floor.roundCap,
   stallDetection: floor.stallDetection,
   proofsRequired: floor.proofsRequired,
+  mergeWatch: floor.mergeWatch,
   ownerOnlyPaths: floor.ownerOnlyPaths,
   changedLinesLimit: floor.changedLinesLimit,
   tokenCaps: floor.tokenCaps,

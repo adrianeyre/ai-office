@@ -1839,3 +1839,13 @@ export {
   type FloorSecretStage,
   type FloorSecretUpdate,
 } from "./floor-secrets.ts";
+export {
+  floorMergeWatchSchema,
+  mergeWatchActions,
+  mergeWatchChoices,
+  mergeWatchStates,
+  notWatchedText,
+  type FloorMergeWatch,
+  type MergeWatchChoice,
+  type MergeWatchState,
+} from "./merge-watch.ts";

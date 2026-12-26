@@ -327,6 +327,7 @@ CREATE TABLE "floors" (
 	"round_cap" integer DEFAULT 10 NOT NULL,
 	"stall_detection" boolean DEFAULT true NOT NULL,
 	"proofs_required" boolean DEFAULT false NOT NULL,
+	"merge_watch" boolean DEFAULT true NOT NULL,
 	"owner_only_paths" text[] DEFAULT '{}' NOT NULL,
 	"changed_lines_limit" integer,
 	"daily_token_cap" bigint,
@@ -798,6 +799,31 @@ CREATE TABLE "memory_proposals" (
 	CONSTRAINT "memory_proposals_text" CHECK (length("memory_proposals"."text") BETWEEN 1 AND 300 AND position(E'\n' in "memory_proposals"."text") = 0)
 );
 
+CREATE TABLE "merge_breaks" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "merge_breaks_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"branch" text NOT NULL,
+	"checks" jsonb NOT NULL,
+	"broken_at" timestamp with time zone NOT NULL,
+	"ended_at" timestamp with time zone,
+	"notice_id" text,
+	"revert" jsonb,
+	"choice" text,
+	"fix_issue" integer,
+	"held" jsonb DEFAULT '[]' NOT NULL,
+	"blamed_issues" integer[] DEFAULT '{}' NOT NULL,
+	CONSTRAINT "merge_breaks_choice" CHECK ("merge_breaks"."choice" IS NULL OR "merge_breaks"."choice" IN ('revert', 'fix', 'leave')),
+	CONSTRAINT "merge_breaks_fix_issue" CHECK ("merge_breaks"."fix_issue" IS NULL OR "merge_breaks"."fix_issue" > 0)
+);
+
+CREATE TABLE "merge_watches" (
+	"floor_id" text PRIMARY KEY NOT NULL,
+	"branch" text NOT NULL,
+	"since_sha" text NOT NULL,
+	"has_ci" boolean DEFAULT true NOT NULL,
+	"reruns" jsonb DEFAULT '[]' NOT NULL
+);
+
 CREATE TABLE "model_catalogue" (
 	"ai_provider" text NOT NULL,
 	"account_type" text NOT NULL,
@@ -1166,6 +1192,7 @@ CREATE TABLE "scorecard_records" (
 	"premise_rounds" integer DEFAULT 0 NOT NULL,
 	"premise_rounds_resolved" integer DEFAULT 0 NOT NULL,
 	"owner_rounds" integer DEFAULT 0 NOT NULL,
+	"default_branch_breaks" integer DEFAULT 0 NOT NULL,
 	"input_tokens" bigint DEFAULT 0 NOT NULL,
 	"output_tokens" bigint DEFAULT 0 NOT NULL,
 	"estimated_cost_usd" double precision DEFAULT 0 NOT NULL,
@@ -1174,7 +1201,7 @@ CREATE TABLE "scorecard_records" (
 	CONSTRAINT "scorecard_records_outcome" CHECK ("scorecard_records"."outcome" IN ('merged', 'closed', 'handed_to_owner')),
 	CONSTRAINT "scorecard_records_stage" CHECK ("scorecard_records"."stage" IN ('work', 'review', 'qa', 'docs')),
 	CONSTRAINT "scorecard_records_size" CHECK ("scorecard_records"."size" IS NULL OR "scorecard_records"."size" IN ('small', 'medium', 'large')),
-	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."owner_rounds" >= 0 AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
+	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."owner_rounds" >= 0 AND "scorecard_records"."default_branch_breaks" >= 0 AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
 );
 
 CREATE TABLE "sessions" (
@@ -1243,6 +1270,7 @@ CREATE TABLE "work_queue" (
 	"started_at" timestamp with time zone,
 	"finished_at" timestamp with time zone,
 	"scheduled" boolean DEFAULT false NOT NULL,
+	"front" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "work_queue_priority" CHECK ("work_queue"."priority" IN ('high', 'normal', 'low')),
 	CONSTRAINT "work_queue_status" CHECK ("work_queue"."status" IN ('queued', 'running', 'finished', 'failed', 'cancelled')),
 	CONSTRAINT "work_queue_role" CHECK ("work_queue"."role" IN ('designer')),
@@ -1296,6 +1324,8 @@ ALTER TABLE "memory_curations" ADD CONSTRAINT "memory_curations_floor_id_floors_
 ALTER TABLE "memory_curations" ADD CONSTRAINT "memory_curations_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "memory_proposals" ADD CONSTRAINT "memory_proposals_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "memory_proposals" ADD CONSTRAINT "memory_proposals_curation_id_memory_curations_id_fk" FOREIGN KEY ("curation_id") REFERENCES "public"."memory_curations"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "merge_breaks" ADD CONSTRAINT "merge_breaks_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "merge_watches" ADD CONSTRAINT "merge_watches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "notices" ADD CONSTRAINT "notices_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "owner_comment_polls" ADD CONSTRAINT "owner_comment_polls_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "owner_comments" ADD CONSTRAINT "owner_comments_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
@@ -1360,6 +1390,8 @@ CREATE UNIQUE INDEX "manager_decisions_once" ON "manager_decisions" USING btree 
 CREATE INDEX "manager_decisions_issue_idx" ON "manager_decisions" USING btree ("floor_id","issue");
 CREATE INDEX "memory_curations_floor_idx" ON "memory_curations" USING btree ("floor_id","id");
 CREATE INDEX "memory_proposals_pending_idx" ON "memory_proposals" USING btree ("floor_id","id") WHERE "memory_proposals"."curation_id" IS NULL;
+CREATE UNIQUE INDEX "merge_breaks_one_open" ON "merge_breaks" USING btree ("floor_id") WHERE "merge_breaks"."ended_at" IS NULL;
+CREATE INDEX "merge_breaks_fix_idx" ON "merge_breaks" USING btree ("floor_id","fix_issue");
 CREATE INDEX "notices_open_idx" ON "notices" USING btree ("created_at") WHERE "notices"."dismissed_at" IS NULL AND "notices"."acted_at" IS NULL;
 CREATE INDEX "notices_floor_id_idx" ON "notices" USING btree ("floor_id","created_at");
 CREATE INDEX "owner_send_backs_issue_idx" ON "owner_send_backs" USING btree ("floor_id","issue");
