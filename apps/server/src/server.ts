@@ -95,6 +95,9 @@ import {
   createTokenCaps,
   createTriage,
   createVisualEvidence,
+  createPreviews,
+  createPreviewSuggestions,
+  dockerPreviews,
   createWorkTurns,
   createUsageTally,
   createWatchdog,
@@ -120,6 +123,7 @@ import {
   type ExecuteWork,
   type Intake,
   type Notices,
+  type PreviewHost,
   type SandboxRunner,
 } from "@ai-office/orchestrator";
 import {
@@ -230,6 +234,8 @@ export interface OfficeOptions {
    * configured, without `SANDBOX_GATEWAY_URL`.
    */
   readonly sandboxRunner?: SandboxRunner;
+  /** Runs Previews in place of Docker, as the end-to-end tests do. */
+  readonly previewHost?: PreviewHost;
   /**
    * How the version check finds the latest version, in place of asking
    * GitHub. The end-to-end tests answer with the version they run, so a
@@ -1492,7 +1498,39 @@ export async function startOffice(
       logger.warn({ err: error }, "A Recurring Goal's run went wrong.");
     },
   });
+  // Pull requests' Previews (Seeing the change PRD, ADR 0025): their own
+  // containers, beside the Agents' sandboxes and not counted with them.
+  const previews = createPreviews({
+    store: stores.previews,
+    floors: stores.floors,
+    github,
+    events,
+    settings: () => officeSettings.previewSettings(),
+    officeUrl: config.publicUrl,
+    // Under compose the port is PUBLIC_URL's; outside it, the server's own.
+    localPort: config.publishedAddress === undefined ? config.port : undefined,
+    host:
+      options.previewHost ??
+      (config.sandboxes.gatewayUrl === undefined
+        ? undefined
+        : dockerPreviews(config.previews)),
+    floorSecrets: (floorId) => floorSecrets.values(floorId),
+    isAiAccountCredential: (value) => aiAccounts.holdsCredential(value),
+    workDir: join(config.sandboxes.workDir, "previews"),
+    redactor,
+    onError: (error, what) => {
+      logger.warn({ err: error }, what);
+    },
+  });
   const app = await buildApp({
+    previews,
+    previewSuggestions: createPreviewSuggestions({
+      floors: stores.floors,
+      agents: stores.agents,
+      github,
+      models,
+      defaultModels: () => aiProviders.defaultModels(),
+    }),
     floorStops,
     logger,
     ...(options.versionCheck === undefined
@@ -2481,6 +2519,7 @@ export async function startOffice(
     guidelineApprovals.stop();
     taskGuidelines.stop();
     stopHooks();
+    await previews.end();
     await scorecard.stop();
     await recurringGoals.stop();
     capEnforcement.stop();
@@ -2503,6 +2542,12 @@ export async function startOffice(
     await gateway.close();
     await upstream.close();
     await database.close();
+  });
+
+  // Before it listens, so no Preview is asked for before what an AI Office
+  // before this one left is cleared away.
+  await previews.begin().catch((error: unknown) => {
+    logger.warn({ err: error }, "Earlier Previews were not cleared away.");
   });
 
   try {

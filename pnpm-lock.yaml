@@ -605,6 +605,9 @@ importers:
       drizzle-orm:
         specifier: ~0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
+      tldts:
+        specifier: ^7.4.24
+        version: 7.4.24
       yaml:
         specifier: ^2.9.1
         version: 2.9.1

@@ -574,3 +574,73 @@ describe("S2-1, S2-3, S2-5 · the sandboxes the app starts under compose, and .e
     expect(everyInterface(config.gateway.host)).toBe(false);
   });
 });
+
+// Previews (Seeing the change PRD, ADR 0025) run a pull request's branch as
+// a sandbox runs an Agent, and are held as closely: here, by what the
+// compose files give the preview relay, the one container beside each. What
+// a real Preview reaches is probed in
+// docker/preview-relay/preview.pen-test.test.ts.
+describe("ADR 0025 · the preview relay, in every compose file", () => {
+  it("is closed as the sandbox relay is, on a network of its own, and has no way to the AI Gateway to give", () => {
+    for (const [path, file] of Object.entries(composeFiles)) {
+      const relay = file.services["preview-relay"] as ComposeService & {
+        read_only?: boolean;
+        cap_drop?: string[];
+        security_opt?: string[];
+        user?: string;
+      };
+      expect(relay, path).toBeDefined();
+      expect(relay.image, path).toBe(file.services["sandbox-relay"]?.image);
+      expect(relay.command, path).toEqual([
+        "node",
+        "/relay/preview-relay/relay.ts",
+      ]);
+      expect(relay.volumes, path).toEqual([
+        expect.stringMatching(
+          /\/preview-relay\/relay\.ts:\/relay\/preview-relay\/relay\.ts:ro$/,
+        ),
+        expect.stringMatching(
+          /\/sandbox-relay\/relay\.ts:\/relay\/sandbox-relay\/relay\.ts:ro$/,
+        ),
+      ]);
+      expect(relay.user, path).toBe("node");
+      expect(relay.read_only, path).toBe(true);
+      expect(relay.cap_drop, path).toEqual(["ALL"]);
+      expect(relay.security_opt, path).toEqual(["no-new-privileges:true"]);
+      expect(relay.networks, path).toEqual(["default", "previews"]);
+      // The same hosts as a sandbox reaches, and nothing else.
+      expect(relay.environment, path).toEqual({
+        SANDBOX_EGRESS_HOSTS:
+          file.services["sandbox-relay"]?.environment?.["SANDBOX_EGRESS_HOSTS"],
+      });
+      const network = file.networks?.["previews"];
+      expect(network?.internal, path).toBe(true);
+      expect(
+        network?.driver_opts?.["com.docker.network.bridge.enable_icc"],
+        path,
+      ).toBe("false");
+      expect(
+        Object.entries(file.services)
+          .filter(([, service]) => service.networks?.includes("previews"))
+          .map(([name]) => name),
+        path,
+      ).toEqual(["preview-relay"]);
+    }
+  });
+
+  it("publishes its tunnel only for `pnpm dev`, and there on this machine's loopback", () => {
+    expect(compose.services["preview-relay"]?.ports).toBeUndefined();
+    expect(penTestCompose.services["preview-relay"]?.ports).toBeUndefined();
+    expect(devCompose.services["preview-relay"]?.ports).toEqual([
+      "127.0.0.1:3050:3050",
+    ]);
+    expect(loadConfig(fakeSecrets).previews).toEqual({
+      network: devCompose.networks?.["previews"]?.name,
+      relay: { host: "127.0.0.1", port: 3050 },
+    });
+    expect(composeConfig().previews).toEqual({
+      network: compose.networks?.["previews"]?.name,
+      relay: { host: "preview-relay", port: 3050 },
+    });
+  });
+});

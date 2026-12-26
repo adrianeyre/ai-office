@@ -68,12 +68,14 @@ const {
 };
 /**
  * What `--profile tls` runs: the stack, the sandbox relay since S2-1 (the
- * sandboxes' only way to the Gateway and the internet), and Caddy.
+ * sandboxes' only way to the Gateway and the internet), the preview relay
+ * (ADR 0025), and Caddy.
  */
 const servicesWithTls = [
   "app",
   "caddy",
   "postgres",
+  "preview-relay",
   "sandbox-dir",
   "sandbox-relay",
 ];
@@ -342,8 +344,12 @@ describe("the tls profile", () => {
     const proxies = caddyDirectives.filter((line) =>
       line.startsWith("reverse_proxy"),
     );
-    // One proxy for every path: no matcher keeps /v1 from the app.
-    expect(proxies).toEqual(["reverse_proxy app:3045 {"]);
+    // One proxy for every path, and one for Previews' names (ADR 0025): no
+    // matcher keeps /v1 from the app.
+    expect(proxies).toEqual([
+      "reverse_proxy app:3045 {",
+      "reverse_proxy app:3045 {",
+    ]);
     expect(
       caddyDirectives.filter((line) =>
         /^(handle|route|respond|abort|@)/.test(line),
@@ -354,8 +360,31 @@ describe("the tls profile", () => {
     // The Gateway's own port is the sandboxes', never proxied.
     expect(caddyfile).not.toMatch(/:3047\b/);
     // Certificates are automatic: no certificate files, no TLS turned off.
-    expect(caddyDirectives.filter((line) => /^tls\b/.test(line))).toEqual([]);
+    // Previews' names alone may have the Owner's own.
+    const site = caddyDirectives.slice(
+      caddyDirectives.indexOf("{$AI_OFFICE_DOMAIN} {"),
+    );
+    expect(site.filter((line) => /^tls\b/.test(line))).toEqual([]);
     expect(caddyfile).not.toContain("auto_https off");
+  });
+
+  it("serves Previews on a domain of their own, whose certificates the app allows one by one (ADR 0025)", () => {
+    expect(caddyDirectives).toContain(
+      "*.{$AI_OFFICE_PREVIEW_DOMAIN:previews.invalid} {",
+    );
+    expect(caddyDirectives).toContain(
+      "ask http://app:3045/api/preview-certificate",
+    );
+    // A name nobody has, until the Owner sets one.
+    expect(caddy.environment?.["AI_OFFICE_PREVIEW_DOMAIN"]).toBe(
+      "${AI_OFFICE_PREVIEW_DOMAIN:-previews.invalid}",
+    );
+    expect(caddy.environment?.["AI_OFFICE_PREVIEW_TLS"]).toBe(
+      "${AI_OFFICE_PREVIEW_TLS:-on_demand}",
+    );
+    expect(caddy.volumes).toContain(
+      "${AI_OFFICE_PREVIEW_CERT_DIR:-./docker/caddy/preview-certs}:/preview-certs:ro",
+    );
   });
 
   it("starts once the app is healthy, reading the Caddyfile read-only", () => {

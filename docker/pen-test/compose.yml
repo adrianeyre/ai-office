@@ -202,6 +202,9 @@ services:
       # The GitHub App is in the database: the seed adds it (ADR 0011).
       SANDBOX_GATEWAY_URL: http://sandbox-relay:3047
       SANDBOX_NETWORK: ai-office-pen-test-sandboxes
+      # Previews, by the stack's own preview relay.
+      PREVIEW_NETWORK: ai-office-pen-test-previews
+      PREVIEW_RELAY: preview-relay:3050
       SANDBOX_WORK_DIR: ${PEN_TEST_SANDBOX_WORK_DIR:?run docker/pen-test/stand-up}
     ports:
       - ${PEN_TEST_BIND_ADDRESS:-127.0.0.1}:${PEN_TEST_PORT:-3145}:3045
@@ -254,6 +257,27 @@ services:
       - sandboxes
     restart: unless-stopped
 
+  # As the real stack's: the only way into a Preview, and out of one. Its
+  # log is every connection a Preview asked for.
+  preview-relay:
+    image: node:26.10.0-slim@sha256:930557a230abacbc3f4fd9b8648abf8f4bee1e17cb72195dcdfb2f709bc85b33
+    user: node
+    command: ["node", "/relay/preview-relay/relay.ts"]
+    environment:
+      SANDBOX_EGRESS_HOSTS: ${PEN_TEST_SANDBOX_EGRESS_HOSTS:-}
+    volumes:
+      - ../preview-relay/relay.ts:/relay/preview-relay/relay.ts:ro
+      - ../sandbox-relay/relay.ts:/relay/sandbox-relay/relay.ts:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - default
+      - previews
+    restart: unless-stopped
+
 volumes:
   postgres-data:
     name: ai-office-pen-test-postgres-data
@@ -266,6 +290,12 @@ networks:
   # through the sandbox relay; and inter-container traffic off.
   sandboxes:
     name: ai-office-pen-test-sandboxes
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"
+  # The pen-test stack's preview relay's network, never the real stack's.
+  previews:
+    name: ai-office-pen-test-previews
     internal: true
     driver_opts:
       com.docker.network.bridge.enable_icc: "false"

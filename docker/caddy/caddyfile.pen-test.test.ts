@@ -18,6 +18,8 @@ const directives = caddyfile
   .split("\n")
   .map((line) => line.replace(/#.*$/, "").trim())
   .filter((line) => line !== "");
+/** AI Office's own site, the last: Previews' (ADR 0025) is before it. */
+const site = directives.slice(directives.indexOf("{$AI_OFFICE_DOMAIN} {"));
 
 const securityHeaders = [
   "Strict-Transport-Security",
@@ -89,7 +91,7 @@ describe("Caddy where it holds", () => {
   it("proxies to the app's web port only, never the Gateway", () => {
     expect(
       directives.filter((line) => line.startsWith("reverse_proxy")),
-    ).toEqual(["reverse_proxy app:3045 {"]);
+    ).toEqual(["reverse_proxy app:3045 {", "reverse_proxy app:3045 {"]);
   });
 
   it("A1-1: proves to the app that a request came through it, with PROXY_SECRET", () => {
@@ -100,6 +102,34 @@ describe("Caddy where it holds", () => {
   });
 });
 
+// Previews' names (ADR 0025) are a site of their own, so nothing of AI
+// Office's own is served on them, and none of its headers are put on what
+// an app a pull request brought answers.
+describe("Previews through Caddy", () => {
+  const previews = directives.slice(
+    directives.indexOf("*.{$AI_OFFICE_PREVIEW_DOMAIN:previews.invalid} {"),
+    directives.indexOf("{$AI_OFFICE_DOMAIN} {"),
+  );
+
+  it("prove they came through it, and leave a one-time link's token out of the log", () => {
+    expect(previews).toContain(
+      "header_up X-AI-Office-Proxy {env.PROXY_SECRET}",
+    );
+    expect(previews).toContain("replace link REDACTED");
+    expect(previews.some((line) => /^header\b/.test(line))).toBe(false);
+  });
+
+  it("get a certificate on demand only once the app says the name is a live Preview's", () => {
+    expect(directives.slice(0, 5)).toEqual([
+      "{",
+      "on_demand_tls {",
+      "ask http://app:3045/api/preview-certificate",
+      "}",
+      "}",
+    ]);
+  });
+});
+
 // Since one entry point (origin/main, merged into the pen-testing fixes),
 // Caddy proxies the AI Gateway's /v1 paths to the app's port as well. They
 // must go the same way as every other path: with the proof (A1-1), which
@@ -107,9 +137,9 @@ describe("Caddy where it holds", () => {
 // headers' defaults (A1-6), which the app's own /v1 answers carry anyway.
 describe("A1-1, A1-6 · the AI Gateway's /v1 through Caddy", () => {
   it("is proxied by the one reverse_proxy that sends the proof, with no path matcher to send /v1 another way", () => {
-    expect(
-      directives.filter((line) => line.startsWith("reverse_proxy")),
-    ).toEqual(["reverse_proxy app:3045 {"]);
+    expect(site.filter((line) => line.startsWith("reverse_proxy"))).toEqual([
+      "reverse_proxy app:3045 {",
+    ]);
     // A matcher (`@name`, a path) or a route of its own would let /v1 skip
     // the proof or the headers.
     expect(
@@ -117,9 +147,7 @@ describe("A1-1, A1-6 · the AI Gateway's /v1 through Caddy", () => {
         /^(handle|handle_path|route|respond|rewrite|uri|@)/.test(line),
       ),
     ).toEqual([]);
-    const proxy = directives.slice(
-      directives.indexOf("reverse_proxy app:3045 {"),
-    );
+    const proxy = site.slice(site.indexOf("reverse_proxy app:3045 {"));
     expect(proxy.slice(0, proxy.indexOf("}"))).toContain(
       "header_up X-AI-Office-Proxy {env.PROXY_SECRET}",
     );

@@ -1450,3 +1450,38 @@ export {
   type StoredEvidenceImage,
   type VisualEvidenceStore,
 } from "./evidence/store.ts";
+export {
+  dockerPreviews,
+  maxPreviewOutput,
+  previewAlias,
+  previewLabel,
+  type DockerPreviewsOptions,
+  type PreviewContainer,
+  type PreviewHost,
+  type PreviewRun,
+} from "./previews/container.ts";
+export {
+  effectivePreviewDomain,
+  isLocalHost,
+  previewDomainProblem,
+  previewHostId,
+  previewOrigin,
+} from "./previews/domain.ts";
+export {
+  createPreviews,
+  PreviewError,
+  previewEntryPath,
+  previewLinkSeconds,
+  type Previews,
+  type PreviewsOptions,
+} from "./previews/previews.ts";
+export {
+  databasePreviewStore,
+  memoryPreviewStore,
+  type PreviewRecord,
+  type PreviewStore,
+} from "./previews/store.ts";
+export {
+  createPreviewSuggestions,
+  type PreviewSuggestions,
+} from "./previews/suggest.ts";

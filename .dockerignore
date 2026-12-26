@@ -11,3 +11,4 @@
 .env
 .env.*
 docs
+docker/caddy/preview-certs

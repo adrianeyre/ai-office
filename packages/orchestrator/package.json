@@ -5,7 +5,8 @@
   "description": "Pipeline, Manager, Batches, Review Loop, caps, Notices.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc",
@@ -18,6 +19,7 @@
     "@ai-office/github": "workspace:*",
     "@ai-office/shared": "workspace:*",
     "drizzle-orm": "~0.45.4",
+    "tldts": "^7.4.24",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

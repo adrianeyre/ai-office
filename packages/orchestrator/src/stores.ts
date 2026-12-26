@@ -143,6 +143,11 @@ import {
   type HookStore,
 } from "./hooks/store.ts";
 import {
+  databasePreviewStore,
+  memoryPreviewStore,
+  type PreviewStore,
+} from "./previews/store.ts";
+import {
   databaseRecurringGoalStore,
   memoryRecurringGoalStore,
   type RecurringGoalStore,
@@ -245,6 +250,8 @@ export interface OfficeStores {
   readonly scorecards: ScorecardStore;
   /** The screenshots of what pull requests change (Seeing the change PRD). */
   readonly visualEvidence: VisualEvidenceStore;
+  /** Each pull request's latest Preview (Seeing the change PRD). */
+  readonly previews: PreviewStore;
   /** Each Floor's Recurring Goals and their runs (FR-136). */
   readonly recurringGoals: RecurringGoalStore;
   readonly batches: BatchStore;
@@ -307,6 +314,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
   visualEvidence: databaseVisualEvidenceStore(db),
+  previews: databasePreviewStore(db),
   recurringGoals: databaseRecurringGoalStore(db),
   batches: databaseBatchStore(db),
   workTurns: databaseWorkTurnsStore(db),
@@ -391,6 +399,7 @@ export function memoryStores(): OfficeStores & {
     hooks: memoryHookStore(),
     scorecards: memoryScorecardStore(),
     visualEvidence: memoryVisualEvidenceStore(),
+    previews: memoryPreviewStore(),
     recurringGoals: memoryRecurringGoalStore(),
     batches: memoryBatchStore(),
     workTurns: memoryWorkTurnsStore(),

@@ -163,6 +163,9 @@ services:
       # SANDBOX_NETWORK are for `pnpm dev`.
       SANDBOX_GATEWAY_URL: http://sandbox-relay:3047
       SANDBOX_NETWORK: ai-office-sandboxes
+      # The preview relay (below), and its network, where the app finds it.
+      PREVIEW_NETWORK: ai-office-previews
+      PREVIEW_RELAY: preview-relay:3050
       # Where clones are made: the same path here as on the Docker host.
       SANDBOX_WORK_DIR: ${AI_OFFICE_SANDBOX_DIR:-${HOME}/.ai-office/sandboxes}
     ports:
@@ -229,6 +232,31 @@ services:
       - sandboxes
     restart: unless-stopped
 
+  # The preview relay (docker/preview-relay/relay.ts, ADR 0025): the only way
+  # into a Preview, a pull request's branch the Owner tries in their
+  # browser, and its only way out, to the hosts SANDBOX_EGRESS_HOSTS names.
+  # The app connects to it on 3050, which is not published, and each
+  # Preview is on a network of its own that only this joins. It has no way
+  # to the AI Gateway to give one.
+  preview-relay:
+    image: node:26.10.0-slim@sha256:930557a230abacbc3f4fd9b8648abf8f4bee1e17cb72195dcdfb2f709bc85b33
+    user: node
+    command: ["node", "/relay/preview-relay/relay.ts"]
+    environment:
+      SANDBOX_EGRESS_HOSTS: ${SANDBOX_EGRESS_HOSTS:-}
+    volumes:
+      - ./docker/preview-relay/relay.ts:/relay/preview-relay/relay.ts:ro
+      - ./docker/sandbox-relay/relay.ts:/relay/sandbox-relay/relay.ts:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - default
+      - previews
+    restart: unless-stopped
+
   # The `tls` profile: HTTPS in front of the app, with certificates Caddy
   # obtains and renews itself, the AI Gateway's /v1 included. Only Caddy's
   # ports 80 and 443 need to be reachable; leave the app's own port on
@@ -244,6 +272,11 @@ services:
       # The name AI Office is reached at, such as ai-office.example.com.
       # localhost gets a certificate from Caddy's own local CA.
       AI_OFFICE_DOMAIN: ${AI_OFFICE_DOMAIN:-localhost}
+      # The domain Previews are served under, each on a name of its own
+      # (ADR 0025), as in General Settings; with none, a name nobody has.
+      AI_OFFICE_PREVIEW_DOMAIN: ${AI_OFFICE_PREVIEW_DOMAIN:-previews.invalid}
+      # Their certificates: `on_demand` or `files` (see the Caddyfile).
+      AI_OFFICE_PREVIEW_TLS: ${AI_OFFICE_PREVIEW_TLS:-on_demand}
       # Sent to the app with every request, to prove it came through Caddy.
       PROXY_SECRET: ${PROXY_SECRET:-}
     ports:
@@ -252,6 +285,8 @@ services:
       - "443:443/udp"
     volumes:
       - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Your own wildcard certificate for Previews, if you have one.
+      - ${AI_OFFICE_PREVIEW_CERT_DIR:-./docker/caddy/preview-certs}:/preview-certs:ro
       # Certificates and the ACME account: keep them, or every restart asks
       # for new certificates and may hit the CA's rate limits.
       - caddy-data:/data
@@ -280,6 +315,14 @@ networks:
   # container started on it by other means reaches nothing either.
   sandboxes:
     name: ai-office-sandboxes
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"
+  # The preview relay's network (PREVIEW_NETWORK), where AI Office finds
+  # it, closed as the sandboxes' is. Each Preview is on a network of its own
+  # that only the preview relay joins, never this one.
+  previews:
+    name: ai-office-previews
     internal: true
     driver_opts:
       com.docker.network.bridge.enable_icc: "false"
