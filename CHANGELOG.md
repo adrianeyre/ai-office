@@ -1,3 +1,14 @@
+## [2.9.0](https://github.com/adrianeyre/ai-office/compare/v2.8.1...v2.9.0) (2026-12-26)
+
+### Features
+
+* **joint-batches:** plan, check, file and work one Goal across Floors ([0f1dc5a](https://github.com/adrianeyre/ai-office/commit/0f1dc5a54e45f37ab4e1b9b3ca69ad4b85695c11))
+* **joint-batches:** the whiteboard, API tests, guide and the migration ([29e4398](https://github.com/adrianeyre/ai-office/commit/29e43984cfea16dce9fcd20f769e71dc229e5e74))
+* **merge-watch:** watch each Floor's default branch: GitHub calls, store, judging, reverts and the merge gate ([fdd15be](https://github.com/adrianeyre/ai-office/commit/fdd15be9f0be9d45bcaa405f75f77147ae5fec82))
+* **merge-watch:** wire Merge Watch into the server, the gate, webhooks and the web app ([1114301](https://github.com/adrianeyre/ai-office/commit/11143017945f1b73c7d72b97563af5bbf89b3ec5))
+* **skills:** keep each Skill's past versions, and offer its Git source's updates ([fba0c1e](https://github.com/adrianeyre/ai-office/commit/fba0c1e27903205efdc27dc2eb28e01cbe935096)), references [#152](https://github.com/adrianeyre/ai-office/issues/152)
+* **triage:** hold issues that look like duplicates, or already fixed ([#151](https://github.com/adrianeyre/ai-office/issues/151)) ([c455af9](https://github.com/adrianeyre/ai-office/commit/c455af9502e415c1df1048e6862e73e035dee8ee))
+
 ## [2.8.1](https://github.com/adrianeyre/ai-office/compare/v2.8.0...v2.8.1) (2026-12-26)
 
 ### Bug Fixes
