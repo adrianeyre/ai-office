@@ -61,6 +61,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "contractor.left": "Contractor left",
   "issue.picked_up": "Issue picked up",
   "issue.triaged": "Issue triaged",
+  "issue.flagged": "Issue flagged",
   "issue.routed": "Issue routed",
   "issue.assigned": "Issue assigned",
   "issue.label_changed": "Stage changed",
@@ -119,6 +120,14 @@ export const eventTypeLabels: Record<EventType, string> = {
   "owner.comment": "Owner Comment",
   "pull_request.merged": "Pull request merged",
   "pull_request.held_back": "Pull request held back",
+  "merge_watch.broken": "Default branch broken",
+  "merge_watch.check_rerun": "Check re-run",
+  "merge_watch.rerun_finished": "Re-run finished",
+  "merge_watch.merge_held": "Merge held",
+  "merge_watch.revert_opened": "Revert opened",
+  "merge_watch.chosen": "Your choice for the default branch",
+  "merge_watch.green": "Default branch green again",
+  "joint_batch.changed": "Joint Batch",
   "review.posted": "Review posted",
   "review.dependent_code": "Dependent Code",
   "review.proof_held": "Proof held",
@@ -209,6 +218,7 @@ export const eventTypeGroups: readonly {
     types: [
       "issue.picked_up",
       "issue.triaged",
+      "issue.flagged",
       "issue.routed",
       "owner.comment",
       "issue.assigned",
@@ -323,6 +333,19 @@ export const eventTypeGroups: readonly {
       "pull_request.held_back",
     ],
   },
+  {
+    label: "Merge Watch",
+    types: [
+      "merge_watch.broken",
+      "merge_watch.check_rerun",
+      "merge_watch.rerun_finished",
+      "merge_watch.merge_held",
+      "merge_watch.revert_opened",
+      "merge_watch.chosen",
+      "merge_watch.green",
+    ],
+  },
+  { label: "Joint Batches", types: ["joint_batch.changed"] },
   { label: "Model calls", types: ["model_call.completed"] },
   {
     label: "Notices",
@@ -620,10 +643,14 @@ function describeSkillChange(event: EventOfType<"skill.changed">): string {
     reviewed: "reviewed and enabled",
     enabled: "enabled",
     disabled: "disabled",
+    updated: "updated from its source, and waits for your review",
+    restored: `taken back to version ${String(event.restoredFrom ?? "")}`,
+    configured: "replaced by a configuration import",
   }[event.change];
-  // Turned on or off says it all; an edit says what changed.
+  // Turned on or off says it all; new files say what changed.
   const changes =
-    event.change === "edited" && event.changes !== undefined
+    ["edited", "updated", "restored", "configured"].includes(event.change) &&
+    event.changes !== undefined
       ? event.changes.map((change) =>
           describeSettingChange(change, skillFieldName(change.key)),
         )
@@ -707,6 +734,14 @@ export function describeEvent(
       return event.outcome === "clear"
         ? `${agent(event.agentId)} triaged #${String(event.issue)}: clear to work, ${issuePriorityLabels[event.priority].toLowerCase()} priority${event.size === undefined ? "" : `, ${event.size}`}${judgedBy[event.judgedBy]}.`
         : `${agent(event.agentId)} triaged #${String(event.issue)}: not clear enough to work, so it waits for the Owner${judgedBy[event.judgedBy]}.`;
+    case "issue.flagged":
+      return `${agent(event.agentId)} flagged #${String(event.issue)}: it looks like ${
+        event.kind === "issue"
+          ? `a duplicate of #${event.ref}`
+          : event.kind === "pull_request"
+            ? `pull request #${event.ref} fixed it already`
+            : `commit ${event.ref.slice(0, 7)} fixed it already`
+      }, so it waits for the Owner. "${event.reason}"`;
     case "issue.routed":
       return `${agent(event.agentId)} gave #${String(event.issue)} to the ${event.roleName} Role${routedBy[event.routedBy]}.`;
     case "owner.comment":
@@ -1099,6 +1134,50 @@ export function describeEvent(
             ]),
       ];
       return `Pull request #${String(event.pullRequest)} for #${String(event.issue)} was not merged automatically${why.length === 0 ? "" : `, as ${why.join(", and ")}`}: it went to the Owner.`;
+    }
+    case "merge_watch.broken": {
+      const suspects = event.suspects.map(({ pullRequest, sha }) =>
+        pullRequest === undefined
+          ? `the push ${sha.slice(0, 7)}`
+          : `PR #${String(pullRequest)}`,
+      );
+      return `The default branch, ${event.branch}, is broken: ${event.checks.join(", ")} ${event.checks.length === 1 ? "fails" : "fail"} at ${event.sha.slice(0, 7)}.${suspects.length === 0 ? "" : ` Suspects: ${suspects.join(", ")}.`}`;
+    }
+    case "merge_watch.check_rerun":
+      return `${event.check} failed on the default branch at ${event.sha.slice(0, 7)}, and is being re-run once.`;
+    case "merge_watch.rerun_finished":
+      return event.result === "passed"
+        ? `${event.check} passed when re-run at ${event.sha.slice(0, 7)}: a flaky failure, so the default branch is not broken.`
+        : `${event.check} failed again when re-run at ${event.sha.slice(0, 7)}.`;
+    case "merge_watch.merge_held":
+      return `Pull request #${String(event.pullRequest)} for #${String(event.issue)} is held: the default branch is broken (${event.checks.join(", ")}).`;
+    case "merge_watch.revert_opened":
+      return `Pull request #${String(event.pullRequest)} opened to revert pull request #${String(event.reverts)}. Only the Owner merges it.`;
+    case "merge_watch.chosen":
+      return event.choice === "revert"
+        ? `The Owner merged the revert${event.pullRequest === undefined ? "" : `, pull request #${String(event.pullRequest)}`}.`
+        : event.choice === "fix"
+          ? `The Owner asked for a fix${event.issue === undefined ? "" : `: issue #${String(event.issue)} was filed, at the front of the queue`}.`
+          : "The Owner will fix the default branch. Automatic merges stay paused until it is green.";
+    case "merge_watch.green":
+      return `The default branch, ${event.branch}, is green again at ${event.sha.slice(0, 7)}.`;
+    case "joint_batch.changed": {
+      const joint = `Joint Batch ${String(event.jointBatchId)}`;
+      const version =
+        event.planVersion === undefined
+          ? ""
+          : ` version ${String(event.planVersion)} of`;
+      return {
+        planning: `The leading Manager is planning ${joint} across its Floors.`,
+        planned: `Every Floor's Manager has checked${version} the Plan of ${joint}: it waits for the Owner.`,
+        not_planned: `${joint} could not be planned, so nothing new was filed.`,
+        approved: `The Owner approved${version} the Plan of ${joint}: each Floor's issues are filed, and its Batch starts.`,
+        discarded: `The Owner discarded${version} the Plan of ${joint}.`,
+        failed: `An issue of ${joint} needs the Owner: only what depends on it waits.`,
+        recovered: `Nothing holds ${joint} back any more.`,
+        stopped: `The Owner stopped ${joint}. What merged stays.`,
+        finished: `${joint} finished.`,
+      }[event.change];
     }
     case "review.posted":
       return `${agent(event.agentId)} reviewed pull request #${String(event.pullRequest)} for #${String(event.issue)} (round ${String(event.round)}): ${reviewVerdictLabels[event.verdict].toLowerCase()}, with ${String(event.blocking)} blocking ${event.blocking === 1 ? "comment" : "comments"} and ${String(event.nits)} ${event.nits === 1 ? "nit" : "nits"}.`;

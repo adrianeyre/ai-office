@@ -26,6 +26,7 @@ import type { Batches } from "../batches/batches.ts";
 import type { FloorStore } from "../floors/store.ts";
 import type { Intake } from "../intake/intake.ts";
 import type { MergeFlow } from "../merge/merge.ts";
+import type { MergeWatch } from "../merge-watch/merge-watch.ts";
 import type { OfficeSettingsStore } from "../office/settings.ts";
 import type { OwnerComments } from "../owner-comments/owner-comments.ts";
 
@@ -42,6 +43,8 @@ import type { OwnerComments } from "../owner-comments/owner-comments.ts";
 //   dependencies are done (FR-25);
 // - any other pull request change, a check run or a check suite: the
 //   Merge Policy's wait for CI (FR-29), which reads check runs alone;
+// - a push, a pull request closed, a check run or a check suite: Merge
+//   Watch's look at the Floor's default branch (its PRD, FR-202);
 // - a push, a pull request change, a check run or a check suite: a
 //   `repository.changed` event, on which the Branches page and its cache
 //   read the Floor's branches from GitHub again;
@@ -72,7 +75,7 @@ export interface WebhookDelivery {
 
 /** What a delivery started. */
 export type WebhookAction =
-  "intake" | "labels" | "batches" | "ci" | "owner-comment";
+  "intake" | "labels" | "batches" | "ci" | "merge-watch" | "owner-comment";
 
 export type WebhookOutcome =
   /** Webhooks are off: the delivery is not looked at. */
@@ -95,6 +98,7 @@ export interface WebhookTargets {
   readonly intake?: Pick<Intake, "trigger" | "recheckLabels">;
   readonly batches?: Pick<Batches, "trigger">;
   readonly merge?: Pick<MergeFlow, "ciChanged">;
+  readonly mergeWatch?: Pick<MergeWatch, "changed">;
   readonly ownerComments?: Pick<OwnerComments, "received">;
 }
 
@@ -175,9 +179,12 @@ export function webhookActions(
       : [];
   }
   if (event === "pull_request") {
-    return action === "closed" ? ["batches"] : ["ci"];
+    return action === "closed" ? ["batches", "merge-watch"] : ["ci"];
   }
-  return ciEvents.has(event) ? ["ci"] : [];
+  if (event === "push") {
+    return ["merge-watch"];
+  }
+  return ciEvents.has(event) ? ["ci", "merge-watch"] : [];
 }
 
 export function createGitHubWebhooks(options: {
@@ -292,9 +299,11 @@ export function createGitHubWebhooks(options: {
           ? targets.batches !== undefined
           : action === "ci"
             ? targets.merge !== undefined
-            : action === "owner-comment"
-              ? targets.ownerComments !== undefined
-              : targets.intake !== undefined,
+            : action === "merge-watch"
+              ? targets.mergeWatch !== undefined
+              : action === "owner-comment"
+                ? targets.ownerComments !== undefined
+                : targets.intake !== undefined,
       );
       const change = repositoryChanges.find(
         (known) => known === delivery.event,
@@ -319,6 +328,8 @@ export function createGitHubWebhooks(options: {
           if (comment !== undefined) {
             void targets.ownerComments?.received(floor, comment);
           }
+        } else if (action === "merge-watch") {
+          targets.mergeWatch?.changed(floor.id);
         } else {
           targets.merge?.ciChanged(floor.id);
         }

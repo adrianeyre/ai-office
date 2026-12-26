@@ -35,7 +35,15 @@ export type PromptBudget = PromptBudgetSettings & {
    * the Owner's setting, but `specBudget`, lowered on a small window.
    */
   readonly spec: number;
+  /**
+   * Of the merged pull requests an issue of a Joint Batch depends on (its
+   * PRD, FR-331), together: not the Owner's setting either.
+   */
+  readonly mergedWork: number;
 };
+
+/** The most characters of merged work a prompt carries (FR-331). */
+export const mergedWorkBudget = 24_000;
 
 /** The share of the context window, in characters, each part may take. */
 const windowShares: Readonly<Record<keyof PromptBudget, number>> = {
@@ -45,6 +53,7 @@ const windowShares: Readonly<Record<keyof PromptBudget, number>> = {
   skills: 1 / 10,
   guidelines: 1 / 10,
   spec: 1 / 10,
+  mergedWork: 1 / 10,
 };
 
 /**
@@ -60,6 +69,7 @@ export function promptBudgetFor(
     ...settings,
     guidelines: guidelinesBudget,
     spec: specBudget,
+    mergedWork: mergedWorkBudget,
   };
   if (contextWindow === null) {
     return most;
@@ -76,6 +86,7 @@ export function promptBudgetFor(
     skills: within("skills"),
     guidelines: within("guidelines"),
     spec: within("spec"),
+    mergedWork: within("mergedWork"),
   };
 }
 
@@ -102,6 +113,7 @@ export const defaultPromptBudget: PromptBudget = {
   ...defaultPromptBudgetSettings,
   guidelines: guidelinesBudget,
   spec: specBudget,
+  mergedWork: mergedWorkBudget,
 };
 
 /**

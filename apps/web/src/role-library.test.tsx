@@ -63,6 +63,8 @@ const skill = (name: string): SkillSummary => ({
   createdAt: "2026-10-09T12:00:00.000Z",
   updatedAt: "2026-10-09T12:00:00.000Z",
   files: [{ path: "SKILL.md", bytes: 80 }],
+  version: 1,
+  sourceStatus: null,
 });
 
 /** The built-in Roles, with `agents` Agents each (none if absent). */

@@ -56,6 +56,11 @@ export interface ScorecardEntry {
    * absent.
    */
   readonly ownerRounds?: number;
+  /**
+   * How often its merge broke the default branch (Merge Watch PRD,
+   * FR-214). None when absent.
+   */
+  readonly defaultBranchBreaks?: number;
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly estimatedCostUsd: number;
@@ -71,6 +76,15 @@ export interface ScorecardStore {
     floorId: string,
     issue: number,
     entries: readonly ScorecardEntry[],
+  ): Promise<void>;
+  /**
+   * Records how often the issue's merge broke the default branch, on each
+   * of its rows; nothing else about them changes.
+   */
+  setDefaultBranchBreaks(
+    floorId: string,
+    issue: number,
+    breaks: number,
   ): Promise<void>;
   /** The rows of work that ended in [`from`, `to`), oldest first. */
   list(from: Date, to: Date): Promise<ScorecardEntry[]>;
@@ -100,6 +114,14 @@ export function memoryScorecardStore(): ScorecardStore & {
         ...kept,
         ...recorded.map((entry) => ({ ...entry })),
       );
+      return Promise.resolve();
+    },
+    setDefaultBranchBreaks(floorId, issue, breaks) {
+      entries.forEach((entry, index) => {
+        if (entry.floorId === floorId && entry.issue === issue) {
+          entries[index] = { ...entry, defaultBranchBreaks: breaks };
+        }
+      });
       return Promise.resolve();
     },
     list: (from, to) =>
@@ -151,6 +173,7 @@ const toEntry = (row: Row): ScorecardEntry => ({
   premiseRounds: row.premiseRounds,
   premiseRoundsResolved: row.premiseRoundsResolved,
   ownerRounds: row.ownerRounds,
+  defaultBranchBreaks: row.defaultBranchBreaks,
   inputTokens: row.inputTokens,
   outputTokens: row.outputTokens,
   estimatedCostUsd: row.estimatedCostUsd,
@@ -176,6 +199,17 @@ export function databaseScorecardStore(db: Database): ScorecardStore {
             .values(entries.map((entry) => ({ ...entry })));
         }
       }),
+    async setDefaultBranchBreaks(floorId, issue, breaks) {
+      await db
+        .update(scorecardRecords)
+        .set({ defaultBranchBreaks: breaks })
+        .where(
+          and(
+            eq(scorecardRecords.floorId, floorId),
+            eq(scorecardRecords.issue, issue),
+          ),
+        );
+    },
     async list(from, to) {
       const rows = await db
         .select()

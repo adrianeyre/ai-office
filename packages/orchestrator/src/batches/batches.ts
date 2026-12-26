@@ -295,12 +295,47 @@ export interface SpecBatchRequest {
   readonly approved: boolean;
 }
 
+/**
+ * One Floor's part of a Joint Batch (its PRD, FR-329), whose combined Plan
+ * the Owner approved: its Plan is settled there, and the approval stands.
+ */
+export interface JointBatchPart {
+  readonly jointBatchId: number;
+  /** The Owner's words, which every Agent working it is told. */
+  readonly goal: string;
+  /**
+   * The issues filed for it, in the combined Plan's order, each with those
+   * of this Floor it depends on. Those on others are `JointBatchGate`'s.
+   */
+  readonly issues: readonly {
+    readonly issue: number;
+    readonly dependsOn: readonly number[];
+    readonly files: readonly string[];
+  }[];
+}
+
+/** What a Joint Batch has a say in, of the ordinary Batches that work it. */
+export interface JointBatchGate {
+  /**
+   * Whether the issue may start (FR-330): what it depends on, on any Floor,
+   * merged into a green branch. True for an issue of no Joint Batch.
+   */
+  mayStart(floorId: string, issue: number): Promise<boolean>;
+  /**
+   * Whether the Batch of these issues stays open though one is blocked: it
+   * waits for the Owner to replan the rest or stop (FR-332).
+   */
+  holdsOpen(floorId: string, issues: readonly number[]): Promise<boolean>;
+}
+
 /** How the Owner asked for a Batch to be worked. */
 export interface BatchOptions {
   /** Its issues go in one pull request, from one branch (ADR 0010). */
   readonly onePullRequest?: boolean;
   /** The Batch of a Spec's issues, whose Plan is its tasks' (FR-115). */
   readonly spec?: SpecBatchRequest;
+  /** One Floor's part of a Joint Batch (FR-329). */
+  readonly joint?: JointBatchPart;
 }
 
 /** What handing the Manager a Batch did. */
@@ -393,6 +428,16 @@ export interface Batches {
   callOff(floorId: string): Promise<StopOutcome>;
   /** `callOff`, answering what was done in words, for the Manager chat. */
   callOffCommand(floorId: string): Promise<string>;
+  /**
+   * Ends a Joint Batch's part on a Floor (FR-333, FR-334): its issues not
+   * started leave the Batch, and with `stopWork` the work on the rest stops
+   * and goes to the Owner. Undefined when the Batch is not under way.
+   */
+  endJointPart(
+    floorId: string,
+    batchId: number,
+    how: { readonly reason: string; readonly stopWork: boolean },
+  ): Promise<StopOutcome | undefined>;
   /** The issues the Floor's open Batches hold back, not started yet. */
   held(floorId: string): Promise<ReadonlySet<number>>;
   /**
@@ -519,6 +564,8 @@ export interface BatchesOptions {
    * Batch's issues.
    */
   readonly issues?: Pick<ManagerChatIssues, "file">;
+  /** The Joint Batches some of these Batches are part of; none without it. */
+  readonly joint?: JointBatchGate;
   /** The Agents paused at a Token Cap: the Plan gives work to others first. */
   readonly pausedAgents?: () => readonly string[];
   /** Where AI Office is reached, for the Notice's link to the Manager chat. */
@@ -1187,6 +1234,11 @@ export function createBatches(options: BatchesOptions): Batches {
         if (current.state === "closed") {
           continue;
         }
+        // In a Joint Batch, what it depends on may be on another Floor, and
+        // must have merged into a green branch (its PRD, FR-330).
+        if ((await options.joint?.mayStart(floor.id, item.issue)) === false) {
+          continue;
+        }
         // Where the Batch's shared branch stands as the issue starts: its
         // own work is what comes after.
         const base = batch.onePullRequest
@@ -1660,6 +1712,12 @@ export function createBatches(options: BatchesOptions): Batches {
       issues.set(issue, { state: read.state, labels: read.labels });
     }
     const numbers = plan.items.map(({ issue }) => issue);
+    if (
+      [...issues.values()].some(({ state }) => state !== "closed") &&
+      (await options.joint?.holdsOpen(floor.id, numbers)) === true
+    ) {
+      return undefined;
+    }
     const records = await recordsOf(floor, batch, numbers);
     // A pull request merged on GitHub, not by AI Office, is merged all the same.
     const mergedOnGitHub = new Set<number>();
@@ -2550,15 +2608,42 @@ export function createBatches(options: BatchesOptions): Batches {
         `No Batch a request of yours started is under way on ${floor.name}, so there is nothing to stop.`,
       );
     }
-    return onBatch(target.id, () =>
+    const outcome = await endUnstarted(floor, target.id, {
+      reason: "you stopped the Batch before it started",
+      summary: "you stopped it while its work was under way",
+      stopWork: true,
+    });
+    if (outcome === undefined) {
+      throw new BatchError(
+        batchErrorCodes.batchNotFound,
+        `Batch ${String(target.id)} has finished, so there is nothing to stop.`,
+      );
+    }
+    return outcome;
+  };
+
+  /**
+   * Takes the issues not started out of a Batch under way, saying why;
+   * with `stopWork`, also stops the work on the rest and hands it to the
+   * Owner. Undefined when the Batch is not under way.
+   */
+  const endUnstarted = (
+    floor: FloorRecord,
+    batchId: number,
+    how: {
+      /** Why each issue left the Batch, in the Plan's words. */
+      readonly reason: string;
+      /** Why AI Office's rules replanned it, after "as". */
+      readonly summary: string;
+      readonly stopWork: boolean;
+    },
+  ): Promise<StopOutcome | undefined> =>
+    onBatch(batchId, () =>
       exclusive(async () => {
-        const batch = await store.get(target.id);
-        const plan = await store.latestPlan(target.id);
+        const batch = await store.get(batchId);
+        const plan = await store.latestPlan(batchId);
         if (batch?.status !== "in_progress" || plan === undefined) {
-          throw new BatchError(
-            batchErrorCodes.batchNotFound,
-            `Batch ${String(target.id)} has finished, so there is nothing to stop.`,
-          );
+          return undefined;
         }
         const started = new Set(
           (await store.started(batch.id)).map(({ issue }) => issue),
@@ -2578,10 +2663,10 @@ export function createBatches(options: BatchesOptions): Batches {
               ...plan.leftOut,
               ...dropped.map((issue) => ({
                 issue,
-                reason: "you stopped the Batch before it started",
+                reason: how.reason,
               })),
             ],
-            `AI Office's rules replanned the Batch, as you stopped it while its work was under way: the issues not started (${issueList(dropped)}) were dropped, and the work on the rest stopped.`,
+            `AI Office's rules replanned the Batch, as ${how.summary}: the issues not started (${issueList(dropped)}) were dropped, and the work on the rest ${how.stopWork ? "stopped" : "carries on"}.`,
           );
           const edited = { ...content, editedFrom: plan.version };
           const replanned = await store.addPlan(
@@ -2610,7 +2695,7 @@ export function createBatches(options: BatchesOptions): Batches {
         );
         const stopped: number[] = [];
         const leftAlone: number[] = [];
-        for (const issue of carryingOn) {
+        for (const issue of how.stopWork ? carryingOn : []) {
           const now = await repository.getIssue(issue);
           const stage =
             now.state === "closed" ? null : positionOf(issue, now.labels).stage;
@@ -2648,7 +2733,6 @@ export function createBatches(options: BatchesOptions): Batches {
         };
       }),
     );
-  };
 
   /** What "stop" did, in the Manager chat's words. */
   const describeStop = (outcome: StopOutcome): string => {
@@ -2763,14 +2847,18 @@ export function createBatches(options: BatchesOptions): Batches {
     batchOptions: BatchOptions = {},
   ): Promise<BatchOutcome> => {
     const onePullRequest = batchOptions.onePullRequest === true;
-    const { spec } = batchOptions;
+    const { spec, joint } = batchOptions;
     const floor = await floorOf(floorId);
     const { manager, ...members } = await teamOf(floor, request !== undefined);
     // A Spec's issues were filed by the App as the Owner approved them.
     const { issues, leftOut } = await readIssues(
       floor,
-      spec === undefined ? numbers : spec.issues.map(({ issue }) => issue),
-      new Set(request?.filed ?? spec?.issues.map(({ issue }) => issue) ?? []),
+      (spec ?? joint)?.issues.map(({ issue }) => issue) ?? numbers,
+      new Set(
+        request?.filed ??
+          (spec ?? joint)?.issues.map(({ issue }) => issue) ??
+          [],
+      ),
     );
     if (issues.length === 0) {
       return { batch: undefined, leftOut };
@@ -2784,13 +2872,27 @@ export function createBatches(options: BatchesOptions): Batches {
     // and the Manager drafts one only if it does not hold. The issues left
     // out leave its Plan, and the issues it waits on.
     const kept = new Set(issues.map(({ number }) => number));
+    // So is a Joint Batch's part, settled in its combined Plan.
+    const settledPlan: PlanDraft | undefined =
+      joint === undefined
+        ? request?.plan
+        : {
+            summary: `${floor.name}'s part of Joint Batch ${String(joint.jointBatchId)}, as its approved Plan has it.`,
+            issues: joint.issues.map((item) => ({
+              issue: item.issue,
+              dependsOn: [...item.dependsOn],
+              files: [...item.files],
+              agent: null,
+              note: "",
+            })),
+          };
     const settled =
-      request === undefined
+      settledPlan === undefined
         ? undefined
         : planFromDraft(
             {
-              ...request.plan,
-              issues: request.plan.issues
+              ...settledPlan,
+              issues: settledPlan.issues
                 .filter(({ issue }) => kept.has(issue))
                 .map((item) => ({
                   ...item,
@@ -2828,14 +2930,12 @@ export function createBatches(options: BatchesOptions): Batches {
           : await draft(floor, manager, issues, team, leftOut);
     // A Plan Check before the Kickoff (FR-164): the Manager's revision, if
     // any, is the Plan the Kickoff presents.
-    const checked = await planCheck(
-      floor,
-      manager,
-      issues,
-      team,
-      leftOut,
-      drafted.plan,
-    );
+    // The Owner approved a Joint Batch's part as it is: each Floor's Manager
+    // checked it before that (FR-327).
+    const checked =
+      joint === undefined
+        ? await planCheck(floor, manager, issues, team, leftOut, drafted.plan)
+        : undefined;
     const planned = checked?.plan ?? drafted.plan;
     // The chat request stands as the Plan's approval (ADR 0004), as do a
     // Spec's confirmed tasks, unless the Owner edited its drafts since
@@ -2843,7 +2943,9 @@ export function createBatches(options: BatchesOptions): Batches {
     // A Recurring Goal's never does (ADR 0018).
     const awaitsOwner = request?.awaitsOwner === true;
     const approvedAlready =
-      (request !== undefined && !awaitsOwner) || spec?.approved === true;
+      (request !== undefined && !awaitsOwner) ||
+      spec?.approved === true ||
+      joint !== undefined;
     const { batch, plan } = await store.create(
       {
         floorId: floor.id,
@@ -2860,7 +2962,15 @@ export function createBatches(options: BatchesOptions): Batches {
         // What it was made for, which each Agent on its issues is told
         // (FR-173).
         goal: batchGoalOf(
-          { request, spec, issues: numbers, onePullRequest },
+          {
+            request:
+              joint === undefined
+                ? request
+                : { goal: { kind: "goal", text: joint.goal } },
+            spec,
+            issues: numbers,
+            onePullRequest,
+          },
           redactor,
         ),
         // A Recurring Goal's work queues behind the Owner's (FR-175).
@@ -2911,8 +3021,9 @@ export function createBatches(options: BatchesOptions): Batches {
         messageId: request.messageId,
       });
     }
-    // So are a Spec's confirmed tasks, recorded as the Owner's (FR-115).
-    if (spec?.approved === true) {
+    // So are a Spec's confirmed tasks, recorded as the Owner's (FR-115), and
+    // a Joint Batch's combined Plan, approved on the whiteboard (FR-328).
+    if (spec?.approved === true || joint !== undefined) {
       await events.publish({
         type: "batch.approved",
         version: 1,
@@ -2920,7 +3031,7 @@ export function createBatches(options: BatchesOptions): Batches {
         batchId: batch.id,
         planVersion: plan.version,
         agentId: manager.id,
-        specSessionId: spec.sessionId,
+        ...(spec === undefined ? {} : { specSessionId: spec.sessionId }),
       });
     }
     await kickoff(floor, manager, members.agents, batch, plan);
@@ -3197,6 +3308,11 @@ export function createBatches(options: BatchesOptions): Batches {
     async callOffCommand(floorId) {
       return describeStop(await callOff(floorId));
     },
+    endJointPart: async (floorId, batchId, how) =>
+      endUnstarted(await floorOf(floorId), batchId, {
+        ...how,
+        summary: how.reason,
+      }),
     async held(floorId) {
       return new Set((await holding(floorId)).keys());
     },

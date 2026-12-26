@@ -45,6 +45,7 @@ import { formatMoney, useMoney } from "./money.ts";
 import { useEventStream } from "./event-stream.ts";
 import { agentsQuery, floorQuery } from "./floors.ts";
 import { GrillingWhiteboard } from "./grilling.tsx";
+import { JointBatches, useJointOfBatches } from "./joint-batches.tsx";
 import { rolesQuery } from "./role-library.tsx";
 import { sessionQuery } from "./session.ts";
 
@@ -63,7 +64,8 @@ import { sessionQuery } from "./session.ts";
 // and estimated cost (FR-25.6). Batches change live, as their events
 // arrive. While a Grilling Session runs, it also shows the session's live
 // outline and the decisions settled so far (FR-80). This 2D page holds the
-// panel; the meeting-room whiteboard in the 3D office opens the same one.
+// panel; the Joint Batches the Floor is part of stand above its own Batches
+// (their PRD, FR-335), and a Batch that works a part of one says so. The meeting-room whiteboard in the 3D office opens the same one.
 
 const batchesUrl = (floorId: string) =>
   `/api/floors/${encodeURIComponent(floorId)}/batches`;
@@ -1153,11 +1155,14 @@ function BatchPlans({
   floor,
   floorId,
   batchId,
+  jointId,
   headingLevel,
 }: {
   floor: Floor | undefined;
   floorId: string;
   batchId: number;
+  /** The Joint Batch it works a part of, if any. */
+  jointId: number | undefined;
   headingLevel: 2 | 3;
 }) {
   const { data: detail, error } = useQuery(batchQuery(floorId, batchId));
@@ -1201,6 +1206,12 @@ function BatchPlans({
           )}
           .
         </p>
+        {jointId !== undefined && (
+          <p className="text-xs">
+            <Badge tone="indigo">Joint Batch {jointId}</Badge> This Floor&apos;s
+            part of a Goal worked across several Floors.
+          </p>
+        )}
         {batch.onePullRequest && (
           <p className="text-xs">
             <Badge tone="info">One pull request</Badge> Its issues are worked
@@ -1302,6 +1313,8 @@ function BatchPlans({
 export function Whiteboard(props: {
   floorId: string;
   batchId?: number | undefined;
+  /** A Joint Batch to show even once it is over, as a Notice links it. */
+  jointId?: number | undefined;
   onBatchChange?: ((batchId: number) => void) | undefined;
   headingLevel?: 2 | 3;
 }) {
@@ -1309,6 +1322,11 @@ export function Whiteboard(props: {
     <div className="space-y-4">
       <GrillingWhiteboard
         floorId={props.floorId}
+        headingLevel={props.headingLevel ?? 3}
+      />
+      <JointBatches
+        floorId={props.floorId}
+        jointId={props.jointId}
         headingLevel={props.headingLevel ?? 3}
       />
       <Plans {...props} />
@@ -1345,6 +1363,7 @@ function Plans({
   );
   const { data: list, error } = useQuery(batchesQuery(floorId));
   const { data: floor } = useQuery(floorQuery(floorId));
+  const jointOf = useJointOfBatches(floorId);
   const [picked, setPicked] = useState<number | undefined>(undefined);
   const batches = list?.batches ?? [];
   const shown =
@@ -1405,6 +1424,7 @@ function Plans({
         floor={floor}
         floorId={floorId}
         batchId={shown.id}
+        jointId={jointOf.get(shown.id)}
         headingLevel={headingLevel}
       />
     </div>
@@ -1415,10 +1435,12 @@ function Plans({
 export function WhiteboardPage({
   floorId,
   batchId,
+  jointId,
   onBatchChange,
 }: {
   floorId: string;
   batchId?: number | undefined;
+  jointId?: number | undefined;
   onBatchChange?: ((batchId: number) => void) | undefined;
 }) {
   const { data: floor } = useQuery(floorQuery(floorId));
@@ -1442,6 +1464,7 @@ export function WhiteboardPage({
       <Whiteboard
         floorId={floorId}
         batchId={batchId}
+        jointId={jointId}
         onBatchChange={onBatchChange}
         headingLevel={2}
       />

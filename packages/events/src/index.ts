@@ -11,6 +11,13 @@ export {
 } from "./changed-by.ts";
 export * from "./schema.ts";
 export {
+  skillVersionDetailSchema,
+  skillVersionListSchema,
+  skillVersionSchema,
+  type SkillVersion,
+  type SkillVersionDetail,
+} from "./skill-versions.ts";
+export {
   databaseEventStore,
   defaultReadLimit,
   memoryEventStore,

@@ -128,6 +128,16 @@ const sum = (
     | "ownerRounds",
 ): number => rows.reduce((total, row) => total + (row[field] ?? 0), 0);
 
+/**
+ * How often the issues' merges broke the default branch (Merge Watch PRD,
+ * FR-214): each issue's own, so counted once however many rows it has.
+ */
+const breaksOf = (issues: readonly ScorecardEntry[]): number =>
+  issues.reduce(
+    (total, { defaultBranchBreaks }) => total + (defaultBranchBreaks ?? 0),
+    0,
+  );
+
 const mean = (values: readonly number[]): number | null =>
   values.length === 0
     ? null
@@ -167,6 +177,7 @@ export function workItemOf(
     premiseRounds: sum(rows, "premiseRounds"),
     premiseRoundsResolved: sum(rows, "premiseRoundsResolved"),
     ownerRounds: sum(rows, "ownerRounds"),
+    defaultBranchBreaks: breaksOf(issues),
     tokens,
     estimatedCostUsd: cost,
     tokensPerMergedIssue: merged === 0 ? null : Math.round(tokens / merged),
@@ -202,6 +213,7 @@ export function reviewItemOf(
         : Math.round((held / (held + unproven)) * 100) / 100,
     planFindingsRaised: sum(rows, "planFindingsRaised"),
     planFindingsAccepted: sum(rows, "planFindingsAccepted"),
+    defaultBranchBreaks: breaksOf(issuesOf(rows)),
     tokens: tokensOf(rows),
     estimatedCostUsd: costOf(rows),
   };

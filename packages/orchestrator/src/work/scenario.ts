@@ -62,13 +62,21 @@ import {
 } from "../guidelines/proposals.ts";
 import { createTaskGuidelines } from "../guidelines/tasks.ts";
 import { withApprovedIssues } from "../intake/approved.ts";
-import { createIntake, type IntakeQueue } from "../intake/intake.ts";
+import {
+  createIntake,
+  type Intake,
+  type IntakeQueue,
+} from "../intake/intake.ts";
 import {
   createRepositoryMemory,
   type RepositoryMemory,
 } from "../memory/memory.ts";
 import { createSharedMemory, type SharedMemory } from "../memory/shared.ts";
 import { createMergeFlow } from "../merge/merge.ts";
+import {
+  createMergeWatch,
+  type MergeWatch,
+} from "../merge-watch/merge-watch.ts";
 import { createFakeModel, type FakeModel } from "../models/fake-model.ts";
 import { createNotices, type Notices } from "../notices/notices.ts";
 import { createOfficeSettings } from "../office/settings.ts";
@@ -334,6 +342,7 @@ export interface Scenario {
   /** Jev, asked only while the Decision Model is on. */
   readonly jev: FakeDecisionModel;
   readonly queue: WorkQueue;
+  readonly intake: Intake;
   /** The repository's memory, as every flow reads and proposes to it. */
   readonly memory: RepositoryMemory;
   /** The office-wide and Role memory, kept whether or not flows have it. */
@@ -374,6 +383,8 @@ export interface Scenario {
   readonly ownerComments: OwnerComments;
   /** Sending work in flight back to the coder, around each step. */
   readonly sendBacks: OwnerSendBacks;
+  /** Watches the default branch: `look` after changing it (Merge Watch). */
+  readonly mergeWatch: MergeWatch;
   /**
    * Agents paused at a Token Cap (FR-33): no work starts for them, and a
    * run ends at its safe point. `queue.wake()` after resuming one.
@@ -935,7 +946,23 @@ export async function scenario(
   // once, and the checks given finish during the first.
   let clock = Date.now();
   let ciWaits = 0;
+  // Merge Watch looks when a test asks it to, and after each merge.
+  const mergeWatch = createMergeWatch({
+    store: stores.mergeWatch,
+    floors: stores.floors,
+    github,
+    notices,
+    events: bus,
+    pipeline,
+    queue: next,
+    gitIdentity: (floorId) => office.floorGitIdentity(floorId),
+    scratchDir: root,
+    pushUrl: () => remote,
+    onBlamed: (floorId, issue, breaks) =>
+      stores.scorecards.setDefaultBranchBreaks(floorId, issue, breaks),
+  });
   const mergeFlow = createMergeFlow({
+    mergeWatch,
     floors: stores.floors,
     agents: stores.agents,
     github,
@@ -1035,6 +1062,7 @@ export async function scenario(
     events: bus,
     limit: () => Promise.resolve(3),
     pausedAgents: () => [...paused],
+    frontIssue: (floorId, issue) => mergeWatch.isFix(floorId, issue),
     execute: sendBacks.around(async (work, signal) => {
       await stepHook?.(work);
       return byStage(work, signal);
@@ -1071,6 +1099,7 @@ export async function scenario(
     model,
     jev,
     queue,
+    intake,
     memory,
     sharedMemory,
     guidelineProposals,
@@ -1093,6 +1122,7 @@ export async function scenario(
     events: async () => (await bus.eventsAfter(0)).map(({ event }) => event),
     ownerComments,
     sendBacks,
+    mergeWatch,
     paused,
     onStep(hook) {
       stepHook = hook;
@@ -1117,6 +1147,7 @@ export async function scenario(
     async close() {
       await queue.stop();
       mergeFlow.stop();
+      await mergeWatch.stop();
       await rm(root, { recursive: true, force: true });
     },
   };
