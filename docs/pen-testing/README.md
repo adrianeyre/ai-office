@@ -50,9 +50,11 @@ their claimed severities.
 | W1 | [GitHub App and webhooks](assessments/W1.md) (H12) | `c4860a2` | medium: W1-3, W1-6; low: W1-1, W1-2, W1-4, W1-5 | All six fixed |
 | I1 | [Infrastructure and delivery](assessments/I1.md) (H13, H15, H17, H20) | `7b0bdb4` | medium: I1-1; low: I1-2–I1-11 | All eleven fixed |
 | I2 | [The Gateway on the app's own port, and the sandbox directory](assessments/I2.md) (H21) | `23d9f9d` | low: I2-1–I2-5 | All five fixed |
+| M1 | [MCP Servers](assessments/M1.md), after the round | `b978675` | high: M1-1–M1-3; medium: M1-4–M1-9; low: M1-10–M1-14 | All fourteen fixed (2026-12-26) |
 
-Sixty-two findings: 2 critical, 11 high, 25 medium and 24 low. On this
-branch all 62 are fixed: the last, P2-3 (high), by the Owner's choice in
+M1 came after the round, with the feature it probes, and is not counted
+below. The round's own sixty-two findings: 2 critical, 11 high, 25 medium and
+24 low. On its branch all 62 are fixed: the last, P2-3 (high), by the Owner's choice in
 #199 (option 4, [ADR 0009](../architectural-decision-record/0009-a-chat-batch-is-fenced-and-merged-by-the-owner.md)). Each assessment's findings
 table names every fix commit. Its probe tests hold no `it.fails`: each
 finding's `it.fails` is a plain `it` that passes, and each test that

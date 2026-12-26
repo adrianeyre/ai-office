@@ -103,6 +103,12 @@ const pages = [
     title: "Gateway requests",
   },
   {
+    path: "/mcp-servers",
+    link: "MCP Servers",
+    heading: "MCP Servers",
+    title: "MCP Servers",
+  },
+  {
     path: "/analytics",
     link: "Analytics",
     heading: "Analytics",
@@ -148,6 +154,7 @@ describe("the app layout", () => {
       ["Activity", "/activity"],
       ["Terminal", "/terminal"],
       ["Gateway", "/gateway"],
+      ["MCP Servers", "/mcp-servers"],
       ["Analytics", "/analytics"],
       ["Branches", "/branches"],
       ["Agent Settings", "/agent-settings"],
@@ -342,7 +349,7 @@ describe("the app layout", () => {
     await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
     expect(labels().slice(0, 3)).toEqual(["Overview", "Office", "Notices"]);
     expect(within(nav).getByRole("status").textContent).toBe(
-      "Office moved to place 2 of 13.",
+      "Office moved to place 2 of 14.",
     );
 
     const admin = within(nav).getByRole("link", {
@@ -376,6 +383,7 @@ describe("the app layout", () => {
       "/activity",
       "/terminal",
       "/gateway",
+      "/mcp-servers",
       "/analytics",
       "/branches",
       "/agent-settings",

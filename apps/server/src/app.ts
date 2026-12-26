@@ -31,6 +31,7 @@ import {
   memoryAiAccountStore,
   memoryComboStore,
   memoryGatewayKeyStore,
+  memoryMcpServerStore,
   memoryModelCatalogueStore,
   memoryModelMappingStore,
   memoryModelPriceStore,
@@ -120,6 +121,7 @@ import {
   type Redactor,
 } from "@ai-office/shared";
 import type { Encryptor } from "@ai-office/shared/crypto";
+import { ownerFetch } from "@ai-office/shared/internal-hosts-guard";
 import Fastify, {
   type FastifyBaseLogger,
   type FastifyInstance,
@@ -129,6 +131,8 @@ import Fastify, {
 import type { OAuthCallbacks } from "./ai-accounts/oauth-callback.ts";
 import { registerAiAccountRoutes } from "./ai-accounts/routes.ts";
 import { registerComboRoutes } from "./combos/routes.ts";
+import { createOfficeMcp, type OfficeMcp } from "./mcp-servers/mcp-servers.ts";
+import { registerMcpServerRoutes } from "./mcp-servers/routes.ts";
 import { registerModelMappingRoutes } from "./model-mappings/routes.ts";
 import {
   catalogueOf,
@@ -340,6 +344,12 @@ export interface AppOptions {
    * one, and every Agent without one gets one when the app is ready.
    */
   readonly gatewayKeys?: GatewayKeys;
+  /**
+   * MCP Servers (ADR 0027). The server passes the ones its Gateway calls,
+   * kept in `mcp_servers`; without them (in tests) they are kept in
+   * memory, sealed with `auth.encryptor`, and not checked regularly.
+   */
+  readonly mcp?: OfficeMcp;
   /**
    * The Gateway's Model prices. The server passes the ones the Gateway
    * estimates costs with; without them (in tests) overrides are kept in
@@ -1270,6 +1280,29 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     usage: () => requestHistory.keyUsage(),
     proveOwner,
   });
+  // MCP Servers: what Agents and API keys may use beyond models.
+  const mcp =
+    options.mcp ??
+    createOfficeMcp({
+      store: memoryMcpServerStore(),
+      encryptor: options.auth.encryptor,
+      events,
+      notices,
+      stores,
+      gatewayKeys,
+      fetch: ownerFetch(),
+      publicUrl: options.publicUrl ?? "http://localhost:3046",
+      ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
+      now,
+    });
+  registerMcpServerRoutes(app, {
+    servers: mcp.servers,
+    proveOwner,
+    heartbeatMs: options.heartbeatMs ?? 15_000,
+    signedIn: async (request) =>
+      (await sessions.authenticate(request)) !== undefined,
+    ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
+  });
   registerContextUsageRoutes(app, {
     agents,
     contextUsage,
@@ -1342,6 +1375,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerVersionRoutes(app, options.versionCheck);
   // Configuration export and import (FR-65), without a credential.
   registerConfigurationRoutes(app, {
+    proveOwner,
     configuration: createConfiguration({
       stores,
       events,
@@ -1358,6 +1392,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           await pricing.setOverride(model, price);
         },
       },
+      mcpServers: mcp.servers,
       ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
       now,
     }),

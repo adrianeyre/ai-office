@@ -34,6 +34,10 @@ import { CloudRequestError, type CloudSigner } from "./cloud/cloud.ts";
 import { comboSlotKey } from "./combos/combos.ts";
 import type { Fixture, FixtureRecorder } from "./fixtures.ts";
 import { startKeyCheck } from "./key-checks.ts";
+import {
+  registerMcpEndpoint,
+  type McpEndpointOptions,
+} from "./mcp/endpoint.ts";
 import type { GatewayCaller, GatewayKeyAuthenticator } from "./keys/keys.ts";
 import type { ObservedRequest } from "./keep-alive/keep-alive.ts";
 import type { CostEstimator } from "./pricing/pricing.ts";
@@ -404,6 +408,12 @@ export interface GatewayOptions {
     readonly session: string | null;
     readonly body: unknown;
   }) => Promise<object>;
+  /**
+   * The Owner's MCP Servers (MCP Servers PRD, FR-292; ADR 0027), served at
+   * `/v1/mcp` to the callers allowed to use them. Without it, the route is
+   * not served.
+   */
+  readonly mcp?: McpEndpointOptions;
   /**
    * The Models the Gateway lists at `GET /v1/models`, for clients that ask
    * which there are before they call one (OpenAI's SDKs, editors and chat
@@ -2281,6 +2291,32 @@ export async function buildGateway(
           body,
         }),
       );
+    });
+  }
+
+  if (options.mcp !== undefined) {
+    registerMcpEndpoint(app, {
+      ...options.mcp,
+      requireKey: requireKey({
+        route: "mcp",
+        body: (status, message) => ({
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: status === 503 ? -32603 : -32600, message },
+        }),
+        unauthorised: (keyPresented) =>
+          keyPresented
+            ? "That Gateway Key is not in use."
+            : "A Gateway Key is required: send it as a bearer token.",
+      }),
+      callerOf: (request) => callers.get(request),
+      async stillCaller(request) {
+        const key = presentedKey(request.headers);
+        const now =
+          key === undefined ? undefined : await keys.authenticate(key);
+        return now !== undefined && now.keyId === callers.get(request)?.keyId;
+      },
+      issueOf: (agentId) => options.work?.of(agentId, undefined).issue ?? null,
     });
   }
 

@@ -713,6 +713,7 @@ const cases: Case[] = [
       expect(await target.configuration.preview(exported)).toEqual({
         changes: [],
         problems: [],
+        needsProof: false,
       });
     },
   ],
@@ -1172,6 +1173,7 @@ cases.push(
       expect(await target.configuration.preview(exported)).toEqual({
         changes: [],
         problems: [],
+        needsProof: false,
       });
     },
   ],

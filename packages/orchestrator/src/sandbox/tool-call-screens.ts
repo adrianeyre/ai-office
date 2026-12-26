@@ -1,4 +1,5 @@
 import { claudeHookAnswer, claudeHookCall } from "./agent-tools.ts";
+import { officeMcpServer } from "./mcp.ts";
 
 // AI Office's tool-call screen as a sandbox asks it before a call runs
 // (FR-17, P1-8). Each running sandbox session opens its screen here: the
@@ -71,6 +72,11 @@ export function createToolCallScreens(
       const call = claudeHookCall(request.body);
       if (call === undefined) {
         return claudeHookAnswer("the call could not be read");
+      }
+      if (call.name.startsWith(`mcp__${officeMcpServer}__`)) {
+        // An MCP Server's tool: the Gateway screens it as it arrives,
+        // whichever agent tool sends it (MCP Servers PRD, FR-296).
+        return claudeHookAnswer(undefined);
       }
       let timer: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<string>((resolve) => {

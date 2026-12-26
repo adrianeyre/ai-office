@@ -53,6 +53,7 @@ import {
 } from "./environment.ts";
 import { guardSandcastleGit } from "./sandcastle-git.ts";
 import type { ToolCallScreens } from "./tool-call-screens.ts";
+import { mcpToolTimeoutMs } from "./mcp.ts";
 import { makeWorkDir } from "./work-dir.ts";
 
 // The sandbox runner (PRD FR-19, §8): runs one Agent's task with Sandcastle
@@ -286,7 +287,10 @@ export interface SandboxRunnerOptions {
    * task's AI Provider), so a change applies from the next run.
    */
   readonly timeoutMs?: number | ((task: SandboxTask) => Promise<number>);
-  /** How long the Agent may be silent; 10 minutes by default. */
+  /**
+   * How long the Agent may be silent; 10 minutes by default, and longer by
+   * `mcpToolTimeoutMs` for one allowed an MCP Server.
+   */
   readonly idleTimeoutSeconds?: number;
   /** How long the setup command may take; 15 minutes by default. */
   readonly setupTimeoutMs?: number;
@@ -886,7 +890,10 @@ export function createSandboxRunner(
                 ),
                 onAgentStreamEvent,
               },
-              idleTimeoutSeconds: options.idleTimeoutSeconds ?? 600,
+              // An Agent waiting for the Owner to allow a tool is silent.
+              idleTimeoutSeconds:
+                (options.idleTimeoutSeconds ?? 600) +
+                (gateway.mcp === true ? mcpToolTimeoutMs / 1000 : 0),
               signal: AbortSignal.any([signal, ending.signal]),
             });
           } catch (error) {

@@ -67,16 +67,23 @@ export interface Notices {
    * date (`NoticeOutdatedError`), when it is dismissed.
    */
   act(id: string, action: string): Promise<NoticeRecord>;
-  /** Registers the handler for an action; returns a function to remove it. */
-  registerAction(action: string, handler: NoticeActionHandler): () => void;
+  /**
+   * Registers the handler for an action; returns a function to remove it.
+   * `onDismiss` is told when a Notice offering it is dismissed instead.
+   */
+  registerAction(
+    action: string,
+    handler: NoticeActionHandler,
+    options?: { readonly onDismiss?: (notice: NoticeRecord) => Promise<void> },
+  ): () => void;
 }
 
 export interface NoticesOptions {
   readonly store: NoticeStore;
   readonly events: EventBus;
   /**
-   * Removes credentials from titles, links and positions before they are
-   * stored.
+   * Removes credentials from titles, links, positions and details before
+   * they are stored.
    */
   readonly redactor?: Redactor;
   readonly now?: () => Date;
@@ -92,6 +99,7 @@ export function createNotices(options: NoticesOptions): Notices {
   const now = options.now ?? (() => new Date());
   const newId = options.newId ?? (() => `notice-${randomUUID()}`);
   const handlers = new Map<string, NoticeActionHandler>();
+  const dismissals = new Map<string, (notice: NoticeRecord) => Promise<void>>();
   /** Notices whose action is being taken right now. */
   const acting = new Set<string>();
 
@@ -179,6 +187,10 @@ export function createNotices(options: NoticesOptions): Notices {
           text: redactor.redactText(text),
           ...(url === undefined ? {} : { url: redactor.redactText(url) }),
         })),
+        details:
+          parsed.details === undefined
+            ? null
+            : redactor.redactText(parsed.details),
         actions: parsed.actions,
         createdAt: now(),
         dismissedAt: null,
@@ -213,6 +225,9 @@ export function createNotices(options: NoticesOptions): Notices {
         noticeId: id,
         ...(notice.floorId === null ? {} : { floorId: notice.floorId }),
       });
+      for (const { id: action } of notice.actions) {
+        await dismissals.get(action)?.(dismissed);
+      }
       return dismissed;
     },
 
@@ -274,14 +289,18 @@ export function createNotices(options: NoticesOptions): Notices {
       }
     },
 
-    registerAction(action, handler) {
+    registerAction(action, handler, { onDismiss } = {}) {
       if (handlers.has(action)) {
         throw new Error(`A handler for ${action} is already registered.`);
       }
       handlers.set(action, handler);
+      if (onDismiss !== undefined) {
+        dismissals.set(action, onDismiss);
+      }
       return () => {
         if (handlers.get(action) === handler) {
           handlers.delete(action);
+          dismissals.delete(action);
         }
       };
     },

@@ -17,9 +17,11 @@
     "src",
     "scripts",
     "screenshots",
+    "prototypes",
     "vite.config.ts",
     "vite.config.test.ts",
     "vite.screenshots.config.ts",
+    "vite.prototype.config.ts",
     "tailwind.config.ts"
   ]
 }
