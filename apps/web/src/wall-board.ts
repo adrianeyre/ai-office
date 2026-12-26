@@ -56,6 +56,9 @@ export const wallBoardEventTypes: readonly EventType[] = [
   "model_call.completed",
   "cap.warning",
   "cap.reached",
+  "merge_watch.broken",
+  "merge_watch.merge_held",
+  "merge_watch.green",
   "config.changed",
 ];
 
@@ -144,10 +147,24 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 const periodWords = { daily: "daily", monthly: "monthly" } as const;
 
 /**
+ * That the Floor's default branch is broken, with the checks that fail
+ * (Merge Watch PRD, FR-209); undefined while it is not.
+ */
+export function brokenBranch(
+  board: FloorWallBoard | undefined,
+): string | undefined {
+  const watch = board?.mergeWatch;
+  return watch?.state === "broken"
+    ? `The default branch, ${watch.branch}, is broken: ${watch.checks.map(({ name }) => name).join(", ")}.`
+    : undefined;
+}
+
+/**
  * A Floor's health, from its open Notices, its issues in progress and its
  * Agents' tokens against their caps:
- * - it needs the Owner while it has an action Notice open, or an Agent has
- *   reached a Token Cap;
+ * - it needs the Owner while its default branch is broken (Merge Watch PRD,
+ *   FR-209), it has an action Notice open, or an Agent has reached a Token
+ *   Cap;
  * - it is worth watching while an Agent is at 80% of a cap or more, an
  *   issue has one round of review or QA left, or work waits with no Agent
  *   to do it;
@@ -166,6 +183,10 @@ export function floorHealth({
 }): FloorHealth {
   const critical: string[] = [];
   const warning: string[] = [];
+  const branch = brokenBranch(board);
+  if (branch !== undefined) {
+    critical.push(branch);
+  }
   const actions = notices.filter(({ kind }) => kind === "action").length;
   if (actions > 0) {
     critical.push(`${plural(actions, "action Notice")} open.`);

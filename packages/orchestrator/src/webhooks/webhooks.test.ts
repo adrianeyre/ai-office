@@ -442,13 +442,13 @@ describe("what each delivery starts", () => {
     ["issues", "assigned", []],
     ["pull_request", "opened", ["ci"]],
     ["pull_request", "synchronize", ["ci"]],
-    ["pull_request", "closed", ["batches"]],
-    ["check_run", "completed", ["ci"]],
-    ["check_suite", "completed", ["ci"]],
+    ["pull_request", "closed", ["batches", "merge-watch"]],
+    ["check_run", "completed", ["ci", "merge-watch"]],
+    ["check_suite", "completed", ["ci", "merge-watch"]],
     // The App has no Commit statuses permission; the gate reads check runs.
     ["status", undefined, []],
     ["ping", undefined, []],
-    ["push", undefined, []],
+    ["push", undefined, ["merge-watch"]],
   ])("%s %s starts %j", (event, action, started) => {
     expect(
       webhookActions(event, action === undefined ? {} : { action }),

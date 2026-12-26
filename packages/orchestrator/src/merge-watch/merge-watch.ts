@@ -363,7 +363,7 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
       .catch(() => undefined);
     const names = (files: readonly string[]): boolean =>
       output !== undefined && namesOneOf(output, files);
-    const suspects: Suspect[] = [];
+    const suspects: Omit<Suspect, "named">[] = [];
     for (const commit of commits.slice(from, to)) {
       const before = commit.parents[0] ?? passedSha;
       const merged = await client.mergedPullRequestOf(commit.sha);
@@ -375,7 +375,6 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
       }
       if (merged === undefined || merged.base !== floor.defaultBranch) {
         const by = await client.pusherOf(commit.sha, floor.defaultBranch);
-        const files = await client.compareCommits(before, commit.sha);
         suspects.push({
           kind: "push",
           sha: commit.sha,
@@ -385,12 +384,10 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
           byAiOffice: false,
           issues: [],
           ...(by === undefined ? {} : { by }),
-          named: names(files.map(({ path }) => path)),
         });
         continue;
       }
       const pullRequest = await client.getPullRequest(merged.number);
-      const files = await client.listPullRequestFiles(merged.number);
       const issues = await openedFor(floor.id, merged.number, pullRequest.body);
       suspects.push({
         kind: "pull_request",
@@ -401,14 +398,18 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
         number: merged.number,
         byAiOffice: issues !== undefined,
         issues: issues ?? [],
-        named: names(
-          files.flatMap(({ path, previousPath }) =>
-            previousPath === undefined ? [path] : [path, previousPath],
-          ),
-        ),
       });
     }
-    return inOrder(suspects);
+    const listed: Suspect[] = [];
+    for (const suspect of suspects) {
+      // What it changed on the branch, whatever its pull request says.
+      const files = await client.compareCommits(suspect.before, suspect.sha);
+      listed.push({
+        ...suspect,
+        named: names(files.map(({ path }) => path)),
+      });
+    }
+    return inOrder(listed);
   };
 
   /**

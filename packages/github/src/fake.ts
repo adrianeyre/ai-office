@@ -182,7 +182,8 @@ export interface FakeGitHub extends GitHubApp {
   /**
    * Someone (the repository's owner unless `actor` says) merges a pull
    * request on GitHub, by `method` (`merge` unless it says). Returns the
-   * merge commit's sha.
+   * merge commit's sha: `sha` if given, with those `files`, for a merge
+   * made on a real Git remote standing in for GitHub's.
    */
   mergePullRequest(
     fullName: string,
@@ -190,6 +191,8 @@ export interface FakeGitHub extends GitHubApp {
     options?: {
       readonly actor?: string;
       readonly method?: MergeMethod;
+      readonly sha?: string;
+      readonly files?: Readonly<Record<string, string>>;
     },
   ): string;
   /**
@@ -992,9 +995,14 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       readonly sha?: string;
       readonly title?: string;
       readonly actor: string;
+      /** The merge commit, when a real Git remote made it. */
+      readonly made?: {
+        readonly sha: string;
+        readonly files: Readonly<Record<string, string>>;
+      };
     },
   ): string => {
-    const { method, sha, title, actor } = options;
+    const { method, sha, title, actor, made } = options;
     const issue = pullOf(repo, pullRequest);
     const current = toPullRequest(repo, issue);
     if (current.state !== "open") {
@@ -1006,7 +1014,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         "Head branch was modified. Review and try the merge again.",
       );
     }
-    const merged = newSha();
+    const merged = made?.sha ?? newSha();
     const baseSha = resolveRef(repo, current.base);
     addCommit(
       repo,
@@ -1020,7 +1028,9 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         author: repo.repository.owner,
         authoredAt: stamp(),
       },
-      treeOf(repo, current.head.sha),
+      made === undefined
+        ? treeOf(repo, current.head.sha)
+        : new Map(Object.entries(made.files)),
     );
     repo.branches.set(current.base, merged);
     const onBase = ancestry(repo, baseSha);
@@ -1870,11 +1880,16 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       });
     },
 
-    mergePullRequest(fullName, pullRequest, { actor, method = "merge" } = {}) {
+    mergePullRequest(
+      fullName,
+      pullRequest,
+      { actor, method = "merge", sha, files = {} } = {},
+    ) {
       const state = stateOf(fullName);
       return merge(state, pullRequest, {
         method,
         actor: actor ?? state.repository.owner,
+        ...(sha === undefined ? {} : { made: { sha, files } }),
       });
     },
 

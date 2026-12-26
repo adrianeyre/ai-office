@@ -448,6 +448,18 @@ export {
   type MergeFlowOptions,
 } from "./merge/merge.ts";
 export {
+  createMergeWatch,
+  type MergeWatch,
+  type MergeWatchOptions,
+  type SinceMerge,
+} from "./merge-watch/merge-watch.ts";
+export {
+  databaseMergeWatchStore,
+  memoryMergeWatchStore,
+  type BreakRecord,
+  type MergeWatchStore,
+} from "./merge-watch/store.ts";
+export {
   ciHeldBack,
   ciOf,
   heldBack,

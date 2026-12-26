@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { floorMergeWatchSchema } from "./merge-watch.ts";
 import { pipelineStages, type PipelineStage } from "./pipeline.ts";
 
 // A Floor's wall board (PRD FR-50, FR-57): every issue in progress on the
@@ -87,5 +88,10 @@ export const floorWallBoardSchema = z.object({
       capped: z.boolean(),
     }),
   ),
+  /**
+   * How the Floor's default branch stands (Merge Watch PRD); absent while
+   * AI Office has no GitHub App to read it with.
+   */
+  mergeWatch: floorMergeWatchSchema.optional(),
 });
 export type FloorWallBoard = z.infer<typeof floorWallBoardSchema>;

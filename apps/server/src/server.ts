@@ -59,6 +59,7 @@ import {
   publishingGrillingStore,
   createMemoryCuration,
   createMergeFlow,
+  createMergeWatch,
   createNotices,
   createOfficeSettings,
   createPipeline,
@@ -1135,6 +1136,9 @@ export async function startOffice(
       }
       return { first: batch.issues[0] === issue, check: batch.planCheck };
     },
+    // A break of the default branch counts, once (Merge Watch PRD, FR-214).
+    defaultBranchBreaks: (floorId, issue) =>
+      stores.mergeWatch.blamedFor(floorId, issue),
     github,
     onError: (error) => {
       logger.warn(
@@ -1589,10 +1593,16 @@ export async function startOffice(
           mergeFlow.ciChanged(floorId);
         },
       },
+      mergeWatch: {
+        changed: (floorId: string) => {
+          mergeWatch.changed(floorId);
+        },
+      },
       ownerComments: {
         received: (floor, comment) => ownerComments.received(floor, comment),
       },
     },
+    mergeWatch: { status: (floorId) => mergeWatch.status(floorId) },
     webDistDir: config.webDistDir,
     ...(config.trustProxy === undefined
       ? {}
@@ -1691,6 +1701,29 @@ export async function startOffice(
   // The Batches handed over "in one PR" (ADR 0010): every Stage works
   // their issues on the Batch's one branch, into its one pull request.
   const batchBranches = createBatchBranches(stores.batches);
+  // Merge Watch (its PRD; ADR 0024) reads the checks on each Floor's
+  // default branch after every change to it. While one is broken it tells
+  // the Owner, prepares a revert and holds automatic merges.
+  const mergeWatch = createMergeWatch({
+    store: stores.mergeWatch,
+    floors: stores.floors,
+    github,
+    notices,
+    events,
+    pipeline,
+    queue: { enqueue: (work) => workQueue.enqueue(work) },
+    gitIdentity: (floorId) => officeSettings.floorGitIdentity(floorId),
+    scratchDir: config.sandboxes.workDir,
+    onBlamed: (floorId, issue, breaks) =>
+      stores.scorecards.setDefaultBranchBreaks(floorId, issue, breaks),
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "Merge Watch could not read a Floor's default branch; trying again.",
+      );
+    },
+  });
   // The Merge Policy (PRD FR-29) at ready-to-merge, and the "Approve and
   // merge" action of the Notices it raises: the GitHub App merges.
   const mergeFlow = createMergeFlow({
@@ -1702,6 +1735,7 @@ export async function startOffice(
     reviews: stores.reviews,
     batches: stores.batches,
     batchBranches,
+    mergeWatch,
     pipeline,
     // Commits pushed after the reviewers approved go back to them.
     queue: { enqueue: (work) => workQueue.enqueue(work) },
@@ -2043,6 +2077,9 @@ export async function startOffice(
     // A Recurring Goal's Batch queues behind the Owner's work (FR-175).
     scheduledIssue: (floorId: string, issue: number) =>
       stores.batches.scheduledIssue(floorId, issue),
+    // The fix for a broken default branch goes first (FR-213).
+    frontIssue: (floorId: string, issue: number) =>
+      mergeWatch.isFix(floorId, issue),
     // The Role whose turn it is, of those a Plan gave the issue; otherwise
     // the one its triage chose.
     issueRole: async (floorId: string, issue: number) =>
@@ -2526,6 +2563,7 @@ export async function startOffice(
     await roleMemoryReview.stop();
     triage.stop();
     mergeFlow.stop();
+    await mergeWatch.stop();
     await watchdog?.stop();
     await statusReports.stop();
     await hourlyStatusUpdates.stop();
@@ -2590,6 +2628,7 @@ export async function startOffice(
   // again (for another Agent of their Role), so they go now.
   settle();
   watchdog?.start();
+  mergeWatch.start();
   statusReports.start();
   hourlyStatusUpdates.start();
   batches.start();

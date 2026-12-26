@@ -80,7 +80,13 @@ export function resultsOf(
       weight[state] > weight[known.state] ||
       (state === known.state && run.id > known.run.id)
     ) {
-      results.set(key, { key, name: run.name, state, run });
+      results.set(key, {
+        key,
+        // One line: it goes in titles, and in the issue filed.
+        name: run.name.replaceAll(/\s+/g, " ").trim(),
+        state,
+        run,
+      });
     }
   }
   return results;

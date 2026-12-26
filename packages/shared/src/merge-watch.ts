@@ -22,7 +22,7 @@ export type MergeWatchState = (typeof mergeWatchStates)[number];
 /** What the Floor's settings and wall board say of a branch with no CI. */
 export const notWatchedText = "Not watched: no CI on the default branch";
 
-/** The body of `GET /api/floors/:floorId/merge-watch`. */
+/** How a Floor's default branch stands, as its wall board says. */
 export const floorMergeWatchSchema = z.object({
   floorId: z.string(),
   state: z.enum(mergeWatchStates),

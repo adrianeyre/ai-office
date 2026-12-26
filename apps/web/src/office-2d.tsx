@@ -4,6 +4,7 @@ import {
   eventHistoryUrl,
 } from "@ai-office/events/stream";
 import {
+  notWatchedText,
   roleName,
   type Agent,
   type Floor,
@@ -550,6 +551,9 @@ function FloorSection({
               <li key={reason}>{reason}</li>
             ))}
           </ul>
+        )}
+        {board.data?.mergeWatch?.state === "no_ci" && (
+          <p className="text-sm text-muted-foreground">{notWatchedText}.</p>
         )}
       </header>
       <StatusUpdatePanel floorId={floor.id} className="w-full max-w-none" />

@@ -38,6 +38,11 @@ import {
   type TokenCapStore,
 } from "./caps/store.ts";
 import {
+  databaseMergeWatchStore,
+  memoryMergeWatchStore,
+  type MergeWatchStore,
+} from "./merge-watch/store.ts";
+import {
   databaseFloorStore,
   memoryFloorStore,
   type FloorStore,
@@ -228,6 +233,8 @@ export interface OfficeStores {
   readonly triage: TriageStore;
   /** The matches of the duplicate check the Owner turned down. */
   readonly dismissedMatches: DismissedMatchStore;
+  /** Each default branch watched, and each time one broke (Merge Watch). */
+  readonly mergeWatch: MergeWatchStore;
   /** The Owner Comments acted on, and each Floor's last poll (ADR 0022). */
   readonly ownerComments: OwnerCommentStore;
   readonly decisions: DecisionStore;
@@ -271,7 +278,7 @@ export interface OfficeStores {
  * `guideline_proposals`, `hooks`, `hook_runs`, `hook_push_heads`,
  * `scorecard_records`, `recurring_goals`, `recurring_goal_runs`,
  * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`,
- * `dismissed_matches`, `owner_comments`,
+ * `dismissed_matches`, `merge_watches`, `merge_breaks`, `owner_comments`,
  * `owner_comment_polls`, `manager_decisions`, `batches`,
  * `plans`, `batch_issues`, `issue_work_turns`, `memory_proposals`,
  * `memory_curations`,
@@ -300,6 +307,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   statusUpdates: databaseStatusUpdateStore(db),
   triage: databaseTriageStore(db),
   dismissedMatches: databaseDismissedMatchStore(db),
+  mergeWatch: databaseMergeWatchStore(db),
   ownerComments: databaseOwnerCommentStore(db),
   decisions: databaseDecisionStore(db),
   floorSkills: databaseFloorSkillToggleStore(db),
@@ -338,6 +346,7 @@ export function memoryStores(): OfficeStores & {
   readonly directChats: ReturnType<typeof memoryDirectChatStore>;
   readonly grilling: ReturnType<typeof memoryGrillingStore>;
   readonly triage: ReturnType<typeof memoryTriageStore>;
+  readonly mergeWatch: ReturnType<typeof memoryMergeWatchStore>;
   readonly ownerComments: ReturnType<typeof memoryOwnerCommentStore>;
   readonly decisions: ReturnType<typeof memoryDecisionStore>;
   readonly hooks: ReturnType<typeof memoryHookStore>;
@@ -384,6 +393,7 @@ export function memoryStores(): OfficeStores & {
     statusUpdates: memoryStatusUpdateStore(),
     triage: memoryTriageStore(),
     dismissedMatches: memoryDismissedMatchStore(),
+    mergeWatch: memoryMergeWatchStore(),
     ownerComments: memoryOwnerCommentStore(),
     decisions: memoryDecisionStore(),
     floorSkills: memoryFloorSkillToggleStore(),

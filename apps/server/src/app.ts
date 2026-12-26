@@ -89,6 +89,7 @@ import {
   type AiProviders,
   type Batches,
   type Branches,
+  type MergeWatch,
   type ContextUsage,
   type FreshStarts,
   type FloorSecrets,
@@ -321,6 +322,11 @@ export interface AppOptions {
    * `stores`, the work queue, `github` and `events` when not given.
    */
   readonly branches?: Branches;
+  /**
+   * Merge Watch (its PRD): how each Floor's default branch stands, for its
+   * wall board and settings. Not known without it.
+   */
+  readonly mergeWatch?: Pick<MergeWatch, "status">;
   /**
    * The AI Gateway's AI Accounts. The server passes the ones the Gateway
    * serves from, kept in `ai_accounts`; without them (in tests) they are
@@ -1313,6 +1319,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       work,
       reviews: stores.reviews,
       events,
+      ...(options.mergeWatch === undefined
+        ? {}
+        : { mergeWatch: options.mergeWatch }),
       ...(options.capPaused === undefined
         ? {}
         : { capPaused: options.capPaused }),

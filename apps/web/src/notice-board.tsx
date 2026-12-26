@@ -1,4 +1,4 @@
-import type { Floor, Notice } from "@ai-office/shared";
+import { mergeActions, type Floor, type Notice } from "@ai-office/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
@@ -16,6 +16,7 @@ import { floorQuery, floorsQuery } from "./floors.ts";
 import { noticesKey, noticesQuery, useLiveNotices } from "./notices.ts";
 import { SendBackToCoder, useAtNeedsHuman } from "./send-back-to-coder.tsx";
 import { sessionQuery } from "./session.ts";
+import { brokenBranch, wallBoardQuery } from "./wall-board.ts";
 
 // The 2D Notice Board (PRD FR-48, FR-50): every Floor's open Notices, or
 // one Floor's, kept live by the event stream. Each can be dismissed, and
@@ -24,7 +25,9 @@ import { sessionQuery } from "./session.ts";
 // again, links there instead. A conflict between Roles (FR-30) shows its
 // two positions side by side, wherever the Notice has the room. The action
 // Notice for a pull request at `needs-human` also offers "Send back to the
-// coder", with a note (Steering work in flight PRD, FR-189).
+// coder", with a note (Steering work in flight PRD, FR-189). While the
+// Floor's default branch is broken, "Approve and merge" says so beside it,
+// and still merges (Merge Watch PRD, FR-208).
 
 function ExternalAnchor({ href, label }: { href: string; label: string }) {
   return (
@@ -65,6 +68,15 @@ export function NoticeItem({
       : null,
     notice.issue?.number,
   );
+
+  const approves = notice.actions.some(
+    ({ id }) => id === mergeActions.approveAndMerge,
+  );
+  const { data: board } = useQuery({
+    ...wallBoardQuery(notice.floorId ?? ""),
+    enabled: approves && notice.floorId !== null,
+  });
+  const broken = approves ? brokenBranch(board) : undefined;
 
   useEffect(() => {
     if (highlighted) {
@@ -176,6 +188,14 @@ export function NoticeItem({
           </ul>
         </div>
       )}
+      {broken !== undefined && (
+        <p
+          id={`${notice.id}-broken`}
+          className="text-sm font-medium text-tone-warning-foreground"
+        >
+          {broken} Merging now adds to it, unless this fixes it.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {notice.actions.map(({ id, label, href }) =>
           href === undefined ? (
@@ -183,6 +203,11 @@ export function NoticeItem({
               key={id}
               size="sm"
               disabled={busy !== false || session === undefined}
+              aria-describedby={
+                broken !== undefined && id === mergeActions.approveAndMerge
+                  ? `${notice.id}-broken`
+                  : undefined
+              }
               pending={busy === id}
               onClick={() => void send("act", { action: id })}
             >
