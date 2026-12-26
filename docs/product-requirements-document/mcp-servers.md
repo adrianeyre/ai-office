@@ -76,7 +76,7 @@ Agents and the Owner's own tools can use outside services, such as Slack and Gma
 - **FR-295 (ask):** the call waits while an action Notice shows the caller, the tool and its exact inputs, with **Allow once** and **Refuse**. Inputs that hold what looks like a credential are refused unasked, since the Notice could not show them whole. After 10 minutes, or if AI Office restarts, the caller is told it was not answered. An approval covers that one call, and one given after the caller has gone does nothing.
 - **FR-296 (untrusted results):** results reach Agents marked as untrusted data. An Agent's call goes through the tool-call screen (FR-17), when it is on, before it is forwarded.
 - **FR-297 (limits):** 60 calls a minute for each caller on each server by default, set by the Owner, and a size limit on results. A caller over a limit is told which.
-- **FR-298 (records):** each call's caller, server, tool, outcome, duration and redacted inputs are kept as long as Gateway request metadata. Results are never stored. Agents' calls are events in the Activity Feed; API keys' are in the server's history only.
+- **FR-298 (records):** each call's caller, server, tool, outcome, duration and redacted inputs are kept as long as Gateway request metadata. A call to a tool the caller may not use is kept without its inputs, and results are never stored. Agents' calls are events in the Activity Feed; API keys' are in the server's history only.
 
 ### 6.4 Health and errors
 

@@ -14,7 +14,7 @@ Real calls, a check every 5 minutes and **Test now** set a server's state in `se
 - [x] **AC3:** `packages/gateway/src/mcp/mcp.test.ts`: "leaves the state alone for a tool's own error, or a question".
 - [x] **AC4:** `packages/gateway/src/mcp/mcp.test.ts`: "checks by listing tools alone, every 5 minutes and sooner after a failure".
 - [x] **AC5:** `apps/web/src/mcp-servers/mcp-servers-page.test.tsx`: "says what is wrong, since when, whom it affects and what to press". `packages/gateway/src/mcp/client.test.ts` has a case for each kind the issue lists.
-- [x] **AC6:** `packages/gateway/src/mcp/mcp.test.ts`: "…with the server's own words redacted"; `apps/web/src/mcp-servers/mcp-servers-page.test.tsx`: "shows a server's text as text (pen-test)".
+- [x] **AC6:** `packages/gateway/src/mcp/mcp.test.ts`: "…with the server's own words redacted"; `apps/web/src/mcp-servers/mcp-servers-page.test.tsx`: "shows a server's text as text, never as markup, with what cannot be seen written out (pen-test)".
 - [x] **AC7:** `apps/server/src/mcp-servers/routes.test.ts`: "raises one Notice for a server that stops working, and closes it".
 - [x] **AC8:** `packages/gateway/src/mcp/mcp.test.ts`: each failure's words to the caller are checked, with whether to try again.
 - [x] **AC9:** `0005_mcp_servers.sql` adds it, for all of #156 to #163 at once. `packages/db`'s chain test applies every migration to an empty and to an upgraded Postgres 18 and compares the result with `schema.sql`.

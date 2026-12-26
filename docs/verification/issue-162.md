@@ -9,7 +9,7 @@ A call to a tool set to ask waits in `calls.ts` while an action Notice is open.
 
 ## Acceptance criteria
 
-- [x] **AC1:** `e2e/tests/mcp-servers.spec.ts`: the Notice shows `Ship it <b>now</b>` as typed. `packages/gateway/src/mcp/mcp.pen-test.test.ts`: "shows the Owner what would be hidden or read backwards".
+- [x] **AC1:** `e2e/tests/mcp-servers.spec.ts`: the Notice shows `Ship it <b>now</b>` as typed. `packages/gateway/src/mcp/mcp.pen-test.test.ts`: "shows the Owner what would be hidden or read backwards". Inputs that hold what looks like a credential are refused unasked, because the Notice could not show them whole (FR-295).
 - [x] **AC2:** `e2e/tests/mcp-servers.spec.ts`: it runs once with those inputs. `packages/gateway/src/mcp/mcp.pen-test.test.ts`: "cannot answer its own question, or run a call twice with one answer".
 - [x] **AC3:** `packages/gateway/src/mcp/mcp.test.ts`: "tells the caller when they do not answer in time".
 - [x] **AC4:** `packages/gateway/src/mcp/mcp.test.ts`: "runs nothing once the caller has gone"; `packages/gateway/src/mcp/mcp.pen-test.test.ts`, as AC2.
