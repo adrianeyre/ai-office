@@ -46,10 +46,12 @@ const offices: Record<string, () => FakeMcpOffice> = {
 const which = asked.get("office") ?? "small";
 const office = (offices[which] ?? busyMcpOffice)();
 
+const theme =
+  asked.get("theme") ?? document.documentElement.dataset["theme"] ?? undefined;
 document.documentElement.classList.toggle(
   "dark",
-  asked.get("theme") === "dark" ||
-    (asked.get("theme") === null &&
+  theme === "dark" ||
+    (theme === undefined &&
       window.matchMedia("(prefers-color-scheme: dark)").matches),
 );
 window.fetch = (input, init) => office.fetch(input, init);

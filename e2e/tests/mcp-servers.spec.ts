@@ -220,9 +220,8 @@ test("Agents and a Manager's chat use an allowed server, seen live, asked about,
   // the error a click away and what it said kept as text.
   await page.goto("/mcp-servers");
   fake.failure = { status: 500, body: "<b>The database is down.</b>" };
-  for (const _ of [1, 2]) {
-    expect((await call(coder.id, "slack__read_messages")).isError).toBe(true);
-  }
+  expect((await call(coder.id, "slack__read_messages")).isError).toBe(true);
+  expect((await call(coder.id, "slack__read_messages")).isError).toBe(true);
   const node = page.locator('[data-server][data-state="not_working"]');
   await expect(node).toBeVisible();
   await expect(page.locator('[data-mark="server"]')).toHaveCount(1);
