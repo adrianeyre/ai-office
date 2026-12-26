@@ -1044,6 +1044,9 @@ export async function startOffice(
     headroomCheck: async () =>
       (await officeSettings.headroomSettings()).headroomCheck,
     timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    sandboxes: async () =>
+      (await officeSettings.sandboxSettings()).concurrencyLimit,
+    specSizes: (floorId) => specIssues(stores.grilling, floorId),
     pausedAgents: () => capEnforcement.pausedAgents(),
     notices,
     events,
@@ -2206,6 +2209,8 @@ export async function startOffice(
     issueSpec: (floorId, issue) => issueSpec(stores.grilling, floorId, issue),
     // Each issue's tokens and estimated cost, for its Wrap-up (FR-25.6).
     usage: (from, to) => requestHistory.tokenUsage(from, to),
+    // What it may take, kept as it starts for its Wrap-up (FR-242).
+    forecasts: capacity.forecasts,
     onError: (error) => {
       logger.warn(
         { err: error },

@@ -75,6 +75,8 @@ interface Setup {
   readonly usage: TokenUsageRow[];
   /** Each period usage was asked for. */
   readonly usageAsked: { from: Date; to: Date }[];
+  /** Each Batch a Forecast was asked for, by status and Plan version. */
+  readonly forecastsAsked: string[];
   now(): Date;
   advance(ms: number): void;
   /** Ends the running work on an issue. */
@@ -91,6 +93,12 @@ interface Setup {
   /** The Spec each issue was filed from, as approved (FR-116). */
   readonly issueSpecs: Map<number, IssueSpec>;
 }
+
+/** What every Batch is forecast to take. */
+const firstForecast = {
+  time: { low: 3_600_000, high: 7_200_000 },
+  tokens: { low: 200_000, high: 400_000 },
+};
 
 async function setUp(
   stores: OfficeStores,
@@ -165,6 +173,7 @@ async function setUp(
   const usageAsked: { from: Date; to: Date }[] = [];
   const approved = new Set<number>();
   const issueSpecs = new Map<number, IssueSpec>();
+  const forecastsAsked: string[] = [];
   const make = () =>
     createBatches({
       floors: stores.floors,
@@ -187,6 +196,24 @@ async function setUp(
       usage: (from, to) => {
         usageAsked.push({ from, to });
         return Promise.resolve(structuredClone(usage));
+      },
+      forecasts: {
+        ofBatch(batch, plan) {
+          forecastsAsked.push(
+            `${batch.status}: ${plan.items.map(({ issue }) => issue).join(", ")}`,
+          );
+          return Promise.resolve({
+            forecast: {
+              known: true,
+              ...firstForecast,
+              delays: [],
+              unsized: [],
+            },
+            owner: { waitedMs: 0, waiting: [] },
+          });
+        },
+        spent: () =>
+          Promise.resolve({ workMs: 7_200_000, ownerMs: 60_000, waiting: [] }),
       },
       now,
     });
@@ -237,6 +264,7 @@ async function setUp(
     ran,
     usage,
     usageAsked,
+    forecastsAsked,
     now,
     advance(ms) {
       clock += ms;
@@ -704,6 +732,7 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
         startedAt: setup.now(),
         finishedAt: null,
         wrapUp: null,
+        firstForecast,
         chatMessageId: null,
         onePullRequest: false,
         // The command it was made for (FR-173).
@@ -1255,6 +1284,74 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
         await setup.stores.batches.markStarted(batch.id, 2, setup.now()),
       ).toBe(false);
       expect(await setup.batches.held("web-shop")).toEqual(new Set());
+    },
+  ],
+  [
+    "a Plan's issues have the Size of their label, or else the Manager's, kept as it is replanned, and the first Forecast is made once the Owner approves it",
+    async (setup) => {
+      const { manager } = setup;
+      await openIssues(setup);
+      setup.github.setLabel(webShop, 4, "size:small");
+      const draft = (issues: readonly { issue: number; size?: string }[]) =>
+        JSON.stringify({
+          summary: "Some issues.",
+          issues: issues.map((issue) => ({
+            dependsOn: [],
+            files: [],
+            agent: null,
+            note: "",
+            ...issue,
+          })),
+        });
+      setup.model.answer(
+        manager.id,
+        draft([
+          { issue: 1, size: "large" },
+          { issue: 4, size: "large" },
+          { issue: 5 },
+        ]),
+      );
+      const { batch } = await setup.batches.create("web-shop", [1, 4, 5]);
+      const id = batch?.id ?? 0;
+      const sizes = async () =>
+        (await setup.stores.batches.latestPlan(id))?.items.map(
+          ({ issue, size }) => [issue, size],
+        );
+      expect(await sizes()).toEqual([
+        [1, "large"],
+        [4, "small"],
+        [5, undefined],
+      ]);
+      setup.model.answer(manager.id, draft([{ issue: 4 }, { issue: 1 }]));
+      await setup.batches.edit("web-shop", id, {
+        version: 1,
+        items: [
+          { issue: 4, annotation: "" },
+          { issue: 1, annotation: "" },
+        ],
+      });
+      expect(await sizes()).toEqual([
+        [4, "small"],
+        [1, "large"],
+      ]);
+
+      // None is kept until its work starts.
+      expect(setup.forecastsAsked).toEqual([]);
+      expect((await setup.stores.batches.get(id))?.firstForecast).toBeNull();
+      setup.model.answer(manager.id, setup.clear(), setup.clear());
+      await setup.batches.approve("web-shop", id, 2);
+      expect(setup.forecastsAsked).toEqual(["in_progress: 4, 1"]);
+      expect((await setup.stores.batches.get(id))?.firstForecast).toEqual(
+        firstForecast,
+      );
+      // It is the first: another never takes its place.
+      await setup.stores.batches.keepForecast(id, {
+        time: { low: 1, high: 1 },
+        tokens: { low: 1, high: 1 },
+      });
+      expect((await setup.stores.batches.get(id))?.firstForecast).toEqual(
+        firstForecast,
+      );
     },
   ],
   [
@@ -3016,7 +3113,15 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
           tokens: 250_000,
           estimatedCostUsd: 2.5,
         },
+        // Its first Forecast beside what it took (FR-242).
+        forecast: {
+          first: firstForecast,
+          timeMs: 7_200_000,
+          tokens: 250_000,
+          ownerMs: 60_000,
+        },
       });
+      expect(setup.forecastsAsked).toEqual(["in_progress: 1, 3, 2, 4, 5"]);
       // Usage since the Batch was made, as the AI Gateway recorded it.
       expect(setup.usageAsked.at(-1)).toEqual({
         from: finished?.createdAt,

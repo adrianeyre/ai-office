@@ -4,14 +4,17 @@ import {
   databaseEventStore,
   memoryEventStore,
   type EventBus,
+  type EventStore,
 } from "@ai-office/events";
 import { createFakeGitHub } from "@ai-office/github/testing";
 import {
   addTokens,
+  forecastText,
   headroomActions,
   noTokens,
   type IssueSize,
   type PipelineStage,
+  type PlanItem,
   type TokenUsageRow,
   type WorkHours,
 } from "@ai-office/shared";
@@ -19,6 +22,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createAgents, type Agents } from "../agents/agents.ts";
 import type { AgentRecord } from "../agents/store.ts";
+import type { PlanContent } from "../batches/store.ts";
 import { createTokenCaps, type TokenCapService } from "../caps/token-caps.ts";
 import { createFloors, type Floors } from "../floors/floors.ts";
 import { createNotices, type Notices } from "../notices/notices.ts";
@@ -33,7 +37,7 @@ import {
 import { createCapacity, type Capacity } from "./capacity.ts";
 import type { AgentAvailability } from "./headroom.ts";
 
-// Capacity end to end (Capacity and forecasts PRD, §5 scenarios 1 to 3): a
+// Capacity end to end (Capacity and forecasts PRD, §5 scenarios 1 to 4): a
 // Floor on the fake GitHub, whose past issues, Token Caps and Work Hours
 // are its own, and the work queue, whose work a fake sandbox holds until
 // the test ends it. Every case runs in memory and in Postgres 18.
@@ -82,15 +86,38 @@ interface Setup {
   titles(): Promise<string[]>;
 }
 
+/** A finished issue: its Size, the tokens it used and how long it ran. */
+interface Finished {
+  readonly size: IssueSize;
+  readonly tokens: number;
+  readonly ms: number;
+}
+
+/** Ten issues, whose 80% level is `high` tokens: an hour each. */
+const tenOf = (size: IssueSize, high: number): Finished[] =>
+  Array.from({ length: 10 }, (_, index) => ({
+    size,
+    tokens: Math.round((high * (index + 1)) / 8),
+    ms: hour,
+  }));
+
+/** Small issues of up to 200,000 tokens, and large of up to 900,000. */
+const usualHistory = [...tenOf("small", 200_000), ...tenOf("large", 900_000)];
+
 async function setUp(
   stores: OfficeStores,
   work: WorkQueueStore,
-  bus: EventBus,
+  eventStore: EventStore,
+  history: readonly Finished[],
 ): Promise<Setup> {
   const github = createFakeGitHub();
   github.installRepository("adrianeyre/web-shop");
   const clock = { at: start.getTime() };
   const now = () => new Date((clock.at += 10));
+  const bus = createEventBus({
+    store: eventStore,
+    now: () => new Date(clock.at),
+  });
   const floors = createFloors({
     store: stores.floors,
     github,
@@ -143,19 +170,13 @@ async function setUp(
   });
   const notices = createNotices({ store: stores.notices, events: bus, now });
 
-  // Ten small issues of up to 200,000 tokens and ten large of up to
-  // 900,000 at the 80% level, merged over the last weeks.
-  const past = (size: IssueSize, high: number, from: number) =>
-    Array.from({ length: 10 }, (_, index) => ({
-      issue: from + index,
-      size,
-      tokens: Math.round((high * (index + 1)) / 8),
-      at: new Date(start.getTime() - (20 - index) * 24 * hour),
-    }));
-  for (const each of [
-    ...past("small", 200_000, 900),
-    ...past("large", 900_000, 950),
-  ]) {
+  // Merged over the last weeks.
+  for (const [index, past] of history.entries()) {
+    const each = {
+      ...past,
+      issue: 900 + index,
+      at: new Date(start.getTime() - (40 - index) * 12 * hour),
+    };
     const item = await work.add(
       {
         floorId,
@@ -167,7 +188,7 @@ async function setUp(
       each.at,
     );
     await work.claimNext(3, each.at, [], [], { only: item?.id ?? 0 });
-    const ended = new Date(each.at.getTime() + hour);
+    const ended = new Date(each.at.getTime() + each.ms);
     await work.end(item?.id ?? 0, "finished", ended);
     requests.push({
       at: each.at,
@@ -225,6 +246,7 @@ async function setUp(
     usage,
     available: () => Promise.resolve(accounts.answer),
     headroomCheck: () => Promise.resolve(settings.headroomCheck),
+    sandboxes: () => Promise.resolve(3),
     timeZone: () => Promise.resolve("Europe/London"),
     notices,
     events: bus,
@@ -343,9 +365,194 @@ const overnight: WorkHours = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
   to: "07:00",
 }));
 
-type Case = [name: string, run: (setup: Setup) => Promise<void>];
+type Case = [
+  name: string,
+  run: (setup: Setup) => Promise<void>,
+  history?: readonly Finished[],
+];
+
+const minute = 60_000;
+/** Ten of a Size: five at the middle, and five at the 80% level. */
+const between = (
+  size: IssueSize,
+  middle: Omit<Finished, "size">,
+  high: Omit<Finished, "size">,
+): Finished[] =>
+  Array.from({ length: 10 }, (_, index) => ({
+    size,
+    ...(index < 5 ? middle : high),
+  }));
+
+const planOf = (items: readonly PlanItem[]): PlanContent => ({
+  draftedBy: "model",
+  items,
+  overlaps: [],
+  parallel: [],
+  leftOut: [],
+  summary: "Some issues.",
+});
 
 const cases: Case[] = [
+  [
+    "Scenario 4, before approving: a Plan of five issues shows a range, and what is left as it runs",
+    async (setup) => {
+      const { ada, bus, capacity, caps, clock, floors, sizes, stores } = setup;
+      await caps.setOfficeCaps({ daily: 50_000_000, monthly: 500_000_000 });
+      const item = (issue: number, size?: IssueSize): PlanItem => ({
+        issue,
+        title: `Issue ${String(issue)}`,
+        dependsOn: [],
+        files: [],
+        agentId: ada.id,
+        note: "",
+        ...(size === undefined ? {} : { size }),
+      });
+      // Three medium (one by its triage, one by default), then two small.
+      sizes.set(1, "medium");
+      const items = [
+        item(1),
+        item(2, "medium"),
+        item(3),
+        item(4, "small"),
+        item(5, "small"),
+      ];
+      const { batch } = await stores.batches.create(
+        {
+          floorId,
+          status: "awaiting_approval",
+          issues: [1, 2, 3, 4, 5],
+          agentId: ada.id,
+          createdAt: start,
+        },
+        planOf(items),
+      );
+      const read = async () => {
+        const now = await stores.batches.get(batch.id);
+        const plan = await stores.batches.latestPlan(batch.id);
+        if (now === undefined || plan === undefined) {
+          throw new Error("The Batch has a Plan.");
+        }
+        return capacity.forecasts.ofBatch(now, plan);
+      };
+      const text = async () => {
+        const forecast = (await read())?.forecast;
+        return forecast === undefined
+          ? ""
+          : forecastText(forecast, clock.at > start.getTime() + minute);
+      };
+      expect(await text()).toBe("3 to 5 hours of work, 2M to 4M tokens");
+      expect(await read()).toMatchObject({ forecast: { unsized: [3] } });
+
+      // Work Hours that open at 19:00, or a Token Cap that runs out, make
+      // it longer.
+      await floors.updateSettings(floorId, { workHours: overnight });
+      expect(await read()).toMatchObject({
+        forecast: { delays: ["work_hours"] },
+      });
+      expect(await text()).toBe("10 to 12 hours, 2M to 4M tokens");
+      await floors.updateSettings(floorId, { workHours: null });
+      await caps.setOfficeCaps({ daily: 1_000_000, monthly: 500_000_000 });
+      expect(await read()).toMatchObject({
+        forecast: { delays: ["token_cap"] },
+      });
+      await caps.setOfficeCaps({ daily: 50_000_000, monthly: 500_000_000 });
+
+      // The Owner drops the last two issues: it is worked out again.
+      await stores.batches.addPlan(
+        batch.id,
+        planOf(items.slice(0, 3)),
+        ada.id,
+        start,
+      );
+      expect(await text()).toBe("2 to 4 hours of work, 1.6M to 3.4M tokens");
+      await stores.batches.addPlan(batch.id, planOf(items), ada.id, start);
+
+      // Two hours in, with three issues done.
+      const moved = (issue: number, from: string | null, to: string | null) =>
+        bus.publish({
+          type: "issue.label_changed",
+          version: 1,
+          floorId,
+          issue,
+          from,
+          to,
+        });
+      await stores.batches.markInProgress(batch.id, new Date(clock.at));
+      const before = await read();
+      for (const issue of [1, 2, 3]) {
+        await moved(issue, null, "needs-work");
+        clock.at += 40 * minute;
+        await bus.publish({
+          type: "pull_request.merged",
+          version: 1,
+          floorId,
+          issue,
+          pullRequest: 100 + issue,
+          url: `https://github.com/adrianeyre/web-shop/pull/${String(100 + issue)}`,
+          sha: "a".repeat(40),
+          by: "app",
+        });
+      }
+      expect(await text()).toBe("about 1 hour left, 400k to 600k tokens");
+      const after = await read();
+      if (before?.forecast.known !== true || after?.forecast.known !== true) {
+        throw new Error("Both are known.");
+      }
+      expect(after.forecast.time.high).toBeLessThan(before.forecast.time.high);
+
+      // Issue 4 is handed to the Owner for half an hour: shown, not counted.
+      await moved(4, null, "needs-work");
+      await moved(4, "needs-work", "needs-human");
+      const asked = await read();
+      expect(asked?.owner.waiting).toEqual([4]);
+      clock.at += 30 * minute;
+      const later = await read();
+      expect(later?.forecast).toEqual(asked?.forecast);
+      expect(later?.owner.waitedMs).toBeGreaterThanOrEqual(29 * minute);
+    },
+    [
+      ...between(
+        "medium",
+        { tokens: 533_333, ms: 40 * minute },
+        { tokens: 1_133_333, ms: 73 * minute + 20_000 },
+      ),
+      ...between(
+        "small",
+        { tokens: 200_000, ms: 30 * minute },
+        { tokens: 300_000, ms: 40 * minute },
+      ),
+    ],
+  ],
+  [
+    "a Plan needing a Size with too little history has no Forecast",
+    async ({ ada, capacity, stores }) => {
+      const items = (["small", "medium"] as const).map(
+        (size, index): PlanItem => ({
+          issue: index + 1,
+          title: "",
+          dependsOn: [],
+          files: [],
+          agentId: ada.id,
+          size,
+          note: "",
+        }),
+      );
+      const { batch, plan } = await stores.batches.create(
+        {
+          floorId,
+          status: "awaiting_approval",
+          issues: [1, 2],
+          agentId: ada.id,
+          createdAt: start,
+        },
+        planOf(items),
+      );
+      expect(await capacity.forecasts.ofBatch(batch, plan)).toEqual({
+        forecast: { known: false, why: "little_history", sizes: ["medium"] },
+        owner: { waitedMs: 0, waiting: [] },
+      });
+    },
+  ],
   [
     "Scenario 1, no room today: a large issue waits, a small one goes ahead, and the large one starts by itself after the reset",
     async (setup) => {
@@ -711,14 +918,15 @@ const run = async (setup: Setup, test: Case[1]) => {
 };
 
 describe("capacity, in memory", () => {
-  for (const [name, test] of cases) {
+  for (const [name, test, history] of cases) {
     it(name, async () => {
       const stores = memoryStores();
       await run(
         await setUp(
           stores,
           memoryWorkQueueStore(stores.floors),
-          createEventBus({ store: memoryEventStore() }),
+          memoryEventStore(),
+          history ?? usualHistory,
         ),
         test,
       );
@@ -727,13 +935,14 @@ describe("capacity, in memory", () => {
 });
 
 describe("capacity, in Postgres 18", () => {
-  for (const [name, test] of cases) {
+  for (const [name, test, history] of cases) {
     postgresTest(name, async ({ database }) => {
       await run(
         await setUp(
           databaseStores(database.db),
           databaseWorkQueueStore(database.db),
-          createEventBus({ store: databaseEventStore(database.db) }),
+          databaseEventStore(database.db),
+          history ?? usualHistory,
         ),
         test,
       );

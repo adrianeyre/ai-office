@@ -7,8 +7,10 @@ import {
   intakeLabel,
   maxCommandIssues,
   roleName,
+  sizeOfLabels,
   whiteboardPath,
   type BatchGoal,
+  type ForecastResult,
   type IntakeSettings,
   type IssueSize,
   maxPlanChangeRequestLength,
@@ -30,6 +32,7 @@ import { modelOf } from "../agents/agents.ts";
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import { FloorError } from "../floors/errors.ts";
+import type { Forecasts } from "../capacity/forecast.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import { approvedIssue, UnapprovedIssueError } from "../intake/approved.ts";
 import { fromOwner, pickUpIssue, type IntakeQueue } from "../intake/intake.ts";
@@ -81,6 +84,7 @@ import {
   planByRules,
   planFromDraft,
   planFromSpec,
+  withSizes,
   plannableCoders,
   replanByRules,
   replanFromDraft,
@@ -543,6 +547,12 @@ export interface BatchesOptions {
    * issue's tokens and estimated cost in a Wrap-up; none without it.
    */
   readonly usage?: (from: Date, to: Date) => Promise<TokenUsageRow[]>;
+  /**
+   * How long a Batch takes (Capacity and forecasts PRD, FR-240): the
+   * Forecast is kept as its work starts, and its Wrap-up sets it beside
+   * what happened. A Wrap-up has none without it.
+   */
+  readonly forecasts?: Forecasts;
   readonly now?: () => Date;
   /** How long a reviewer has to answer a Plan Check; two minutes. */
   readonly planCheckTimeoutMs?: number;
@@ -1353,6 +1363,42 @@ export function createBatches(options: BatchesOptions): Batches {
     }
   };
 
+  /** The next version of a Batch's Plan, whose issues keep their Sizes. */
+  const addVersion: BatchStore["addPlan"] = async (batchId, plan, ...rest) => {
+    const items = (await store.latestPlan(batchId))?.items ?? [];
+    return store.addPlan(
+      batchId,
+      withSizes(
+        plan,
+        (issue) => items.find((item) => item.issue === issue)?.size,
+      ),
+      ...rest,
+    );
+  };
+
+  /**
+   * Keeps the Forecast of a Batch whose work is about to start, for its
+   * Wrap-up (Capacity and forecasts PRD, FR-242). One that cannot be made
+   * never holds the work up.
+   */
+  const keepFirstForecast = async (
+    batch: BatchRecord,
+    plan: PlanRecord,
+  ): Promise<void> => {
+    try {
+      const forecast = (await options.forecasts?.ofBatch(batch, plan))
+        ?.forecast;
+      if (forecast?.known === true) {
+        await store.keepForecast(batch.id, {
+          time: forecast.time,
+          tokens: forecast.tokens,
+        });
+      }
+    } catch (error) {
+      report(error);
+    }
+  };
+
   /**
    * The Kickoff (FR-25.2): the Manager presents the Plan, and each Agent it
    * assigns acknowledges it once, one after another, as the whiteboard
@@ -1691,6 +1737,28 @@ export function createBatches(options: BatchesOptions): Batches {
     return conclude(floor, batch, plan, outcomes, records);
   };
 
+  /** The first Forecast beside the time it took, for the Wrap-up (FR-242). */
+  const forecastResult = async (
+    batch: BatchRecord,
+    plan: PlanRecord,
+  ): Promise<{ forecast?: Omit<ForecastResult, "tokens"> }> => {
+    try {
+      const spent = await options.forecasts?.spent(batch, plan);
+      return spent === undefined
+        ? {}
+        : {
+            forecast: {
+              first: batch.firstForecast,
+              timeMs: spent.workMs,
+              ownerMs: spent.ownerMs,
+            },
+          };
+    } catch (error) {
+      report(error);
+      return {};
+    }
+  };
+
   /**
    * Finishes the Batch with these outcomes: its Wrap-up's results are
    * kept, `batch.finished` gathers its Agents, and an info Notice tells the
@@ -1715,6 +1783,7 @@ export function createBatches(options: BatchesOptions): Batches {
       records,
       usage: (await options.usage?.(batch.createdAt, at)) ?? [],
       ...(designChecks === undefined ? {} : { designChecks }),
+      ...(await forecastResult(batch, plan)),
     });
     if (!(await store.markFinished(batch.id, at, wrapUp))) {
       return undefined;
@@ -1963,7 +2032,7 @@ export function createBatches(options: BatchesOptions): Batches {
         drafted.plan.items.map(({ issue }) => issue),
       ),
     };
-    const replanned = await store.addPlan(
+    const replanned = await addVersion(
       batch.id,
       batch.onePullRequest ? oneAtATime(content) : content,
       manager.id,
@@ -2322,7 +2391,7 @@ export function createBatches(options: BatchesOptions): Batches {
         ),
       };
       // The Batch's Plan Check is now this version's, or none.
-      const replanned = await store.addPlan(
+      const replanned = await addVersion(
         batch.id,
         batch.onePullRequest ? oneAtATime(content) : content,
         manager.id,
@@ -2504,7 +2573,7 @@ export function createBatches(options: BatchesOptions): Batches {
           } The issues still to start keep their likely files, their coders and the issues they depend on that still come before them, in your order; issues that share a likely file run one after another.`,
         );
         const edited = { ...content, editedFrom: plan.version };
-        const replanned = await store.addPlan(
+        const replanned = await addVersion(
           batch.id,
           batch.onePullRequest ? oneAtATime(edited) : edited,
           manager.id,
@@ -2584,7 +2653,7 @@ export function createBatches(options: BatchesOptions): Batches {
             `AI Office's rules replanned the Batch, as you stopped it while its work was under way: the issues not started (${issueList(dropped)}) were dropped, and the work on the rest stopped.`,
           );
           const edited = { ...content, editedFrom: plan.version };
-          const replanned = await store.addPlan(
+          const replanned = await addVersion(
             batch.id,
             batch.onePullRequest ? oneAtATime(edited) : edited,
             manager.id,
@@ -2740,6 +2809,7 @@ export function createBatches(options: BatchesOptions): Batches {
         agentId: manager.id,
       });
       await settleSplits(floor, batch.id, plan);
+      await keepFirstForecast(approved, plan);
       const started = await advance(floor, approved);
       await announce(
         floor,
@@ -2836,7 +2906,9 @@ export function createBatches(options: BatchesOptions): Batches {
       leftOut,
       drafted.plan,
     );
-    const planned = checked?.plan ?? drafted.plan;
+    const planned = withSizes(checked?.plan ?? drafted.plan, (issue) =>
+      sizeOfLabels(issues.find(({ number }) => number === issue)?.labels ?? []),
+    );
     // The chat request stands as the Plan's approval (ADR 0004), as do a
     // Spec's confirmed tasks, unless the Owner edited its drafts since
     // (FR-115).
@@ -2922,6 +2994,9 @@ export function createBatches(options: BatchesOptions): Batches {
         agentId: manager.id,
         specSessionId: spec.sessionId,
       });
+    }
+    if (batch.status === "in_progress") {
+      await keepFirstForecast(batch, plan);
     }
     await kickoff(floor, manager, members.agents, batch, plan);
     let started: number[] = [];

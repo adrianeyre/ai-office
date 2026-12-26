@@ -13,18 +13,25 @@ import type { ScorecardStore } from "../scorecard/store.ts";
 import type { IssueKey, WorkItem, WorkQueueStore } from "../work/store.ts";
 import { createEstimates, type Estimates } from "./estimates.ts";
 import { createCapacityGate, type CapacityGate } from "./gate.ts";
+import {
+  createForecasts,
+  type Forecasts,
+  type ForecastsOptions,
+} from "./forecast.ts";
 import { createHeadroom, type AgentAvailability } from "./headroom.ts";
 import type { CapacityStore } from "./store.ts";
 import { createWorkHours, type WorkHoursService } from "./work-hours.ts";
 
-// Capacity (Capacity and forecasts PRD, §6.1 to §6.3) as the server puts it
+// Capacity (Capacity and forecasts PRD, §6.1 to §6.4) as the server puts it
 // together: estimates from finished issues, the Headroom Check, Work Hours,
-// and the gate the work queue asks before it starts anything.
+// the gate the work queue asks before it starts anything, and Forecasts.
 
 export interface Capacity {
   readonly estimates: Estimates;
   readonly workHours: WorkHoursService;
   readonly gate: CapacityGate;
+  /** How long a Batch takes, and how many tokens (§6.4). */
+  readonly forecasts: Forecasts;
   /** What holds each queued piece of work, by its id. */
   held(items: readonly WorkItem[]): Promise<Map<number, HeldWork>>;
   /** When a Floor's Work Hours next open; undefined while they are open. */
@@ -51,6 +58,10 @@ export interface CapacityOptions {
   readonly headroomCheck: () => Promise<boolean>;
   /** The Office's time zone, the Owner's. */
   readonly timeZone: () => Promise<string>;
+  /** The office-wide limit on sandboxes at once, for a Forecast. */
+  readonly sandboxes: () => Promise<number>;
+  /** The Sizes of a Floor's issues filed from Specs, before their triage. */
+  readonly specSizes?: ForecastsOptions["specSizes"];
   /** The Agents paused at a cap, for which no work starts. */
   readonly pausedAgents?: () => readonly string[];
   readonly notices: Notices;
@@ -93,6 +104,23 @@ export function createCapacity(options: CapacityOptions): Capacity {
     sizeOf: (floorId, issue) => triage.size(floorId, issue),
     usage: options.usage,
     available: options.available,
+    ...clock,
+  });
+  const forecasts = createForecasts({
+    estimates,
+    floors,
+    agents,
+    work,
+    scorecards: options.scorecards,
+    events,
+    caps,
+    workHours,
+    sizeOf: (floorId, issue) => triage.size(floorId, issue),
+    roleOf: (floorId, issue) => triage.role(floorId, issue),
+    ...(options.specSizes === undefined
+      ? {}
+      : { specSizes: options.specSizes }),
+    sandboxes: options.sandboxes,
     ...clock,
   });
   const issueUrl = async ({
@@ -153,6 +181,7 @@ export function createCapacity(options: CapacityOptions): Capacity {
     estimates,
     workHours,
     gate,
+    forecasts,
     async held(items) {
       const queued = items.filter(({ status }) => status === "queued");
       const held = new Map<number, HeldWork>();

@@ -1289,6 +1289,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     floors: stores.floors,
     plans: options.plans,
     triage: stores.triage,
+    forecasts: options.capacity?.forecasts,
   });
   const gatewayKeys =
     options.gatewayKeys ??

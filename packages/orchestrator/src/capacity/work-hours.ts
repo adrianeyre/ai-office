@@ -1,5 +1,4 @@
 import {
-  isWorkTime,
   nextOpening,
   type PipelineStage,
   type WorkHours,
@@ -22,6 +21,8 @@ export interface WorkHoursService {
    * when it may start then.
    */
   opensAt(floorId: string, at?: Date): Promise<Date | undefined>;
+  /** A Floor's Work Hours now, asked of any time: as `opensAt`, at once. */
+  openings(floorId: string): Promise<(at: Date) => Date | undefined>;
   /**
    * When this work may start; undefined when it may now: within its
    * Floor's hours, or because the Owner started its issue or Batch anyway.
@@ -46,20 +47,22 @@ export interface WorkHoursOptions {
 export function createWorkHours(options: WorkHoursOptions): WorkHoursService {
   const now = options.now ?? (() => new Date());
 
-  const opensAt = async (
+  const openings = async (
     floorId: string,
-    at = now(),
-  ): Promise<Date | undefined> => {
+  ): Promise<(at: Date) => Date | undefined> => {
     const hours: WorkHours =
       (await options.floors.get(floorId))?.workHours ?? null;
     if (hours === null) {
-      return undefined;
+      return () => undefined;
     }
     const timeZone = await options.timeZone();
-    return isWorkTime(hours, at, timeZone)
-      ? undefined
-      : nextOpening(hours, at, timeZone);
+    return (at) => nextOpening(hours, at, timeZone);
   };
+
+  const opensAt = async (
+    floorId: string,
+    at = now(),
+  ): Promise<Date | undefined> => (await openings(floorId))(at);
 
   const startedAnyway = async (key: IssueKey): Promise<boolean> => {
     const started = (await options.store.startedAnyway()).filter(
@@ -80,6 +83,7 @@ export function createWorkHours(options: WorkHoursOptions): WorkHoursService {
 
   return {
     opensAt,
+    openings,
     startedAnyway,
     async heldUntil(work) {
       if (work.stage === "ready-to-merge") {

@@ -1454,6 +1454,12 @@ export {
   type UsualStage,
   type UsualWork,
 } from "./capacity/estimates.ts";
+export {
+  createForecasts,
+  type Forecasts,
+  type ForecastsOptions,
+  type TimeSpent,
+} from "./capacity/forecast.ts";
 export { headroomNoticeTitle, type CapacityGate } from "./capacity/gate.ts";
 export type { AgentAvailability } from "./capacity/headroom.ts";
 export {
