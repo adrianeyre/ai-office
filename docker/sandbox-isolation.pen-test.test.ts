@@ -220,7 +220,7 @@ describe("S2-2: the instance metadata service on the documented EC2 set-up (H2)"
     );
   });
 
-  it("regression (S2-2): it still picks Ubuntu 24.04, IMDSv2 only and an IAM role on the instance, but no longer leaves the hop limit at the AMI's default: it sets 1", () => {
+  it("regression (S2-2): it still picks Ubuntu 24.04, and IMDSv2 only, but no longer leaves the hop limit at the AMI's default: it sets 1, and puts no IAM role on the instance", () => {
     expect(ec2).toContain("**AMI:** Ubuntu Server 24.04 LTS");
     expect(ec2).toMatch(
       /Metadata version:\*\* \*\*V2 only \(token\s+required\)\*\*, and \*\*Metadata response hop limit:\*\* \*\*1\*\*/,
@@ -233,8 +233,10 @@ describe("S2-2: the instance metadata service on the documented EC2 set-up (H2)"
       ),
     ).toEqual(expect.arrayContaining(["1"]));
     expect(ec2).not.toMatch(/hop[- ]limit[^0-9\n]*\b[2-9]\b(?! hops?)/i);
-    // The role is still there, for the host's own backups.
-    expect(ec2).toMatch(/give the instance an IAM role that\s+can write to it/);
+    // Nor is there a role to reach any more: Backups (ADR 0026) go to the
+    // bucket with an access key of their own, for that bucket alone.
+    expect(ec2).toMatch(/AI Office needs no\s+IAM role/);
+    expect(ec2).not.toMatch(/give the instance an IAM role/);
   });
 
   it("sibling (S2-2): an instance launched before, or another way, is given the same hop limit, and the document says how to check it", () => {
@@ -242,9 +244,9 @@ describe("S2-2: the instance metadata service on the documented EC2 set-up (H2)"
       "aws ec2 modify-instance-metadata-options --instance-id <instance-id> \\\n  --http-tokens required --http-put-response-hop-limit 1 --http-endpoint enabled",
     );
     expect(ec2).toContain('"HttpPutResponseHopLimit": 1');
-    // The backups use the role from the host, never from a container.
+    // The app's container is kept from a role an instance has all the same.
     expect(ec2).toMatch(
-      /install the AWS CLI on the\s+instance itself, never in a container/,
+      /AI Office takes no instance role:\s+the hop limit of 1 from \[Launch it\]\(#2-launch-it\) keeps its container\s+from one/,
     );
   });
 

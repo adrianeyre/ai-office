@@ -684,6 +684,53 @@ describe("against a real database", () => {
   );
 
   s3Test(
+    "the temporary database a killed server left is removed as AI Office starts, and no other",
+    async ({ database }) => {
+      const { pool } = database;
+      const store = databaseBackupStore(database.db);
+      const left = "ai_office_backup_test_00112233445566aa";
+      // Not in this Office's records, so not this one's to remove.
+      const other = "ai_office_backup_test_ffeeddccbbaa9988";
+      await pool.query(`CREATE DATABASE "${left}"`);
+      await pool.query(`CREATE DATABASE "${other}"`);
+      try {
+        await store.add({
+          id: "backup-1",
+          name: "ai-office-20261226T020000Z-0123abcd.aiobackup",
+          trigger: "schedule",
+          destination: `the folder ${folder}`,
+          status: "testing",
+          startedAt: clock,
+          finishedAt: null,
+          sizeBytes: 10,
+          schemaVersion: "s1",
+          appVersion: "2.6.1",
+          rowCounts: {},
+          error: null,
+          testDatabase: left,
+        });
+        const { backups } = make({
+          store,
+          database: postgresBackupDatabase({
+            pool,
+            databaseUrl: database.url,
+          }),
+        });
+        backups.start();
+        await vi.waitFor(async () => {
+          expect((await store.list())[0]).toMatchObject({
+            status: "interrupted",
+            testDatabase: null,
+          });
+        }, 30_000);
+        await expect(temporary(pool)).resolves.toEqual([{ datname: other }]);
+      } finally {
+        await pool.query(`DROP DATABASE IF EXISTS "${other}"`);
+      }
+    },
+  );
+
+  s3Test(
     "two servers on one database never make a Backup at once",
     async ({ database }) => {
       const locks = [0, 1].map(() =>
