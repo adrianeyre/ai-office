@@ -20,7 +20,7 @@ import {
   type McpToolReview,
   type McpToolSetting,
 } from "@ai-office/shared";
-import { and, asc, desc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
 
 import { mcpOAuthSchema, type McpOAuth } from "./oauth.ts";
 
@@ -59,6 +59,8 @@ export interface McpServerRecord {
   readonly callsPerMinute: number;
   readonly maxResultBytes: number;
   readonly noticeId: string | null;
+  /** The Notice that says its tools wait for a review; null for none. */
+  readonly toolsNoticeId: string | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -148,6 +150,8 @@ export interface McpServerStore {
   tools(serverId?: string): Promise<McpToolRecord[]>;
   /** Writes these tools, new or changed; the others stay. */
   saveTools(tools: readonly McpToolRecord[]): Promise<void>;
+  /** Forgets a server's tools of these names. */
+  removeTools(serverId: string, names: readonly string[]): Promise<void>;
   /** Every access given, oldest first. */
   access(): Promise<McpAccessRecord[]>;
   /** The servers one caller may use. */
@@ -251,6 +255,12 @@ export function memoryMcpServerStore(): McpServerStore {
         if (servers.has(tool.serverId)) {
           tools.set(toolKey(tool.serverId, tool.name), copy(tool));
         }
+      }
+      return Promise.resolve();
+    },
+    removeTools(serverId, names) {
+      for (const name of names) {
+        tools.delete(toolKey(serverId, name));
       }
       return Promise.resolve();
     },
@@ -462,6 +472,18 @@ export function databaseMcpServerStore(db: Database): McpServerStore {
             });
         }
       });
+    },
+    async removeTools(serverId, names) {
+      if (names.length > 0) {
+        await db
+          .delete(mcpServerTools)
+          .where(
+            and(
+              eq(mcpServerTools.serverId, serverId),
+              inArray(mcpServerTools.name, [...names]),
+            ),
+          );
+      }
     },
     async access() {
       const rows = await db

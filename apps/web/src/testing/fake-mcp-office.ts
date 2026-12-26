@@ -39,6 +39,7 @@ export interface FakeTool {
   readonly setting?: McpToolSetting;
   readonly review?: McpTool["review"];
   readonly previous?: McpTool["previous"];
+  readonly suggestion?: McpToolSetting;
 }
 
 interface Kept {
@@ -225,7 +226,8 @@ export function createFakeMcpOffice() {
           },
           readOnly: tool.readOnly ?? null,
           setting: tool.setting ?? "off",
-          suggestion: suggestedMcpSetting(tool.readOnly ?? null),
+          suggestion:
+            tool.suggestion ?? suggestedMcpSetting(tool.readOnly ?? null),
           review: tool.review ?? null,
           previous: tool.previous ?? null,
           version: "1",
@@ -647,7 +649,13 @@ export function createFakeMcpOffice() {
         maxResultBytes?: number;
         token?: string;
       };
-      const no = token === undefined ? undefined : proved(body);
+      const { server } = found;
+      const loosens =
+        token !== undefined ||
+        (paused === false && server.state === "paused") ||
+        (callsPerMinute ?? 0) > server.callsPerMinute ||
+        (maxResultBytes ?? 0) > server.maxResultBytes;
+      const no = loosens ? proved(body) : undefined;
       if (no !== undefined) {
         return no;
       }

@@ -41,7 +41,8 @@ import {
   whenText,
 } from "./look.tsx";
 import { groupsOf } from "./map-layout.ts";
-import { mcpServerPath, readMcpError } from "./queries.ts";
+import { mcpServerPath, readMcpError, type McpApiError } from "./queries.ts";
+import { hostOf, SignInAt } from "./sign-in-at.tsx";
 import { ToolSettings } from "./tools.tsx";
 
 // One MCP Server (MCP Servers PRD): its state and what to do about it, who
@@ -75,6 +76,8 @@ function useServerAction(server: McpServer) {
     async run(
       name: string,
       send: (csrfToken: string | undefined) => Promise<Response>,
+      /** Shows a refusal elsewhere, as by the proof's fields; whether it did. */
+      refused: (error: McpApiError) => boolean = () => false,
     ): Promise<boolean> {
       setBusy(name);
       setProblem(undefined);
@@ -82,7 +85,13 @@ function useServerAction(server: McpServer) {
         const response = await send(session?.csrfToken);
         if (!response.ok) {
           const error = await readMcpError(response);
-          setProblem(error.message ?? `${server.name} was not changed.`);
+          if (!refused(error)) {
+            setProblem(
+              error.problems?.join(" ") ??
+                error.message ??
+                `${server.name} was not changed.`,
+            );
+          }
           return false;
         }
         await queryClient.invalidateQueries({ queryKey: ["mcp-servers"] });
@@ -114,11 +123,18 @@ function SignInForm({
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const token = server.auth === "token";
+  /** Where it would sign the Owner in, if not plainly at the server. */
+  const [signInAt, setSignInAt] = useState<string>();
+  const [agreed, setAgreed] = useState(false);
 
   const send = async () => {
     setProblem(undefined);
     if (token && secret.trim() === "") {
       setProblem("Paste the token.");
+      return;
+    }
+    if (signInAt !== undefined && !agreed) {
+      setProblem(`Say that you know ${signInAt}, or cancel.`);
       return;
     }
     if (!proof.ready()) {
@@ -139,12 +155,17 @@ function SignInForm({
             {
               ...(ownApp && clientId.trim() !== "" ? { clientId } : {}),
               ...(secret.trim() === "" ? {} : { clientSecret: secret }),
+              ...(signInAt === undefined ? {} : { signInAt }),
               ...proof.proof,
             },
             session?.csrfToken,
           ));
       if (!response.ok) {
         const error = await readMcpError(response);
+        if (error.signInAt !== undefined) {
+          setSignInAt(error.signInAt);
+          setAgreed(false);
+        }
         if (!proof.refused(error)) {
           setProblem(
             error.problems?.join(" ") ??
@@ -174,6 +195,13 @@ function SignInForm({
         void send();
       }}
     >
+      <p className="text-sm">
+        {token ? "The token is sent only to " : "This signs AI Office in to "}
+        <strong className="font-mono text-xs break-all">
+          {hostOf(server.url) ?? server.url}
+        </strong>
+        . Check that it is {server.name}&apos;s.
+      </p>
       {ownApp && !token && (
         <>
           <div className="space-y-1">
@@ -210,6 +238,9 @@ function SignInForm({
           />
         </div>
       )}
+      {signInAt !== undefined && (
+        <SignInAt host={signInAt} agreed={agreed} onAgree={setAgreed} />
+      )}
       <OwnerProofFields
         id={`${id}-proof`}
         reason="Signing in lets AI Office use the service as you, so confirm it with the password you sign in with."
@@ -238,10 +269,78 @@ function SignInForm({
   );
 }
 
+/** Lets callers use a paused server again, with a proof (FR-290). */
+function ResumeForm({
+  server,
+  onDone,
+}: {
+  server: McpServer;
+  onDone: () => void;
+}) {
+  const id = useId();
+  const action = useServerAction(server);
+  const proof = useOwnerProof();
+  const resume = async () => {
+    if (
+      proof.ready() &&
+      (await action.run(
+        "resume",
+        (csrf) =>
+          sendJson(
+            "PATCH",
+            mcpServerPath(server.id),
+            { paused: false, ...proof.proof },
+            csrf,
+          ),
+        proof.refused,
+      ))
+    ) {
+      onDone();
+    }
+  };
+  return (
+    <form
+      noValidate
+      aria-label={`Resume ${server.name}`}
+      className="space-y-3 rounded-lg border p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void resume();
+      }}
+    >
+      <OwnerProofFields
+        id={`${id}-proof`}
+        reason={`Everyone with access can use ${server.name} again, so confirm it with the password you sign in with.`}
+        state={proof}
+      />
+      {action.problem !== undefined && (
+        <p role="alert" className="text-sm text-destructive">
+          {action.problem}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="submit"
+          size="sm"
+          pending={action.busy !== undefined}
+          disabled={!action.ready || !proof.canProve}
+        >
+          <CirclePlay aria-hidden />
+          Resume {server.name}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** Its name and limits. */
 function ServerSettings({ server }: { server: McpServer }) {
   const id = useId();
   const action = useServerAction(server);
+  const proof = useOwnerProof();
   const [name, setName] = useState(server.name);
   const [calls, setCalls] = useState(String(server.callsPerMinute));
   const [size, setSize] = useState(
@@ -259,6 +358,10 @@ function ServerSettings({ server }: { server: McpServer }) {
       : { maxResultBytes: Number(size) * 1024 }),
   };
   const dirty = Object.keys(changes).length > 0;
+  /** Raising a limit lets callers do more (FR-290). */
+  const raises =
+    (changes.callsPerMinute ?? 0) > server.callsPerMinute ||
+    (changes.maxResultBytes ?? 0) > server.maxResultBytes;
   const save = async () => {
     const parsed = updateMcpServerRequestSchema.safeParse(changes);
     if (!parsed.success) {
@@ -266,12 +369,24 @@ function ServerSettings({ server }: { server: McpServer }) {
       return;
     }
     setProblems([]);
+    if (raises && !proof.ready()) {
+      return;
+    }
     if (
-      await action.run("save", (csrf) =>
-        sendJson("PATCH", mcpServerPath(server.id), parsed.data, csrf),
+      await action.run(
+        "save",
+        (csrf) =>
+          sendJson(
+            "PATCH",
+            mcpServerPath(server.id),
+            { ...parsed.data, ...(raises ? proof.proof : {}) },
+            csrf,
+          ),
+        proof.refused,
       )
     ) {
       setSaved(true);
+      proof.reset();
     }
   };
   const entry = mcpGalleryEntry(server.service);
@@ -350,6 +465,13 @@ function ServerSettings({ server }: { server: McpServer }) {
           />
         </div>
       </div>
+      {raises && (
+        <OwnerProofFields
+          id={`${id}-proof`}
+          reason="Raising a limit lets callers do more, so confirm it with the password you sign in with."
+          state={proof}
+        />
+      )}
       {(problems.length > 0 || action.problem !== undefined) && (
         <ul role="alert" className="text-sm text-destructive">
           {[
@@ -377,7 +499,7 @@ function ServerSettings({ server }: { server: McpServer }) {
         size="sm"
         variant="outline"
         pending={action.busy === "save"}
-        disabled={!dirty || !action.ready}
+        disabled={!dirty || !action.ready || (raises && !proof.canProve)}
       >
         Save settings
       </Button>
@@ -405,6 +527,7 @@ export function ServerPanel({
   const action = useServerAction(server);
   const [signingIn, setSigningIn] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [resuming, setResuming] = useState(false);
   const paused = server.state === "paused";
   const { error } = server;
   const words =
@@ -494,6 +617,14 @@ export function ServerPanel({
           }}
         />
       )}
+      {paused && resuming && (
+        <ResumeForm
+          server={server}
+          onDone={() => {
+            setResuming(false);
+          }}
+        />
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
@@ -505,25 +636,31 @@ export function ServerPanel({
           <RefreshCw aria-hidden />
           Test now
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          pending={action.busy === "pause"}
-          disabled={!action.ready || action.busy !== undefined}
-          onClick={() =>
-            void action.run("pause", (csrf) =>
-              sendJson(
-                "PATCH",
-                mcpServerPath(server.id),
-                { paused: !paused },
-                csrf,
-              ),
-            )
-          }
-        >
-          {paused ? <CirclePlay aria-hidden /> : <CirclePause aria-hidden />}
-          {paused ? "Resume" : "Pause"}
-        </Button>
+        {!(paused && resuming) && (
+          <Button
+            size="sm"
+            variant="outline"
+            pending={action.busy === "pause"}
+            disabled={!action.ready || action.busy !== undefined}
+            onClick={() => {
+              if (paused) {
+                setResuming(true);
+                return;
+              }
+              void action.run("pause", (csrf) =>
+                sendJson(
+                  "PATCH",
+                  mcpServerPath(server.id),
+                  { paused: true },
+                  csrf,
+                ),
+              );
+            }}
+          >
+            {paused ? <CirclePlay aria-hidden /> : <CirclePause aria-hidden />}
+            {paused ? "Resume" : "Pause"}
+          </Button>
+        )}
         {server.auth !== "none" && !signingIn && !asksToSignIn && (
           <Button
             size="sm"

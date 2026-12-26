@@ -1375,6 +1375,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerVersionRoutes(app, options.versionCheck);
   // Configuration export and import (FR-65), without a credential.
   registerConfigurationRoutes(app, {
+    proveOwner,
     configuration: createConfiguration({
       stores,
       events,

@@ -1,7 +1,7 @@
 import { ownerUrlProblem } from "@ai-office/shared";
 import { z } from "zod";
 
-import { McpError } from "./errors.ts";
+import { maxCredential, McpError } from "./errors.ts";
 import { readText, send } from "./http.ts";
 
 // Signing in to an MCP Server with OAuth (MCP Servers PRD, FR-280): where
@@ -110,6 +110,30 @@ const usable = (value: string): string => {
 /** Two names for one service: the same but for a slash at the end. */
 export const sameIssuer = (a: string, b: string): boolean =>
   a.replace(/\/$/, "") === b.replace(/\/$/, "");
+
+/** Whether two hosts are plainly one service's: the same, or one in the other. */
+const related = (a: string, b: string): boolean =>
+  a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
+
+/**
+ * Where the Owner would sign in, when that is not plainly the service the
+ * server is: its host, and who would then hold the sign-in. A server names
+ * where it signs in itself, so a hostile one could name a real service, and
+ * be given what the Owner agrees to there. `known` is for a server AI Office
+ * knows the address of, whose sign-in may be on another of its hosts.
+ */
+export function signInElsewhere(
+  serverUrl: string,
+  oauth: Pick<McpOAuth, "issuer" | "authorizationEndpoint">,
+  known: boolean,
+): { readonly at: string; readonly holders: readonly string[] } | undefined {
+  const at = new URL(oauth.authorizationEndpoint).hostname;
+  const server = new URL(serverUrl).hostname;
+  const issuer = new URL(oauth.issuer).hostname;
+  return related(at, issuer) && (known || related(at, server))
+    ? undefined
+    : { at, holders: [...new Set([server, issuer])].filter((h) => h !== at) };
+}
 
 /** A document at the first of `addresses` that has one. */
 async function documentAt<Document>(
@@ -315,7 +339,7 @@ export async function registerClient(
   const parsed = z
     .object({
       client_id: z.string().min(1).max(4000),
-      client_secret: z.string().min(1).max(8000).nullish(),
+      client_secret: z.string().min(1).max(maxCredential).nullish(),
     })
     .safeParse(parseJson(text));
   if (!parsed.success) {
@@ -409,9 +433,15 @@ async function postAsClient(
   };
 }
 
+/** A credential a service gave: of a length to keep, that a header can carry. */
+const credential = z
+  .string()
+  .min(1)
+  .max(maxCredential)
+  .regex(/^[\x20-\x7e]+$/);
 const tokensSchema = z.object({
-  access_token: z.string().min(1).max(16_000),
-  refresh_token: z.string().min(1).max(16_000).nullish(),
+  access_token: credential,
+  refresh_token: credential.nullish(),
   expires_in: z.coerce.number().positive().nullish().catch(null),
 });
 

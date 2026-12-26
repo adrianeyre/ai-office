@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import type { EventBus } from "@ai-office/events";
 import {
@@ -16,7 +16,8 @@ import {
 import { scrubbed } from "../scrub.ts";
 import type { McpToolResult } from "./client.ts";
 import type { McpConnections } from "./connections.ts";
-import { McpError } from "./errors.ts";
+import { McpError, redactedStart } from "./errors.ts";
+import { mcpOfferedName, offeredOnce } from "./offered.ts";
 import { withoutParamHeaders } from "./param-headers.ts";
 import { asMcpError, mcpToolVersion, type McpServers } from "./servers.ts";
 import type {
@@ -124,8 +125,6 @@ export interface McpCallsOptions {
   readonly newId?: () => string;
 }
 
-/** The longest name a tool is offered under: agent tools add their own. */
-const maxOfferedName = 50;
 /** The most of a call's inputs a record keeps, in characters. */
 const maxRecordedInputs = 20_000;
 /** The most the Owner can be asked to read, in characters. */
@@ -134,21 +133,6 @@ export const maxAskedInputs = 100_000;
 const maxWaitingPerCaller = 10;
 /** The largest inputs sent on, in characters. */
 const maxInputs = 4 * 1024 * 1024;
-
-/**
- * The name a tool is offered under: `slack__send_message`. One that would
- * be too long, or has characters agent tools refuse, is shortened and told
- * apart by a hash of its own name.
- */
-export function mcpOfferedName(slug: string, tool: string): string {
-  const cleaned = tool.replaceAll(/[^A-Za-z0-9_-]/g, "_");
-  const name = `${slug}__${cleaned}`;
-  if (cleaned === tool && name.length <= maxOfferedName) {
-    return name;
-  }
-  const hash = createHash("sha256").update(tool).digest("hex").slice(0, 8);
-  return `${name.slice(0, maxOfferedName - 9)}_${hash}`;
-}
 
 const textOf = (value: unknown, otherwise = ""): string =>
   typeof value === "string" ? value : otherwise;
@@ -224,7 +208,6 @@ const refused = (refusal: McpRefusal, text: string): Ending => ({
 /** A call waiting for the Owner, and how to end its wait. */
 interface Waiting {
   readonly serverId: string;
-  readonly callerKey: string;
   readonly settle: (
     end:
       | { readonly answer: McpAnswer; readonly by: string | null }
@@ -242,6 +225,8 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
   const askTimeoutMs = options.askTimeoutMs ?? mcpAskTimeoutMs;
   /** Calls waiting for the Owner, by their Notice. */
   const waiting = new Map<string, Waiting>();
+  /** How many questions each caller has before the Owner. */
+  const asking = new Map<string, number>();
   /** When each caller called each server, over the last minute. */
   const recent = new Map<string, number[]>();
 
@@ -271,6 +256,13 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
     return over ? (again ? "again" : "first") : "no";
   };
 
+  /** The tools a server lists now, on or off, no two under one name. */
+  const offered = async (server: McpServerRecord): Promise<McpToolRecord[]> =>
+    offeredOnce(
+      server.slug,
+      (await store.tools(server.id)).filter(({ present }) => present),
+    );
+
   /** The server and tool an offered name stands for, allowed or not. */
   const named = async (
     name: string,
@@ -279,9 +271,8 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
       if (!name.startsWith(`${server.slug}__`)) {
         continue;
       }
-      const tool = (await store.tools(server.id)).find(
-        (each) =>
-          each.present && mcpOfferedName(server.slug, each.name) === name,
+      const tool = (await offered(server)).find(
+        (each) => mcpOfferedName(server.slug, each.name) === name,
       );
       if (tool !== undefined) {
         return { server, tool };
@@ -396,14 +387,14 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
       "not_allowed",
       `You may no longer use ${server.name}. Carry on without it.`,
     );
-  const toolOff = (tool: McpToolRecord): Ending =>
+  const toolOff = (server: McpServerRecord, tool: McpToolRecord): Ending =>
     refused(
       "tool_off",
-      `The Owner has turned ${tool.name} off. Carry on without it.`,
+      `The Owner has turned ${mcpOfferedName(server.slug, tool.name)} off. Carry on without it.`,
     );
 
   /**
-   * Whether a call that waited may still be made: everything it was checked
+   * Whether a call that was held up may still be made: everything it was checked
    * against is checked again, and the tool must be the one the Owner saw.
    */
   const recheck = async (
@@ -430,7 +421,7 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
       now.setting === "off" ||
       mcpToolVersion(now) !== mcpToolVersion(tool)
     ) {
-      return toolOff(tool);
+      return toolOff(current, tool);
     }
     return { server: current, tool: now };
   };
@@ -467,7 +458,6 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
       };
       waiting.set(noticeId, {
         serverId: server.id,
-        callerKey: mcpCallerKey(caller.ref),
         settle,
         stopped,
       });
@@ -480,7 +470,7 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
         settle({
           stopped: {
             result: say(
-              `The Owner was asked, and did not answer within ${String(Math.round(askTimeoutMs / 60_000))} minutes, so ${tool.name} was not run. Carry on without it, and say so.`,
+              `The Owner was asked, and did not answer within ${String(Math.round(askTimeoutMs / 60_000))} minutes, so ${mcpOfferedName(server.slug, tool.name)} was not run. Carry on without it, and say so.`,
             ),
             changes: { outcome: "not_answered" },
           },
@@ -544,13 +534,11 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
       return all
         .filter((server) => mine.includes(server.id) && !server.paused)
         .flatMap((server) =>
-          tools
-            .filter(
-              (tool) =>
-                tool.serverId === server.id &&
-                tool.present &&
-                tool.setting !== "off",
-            )
+          offeredOnce(
+            server.slug,
+            tools.filter((tool) => tool.serverId === server.id && tool.present),
+          )
+            .filter((tool) => tool.setting !== "off")
             .map((tool) => ({
               name: mcpOfferedName(server.slug, tool.name),
               ...(tool.title === null ? {} : { title: tool.title }),
@@ -598,7 +586,12 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
         place: null,
         errorKind: null,
         refusal: null,
-        inputs: recorded(inputs),
+        // Only a call that may be made is worth reading for its record: any
+        // other could be sent to keep AI Office busy.
+        inputs:
+          allowed && tool.setting !== "off" && inputs.length <= maxInputs
+            ? recorded(inputs)
+            : "",
         answer: null,
         answeredAt: null,
         answeredBy: null,
@@ -631,7 +624,7 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
           ending = notAllowed(server);
         } else if (tool.setting === "off") {
           hidden = true;
-          ending = toolOff(tool);
+          ending = toolOff(server, tool);
         } else if (limit === "first") {
           ending = tooMany(server);
         } else if (server.paused) {
@@ -747,6 +740,12 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
           `AI Office stopped this call as unsafe: ${reason}`,
         );
       }
+      // The screen takes a while, and the Owner may have changed their mind.
+      const checked = await recheck(caller, server, tool, given.stillCaller);
+      if ("result" in checked) {
+        return checked;
+      }
+      ({ server, tool } = checked);
     }
     if (tool.setting !== "ask") {
       return forward(caller, server, tool, args, given.signal);
@@ -758,30 +757,48 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
         "The Owner is asked before each use of this tool, and these inputs are too long to read. Send less.",
       );
     }
+    // A Notice never shows a credential, and the Owner is never asked about
+    // inputs that are not what they read.
+    if (redactor.redactText(shown) !== shown) {
+      return refused(
+        "inputs_hidden",
+        "The Owner is asked before each use of this tool, and these inputs hold what looks like a credential, which AI Office never shows. Take it out, then try again.",
+      );
+    }
     const callerKey = mcpCallerKey(caller.ref);
-    const asked = [...waiting.values()].filter(
-      (entry) => entry.callerKey === callerKey,
-    );
-    if (asked.length >= maxWaitingPerCaller) {
+    const asked = asking.get(callerKey) ?? 0;
+    if (asked >= maxWaitingPerCaller) {
       return refused(
         "too_many_waiting",
         `The Owner already has ${String(maxWaitingPerCaller)} questions of yours to answer. Wait for those first.`,
       );
     }
+    // Counted before anything is awaited, so calls made at once all count.
+    asking.set(callerKey, asked + 1);
     given.onWaiting?.();
     const check = () => recheck(caller, server, tool, given.stillCaller);
-    const end = await ask(
-      callId,
-      caller,
-      server,
-      tool,
-      shown,
-      given.signal,
-      async () => {
-        const checked = await check();
-        return "result" in checked ? checked : undefined;
-      },
-    );
+    let end: Awaited<ReturnType<typeof ask>>;
+    try {
+      end = await ask(
+        callId,
+        caller,
+        server,
+        tool,
+        shown,
+        given.signal,
+        async () => {
+          const checked = await check();
+          return "result" in checked ? checked : undefined;
+        },
+      );
+    } finally {
+      const left = (asking.get(callerKey) ?? 1) - 1;
+      if (left === 0) {
+        asking.delete(callerKey);
+      } else {
+        asking.set(callerKey, left);
+      }
+    }
     if ("stopped" in end) {
       return end.stopped;
     }
@@ -794,7 +811,7 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
     if (end.answer === "refused") {
       return refused(
         "owner_refused",
-        `The Owner refused this use of ${tool.name}. Do not try it again: carry on without it, and say so.`,
+        `The Owner refused this use of ${mcpOfferedName(server.slug, tool.name)}. Do not try it again: carry on without it, and say so.`,
       );
     }
     // Allowed: but only what is still allowed is done (FR-293).
@@ -819,10 +836,13 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
 
   /** A call's inputs, as its record keeps them. */
   function recorded(inputs: string): string {
-    const text = redactor.redactText(inputs).replaceAll("\\u0000", "");
-    return text.length <= maxRecordedInputs
+    const text = redactedStart(redactor, inputs, maxRecordedInputs).replaceAll(
+      "\\u0000",
+      "",
+    );
+    return inputs.length <= maxRecordedInputs
       ? text
-      : `${text.slice(0, maxRecordedInputs)}… (${String(text.length)} characters)`;
+      : `${text}… (${String(inputs.length)} characters)`;
   }
 }
 

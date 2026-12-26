@@ -2,7 +2,7 @@ import { postgresTest } from "@ai-office/db/testing";
 import { visibleText, type McpServerState } from "@ai-office/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { mcpOfferedName } from "./calls.ts";
+import { mcpOfferedName } from "./offered.ts";
 import { databaseMcpServerStore } from "./store.ts";
 import {
   ada,
@@ -288,7 +288,8 @@ describe("MCP Servers through the Gateway", () => {
   });
 
   it("renews a sign-in once for two calls at the same time", async () => {
-    const at = await start();
+    let time = new Date();
+    const at = await start({ now: () => time });
     const fake = await at.fake({
       oauth: { registration: true, expiresIn: 30 },
     });
@@ -306,6 +307,7 @@ describe("MCP Servers through the Gateway", () => {
     ]);
     const agent = await at.client(ada);
     const renewals = fake.renewals;
+    time = new Date(time.getTime() + 31_000);
     // It expires in under a minute, so each call begins with a renewal.
     const results = await Promise.all([
       agent.callTool("notion__read_messages", {}),
@@ -380,8 +382,9 @@ describe("MCP Servers through the Gateway", () => {
       { name: "delete_channel" },
     ];
     await at.servers.test(id);
-    await at.notice("added a tool");
+    // One Notice for both, which says what callers can no longer use.
     await at.notice("changed a tool");
+    expect(at.notices.filter(({ open }) => open)).toHaveLength(1);
     expect(names(await agent.listTools())).toEqual(["slack__send_message"]);
     await expect(agent.callTool("slack__read_messages", {})).rejects.toThrow();
     const { tools } = await at.servers.detail(id);
@@ -432,7 +435,7 @@ describe("MCP Servers through the Gateway", () => {
       isError: true,
       text: expect.stringContaining("paused Slack") as string,
     });
-    await at.servers.update(id, { paused: false });
+    await at.servers.update(id, { paused: false }, { proved: true });
     await call();
     expect(fake.calls).toHaveLength(2);
     // A key taken away ends it too.
@@ -609,10 +612,10 @@ describe("MCP Servers through the Gateway", () => {
       expect(
         await waitingWhile(() => at.servers.update(id, { paused: true })),
       ).toContain("paused");
-      await at.servers.update(id, { paused: false });
+      await at.servers.update(id, { paused: false }, { proved: true });
       expect(
         await waitingWhile(() => at.set(id, "send_message", "off")),
-      ).toContain("turned send_message off");
+      ).toContain("turned slack__send_message off");
       await at.set(id, "send_message", "ask");
       expect(
         await waitingWhile(() =>
@@ -745,7 +748,11 @@ describe("MCP Servers through the Gateway", () => {
       });
       expect(at.notices).toHaveLength(1);
       fake.failure = undefined;
-      await at.servers.update(id, { token: "the-good-token" });
+      await at.servers.update(
+        id,
+        { token: "the-good-token" },
+        { proved: true },
+      );
       expect((await stateOf(at))?.state).toBe("working");
     });
 
@@ -794,7 +801,7 @@ describe("MCP Servers through the Gateway", () => {
       await at.servers.update(id, { paused: true });
       expect((await stateOf(at))?.state).toBe("paused");
       fake.delayMs = 0;
-      await at.servers.update(id, { paused: false });
+      await at.servers.update(id, { paused: false }, { proved: true });
       expect((await stateOf(at))?.state).toBe("working");
     });
 
@@ -917,8 +924,8 @@ describe("MCP Servers through the Gateway", () => {
       access: [],
     });
     const id = imported?.id ?? "";
-    await at.servers.update(id, { token: "secret-token" });
-    await at.servers.update(id, { paused: false });
+    await at.servers.update(id, { token: "secret-token" }, { proved: true });
+    await at.servers.update(id, { paused: false }, { proved: true });
     expect((await at.servers.detail(id)).tools).toMatchObject([
       {
         name: "read_messages",

@@ -1,5 +1,5 @@
 -- from: a2af993c430ea94944186a8e708b3002e448513c9d9437f57181beddbbd50a86
--- to: 30c8a29e3d5d5ceb4b7e7fe50d3c5c6f547407184eba82e3796ac19ba32ebd77
+-- to: 73dd8fe368424f164409ab43c03cc92156eee65e4c98584f12c6b90f9e0e1bf5
 -- MCP Servers (ADR 0027): the servers the Owner adds, their tools, who may
 -- use them and the calls made. There are none until the Owner adds one. A
 -- Notice can also hold what it is about word for word: the inputs of a call
@@ -88,6 +88,7 @@ CREATE TABLE "mcp_servers" (
 	"calls_per_minute" integer DEFAULT 60 NOT NULL,
 	"max_result_bytes" integer DEFAULT 1048576 NOT NULL,
 	"notice_id" text,
+	"tools_notice_id" text,
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "mcp_servers_slug_unique" UNIQUE("slug"),

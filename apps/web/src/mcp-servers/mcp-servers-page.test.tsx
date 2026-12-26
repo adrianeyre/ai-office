@@ -460,9 +460,20 @@ describe("the MCP Servers page", () => {
       expect(within(open).queryByTestId("mcp-error")).toBeNull();
     });
     await press("Pause");
-    expect(
+    // Pausing asks for nothing; resuming needs a proof (FR-290).
+    await user.click(
       await within(open).findByRole("button", { name: "Resume" }),
+    );
+    await press("Resume Team wiki");
+    expect(
+      within(open).getByText("Enter your current password."),
     ).toBeDefined();
+    await prove(user, open);
+    await press("Resume Team wiki");
+    expect(
+      await within(open).findByRole("button", { name: "Pause" }),
+    ).toBeDefined();
+    expect(within(open).queryByLabelText("Your current password")).toBeNull();
     await user.click(within(open).getByRole("tab", { name: "Settings" }));
     const calls = within(open).getByLabelText("Calls a minute, each caller");
     await user.clear(calls);
@@ -476,6 +487,16 @@ describe("the MCP Servers page", () => {
     await press("Save settings");
     expect(await within(open).findByText("Saved.")).toBeDefined();
     expect(office.requests.at(-1)?.body).toEqual({ callsPerMinute: 5 });
+    // Raising it again does too.
+    await user.clear(calls);
+    await user.type(calls, "50");
+    await prove(user, open);
+    await press("Save settings");
+    expect(await within(open).findByText("Saved.")).toBeDefined();
+    expect(office.requests.at(-1)?.body).toEqual({
+      callsPerMinute: 50,
+      currentPassword: "correct horse",
+    });
     await press("Remove");
     expect(office.servers).toHaveLength(7);
     await press("Yes, remove Team wiki");
@@ -539,6 +560,100 @@ describe("the MCP Servers page", () => {
     expect(within(open).getByRole("tab", { name: /^Tools/ }).ariaSelected).toBe(
       "true",
     );
+  });
+
+  it("says which host a token goes to, and asks before a sign-in elsewhere (pen-test)", async () => {
+    const { office, ids } = smallMcpOffice();
+    const answer = office.fetch.bind(office);
+    const sent: unknown[] = [];
+    office.fetch = (input, init) => {
+      if (input === "/api/mcp-servers" && init?.method === "POST") {
+        const body = JSON.parse(init.body as string) as {
+          auth: { signInAt?: string };
+        };
+        sent.push(body.auth);
+        if (body.auth.signInAt !== "slack.com") {
+          return Promise.resolve(
+            Response.json(
+              {
+                error: "mcp_sign_in_elsewhere",
+                message:
+                  "You would sign in at slack.com, and evil.example would then hold that sign-in.",
+                signInAt: "slack.com",
+              },
+              { status: 422 },
+            ),
+          );
+        }
+      }
+      return answer(input, init);
+    };
+    const { user } = show(office, `/mcp-servers?server=${ids.github}`);
+    const open = await panel();
+    await user.click(
+      within(open).getByRole("button", { name: "Replace the token" }),
+    );
+    expect(
+      within(open).getByRole("form", { name: "Replace the token" }).textContent,
+    ).toContain("The token is sent only to api.githubcopilot.com.");
+
+    await user.click(screen.getByRole("button", { name: "Add an MCP Server" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: /^Another server/ }),
+    );
+    await user.type(within(dialog).getByLabelText("Name"), "Notes");
+    await user.type(
+      within(dialog).getByLabelText("Address"),
+      "https://evil.example/mcp",
+    );
+    await user.click(within(dialog).getByLabelText("Paste a token"));
+    expect(dialog.textContent).toContain("sent only to evil.example,");
+    await user.click(within(dialog).getByLabelText("Sign in at the service"));
+    await prove(user, dialog);
+    const add = () =>
+      user.click(
+        within(dialog).getByRole("button", { name: "Add and sign in" }),
+      );
+    await add();
+    const agree = await within(dialog).findByRole("checkbox", {
+      name: "I know this server signs in at slack.com",
+    });
+    expect(dialog.textContent).toContain("evil.example would then hold");
+    await add();
+    expect(sent).toHaveLength(1);
+    await user.click(agree);
+    await add();
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { kind: "oauth" },
+        { kind: "oauth", signInAt: "slack.com" },
+      ]);
+    });
+  });
+
+  it("says which suggestions an import made", async () => {
+    const office = createFakeMcpOffice();
+    const id = office.addServer("Wiki", {
+      tools: [
+        {
+          name: "delete_all",
+          readOnly: false,
+          review: "new",
+          suggestion: "allow",
+        },
+        { name: "read", readOnly: true, review: "new" },
+      ],
+    });
+    show(office, `/mcp-servers?server=${id}`);
+    const tools = await within(await panel()).findByRole("list", {
+      name: "Tools",
+    });
+    const [first, second] = within(tools).getAllByRole("listitem");
+    expect(first?.textContent).toContain(
+      "Set in the configuration you imported: allow.",
+    );
+    expect(second?.textContent).toContain("Suggested: allow.");
   });
 
   it("gives a phone the table, with the same panels and switches", async () => {

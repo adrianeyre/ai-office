@@ -665,7 +665,9 @@ connects, lists the server's tools, or says why it could not.
   Otherwise register an app of your own there with the callback address
   the form shows (`<PUBLIC_URL>/mcp-servers/callback`), and paste its
   client ID and secret. **Paste a token** and **No sign-in** are the other
-  two. Access is renewed before it expires.
+  two. Access is renewed before it expires. The form says which host a token
+  goes to. If a server would have you sign in at a host that is not plainly
+  its own, AI Office names both and asks you to agree first.
 - **The address** is `https://`, and is refused if it is, resolves to or
   redirects to an internal host, as any address you give is
   ([Internal addresses](#internal-addresses)). List a server of your own in
@@ -693,9 +695,10 @@ Everything starts off: every tool, and access for every Agent and key.
   key's card in API Key Management. Reviewers, the Communications Agent and
   the Terminal cannot use tools; the page says why. A Manager uses them in
   its chat, where its AI Provider gives it a session.
-- **Loosening needs proof.** Giving access, and moving a tool towards
-  Allow, ask for your password again. A session begun with an API key
-  cannot do either. Tightening never asks. Every change applies from the
+- **Loosening needs proof.** Giving access, moving a tool towards Allow,
+  resuming a paused server, raising a limit, and importing a configuration
+  that adds a server or raises a limit ask for your password again. A
+  session begun with an API key cannot do any of them. Tightening never asks. Every change applies from the
   next call.
 - **An API key acts as you.** Whoever holds an allowed key uses the service
   as the account you signed in with. Give an app its own key.
@@ -708,7 +711,9 @@ Everything starts off: every tool, and access for every Agent and key.
 The call waits while a Notice shows who wants to use which tool, and its
 exact inputs. **Allow once** runs that one call with those inputs.
 **Refuse** tells the caller. After 10 minutes, or if AI Office restarts,
-the caller is told it was not answered. Removing the access, or pausing or
+the caller is told it was not answered. Inputs that hold what looks like a
+credential are refused without asking, since a Notice never shows one.
+Removing the access, or pausing or
 removing the server, refuses the calls that wait.
 
 #### When something breaks

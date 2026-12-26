@@ -422,6 +422,11 @@ export type ConfigurationChange = z.infer<typeof configurationChangeSchema>;
 export const configurationPreviewSchema = z.object({
   changes: z.array(configurationChangeSchema),
   problems: z.array(z.string()),
+  /**
+   * Whether applying it needs a fresh proof of the Owner (MCP Servers PRD,
+   * FR-290): it adds an MCP Server, or raises one's limits.
+   */
+  needsProof: z.boolean().default(false),
 });
 export type ConfigurationPreview = z.infer<typeof configurationPreviewSchema>;
 

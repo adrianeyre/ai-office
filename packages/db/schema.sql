@@ -849,6 +849,7 @@ CREATE TABLE "mcp_servers" (
 	"calls_per_minute" integer DEFAULT 60 NOT NULL,
 	"max_result_bytes" integer DEFAULT 1048576 NOT NULL,
 	"notice_id" text,
+	"tools_notice_id" text,
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "mcp_servers_slug_unique" UNIQUE("slug"),

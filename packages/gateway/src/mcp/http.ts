@@ -99,7 +99,7 @@ export async function readDetails(response: Response): Promise<string> {
   let text = "";
   const decoder = new TextDecoder();
   try {
-    for await (const chunk of chunksOf(response, 16 * 1024)) {
+    for await (const chunk of chunksOf(response, 64 * 1024)) {
       text += decoder.decode(chunk, { stream: true });
     }
   } catch {

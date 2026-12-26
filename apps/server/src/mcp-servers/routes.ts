@@ -1,4 +1,8 @@
-import { McpServerError, type McpServers } from "@ai-office/gateway";
+import {
+  McpServerError,
+  shownDetails,
+  type McpServers,
+} from "@ai-office/gateway";
 import {
   addMcpServerRequestSchema,
   createRedactor,
@@ -33,6 +37,7 @@ const statusFor: Record<McpServerErrorCode, number> = {
   [mcpServerErrorCodes.notUsable]: 422,
   [mcpServerErrorCodes.clientNeeded]: 422,
   [mcpServerErrorCodes.signInFailed]: 422,
+  [mcpServerErrorCodes.signInElsewhere]: 422,
   [mcpServerErrorCodes.callerUnable]: 409,
   [mcpServerErrorCodes.callerNotFound]: 404,
   [mcpServerErrorCodes.toolChanged]: 409,
@@ -43,6 +48,7 @@ const statusFor: Record<McpServerErrorCode, number> = {
 const does = {
   add: "lets AI Office use an outside service",
   signIn: "signs AI Office in to an outside service",
+  update: "lets callers use an outside service, or use more of it",
   tools: "lets Agents and API keys do more with an outside service",
   access: "lets an Agent or API key use an outside service",
 };
@@ -76,13 +82,14 @@ export function registerMcpServerRoutes(
       if (!(error instanceof McpServerError)) {
         throw error;
       }
-      const body: ApiError & { details?: string } = {
+      const body: ApiError & { details?: string; signInAt?: string } = {
         error: error.code,
         message: redactor.redactText(error.message),
         // The server's own words, for the page's Details: plain text.
         ...(error.details === undefined
           ? {}
-          : { details: redactor.redactText(error.details) }),
+          : { details: shownDetails(redactor, error.details) }),
+        ...(error.signInAt === undefined ? {} : { signInAt: error.signInAt }),
       };
       return reply.code(statusFor[error.code]).send(body);
     }
@@ -175,20 +182,23 @@ export function registerMcpServerRoutes(
         return sendInvalidRequest(reply, parsed.error);
       }
       const { currentPassword, code, ...changes } = parsed.data;
-      if (
-        changes.token !== undefined &&
-        !(await proveOwner(
-          request,
-          reply,
-          { currentPassword, code },
-          { does: does.signIn },
-        ))
-      ) {
-        return reply;
-      }
-      return answering(reply, () =>
-        servers.update(request.params.serverId, changes),
-      );
+      const { serverId } = request.params;
+      return answering(reply, async () => {
+        // Pausing, and lowering a limit, need none: they only tighten.
+        const needed = await servers.needsProof(serverId, changes);
+        if (
+          needed &&
+          !(await proveOwner(
+            request,
+            reply,
+            { currentPassword, code },
+            { does: changes.token === undefined ? does.update : does.signIn },
+          ))
+        ) {
+          return reply;
+        }
+        return servers.update(serverId, changes, { proved: needed });
+      });
     },
   );
 

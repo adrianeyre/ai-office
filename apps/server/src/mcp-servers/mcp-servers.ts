@@ -188,6 +188,9 @@ export function createOfficeMcp(options: OfficeMcpOptions): OfficeMcp {
           onSecret: (secret: string) => {
             redactor.register(secret);
           },
+          onSecretGone: (secret: string) => {
+            redactor.unregister(secret);
+          },
         }),
     ...(options.now === undefined ? {} : { now: options.now }),
   });
@@ -207,6 +210,17 @@ export function createOfficeMcp(options: OfficeMcpOptions): OfficeMcp {
         return notice.id;
       },
       close,
+      async isOpen(id) {
+        try {
+          const { dismissedAt, actedAt } = await notices.get(id);
+          return dismissedAt === null && actedAt === null;
+        } catch (error) {
+          if (error instanceof NoticeError) {
+            return false;
+          }
+          throw error;
+        }
+      },
     },
     scopesFor: (service) => mcpGalleryEntry(service)?.scopes,
     ...(options.checkIntervalMs === undefined
@@ -265,7 +279,7 @@ export function createOfficeMcp(options: OfficeMcpOptions): OfficeMcp {
   };
   notices.registerAction(allowOnce, async (notice) => {
     const by = await currentChangedBy()();
-    if (by.kind === "api_key") {
+    if (by.kind !== "password") {
       // An API key could otherwise allow its own calls (FR-290).
       throw new NoticeError(
         noticeErrorCodes.actionFailed,

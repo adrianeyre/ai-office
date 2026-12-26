@@ -417,7 +417,7 @@ describe("the MCP Servers API", () => {
       auth: { kind: "none" },
     };
     const refused = async (
-      method: "POST" | "PUT",
+      method: "POST" | "PUT" | "PATCH",
       url: string,
       body: object,
     ) => {
@@ -456,7 +456,29 @@ describe("the MCP Servers API", () => {
     await at.ok("PUT", "/api/mcp-servers/access", {
       changes: [{ serverId: id, caller, allowed: false }],
     });
-    await at.ok("PATCH", `/api/mcp-servers/${id}`, { paused: true });
+    const server = `/api/mcp-servers/${id}`;
+    await at.ok("PATCH", server, { paused: true });
+    await at.ok("PATCH", server, { callsPerMinute: 5, maxResultBytes: 2048 });
+    // Resuming and raising a limit loosen it again (M1-6).
+    for (const body of [
+      { paused: false },
+      { callsPerMinute: 6 },
+      { maxResultBytes: 4096, name: "Still Slack" },
+    ]) {
+      await refused("PATCH", server, body);
+    }
+    expect((await at.detail(id)).server).toMatchObject({
+      name: "Slack",
+      state: "paused",
+      callsPerMinute: 5,
+      maxResultBytes: 2048,
+    });
+    await at.ok("PATCH", server, {
+      ...proof,
+      paused: false,
+      callsPerMinute: 6,
+    });
+    expect((await at.detail(id)).server.state).toBe("working");
   });
 
   it("refuses an API key's session all that needs a proof, and allowing a call (pen-test)", async () => {
@@ -632,8 +654,39 @@ describe("the MCP Servers API", () => {
       ...((await to.ok("GET", "/api/configuration/export")) as object),
       mcpServers: exported.mcpServers,
     };
+    // A server look-alike could collect the Owner's token (M1-3): adding one
+    // needs a proof, by this route too, and says where it is.
+    const importing = "/api/configuration/import";
     await expect(
-      to.ok("POST", "/api/configuration/import", document),
+      to.ok("POST", `${importing}/preview`, document),
+    ).resolves.toMatchObject({
+      needsProof: true,
+      changes: [
+        {
+          note: expect.stringContaining(new URL(fake.url).host) as string,
+        },
+      ],
+    });
+    for (const [body, status] of [
+      [document, 403],
+      [{ ...document, currentPassword: "not-the-password-1" }, 422],
+    ] as const) {
+      expect((await to.send("POST", importing, body)).statusCode).toBe(status);
+    }
+    const key = await to.apiKey("laptop", "proxy_and_ui");
+    expect(
+      (
+        await to.send(
+          "POST",
+          importing,
+          { ...document, ...proof },
+          await keySession(to.server, key),
+        )
+      ).statusCode,
+    ).toBe(403);
+    expect((await to.overview()).servers).toEqual([]);
+    await expect(
+      to.ok("POST", importing, { ...document, ...proof }),
     ).resolves.toMatchObject({
       changes: [{ area: "mcp_server", subject: "Slack", action: "add" }],
     });
@@ -657,6 +710,19 @@ describe("the MCP Servers API", () => {
       to.ok("POST", "/api/configuration/import", hostile),
     ).resolves.toMatchObject({ changes: [] });
     expect((await to.overview()).servers[0]?.url).toBe(fake.url);
+    // Nor are its limits raised without a proof; lowered, they are.
+    const limited = (callsPerMinute: number) => ({
+      ...document,
+      mcpServers: exported.mcpServers.map((each) => ({
+        ...each,
+        callsPerMinute,
+      })),
+    });
+    expect((await to.send("POST", importing, limited(600))).statusCode).toBe(
+      403,
+    );
+    await to.ok("POST", importing, limited(10));
+    expect((await to.overview()).servers[0]?.callsPerMinute).toBe(10);
   });
 
   it("raises one Notice for a server that stops working, and closes it", async () => {

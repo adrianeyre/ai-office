@@ -363,11 +363,23 @@ const oauthClientShape = {
   clientSecret: pastedSecret("client secret").optional(),
 };
 
+/**
+ * The host the Owner agreed to sign in at, where it is not plainly the
+ * server's own: asked for with `mcpServerErrorCodes.signInElsewhere`.
+ */
+const signInAtShape = {
+  signInAt: z.string().min(1).max(300).optional(),
+};
+
 /** How to sign in to a server being added. */
 export const mcpNewAuthSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("none") }),
   z.strictObject({ kind: z.literal("token"), token: pastedSecret("token") }),
-  z.strictObject({ kind: z.literal("oauth"), ...oauthClientShape }),
+  z.strictObject({
+    kind: z.literal("oauth"),
+    ...oauthClientShape,
+    ...signInAtShape,
+  }),
 ]);
 export type McpNewAuth = z.infer<typeof mcpNewAuthSchema>;
 
@@ -382,7 +394,10 @@ export const addMcpServerRequestSchema = z.strictObject({
 });
 export type AddMcpServerRequest = z.input<typeof addMcpServerRequestSchema>;
 
-/** The body of `PATCH /api/mcp-servers/:id`. A new token needs a proof. */
+/**
+ * The body of `PATCH /api/mcp-servers/:id`. A new token, resuming, and
+ * raising a limit each need a proof (FR-290).
+ */
 export const updateMcpServerRequestSchema = z
   .strictObject({
     ...ownerProofShape,
@@ -407,6 +422,7 @@ export type UpdateMcpServerRequest = z.infer<
 export const mcpSignInRequestSchema = z.strictObject({
   ...ownerProofShape,
   ...oauthClientShape,
+  ...signInAtShape,
 });
 export type McpSignInRequest = z.infer<typeof mcpSignInRequestSchema>;
 
@@ -524,6 +540,7 @@ export const mcpRefusals = [
   "too_many_calls",
   "too_many_waiting",
   "inputs_too_large",
+  "inputs_hidden",
   "screened",
   "owner_refused",
   "caller_gone",
@@ -540,6 +557,7 @@ export const mcpRefusalNames: Readonly<Record<McpRefusal, string>> = {
   too_many_calls: "Over its limit of calls a minute",
   too_many_waiting: "Too many questions already waiting for you",
   inputs_too_large: "Its inputs were too large",
+  inputs_hidden: "Its inputs held what looks like a credential",
   screened: "Stopped by the tool-call screen",
   owner_refused: "Refused by the Owner",
   caller_gone: "The caller stopped waiting",
@@ -771,6 +789,8 @@ export const mcpServerErrorCodes = {
   clientNeeded: "mcp_client_needed",
   /** The sign-in could not be started or finished. */
   signInFailed: "mcp_sign_in_failed",
+  /** It would sign the Owner in at another service's address: say so first. */
+  signInElsewhere: "mcp_sign_in_elsewhere",
   /** The caller cannot use tools; `message` says why. */
   callerUnable: "mcp_caller_unable",
   callerNotFound: "mcp_caller_not_found",
@@ -784,11 +804,14 @@ export type McpServerErrorCode =
 /**
  * Text of a server's or a caller's as the Owner reads it: what cannot be
  * seen (control and formatting characters, such as those that reverse the
- * reading order) is written out, so what the Owner reads is all there is.
+ * reading order, and every space but the usual one) is written out, so what
+ * the Owner reads is all there is.
  */
 export const visibleText = (text: string): string =>
   text.replaceAll(
-    /(?![\n\t])[\p{Cc}\p{Cf}\p{Co}\p{Cs}\u2028\u2029\u115f\u1160\u3164\uffa0]/gu,
+    // An emoji's own variation selector is left: it changes how the emoji
+    // looks, and nothing is hidden by it.
+    /(?![\n\t ]|(?<=\p{Extended_Pictographic})\ufe0f)[\p{Cc}\p{Cf}\p{Cn}\p{Co}\p{Cs}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/gu,
     (character) => {
       const code = (character.codePointAt(0) ?? 0).toString(16);
       return `\\u${code.length > 4 ? `{${code}}` : code.padStart(4, "0")}`;

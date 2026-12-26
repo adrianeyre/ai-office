@@ -773,6 +773,9 @@ moved, copied or rebuilt.
 - **API.** `GET /api/configuration/export` answers the file
   (`configurationSchema` in `@ai-office/shared`) as a download; `POST
   /api/configuration/import/preview` with the file answers `{"changes",
-  "problems"}`; `POST /api/configuration/import` applies it and answers the
+  "problems", "needsProof"}`; `POST /api/configuration/import` applies it
+  (with `currentPassword`, and `code` when TOTP is on, beside the file's own
+  fields when `needsProof`: it adds an MCP Server or raises one's limits) and
+  answers the
   same, or `409 configuration_conflicts` with the problems. A file that is
   not an export of this version is `400`.

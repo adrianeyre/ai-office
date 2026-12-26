@@ -64,6 +64,8 @@ export const mcpCallsQuery = (serverId: string, caller?: McpCallerRef) =>
 /** What an MCP Servers request was refused with: maybe the server's words. */
 export interface McpApiError extends ApiError {
   readonly details?: string;
+  /** The host to agree to sign in at, where it is not the server's own. */
+  readonly signInAt?: string;
 }
 
 /** The refusal `response` carries, or a general one. */
@@ -80,6 +82,7 @@ export async function readMcpError(response: Response): Promise<McpApiError> {
       ? { problems: body.problems.map(String) }
       : {}),
     ...(typeof body?.details === "string" ? { details: body.details } : {}),
+    ...(typeof body?.signInAt === "string" ? { signInAt: body.signInAt } : {}),
   };
 }
 

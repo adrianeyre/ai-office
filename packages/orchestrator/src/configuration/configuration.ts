@@ -119,8 +119,13 @@ export interface ConfigurationService {
   /**
    * Imports `configuration`, answering what changed. Throws a
    * `ConfigurationError`, changing nothing, when its preview has problems.
+   * One that `needsProof` asks `prove` for a fresh proof of the Owner first,
+   * and changes nothing, answering undefined, without one.
    */
-  import(configuration: Configuration): Promise<ConfigurationPreview>;
+  import(
+    configuration: Configuration,
+    prove?: () => Promise<boolean>,
+  ): Promise<ConfigurationPreview | undefined>;
 }
 
 export interface ConfigurationOptions {
@@ -215,6 +220,8 @@ const roleOf = (role: RoleRecord): ConfigurationRole => ({
 /** One thing an import does, and what the preview says of it. */
 interface Step {
   readonly change: ConfigurationChange;
+  /** Whether it needs a fresh proof of the Owner (FR-290). */
+  readonly needsProof?: boolean;
   /** Absent for what another step does, such as a new Floor's Agents. */
   readonly apply?: () => Promise<void>;
 }
@@ -375,9 +382,11 @@ export function createConfiguration(
       fields: readonly string[],
       apply?: () => Promise<unknown>,
       note: string | null = null,
+      needsProof = false,
     ) => {
       steps.push({
         change: { area, subject, action, fields: [...fields], note },
+        needsProof,
         ...(apply === undefined
           ? {}
           : {
@@ -524,7 +533,8 @@ export function createConfiguration(
           "add",
           [],
           () => mcpServers.addImported(server),
-          "It is paused, with every tool off and allowed for nobody, until you sign in to it and confirm its tools.",
+          `It is at ${new URL(server.url).host}. It is paused, with every tool off and allowed for nobody, until you sign in to it and confirm its tools.`,
+          true,
         );
         continue;
       }
@@ -534,8 +544,15 @@ export function createConfiguration(
       }: ConfigurationMcpServer) => ({ callsPerMinute, maxResultBytes });
       const fields = differing(limitsOf(current), limitsOf(server));
       if (fields.length > 0) {
-        step("mcp_server", server.name, "change", fields, () =>
-          mcpServers.setLimits(server.name, limitsOf(server)),
+        step(
+          "mcp_server",
+          server.name,
+          "change",
+          fields,
+          () => mcpServers.setLimits(server.name, limitsOf(server)),
+          null,
+          server.callsPerMinute > current.callsPerMinute ||
+            server.maxResultBytes > current.maxResultBytes,
         );
       }
     }
@@ -1434,6 +1451,7 @@ export function createConfiguration(
   }): ConfigurationPreview => ({
     changes: steps.map(({ change }) => change),
     problems: [...problems],
+    needsProof: steps.some(({ needsProof }) => needsProof === true),
   });
 
   // One import at a time, each planned against what is here as it starts.
@@ -1446,11 +1464,15 @@ export function createConfiguration(
       return previewOf(await plan(configuration));
     },
 
-    import(configuration) {
+    import(configuration, prove = () => Promise.resolve(false)) {
       const done = importing.then(async () => {
         const planned = await plan(configuration);
         if (planned.problems.length > 0) {
           throw new ConfigurationError(planned.problems);
+        }
+        const preview = previewOf(planned);
+        if (preview.needsProof && !(await prove())) {
+          return undefined;
         }
         for (const { apply } of planned.steps) {
           await apply?.();
@@ -1461,7 +1483,7 @@ export function createConfiguration(
             settingChange("configuration.imported", null, planned.steps.length),
           ]);
         }
-        return previewOf(planned);
+        return preview;
       });
       importing = done.catch(() => undefined);
       return done;

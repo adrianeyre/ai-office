@@ -2,6 +2,7 @@ import {
   loosensMcpTool,
   mcpServerDetailSchema,
   mcpToolSettings,
+  suggestedMcpSetting,
   visibleText,
   type McpServer,
   type McpTool,
@@ -57,6 +58,13 @@ const labelWords = (readOnly: boolean | null): string =>
     : readOnly === false
       ? "The server says it makes changes"
       : "The server does not say whether it only reads";
+
+/**
+ * Whether a tool's suggestion came from the configuration it was imported
+ * with: it is not the one AI Office makes itself.
+ */
+const fromImport = ({ readOnly, suggestion }: McpTool): boolean =>
+  suggestion !== suggestedMcpSetting(readOnly);
 
 /** What a tool says, as text two versions of it are compared in. */
 const definitionText = (tool: McpToolDefinition): string =>
@@ -192,7 +200,10 @@ function ToolRow({
       )}
       {tool.setting !== tool.suggestion && chosen === undefined && (
         <p className="text-xs text-muted-foreground">
-          Suggested: {settingNames[tool.suggestion].toLowerCase()}.
+          {fromImport(tool)
+            ? "Set in the configuration you imported"
+            : "Suggested"}
+          : {settingNames[tool.suggestion].toLowerCase()}.
         </p>
       )}
     </li>
@@ -324,6 +335,8 @@ export function ToolSettings({ server }: { server: McpServer }) {
             {waiting.length === 1 ? "is" : "are"} off until you choose. AI
             Office suggests allowing those said to only read, and asking for the
             rest.
+            {waiting.some(fromImport) &&
+              " Where the configuration you imported says something else, that is what is suggested: check each."}
           </p>
           <Button
             type="button"

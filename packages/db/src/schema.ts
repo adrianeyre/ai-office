@@ -3613,6 +3613,8 @@ export const mcpServers = pgTable(
     maxResultBytes: integer("max_result_bytes").notNull().default(1048576),
     /** The action Notice that says it needs the Owner; null for none. */
     noticeId: text("notice_id"),
+    /** The one that says its tools wait for a review; null for none. */
+    toolsNoticeId: text("tools_notice_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },

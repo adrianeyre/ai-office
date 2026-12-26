@@ -52,7 +52,7 @@ Agents and the Owner's own tools can use outside services, such as Slack and Gma
 - **FR-277 (what one is):** an MCP Server has a name, an address, a way to sign in, tools with settings, and the callers allowed to use it. The same service may be added more than once, with different accounts.
 - **FR-278 (adding):** from a gallery (Slack, Gmail, Google Drive, Google Calendar, GitHub, Notion, Linear, Atlassian) or by any address. A gallery entry gives the service's steps and the exact callback address to copy. An entry ships only once checked against the real service.
 - **FR-279 (addresses):** Streamable HTTP over `https://`, held to ADR 0007 when entered, before each connection and on each redirect. The current MCP version (2026-07-28) and the earlier versions the gallery's services use are supported.
-- **FR-280 (signing in):** OAuth, a pasted token, or none. OAuth uses PKCE, and an app the Owner registered or automatic registration where the service offers it. Access is renewed before it expires.
+- **FR-280 (signing in):** OAuth, a pasted token, or none. OAuth uses PKCE, and an app the Owner registered or automatic registration where the service offers it. Access is renewed before it expires. Where a server would send the Owner to sign in at a host that is not plainly its own, they are told both and agree first.
 - **FR-281 (credentials):** sealed at rest, never shown again, and sent only to their own server. They never reach a sandbox, a Model, a caller, a log or an export.
 - **FR-282 (pausing):** **Pause** refuses calls at once and keeps the set-up. **Resume** checks the server first.
 - **FR-283 (removing):** the Owner sees who loses access and confirms. Credentials, access and waiting calls go, and past records stay. The sign-in is withdrawn at the service where it can be; otherwise the page says to do it there.
@@ -65,7 +65,7 @@ Agents and the Owner's own tools can use outside services, such as Slack and Gma
 - **FR-287 (tool settings):** each tool is **allow**, **ask** or **off**, for every caller with access. An off tool is not listed to callers. Every tool starts off.
 - **FR-288 (suggestions):** AI Office suggests allow for tools the server says only read, and ask for the rest. Nothing applies until the Owner confirms.
 - **FR-289 (changed tools):** a tool added later starts off, with a Notice. One whose description or inputs change goes off until the Owner reviews what changed.
-- **FR-290 (proof of the Owner):** adding a server, giving access, and changing a tool from off to ask or allow, or from ask to allow, need a fresh proof of the Owner. A session begun with an API key cannot give it. Tightening never needs one.
+- **FR-290 (proof of the Owner):** adding a server, giving access, changing a tool from off to ask or allow, or from ask to allow, resuming a paused server, raising a limit, and importing a configuration that does any of these need a fresh proof of the Owner. A session begun with an API key cannot give it. Tightening never needs one.
 - **FR-291 (warning):** the page warns when one Agent can both read outside content and use, without asking, a tool not marked as only reading.
 
 ### 6.3 Calls
@@ -73,7 +73,7 @@ Agents and the Owner's own tools can use outside services, such as Slack and Gma
 - **FR-292 (one address):** the AI Gateway serves MCP at one address, with a Gateway Key. It lists only the tools that caller may use, each named with its server.
 - **FR-293 (checked every call):** the key, access, server state and tool setting are checked on each call, so a change applies to the next.
 - **FR-294 (Agents):** an allowed Agent's sandbox, and an allowed Manager's chat session, are given the Gateway's address and nothing else new. An Agent whose agent tool cannot use it is shown as unable to use tools, with the reason.
-- **FR-295 (ask):** the call waits while an action Notice shows the caller, the tool and its exact inputs, with **Allow once** and **Refuse**. After 10 minutes, or if AI Office restarts, the caller is told it was not answered. An approval covers that one call, and one given after the caller has gone does nothing.
+- **FR-295 (ask):** the call waits while an action Notice shows the caller, the tool and its exact inputs, with **Allow once** and **Refuse**. Inputs that hold what looks like a credential are refused unasked, since the Notice could not show them whole. After 10 minutes, or if AI Office restarts, the caller is told it was not answered. An approval covers that one call, and one given after the caller has gone does nothing.
 - **FR-296 (untrusted results):** results reach Agents marked as untrusted data. An Agent's call goes through the tool-call screen (FR-17), when it is on, before it is forwarded.
 - **FR-297 (limits):** 60 calls a minute for each caller on each server by default, set by the Owner, and a size limit on results. A caller over a limit is told which.
 - **FR-298 (records):** each call's caller, server, tool, outcome, duration and redacted inputs are kept as long as Gateway request metadata. Results are never stored. Agents' calls are events in the Activity Feed; API keys' are in the server's history only.

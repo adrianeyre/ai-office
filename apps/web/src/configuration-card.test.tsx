@@ -134,7 +134,7 @@ afterEach(() => {
 
 describe("configuration in Admin", () => {
   it("downloads the export", async () => {
-    stubServer({ changes: [], problems: [] });
+    stubServer({ changes: [], problems: [], needsProof: false });
     const view = await card();
     const link = view.getByRole("link", { name: "Export configuration" });
     expect(link.getAttribute("href")).toBe("/api/configuration/export");
@@ -167,6 +167,7 @@ describe("configuration in Admin", () => {
         },
       ],
       problems: [],
+      needsProof: false,
     });
     const user = userEvent.setup();
     const view = await card();
@@ -214,12 +215,51 @@ describe("configuration in Admin", () => {
     ]);
   });
 
+  it("asks for a proof before it adds an MCP Server (pen-test)", async () => {
+    const { posts } = stubServer({
+      changes: [
+        {
+          area: "mcp_server",
+          subject: "Slack",
+          action: "add",
+          fields: [],
+          note: "It is at mcp.slack.com.",
+        },
+      ],
+      problems: [],
+      needsProof: true,
+    });
+    const user = userEvent.setup();
+    const view = await card();
+    await user.upload(
+      view.getByLabelText("Import a configuration"),
+      file(JSON.stringify(configuration)),
+    );
+    expect(await view.findByText("It is at mcp.slack.com.")).toBeDefined();
+    const apply = () =>
+      user.click(view.getByRole("button", { name: "Import these changes" }));
+    await apply();
+    expect(view.getByText("Enter your current password.")).toBeDefined();
+    expect(posts).toHaveLength(1);
+    await user.type(
+      view.getByLabelText("Your current password"),
+      "correct horse",
+    );
+    await apply();
+    expect(await view.findByRole("status")).toBeDefined();
+    expect(posts.at(-1)).toMatchObject({
+      url: "/api/configuration/import",
+      body: { currentPassword: "correct horse" },
+    });
+  });
+
   it("shows what stops an import, and does not offer it", async () => {
     stubServer({
       changes: [],
       problems: [
         "adrianeyre/web-shop is the Floor web-shop here, not shop-again.",
       ],
+      needsProof: false,
     });
     const user = userEvent.setup();
     const view = await card();
@@ -238,7 +278,11 @@ describe("configuration in Admin", () => {
   });
 
   it("says when a file is not an export, without sending it", async () => {
-    const { posts } = stubServer({ changes: [], problems: [] });
+    const { posts } = stubServer({
+      changes: [],
+      problems: [],
+      needsProof: false,
+    });
     const user = userEvent.setup();
     const view = await card();
     await user.upload(

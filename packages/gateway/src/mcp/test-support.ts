@@ -150,6 +150,9 @@ export async function mcpOffice(
       onSecret: (secret) => {
         redactor.register(secret);
       },
+      onSecretGone: (secret) => {
+        redactor.unregister(secret);
+      },
       ...now,
     });
     const servers = createMcpServers({
@@ -158,7 +161,14 @@ export async function mcpOffice(
       client,
       events: bus,
       redactor,
-      notices: { raise: ({ title }) => raise(title), close },
+      notices: {
+        raise: ({ title }) => raise(title),
+        close,
+        isOpen: (id) =>
+          Promise.resolve(
+            notices.some((notice) => notice.id === id && notice.open),
+          ),
+      },
       callers: () => Promise.resolve(callers),
       onError: (error) => errors.push(error),
       ...now,
@@ -171,8 +181,14 @@ export async function mcpOffice(
       events: bus,
       redactor,
       asks: {
-        ask: ({ caller, server, tool, inputs }) =>
-          raise(`${caller.name} wants to use ${server}: ${tool}`, inputs),
+        async ask({ caller, server, tool, inputs }) {
+          // As long as the database takes, so what is raced here is there.
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          return raise(
+            `${caller.name} wants to use ${server}: ${tool}`,
+            inputs,
+          );
+        },
         close,
       },
       ...(options.screen === undefined ? {} : { screen: options.screen }),

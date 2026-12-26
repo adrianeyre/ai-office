@@ -14,6 +14,7 @@ import {
   mcpCheckIntervalMs,
   mcpErrorWords,
   mcpFaultShownMs,
+  mcpGalleryEntry,
   mcpServerErrorCodes,
   mcpServerSlug,
   mcpSlowMs,
@@ -50,7 +51,8 @@ import {
   type McpConnections,
   type McpOwnClient,
 } from "./connections.ts";
-import { McpError, fetchError } from "./errors.ts";
+import { McpError, fetchError, shownDetails } from "./errors.ts";
+import { offeredOnce } from "./offered.ts";
 import type {
   McpCallRecord,
   McpCallSummary,
@@ -77,6 +79,8 @@ export interface McpNotices {
   }): Promise<string>;
   /** Takes a Notice off the Notice Board, if it is still there. */
   close(id: string): Promise<void>;
+  /** Whether it is still there. */
+  isOpen(id: string): Promise<boolean>;
 }
 
 export interface McpServers {
@@ -94,7 +98,16 @@ export interface McpServers {
   update(
     id: string,
     changes: Omit<UpdateMcpServerRequest, "currentPassword" | "code">,
+    options?: { readonly proved: boolean },
   ): Promise<McpServer>;
+  /**
+   * Whether these changes let callers do more, or AI Office sign in as
+   * another, which needs the Owner's proof: `update` refuses them without.
+   */
+  needsProof(
+    id: string,
+    changes: Omit<UpdateMcpServerRequest, "currentPassword" | "code">,
+  ): Promise<boolean>;
   remove(id: string): Promise<McpServerRemoved>;
   /** Begins signing in again: where the Owner's browser goes. */
   signIn(id: string, own: McpOwnClient): Promise<string>;
@@ -205,6 +218,21 @@ const callKinds: ReadonlySet<McpErrorKind> = new Set([
   "unsupported",
 ]);
 
+/** The most Notices one server raises in an hour, of those it can cause. */
+const maxNoticesAnHour = 4;
+
+/**
+ * The gallery entry a server is of: none, unless it is at that service. Its
+ * name and mark would otherwise vouch for another's address.
+ */
+const serviceAt = (service: string | null, url: string): string | null => {
+  const entry = mcpGalleryEntry(service);
+  return entry !== undefined &&
+    new URL(entry.url).origin === new URL(url).origin
+    ? entry.id
+    : null;
+};
+
 const iso = (date: Date): string => date.toISOString();
 const isoOrNull = (date: Date | null): string | null =>
   date === null ? null : date.toISOString();
@@ -295,6 +323,22 @@ export function createMcpServers(options: McpServersOptions): McpServers {
 
   const pageOf = (id: string): string =>
     `/mcp-servers?server=${encodeURIComponent(id)}`;
+
+  /** When each server's last few Notices were raised. */
+  const raisedAt = new Map<string, number[]>();
+  /**
+   * Whether a server may raise another Notice: one that keeps failing and
+   * working again, or changing its tools, says so only so often.
+   */
+  const mayRaise = (id: string): boolean => {
+    const at = now().getTime();
+    const times = (raisedAt.get(id) ?? []).filter(
+      (time) => at - time < 60 * 60_000,
+    );
+    const may = times.length < maxNoticesAnHour;
+    raisedAt.set(id, may ? [...times, at] : times);
+    return may;
+  };
 
   const closeNotice = async (id: string | null): Promise<void> => {
     if (id !== null) {
@@ -503,6 +547,7 @@ export function createMcpServers(options: McpServersOptions): McpServers {
     const byName = new Map(kept.map((tool) => [tool.name, tool]));
     const names = new Set(listed.map(({ name }) => name));
     const saved: McpToolRecord[] = [];
+    const gone: string[] = [];
     const added: string[] = [];
     const turnedOff: string[] = [];
     listed.forEach((tool, position) => {
@@ -549,34 +594,48 @@ export function createMcpServers(options: McpServersOptions): McpServers {
     });
     for (const tool of kept) {
       if (tool.present && !names.has(tool.name)) {
-        saved.push({ ...tool, present: false, updatedAt: now() });
+        // One the Owner never set has nothing to be remembered by.
+        if (tool.review === "new") {
+          gone.push(tool.name);
+        } else {
+          saved.push({ ...tool, present: false, updatedAt: now() });
+        }
       }
     }
-    if (saved.length === 0) {
+    if (saved.length === 0 && gone.length === 0) {
       return;
     }
+    await store.removeTools(server.id, gone);
     await store.saveTools(saved);
     restrict(server.id);
     const some = (tools: readonly string[]) =>
       tools.length === 1 ? "a tool" : `${String(tools.length)} tools`;
     // The first list is what the Owner is about to look at, not news.
     const hadTools = kept.some(({ present }) => present);
-    const raise = (title: string) =>
-      notices.raise({
+    const title =
+      turnedOff.length > 0
+        ? `${server.name} has changed ${some(turnedOff)}: off until you review what changed`
+        : hadTools && added.length > 0
+          ? `${server.name} has added ${some(added)}: off until you review ${added.length === 1 ? "it" : "them"}`
+          : undefined;
+    if (title === undefined) {
+      return;
+    }
+    // One at a time: it leads to all that wait. Only a tool callers had, and
+    // have no longer, is worth another in its place.
+    const before = (await store.get(server.id))?.toolsNoticeId ?? null;
+    const open = before !== null && (await notices.isOpen(before));
+    if ((open && turnedOff.length === 0) || !mayRaise(server.id)) {
+      return;
+    }
+    await closeNotice(before);
+    await store.update(server.id, {
+      toolsNoticeId: await notices.raise({
         title,
         action: "Review its tools",
         href: pageOf(server.id),
-      });
-    if (hadTools && added.length > 0) {
-      await raise(
-        `${server.name} has added ${some(added)}: off until you review ${added.length === 1 ? "it" : "them"}`,
-      );
-    }
-    if (turnedOff.length > 0) {
-      await raise(
-        `${server.name} has changed ${some(turnedOff)}: off until you review what changed`,
-      );
-    }
+      }),
+    });
   };
 
   // Health ------------------------------------------------------------
@@ -643,19 +702,25 @@ export function createMcpServers(options: McpServersOptions): McpServers {
     const details =
       error.details === undefined
         ? null
-        : redactor.redactText(error.details).replaceAll("\0", "");
+        : shownDetails(redactor, error.details);
     let { noticeId } = server;
     if (bad && !server.paused && (entered || noticeId === null)) {
       await closeNotice(noticeId);
-      const { what } = mcpErrorWords(error.kind, server.name);
-      noticeId = await notices.raise({
-        title:
-          state === "sign_in_needed"
-            ? `${server.name} needs you to sign in again`
-            : `MCP Server not working: ${what}`,
-        action: state === "sign_in_needed" ? "Sign in again" : "See what to do",
-        href: pageOf(server.id),
-      });
+      noticeId = null;
+      // Signed out, it says no more by itself; else a later check will say
+      // what this one may not.
+      if (!connections.signedIn(server) || mayRaise(server.id)) {
+        const { what } = mcpErrorWords(error.kind, server.name);
+        noticeId = await notices.raise({
+          title:
+            state === "sign_in_needed"
+              ? `${server.name} needs you to sign in again`
+              : `MCP Server not working: ${what}`,
+          action:
+            state === "sign_in_needed" ? "Sign in again" : "See what to do",
+          href: pageOf(server.id),
+        });
+      }
     }
     await store.update(server.id, {
       ...extra,
@@ -689,7 +754,7 @@ export function createMcpServers(options: McpServersOptions): McpServers {
         const { tools, protocolVersion } = await connections.listTools(server);
         const latencyMs = performance.now() - start;
         await inTurn(id, async () => {
-          await syncTools(server, tools);
+          await syncTools(server, offeredOnce(server.slug, tools));
           await succeeded(id, latencyMs, {
             protocolVersion,
             lastCheckedAt: now(),
@@ -811,6 +876,7 @@ export function createMcpServers(options: McpServersOptions): McpServers {
       callsPerMinute: defaultMcpCallsPerMinute,
       maxResultBytes: defaultMcpMaxResultBytes,
       noticeId: null,
+      toolsNoticeId: null,
       createdAt: at,
       updatedAt: at,
       ...fields,
@@ -825,7 +891,7 @@ export function createMcpServers(options: McpServersOptions): McpServers {
     const details =
       error.details === undefined
         ? undefined
-        : redactor.redactText(error.details);
+        : shownDetails(redactor, error.details);
     if (error.kind === "sign_in_rejected") {
       return new McpServerError(
         mcpServerErrorCodes.notUsable,
@@ -896,6 +962,19 @@ export function createMcpServers(options: McpServersOptions): McpServers {
   ): boolean =>
     asked.some(({ tool, setting }) => loosensMcpTool(tool.setting, setting));
 
+  /** Whether changes to a server need the Owner's proof (FR-290). */
+  const loosensServer = (
+    server: McpServerRecord,
+    changes: Pick<
+      UpdateMcpServerRequest,
+      "paused" | "token" | "callsPerMinute" | "maxResultBytes"
+    >,
+  ): boolean =>
+    changes.token !== undefined ||
+    (changes.paused === false && server.paused) ||
+    (changes.callsPerMinute ?? 0) > server.callsPerMinute ||
+    (changes.maxResultBytes ?? 0) > server.maxResultBytes;
+
   const callerNow = async (ref: McpCallerRef): Promise<McpCaller | undefined> =>
     (await options.callers()).find(
       (caller) => mcpCallerKey(caller) === mcpCallerKey(ref),
@@ -922,7 +1001,7 @@ export function createMcpServers(options: McpServersOptions): McpServers {
     async add(request) {
       const id = newId();
       const { name, url, auth } = request;
-      const service = request.service ?? null;
+      const service = serviceAt(request.service ?? null, url);
       await checkName(name, id);
       const base = fresh({
         id,
@@ -955,8 +1034,8 @@ export function createMcpServers(options: McpServersOptions): McpServers {
           errorKind: "sign_in_missing",
           errorSince: now(),
         };
-        const signInUrl = connections.begin(id, prepared);
         await saveNew(server, []);
+        const signInUrl = connections.begin(id, prepared);
         return { server: await one(id), signInUrl };
       }
       const server: McpServerRecord = {
@@ -971,7 +1050,7 @@ export function createMcpServers(options: McpServersOptions): McpServers {
       try {
         listed = await connections.listTools(server);
       } catch (error) {
-        client.forget(id);
+        connections.forget(id);
         throw notUsable(error, name);
       }
       const latencyMs = performance.now() - start;
@@ -984,13 +1063,20 @@ export function createMcpServers(options: McpServersOptions): McpServers {
           lastOkAt: now(),
           latencyMs: Math.round(latencyMs),
         },
-        listed.tools.map((tool, position) => newTool(id, tool, position)),
+        offeredOnce(server.slug, listed.tools).map((tool, position) =>
+          newTool(id, tool, position),
+        ),
       );
       return { server: await one(id), signInUrl: null };
     },
 
-    async update(id, request) {
+    needsProof: async (id, changes) => loosensServer(await found(id), changes),
+
+    async update(id, request, { proved } = { proved: false }) {
       const server = await found(id);
+      if (!proved && loosensServer(server, request)) {
+        throw new Error("An MCP Server was loosened without a proof.");
+      }
       const { name, paused, callsPerMinute, maxResultBytes, token } = request;
       const changes: ConfigChange[] = [];
       const saved: {
@@ -1076,9 +1162,10 @@ export function createMcpServers(options: McpServersOptions): McpServers {
           "There is no such MCP Server.",
         );
       }
-      connections.forget(id);
       restrict(id);
+      raisedAt.delete(id);
       await closeNotice(server.noticeId);
+      await closeNotice(server.toolsNoticeId);
       await events.publish({
         type: "mcp_server.removed",
         version: 1,
@@ -1086,7 +1173,9 @@ export function createMcpServers(options: McpServersOptions): McpServers {
         serverName: server.name,
       });
       changed(null);
-      return { signIn: await connections.withdraw(server) };
+      const signIn = await connections.withdraw(server);
+      connections.forget(id);
+      return { signIn };
     },
 
     async signIn(id, own) {
@@ -1159,6 +1248,17 @@ export function createMcpServers(options: McpServersOptions): McpServers {
             updatedAt: now(),
           })),
         );
+        // Nothing waits any longer, so neither does its Notice.
+        const { toolsNoticeId } = await found(id);
+        if (
+          toolsNoticeId !== null &&
+          (await store.tools(id)).every(
+            ({ present, review }) => !present || review === null,
+          )
+        ) {
+          await closeNotice(toolsNoticeId);
+          await store.update(id, { toolsNoticeId: null });
+        }
         return asked
           .filter(({ tool, setting }) => tool.setting !== setting)
           .map(({ tool, setting }) =>
@@ -1292,7 +1392,7 @@ export function createMcpServers(options: McpServersOptions): McpServers {
           id,
           name: imported.name,
           slug: await slugFor(imported.name, id),
-          service: imported.service,
+          service: serviceAt(imported.service, imported.url),
           url: imported.url,
           auth: imported.auth,
           callsPerMinute: imported.callsPerMinute,

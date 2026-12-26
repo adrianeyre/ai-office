@@ -155,6 +155,34 @@ const listedToolSchema = z.object({
     .catch(undefined),
 });
 
+/** How deep a tool's definition may nest. */
+const maxToolDepth = 64;
+
+/**
+ * Whether a value can be kept and shown: no deeper than `maxToolDepth`, and
+ * with no text the database refuses. A tool that is not is left out by
+ * itself, so one cannot keep the others from being listed.
+ */
+function isPlain(value: unknown): boolean {
+  const queue: [unknown, number][] = [[value, 0]];
+  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+    const [each, depth] = next;
+    if (typeof each === "string") {
+      if (each.includes("\0") || !each.isWellFormed()) {
+        return false;
+      }
+    } else if (typeof each === "object" && each !== null) {
+      if (depth >= maxToolDepth) {
+        return false;
+      }
+      for (const [key, inner] of Object.entries(each)) {
+        queue.push([key, depth + 1], [inner, depth + 1]);
+      }
+    }
+  }
+  return true;
+}
+
 /** The tools in a page of a list that AI Office can offer. */
 function toolsOf(result: Readonly<Record<string, unknown>>): McpListedTool[] {
   const { tools } = result;
@@ -164,6 +192,9 @@ function toolsOf(result: Readonly<Record<string, unknown>>): McpListedTool[] {
     });
   }
   return tools.flatMap((each: unknown) => {
+    if (!isPlain(each)) {
+      return [];
+    }
     const parsed = listedToolSchema.safeParse(each);
     if (
       !parsed.success ||
@@ -227,6 +258,8 @@ export function createMcpClient(options: McpClientOptions): McpClient {
     headers: Readonly<Record<string, string>>,
     signal: AbortSignal,
     maxBytes: number,
+    /** Told how much was read of an answer that was. */
+    onRead?: (bytes: number) => void,
   ): Promise<{ result: Record<string, unknown>; response: Response }> => {
     lastId += 1;
     const id = lastId;
@@ -296,6 +329,7 @@ export function createMcpClient(options: McpClientOptions): McpClient {
     const type = response.headers.get("content-type") ?? "";
     if (/^text\/event-stream\b/i.test(type)) {
       for await (const data of readEvents(response, maxBytes)) {
+        onRead?.(Buffer.byteLength(data));
         const result = answer(parseJson(data));
         if (result !== undefined) {
           return { result, response };
@@ -306,6 +340,7 @@ export function createMcpClient(options: McpClientOptions): McpClient {
       });
     }
     const text = await readText(response, maxBytes);
+    onRead?.(Buffer.byteLength(text));
     const result = answer(parseJson(text));
     if (result === undefined) {
       throw new McpError("unreadable", { details: text });
@@ -321,6 +356,7 @@ export function createMcpClient(options: McpClientOptions): McpClient {
     headers: Readonly<Record<string, string>>,
     signal: AbortSignal,
     maxBytes: number,
+    onRead?: (bytes: number) => void,
   ) => {
     const { result } = await post(
       target,
@@ -342,6 +378,7 @@ export function createMcpClient(options: McpClientOptions): McpClient {
       },
       signal,
       maxBytes,
+      onRead,
     );
     if (result["resultType"] === "input_required") {
       throw new McpError("unsupported", {
@@ -413,6 +450,7 @@ export function createMcpClient(options: McpClientOptions): McpClient {
     params: Readonly<Record<string, unknown>>,
     signal: AbortSignal,
     maxBytes: number,
+    onRead?: (bytes: number) => void,
   ): Promise<{ result: Record<string, unknown>; version: string }> => {
     for (let attempt = 0; ; attempt += 1) {
       const reused = sessions.has(target.id);
@@ -424,6 +462,7 @@ export function createMcpClient(options: McpClientOptions): McpClient {
           sessionHeaders(session),
           signal,
           maxBytes,
+          onRead,
         );
         return { result, version: session.version };
       } catch (error) {
@@ -441,16 +480,25 @@ export function createMcpClient(options: McpClientOptions): McpClient {
     }
   };
 
-  /** Every page of the list, by `page`. */
+  /** Every page of the list, by `page`, which reads up to `maxBytes`. */
   const allTools = async (
     page: (
       params: Readonly<Record<string, unknown>>,
+      maxBytes: number,
+      onRead: (bytes: number) => void,
     ) => Promise<Readonly<Record<string, unknown>>>,
   ): Promise<McpListedTool[]> => {
     const tools = new Map<string, McpListedTool>();
     let cursor: string | undefined;
-    for (let count = 0; count < maxPages; count += 1) {
-      const result = await page(cursor === undefined ? {} : { cursor });
+    let left = maxListBytes;
+    for (let count = 0; count < maxPages && left > 0; count += 1) {
+      const result = await page(
+        cursor === undefined ? {} : { cursor },
+        left,
+        (bytes) => {
+          left -= bytes;
+        },
+      );
       for (const tool of toolsOf(result)) {
         if (!tools.has(tool.name) && tools.size < maxToolsPerServer) {
           tools.set(tool.name, tool);
@@ -467,14 +515,15 @@ export function createMcpClient(options: McpClientOptions): McpClient {
 
   const listModern = async (target: McpTarget, signal: AbortSignal) => {
     const answers = { modern: true };
-    const tools = await allTools(async (params) => {
+    const tools = await allTools(async (params, maxBytes, onRead) => {
       const result = await modern(
         target,
         "tools/list",
         params,
         {},
         signal,
-        maxListBytes,
+        maxBytes,
+        onRead,
       );
       // An earlier server may answer without `initialize`, knowing nothing
       // of the version asked for; every 2026-07-28 answer says its kind.
@@ -488,13 +537,14 @@ export function createMcpClient(options: McpClientOptions): McpClient {
 
   const listLegacy = async (target: McpTarget, signal: AbortSignal) => {
     let version: string = newestLegacy;
-    const tools = await allTools(async (params) => {
+    const tools = await allTools(async (params, maxBytes, onRead) => {
       const answer = await legacy(
         target,
         "tools/list",
         params,
         signal,
-        maxListBytes,
+        maxBytes,
+        onRead,
       );
       version = answer.version;
       return answer.result;

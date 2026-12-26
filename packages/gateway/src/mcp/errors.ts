@@ -1,4 +1,4 @@
-import type { McpErrorKind } from "@ai-office/shared";
+import type { McpErrorKind, Redactor } from "@ai-office/shared";
 import { InternalHostError } from "@ai-office/shared/internal-hosts-guard";
 
 // What can go wrong between AI Office and an MCP Server (MCP Servers PRD,
@@ -6,12 +6,41 @@ import { InternalHostError } from "@ai-office/shared/internal-hosts-guard";
 // have words for.
 
 /** The most of a server's own words kept, in characters. */
-export const maxErrorDetails = 2000;
+const maxErrorDetails = 2000;
+/** The most held of them before they are redacted, in characters. */
+const maxRawDetails = 64 * 1024;
+/** The longest credential AI Office keeps for a server, in characters. */
+export const maxCredential = 8000;
+
+/**
+ * The start of `text`, redacted, up to `max` characters. No more of it is
+ * read than that takes, and it is redacted before it is cut, so no part of a
+ * credential is left at the end.
+ */
+export function redactedStart(
+  redactor: Pick<Redactor, "redactText">,
+  text: string,
+  max: number,
+): string {
+  const read = max + 2 * maxCredential;
+  const clean = redactor.redactText(text.slice(0, read));
+  // What was cut off may have ended a credential begun before it.
+  const whole =
+    text.length <= read ? clean.length : clean.length - maxCredential;
+  return clean.slice(0, Math.max(0, Math.min(max, whole)));
+}
+
+/** An error's details as they are kept and shown: redacted, then cut. */
+export const shownDetails = (
+  redactor: Pick<Redactor, "redactText">,
+  details: string,
+): string =>
+  redactedStart(redactor, details, maxErrorDetails).replaceAll("\0", "");
 
 /** A call to an MCP Server, or to where it signs in, that did not work. */
 export class McpError extends Error {
   readonly kind: McpErrorKind;
-  /** The server's own words, unredacted; undefined for none. */
+  /** The server's own words, not yet redacted; undefined for none. */
   readonly details: string | undefined;
   /** What its `WWW-Authenticate` said, for finding where to sign in. */
   readonly challenge: string | undefined;
@@ -38,7 +67,7 @@ export class McpError extends Error {
     this.details =
       options.details === undefined || options.details.trim() === ""
         ? undefined
-        : options.details.trim().slice(0, maxErrorDetails);
+        : options.details.trim().slice(0, maxRawDetails);
     this.challenge = options.challenge;
   }
 }

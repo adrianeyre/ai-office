@@ -263,6 +263,7 @@ export {
   McpServerError,
   type McpConnections,
 } from "./mcp/connections.ts";
+export { shownDetails } from "./mcp/errors.ts";
 export {
   createMcpServers,
   type McpNotices,

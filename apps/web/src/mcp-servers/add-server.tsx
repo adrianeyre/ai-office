@@ -23,6 +23,7 @@ import { sessionQuery } from "../session.ts";
 import { CopyText } from "./copy-text.tsx";
 import { ServiceIcon } from "./look.tsx";
 import { mcpOverviewQuery, readMcpError } from "./queries.ts";
+import { hostOf, SignInAt } from "./sign-in-at.tsx";
 
 // Adding an MCP Server (MCP Servers PRD, FR-278 to FR-280): one from the
 // gallery, which fills in its address and says what to do at the service
@@ -197,6 +198,10 @@ function AddForm({
   const [clientSecret, setClientSecret] = useState("");
   // Asked for only where the service cannot register AI Office by itself.
   const [needsClient, setNeedsClient] = useState(entry?.signIn === "oauth_app");
+  /** Where it would sign the Owner in, if not plainly at the server. */
+  const [signInAt, setSignInAt] = useState<string>();
+  const [agreed, setAgreed] = useState(false);
+  const host = hostOf(url);
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [details, setDetails] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -205,6 +210,10 @@ function AddForm({
     setDetails(undefined);
     if (needsClient && auth === "oauth" && clientId.trim() === "") {
       setProblems(["Paste the client ID."]);
+      return;
+    }
+    if (auth === "oauth" && signInAt !== undefined && !agreed) {
+      setProblems([`Say that you know ${signInAt}, or choose another server.`]);
       return;
     }
     const request: AddMcpServerRequest = {
@@ -222,6 +231,7 @@ function AddForm({
                 ...(needsClient && clientSecret.trim() !== ""
                   ? { clientSecret }
                   : {}),
+                ...(signInAt === undefined ? {} : { signInAt }),
               },
     };
     const parsed = addMcpServerRequestSchema.safeParse(request);
@@ -247,6 +257,10 @@ function AddForm({
         const error = await readMcpError(response);
         if (error.error === mcpServerErrorCodes.clientNeeded) {
           setNeedsClient(true);
+        }
+        if (error.signInAt !== undefined) {
+          setSignInAt(error.signInAt);
+          setAgreed(false);
         }
         if (!proof.refused(error)) {
           setProblems(
@@ -309,6 +323,7 @@ function AddForm({
           value={url}
           onChange={(event) => {
             setUrl(event.target.value);
+            setSignInAt(undefined);
           }}
         />
       </div>
@@ -351,7 +366,13 @@ function AddForm({
             }}
           />
           <p id={`${id}-token-hint`} className="text-xs text-muted-foreground">
-            Stored encrypted, sent only to this server, and never shown again.
+            Stored encrypted, sent only to{" "}
+            {host === undefined ? (
+              "this server"
+            ) : (
+              <strong className="break-all">{host}</strong>
+            )}
+            , and never shown again.
           </p>
         </div>
       )}
@@ -392,6 +413,9 @@ function AddForm({
             </div>
           </div>
         </div>
+      )}
+      {auth === "oauth" && signInAt !== undefined && (
+        <SignInAt host={signInAt} agreed={agreed} onAgree={setAgreed} />
       )}
       <OwnerProofFields
         id={`${id}-proof`}

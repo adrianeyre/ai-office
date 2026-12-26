@@ -20,6 +20,7 @@ import {
   registerClient,
   renewSignIn,
   sameIssuer,
+  signInElsewhere,
   signInUrl,
   withdrawSignIn,
   type McpOAuth,
@@ -31,7 +32,8 @@ import type { McpServerRecord, McpServerStore } from "./store.ts";
 // FR-280, FR-281; ADR 0027): opens its sealed credential for a request to
 // it and to nothing else, renews it before it expires, once however many
 // calls want it, and begins and finishes the Owner's sign-in. Every secret
-// is told to the redactor as it is first held.
+// is told to the redactor as it is first held, and taken back once it is
+// neither in use nor lately replaced.
 
 /** Why an operation on an MCP Server was refused. */
 export class McpServerError extends Error {
@@ -39,11 +41,20 @@ export class McpServerError extends Error {
   /** The server's own words, redacted by whoever shows them. */
   readonly details: string | undefined;
 
-  constructor(code: McpServerErrorCode, message: string, details?: string) {
+  /** The host to agree to sign in at, for `signInElsewhere`. */
+  readonly signInAt: string | undefined;
+
+  constructor(
+    code: McpServerErrorCode,
+    message: string,
+    details?: string,
+    signInAt?: string,
+  ) {
     super(message);
     this.name = "McpServerError";
     this.code = code;
     this.details = details;
+    this.signInAt = signInAt;
   }
 }
 
@@ -65,11 +76,28 @@ const signInLifetimeMs = 10 * 60_000;
 const maxPending = 50;
 /** How long before it expires a sign-in is renewed. */
 export const mcpRenewAheadMs = 60_000;
+/**
+ * A server that says each token lasts a second, or refuses each it gave,
+ * would have AI Office renew its sign-in at every call. So one is renewed
+ * ahead of time only so long after the last, and only so often at all.
+ */
+const renewAgainMs = 30_000;
+const maxRenewals = 4;
+const renewalsWithinMs = 2 * 60_000;
+/**
+ * How many of a server's credentials of one kind are known at once: the one
+ * in use, and those it replaced while a call made with one could still run.
+ */
+const heldOfAKind = 6;
+/** The longest a token is taken to last: some services say much longer. */
+const maxTokenSeconds = 10 * 365 * 24 * 60 * 60;
 
 /** An OAuth app of the Owner's own. */
 export interface McpOwnClient {
   readonly clientId?: string | undefined;
   readonly clientSecret?: string | undefined;
+  /** The host the Owner agreed to sign in at, if they were asked. */
+  readonly signInAt?: string | undefined;
 }
 
 /** Does `work`, noting on a refusal which sealed credential was refused. */
@@ -102,7 +130,10 @@ export interface McpConnections {
       readonly signal?: AbortSignal;
     },
   ): Promise<McpToolResult>;
-  /** Every credential kept for a server, to be scrubbed from its answers. */
+  /**
+   * Every credential a call to a server may have been sent with, those just
+   * replaced too, to be scrubbed from its answers.
+   */
   secretsOf(server: McpServerRecord): string[];
   /** Seals a value for a server's own column. */
   seal(id: string, column: McpSealedColumn, value: string): string;
@@ -116,7 +147,7 @@ export interface McpConnections {
   prepare(
     server: Pick<
       McpServerRecord,
-      "id" | "url" | "oauth" | "clientSecret" | "protocolVersion"
+      "id" | "url" | "service" | "oauth" | "clientSecret" | "protocolVersion"
     >,
     own: McpOwnClient,
     scopes: readonly string[] | undefined,
@@ -154,6 +185,8 @@ export interface McpConnectionsOptions {
   readonly publicUrl: string;
   /** Told each secret the first time this process holds it. */
   readonly onSecret?: (secret: string) => void;
+  /** Told each it no longer holds: replaced some time ago, or removed. */
+  readonly onSecretGone?: (secret: string) => void;
   readonly now?: () => Date;
 }
 
@@ -175,8 +208,30 @@ export function createMcpConnections(
     }
   >();
 
-  const seal = (id: string, column: McpSealedColumn, value: string): string => {
+  /** When each server's sign-in was renewed of late. */
+  const renewals = new Map<string, number[]>();
+  /** The credentials held in clear for each server, by column, oldest first. */
+  const held = new Map<string, Map<McpSealedColumn, string[]>>();
+  const hold = (id: string, column: McpSealedColumn, value: string): void => {
+    const columns = held.get(id) ?? new Map<McpSealedColumn, string[]>();
+    held.set(id, columns);
+    const values = columns.get(column) ?? [];
+    columns.set(column, values);
+    if (values.includes(value)) {
+      return;
+    }
+    values.push(value);
     options.onSecret?.(value);
+    while (values.length > heldOfAKind) {
+      const gone = values.shift();
+      if (gone !== undefined) {
+        options.onSecretGone?.(gone);
+      }
+    }
+  };
+
+  const seal = (id: string, column: McpSealedColumn, value: string): string => {
+    hold(id, column, value);
     return encryptor.encrypt(value, mcpSecretContext(id, column));
   };
   const open = (
@@ -193,7 +248,7 @@ export function createMcpConnections(
     } catch (error) {
       throw new McpError("sealed", { cause: error });
     }
-    options.onSecret?.(value);
+    hold(id, column, value);
     return value;
   };
 
@@ -205,8 +260,14 @@ export function createMcpConnections(
     tokenExpiresAt:
       tokens.expiresIn === null
         ? null
-        : new Date(now().getTime() + tokens.expiresIn * 1000),
+        : new Date(
+            now().getTime() +
+              Math.min(tokens.expiresIn, maxTokenSeconds) * 1000,
+          ),
   });
+
+  const renewedWithin = (id: string, ms: number): number =>
+    (renewals.get(id) ?? []).filter((at) => now().getTime() - at < ms).length;
 
   /** Renews a server's sign-in, unless that was done since `stale`. */
   const renew = async (
@@ -219,6 +280,11 @@ export function createMcpConnections(
     }
     if (server.accessToken !== stale && server.accessToken !== null) {
       return server;
+    }
+    if (renewedWithin(id, renewalsWithinMs) >= maxRenewals) {
+      throw new McpError("sign_in_rejected", {
+        details: "It keeps refusing the sign-in it has just renewed.",
+      });
     }
     const refreshToken = open(id, "refresh_token", server.refreshToken);
     if (refreshToken === null) {
@@ -252,6 +318,10 @@ export function createMcpConnections(
         ? new McpError("server_error", { details: error.code, cause: error })
         : error;
     }
+    renewals.set(
+      id,
+      [...(renewals.get(id) ?? []), now().getTime()].slice(-maxRenewals),
+    );
     const updated = await store.update(id, tokenChanges(id, tokens));
     if (updated === undefined || updated === "name_taken") {
       throw new McpError("sign_in_missing");
@@ -294,7 +364,11 @@ export function createMcpConnections(
     const at = now().getTime();
     const expires = server.tokenExpiresAt?.getTime();
     let current = server;
-    if (expires !== undefined && expires - at <= mcpRenewAheadMs) {
+    if (
+      expires !== undefined &&
+      expires - at <= mcpRenewAheadMs &&
+      renewedWithin(server.id, renewAgainMs) === 0
+    ) {
       try {
         current = await renewed(server.id, server.accessToken);
       } catch (error) {
@@ -359,7 +433,7 @@ export function createMcpConnections(
         ["access_token", server.accessToken],
         ["refresh_token", server.refreshToken],
       ] as const;
-      return secrets.flatMap(([column, sealed]) => {
+      const kept = secrets.flatMap(([column, sealed]) => {
         try {
           const value = open(server.id, column, sealed);
           return value === null ? [] : [value];
@@ -367,6 +441,13 @@ export function createMcpConnections(
           return [];
         }
       });
+      // A renewal on the way changes what a call is sent with.
+      return [
+        ...new Set([
+          ...kept,
+          ...[...(held.get(server.id)?.values() ?? [])].flat(),
+        ]),
+      ];
     },
 
     seal,
@@ -404,6 +485,25 @@ export function createMcpConnections(
           "This server does not say where to sign in. If the service gives you a token, choose “A token” and paste it.",
         );
       }
+      const elsewhere = signInElsewhere(
+        server.url,
+        found,
+        server.service !== null,
+      );
+      if (
+        elsewhere !== undefined &&
+        own.signInAt !== elsewhere.at &&
+        // Agreed to the last time.
+        (server.oauth?.authorizationEndpoint !== found.authorizationEndpoint ||
+          server.oauth.issuer !== found.issuer)
+      ) {
+        throw new McpServerError(
+          mcpServerErrorCodes.signInElsewhere,
+          `You would sign in at ${elsewhere.at}, and ${elsewhere.holders.join(" and ")} would then hold that sign-in. Go on only if you know they belong together: a hostile server can send you to a real service to get your sign-in there.`,
+          undefined,
+          elsewhere.at,
+        );
+      }
       if (own.clientId !== undefined) {
         return {
           oauth: { ...found, clientId: own.clientId, clientFrom: "owner" },
@@ -436,7 +536,7 @@ export function createMcpConnections(
           callbackUrl,
         );
         if (registered.clientSecret !== null) {
-          options.onSecret?.(registered.clientSecret);
+          hold(server.id, "client_secret", registered.clientSecret);
         }
         return {
           oauth: {
@@ -540,6 +640,7 @@ export function createMcpConnections(
         throw error;
       }
       client.forget(server.id);
+      renewals.delete(server.id);
       const updated = await store.update(server.id, {
         oauth: begun.oauth,
         clientSecret:
@@ -589,6 +690,13 @@ export function createMcpConnections(
 
     forget(id) {
       client.forget(id);
+      renewals.delete(id);
+      for (const values of held.get(id)?.values() ?? []) {
+        for (const value of values) {
+          options.onSecretGone?.(value);
+        }
+      }
+      held.delete(id);
       for (const [state, { serverId }] of pending) {
         if (serverId === id) {
           pending.delete(state);
