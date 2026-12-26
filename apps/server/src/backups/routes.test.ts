@@ -143,7 +143,7 @@ describe("Backups' settings", () => {
     expect(without.statusCode).toBe(403);
     expect(apiErrorSchema.parse(without.json())).toMatchObject({
       message:
-        "A Backup holds everything in this Office: confirm it with your current password.",
+        "This decides where a copy of everything in this Office goes: confirm it with your current password.",
     });
     const wrong = await save(
       server,

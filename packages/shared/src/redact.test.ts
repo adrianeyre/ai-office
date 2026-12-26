@@ -341,4 +341,46 @@ describe("redact (objects)", () => {
     expect(redactor.redact(true)).toBe(true);
     expect(redactor.redact({ at: date }).at).toBe(date);
   });
+
+  it("takes a value back once nothing that registered it holds it", () => {
+    const redactor = createRedactor({ secrets: ["first-value"] });
+    redactor.register("first-value", "second-value");
+    redactor.unregister("first-value", "second-value", "never-registered");
+    expect(redactor.redactText("first-value second-value")).toBe(
+      `${redactedText} second-value`,
+    );
+    redactor.unregister("first-value");
+    expect(redactor.redactText("first-value")).toBe("first-value");
+  });
+
+  it("removes many long values, in every form (M1-2)", () => {
+    const secrets = Array.from({ length: 300 }, (_, at) =>
+      `${String(at)}-"é`.padEnd(8000, `${String(at)}z`),
+    );
+    const redactor = createRedactor({ secrets });
+    const [first = "", second = "", third = ""] = secrets;
+    expect(
+      redactor.redactText(
+        `${first} ${JSON.stringify(second)} ${encodeURIComponent(third)}`,
+      ),
+    ).toBe(`${redactedText} "${redactedText}" ${redactedText}`);
+  });
+
+  it("reads text made to be slow about as fast as any (M1-1)", () => {
+    const redactor = createRedactor();
+    for (const unit of [
+      "a.",
+      "a://b:",
+      "eyJaaaaaaaa-",
+      "eyJaaaaaaaa.eyJaaaaaaaa-",
+      "-----BEGIN PRIVATE KEY-----",
+      "Bearer ",
+      "password",
+      '"password":"',
+    ]) {
+      const began = performance.now();
+      redactor.redactText(unit.repeat(200_000 / unit.length));
+      expect(performance.now() - began, unit).toBeLessThan(2000);
+    }
+  });
 });

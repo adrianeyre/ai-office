@@ -7,6 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
+import {
+  createFakeMcpOffice,
+  fakeKey,
+  type FakeMcpOffice,
+} from "./testing/fake-mcp-office.ts";
 import { location } from "./totp-settings.tsx";
 
 // API Key Management, against a stubbed server: the keys at a glance, each
@@ -72,15 +77,31 @@ const session = {
   expiresAt: "2026-10-15T12:00:00.000Z",
 };
 
+/** Two MCP Servers, and what Codex did with the one it may use. */
+function mcpOffice() {
+  const office = createFakeMcpOffice();
+  const codex = { ...fakeKey("Codex"), id: "codex-key" };
+  office.addCallers(codex);
+  const slack = office.addServer("Slack", {
+    service: "slack",
+    access: [codex],
+    tools: [{ name: "read", readOnly: true, setting: "allow" }],
+  });
+  office.addServer("Gmail", { service: "gmail" });
+  return { office, codex, slack };
+}
+
 function stubServer({
   tool = toolKey,
   signedInWith = session,
   refuseChanging,
+  mcp = createFakeMcpOffice(),
 }: {
   tool?: GatewayKey;
   signedInWith?: object;
   /** The answer to a `PATCH`, instead of making the change. */
   refuseChanging?: () => Response;
+  mcp?: FakeMcpOffice;
 } = {}) {
   let keys = [tool, agentKey];
   const sent: { method: string; url: string; body: unknown }[] = [];
@@ -155,6 +176,8 @@ function stubServer({
               ],
             }),
           );
+        case "/api/mcp-servers":
+          return Promise.resolve(Response.json(mcp.overview()));
         default:
           return Promise.resolve(Response.json({}, { status: 404 }));
       }
@@ -197,6 +220,36 @@ afterEach(() => {
 });
 
 describe("API Key Management", () => {
+  it("shows which MCP Servers a key may use, its calls and the last (FR-286)", async () => {
+    const { office, codex, slack } = mcpOffice();
+    await office.call(codex, slack, { ms: 1 });
+    stubServer({ mcp: office });
+    renderPage();
+    const user = userEvent.setup();
+    const card = await keyCard("Codex");
+    const servers = within(
+      await card.findByRole("region", { name: "Codex's MCP Servers" }),
+    );
+    expect(servers.getByText(/^1 MCP call, last \d\d:\d\d$/)).toBeDefined();
+    expect(
+      servers.getByRole("switch", { name: "Codex may use Slack" }),
+    ).toHaveProperty("checked", true);
+    await user.click(
+      servers.getByRole("switch", { name: "Codex may use Gmail" }),
+    );
+    expect(servers.getByText(/Whoever holds the key Codex/)).toBeDefined();
+    expect(servers.getByLabelText("Your current password")).toBeDefined();
+    expect(
+      servers.getByRole("link", { name: "See it on the map" }),
+    ).toHaveProperty(
+      "href",
+      expect.stringContaining("/mcp-servers?caller=key%3Acodex-key"),
+    );
+    // An Agent's switches are in its settings, not on its key.
+    const ada = await keyCard("Ada");
+    expect(ada.queryByRole("region", { name: /MCP Servers/ })).toBeNull();
+  });
+
   it("shows the keys at a glance, and each key's usage", async () => {
     stubServer();
     renderPage();

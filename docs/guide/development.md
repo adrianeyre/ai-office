@@ -92,7 +92,9 @@ raises a Notice, and `office.publish()` publishes an event on the bus.
 `office.pollIntake()` runs issue intake at once. With no Docker, Agents'
 tasks go to a stand-in sandbox runner (`startOffice`'s `sandboxRunner`
 option), which records each task's Agent, AI Provider, Model and effort
-(`office.sandboxTasks()`) and fails it.
+(`office.sandboxTasks()`) and fails it. `office.agentGatewayAccess()` gives
+the Gateway Key an Agent's sandbox would hold, so a test can call an MCP
+Server as that Agent.
 
 ```bash
 pnpm --filter @ai-office/e2e exec playwright install chromium   # once
@@ -105,6 +107,16 @@ URL for it. Failed tests keep a trace, a screenshot and the server's log in
 `e2e/test-results/` (`pnpm --filter @ai-office/e2e exec playwright
 show-trace <trace.zip>`); CI uploads them as the `playwright-traces`
 artifact.
+
+### The MCP Servers prototype
+
+`pnpm --filter @ai-office/web prototype:serve` serves the MCP Servers page
+on a made-up office at <http://127.0.0.1:3051>, with a bar to play calls,
+errors at each place and a question. It needs no server or database, and is
+never in the shipped app. `?office=busy` has 50 Agents, 20 API keys and 15
+servers, and `?office=empty` none. `pnpm --filter @ai-office/e2e prototype`
+measures the map's frame rate there and takes its pictures in
+`docs/images/`.
 
 ### Scene screenshot tests
 

@@ -3,6 +3,7 @@ import {
   analyticsDimensions,
   gatewayEndpoints,
   googleRedirectPath,
+  mcpCallbackPath,
   scorecardDimensions,
   skillNamePattern,
 } from "@ai-office/shared";
@@ -54,6 +55,11 @@ import { RoleLibraryPage } from "./role-library.tsx";
 import { inspectSearch, inspectTargetOf } from "./scene/inspectable.ts";
 import { liftLocation } from "./scene/lift.ts";
 import { useLiftStore } from "./scene/lift-store.ts";
+import {
+  McpCallbackPage,
+  type McpCallback,
+} from "./mcp-servers/mcp-callback-page.tsx";
+import { McpServersPage } from "./mcp-servers/mcp-servers-page.tsx";
 import { SetupPage } from "./setup-page.tsx";
 import { PreviewPage } from "./preview-page.tsx";
 import { PullRequestPage } from "./pull-request-page.tsx";
@@ -499,6 +505,88 @@ const googleRedirectRoute = createRoute({
   },
 });
 
+/** The MCP Servers page's search: what is chosen, and how it is shown. */
+const mcpServersSearchSchema = z.object({
+  server: z.string().min(1).optional().catch(undefined),
+  caller: z.string().min(1).optional().catch(undefined),
+  view: z.enum(["map", "table"]).optional().catch(undefined),
+});
+
+const mcpServersRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/mcp-servers",
+  staticData: { title: "MCP Servers" },
+  validateSearch: (search) => mcpServersSearchSchema.parse(search),
+  component: function McpServersRoute() {
+    const search: unknown = mcpServersRoute.useSearch();
+    const navigate = mcpServersRoute.useNavigate();
+    return (
+      <McpServersPage
+        search={mcpServersSearchSchema.parse(search)}
+        onSearchChange={(next) => {
+          void navigate({ search: next, replace: true });
+        }}
+      />
+    );
+  },
+});
+
+/** The page's address as it was opened, before the router reads it. */
+const openedWith = new URLSearchParams(globalThis.location.search);
+
+/**
+ * A value a service sent, as it sent it. The router reads one that looks
+ * like a number as one, which loses the digits of a long one.
+ */
+const sentText = (name: string) =>
+  z
+    .union([z.string().min(1), z.number()])
+    .transform((value) =>
+      typeof value === "string"
+        ? value
+        : (openedWith.get(name) ?? String(value)),
+    )
+    .optional()
+    .catch(undefined);
+
+/** What a service's sign-in brings back (MCP Servers PRD, FR-280). */
+const mcpCallbackSearchSchema = z.object({
+  state: sentText("state"),
+  code: sentText("code"),
+  iss: z.string().min(1).optional().catch(undefined),
+  error: z.string().min(1).optional().catch(undefined),
+  error_description: z.string().min(1).optional().catch(undefined),
+});
+
+const mcpCallbackRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: mcpCallbackPath,
+  staticData: { title: "MCP Server sign-in" },
+  validateSearch: (search) => mcpCallbackSearchSchema.parse(search),
+  component: function McpCallbackRoute() {
+    const search: unknown = mcpCallbackRoute.useSearch();
+    const navigate = mcpCallbackRoute.useNavigate();
+    const { error_description: errorDescription, ...rest } =
+      mcpCallbackSearchSchema.parse(search);
+    const callback: McpCallback = {
+      ...rest,
+      ...(errorDescription === undefined ? {} : { errorDescription }),
+    };
+    return (
+      <McpCallbackPage
+        callback={callback}
+        onSignedIn={(server) => {
+          void navigate({
+            to: "/mcp-servers",
+            search: { server },
+            replace: true,
+          });
+        }}
+      />
+    );
+  },
+});
+
 /**
  * The Office's search: an inspectable object to open, and the Floor it is
  * on (`?floor=web-shop&inspect=monitor:ada`; no Floor in the lobby).
@@ -773,6 +861,8 @@ const routeTree = rootRoute.addChildren([
     aiSettingsRoute,
     connectionsRoute,
     googleRedirectRoute,
+    mcpServersRoute,
+    mcpCallbackRoute,
     floorSettingsRoute,
     floorAdminRoute,
     oldFloorAdminRoute,

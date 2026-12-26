@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 
 import { postJson, readApiError } from "./api.ts";
+import { OwnerProofFields, useOwnerProof } from "./owner-proof.tsx";
 import { sessionQuery } from "./session.ts";
 
 // Configuration export and import (PRD FR-65): every setting as one JSON
@@ -33,6 +34,7 @@ const areaNames: Record<ConfigurationArea, string> = {
   ai_provider: "AI Providers",
   model_price: "Model prices",
   office_memory: "Office-wide memory",
+  mcp_server: "MCP Servers",
   skill: "Skills",
   role: "Role library",
   floor_template: "Floor Templates",
@@ -125,6 +127,8 @@ export function ConfigurationCard() {
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [imported, setImported] = useState<number>();
   const [busy, setBusy] = useState(false);
+  const proof = useOwnerProof();
+  const needsProof = preview?.needsProof === true;
 
   const choose = async (file: File | undefined) => {
     setPreview(undefined);
@@ -160,10 +164,13 @@ export function ConfigurationCard() {
     if (chosen === undefined || !("configuration" in chosen)) {
       return;
     }
+    if (needsProof && !proof.ready()) {
+      return;
+    }
     setBusy(true);
     const response = await postJson(
       "/api/configuration/import",
-      chosen.configuration,
+      { ...chosen.configuration, ...(needsProof ? proof.proof : {}) },
       session?.csrfToken,
     );
     if (response.ok) {
@@ -171,15 +178,18 @@ export function ConfigurationCard() {
       setImported(applied.changes.length);
       setPreview(undefined);
       setChosen(undefined);
+      proof.reset();
       // Everything the admin shows may have changed.
       await queryClient.invalidateQueries();
     } else {
       const error = await readApiError(response);
-      setProblems(
-        error.problems ?? [
-          error.message ?? "The configuration was not imported.",
-        ],
-      );
+      if (!proof.refused(error)) {
+        setProblems(
+          error.problems ?? [
+            error.message ?? "The configuration was not imported.",
+          ],
+        );
+      }
     }
     setBusy(false);
   };
@@ -237,6 +247,13 @@ export function ConfigurationCard() {
             ) : (
               <PreviewList preview={preview} />
             )}
+            {needsProof && !blocked && (
+              <OwnerProofFields
+                id="configuration-import-proof"
+                reason="It adds an MCP Server, or lets callers use more of one, so confirm it with the password you sign in with."
+                state={proof}
+              />
+            )}
             <Button
               pending={busy}
               type="button"
@@ -244,6 +261,7 @@ export function ConfigurationCard() {
                 busy ||
                 blocked ||
                 preview.changes.length === 0 ||
+                (needsProof && !proof.canProve) ||
                 session === undefined
               }
               onClick={() => void apply()}

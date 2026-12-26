@@ -46,6 +46,7 @@ import {
 } from "./avatar-editor.tsx";
 import { communicationsAgentQuery } from "./connections-page.tsx";
 import { agentsQuery, floorsQuery } from "./floors.ts";
+import { CallerMcpServers } from "./mcp-servers/caller-panel.tsx";
 import { lobbyCastQuery } from "./people.ts";
 import { rolesQuery } from "./role-library.tsx";
 import { RoleMemoryCard } from "./role-memory-card.tsx";
@@ -421,6 +422,11 @@ function AgentSettingsCard({ agent }: { agent: Agent }) {
               id: "settings",
               label: "Settings",
               content: <AgentEditor agent={agent} />,
+            },
+            {
+              id: "mcp-servers",
+              label: "MCP Servers",
+              content: <CallerMcpServers kind="agent" id={agent.id} />,
             },
             {
               id: "avatar",

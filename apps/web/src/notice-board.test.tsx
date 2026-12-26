@@ -29,6 +29,7 @@ const notice = (overrides: Partial<Notice> & { id: string }): Notice => ({
   ciRunUrl: null,
   links: [],
   positions: [],
+  details: null,
   actions: [],
   createdAt: "2026-10-08T12:00:00.000Z",
   dismissedAt: null,

@@ -1,4 +1,3 @@
-import type { EventType } from "@ai-office/events/schema";
 import {
   previewApprovalWarning,
   previewIdleMinutes,
@@ -23,6 +22,7 @@ import { AppLink } from "./app-link.tsx";
 import { useEventStream } from "./event-stream.ts";
 import { sessionQuery } from "./session.ts";
 import { pullRequestKey } from "./visual-evidence.tsx";
+import { previewEventTypes } from "./wall-board.ts";
 
 // Open preview (Seeing the change PRD, FR-258, FR-261, FR-264 to FR-266;
 // scenarios 3 to 5): wherever AI Office shows an open pull request, the
@@ -56,20 +56,12 @@ export const previewQuery = (floorId: string, pullRequest: number) =>
           : false,
   });
 
-/** The events that change a Preview, or the head it is held against. */
-const previewEventTypes: readonly EventType[] = [
-  "preview.starting",
-  "preview.running",
-  "preview.stopped",
-  "preview.failed",
-  "branch.pushed",
-  "repository.changed",
-  "pull_request.merged",
-  "config.changed",
-];
-
 /** A pull request's Preview, kept current, and what the Owner can do to it. */
-export function usePreview(floorId: string, pullRequest: number) {
+export function usePreview(
+  floorId: string,
+  pullRequest: number,
+  { stream = true }: { readonly stream?: boolean } = {},
+) {
   const queryClient = useQueryClient();
   const { data: session } = useQuery(sessionQuery);
   const query = previewQuery(floorId, pullRequest);
@@ -77,8 +69,12 @@ export function usePreview(floorId: string, pullRequest: number) {
   const [busy, setBusy] = useState<"start" | "stop" | "restart">();
   const [problem, setProblem] = useState<string>();
   useEventStream(
-    { floorId, types: [...previewEventTypes] },
     {
+      floorId,
+      types: [...previewEventTypes, "pull_request.merged", "config.changed"],
+    },
+    {
+      enabled: stream,
       onEvent: (_event, client) => {
         void client.invalidateQueries(query);
       },
@@ -308,13 +304,17 @@ export function PreviewControls({
 export function OpenPreview({
   floorId,
   pullRequest,
+  stream = true,
 }: {
   floorId: string;
   pullRequest: number;
+  /** False on a wall board, whose one stream keeps every card's current. */
+  stream?: boolean;
 }) {
   const { status, isError, busy, problem, send, csrfToken } = usePreview(
     floorId,
     pullRequest,
+    { stream },
   );
   const [explained, setExplained] = useState(false);
   const id = useId();

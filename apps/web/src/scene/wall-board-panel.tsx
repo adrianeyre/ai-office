@@ -223,7 +223,11 @@ function IssueEntry({
           >
             Screenshots
           </AppLink>
-          <OpenPreview floorId={floorId} pullRequest={pullRequest.number} />
+          <OpenPreview
+            floorId={floorId}
+            pullRequest={pullRequest.number}
+            stream={false}
+          />
         </>
       )}
       {stage === "needs-human" && pullRequest !== null && (

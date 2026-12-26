@@ -49,7 +49,7 @@ export function registerBackupRoutes(
         request,
         reply,
         { currentPassword, code },
-        { why: "A Backup holds everything in this Office" },
+        { does: "decides where a copy of everything in this Office goes" },
       );
       if (!proved) {
         return reply;

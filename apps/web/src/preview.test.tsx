@@ -55,6 +55,7 @@ const awaitingApproval: Notice = {
   ciRunUrl: null,
   links: [],
   positions: [],
+  details: null,
   actions: [{ id: "approve_and_merge", label: "Approve and merge", sha: head }],
   createdAt: "2026-12-26T08:00:00.000Z",
   dismissedAt: null,

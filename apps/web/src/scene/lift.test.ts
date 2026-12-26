@@ -71,6 +71,7 @@ const notice = (id: string, overrides: Partial<Notice>): Notice => ({
   actedOn: null,
   links: [],
   positions: [],
+  details: null,
   ...overrides,
 });
 

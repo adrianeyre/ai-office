@@ -158,7 +158,7 @@ const settle = async (
 
 /** What the Owner does after a restore with a different ENCRYPTION_KEY. */
 export const differentKeyMessage =
-  "This Backup was made with a different ENCRYPTION_KEY. Everything is restored but its credentials, which cannot be opened: you must add again every AI Account, GitHub App and access token, Connection, Floor Secret, the outbound proxy's password and the webhook secret. Two-step sign-in (TOTP) and Backups are turned off until you set them up again, and each Agent gets a new Gateway Key. If you still have the old key, stop now and set it as ENCRYPTION_KEY instead.";
+  "This Backup was made with a different ENCRYPTION_KEY. Everything is restored but its credentials, which cannot be opened: you must add again every AI Account, GitHub App and access token, Connection, MCP Server sign-in, Floor Secret, the outbound proxy's password and the webhook secret. Two-step sign-in (TOTP) and Backups are turned off until you set them up again, and each Agent gets a new Gateway Key. If you still have the old key, stop now and set it as ENCRYPTION_KEY instead.";
 
 export async function restore(options: RestoreOptions): Promise<Restored> {
   const now = options.now ?? (() => new Date());

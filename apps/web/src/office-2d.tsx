@@ -479,6 +479,7 @@ function IssueEntry({
           <OpenPreview
             floorId={board.floorId}
             pullRequest={issue.pullRequest.number}
+            stream={false}
           />
         </>
       )}
