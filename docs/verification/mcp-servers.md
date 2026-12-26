@@ -92,4 +92,4 @@ On 2026-12-26 the Owner:
 ## Still the Owner's to do
 
 - [Test each gallery entry](issue-165.md#the-owners-test) with a real account.
-- Triage the pen-test's findings, #167 to #180.
+- Triage the pen-test's findings, #167 to #180, since [retested](issues-167-to-180.md).
