@@ -9,7 +9,7 @@ import { checkCatalogueEntry } from "./check-catalogue.ts";
 
 // `pnpm mcp:check-catalogue [id…]`: asks every service in the MCP Catalogue
 // whether it still answers and signs in as its entry says (MCP Servers PRD,
-// FR-313). Run by hand, never in CI: another company's outage is not ours.
+// FR-341). Run by hand, never in CI: another company's outage is not ours.
 
 const atOnce = 16;
 const only = process.argv.slice(2);

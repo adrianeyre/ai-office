@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 
 import { cn } from "@/lib/utils.ts";
 
-/** A service's own documentation of its MCP server, in a new tab (FR-311). */
+/** A service's own documentation of its MCP server, in a new tab (FR-339). */
 export function DocsLink({
   entry,
   className,

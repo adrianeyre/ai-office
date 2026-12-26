@@ -26,7 +26,7 @@ import { CopyText } from "./copy-text.tsx";
 import { mcpOverviewQuery, readMcpError } from "./queries.ts";
 import { hostOf, SignInAt } from "./sign-in-at.tsx";
 
-// Adding an MCP Server (MCP Servers PRD, FR-278 to FR-280 and FR-312): one
+// Adding an MCP Server (MCP Servers PRD, FR-278 to FR-280 and FR-340): one
 // from the MCP Catalogue, which fills in its address and says what to do at
 // the service first, or any other by its address.
 

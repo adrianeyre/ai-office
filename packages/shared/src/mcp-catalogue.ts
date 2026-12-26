@@ -1,6 +1,6 @@
 import type { McpServer } from "./mcp-servers.ts";
 
-// The MCP Catalogue (MCP Servers PRD, FR-278 and FR-309 to FR-313): the
+// The MCP Catalogue (MCP Servers PRD, FR-278 and FR-337 to FR-341): the
 // services AI Office knows how to connect to, each with its server's address,
 // one category, how to sign in to it, and the steps that takes, with links to
 // the service's own documentation. Data only: a server added from it is like
@@ -1738,7 +1738,7 @@ const hostLabel = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
 const hostOfTemplate = (url: string): string =>
   url.slice("https://".length).split("/", 1)[0] ?? "";
 
-/** Whether a blank's value may go in the address (FR-312). */
+/** Whether a blank's value may go in the address (FR-340). */
 export function mcpBlankProblem(
   entry: McpCatalogueEntry,
   blank: McpCatalogueBlank,

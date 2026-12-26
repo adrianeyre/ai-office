@@ -32,7 +32,7 @@ const filled = (entry: McpCatalogueEntry) =>
     ]),
   );
 
-describe("the MCP Catalogue (FR-309)", () => {
+describe("the MCP Catalogue (FR-337)", () => {
   it("has each service once, and the first eight by the ids servers keep", () => {
     const ids = mcpCatalogue.map(({ id }) => id);
     const names = mcpCatalogue.map(({ name }) => name.toLowerCase());
@@ -102,7 +102,7 @@ describe("the MCP Catalogue (FR-309)", () => {
   }
 });
 
-describe("an entry's address (FR-312)", () => {
+describe("an entry's address (FR-340)", () => {
   const datadog = entryOf("datadog");
   const snowflake = entryOf("snowflake");
   const n8n = entryOf("n8n");

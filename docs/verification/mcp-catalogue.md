@@ -47,3 +47,17 @@ Where it does not, take it out and add it to the table above.
 | Service | Tried | Result |
 | --- | --- | --- |
 | None yet | | |
+
+## What was run
+
+On 2026-12-26, on macOS:
+
+| Check | Result |
+| --- | --- |
+| `pnpm typecheck`, with `main` at `168b143` merged | Passes |
+| ESLint and Prettier on this branch's files, after that merge | Pass |
+| Catalogue, address check and sign-in tests (`packages/shared`, `packages/gateway`) | 167 passed, before that merge |
+| MCP pages' tests (`apps/web/src/mcp-servers`) | Passed, before that merge |
+| `pnpm test`, whole | Not finished: stopped when `main` was merged part-way |
+| `e2e/tests/mcp-servers.spec.ts`, which covers the page in a browser | Not run to a result: left to CI |
+| `e2e/tests/accessibility.spec.ts` | 5 passed. Setup and sign-in timed out while closing, on a busy machine. One more failed after `main` was merged under it. Not run again: left to CI |

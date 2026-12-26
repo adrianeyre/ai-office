@@ -542,7 +542,7 @@ const mcpServersRoute = createRoute({
 const mcpCategoryKeys = Object.keys(mcpCategories) as McpCategory[];
 const mcpSignInTypeKeys = Object.keys(mcpSignInTypes) as McpSignInType[];
 
-/** The MCP Catalogue's search and filters (FR-310). */
+/** The MCP Catalogue's search and filters (FR-338). */
 const mcpCatalogueSearchSchema = z.object({
   // The router reads digits alone as a number.
   q: z

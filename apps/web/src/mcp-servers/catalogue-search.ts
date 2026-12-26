@@ -7,7 +7,7 @@ import {
   type McpSignInType,
 } from "@ai-office/shared";
 
-// Finding a service in the MCP Catalogue (MCP Servers PRD, FR-310).
+// Finding a service in the MCP Catalogue (MCP Servers PRD, FR-338).
 
 export interface CatalogueSearch {
   /** Words to find, each in the name, category, type or description. */

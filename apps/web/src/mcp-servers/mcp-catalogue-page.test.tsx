@@ -20,7 +20,7 @@ import {
 } from "../testing/fake-mcp-office.ts";
 import { searchCatalogue } from "./catalogue-search.ts";
 
-// The MCP Catalogue page (MCP Servers PRD, FR-309 to FR-312).
+// The MCP Catalogue page (MCP Servers PRD, FR-337 to FR-340).
 
 const openStream = eventSources.open.bind(eventSources);
 
@@ -69,7 +69,7 @@ afterEach(() => {
 const docsLinks = () => screen.queryAllByRole("link", { name: /^Docs for / });
 const service = (name: string) => screen.queryByRole("button", { name });
 
-describe("searching the catalogue (FR-310)", () => {
+describe("searching the catalogue (FR-338)", () => {
   const names = (search: Parameters<typeof searchCatalogue>[0]) =>
     searchCatalogue(search).groups.flatMap(({ entries }) =>
       entries.map(({ name }) => name),

@@ -5,7 +5,7 @@ import { asMcpError } from "./servers.ts";
 import { discoverSignIn } from "./oauth.ts";
 
 // Whether a service in the MCP Catalogue still is as its entry says (MCP
-// Servers PRD, FR-313): asked as AI Office asks it, with no account. It
+// Servers PRD, FR-341): asked as AI Office asks it, with no account. It
 // registers nothing and sends no credential.
 
 export interface CatalogueCheck {

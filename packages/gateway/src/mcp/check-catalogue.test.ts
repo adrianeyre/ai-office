@@ -7,7 +7,7 @@ import { createMcpClient } from "./client.ts";
 import { createMcpConnections } from "./connections.ts";
 import type { McpServerRecord, McpServerStore } from "./store.ts";
 
-// FR-313, and who is trusted to sign in elsewhere (FR-280), against made-up
+// FR-341, and who is trusted to sign in elsewhere (FR-280), against made-up
 // services: nothing here goes out.
 
 const host = "https://mcp.example.com";
@@ -64,7 +64,7 @@ function service(
   return { fetch: answer, asked };
 }
 
-describe("checking a catalogue entry (FR-313)", () => {
+describe("checking a catalogue entry (FR-341)", () => {
   it("passes one that is as it says, registering nothing and sending no credential", async () => {
     const { fetch, asked } = service();
     expect(await checkCatalogueEntry(fetch, entry())).toEqual({

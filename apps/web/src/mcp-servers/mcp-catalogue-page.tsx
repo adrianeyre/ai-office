@@ -26,8 +26,8 @@ import { DocsLink } from "./docs-link.tsx";
 import { plural, ServiceIcon } from "./look.tsx";
 import { mcpOverviewQuery } from "./queries.ts";
 
-// The MCP Catalogue (`/mcp-servers/catalogue`; MCP Servers PRD, FR-309 to
-// FR-313): every service AI Office knows how to connect to, by category,
+// The MCP Catalogue (`/mcp-servers/catalogue`; MCP Servers PRD, FR-337 to
+// FR-341): every service AI Office knows how to connect to, by category,
 // with a search and filters kept in the address. Choosing one opens what to
 // do there and the form that adds it.
 
