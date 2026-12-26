@@ -2000,3 +2000,20 @@ export {
   type McpGalleryEntry,
   type McpGalleryStep,
 } from "./mcp-gallery.ts";
+export {
+  adoptedRequestSchema,
+  adoptRequestSchema,
+  dismissRequestsSchema,
+  inboxRequestSchema,
+  maxAdoptedBodyLength,
+  maxAdoptedTitleLength,
+  maxDismissedRequests,
+  requestInboxErrorCodes,
+  requestInboxSchema,
+  type AdoptedRequest,
+  type AdoptRequest,
+  type DismissRequests,
+  type InboxRequest,
+  type RequestInbox,
+  type RequestInboxErrorCode,
+} from "./request-inbox.ts";

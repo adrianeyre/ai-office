@@ -71,6 +71,7 @@ import {
   createFloorSkills,
   createGuidelineApprovals,
   createGuidelineProposals,
+  createRequestInbox,
   createSecurityAlerts,
   createGuidelinesAdmin,
   createHookRunner,
@@ -195,6 +196,7 @@ import { directChatUsageOf } from "./direct-chats/usage.ts";
 import { registerGuidelineRoutes } from "./guidelines/routes.ts";
 import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
+import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
@@ -1107,6 +1109,21 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // Each Floor's Recurring Goals (FR-136, ADR 0018): made and changed only
   // by the Owner, in the Floor admin's Recurring Goals card.
   const timeZone = async () => (await officeSettings.ownerProfile()).timeZone;
+  registerRequestInboxRoutes(app, {
+    requestInbox: createRequestInbox({
+      store: stores.requestInbox,
+      floors: stores.floors,
+      github: options.github ?? createLiveGitHub(),
+      events,
+      ownerLogin: async () =>
+        (await officeSettings.intakeSettings()).ownerLogin,
+      ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
+      now,
+      onError: (error) => {
+        app.log.warn({ err: error }, "An adopted request's comment failed.");
+      },
+    }),
+  });
   registerSecurityAlertRoutes(app, {
     floors: stores.floors,
     securityAlerts:

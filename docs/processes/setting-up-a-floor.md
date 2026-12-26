@@ -197,6 +197,12 @@ granted it), and the token it lists your repositories with asks for
 **Metadata** alone. So a permission granted beyond the table, by mistake
 or for something else, is in no token AI Office holds.
 
+Optional: **Dependabot alerts** and **Code scanning alerts.** Give the App
+either or both, **Read-only**, if you want AI Office to file issues for
+GitHub's security alerts. Without them nothing else changes, and Floor
+Settings says which is missing. AI Office reads alerts with a token that
+can do nothing else, and no sandbox gets one.
+
 Not asked for, on purpose:
 
 - **Administration.** AI Office never changes a repository's settings
@@ -208,11 +214,6 @@ Not asked for, on purpose:
   blocked, with an action Notice saying why. Give the App **Workflows:
   Read and write** only if you want Agents to change CI, bearing in mind
   that CI is part of what lets a pull request merge automatically.
-- **Dependabot alerts** and **Code scanning alerts.** Give the App
-  either or both, **Read-only**, if you want AI Office to file issues for
-  GitHub's security alerts. Without them nothing else changes, and Floor
-  Settings says which is missing. AI Office reads alerts with a token
-  that can do nothing else, and no sandbox gets one.
 - **Commit statuses.** The Merge Policy reads check runs (which GitHub
   Actions reports), not commit statuses. A required check that reports
   only a commit status counts as never run, so the pull request goes to

@@ -101,6 +101,8 @@ export const eventTypeLabels: Record<EventType, string> = {
   "corrections.run_finished": "Corrections read",
   "corrections.run_skipped": "Corrections run skipped",
   "corrections.run_failed": "Corrections run failed",
+  "request.adopted": "Request adopted",
+  "request.dismissed": "Requests dismissed",
   "security_alert.filed": "Security alert filed",
   "security_alert.added": "Security alert added to its issue",
   "security_alert.settled": "Security alerts closed",
@@ -260,6 +262,10 @@ export const eventTypeGroups: readonly {
       "corrections.run_skipped",
       "corrections.run_failed",
     ],
+  },
+  {
+    label: "Request inbox",
+    types: ["request.adopted", "request.dismissed"],
   },
   {
     label: "Security alerts",
@@ -956,6 +962,10 @@ export function describeEvent(
       return `The weekly run over Corrections was skipped: ${correctionRunSkipText[event.reason]}.`;
     case "corrections.run_failed":
       return `The weekly run over Corrections failed: ${event.reason}.`;
+    case "request.adopted":
+      return `The Owner adopted request #${String(event.from)} in their own words, as issue #${String(event.issue)}.${event.reporterTold === null ? "" : event.reporterTold ? " The reporter was told." : " The reporter could not be told."}`;
+    case "request.dismissed":
+      return `The Owner dismissed ${event.issues.length === 1 ? "request" : "requests"} ${event.issues.map((issue) => `#${String(issue)}`).join(", ")} from the inbox.`;
     case "security_alert.filed":
       return `Issue #${String(event.issue)} was filed for ${event.alerts === 1 ? `a ${event.severity} security alert` : `${String(event.alerts)} security alerts, the worst ${event.severity}`}: ${event.subject}. It waits for the Owner.`;
     case "security_alert.added":

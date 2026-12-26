@@ -10,6 +10,9 @@ import {
   type PipelineStage,
 } from "@ai-office/shared";
 
+import { approvedIssue } from "../intake/approved.ts";
+import { isOutsideIssue } from "../request-inbox/request-inbox.ts";
+
 // The Manager's authority (PRD FR-23): it may retry, reassign, relabel,
 // pause and escalate, and it may never merge, change repository settings or
 // raise any cap. Every action it takes passes `assertManagerMay` first, so
@@ -246,13 +249,41 @@ export function managerChatIssues(app: GitHubApp): ManagerChatIssues {
 /**
  * The open issues of a repository, by number and title, read with the
  * Manager's own client, which only reads (ADR 0012): what a chat request
- * may work.
+ * may work. Their titles go in the Manager's prompt, so an issue somebody
+ * else opened is left out until the Owner labels it (ADR 0028), and one
+ * the Owner adopted has the title the Owner gave it, whoever edited it
+ * since.
  */
 export const managerOpenIssues =
-  (app: GitHubApp) =>
+  (
+    app: GitHubApp,
+    options: {
+      readonly ownerLogin: () => Promise<string>;
+      /** The issues the Owner adopted on a repository. */
+      readonly adopted?: (repository: string) => Promise<ReadonlySet<number>>;
+    },
+  ) =>
   async (
     repository: string,
-  ): Promise<{ readonly number: number; readonly title: string }[]> =>
-    (await managerGitHub(app).repository(repository).listIssues()).map(
-      ({ number, title }) => ({ number, title }),
-    );
+  ): Promise<{ readonly number: number; readonly title: string }[]> => {
+    const reader = managerGitHub(app);
+    const client = reader.repository(repository);
+    const [open, owner, adopted] = await Promise.all([
+      client.listIssues(),
+      options.ownerLogin(),
+      options.adopted?.(repository) ?? new Set<number>(),
+    ]);
+    const issues: { number: number; title: string }[] = [];
+    for (const issue of open) {
+      const { number } = issue;
+      if (adopted.has(number)) {
+        const { title } = await approvedIssue(client, number, owner);
+        issues.push({ number, title });
+      } else if (
+        !(await isOutsideIssue(reader, { repository }, issue, owner))
+      ) {
+        issues.push({ number, title: issue.title });
+      }
+    }
+    return issues;
+  };

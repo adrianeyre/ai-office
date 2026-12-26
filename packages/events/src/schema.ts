@@ -7,6 +7,7 @@ import {
   issuePriorities,
   issueSizes,
   maxCommandIssues,
+  maxDismissedRequests,
   recurringGoalFrequencies,
   recurringGoalSkipReasons,
   correctionRunSkipReasons,
@@ -581,6 +582,22 @@ const correctionsRunFailed = event("corrections.run_failed", {
   runId: correctionRunId,
   reason: z.string().min(1).max(500),
   tokens: count,
+});
+// The Request Inbox (Request inbox PRD, FR-326): an issue somebody else
+// opened (`from`) adopted as a new one in the Owner's words, and those the
+// Owner dismissed. Numbers only: none of the originals' text.
+const requestAdopted = event("request.adopted", {
+  floorId,
+  /** The new issue. */
+  issue,
+  url: z.url(),
+  from: issue,
+  /** Whether the reporter was told; null when the Owner chose not to. */
+  reporterTold: z.boolean().nullable(),
+});
+const requestDismissed = event("request.dismissed", {
+  floorId,
+  issues: z.array(issue).min(1).max(maxDismissedRequests),
 });
 // Security Alerts (Security alerts PRD, FR-318): an issue filed for them,
 // more added to one, one whose alerts have all closed on GitHub (and
@@ -1699,6 +1716,8 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   correctionsRunFinished,
   correctionsRunSkipped,
   correctionsRunFailed,
+  requestAdopted,
+  requestDismissed,
   securityAlertFiled,
   securityAlertAdded,
   securityAlertSettled,

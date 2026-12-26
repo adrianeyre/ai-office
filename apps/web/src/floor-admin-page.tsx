@@ -39,6 +39,7 @@ import { SaveAsTemplateCard } from "./floor-templates-page.tsx";
 import { GuidelinesCard } from "./guidelines-card.tsx";
 import { HooksCard } from "./hooks-card.tsx";
 import { RecurringGoalsCard } from "./recurring-goals-card.tsx";
+import { RequestInboxCard } from "./request-inbox-card.tsx";
 import { SecurityAlertsCard } from "./security-alerts-card.tsx";
 import {
   agentsQuery,
@@ -996,6 +997,7 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <GuidelinesCard floor={floor} />
       <HooksCard floor={floor} />
       <RecurringGoalsCard floor={floor} />
+      <RequestInboxCard floor={floor} />
       <SecurityAlertsCard floor={floor} />
       <FloorSkillsCard floor={floor} />
       <FloorSecretsCard floor={floor} />

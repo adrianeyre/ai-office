@@ -80,6 +80,7 @@ describe("upgrading a database from the previous release", () => {
           "0005_mcp_servers.sql",
           "0006_corrections.sql",
           "0007_security_alerts.sql",
+          "0008_request_inbox.sql",
         ],
       });
 

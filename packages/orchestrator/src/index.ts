@@ -1460,3 +1460,15 @@ export {
   memorySecurityAlertStore,
   type SecurityAlertStore,
 } from "./security-alerts/store.ts";
+export {
+  createRequestInbox,
+  isOutsideIssue,
+  RequestInboxError,
+  type RequestInboxOptions,
+  type RequestInboxService,
+} from "./request-inbox/request-inbox.ts";
+export {
+  databaseRequestInboxStore,
+  memoryRequestInboxStore,
+  type RequestInboxStore,
+} from "./request-inbox/store.ts";

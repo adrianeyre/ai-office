@@ -118,6 +118,25 @@ any stage but needs-human → needs-human
   moving on releases it. An issue with two stage labels is refused
   rather than guessed at.
 
+### Request inbox
+
+Issues other people open wait in an inbox on their Floor, in Floor Settings
+under **Request inbox**
+([PRD](../product-requirements-document/request-inbox.md),
+[ADR 0028](../architectural-decision-record/0028-the-owner-adopts-other-peoples-issues-in-their-own-words.md)).
+Agents are never given their text, nor their titles in the Manager's list of
+open issues.
+
+- **Adopt one** by writing the title and description yourself. AI Office files
+  that as a new issue, labelled `ai-office`, and works it like any of yours.
+  The original is left as it is.
+- **The reporter** gets one comment with the new issue's number, unless you
+  switch it off as you adopt.
+- **Dismiss** several together by ticking them. Nothing is posted, and they do
+  not come back.
+- **Labelling an issue `ai-office` yourself** still hands it over as written,
+  and takes it out of the inbox.
+
 ### Security alerts
 
 GitHub raises alerts for vulnerable dependencies and, where code scanning

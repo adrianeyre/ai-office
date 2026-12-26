@@ -1277,7 +1277,18 @@ export async function startOffice(
     },
     // A request may work the Floor's open issues, read with the Manager's
     // own client (ADR 0012).
-    openIssues: managerOpenIssues(github),
+    openIssues: managerOpenIssues(github, {
+      ownerLogin: async () =>
+        (await officeSettings.intakeSettings()).ownerLogin,
+      adopted: async (repository) => {
+        const floor = (await stores.floors.list()).find(
+          (each) => each.repository.toLowerCase() === repository.toLowerCase(),
+        );
+        return floor === undefined
+          ? new Set()
+          : stores.requestInbox.adopted(floor.id);
+      },
+    }),
     // With no sandbox runner (below), no work would ever run: a request
     // files and starts nothing, saying so up front (ADR 0012).
     cannotRun: () =>
@@ -2231,7 +2242,12 @@ export async function startOffice(
     turns,
     settings: () => officeSettings.intakeSettings(),
     // Issues the App filed as the Owner approved them (FR-81).
-    approved: (floorId) => approvedIssues(stores.grilling, floorId),
+    // And those the Owner adopted in their own words (ADR 0028).
+    approved: async (floorId) =>
+      new Set([
+        ...(await approvedIssues(stores.grilling, floorId)),
+        ...(await stores.requestInbox.adopted(floorId)),
+      ]),
     // A replan against the Owner's request for changes files the issues
     // it splits one into, held until approval (FR-188).
     issues: managerChatIssues(github),
@@ -2375,6 +2391,7 @@ export async function startOffice(
     triage,
     // The issues a Batch holds are the Batch's to start.
     held: (floorId: string) => batches.held(floorId),
+    adopted: (floorId) => stores.requestInbox.adopted(floorId),
     // Each round reads each Floor's Guidelines (ADR 0014).
     guidelines: guidelineApprovals,
     // And the comments written since, for Owner Comments (ADR 0022).
@@ -2399,12 +2416,14 @@ export async function startOffice(
     ({ event }) => {
       if (
         (event.type === "issue.routed" && event.routedBy === "owner") ||
-        (event.type === "owner.comment" && event.action === "answered_triage")
+        (event.type === "owner.comment" &&
+          event.action === "answered_triage") ||
+        event.type === "request.adopted"
       ) {
         intake.wake();
       }
     },
-    { types: ["issue.routed", "owner.comment"] },
+    { types: ["issue.routed", "owner.comment", "request.adopted"] },
   );
   // Published prices are refreshed at start and once a day.
   const refreshPrices = () => {

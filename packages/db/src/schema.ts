@@ -1049,6 +1049,29 @@ export const securityAlertReads = pgTable(
   ],
 );
 
+// The issues other people opened that the Owner has dealt with in the
+// Request Inbox (Request inbox PRD, FR-325; ADR 0028): adopted, as the
+// issue `adopted_as` in the Owner's own words, or dismissed (null). Only
+// numbers are kept, never the issue's text.
+export const handledRequests = pgTable(
+  "handled_requests",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    issue: integer("issue").notNull(),
+    adoptedAs: integer("adopted_as"),
+    handledAt: timestamp("handled_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.issue] }),
+    check(
+      "handled_requests_issues",
+      sql`${table.issue} > 0 AND (${table.adoptedAs} IS NULL OR ${table.adoptedAs} > 0)`,
+    ),
+  ],
+);
+
 // The office Role library (PRD FR-98, ADR 0003): Roles are data, each on
 // one of the four fixed Stages. An Agent fills a Role from here; editing a
 // Role changes every Agent with it. The schema (src/schema-extras.sql) seeds the

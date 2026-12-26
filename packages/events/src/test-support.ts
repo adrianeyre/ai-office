@@ -716,6 +716,21 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     reason: "it reached its Token Cap of 200,000 tokens",
     tokens: 200_400,
   },
+  "request.adopted": {
+    type: "request.adopted",
+    version: 1,
+    floorId: "web-shop",
+    issue: 41,
+    url: "https://github.com/adrianeyre/web-shop/issues/41",
+    from: 38,
+    reporterTold: true,
+  },
+  "request.dismissed": {
+    type: "request.dismissed",
+    version: 1,
+    floorId: "web-shop",
+    issues: [39, 40],
+  },
   "security_alert.filed": {
     type: "security_alert.filed",
     version: 1,
