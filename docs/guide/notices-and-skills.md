@@ -511,8 +511,9 @@ its panel (`scene/wall-board-panel.tsx`), kept live by the Floor's events:
 
 - **Health**: "Running smoothly", "Worth watching" or "Needs you", in
   `state-ok`, `state-warning` or `state-critical`, with why. It needs the
-  Owner while the Floor has an action Notice open or an Agent has reached
-  a Token Cap. It is worth watching while an Agent has used 80% of a cap,
+  Owner while the Floor's default branch is broken, naming the checks that
+  fail ([Merge Watch](issue-pipeline.md#merge-watch)), it has an action
+  Notice open, or an Agent has reached a Token Cap. It is worth watching while an Agent has used 80% of a cap,
   an issue has one round of review or QA left, or work waits with no Agent
   to do it (an issue at `needs-human` waits for the Owner, not an Agent).
 - **Notices**: the Floor's open Notices, each with its links (issue, pull
@@ -552,7 +553,8 @@ again at each event, and its tokens once a minute besides.
   waiting work (`waiting`), the issues it handed to review that wait on
   their verdicts (`awaitingReview`, from each issue's latest Handoff to
   `needs-review`), and whether it is paused at a Token Cap (`capped`),
-  which the Office shows (see [Agents' states](web-app.md#agents-states-in-the-office)).
+  which the Office shows; and how its default branch stands
+  (`mergeWatch`; see [Agents' states](web-app.md#agents-states-in-the-office)).
   It reads the work queue, the Review Loop's verdicts, QA reports and
   Handoffs, and the `issue.picked_up` and `pull_request.opened` events for
   each issue's address and pull request (`createWallBoard` in

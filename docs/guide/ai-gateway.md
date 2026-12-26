@@ -283,7 +283,12 @@ an Agent.
   (counted on the Batch's first issue alone, so a Batch's findings count
   once). For a work Agent it keeps the
   [Premise Rounds](issue-pipeline.md#the-review-loop) it was given and
-  how many ended without a second stall. Records kept before these
+  how many ended without a second stall. It keeps whether the merge
+  **broke the default branch** (Merge Watch PRD, FR-214): only when it was
+  the single [Suspect](issue-pipeline.md#merge-watch) and the Owner merged
+  its revert or asked for the fix. Several Suspects, or **Leave it to
+  me**, count nothing. One break counts once, and a Batch's one pull
+  request counts on its first issue alone. Records kept before these
   counts existed count none. A piece of work that ends again (handed to
   the Owner, then merged) is recorded afresh, in place of what it had.
 - **Kept on its own.** The records have their own retention rule,
@@ -298,14 +303,14 @@ an Agent.
     approval, QA rounds failed, stalls and failures, issues handed to the
     Owner, Premise Rounds given and those that ended without a second
     stall, hand-backs from the Owner (the rounds the Owner sent back to
-    the coder, which count toward no Round Cap), and tokens and estimated
-    cost per merged issue. An issue's own
+    the coder, which count toward no Round Cap), merges that broke the
+    default branch, and tokens and estimated cost per merged issue. An issue's own
     course (its outcome, rounds and QA) counts once in a group however
     many of its rows the group holds.
   - **Reviewers**: rounds reviewed, blocking comments, blocking comments
     per round, Unproven comments per round, the share of Proofs that held
-    (held over held and Unproven), and Plan Check findings raised and
-    accepted. With nothing to count, a column shows zero, or "none" for a
+    (held over held and Unproven), Plan Check findings raised and
+    accepted, and the merges they reviewed that broke the default branch. With nothing to count, a column shows zero, or "none" for a
     share or a per-round figure.
 - **By Agent, Role, Model, Floor or Size**, chosen beside it and kept in
   the address (`?scorecard=model`); until one is chosen it follows the

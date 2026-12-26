@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Planned |
+| **Status** | Built: issues #108 to #114 (2026-12-26) |
 | **Label** | `prd:merge-watch` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

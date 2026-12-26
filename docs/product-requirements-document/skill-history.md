@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Settled with the Owner (2026-12-26) |
+| **Status** | Built: issue #152 (2026-12-26) |
 | **Label** | `prd:skill-history` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
