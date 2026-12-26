@@ -116,6 +116,13 @@ describe("searching the catalogue (FR-310)", () => {
 });
 
 describe("the MCP Catalogue page", () => {
+  beforeEach(() => {
+    // jsdom lays nothing out: the page is as wide as a desktop's.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 1300, 800),
+    );
+  });
+
   it("lists every service under its category, with its own MCP documentation", async () => {
     await show();
     expect(docsLinks()).toHaveLength(mcpCatalogue.length);
@@ -210,6 +217,41 @@ describe("the MCP Catalogue page", () => {
     );
     expect(fetched.mock.calls.some(([, init]) => init?.method === "POST")).toBe(
       false,
+    );
+  });
+
+  it("links to the documentation on an added server's panel, and only a catalogue one's", async () => {
+    const office = createFakeMcpOffice();
+    office.addServer("Work chat", { service: "slack" });
+    office.addServer("Wiki");
+    const { user, router } = await show(office, "?q=slack");
+    await user.click(
+      await screen.findByRole("link", { name: "Added as Work chat" }),
+    );
+    const settings = async () => {
+      await user.click(await screen.findByRole("tab", { name: "Settings" }));
+      return screen.findByRole("form", { name: /'s settings$/ });
+    };
+    expect(
+      within(await settings())
+        .getByRole("link", { name: "Docs for Slack, in a new tab" })
+        .getAttribute("href"),
+    ).toBe("https://docs.slack.dev/ai/slack-mcp-server/");
+    const wiki = office.servers.find(({ server }) => server.name === "Wiki");
+    await router.navigate({
+      to: "/mcp-servers",
+      search: { server: wiki?.server.id },
+    });
+    await screen.findByRole("heading", { name: "Wiki" });
+    expect(
+      within(await settings()).queryByRole("link", { name: /^Docs for/ }),
+    ).toBeNull();
+  });
+
+  it("says Tried only on those the Owner has tried", async () => {
+    await show();
+    expect(screen.queryAllByText("Tried")).toHaveLength(
+      mcpCatalogue.filter(({ tried }) => tried !== undefined).length,
     );
   });
 
