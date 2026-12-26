@@ -1,3 +1,9 @@
+## [2.6.1](https://github.com/adrianeyre/ai-office/compare/v2.6.0...v2.6.1) (2026-12-26)
+
+### Bug Fixes
+
+* **templates:** let Floor Templates use preview, backup, snapshot and staging in their everyday senses ([33b5f0a](https://github.com/adrianeyre/ai-office/commit/33b5f0a2f9dc655fd6c0595692fa3c62b634349f))
+
 ## [2.6.0](https://github.com/adrianeyre/ai-office/compare/v2.5.1...v2.6.0) (2026-12-26)
 
 ### Features
