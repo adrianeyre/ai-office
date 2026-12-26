@@ -1582,6 +1582,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         agents: stores.agents,
         roles: stores.roles,
         reviews: stores.reviews,
+        mergeWatch: stores.mergeWatch,
         github: options.github ?? createLiveGitHub(),
         events,
         models: options.models ?? noModels,

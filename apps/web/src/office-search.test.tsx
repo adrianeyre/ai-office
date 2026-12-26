@@ -68,7 +68,7 @@ function start(answer: Partial<SearchResults> = {}) {
       const answers: Record<string, () => unknown> = {
         "/api/session": () => ({ csrfToken: "csrf-token-1", expiresAt: at }),
         "/api/search": () => {
-          asked.push(JSON.parse(String(init?.body)) as OfficeSearchRequest);
+          asked.push(JSON.parse(init?.body as string) as OfficeSearchRequest);
           return {
             results: found,
             more: false,
@@ -149,7 +149,10 @@ describe("the search box", () => {
     const [button] = screen.getAllByRole("button", {
       name: "Search the Office",
     });
-    await userEvent.click(button as HTMLElement);
+    if (button === undefined) {
+      throw new Error("There is a button to search.");
+    }
+    await userEvent.click(button);
     expect(screen.getByRole("dialog", { name: "Search" })).toBeDefined();
   });
 

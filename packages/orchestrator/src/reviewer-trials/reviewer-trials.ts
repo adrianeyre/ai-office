@@ -11,6 +11,7 @@ import {
   minTrialKnownBugs,
   reviewerTrialErrorCodes,
   type AddKnownBug,
+  type ConfirmedBreak,
   type KnownBug,
   type Redactor,
   type ReviewerTrial,
@@ -24,6 +25,8 @@ import type { ContextWindowOf } from "../context/window.ts";
 import { FloorError } from "../floors/errors.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import { approvedVersion } from "../intake/approved.ts";
+import { onlySuspect } from "../merge-watch/judge.ts";
+import type { MergeWatchStore } from "../merge-watch/store.ts";
 import type {
   ModelClient,
   ModelMessage,
@@ -114,6 +117,8 @@ export interface ReviewerTrialsOptions {
   readonly roles: Pick<RoleStore, "get">;
   /** The commit AI Office last reviewed a pull request at. */
   readonly reviews: Pick<ReviewLoopStore, "latestVerdictOn">;
+  /** What broke the default branch, for Known Bugs (FR-371). */
+  readonly mergeWatch: Pick<MergeWatchStore, "acceptedBreaks">;
   readonly github: {
     repository(
       fullName: string,
@@ -281,6 +286,36 @@ export function createReviewerTrials(
       issue: { number: issue, title: kept(text.title), body: kept(text.body) },
       reviewedAt,
     };
+  };
+
+  /**
+   * The pull requests known to have broken the default branch that have no
+   * Known Bug yet: as the Scorecard counts them, the one Suspect of a break
+   * whose revert the Owner merged or whose fix they asked for (FR-371).
+   */
+  const confirmedBreaks = async (
+    floorId: string,
+    bugs: readonly KnownBugRecord[],
+  ): Promise<ConfirmedBreak[]> => {
+    const known = new Set(bugs.map(({ pullRequest }) => pullRequest.number));
+    const found: ConfirmedBreak[] = [];
+    for (const { checks, brokenAt } of await options.mergeWatch.acceptedBreaks(
+      floorId,
+    )) {
+      const suspect = onlySuspect(checks);
+      if (suspect === undefined || known.has(suspect.number)) {
+        continue;
+      }
+      known.add(suspect.number);
+      found.push({
+        pullRequest: suspect.number,
+        title: redactor.redactText(suspect.title),
+        url: suspect.url,
+        checks: checks.map(({ name }) => redactor.redactText(name)),
+        brokenAt: brokenAt.toISOString(),
+      });
+    }
+    return found;
   };
 
   const changesOf = (
@@ -624,6 +659,7 @@ export function createReviewerTrials(
           description: bug.description,
           addedAt: bug.addedAt.toISOString(),
         })),
+        breaks: await confirmedBreaks(floor.id, bugs),
         trials: await Promise.all(trials.map(shownTrial)),
         models: [...choices],
       };

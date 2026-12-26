@@ -176,7 +176,9 @@ export interface ReviewLoopStore {
   latestVerdictOn(
     floorId: string,
     pullRequest: number,
-  ): Promise<Pick<VerdictRecord, "issue" | "headSha" | "createdAt"> | undefined>;
+  ): Promise<
+    Pick<VerdictRecord, "issue" | "headSha" | "createdAt"> | undefined
+  >;
   /** Records QA's result, replacing an earlier one in that round. */
   recordQaReport(report: QaReportRecord): Promise<void>;
   /** Every round of QA on an issue, oldest first. */

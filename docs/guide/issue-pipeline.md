@@ -1267,6 +1267,9 @@ Settings, under **Reviewer trials**.
    what was wrong. AI Office keeps the commit it last reviewed (or the pull
    request's head, if it never did) and the issue as you had approved it then.
    So later pushes and edits change nothing.
+   Pull requests that broke the default branch, and whose revert you merged or
+   whose fix you asked for, are listed under **Found by Merge Watch**. Select
+   **Use**, then give the file and line that were wrong.
 2. **Start a trial.** Choose two to four Models and a token limit: 500,000 for
    all of them together, unless you change it. It takes at least 5 Known Bugs.
    With fewer than 10 the results say **Too few to compare**.

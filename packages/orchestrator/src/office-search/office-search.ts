@@ -396,7 +396,15 @@ export function createOfficeSearch(options: OfficeSearchOptions): OfficeSearch {
       return {
         results: ranked
           .slice(0, maxSearchResults)
-          .map(({ exact: _exact, rank: _rank, ...result }) => result),
+          .map(({ key, kind, floor, title, extract, at, href }) => ({
+            key,
+            kind,
+            floor,
+            title,
+            extract,
+            at,
+            href,
+          })),
         more: ranked.length > maxSearchResults,
         floors: searched.map(floorOf),
       };

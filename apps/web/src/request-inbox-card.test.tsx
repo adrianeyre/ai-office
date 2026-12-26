@@ -67,7 +67,7 @@ function show(
       if (init?.method !== "POST") {
         return Promise.resolve(Response.json({ requests }));
       }
-      const body = JSON.parse(String(init.body)) as { issues?: number[] };
+      const body = JSON.parse(init.body as string) as { issues?: number[] };
       sent.push({ url, body });
       if (url.endsWith("/dismiss")) {
         requests = requests.filter(

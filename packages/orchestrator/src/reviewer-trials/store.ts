@@ -406,8 +406,14 @@ export function databaseReviewerTrialStore(db: Database): ReviewerTrialStore {
         .from(reviewerTrialReviews)
         .where(eq(reviewerTrialReviews.trialId, trialId))
         .orderBy(asc(reviewerTrialReviews.pullRequest));
-      return rows.map(({ trialId: _trial, ...row }) => ({
-        ...row,
+      return rows.map((row) => ({
+        pullRequest: row.pullRequest,
+        model: row.model,
+        readable: row.readable,
+        bugs: row.bugs,
+        caught: row.caught,
+        tokens: row.tokens,
+        cost: row.cost,
         wrongBlocks: wrongBlockSchema.array().parse(row.wrongBlocks),
       }));
     },

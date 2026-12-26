@@ -1,5 +1,6 @@
 import {
   defaultFloorSettings,
+  type ConfirmedBreak,
   type Floor,
   type KnownBug,
   type ReviewerTrial,
@@ -11,7 +12,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { ReviewerTrialsCard } from "./reviewer-trials-card.tsx";
 
-// A Floor's Reviewer trials card (Reviewer trials PRD, FR-370, FR-372,
+// A Floor's Reviewer trials card (Reviewer trials PRD, FR-370 to FR-372,
 // FR-375, FR-378): adding a Known Bug, starting a trial, and its results,
 // marked when they are too few to compare.
 
@@ -81,6 +82,7 @@ interface Sent {
 
 function show(options: {
   readonly bugs: number;
+  readonly breaks?: readonly ConfirmedBreak[];
   readonly trials?: readonly ReviewerTrial[];
   readonly refuse?: string;
   readonly archivedAt?: string;
@@ -111,7 +113,7 @@ function show(options: {
           body:
             init?.body === undefined
               ? undefined
-              : JSON.parse(String(init.body)),
+              : JSON.parse(init.body as string),
         });
         return Promise.resolve(
           options.refuse === undefined
@@ -130,6 +132,7 @@ function show(options: {
                 knownBugs: Array.from({ length: options.bugs }, (_, i) =>
                   bug(i + 1),
                 ),
+                breaks: options.breaks ?? [],
                 trials: options.trials ?? [],
                 models: [
                   { aiProvider: "Claude", model: "claude-opus-5-6" },
@@ -179,6 +182,42 @@ it("adds a Known Bug, and says why one was refused", async () => {
         path: "src/basket.ts",
         line: 12,
         description: "Rounds down.",
+      },
+    },
+  ]);
+});
+
+it("fills in a Known Bug from a break Merge Watch found (FR-371)", async () => {
+  const user = userEvent.setup();
+  const sent = show({
+    bugs: 0,
+    breaks: [
+      {
+        pullRequest: 51,
+        title: "Totals",
+        url: "https://github.com/adrianeyre/web-shop/pull/51",
+        checks: ["test", "lint"],
+        brokenAt: at,
+      },
+    ],
+  });
+  await user.click(
+    await screen.findByRole("button", { name: "Use #51 as a Known Bug" }),
+  );
+  const form = within(screen.getByRole("form", { name: "Add a Known Bug" }));
+  // The Owner says where it was wrong: the check does not.
+  expect(document.activeElement).toBe(form.getByLabelText("File"));
+  await user.keyboard("src/totals.ts");
+  await user.type(form.getByLabelText("Line"), "8{Enter}");
+  expect(sent).toEqual([
+    {
+      method: "POST",
+      url: `${api}/known-bugs`,
+      body: {
+        pullRequest: 51,
+        path: "src/totals.ts",
+        line: 8,
+        description: "Broke the default branch: test, lint failed.",
       },
     },
   ]);

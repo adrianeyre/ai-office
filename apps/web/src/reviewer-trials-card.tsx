@@ -8,6 +8,7 @@ import {
   minTrialModels,
   minTrialTokens,
   reviewerTrialsSchema,
+  type ConfirmedBreak,
   type Floor,
   type KnownBug,
   type ReviewerTrial,
@@ -15,7 +16,7 @@ import {
   type ReviewerTrialStatus,
 } from "@ai-office/shared";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type SyntheticEvent } from "react";
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -36,7 +37,7 @@ import { formatTotal, useMoney } from "./money.ts";
 import { sessionQuery } from "./session.ts";
 
 // A Floor's Reviewer Trials in its settings (Reviewer trials PRD, FR-370,
-// FR-372, FR-375, FR-378): the Known Bugs the Owner adds, starting a trial of
+// FR-371, FR-372, FR-375, FR-378): the Known Bugs the Owner adds, starting a trial of
 // two to four Models over them, and what each Model caught, wrongly blocked
 // and cost. The Owner decides from it; nothing here changes a Model.
 
@@ -93,10 +94,98 @@ interface Changing {
   readonly onChanged: () => Promise<void>;
 }
 
-function AddKnownBug({ floorId, csrfToken, onChanged }: Changing) {
+/** What a break says of its Known Bug: the Owner gives its file and line. */
+const brokeText = ({ checks }: ConfirmedBreak): string =>
+  `Broke the default branch: ${checks.join(", ")} failed.`.slice(
+    0,
+    maxKnownBugDescription,
+  );
+
+function ConfirmedBreaks({
+  breaks,
+  onChosen,
+}: {
+  readonly breaks: readonly ConfirmedBreak[];
+  readonly onChosen: (chosen: ConfirmedBreak) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <h4 className="text-sm font-medium">Found by Merge Watch</h4>
+      <p className="text-sm text-muted-foreground">
+        Pull requests that broke the default branch, whose revert you merged or
+        whose fix you asked for. Use one as a Known Bug by giving the file and
+        line that were wrong.
+      </p>
+      <ul
+        aria-label="Found by Merge Watch"
+        className="max-h-64 divide-y overflow-y-auto rounded-lg border"
+      >
+        {breaks.map((each) => (
+          <li
+            key={each.pullRequest}
+            className="flex items-start gap-3 p-3 text-sm"
+          >
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="break-words">
+                <a
+                  href={each.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                >
+                  #{each.pullRequest}
+                </a>{" "}
+                <bdi>{each.title}</bdi>
+              </p>
+              <p className="break-words text-muted-foreground">
+                Broke {each.checks.join(", ")}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={`Use #${String(each.pullRequest)} as a Known Bug`}
+              onClick={() => {
+                onChosen(each);
+              }}
+            >
+              Use
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function AddKnownBug({
+  floorId,
+  csrfToken,
+  onChanged,
+  from,
+}: Changing & {
+  /** The break it is filled in from. */
+  readonly from: ConfirmedBreak | undefined;
+}) {
   const id = useId();
   const empty = { pullRequest: "", path: "", line: "", description: "" };
-  const [bug, setBug] = useState(empty);
+  const [bug, setBug] = useState(
+    from === undefined
+      ? empty
+      : {
+          ...empty,
+          pullRequest: String(from.pullRequest),
+          description: brokeText(from),
+        },
+  );
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (from !== undefined) {
+      // What the Owner gives next.
+      file.current?.focus();
+    }
+  }, [from]);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [added, setAdded] = useState(false);
@@ -149,7 +238,7 @@ function AddKnownBug({ floorId, csrfToken, onChanged }: Changing) {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-path`}>File</Label>
-          <Input placeholder="src/basket.ts" {...field("path")} />
+          <Input ref={file} placeholder="src/basket.ts" {...field("path")} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-line`}>Line</Label>
@@ -183,16 +272,23 @@ function AddKnownBug({ floorId, csrfToken, onChanged }: Changing) {
 
 function KnownBugs({
   bugs,
+  breaks,
   floorId,
   csrfToken,
   archived,
   onChanged,
 }: Changing & {
   readonly bugs: readonly KnownBug[];
+  readonly breaks: readonly ConfirmedBreak[];
   readonly archived: boolean;
 }) {
   const [problem, setProblem] = useState<string>();
   const [deleting, setDeleting] = useState<number>();
+  const [chosen, setChosen] = useState<{
+    readonly from: ConfirmedBreak;
+    /** Each choice fills the form in afresh. */
+    readonly turn: number;
+  }>();
 
   const remove = async (id: number) => {
     setDeleting(id);
@@ -256,8 +352,18 @@ function KnownBugs({
         </ul>
       )}
       <Problem text={problem} />
+      {!archived && breaks.length > 0 && (
+        <ConfirmedBreaks
+          breaks={breaks}
+          onChosen={(from) => {
+            setChosen({ from, turn: (chosen?.turn ?? 0) + 1 });
+          }}
+        />
+      )}
       {!archived && (
         <AddKnownBug
+          key={chosen?.turn ?? 0}
+          from={chosen?.from}
           floorId={floorId}
           csrfToken={csrfToken}
           onChanged={onChanged}
@@ -583,6 +689,7 @@ export function ReviewerTrialsCard({ floor }: { readonly floor: Floor }) {
             <KnownBugs
               {...changing}
               bugs={data.knownBugs}
+              breaks={data.breaks}
               archived={archived}
             />
             <section aria-labelledby="trials-heading" className="space-y-3">

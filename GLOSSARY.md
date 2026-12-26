@@ -220,7 +220,7 @@ _Avoid_: Backlog, triage queue, Notice Board
 
 **Adopt**:
 The Owner taking up an issue from the Request Inbox by writing it in their own words. A new issue holds those words, and only they reach Agents.
-_Avoid_: Accept, import, convert
+_Avoid_: Accept, convert
 
 **Direct chat**:
 The Owner's one-to-one conversation with one of a Floor's Agents, opened from its card, with no commands or Skills; the Manager's is the Manager chat.

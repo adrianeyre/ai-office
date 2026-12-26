@@ -62,6 +62,20 @@ export const knownBugSchema = z.object({
 });
 export type KnownBug = z.infer<typeof knownBugSchema>;
 
+/**
+ * A pull request that Merge Watch found broke the default branch, and the
+ * Owner agreed: to be added as a Known Bug (FR-371).
+ */
+export const confirmedBreakSchema = z.object({
+  pullRequest: z.number().int().positive(),
+  title: z.string(),
+  url: z.string(),
+  /** The checks it broke. */
+  checks: z.array(z.string()),
+  brokenAt: z.string(),
+});
+export type ConfirmedBreak = z.infer<typeof confirmedBreakSchema>;
+
 /** `POST /api/floors/:floorId/reviewer-trials` (FR-372). */
 export const startReviewerTrialSchema = z.strictObject({
   models: z
@@ -146,6 +160,8 @@ export type ReviewerTrial = z.infer<typeof reviewerTrialSchema>;
 /** `GET /api/floors/:floorId/reviewer-trials`: both lists newest first. */
 export const reviewerTrialsSchema = z.object({
   knownBugs: z.array(knownBugSchema),
+  /** Those with no Known Bug yet, newest first. */
+  breaks: z.array(confirmedBreakSchema),
   trials: z.array(reviewerTrialSchema),
   /** The Models a trial may be given. */
   models: z.array(z.object({ aiProvider: z.string(), model: z.string() })),

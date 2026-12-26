@@ -26,7 +26,7 @@ Now has its own PRD, [Office search](./office-search.md).
 
 ## 4. Reviewer trials
 
-Now has its own PRD, [Reviewer trials](./reviewer-trials.md). Its Known Bugs from Merge Watch wait for Merge Watch.
+Now has its own PRD, [Reviewer trials](./reviewer-trials.md).
 
 ## 5. Outside tools for Agents
 

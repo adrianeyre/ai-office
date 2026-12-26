@@ -44,7 +44,7 @@ const show = (
         );
       }
       if (init?.method === "PATCH") {
-        const body = JSON.parse(String(init.body)) as Partial<Floor>;
+        const body = JSON.parse(init.body as string) as Partial<Floor>;
         sent.push(body);
         return Promise.resolve(Response.json({ ...floor, ...body }));
       }

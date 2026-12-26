@@ -1740,6 +1740,7 @@ export async function startOffice(
     agents: stores.agents,
     roles: stores.roles,
     reviews: stores.reviews,
+    mergeWatch: stores.mergeWatch,
     github,
     events,
     models,

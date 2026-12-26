@@ -2192,6 +2192,7 @@ export {
 export {
   addKnownBugSchema,
   caughtWithinLines,
+  confirmedBreakSchema,
   defaultTrialTokens,
   fairTrialKnownBugs,
   knownBugSchema,
@@ -2210,6 +2211,7 @@ export {
   trialModelResultSchema,
   wrongBlockSchema,
   type AddKnownBug,
+  type ConfirmedBreak,
   type KnownBug,
   type ReviewerTrial,
   type ReviewerTrialErrorCode,

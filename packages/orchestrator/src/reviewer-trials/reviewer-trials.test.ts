@@ -22,6 +22,8 @@ import {
   type ModelReply,
   type ModelRequest,
 } from "../models/client.ts";
+import type { MergeWatchChoice } from "@ai-office/shared";
+import type { Suspect } from "../merge-watch/store.ts";
 import { databaseStores, memoryStores, type OfficeStores } from "../stores.ts";
 import {
   createReviewerTrials,
@@ -143,6 +145,7 @@ async function setUp(options: {
       agents: stores.agents,
       roles: stores.roles,
       reviews: stores.reviews,
+      mergeWatch: stores.mergeWatch,
       github,
       events: bus,
       models: {
@@ -685,6 +688,72 @@ describe("what goes wrong", () => {
 });
 
 describe("a Known Bug", () => {
+  it("can be a break of the default branch the Owner agreed to, and no other (FR-371)", async () => {
+    const s = await setUp({ pulls: 5, answer: () => verdict() });
+    const [reverted = 0, fixed = 0, left = 0, either = 0, or = 0] = s.pulls;
+    const suspect = (number: number): Suspect => ({
+      kind: "pull_request",
+      sha: `sha-${String(number)}`,
+      before: "before",
+      title: `Part ${String(number)} ${secret}`,
+      url: `https://github.com/${repository}/pull/${String(number)}`,
+      number,
+      byAiOffice: true,
+      issues: [number - 1],
+      named: false,
+    });
+    const breaks = async (
+      choice: MergeWatchChoice,
+      ...suspects: readonly number[]
+    ) => {
+      const { id } = await s.stores.mergeWatch.addBreak({
+        floorId: "web-shop",
+        branch: "main",
+        brokenAt: new Date("2026-12-02T09:00:00Z"),
+        checks: [
+          {
+            key: "test",
+            name: "test",
+            runId: 1,
+            url: "https://github.com/x",
+            failedSha: "b",
+            passedSha: "a",
+            rerun: true,
+            suspects: suspects.map(suspect),
+          },
+        ],
+      });
+      await s.stores.mergeWatch.updateBreak(id, {
+        choice,
+        endedAt: new Date("2026-12-02T10:00:00Z"),
+      });
+    };
+    await breaks("revert", reverted);
+    await breaks("leave", left);
+    await breaks("fix", either, or);
+    await breaks("fix", fixed);
+    await breaks("fix", fixed);
+
+    const before = await s.trials.list("web-shop");
+    expect(before.breaks).toEqual([
+      {
+        pullRequest: fixed,
+        title: expect.stringContaining(`Part ${String(fixed)}`) as unknown,
+        url: `https://github.com/${repository}/pull/${String(fixed)}`,
+        checks: ["test"],
+        brokenAt: "2026-12-02T09:00:00.000Z",
+      },
+      expect.objectContaining({ pullRequest: reverted }),
+    ]);
+    expect(JSON.stringify(before)).not.toContain(secret);
+
+    // Added as any other is, it is no longer offered.
+    await s.bug(fixed, 10, "Broke the default branch: test failed.");
+    const after = await s.trials.list("web-shop");
+    expect(after.knownBugs).toMatchObject([{ pullRequest: fixed, line: 10 }]);
+    expect(after.breaks).toMatchObject([{ pullRequest: reverted }]);
+  });
+
   it("is on a line of a file its pull request changed, once", async () => {
     const s = await setUp({ pulls: 1, answer: () => verdict() });
     const [pull = 0] = s.pulls;

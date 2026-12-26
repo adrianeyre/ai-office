@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Built: issue #147 (2026-12-26), but for Merge Watch's confirmed breaks (FR-371), which wait for #114 |
+| **Status** | Built: issue #147 (2026-12-26) |
 | **Label** | `prd:reviewer-trials` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
@@ -22,7 +22,7 @@ The Scorecard compares reviewer Models only on live work, where a bug nobody not
 - **A fair trial** needs at least 5 Known Bugs. With fewer than 10, results are marked as too few to compare.
 - **Known Bugs** are added by the Owner: the pull request, the file, the line and what was wrong.
 - **The token limit** is 500,000 a trial by default, and can be changed when starting one.
-- **Merge Watch's confirmed breaks** become Known Bugs once Merge Watch is built (#114). Everything else is built now.
+- **Merge Watch's confirmed breaks** can be used as Known Bugs. A break is confirmed as it is for the Scorecard: it had one Suspect, a pull request, and the Owner merged its revert or asked for the fix.
 
 ## 4. Non-goals
 
@@ -41,7 +41,7 @@ The Scorecard compares reviewer Models only on live work, where a bug nobody not
 ### 6.1 Known Bugs
 
 - **FR-370 (adding):** the Owner gives a pull request's number, a file it changes, a line and what was wrong. AI Office keeps the commits it was reviewed at: the last commit AI Office reviewed, or its head if none. Only a file changed there is accepted.
-- **FR-371 (from Merge Watch):** each break Merge Watch confirms can be added as a Known Bug. *Waits for #114.*
+- **FR-371 (from Merge Watch):** a confirmed break's pull request is offered as a Known Bug until it has one. AI Office fills in its number and the checks it broke. The Owner gives the file and line, since a check says where it failed, not where the bug is.
 
 ### 6.2 A trial
 
@@ -65,4 +65,4 @@ The Scorecard compares reviewer Models only on live work, where a bug nobody not
 
 1. Known Bugs the Owner adds (FR-370).
 2. Running and scoring a trial (FR-372 to FR-379).
-3. Known Bugs from Merge Watch, after #114 (FR-371).
+3. Known Bugs from Merge Watch (FR-371).

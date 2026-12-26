@@ -80,7 +80,7 @@ test("a Notice is found, closed or open", async ({ office, page }) => {
 
 test.describe("on a phone", () => {
   const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } =
-    devices["Pixel 7"] ?? {};
+    devices["Pixel 7"];
   test.use({ viewport, deviceScaleFactor, isMobile, hasTouch, userAgent });
 
   test("a button opens search, which fills the screen", async ({

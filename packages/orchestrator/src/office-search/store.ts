@@ -374,7 +374,7 @@ export function memoryOfficeSearchStore(
             matchesWords(`${indexed.title} ${indexed.body}`, words)) &&
           (kind === undefined || document.kind === kind) &&
           (floorId === undefined || document.floorId === floorId) &&
-          (includeArchived || floor == null || floor.archivedAt === null)
+          (includeArchived || (floor?.archivedAt ?? null) === null)
         ) {
           found.push({
             ...document,
