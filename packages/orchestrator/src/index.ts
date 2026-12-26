@@ -817,6 +817,21 @@ export {
   type GuidelineProposalsOptions,
 } from "./guidelines/proposals.ts";
 export {
+  correctionText,
+  createCorrections,
+  fixedComments,
+  type Corrections,
+  type CorrectionsOptions,
+} from "./corrections/corrections.ts";
+export {
+  databaseCorrectionStore,
+  memoryCorrectionStore,
+  type CorrectionRecord,
+  type CorrectionRunRecord,
+  type CorrectionStore,
+  type NewCorrection,
+} from "./corrections/store.ts";
+export {
   droppedProposalReasons,
   proposedGuideline,
   proposingGuidelines,

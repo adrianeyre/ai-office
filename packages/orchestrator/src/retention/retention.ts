@@ -1,4 +1,5 @@
 import {
+  correctionDays,
   retentionCutoff,
   retentionRules,
   type RetentionRule,
@@ -14,7 +15,8 @@ import {
 // that fails leaves the others to run. What Token Caps count outlives the
 // records (the request history keeps it a day at a time). Beside the
 // Owner's rules, Manager chat attachments uploaded but never sent go after
-// a day, a period of their own (FR-24).
+// a day, a period of their own (FR-24), and Corrections after 90 (Learning
+// from corrections PRD, FR-222).
 
 /** What each rule deletes: everything recorded before `before`. */
 export interface RetentionTargets {
@@ -36,13 +38,25 @@ export interface RetentionTargets {
    * (FR-24); sent ones stay with their messages. Run a day back, always.
    */
   unsentChatAttachments?(before: Date): Promise<number>;
+  /**
+   * Corrections made before `before` (Learning from corrections PRD,
+   * FR-222), and so what cites them. Run 90 days back, always.
+   */
+  corrections?(before: Date): Promise<number>;
 }
 
 /** A job retention runs: one of the Owner's rules, or a fixed one. */
-export type RetentionJob = RetentionRule | "unsentChatAttachments";
+export type RetentionJob =
+  RetentionRule | "unsentChatAttachments" | "corrections";
 
 /** How long an attachment never sent is kept: a day. */
 const unsentChatAttachmentsMs = 24 * 60 * 60 * 1000;
+
+/** The jobs whose period is fixed, and that period. */
+const fixedJobs = [
+  ["unsentChatAttachments", unsentChatAttachmentsMs],
+  ["corrections", correctionDays * 24 * 60 * 60 * 1000],
+] as const;
 
 /** What one run did. */
 export interface RetentionReport {
@@ -83,7 +97,7 @@ export interface RetentionOptions {
 const targetOf: Readonly<
   Record<
     RetentionRule,
-    Exclude<keyof RetentionTargets, "unsentChatAttachments">
+    Exclude<keyof RetentionTargets, "unsentChatAttachments" | "corrections">
   >
 > = {
   requestBodiesDays: "requestBodies",
@@ -116,16 +130,15 @@ export function createRetention(options: RetentionOptions): Retention {
         failed.push({ rule, error });
       }
     }
-    const { targets } = options;
-    if (targets.unsentChatAttachments !== undefined) {
-      const rule = "unsentChatAttachments";
-      const before = new Date(at.getTime() - unsentChatAttachmentsMs);
+    // The fixed ones, whatever the Owner's rules say.
+    for (const [rule, age] of fixedJobs) {
+      const target = options.targets[rule];
+      if (target === undefined) {
+        continue;
+      }
+      const before = new Date(at.getTime() - age);
       try {
-        deleted.push({
-          rule,
-          before,
-          count: await targets.unsentChatAttachments(before),
-        });
+        deleted.push({ rule, before, count: await target(before) });
       } catch (error) {
         failed.push({ rule, error });
       }

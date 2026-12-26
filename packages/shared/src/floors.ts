@@ -4,6 +4,12 @@ import {
   defaultFreshStartThreshold,
   freshStartThresholdSchema,
 } from "./context-usage.ts";
+import {
+  correctionsDaySchema,
+  correctionsTimeSchema,
+  defaultCorrectionsDay,
+  defaultCorrectionsTime,
+} from "./corrections.ts";
 import { gitIdentitySchema } from "./git-identity.ts";
 import { tokenCapSchema } from "./token-caps.ts";
 
@@ -203,6 +209,21 @@ export const floorSettingsSchema = z.object({
    * Start (FR-86); an Agent's own overrides it.
    */
   freshStartThreshold: freshStartThresholdSchema,
+  /**
+   * Whether the Manager looks once a week for Corrections that repeat, and
+   * proposes Guidelines for them (Learning from corrections PRD, FR-223,
+   * FR-229).
+   */
+  learnFromCorrections: z.boolean(),
+  /** The day of that weekly run: 0 for Sunday to 6 for Saturday. */
+  correctionsDay: correctionsDaySchema,
+  /** Its time of day, in the Office's time zone. */
+  correctionsTime: correctionsTimeSchema,
+  /**
+   * The most tokens one run may use (FR-227); null for the office's daily
+   * Token Cap, which an issue's work is held to unless it has its own.
+   */
+  correctionsTokenCap: tokenCap,
   /** Who this Floor's commits are by (FR-68); null uses the office's. */
   gitIdentity: gitIdentitySchema.nullable(),
 });
@@ -227,6 +248,10 @@ export const defaultFloorSettings = {
   spinOffFromChat: true,
   hourlyStatusUpdates: true,
   freshStartThreshold: defaultFreshStartThreshold,
+  learnFromCorrections: true,
+  correctionsDay: defaultCorrectionsDay,
+  correctionsTime: defaultCorrectionsTime,
+  correctionsTokenCap: null,
   gitIdentity: null,
 } as const satisfies Omit<FloorSettings, "name" | "defaultBranch">;
 

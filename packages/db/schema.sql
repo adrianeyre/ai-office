@@ -223,6 +223,40 @@ CREATE TABLE "connections" (
 	CONSTRAINT "connections_consecutive_failures" CHECK ("connections"."consecutive_failures" >= 0)
 );
 
+CREATE TABLE "correction_runs" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "correction_runs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"started_at" timestamp with time zone NOT NULL,
+	"finished_at" timestamp with time zone,
+	"outcome" text NOT NULL,
+	"reason" text DEFAULT '' NOT NULL,
+	"proposals" integer DEFAULT 0 NOT NULL,
+	"last_correction_id" bigint,
+	"tokens" bigint DEFAULT 0 NOT NULL,
+	CONSTRAINT "correction_runs_outcome" CHECK ("correction_runs"."outcome" IN ('running', 'finished', 'skipped', 'failed') AND ("correction_runs"."outcome" = 'running') = ("correction_runs"."finished_at" IS NULL)),
+	CONSTRAINT "correction_runs_counts" CHECK ("correction_runs"."proposals" BETWEEN 0 AND 3 AND "correction_runs"."tokens" >= 0)
+);
+
+CREATE TABLE "correction_schedules" (
+	"floor_id" text PRIMARY KEY NOT NULL,
+	"next_run_at" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "corrections" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "corrections_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"source" text NOT NULL,
+	"author" text NOT NULL,
+	"source_key" text NOT NULL,
+	"path" text,
+	"text" text NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "corrections_issue" CHECK ("corrections"."issue" > 0),
+	CONSTRAINT "corrections_source" CHECK ("corrections"."source" IN ('send_back', 'owner_comment', 'plan_changes', 'review_comment') AND "corrections"."author" = CASE WHEN "corrections"."source" = 'review_comment' THEN 'reviewer' ELSE 'owner' END),
+	CONSTRAINT "corrections_text" CHECK (length("corrections"."text") BETWEEN 1 AND 4000)
+);
+
 CREATE TABLE "design_reviews" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "design_reviews_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"floor_id" text NOT NULL,
@@ -339,6 +373,10 @@ CREATE TABLE "floors" (
 	"spin_off_from_chat" boolean DEFAULT true NOT NULL,
 	"hourly_status_updates" boolean DEFAULT true NOT NULL,
 	"fresh_start_threshold" integer DEFAULT 85 NOT NULL,
+	"learn_from_corrections" boolean DEFAULT true NOT NULL,
+	"corrections_day" integer DEFAULT 1 NOT NULL,
+	"corrections_time" text DEFAULT '09:00' NOT NULL,
+	"corrections_token_cap" bigint,
 	"git_name" text,
 	"git_email" text,
 	"template_id" text DEFAULT 'development' NOT NULL,
@@ -355,6 +393,7 @@ CREATE TABLE "floors" (
 	CONSTRAINT "floors_concurrency_limit" CHECK ("floors"."concurrency_limit" IS NULL OR "floors"."concurrency_limit" >= 1),
 	CONSTRAINT "floors_most_agents" CHECK ("floors"."most_agents" IS NULL OR "floors"."most_agents" >= 1),
 	CONSTRAINT "floors_priority" CHECK ("floors"."priority" BETWEEN 0 AND 10),
+	CONSTRAINT "floors_corrections" CHECK ("floors"."corrections_day" BETWEEN 0 AND 6 AND "floors"."corrections_time" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ("floors"."corrections_token_cap" IS NULL OR "floors"."corrections_token_cap" > 0)),
 	CONSTRAINT "floors_theme" CHECK ("floors"."theme" IN ('office', 'stockroom', 'studio', 'editorial', 'library', 'atelier', 'observatory', 'data-centre', 'device-lab')),
 	CONSTRAINT "floors_fresh_start_threshold" CHECK ("floors"."fresh_start_threshold" BETWEEN 10 AND 100),
 	CONSTRAINT "floors_git_identity" CHECK (("floors"."git_name" IS NULL) = ("floors"."git_email" IS NULL))
@@ -561,6 +600,12 @@ CREATE TABLE "guideline_changes" (
 	CONSTRAINT "guideline_changes_status" CHECK ("guideline_changes"."status" IN ('awaiting', 'dismissed') AND ("guideline_changes"."status" = 'dismissed') = ("guideline_changes"."dismissed_at" IS NOT NULL))
 );
 
+CREATE TABLE "guideline_proposal_corrections" (
+	"proposal_id" bigint NOT NULL,
+	"correction_id" bigint NOT NULL,
+	CONSTRAINT "guideline_proposal_corrections_proposal_id_correction_id_pk" PRIMARY KEY("proposal_id","correction_id")
+);
+
 CREATE TABLE "guideline_proposals" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "guideline_proposals_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"floor_id" text NOT NULL,
@@ -570,6 +615,7 @@ CREATE TABLE "guideline_proposals" (
 	"agent_id" text NOT NULL,
 	"issue" integer NOT NULL,
 	"status" text DEFAULT 'proposed' NOT NULL,
+	"from_corrections" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
 	"decided_at" timestamp with time zone,
 	"pull_request" integer,
@@ -1261,6 +1307,9 @@ ALTER TABLE "batch_issues" ADD CONSTRAINT "batch_issues_batch_id_batches_id_fk" 
 ALTER TABLE "batches" ADD CONSTRAINT "batches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_chat_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("chat_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "connection_deliveries" ADD CONSTRAINT "connection_deliveries_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "correction_runs" ADD CONSTRAINT "correction_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "correction_schedules" ADD CONSTRAINT "correction_schedules_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "corrections" ADD CONSTRAINT "corrections_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "design_reviews" ADD CONSTRAINT "design_reviews_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "direct_chat_messages" ADD CONSTRAINT "direct_chat_messages_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "direct_chat_messages" ADD CONSTRAINT "direct_chat_messages_reply_to_direct_chat_messages_id_fk" FOREIGN KEY ("reply_to") REFERENCES "public"."direct_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
@@ -1274,6 +1323,8 @@ ALTER TABLE "gateway_requests" ADD CONSTRAINT "gateway_requests_ai_account_id_ai
 ALTER TABLE "gateway_requests" ADD CONSTRAINT "gateway_requests_gateway_key_id_gateway_keys_id_fk" FOREIGN KEY ("gateway_key_id") REFERENCES "public"."gateway_keys"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "grilling_sessions" ADD CONSTRAINT "grilling_sessions_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "guideline_changes" ADD CONSTRAINT "guideline_changes_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "guideline_proposal_corrections" ADD CONSTRAINT "guideline_proposal_corrections_proposal_id_guideline_proposals_id_fk" FOREIGN KEY ("proposal_id") REFERENCES "public"."guideline_proposals"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "guideline_proposal_corrections" ADD CONSTRAINT "guideline_proposal_corrections_correction_id_corrections_id_fk" FOREIGN KEY ("correction_id") REFERENCES "public"."corrections"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "guideline_proposals" ADD CONSTRAINT "guideline_proposals_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "guideline_suggestions" ADD CONSTRAINT "guideline_suggestions_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "handoffs" ADD CONSTRAINT "handoffs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
@@ -1325,6 +1376,10 @@ CREATE UNIQUE INDEX "connection_deliveries_event_unique" ON "connection_deliveri
 CREATE INDEX "connection_deliveries_log_idx" ON "connection_deliveries" USING btree ("connection_id","created_at");
 CREATE INDEX "connection_deliveries_due_idx" ON "connection_deliveries" USING btree ("next_attempt_at") WHERE "connection_deliveries"."status" = 'pending';
 CREATE UNIQUE INDEX "connections_name_unique" ON "connections" USING btree ("name");
+CREATE INDEX "correction_runs_floor" ON "correction_runs" USING btree ("floor_id","id");
+CREATE UNIQUE INDEX "corrections_source_unique" ON "corrections" USING btree ("floor_id","source_key");
+CREATE INDEX "corrections_floor" ON "corrections" USING btree ("floor_id","id");
+CREATE INDEX "corrections_created" ON "corrections" USING btree ("created_at");
 CREATE UNIQUE INDEX "design_reviews_one_per_round" ON "design_reviews" USING btree ("floor_id","issue","round");
 CREATE INDEX "direct_chat_messages_chat_idx" ON "direct_chat_messages" USING btree ("chat","id");
 CREATE INDEX "direct_chat_messages_floor_idx" ON "direct_chat_messages" USING btree ("floor_id");
@@ -1347,6 +1402,7 @@ CREATE INDEX "gateway_requests_floor_issue_idx" ON "gateway_requests" USING btre
 CREATE UNIQUE INDEX "github_connections_app_id_unique" ON "github_connections" USING btree ("app_id");
 CREATE INDEX "grilling_sessions_floor_idx" ON "grilling_sessions" USING btree ("floor_id","id");
 CREATE UNIQUE INDEX "grilling_sessions_one_active" ON "grilling_sessions" USING btree ("floor_id") WHERE "grilling_sessions"."status" = 'active';
+CREATE INDEX "guideline_proposal_corrections_correction" ON "guideline_proposal_corrections" USING btree ("correction_id");
 CREATE INDEX "guideline_proposals_floor" ON "guideline_proposals" USING btree ("floor_id","status");
 CREATE UNIQUE INDEX "guideline_proposals_waiting" ON "guideline_proposals" USING btree ("floor_id","name","content_hash") WHERE "guideline_proposals"."status" = 'proposed';
 CREATE INDEX "handoffs_issue_idx" ON "handoffs" USING btree ("floor_id","issue","stage","created_at");

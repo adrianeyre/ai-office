@@ -164,6 +164,10 @@ const settingsOf = (floor: FloorSettings): FloorSettings => ({
   spinOffFromChat: floor.spinOffFromChat,
   hourlyStatusUpdates: floor.hourlyStatusUpdates,
   freshStartThreshold: floor.freshStartThreshold,
+  learnFromCorrections: floor.learnFromCorrections,
+  correctionsDay: floor.correctionsDay,
+  correctionsTime: floor.correctionsTime,
+  correctionsTokenCap: floor.correctionsTokenCap,
   gitIdentity: floor.gitIdentity,
 });
 

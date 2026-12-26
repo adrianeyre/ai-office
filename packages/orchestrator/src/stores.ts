@@ -138,6 +138,11 @@ import {
   type GuidelineProposalStore,
 } from "./guidelines/proposal-store.ts";
 import {
+  databaseCorrectionStore,
+  memoryCorrectionStore,
+  type CorrectionStore,
+} from "./corrections/store.ts";
+import {
   databaseHookStore,
   memoryHookStore,
   type HookStore,
@@ -234,6 +239,11 @@ export interface OfficeStores {
   readonly guidelines: GuidelineStore;
   /** The Guidelines Agents proposed on each Floor, for the Owner (FR-110). */
   readonly guidelineProposals: GuidelineProposalStore;
+  /**
+   * Each Floor's Corrections, and the weekly runs that look for those that
+   * repeat (Learning from corrections PRD, FR-222, FR-223).
+   */
+  readonly corrections: CorrectionStore;
   /** Each Floor's Hooks and their runs (Guidelines PRD, FR-118 to FR-121). */
   readonly hooks: HookStore;
   /** How each piece of work turned out, for the Scorecard (FR-126). */
@@ -261,7 +271,8 @@ export interface OfficeStores {
  * `notices`, `issue_token_caps`, `agent_cap_pauses`, `review_verdicts`,
  * `qa_reports`, `design_reviews`, `handoffs`, `skills`, `floor_skill_toggles`,
  * `repository_skill_reviews`, `approved_guidelines`, `guideline_changes`,
- * `guideline_proposals`, `hooks`, `hook_runs`, `hook_push_heads`,
+ * `guideline_proposals`, `corrections`, `guideline_proposal_corrections`,
+ * `correction_runs`, `correction_schedules`, `hooks`, `hook_runs`, `hook_push_heads`,
  * `scorecard_records`, `recurring_goals`, `recurring_goal_runs`,
  * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`, `owner_comments`,
  * `owner_comment_polls`, `manager_decisions`, `batches`,
@@ -297,6 +308,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   repositorySkillReviews: databaseRepositorySkillReviewStore(db),
   guidelines: databaseGuidelineStore(db),
   guidelineProposals: databaseGuidelineProposalStore(db),
+  corrections: databaseCorrectionStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
   recurringGoals: databaseRecurringGoalStore(db),
@@ -380,6 +392,7 @@ export function memoryStores(): OfficeStores & {
     repositorySkillReviews: memoryRepositorySkillReviewStore(),
     guidelines: memoryGuidelineStore(),
     guidelineProposals: memoryGuidelineProposalStore(),
+    corrections: memoryCorrectionStore(),
     hooks: memoryHookStore(),
     scorecards: memoryScorecardStore(),
     recurringGoals: memoryRecurringGoalStore(),

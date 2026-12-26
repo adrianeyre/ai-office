@@ -66,6 +66,7 @@ import {
   createHookRunner,
   createScorecardRecorder,
   createRecurringGoals,
+  createCorrections,
   createGuidelineProposals,
   createTaskGuidelines,
   plannedFiles,
@@ -610,6 +611,7 @@ export async function startOffice(
       communications: communicationsStore,
       chatAttachments: stores.chatAttachments,
       scorecards: stores.scorecards,
+      corrections: stores.corrections,
     }),
     onReport: ({ deleted, failed }) => {
       for (const { rule, error } of failed) {
@@ -1688,6 +1690,15 @@ export async function startOffice(
     issueSize: async (floorId, issue) =>
       (await stores.triage.get(floorId, issue))?.size ?? null,
   });
+  // What the Owner and reviewers have put right (Learning from corrections
+  // PRD, FR-221): kept for each Floor's weekly run.
+  const corrections = createCorrections({
+    store: stores.corrections,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Correction could not be kept.");
+    },
+  });
   // The turns of the work Roles a Plan gives an issue (PRD FR-25 (1)): the
   // coder flow hands it from one to the next, the Review Loop sends a fix
   // to the Role it concerns, and the work queue dispatches by them.
@@ -1695,6 +1706,7 @@ export async function startOffice(
   // The Owner sends work in flight back to the coder (ADR 0022), once the
   // step running on it ends: the work queue's steps run `around` it.
   const sendBacks = createOwnerSendBacks({
+    corrections,
     floors: stores.floors,
     github,
     pipeline,
@@ -1771,6 +1783,7 @@ export async function startOffice(
                 },
               }),
               "needs-review": createReviewFlow({
+                corrections,
                 // Proofs (FR-155): each on a throwaway copy of the pull
                 // request's head, in a sandbox of the coder's image with
                 // no GitHub token, deleted afterwards, never pushed.
@@ -2083,6 +2096,7 @@ export async function startOffice(
   // dependencies are done and for Batches finished, whose Wrap-up it
   // presents. Starting work needs the GitHub App.
   const batches = createBatches({
+    corrections,
     floors: stores.floors,
     agents: workingAgents,
     github,

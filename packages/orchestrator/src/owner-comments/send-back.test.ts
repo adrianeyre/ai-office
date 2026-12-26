@@ -9,6 +9,7 @@ import { defaultIntakeSettings, type PipelineStage } from "@ai-office/shared";
 import { describe, expect, it } from "vitest";
 
 import { coderPrompt, type CoderPromptInput } from "../coder/prompt.ts";
+import { createCorrections } from "../corrections/corrections.ts";
 import { createFloors } from "../floors/floors.ts";
 import type { FloorRecord } from "../floors/store.ts";
 import { memoryIntakeQueue } from "../intake/intake.ts";
@@ -59,6 +60,7 @@ async function setUp(): Promise<Setup> {
   const notices = createNotices({ store: stores.notices, events: bus });
   const queue = memoryIntakeQueue();
   const sendBacks = createOwnerSendBacks({
+    corrections: createCorrections({ store: stores.corrections }),
     floors: stores.floors,
     github,
     pipeline: createPipeline({ github, events: bus }),
@@ -366,6 +368,17 @@ describe("an Owner Comment on work in flight (FR-184)", () => {
     expect(
       await setup.stores.reviews.ownerSendBacks(setup.floor.id, 1),
     ).toMatchObject([{ source: "ai-office", status: "applied" }]);
+    // It is a Correction (Learning from corrections PRD, FR-221).
+    expect(await setup.stores.corrections.list(setup.floor.id)).toMatchObject([
+      {
+        source: "send_back",
+        author: "owner",
+        issue: 1,
+        path: null,
+        text: "The empty basket must show the message.",
+        createdAt: expect.any(Date) as Date,
+      },
+    ]);
   });
 
   it("from AI Office, posts the note on the pull request headed as the Owner's, which the Owner Comment reader never acts on (FR-189)", async () => {

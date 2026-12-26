@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type { EventBus } from "@ai-office/events";
 import { isGitHubError, type GitHubApp, type Issue } from "@ai-office/github";
 import {
@@ -28,6 +30,7 @@ import {
 
 import { modelOf } from "../agents/agents.ts";
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
+import type { Corrections } from "../corrections/corrections.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import { FloorError } from "../floors/errors.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
@@ -523,6 +526,8 @@ export interface BatchesOptions {
   readonly pausedAgents?: () => readonly string[];
   /** Where AI Office is reached, for the Notice's link to the Manager chat. */
   readonly publicUrl?: string;
+  /** Records what the Owner had put right (Learning from corrections PRD). */
+  readonly corrections?: Corrections;
   /** Removes credentials from issue text before the Model reads it. */
   readonly redactor?: Redactor;
   /** The repository's memory, which the Manager reads to plan (FR-53). */
@@ -2165,6 +2170,30 @@ export function createBatches(options: BatchesOptions): Batches {
         planVersion: plan.version,
         note,
       });
+      // The Owner had the Plan put right (Learning from corrections PRD,
+      // FR-221): on the issue the note names, or the Plan's first.
+      const named = [...note.matchAll(/#(\d+)\b/g)].map((match) =>
+        Number(match[1]),
+      );
+      const onPlan = plan.items.map(({ issue }) => issue);
+      const about = onPlan.find((number) => named.includes(number));
+      const corrected = about ?? onPlan[0];
+      if (corrected !== undefined) {
+        await options.corrections?.record({
+          floorId: floor.id,
+          issue: corrected,
+          source: "plan_changes",
+          sourceKey: `plan:${String(batch.id)}:${String(plan.version)}:${createHash(
+            "sha256",
+          )
+            .update(note)
+            .digest("hex")
+            .slice(0, 16)}`,
+          path: null,
+          text: note,
+          createdAt: now(),
+        });
+      }
       // Every issue stays, with the Owner's annotations and its work Roles;
       // the Manager may reorder them as the note asks.
       const kept: EditedIssue[] = plan.items.map((item) => {

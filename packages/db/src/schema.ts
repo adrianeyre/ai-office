@@ -878,6 +878,18 @@ export const floors = pgTable(
      * Fresh Start (FR-86); an Agent's own overrides it.
      */
     freshStartThreshold: integer("fresh_start_threshold").notNull().default(85),
+    /**
+     * Whether the Manager proposes Guidelines from Corrections that repeat
+     * (Learning from corrections PRD, FR-223, FR-229), once a week on this
+     * day (0 for Sunday) at this time (HH:MM), using at most this many
+     * tokens; null for the office's daily Token Cap.
+     */
+    learnFromCorrections: boolean("learn_from_corrections")
+      .notNull()
+      .default(true),
+    correctionsDay: integer("corrections_day").notNull().default(1),
+    correctionsTime: text("corrections_time").notNull().default("09:00"),
+    correctionsTokenCap: bigint("corrections_token_cap", { mode: "number" }),
     /** Who the Floor's commits are by (FR-68); null uses the office's. */
     gitName: text("git_name"),
     gitEmail: text("git_email"),
@@ -922,6 +934,10 @@ export const floors = pgTable(
       sql`${table.mostAgents} IS NULL OR ${table.mostAgents} >= 1`,
     ),
     check("floors_priority", sql`${table.priority} BETWEEN 0 AND 10`),
+    check(
+      "floors_corrections",
+      sql`${table.correctionsDay} BETWEEN 0 AND 6 AND ${table.correctionsTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND (${table.correctionsTokenCap} IS NULL OR ${table.correctionsTokenCap} > 0)`,
+    ),
     check(
       "floors_theme",
       sql`${table.theme} IN ('office', 'stockroom', 'studio', 'editorial', 'library', 'atelier', 'observatory', 'data-centre', 'device-lab')`,
@@ -2578,6 +2594,11 @@ export const guidelineProposals = pgTable(
     agentId: text("agent_id").notNull(),
     issue: integer("issue").notNull(),
     status: text("status").notNull().default("proposed"),
+    /**
+     * Whether the weekly run proposed it from Corrections (Learning from
+     * corrections PRD, FR-226); `guideline_proposal_corrections` has them.
+     */
+    fromCorrections: boolean("from_corrections").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     pullRequest: integer("pull_request"),
@@ -2607,6 +2628,106 @@ export const guidelineProposals = pgTable(
     ),
   ],
 );
+
+// Corrections (Learning from corrections PRD, FR-221, FR-222): what the
+// Owner or a reviewer had to put right on an issue. `source` says which of
+// the four it was, and `source_key` names it, so that one that arrives twice
+// (a comment by webhook and by polling) is kept once. The text is redacted
+// before it is kept, and one that looks like a credential never is. Each
+// goes after 90 days, whatever the retention settings.
+export const corrections = pgTable(
+  "corrections",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    issue: integer("issue").notNull(),
+    source: text("source").notNull(),
+    author: text("author").notNull(),
+    sourceKey: text("source_key").notNull(),
+    /** The file it was on; null for none. */
+    path: text("path"),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("corrections_source_unique").on(table.floorId, table.sourceKey),
+    index("corrections_floor").on(table.floorId, table.id),
+    index("corrections_created").on(table.createdAt),
+    check("corrections_issue", sql`${table.issue} > 0`),
+    check(
+      "corrections_source",
+      sql`${table.source} IN ('send_back', 'owner_comment', 'plan_changes', 'review_comment') AND ${table.author} = CASE WHEN ${table.source} = 'review_comment' THEN 'reviewer' ELSE 'owner' END`,
+    ),
+    check("corrections_text", sql`length(${table.text}) BETWEEN 1 AND 4000`),
+  ],
+);
+
+// The Corrections each Guideline the weekly run proposed cites (FR-228): a
+// Correction cited by a proposal, whatever became of it, counts towards no
+// later one (FR-229). They go as their Corrections do.
+export const guidelineProposalCorrections = pgTable(
+  "guideline_proposal_corrections",
+  {
+    proposalId: bigint("proposal_id", { mode: "number" })
+      .notNull()
+      .references(() => guidelineProposals.id, { onDelete: "cascade" }),
+    correctionId: bigint("correction_id", { mode: "number" })
+      .notNull()
+      .references(() => corrections.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.proposalId, table.correctionId] }),
+    index("guideline_proposal_corrections_correction").on(table.correctionId),
+  ],
+);
+
+// Each weekly run over a Floor's Corrections (FR-223, FR-229): `running`
+// until it ends, then `finished`, `skipped` or `failed`, with why
+// (`reason`); how many Guidelines it proposed; the newest Correction it
+// read, so that a later run knows whether anything is new; and the tokens
+// it used.
+export const correctionRuns = pgTable(
+  "correction_runs",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    outcome: text("outcome").notNull(),
+    reason: text("reason").notNull().default(""),
+    proposals: integer("proposals").notNull().default(0),
+    lastCorrectionId: bigint("last_correction_id", { mode: "number" }),
+    tokens: bigint("tokens", { mode: "number" }).notNull().default(0),
+  },
+  (table) => [
+    index("correction_runs_floor").on(table.floorId, table.id),
+    check(
+      "correction_runs_outcome",
+      sql`${table.outcome} IN ('running', 'finished', 'skipped', 'failed') AND (${table.outcome} = 'running') = (${table.finishedAt} IS NULL)`,
+    ),
+    check(
+      "correction_runs_counts",
+      sql`${table.proposals} BETWEEN 0 AND 3 AND ${table.tokens} >= 0`,
+    ),
+  ],
+);
+
+// When each Floor's weekly run next comes round (FR-223); none while its
+// switch is off.
+export const correctionSchedules = pgTable("correction_schedules", {
+  floorId: text("floor_id")
+    .primaryKey()
+    .references(() => floors.id),
+  nextRunAt: timestamp("next_run_at", { withTimezone: true }).notNull(),
+});
 
 // Hooks (Guidelines, Specs and Hooks PRD, FR-118 to FR-121; ADR 0016): the
 // Owner's own rules on a Floor, kept here and made and changed only by the

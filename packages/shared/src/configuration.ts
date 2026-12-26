@@ -9,6 +9,12 @@ import {
 import { avatarSchema } from "./avatar.ts";
 import { freshStartThresholdSchema } from "./context-usage.ts";
 import {
+  correctionsDaySchema,
+  correctionsTimeSchema,
+  defaultCorrectionsDay,
+  defaultCorrectionsTime,
+} from "./corrections.ts";
+import {
   floorTemplateFilesSchema,
   floorTemplateOriginSchema,
   ownerFloorTemplateSources,
@@ -50,7 +56,11 @@ import {
   skillOriginSchema,
   skillSources,
 } from "./skills.ts";
-import { officeTokenCapsSchema, tokenCapsSchema } from "./token-caps.ts";
+import {
+  officeTokenCapsSchema,
+  tokenCapSchema,
+  tokenCapsSchema,
+} from "./token-caps.ts";
 
 // Configuration export and import (PRD FR-65): everything the Owner has
 // configured, as one JSON document, without a single credential: the
@@ -120,6 +130,10 @@ export const configurationFloorSchema = floorSettingsSchema
     proofsRequired: z.boolean().default(false),
     ownerOnlyPaths: ownerOnlyPathsSchema.default([]),
     changedLinesLimit: changedLinesLimitSchema.default(null),
+    learnFromCorrections: z.boolean().default(true),
+    correctionsDay: correctionsDaySchema.default(defaultCorrectionsDay),
+    correctionsTime: correctionsTimeSchema.default(defaultCorrectionsTime),
+    correctionsTokenCap: tokenCapSchema.default(null),
     id: z
       .string()
       .regex(/^[a-z0-9][a-z0-9-]*$/, { error: "A Floor's id is a slug." }),

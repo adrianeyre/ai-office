@@ -3,6 +3,7 @@ import type { EventStore } from "@ai-office/events";
 import type { AiAccountStore, RequestHistoryStore } from "@ai-office/gateway";
 import type {
   ChatAttachmentStore,
+  CorrectionStore,
   NoticeStore,
   RetentionTargets,
   ScorecardStore,
@@ -24,11 +25,14 @@ export interface RetentionStores {
   readonly chatAttachments?: Pick<ChatAttachmentStore, "deleteUnsentBefore">;
   /** The Scorecard's records (Scorecards PRD, FR-127). */
   readonly scorecards?: Pick<ScorecardStore, "deleteBefore">;
+  /** Corrections, kept 90 days (Learning from corrections PRD, FR-222). */
+  readonly corrections?: Pick<CorrectionStore, "deleteBefore">;
 }
 
 export function retentionTargets(stores: RetentionStores): RetentionTargets {
   const attachments = stores.chatAttachments;
   const scorecards = stores.scorecards;
+  const corrections = stores.corrections;
   return {
     // Bodies first, by their own (shorter) period; the requests stay.
     requestBodies: (before) => stores.requests.deleteBodiesBefore(before),
@@ -61,5 +65,9 @@ export function retentionTargets(stores: RetentionStores): RetentionTargets {
           unsentChatAttachments: (before: Date) =>
             attachments.deleteUnsentBefore(before),
         }),
+    // Corrections, after 90 days.
+    ...(corrections === undefined
+      ? {}
+      : { corrections: (before: Date) => corrections.deleteBefore(before) }),
   };
 }

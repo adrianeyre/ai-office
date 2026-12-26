@@ -156,6 +156,10 @@ const toRecord = (row: FloorRow): FloorRecord => ({
   spinOffFromChat: row.spinOffFromChat,
   hourlyStatusUpdates: row.hourlyStatusUpdates,
   freshStartThreshold: row.freshStartThreshold,
+  learnFromCorrections: row.learnFromCorrections,
+  correctionsDay: row.correctionsDay,
+  correctionsTime: row.correctionsTime,
+  correctionsTokenCap: row.correctionsTokenCap,
   gitIdentity:
     row.gitName === null || row.gitEmail === null
       ? null

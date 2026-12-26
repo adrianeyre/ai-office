@@ -106,6 +106,10 @@ const cases: Case[] = [
         hourlyStatusUpdates: true,
         freshStartThreshold: 85,
         // The office's Git identity (#23).
+        learnFromCorrections: true,
+        correctionsDay: 1,
+        correctionsTime: "09:00",
+        correctionsTokenCap: null,
         gitIdentity: null,
         // Added without a choice, it counts as Development (#147).
         template: { id: "development", name: "Development" },
@@ -513,6 +517,10 @@ describe("Floors, kept in Postgres 18", () => {
         spinOffFromChat: true,
         hourlyStatusUpdates: true,
         freshStartThreshold: 85,
+        learnFromCorrections: true,
+        correctionsDay: 1,
+        correctionsTime: "09:00",
+        correctionsTokenCap: null,
         gitIdentity: null,
         template: { id: "development", name: "Development" },
         theme: "office" as const,
