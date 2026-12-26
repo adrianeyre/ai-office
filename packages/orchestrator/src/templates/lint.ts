@@ -84,8 +84,8 @@ const everydayWords = new Set([
 /**
  * Glossary terms whose lowercase form is an everyday word too (to notice
  * something, to plan, a batch of products, a product's model, an office,
- * a garment's or an image's size), so they are not held to their
- * capitals.
+ * a garment's or an image's size, a theme's preview, a database's
+ * backups), so they are not held to their capitals.
  */
 const everydaySenses = new Set([
   "Notice",
@@ -96,6 +96,8 @@ const everydaySenses = new Set([
   "Connection",
   "Digest",
   "Size",
+  "Preview",
+  "Backup",
 ]);
 
 /**

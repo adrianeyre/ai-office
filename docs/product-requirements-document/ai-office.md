@@ -39,7 +39,7 @@ AI Office makes the whole system visible, bounded and controllable, and makes it
 ## 4. Non-goals
 
 - **More than one user.** There is one Owner, to whom every Owner password and API key belongs however many there are, and no user accounts or roles.
-- **Cross-repository issues.** An issue belongs to one Floor; related work in another repository is a separate issue linked by reference.
+- **Cross-repository issues.** An issue belongs to one Floor; related work in another repository is a separate issue linked by reference. [Later features](./later-features.md) plans Batches that link such issues.
 - **Signed commits** (see [ADR 0002](../architectural-decision-record/0002-github-app-acts-commits-authored-as-owner.md)).
 - **The 3D office on phones.** Phones get a 2D view (§7).
 - **Acting on Notices from outside AI Office.** Connections are outbound only (§6.17). A Slack message or an email links back to AI Office; nothing can be approved, merged or resumed from it.
@@ -248,7 +248,7 @@ AI Office makes the whole system visible, bounded and controllable, and makes it
 
 ### 6.7 Token Caps
 
-- **FR-31:** Token Caps count tokens (input plus output; cache reads shown separately). Estimated cost is shown alongside for information only.
+- **FR-31:** Token Caps count tokens (input plus output; cache reads shown separately). Estimated cost is shown alongside for information only. Limits in money are Spend Caps, planned in [Capacity and forecasts](./capacity-and-forecasts.md).
 - **FR-32:** Caps are set at four levels:
   - **Office:** a daily and a monthly default.
   - **Floor:** an optional override.
@@ -733,7 +733,14 @@ Each phase is useful on its own and complete when its exit criteria pass.
 | **9. Guidelines, Specs and Hooks** | Its own PRD, [Guidelines, Specs and Hooks](./guidelines-specs-and-hooks.md), in three releases: Guidelines, the Owner's approved rules for a repository ([ADR 0014](../architectural-decision-record/0014-agents-follow-only-guidelines-the-owner-approved.md)); Specs, with numbered Acceptance Criteria ([ADR 0015](../architectural-decision-record/0015-a-spec-is-a-grilling-session.md)); and Hooks ([ADR 0016](../architectural-decision-record/0016-hooks-are-the-owners-and-live-in-ai-office.md)). The [guide](../guide/guidelines-specs-and-hooks.md) grows with each | Its scenarios 1 to 4 pass; a Floor without Guidelines, Specs or Hooks behaves exactly as before |
 | **10. Proofs, Plan Checks and Sweeps** | Its own PRD, [Proofs, Plan Checks and Sweeps](./proofs-plan-checks-and-sweeps.md), in two releases: Built-in Skills (`/unslop`, `/technical-writing`, four Sweeps, `/verification-skill`), then Proofs on blocking review comments ([ADR 0021](../architectural-decision-record/0021-blocking-review-comments-need-a-proof-run-in-the-coders-sandbox.md)), Premise Rounds, Plan Checks and their Scorecard counts | §5 scenarios of that PRD pass; a Floor with Proofs required off and no Batch of three or more issues behaves exactly as before, apart from a Premise Round before a stall escalates |
 | **11. Steering work in flight** | Its own PRD, [Steering work in flight](./steering-work-in-flight.md), in three releases: why each task exists, the Owner's work ahead of scheduled work, and before → after values in `config.changed`; then Owner Comments on GitHub ([ADR 0022](../architectural-decision-record/0022-the-owner-steers-work-with-ai-office-comments-on-github.md)) and Send back from AI Office; then Floor Secrets ([ADR 0023](../architectural-decision-record/0023-floor-secrets-reach-work-and-qa-sandboxes-and-never-leave-in-a-push.md)) | §5 scenarios of that PRD pass; a Floor with no Floor Secrets, whose Owner writes no Owner Comments, behaves as before apart from the "Why this work exists" section and queue order |
-| **12. Future** | Agents operating live business systems (store admin, ads, customer email), creating repositories from a template, two-way Connections (acting on Notices from Slack or email), cross-repository Batches, multiple users, signed commits, 3D on phones, spend caps in money alongside Token Caps, a headroom check before a task starts, Skill version history and update from source, MCP servers for Agents with allow, ask or off per tool, preview services with a link for the Owner | — |
+| **12. Merge Watch** | Its own PRD, [Merge Watch](./merge-watch.md): the default branch's CI after each change, automatic merges paused while it is broken, and a revert or fix prepared for the Owner ([ADR 0024](../architectural-decision-record/0024-ai-office-prepares-a-revert-and-the-owner-merges-it.md)) | §5 scenarios of that PRD pass |
+| **13. Undo a settings change** | Its own PRD, [Undo a settings change](./undo-a-settings-change.md): **Put back** in the Activity Feed | §5 scenarios of that PRD pass |
+| **14. Learning from corrections** | Its own PRD, [Learning from corrections](./learning-from-corrections.md): Guidelines proposed from repeated Corrections | §5 scenarios of that PRD pass |
+| **15. Capacity and forecasts** | Its own PRD, [Capacity and forecasts](./capacity-and-forecasts.md): the Headroom Check, Work Hours, Forecasts and Spend Caps | §5 scenarios of that PRD pass |
+| **16. Seeing the change** | Its own PRD, [Seeing the change](./seeing-the-change.md): Visual Evidence, then Previews on a domain of their own ([ADR 0025](../architectural-decision-record/0025-previews-are-served-from-a-domain-of-their-own.md)) | §5 scenarios and pen-test cases of that PRD pass |
+| **17. Backups** | Its own PRD, [Backups](./backups.md): daily, encrypted ([ADR 0026](../architectural-decision-record/0026-backups-are-encrypted-with-a-passphrase-of-their-own.md)) and test-restored | §5 scenarios of that PRD pass. Needs no other phase, so it may be built at any point |
+| **18. Later features** | [Later features](./later-features.md), each with its own PRD before it is built: security alerts, the request inbox, Office search, Reviewer trials, outside tools for Agents, releases, passkeys, the duplicate check at triage, Skill history and updates, and cross-repository Batches | Set in each PRD |
+| **19. Future** | Agents operating live business systems (store admin, ads, customer email), creating repositories from a template, two-way Connections (acting on Notices from Slack or email), multiple users, signed commits, 3D on phones | — |
 
 ## 11. Risks
 
@@ -812,4 +819,8 @@ Settled during design review (2026-10-08):
 - **Retention:** bodies 7 days, metadata 90 days, Activity Feed and Notices 1 year.
 - **Steering work in flight** (added 2026-12-15): every task in a Batch is told its Goal and Plan notes; Recurring Goal and Hook work queues behind the Owner's; `config.changed` records values and who changed them; `@ai-office` comments by the Owner on GitHub answer triage or send work back, outside the Round Caps (ADR 0022); Plans and `needs-human` pull requests can be sent back from AI Office with a note; Floor Secrets reach work and QA sandboxes and never leave in a push (ADR 0023).
 - **Dependent Code** (added 2026-12-26): reviewers are shown where else the repository uses the names a pull request changes or removes, found by text search rather than a code index, with fixed limits and no setting (FR-196 to FR-201).
+- **Next features** (added 2026-12-26):
+  - Six PRDs are ready to build: Merge Watch, Undo a settings change, Learning from corrections, Capacity and forecasts, Seeing the change, and Backups. Ten more features are agreed in outline.
+  - AI Office prepares a revert and the Owner merges it (ADR 0024). Previews are served from a domain of their own (ADR 0025). Backups are encrypted with a passphrase of their own (ADR 0026).
+  - Estimates come from past work of the same Size, never from a model.
 - **Out of scope for now:** multiple users, cross-repository issues, signed commits, 3D on phones, acting on Notices from outside AI Office, non-Floor repositories, issues from other authors.
