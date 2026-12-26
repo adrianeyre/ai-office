@@ -377,6 +377,7 @@ CREATE TABLE "floors" (
 	"corrections_day" integer DEFAULT 1 NOT NULL,
 	"corrections_time" text DEFAULT '09:00' NOT NULL,
 	"corrections_token_cap" bigint,
+	"alert_severities" text[] DEFAULT '{critical,high}' NOT NULL,
 	"git_name" text,
 	"git_email" text,
 	"template_id" text DEFAULT 'development' NOT NULL,
@@ -394,6 +395,7 @@ CREATE TABLE "floors" (
 	CONSTRAINT "floors_most_agents" CHECK ("floors"."most_agents" IS NULL OR "floors"."most_agents" >= 1),
 	CONSTRAINT "floors_priority" CHECK ("floors"."priority" BETWEEN 0 AND 10),
 	CONSTRAINT "floors_corrections" CHECK ("floors"."corrections_day" BETWEEN 0 AND 6 AND "floors"."corrections_time" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ("floors"."corrections_token_cap" IS NULL OR "floors"."corrections_token_cap" > 0)),
+	CONSTRAINT "floors_alert_severities" CHECK ("floors"."alert_severities" <@ ARRAY['critical', 'high', 'medium', 'low']),
 	CONSTRAINT "floors_theme" CHECK ("floors"."theme" IN ('office', 'stockroom', 'studio', 'editorial', 'library', 'atelier', 'observatory', 'data-centre', 'device-lab')),
 	CONSTRAINT "floors_fresh_start_threshold" CHECK ("floors"."fresh_start_threshold" BETWEEN 10 AND 100),
 	CONSTRAINT "floors_git_identity" CHECK (("floors"."git_name" IS NULL) = ("floors"."git_email" IS NULL))
@@ -1223,6 +1225,40 @@ CREATE TABLE "scorecard_records" (
 	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."owner_rounds" >= 0 AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
 );
 
+CREATE TABLE "security_alert_issues" (
+	"id" text PRIMARY KEY NOT NULL,
+	"floor_id" text NOT NULL,
+	"key" text NOT NULL,
+	"severity" text NOT NULL,
+	"subject" text NOT NULL,
+	"issue" integer,
+	"url" text,
+	"created_at" timestamp with time zone NOT NULL,
+	"settled_at" timestamp with time zone,
+	CONSTRAINT "security_alert_issues_severity" CHECK ("security_alert_issues"."severity" IN ('critical', 'high', 'medium', 'low')),
+	CONSTRAINT "security_alert_issues_filed" CHECK (("security_alert_issues"."issue" IS NULL) = ("security_alert_issues"."url" IS NULL))
+);
+
+CREATE TABLE "security_alert_reads" (
+	"floor_id" text NOT NULL,
+	"kind" text NOT NULL,
+	"status" text NOT NULL,
+	"reason" text DEFAULT '' NOT NULL,
+	"read_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "security_alert_reads_floor_id_kind_pk" PRIMARY KEY("floor_id","kind"),
+	CONSTRAINT "security_alert_reads_status" CHECK ("security_alert_reads"."status" IN ('working', 'not_permitted', 'turned_off', 'failed'))
+);
+
+CREATE TABLE "security_alerts" (
+	"floor_id" text NOT NULL,
+	"kind" text NOT NULL,
+	"number" integer NOT NULL,
+	"issue_id" text NOT NULL,
+	"open" boolean NOT NULL,
+	CONSTRAINT "security_alerts_floor_id_kind_number_pk" PRIMARY KEY("floor_id","kind","number"),
+	CONSTRAINT "security_alerts_kind" CHECK ("security_alerts"."kind" IN ('dependency', 'code_scanning'))
+);
+
 CREATE TABLE "sessions" (
 	"id" text PRIMARY KEY NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
@@ -1361,6 +1397,10 @@ ALTER TABLE "review_verdicts" ADD CONSTRAINT "review_verdicts_floor_id_floors_id
 ALTER TABLE "role_memory" ADD CONSTRAINT "role_memory_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "role_memory" ADD CONSTRAINT "role_memory_role_roles_id_fk" FOREIGN KEY ("role") REFERENCES "public"."roles"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "roles" ADD CONSTRAINT "roles_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "security_alert_issues" ADD CONSTRAINT "security_alert_issues_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "security_alert_reads" ADD CONSTRAINT "security_alert_reads_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "security_alerts" ADD CONSTRAINT "security_alerts_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "security_alerts" ADD CONSTRAINT "security_alerts_issue_id_security_alert_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."security_alert_issues"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_gateway_key_id_gateway_keys_id_fk" FOREIGN KEY ("gateway_key_id") REFERENCES "public"."gateway_keys"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_password_id_owner_passwords_id_fk" FOREIGN KEY ("password_id") REFERENCES "public"."owner_passwords"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "status_updates" ADD CONSTRAINT "status_updates_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
@@ -1426,6 +1466,8 @@ CREATE UNIQUE INDEX "review_verdicts_one_per_round" ON "review_verdicts" USING b
 CREATE INDEX "role_memory_floor_idx" ON "role_memory" USING btree ("floor_id","role","id");
 CREATE UNIQUE INDEX "roles_name_unique" ON "roles" USING btree ("name") WHERE "roles"."floor_id" IS NULL;
 CREATE INDEX "scorecard_records_ended_at" ON "scorecard_records" USING btree ("ended_at");
+CREATE INDEX "security_alert_issues_floor_idx" ON "security_alert_issues" USING btree ("floor_id","key");
+CREATE INDEX "security_alerts_issue_idx" ON "security_alerts" USING btree ("issue_id");
 CREATE INDEX "sessions_expires_at_idx" ON "sessions" USING btree ("expires_at");
 CREATE INDEX "sign_in_events_occurred_at_idx" ON "sign_in_events" USING btree ("occurred_at");
 CREATE INDEX "work_queue_status_idx" ON "work_queue" USING btree ("status","created_at");

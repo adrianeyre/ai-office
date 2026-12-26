@@ -27,6 +27,7 @@ export {
   listingPermissions,
   maxComparedCommits,
   readOnlyPermissions,
+  securityAlertPermissions,
   writingPermissions,
 } from "./types.ts";
 export {

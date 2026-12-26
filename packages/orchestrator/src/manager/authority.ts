@@ -161,6 +161,8 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
 
   listCheckRuns: (ref) => client.listCheckRuns(ref),
   requiredChecks: (branch) => client.requiredChecks(branch),
+  // Their text is untrusted, and only filing issues needs it.
+  securityAlerts: refuse("read_security_alerts"),
 });
 
 /**

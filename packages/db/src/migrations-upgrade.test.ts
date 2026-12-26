@@ -78,6 +78,7 @@ describe("upgrading a database from the previous release", () => {
           "0003_steering_work_in_flight.sql",
           "0004_github_repositories.sql",
           "0005_corrections.sql",
+          "0006_security_alerts.sql",
         ],
       });
 

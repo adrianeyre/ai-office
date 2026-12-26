@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createGitHubApp, defaultGitHubApiUrl } from "./app.ts";
 import { GitHubError } from "./errors.ts";
-import { createFakeGitHub } from "./fake.ts";
+import { createFakeGitHub, type FakeGitHub } from "./fake.ts";
 import { createAppKeys, serveFakeGitHub } from "./fake-server.ts";
 import {
   maxComparedCommits,
@@ -61,6 +61,8 @@ interface Harness {
    * would; absent for the real App, which would push them one by one.
    */
   readonly pushCommits?: (branch: string, count: number) => void;
+  /** The fake GitHub, to raise alerts on; absent for the real App. */
+  readonly fake?: FakeGitHub;
   /** GitHub's REST API, for calls with a token; absent in memory. */
   readonly apiUrl?: string;
   close(): Promise<void>;
@@ -82,6 +84,7 @@ const inMemory: Target = {
     fake.installRepository(fakeRepository);
     return Promise.resolve({
       app: fake,
+      fake,
       repository: fakeRepository,
       pushCommit: (branch, { path, content }) =>
         Promise.resolve(
@@ -121,6 +124,7 @@ const overHttp: Target = {
     const server = await serveFakeGitHub(fake, { appId: "4242", publicKey });
     return {
       app: createGitHubApp({ appId: "4242", privateKey, baseUrl: server.url }),
+      fake,
       repository: fakeRepository,
       apiUrl: server.url,
       pushCommit: (branch, { path, content }) =>
@@ -944,6 +948,65 @@ for (const target of [inMemory, overHttp, realApp]) {
         expect(await repo.pusherOf(changed, branch)).toMatch(/\[bot\]$/);
         expect(await repo.pusherOf(later, branch)).toMatch(/\[bot\]$/);
         expect(await repo.pusherOf(changed, defaultBranch)).toBeUndefined();
+      });
+
+      it("knows the issues it filed itself, and lists those changed since a time", async () => {
+        const mine = await repo.createIssue({
+          title: "Filed by the App",
+        });
+        expect(mine.byApp).toBe(true);
+        expect(Date.parse(mine.createdAt ?? "")).not.toBeNaN();
+        const since = mine.updatedAt ?? "";
+        expect(
+          (await repo.listIssues({ since })).map(({ number }) => number),
+        ).toContain(mine.number);
+        expect(
+          (await repo.listIssues({ since: "2999-01-01T00:00:00Z" })).length,
+        ).toBe(0);
+      });
+
+      it("reads the Security Alerts it may, and says which it may not or are turned off", async ({
+        skip,
+      }) => {
+        const { fake, repository: fullName } = harness;
+        if (fake === undefined) {
+          skip("Alerts cannot be raised on the real GitHub.");
+          return;
+        }
+        expect(await repo.securityAlerts("dependency")).toEqual({
+          status: "not_permitted",
+        });
+        fake.grantPermissions(fullName, {
+          vulnerability_alerts: "read",
+          security_events: "read",
+        });
+        const lodash = fake.openAlert(fullName, {
+          kind: "dependency",
+          severity: "critical",
+          fixedVersion: "4.17.21",
+        });
+        const fixed = fake.openAlert(fullName, { kind: "dependency" });
+        fake.closeAlert(fullName, "dependency", fixed.number);
+        const injection = fake.openAlert(fullName, {
+          kind: "code_scanning",
+          line: 7,
+        });
+        expect(await repo.securityAlerts("dependency")).toEqual({
+          status: "read",
+          alerts: [lodash],
+        });
+        expect(await repo.securityAlerts("code_scanning")).toEqual({
+          status: "read",
+          alerts: [injection],
+        });
+        fake.setAlertsEnabled(fullName, "dependency", false);
+        fake.setAlertsEnabled(fullName, "code_scanning", false);
+        expect(await repo.securityAlerts("dependency")).toEqual({
+          status: "turned_off",
+        });
+        expect(await repo.securityAlerts("code_scanning")).toEqual({
+          status: "turned_off",
+        });
       });
 
       it("fails with GitHub's status for what does not exist", async () => {

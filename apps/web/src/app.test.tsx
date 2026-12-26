@@ -510,6 +510,7 @@ describe("the app layout", () => {
       correctionsDay: 1,
       correctionsTime: "09:00",
       correctionsTokenCap: null,
+      alertSeverities: ["critical", "high"],
       gitIdentity: null,
       createdAt: "2026-10-08T12:00:00.000Z",
       archivedAt: null,

@@ -890,6 +890,14 @@ export const floors = pgTable(
     correctionsDay: integer("corrections_day").notNull().default(1),
     correctionsTime: text("corrections_time").notNull().default("09:00"),
     correctionsTokenCap: bigint("corrections_token_cap", { mode: "number" }),
+    /**
+     * The severities of Security Alert issues are filed for (Security
+     * alerts PRD, FR-311); empty files none.
+     */
+    alertSeverities: text("alert_severities")
+      .array()
+      .notNull()
+      .default(sql`'{critical,high}'`),
     /** Who the Floor's commits are by (FR-68); null uses the office's. */
     gitName: text("git_name"),
     gitEmail: text("git_email"),
@@ -939,6 +947,10 @@ export const floors = pgTable(
       sql`${table.correctionsDay} BETWEEN 0 AND 6 AND ${table.correctionsTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND (${table.correctionsTokenCap} IS NULL OR ${table.correctionsTokenCap} > 0)`,
     ),
     check(
+      "floors_alert_severities",
+      sql`${table.alertSeverities} <@ ARRAY['critical', 'high', 'medium', 'low']`,
+    ),
+    check(
       "floors_theme",
       sql`${table.theme} IN ('office', 'stockroom', 'studio', 'editorial', 'library', 'atelier', 'observatory', 'data-centre', 'device-lab')`,
     ),
@@ -949,6 +961,90 @@ export const floors = pgTable(
     check(
       "floors_git_identity",
       sql`(${table.gitName} IS NULL) = (${table.gitEmail} IS NULL)`,
+    ),
+  ],
+);
+
+// Security Alerts (Security alerts PRD, FR-309 to FR-318): the issues AI
+// Office files for GitHub's alerts, each for one package or one
+// code-scanning rule in one file (`key`), and which alert each is for.
+// `issue` is null from before it is filed until GitHub has answered, so one
+// interrupted is found again by its `id`, which its text carries, and never
+// filed twice. `settled_at` is when AI Office closed it, or said on it that
+// none of its alerts is open any more.
+export const securityAlertIssues = pgTable(
+  "security_alert_issues",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    severity: text("severity").notNull(),
+    /** The package, or the rule and file: untrusted, redacted. */
+    subject: text("subject").notNull(),
+    issue: integer("issue"),
+    url: text("url"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("security_alert_issues_floor_idx").on(table.floorId, table.key),
+    check(
+      "security_alert_issues_severity",
+      sql`${table.severity} IN ('critical', 'high', 'medium', 'low')`,
+    ),
+    check(
+      "security_alert_issues_filed",
+      sql`(${table.issue} IS NULL) = (${table.url} IS NULL)`,
+    ),
+  ],
+);
+
+// The alerts AI Office has filed an issue for, by their number on GitHub:
+// each has one row, so one issue (FR-312).
+export const securityAlerts = pgTable(
+  "security_alerts",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    /** `dependency` or `code_scanning`: each numbers its own. */
+    kind: text("kind").notNull(),
+    number: integer("number").notNull(),
+    issueId: text("issue_id")
+      .notNull()
+      .references(() => securityAlertIssues.id, { onDelete: "cascade" }),
+    /** Whether GitHub had it open when last read. */
+    open: boolean("open").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.kind, table.number] }),
+    index("security_alerts_issue_idx").on(table.issueId),
+    check(
+      "security_alerts_kind",
+      sql`${table.kind} IN ('dependency', 'code_scanning')`,
+    ),
+  ],
+);
+
+// How reading each kind of alert last went on each Floor (FR-310).
+export const securityAlertReads = pgTable(
+  "security_alert_reads",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    status: text("status").notNull(),
+    reason: text("reason").notNull().default(""),
+    readAt: timestamp("read_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.kind] }),
+    check(
+      "security_alert_reads_status",
+      sql`${table.status} IN ('working', 'not_permitted', 'turned_off', 'failed')`,
     ),
   ],
 );

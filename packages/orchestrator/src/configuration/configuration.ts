@@ -168,6 +168,7 @@ const settingsOf = (floor: FloorSettings): FloorSettings => ({
   correctionsDay: floor.correctionsDay,
   correctionsTime: floor.correctionsTime,
   correctionsTokenCap: floor.correctionsTokenCap,
+  alertSeverities: [...floor.alertSeverities],
   gitIdentity: floor.gitIdentity,
 });
 

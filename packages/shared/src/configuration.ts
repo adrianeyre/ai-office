@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import {
+  alertSeveritiesSchema,
+  defaultAlertSeverities,
+} from "./security-alerts.ts";
+import {
   agentNameSchema,
   agentSizesSchema,
   allSizes,
@@ -134,6 +138,7 @@ export const configurationFloorSchema = floorSettingsSchema
     correctionsDay: correctionsDaySchema.default(defaultCorrectionsDay),
     correctionsTime: correctionsTimeSchema.default(defaultCorrectionsTime),
     correctionsTokenCap: tokenCapSchema.default(null),
+    alertSeverities: alertSeveritiesSchema.default([...defaultAlertSeverities]),
     id: z
       .string()
       .regex(/^[a-z0-9][a-z0-9-]*$/, { error: "A Floor's id is a slug." }),

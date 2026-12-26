@@ -21,9 +21,10 @@ import type {
   Repository,
   Review,
   ReviewComment,
+  SecurityAlert,
   TokenPermissions,
 } from "./types.ts";
-import { appPermissions } from "./types.ts";
+import { appPermissions, securityAlertPermissions } from "./types.ts";
 
 // The fake GitHub served over HTTP, as the part of GitHub's REST API that
 // AI Office calls. The real App client can then be run against it: the
@@ -73,7 +74,7 @@ const restRepository = (repository: Repository) => ({
   default_branch: repository.defaultBranch,
 });
 
-const restIssue = (issue: Issue) => ({
+const restIssueFrom = (appId: string) => (issue: Issue) => ({
   number: issue.number,
   title: issue.title,
   body: issue.body,
@@ -81,7 +82,40 @@ const restIssue = (issue: Issue) => ({
   labels: issue.labels.map((name) => ({ name })),
   user: user(issue.author),
   html_url: issue.htmlUrl,
+  created_at: issue.createdAt,
+  updated_at: issue.updatedAt,
+  performed_via_github_app: issue.byApp === true ? { id: Number(appId) } : null,
   ...(issue.htmlUrl.includes("/pull/") ? { pull_request: {} } : {}),
+});
+
+const restDependencyAlert = (alert: SecurityAlert) => ({
+  number: alert.number,
+  state: "open",
+  html_url: alert.htmlUrl,
+  dependency: { package: alert.package, manifest_path: alert.path },
+  security_advisory: { summary: alert.summary, severity: alert.severity },
+  security_vulnerability: {
+    package: alert.package,
+    severity: alert.severity,
+    first_patched_version:
+      alert.fixedVersion === null ? null : { identifier: alert.fixedVersion },
+  },
+});
+
+const restCodeScanningAlert = (alert: SecurityAlert) => ({
+  number: alert.number,
+  state: "open",
+  html_url: alert.htmlUrl,
+  rule: {
+    id: alert.rule,
+    severity: "warning",
+    security_severity_level: alert.severity,
+    description: alert.summary,
+  },
+  most_recent_instance: {
+    location: { path: alert.path, start_line: alert.line },
+    message: { text: alert.summary },
+  },
 });
 
 const restPullRequest = (pull: PullRequest) => ({
@@ -94,7 +128,7 @@ const restPullRequest = (pull: PullRequest) => ({
   draft: pull.draft,
   user: user(pull.author),
   head: { ref: pull.head.name, sha: pull.head.sha },
-  base: { ref: pull.base },
+  base: { ref: pull.base, sha: pull.baseSha },
   html_url: pull.htmlUrl,
 });
 
@@ -286,6 +320,8 @@ export async function serveFakeGitHub(
       );
     }
   };
+
+  const restIssue = restIssueFrom(options.appId);
 
   const requireToken = (request: IncomingMessage): FakeTokenScope => {
     const scope = fake.tokenScope(authorization(request));
@@ -489,9 +525,11 @@ export async function serveFakeGitHub(
   repoRoute("GET", "/issues", "issues", async ({ repo, query }) => {
     const labels = query.get("labels");
     const state = query.get("state");
+    const since = query.get("since");
     return {
       body: (
         await repo.listIssues({
+          ...(since === null ? {} : { since }),
           ...(labels === null ? {} : { labels: labels.split(",") }),
           ...(state === "open" || state === "closed" || state === "all"
             ? { state }
@@ -512,6 +550,34 @@ export async function serveFakeGitHub(
         throw new HttpError(422, "The fake only closes issues");
       }
       return { body: restIssue(await repo.closeIssue(number(params[0]))) };
+    },
+  );
+
+  repoRoute(
+    "GET",
+    "/dependabot/alerts",
+    securityAlertPermissions.dependency,
+    async ({ repo }) => {
+      const read = await repo.securityAlerts("dependency");
+      if (read.status !== "read") {
+        throw new HttpError(
+          403,
+          "Dependabot alerts are disabled for this repository.",
+        );
+      }
+      return { body: read.alerts.map(restDependencyAlert) };
+    },
+  );
+  repoRoute(
+    "GET",
+    "/code-scanning/alerts",
+    securityAlertPermissions.code_scanning,
+    async ({ repo }) => {
+      const read = await repo.securityAlerts("code_scanning");
+      if (read.status !== "read") {
+        throw new HttpError(404, "no analysis found");
+      }
+      return { body: read.alerts.map(restCodeScanningAlert) };
     },
   );
 

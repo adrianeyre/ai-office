@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import {
+  alertSeveritiesSchema,
+  defaultAlertSeverities,
+} from "./security-alerts.ts";
+import {
   defaultFreshStartThreshold,
   freshStartThresholdSchema,
 } from "./context-usage.ts";
@@ -224,6 +228,8 @@ export const floorSettingsSchema = z.object({
    * Token Cap, which an issue's work is held to unless it has its own.
    */
   correctionsTokenCap: tokenCap,
+  /** The Security Alerts issues are filed for (Security alerts PRD, FR-311). */
+  alertSeverities: alertSeveritiesSchema,
   /** Who this Floor's commits are by (FR-68); null uses the office's. */
   gitIdentity: gitIdentitySchema.nullable(),
 });
@@ -252,6 +258,7 @@ export const defaultFloorSettings = {
   correctionsDay: defaultCorrectionsDay,
   correctionsTime: defaultCorrectionsTime,
   correctionsTokenCap: null,
+  alertSeverities: [...defaultAlertSeverities],
   gitIdentity: null,
 } as const satisfies Omit<FloorSettings, "name" | "defaultBranch">;
 

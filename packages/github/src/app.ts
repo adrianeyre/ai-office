@@ -22,12 +22,16 @@ import type {
   Repository,
   RepositoryClient,
   Review,
+  SecurityAlert,
+  SecurityAlertKind,
+  SecurityAlertSeverity,
   TokenPermissions,
 } from "./types.ts";
 import {
   listingPermissions,
   maxComparedCommits,
   readOnlyPermissions,
+  securityAlertPermissions,
   writingPermissions,
 } from "./types.ts";
 
@@ -143,9 +147,16 @@ interface RestIssue {
   user: { login: string } | null;
   html_url: string;
   pull_request?: unknown;
+  created_at?: string;
+  updated_at?: string;
+  performed_via_github_app?: { id: number } | null;
 }
 
-const toIssue = (issue: RestIssue): Issue => ({
+/** An issue; `isOwn` says whether AI Office filed it. */
+const toIssueBy = (
+  issue: RestIssue,
+  isOwn: (issue: RestIssue) => boolean,
+): Issue => ({
   number: issue.number,
   title: issue.title,
   body: issue.body ?? "",
@@ -153,7 +164,88 @@ const toIssue = (issue: RestIssue): Issue => ({
   labels: labelNames(issue.labels),
   author: login(issue.user),
   htmlUrl: issue.html_url,
+  ...(isOwn(issue) ? { byApp: true } : {}),
+  ...(issue.created_at === undefined ? {} : { createdAt: issue.created_at }),
+  ...(issue.updated_at === undefined ? {} : { updatedAt: issue.updated_at }),
 });
+
+const severities: readonly SecurityAlertSeverity[] = [
+  "critical",
+  "high",
+  "medium",
+  "low",
+];
+
+interface RestDependencyAlert {
+  number: number;
+  html_url: string;
+  dependency: {
+    package?: { ecosystem: string; name: string };
+    manifest_path?: string;
+  };
+  security_advisory: { summary: string };
+  security_vulnerability: {
+    package: { ecosystem: string; name: string };
+    severity: string;
+    first_patched_version: { identifier: string } | null;
+  };
+}
+
+const toDependencyAlert = (alert: RestDependencyAlert): SecurityAlert => {
+  const flaw = alert.security_vulnerability;
+  const { ecosystem, name } = alert.dependency.package ?? flaw.package;
+  return {
+    kind: "dependency",
+    number: alert.number,
+    severity: severities.find((each) => each === flaw.severity) ?? "low",
+    package: { ecosystem, name },
+    rule: null,
+    path: alert.dependency.manifest_path ?? null,
+    line: null,
+    summary: alert.security_advisory.summary,
+    fixedVersion: flaw.first_patched_version?.identifier ?? null,
+    htmlUrl: alert.html_url,
+  };
+};
+
+interface RestCodeScanningAlert {
+  number: number;
+  html_url: string;
+  rule: {
+    id?: string | null;
+    name?: string;
+    severity?: string | null;
+    security_severity_level?: string | null;
+    description?: string;
+  };
+  most_recent_instance: {
+    location?: { path?: string; start_line?: number };
+    message?: { text?: string };
+  };
+}
+
+/**
+ * A code-scanning alert. A rule about quality rather than security has no
+ * security severity: it is never more than medium, so that by default no
+ * issue is filed for it.
+ */
+const toCodeScanningAlert = (alert: RestCodeScanningAlert): SecurityAlert => {
+  const { rule, most_recent_instance: instance } = alert;
+  return {
+    kind: "code_scanning",
+    number: alert.number,
+    severity:
+      severities.find((each) => each === rule.security_severity_level) ??
+      (rule.severity === "error" ? "medium" : "low"),
+    package: null,
+    rule: rule.id ?? rule.name ?? "unknown",
+    path: instance.location?.path ?? null,
+    line: instance.location?.start_line ?? null,
+    summary: rule.description ?? instance.message?.text ?? "",
+    fixedVersion: null,
+    htmlUrl: alert.html_url,
+  };
+};
 
 interface RestPullRequest {
   number: number;
@@ -165,7 +257,7 @@ interface RestPullRequest {
   draft?: boolean;
   user: { login: string } | null;
   head: { ref: string; sha: string };
-  base: { ref: string };
+  base: { ref: string; sha?: string };
   html_url: string;
 }
 
@@ -179,6 +271,7 @@ const toPullRequest = (pull: RestPullRequest): PullRequest => ({
   author: login(pull.user),
   head: { name: pull.head.ref, sha: pull.head.sha },
   base: pull.base.ref,
+  ...(pull.base.sha === undefined ? {} : { baseSha: pull.base.sha }),
   htmlUrl: pull.html_url,
 });
 
@@ -604,6 +697,16 @@ interface Credentials {
   /** A token that reads a repository and changes nothing, for a sandbox. */
   readonly readOnlyToken: (fullName: string) => Promise<InstallationToken>;
   readonly revokeToken: (token: string) => Promise<void>;
+  /**
+   * A token that reads alerts of `kind` and nothing else; undefined when
+   * the connection was not granted it. An access token is tried as it is.
+   */
+  readonly alertsToken: (
+    fullName: string,
+    kind: SecurityAlertKind,
+  ) => Promise<InstallationToken | undefined>;
+  /** Who AI Office files issues as, to know its own. */
+  readonly filesAs: () => Promise<(issue: RestIssue) => boolean>;
   readonly installations: () => Promise<Installation[]>;
   readonly repositories: () => Promise<Repository[]>;
 }
@@ -622,6 +725,8 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
       async () => `token ${(await repositoryToken(fullName)).token}`,
     );
     const rest = client.rest;
+    const toIssue = async (issue: RestIssue): Promise<Issue> =>
+      toIssueBy(issue, await credentials.filesAs());
     const head = async (number: number): Promise<string> =>
       (await rest.pulls.get({ owner, repo, pull_number: number })).data.head
         .sha;
@@ -656,13 +761,15 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
             )
           ).data,
         ),
-      listIssues: async ({ labels, state } = {}) =>
-        (
+      listIssues: async ({ labels, state, since } = {}) => {
+        const isOwn = await credentials.filesAs();
+        return (
           await call(() =>
             client.paginate(rest.issues.listForRepo, {
               owner,
               repo,
               state: state ?? "open",
+              ...(since === undefined ? {} : { since }),
               ...(labels === undefined || labels.length === 0
                 ? {}
                 : { labels: labels.join(",") }),
@@ -671,7 +778,8 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
           )
         )
           .filter((issue) => issue.pull_request === undefined)
-          .map(toIssue),
+          .map((issue) => toIssueBy(issue, isOwn));
+      },
       closeIssue: async (number) =>
         toIssue(
           (
@@ -1284,6 +1392,61 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
         }
         return [...new Set(names)];
       },
+
+      securityAlerts: async (kind) => {
+        const token = await credentials.alertsToken(fullName, kind);
+        if (token === undefined) {
+          return { status: "not_permitted" };
+        }
+        const reader = octokit(() => Promise.resolve(`token ${token.token}`));
+        const which = {
+          owner,
+          repo,
+          state: "open",
+          per_page: perPage,
+        } as const;
+        try {
+          return {
+            status: "read",
+            alerts:
+              kind === "dependency"
+                ? (
+                    await call(() =>
+                      reader.paginate(
+                        reader.rest.dependabot.listAlertsForRepo,
+                        which,
+                      ),
+                    )
+                  ).map(toDependencyAlert)
+                : (
+                    await call(() =>
+                      reader.paginate(
+                        reader.rest.codeScanning.listAlertsForRepo,
+                        which,
+                      ),
+                    )
+                  ).map(toCodeScanningAlert),
+          };
+        } catch (error) {
+          const failure = toGitHubError(error);
+          if (
+            failure.status === 403 &&
+            /not accessible by/i.test(failure.message)
+          ) {
+            return { status: "not_permitted" };
+          }
+          // GitHub refuses (403) what is turned off for the repository,
+          // and finds nothing (404) where no scan has ever run. It also
+          // answers 403 to too many calls, which says nothing of either.
+          if (
+            failure.status === 404 ||
+            (failure.status === 403 && !/rate limit/i.test(failure.message))
+          ) {
+            return { status: "turned_off" };
+          }
+          throw failure;
+        }
+      },
     };
   };
 
@@ -1359,6 +1522,24 @@ export function createGitHubApp(options: GitHubAppOptions): GitHubApp {
     });
   };
 
+  // Its own token, with the one permission, read afresh so that one the
+  // Owner grants later is noticed.
+  const alertsToken = async (
+    fullName: string,
+    kind: SecurityAlertKind,
+  ): Promise<InstallationToken | undefined> => {
+    const permission = securityAlertPermissions[kind];
+    const { data } = await call(() =>
+      asApp.rest.apps.getRepoInstallation(splitFullName(fullName)),
+    );
+    if ((data.permissions as TokenPermissions)[permission] === undefined) {
+      return undefined;
+    }
+    return tokens.get(`${kind}:${fullName.toLowerCase()}`, () =>
+      mint(data.id, splitFullName(fullName).repo, { [permission]: "read" }),
+    );
+  };
+
   // Never kept: each sandbox, session or run gets its own, which it
   // revokes when it stops (W1-3).
   const readOnlyToken = async (fullName: string): Promise<InstallationToken> =>
@@ -1396,6 +1577,14 @@ export function createGitHubApp(options: GitHubAppOptions): GitHubApp {
     writingToken: repositoryToken,
     readOnlyToken,
     revokeToken,
+    alertsToken,
+    // A user acting through the App is not the App: only a bot is.
+    filesAs: () =>
+      Promise.resolve(
+        (issue) =>
+          String(issue.performed_via_github_app?.id) === options.appId &&
+          login(issue.user).endsWith("[bot]"),
+      ),
     installations,
     async repositories() {
       const repositories: Repository[] = [];
@@ -1451,6 +1640,16 @@ export function createGitHubTokenConnection(
 ): GitHubApp {
   const octokit = octokitFor(options);
   const asToken = octokit(() => Promise.resolve(`token ${options.token}`));
+  let user: Promise<string> | undefined;
+  const ownLogin = (): Promise<string> => {
+    user ??= call(() => asToken.rest.users.getAuthenticated()).then(
+      ({ data }) => data.login,
+    );
+    user.catch(() => {
+      user = undefined;
+    });
+    return user;
+  };
   return connection(octokit, {
     writingToken: () =>
       Promise.resolve({ token: options.token, expiresAt: neverExpires }),
@@ -1460,6 +1659,12 @@ export function createGitHubTokenConnection(
         expiresAt: neverExpires,
       }),
     revokeToken: () => Promise.resolve(),
+    alertsToken: () =>
+      Promise.resolve({ token: options.token, expiresAt: neverExpires }),
+    filesAs: async () => {
+      const own = await ownLogin().catch(() => undefined);
+      return (issue) => own !== undefined && login(issue.user) === own;
+    },
     // The token's user stands in for an installation: there is one.
     installations: async () => {
       const { data } = await call(() => asToken.rest.users.getAuthenticated());

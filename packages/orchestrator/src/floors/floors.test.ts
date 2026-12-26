@@ -110,6 +110,7 @@ const cases: Case[] = [
         correctionsDay: 1,
         correctionsTime: "09:00",
         correctionsTokenCap: null,
+        alertSeverities: ["critical", "high"],
         gitIdentity: null,
         // Added without a choice, it counts as Development (#147).
         template: { id: "development", name: "Development" },
@@ -521,6 +522,7 @@ describe("Floors, kept in Postgres 18", () => {
         correctionsDay: 1,
         correctionsTime: "09:00",
         correctionsTokenCap: null,
+        alertSeverities: ["critical", "high"],
         gitIdentity: null,
         template: { id: "development", name: "Development" },
         theme: "office" as const,
