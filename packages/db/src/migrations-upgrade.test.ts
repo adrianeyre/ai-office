@@ -77,6 +77,7 @@ describe("upgrading a database from the previous release", () => {
           "0002_proofs_plan_checks_and_sweeps.sql",
           "0003_steering_work_in_flight.sql",
           "0004_github_repositories.sql",
+          "0005_passkeys.sql",
         ],
       });
 
@@ -246,6 +247,33 @@ describe("upgrading a database from the previous release", () => {
       await addFloor(db, "at-hundred", 10, 100);
       await expect(addFloor(db, "too-many", 11, 101)).rejects.toThrow();
       await expect(addFloor(db, "too-few", 12, 0)).rejects.toThrow();
+    },
+  );
+
+  postgresTest(
+    "keeps each session, begun with no Passkey, and ends a removed Passkey's",
+    async ({ database }) => {
+      const { db } = database;
+      await madeByThePreviousRelease(db);
+      await db.execute(sql`
+        INSERT INTO sessions (id, created_at, expires_at)
+        VALUES ('before', now(), now() + interval '7 days')`);
+
+      await applySchema(db);
+
+      await db.execute(sql`
+        INSERT INTO passkeys (id, name, credential_id, public_key, sign_count,
+          transports, rp_id, created_at)
+        VALUES ('laptop', 'Laptop', 'credential', 'key', 0, '{internal}',
+          'office.example', now())`);
+      await db.execute(sql`
+        INSERT INTO sessions (id, created_at, expires_at, passkey_id)
+        VALUES ('after', now(), now() + interval '7 days', 'laptop')`);
+      await db.execute(sql`DELETE FROM passkeys`);
+      const kept = await db.execute<{ id: string; passkey_id: string | null }>(
+        sql`SELECT id, passkey_id FROM sessions`,
+      );
+      expect(kept.rows).toEqual([{ id: "before", passkey_id: null }]);
     },
   );
 });

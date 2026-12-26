@@ -12,8 +12,8 @@ import { Label } from "@/components/ui/label.tsx";
 import { sessionQuery, totpQuery } from "./session.ts";
 
 // A fresh proof of the Owner (A1-3). A change that adds a way to sign in
-// (adding an Owner password, making or widening an API key with UI access,
-// turning TOTP on) asks for one of the Owner's passwords, and a code from
+// (adding an Owner password or a Passkey, making or widening an API key with
+// UI access, turning TOTP on), or removes a Passkey, asks for one of the Owner's passwords, and a code from
 // the authenticator app (or a recovery code) when TOTP is on. A session
 // begun with an API key cannot give one: it must sign in with a password.
 

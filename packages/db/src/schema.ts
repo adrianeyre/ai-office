@@ -682,6 +682,42 @@ export const ownerPasswords = pgTable(
   ],
 );
 
+// The Owner's Passkeys (FR-323 to FR-333): a public key each, which signs
+// in on its own at the one host it was made for. The private key never
+// leaves the authenticator, so nothing here can sign in. Removing one ends
+// its sessions.
+export const passkeys = pgTable(
+  "passkeys",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    /** The credential's id, base64url, as the authenticator chose it. */
+    credentialId: text("credential_id").notNull().unique(),
+    /** The credential's COSE public key, base64url. */
+    publicKey: text("public_key").notNull(),
+    /**
+     * The authenticator's signature counter when it last signed in, which
+     * must grow (FR-329); 0 for one that keeps none.
+     */
+    signCount: bigint("sign_count", { mode: "number" }).notNull(),
+    /** How a browser reaches it: `internal`, `usb`, `hybrid` and so on. */
+    transports: text("transports").array().notNull(),
+    /** The host it was made for (FR-331, FR-332): PUBLIC_URL's, then. */
+    rpId: text("rp_id").notNull(),
+    /**
+     * The further Owner password that confirmed it, whose person it signs
+     * in as and with which it is removed; null for the first.
+     */
+    passwordId: text("password_id").references(() => ownerPasswords.id, {
+      onDelete: "cascade",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    /** When it last signed in; null if never. */
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (table) => [check("passkeys_sign_count", sql`${table.signCount} >= 0`)],
+);
+
 // The Owner's signed-in sessions (PRD FR-2), one row per browser sign-in.
 // The cookie holds a random token; only its SHA-256 is stored here, so the
 // table alone cannot be used to sign in. A session ends at `expires_at`
@@ -710,6 +746,13 @@ export const sessions = pgTable(
      * unused for a day is refused (PRD FR-2, A1-8).
      */
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    /**
+     * The Passkey that signed in, if one did (FR-330); `password_id` is
+     * then whose it is.
+     */
+    passkeyId: text("passkey_id").references(() => passkeys.id, {
+      onDelete: "cascade",
+    }),
   },
   (table) => [index("sessions_expires_at_idx").on(table.expiresAt)],
 );

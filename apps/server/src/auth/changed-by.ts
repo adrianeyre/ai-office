@@ -17,7 +17,10 @@ import type { AuthStore } from "./store.ts";
 export const firstPasswordLabel = (profile: OwnerProfile): string =>
   `${profile.forename} ${profile.surname}`.trim() || "Owner";
 
-/** Who a session is, as `by` names it. */
+/**
+ * Who a session is, as `by` names it. One a Passkey began is whoever's
+ * password confirmed the Passkey.
+ */
 export async function changedByOfSession(
   session: Session,
   find: {

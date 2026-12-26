@@ -48,6 +48,7 @@ import {
 } from "./gateway-keys-card.tsx";
 import { aiProvidersQuery } from "./ai-providers-card.tsx";
 import { OwnerPasswords } from "./owner-passwords.tsx";
+import { Passkeys } from "./passkeys.tsx";
 import { OwnerProofFields, useOwnerProof } from "./owner-proof.tsx";
 import { timeZoneLabel, timeZones } from "./time-zones.ts";
 import { formatTokens, officeTokenUsageQuery } from "./token-caps.tsx";
@@ -889,6 +890,7 @@ export function ApiKeysPage() {
         </CardContent>
       </Card>
       <OwnerPasswords />
+      <Passkeys />
       <section aria-labelledby="your-api-keys" className="space-y-4">
         <h2 id="your-api-keys" className="text-lg font-semibold">
           Your API keys

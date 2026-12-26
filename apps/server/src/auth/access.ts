@@ -21,6 +21,7 @@ import {
 } from "./responses.ts";
 import type { LoginLimiter } from "./login-limiter.ts";
 import type { ProveOwner } from "./owner-proof.ts";
+import type { PasskeyAddress } from "./passkeys.ts";
 import { registerAuthRoutes, type UiKeys } from "./routes.ts";
 import { isCrossSite, type Session, type Sessions } from "./sessions.ts";
 import type { SetupToken } from "./setup-token.ts";
@@ -106,6 +107,8 @@ export function registerAccess(
     readonly uiKeys?: UiKeys | undefined;
     /** The address AI Office is reached at (PUBLIC_URL), if known. */
     readonly publicUrl?: string | undefined;
+    /** Where Passkeys sign in (FR-331). */
+    readonly passkeyAddress: PasskeyAddress;
     /** The one-time setup token, while no password exists. */
     readonly setupToken?: SetupToken | undefined;
     /** Checks a fresh proof of the Owner (A1-3). */
@@ -205,6 +208,7 @@ export function registerAccess(
     events: options.events,
     uiKeys: options.uiKeys,
     publicUrl: options.publicUrl,
+    passkeyAddress: options.passkeyAddress,
     setupToken: options.setupToken,
     onPasswordSet: () => {
       passwordSeen = true;

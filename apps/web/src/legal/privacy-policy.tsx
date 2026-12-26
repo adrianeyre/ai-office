@@ -28,11 +28,13 @@ export function PrivacyPolicy() {
         </li>
         <li>
           <strong>Sign-in</strong> — each password, as a one-way hash, never the
-          password itself; the sessions signed in, by a hash of their token;
-          and, when two-step sign-in (TOTP) is on, its secret, encrypted, and
-          its recovery codes, hashed. Every sign-in attempt is recorded with
-          when it happened, whether it succeeded, the browser&apos;s IP address
-          and its User-Agent.
+          password itself; each passkey&apos;s name, public key and address,
+          never your fingerprint, face or PIN, which stay on your device; the
+          sessions signed in, by a hash of their token; and, when two-step
+          sign-in (TOTP) is on, its secret, encrypted, and its recovery codes,
+          hashed. Every sign-in attempt is recorded with when it happened,
+          whether it succeeded, the browser&apos;s IP address and its
+          User-Agent.
         </li>
         <li>
           <strong>Keys and credentials</strong> — the AI Accounts&apos; API

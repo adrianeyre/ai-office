@@ -84,6 +84,7 @@ describe("POST /api/login", () => {
       expiresAt: "2026-10-15T12:00:00.000Z",
       gatewayKeyId: null,
       passwordId: null,
+      passkeyId: null,
       // As the tests allow them (ADR 0007).
       allowedInternalHosts: ["127.0.0.1", "localhost"],
     });
@@ -188,6 +189,7 @@ describe("a session", () => {
       expiresAt: owner.expiresAt,
       gatewayKeyId: null,
       passwordId: null,
+      passkeyId: null,
       allowedInternalHosts: ["127.0.0.1", "localhost"],
     });
   });
@@ -338,6 +340,7 @@ describe("signing out", () => {
       sessionsEnded: 3,
       stillSignIn: {
         passwords: [{ id: "first", name: "The first password, set at setup" }],
+        passkeys: [],
         apiKeys: [],
       },
     });

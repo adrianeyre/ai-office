@@ -329,11 +329,17 @@ function RemovePassword({ password }: { password: OwnerPasswordInfo }) {
       return;
     }
     await queryClient.invalidateQueries(ownerPasswordsQuery);
+    // The Passkeys it confirmed went with it.
+    await queryClient.invalidateQueries({ queryKey: ["passkeys"] });
     // Removing the password this session signed in with ends it.
     await queryClient.invalidateQueries(sessionQuery);
   };
   return confirming ? (
     <div className="flex flex-wrap items-center gap-2">
+      <p className="w-full text-sm">
+        {password.name} is signed out everywhere, and the passkeys confirmed
+        with this password are removed too.
+      </p>
       <Button
         size="sm"
         variant="destructive"
@@ -372,6 +378,7 @@ function PasswordCard({ password }: { password: OwnerPasswordInfo }) {
   const { data: session } = useQuery(sessionQuery);
   const signedInWith =
     session?.gatewayKeyId === null &&
+    session.passkeyId === null &&
     (session.passwordId ?? null) === (password.first ? null : password.id);
   return (
     <Card>

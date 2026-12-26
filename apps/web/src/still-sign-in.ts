@@ -2,7 +2,7 @@ import type { SignedOutEverywhere } from "@ai-office/shared";
 import { z } from "zod";
 
 // What still signs in after "Sign out everywhere" (A1-3): ending sessions
-// removes no password and no API key, so the login page tells the Owner
+// removes no password, passkey or API key, so the login page tells the Owner
 // which do, by name, once. Only the names are kept, for this tab only;
 // never a password or a key.
 
@@ -11,6 +11,7 @@ const storageKey = "ai-office:still-sign-in";
 /** The names of what still signs in. */
 const stillSignInSchema = z.object({
   passwords: z.array(z.string()),
+  passkeys: z.array(z.string()).default([]),
   apiKeys: z.array(z.string()),
 });
 export type StillSignIn = z.infer<typeof stillSignInSchema>;
@@ -19,6 +20,7 @@ export type StillSignIn = z.infer<typeof stillSignInSchema>;
 export function keepStillSignIn({ stillSignIn }: SignedOutEverywhere): void {
   const names: StillSignIn = {
     passwords: stillSignIn.passwords.map(({ name }) => name),
+    passkeys: stillSignIn.passkeys.map(({ name }) => name),
     apiKeys: stillSignIn.apiKeys.map(({ name }) => name),
   };
   try {
