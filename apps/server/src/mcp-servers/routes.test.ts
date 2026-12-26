@@ -336,9 +336,12 @@ describe("the MCP Servers API", () => {
         (await at.overview()).servers[0]?.access.map(
           ({ waitingNoticeId }) => waitingNoticeId,
         );
-      expect((await waits())?.filter((each) => each !== null)).toEqual([
-        notice.id,
-      ]);
+      // The Notice is up a moment before the call is marked with it.
+      await vi.waitFor(async () => {
+        expect((await waits())?.filter((each) => each !== null)).toEqual([
+          notice.id,
+        ]);
+      });
       await at.ok("POST", `/api/notices/${notice.id}/act`, {
         action: "mcp_allow_once",
       });
