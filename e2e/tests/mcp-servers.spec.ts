@@ -355,6 +355,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(
       page.getByRole("link", { name: "Docs for Sentry, in a new tab" }),
     ).toHaveAttribute("href", /^https:\/\/docs\.sentry\.io\//);
+    await page.getByRole("searchbox", { name: "Search" }).fill("datadog");
     await page.getByRole("button", { name: "Datadog" }).press("Enter");
     const datadog = page.getByRole("dialog", { name: "Add Datadog" });
     await datadog.getByLabel("Region").selectOption("EU1");
