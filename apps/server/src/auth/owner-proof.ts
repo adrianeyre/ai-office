@@ -23,7 +23,9 @@ import { useSecondFactor } from "./totp-routes.ts";
 // it counts against the sign-in limiter and is recorded as a sign-in
 // attempt is (A1-4): a session learns no faster than a sign-in would
 // whether a candidate is an Owner password. Replacing an Owner password
-// needs that password itself (A1-9), not just any of them.
+// needs that password itself (A1-9), not just any of them. Changing the
+// Backups settings needs a proof too: they say where a copy of everything
+// is sent, and what opens it.
 
 /**
  * Checks the proof `request` carries. True when it holds; otherwise the

@@ -187,9 +187,15 @@ services:
     #
     # The sandboxes' work directory, at the same path as on the host: the
     # host's Docker resolves the clones' paths the app gives it there.
+    #
+    # /backups, for Backups kept in a folder on this machine (General
+    # Settings, Backups) and what `pnpm restore` dumps first: a volume of
+    # its own, or AI_OFFICE_BACKUP_FOLDER, a directory on the host that UID
+    # 1000 may write to.
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${AI_OFFICE_SANDBOX_DIR:-${HOME}/.ai-office/sandboxes}:${AI_OFFICE_SANDBOX_DIR:-${HOME}/.ai-office/sandboxes}
+      - ${AI_OFFICE_BACKUP_FOLDER:-backups}:/backups
     group_add:
       - ${DOCKER_GID:-0}
     healthcheck:
@@ -263,6 +269,7 @@ services:
 
 volumes:
   postgres-data:
+  backups:
   caddy-data:
   caddy-config:
 
