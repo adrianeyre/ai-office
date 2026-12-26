@@ -28,11 +28,44 @@ export interface ModelRequest {
   readonly session?: string;
 }
 
+/**
+ * The tokens a call used, as the AI Provider counted them; null for each it
+ * did not say.
+ */
+export interface ModelUsage {
+  readonly inputTokens: number | null;
+  readonly outputTokens: number | null;
+  readonly cacheReadInputTokens: number | null;
+  readonly cacheCreationInputTokens: number | null;
+}
+
+/** The usage in a Messages answer, or in Claude Code's; undefined if none. */
+export function messagesUsage(usage: unknown): ModelUsage | undefined {
+  if (typeof usage !== "object" || usage === null) {
+    return undefined;
+  }
+  const counts = usage as Readonly<Record<string, unknown>>;
+  const count = (name: string): number | null => {
+    const value = counts[name];
+    return Number.isSafeInteger(value) && (value as number) >= 0
+      ? (value as number)
+      : null;
+  };
+  return {
+    inputTokens: count("input_tokens"),
+    outputTokens: count("output_tokens"),
+    cacheReadInputTokens: count("cache_read_input_tokens"),
+    cacheCreationInputTokens: count("cache_creation_input_tokens"),
+  };
+}
+
 export interface ModelReply {
   /** The text of the model's answer. */
   readonly text: string;
   /** Why it stopped, such as `end_turn` or `max_tokens`. */
   readonly stopReason: string | null;
+  /** The tokens it used, when it was answered whole and says. */
+  readonly usage?: ModelUsage;
 }
 
 export interface ModelStreamOptions {
@@ -233,9 +266,14 @@ export function gatewayModelClient(
   /** A whole (unstreamed) answer's reply. */
   const replyOf = async (response: Response): Promise<ModelReply> => {
     const body: unknown = await response.json().catch(() => null);
-    const { content, stop_reason: stopReason } = (body ?? {}) as {
+    const {
+      content,
+      stop_reason: stopReason,
+      usage: used,
+    } = (body ?? {}) as {
       content?: unknown;
       stop_reason?: unknown;
+      usage?: unknown;
     };
     if (!Array.isArray(content)) {
       throw new ModelCallError(
@@ -243,9 +281,11 @@ export function gatewayModelClient(
         "The AI Gateway's answer had no content.",
       );
     }
+    const usage = messagesUsage(used);
     return {
       text: textOf(content),
       stopReason: typeof stopReason === "string" ? stopReason : null,
+      ...(usage === undefined ? {} : { usage }),
     };
   };
 

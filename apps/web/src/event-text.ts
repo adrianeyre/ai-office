@@ -103,6 +103,8 @@ export const eventTypeLabels: Record<EventType, string> = {
   "corrections.run_failed": "Corrections run failed",
   "request.adopted": "Request adopted",
   "request.dismissed": "Requests dismissed",
+  "reviewer_trial.started": "Reviewer Trial started",
+  "reviewer_trial.ended": "Reviewer Trial ended",
   "security_alert.filed": "Security alert filed",
   "security_alert.added": "Security alert added to its issue",
   "security_alert.settled": "Security alerts closed",
@@ -266,6 +268,10 @@ export const eventTypeGroups: readonly {
   {
     label: "Request inbox",
     types: ["request.adopted", "request.dismissed"],
+  },
+  {
+    label: "Reviewer trials",
+    types: ["reviewer_trial.started", "reviewer_trial.ended"],
   },
   {
     label: "Security alerts",
@@ -966,6 +972,18 @@ export function describeEvent(
       return `The Owner adopted request #${String(event.from)} in their own words, as issue #${String(event.issue)}.${event.reporterTold === null ? "" : event.reporterTold ? " The reporter was told." : " The reporter could not be told."}`;
     case "request.dismissed":
       return `The Owner dismissed ${event.issues.length === 1 ? "request" : "requests"} ${event.issues.map((issue) => `#${String(issue)}`).join(", ")} from the inbox.`;
+    case "reviewer_trial.started":
+      return `A Reviewer Trial of ${event.models.join(", ")} started over ${String(event.knownBugs)} Known Bugs on ${String(event.pullRequests)} pull ${event.pullRequests === 1 ? "request" : "requests"}.`;
+    case "reviewer_trial.ended": {
+      const over = `${String(event.compared)} of ${String(event.pullRequests)} pull ${event.pullRequests === 1 ? "request" : "requests"} compared`;
+      return {
+        finished: `The Reviewer Trial finished: ${over}.`,
+        out_of_tokens: `The Reviewer Trial reached its token limit: ${over}.`,
+        stopped: `The Reviewer Trial was stopped: ${over}.`,
+        interrupted: `AI Office restarted during the Reviewer Trial: ${over}.`,
+        failed: `The Reviewer Trial failed: ${event.reason} (${over})`,
+      }[event.status];
+    }
     case "security_alert.filed":
       return `Issue #${String(event.issue)} was filed for ${event.alerts === 1 ? `a ${event.severity} security alert` : `${String(event.alerts)} security alerts, the worst ${event.severity}`}: ${event.subject}. It waits for the Owner.`;
     case "security_alert.added":

@@ -68,6 +68,7 @@ import {
   createRecurringGoals,
   createCorrections,
   createOfficeSearch,
+  createReviewerTrials,
   createSecurityAlerts,
   createCorrectionRuns,
   createGuidelineProposals,
@@ -178,7 +179,7 @@ import {
 } from "@ai-office/gateway";
 import type { FastifyInstance } from "fastify";
 
-import { catalogueOf } from "./ai-providers/routes.ts";
+import { catalogueOf, everyModelOf } from "./ai-providers/routes.ts";
 import { contextWindowOf, observeModelCalls } from "./context-usage/routes.ts";
 import { createOAuthCallbacks } from "./ai-accounts/oauth-callback.ts";
 import { buildApp } from "./app.ts";
@@ -1636,8 +1637,29 @@ export async function startOffice(
       );
     },
   });
+  // Models tried against each other on past pull requests (Reviewer trials
+  // PRD, FR-339): only the reviewers' Model client and reading GitHub.
+  const reviewerTrials = createReviewerTrials({
+    store: stores.reviewerTrials,
+    floors: stores.floors,
+    agents: stores.agents,
+    roles: stores.roles,
+    reviews: stores.reviews,
+    github,
+    events,
+    models,
+    choices: everyModelOf(modelCatalogue),
+    contextWindow,
+    estimate: (model, usage) => pricing.estimate(model, usage),
+    ownerLogin: async () => (await officeSettings.intakeSettings()).ownerLogin,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Reviewer Trial went wrong.");
+    },
+  });
   const app = await buildApp({
     securityAlerts,
+    reviewerTrials,
     officeSearch,
     floorStops,
     logger,
@@ -2639,6 +2661,7 @@ export async function startOffice(
     await correctionRuns.stop();
     await securityAlerts.stop();
     await officeSearch.stop();
+    await reviewerTrials.stop();
     capEnforcement.stop();
     workingAgents.stop();
     await intake.stop();
@@ -2735,6 +2758,10 @@ export async function startOffice(
   correctionRuns.start();
   securityAlerts.start();
   officeSearch.start();
+  // One the last stop cut short reports what it finished.
+  await reviewerTrials.recover().catch((error: unknown) => {
+    logger.warn({ err: error }, "A Reviewer Trial cut short was not ended.");
+  });
   await communications
     .start()
     .then(async () =>

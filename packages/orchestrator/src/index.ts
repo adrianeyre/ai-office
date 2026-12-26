@@ -1473,6 +1473,18 @@ export {
   type RequestInboxStore,
 } from "./request-inbox/store.ts";
 export {
+  createReviewerTrials,
+  ReviewerTrialError,
+  type ReviewerTrialsOptions,
+  type ReviewerTrialsService,
+  type TrialModel,
+} from "./reviewer-trials/reviewer-trials.ts";
+export {
+  databaseReviewerTrialStore,
+  memoryReviewerTrialStore,
+  type ReviewerTrialStore,
+} from "./reviewer-trials/store.ts";
+export {
   createOfficeSearch,
   type OfficeSearch,
   type OfficeSearchOptions,

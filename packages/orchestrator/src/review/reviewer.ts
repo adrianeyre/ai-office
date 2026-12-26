@@ -297,7 +297,7 @@ export class InvalidVerdictError extends Error {
 }
 
 /** The most files whose text a reviewer is given. */
-const maxContentFiles = 20;
+export const maxContentFiles = 20;
 /** The longest reason a Notice's title carries. */
 const maxReason = 150;
 

@@ -73,6 +73,7 @@ import {
   createGuidelineProposals,
   createOfficeSearch,
   createRequestInbox,
+  createReviewerTrials,
   createSecurityAlerts,
   createGuidelinesAdmin,
   createHookRunner,
@@ -110,6 +111,7 @@ import {
   type GuidelineApprovals,
   type GuidelineProposals,
   type OfficeSearch,
+  type ReviewerTrialsService,
   type SecurityAlerts,
   type HookRunner,
   type RecurringGoals,
@@ -145,6 +147,7 @@ import { registerMcpServerRoutes } from "./mcp-servers/routes.ts";
 import { registerModelMappingRoutes } from "./model-mappings/routes.ts";
 import {
   catalogueOf,
+  everyModelOf,
   registerAiProviderRoutes,
 } from "./ai-providers/routes.ts";
 import { registerAccess } from "./auth/access.ts";
@@ -200,6 +203,7 @@ import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
 import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
 import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
+import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
@@ -322,6 +326,8 @@ export interface AppOptions {
   readonly guidelineProposals?: GuidelineProposals;
   /** Files issues for Security Alerts; made here, not started, when not given. */
   readonly securityAlerts?: SecurityAlerts;
+  /** Reviewer Trials (Reviewer trials PRD); made here when not given. */
+  readonly reviewerTrials?: ReviewerTrialsService;
   /** Office Search; when absent, one over the stores that is never updated. */
   readonly officeSearch?: OfficeSearch;
   /**
@@ -1434,6 +1440,28 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     options.pricing ??
     createPricing({ store: memoryModelPriceStore(), events, now });
   registerPricingRoutes(app, { pricing });
+  registerReviewerTrialRoutes(app, {
+    reviewerTrials:
+      options.reviewerTrials ??
+      createReviewerTrials({
+        store: stores.reviewerTrials,
+        floors: stores.floors,
+        agents: stores.agents,
+        roles: stores.roles,
+        reviews: stores.reviews,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        models: options.models ?? noModels,
+        choices: everyModelOf(modelCatalogue),
+        contextWindow: contextWindowOf(modelCatalogue, {
+          accounts: aiAccounts,
+        }),
+        estimate: (model, usage) => pricing.estimate(model, usage),
+        ownerLogin: async () =>
+          (await officeSettings.intakeSettings()).ownerLogin,
+        now,
+      }),
+  });
   registerVersionRoutes(app, options.versionCheck);
   // Configuration export and import (FR-65), without a credential.
   registerConfigurationRoutes(app, {

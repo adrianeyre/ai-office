@@ -5,6 +5,7 @@ import {
   check,
   customType,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -1068,6 +1069,138 @@ export const handledRequests = pgTable(
     check(
       "handled_requests_issues",
       sql`${table.issue} > 0 AND (${table.adoptedAs} IS NULL OR ${table.adoptedAs} > 0)`,
+    ),
+  ],
+);
+
+// The pull requests with Known Bugs (Reviewer trials PRD, FR-337), as they
+// stood when they were reviewed: the commits, and the issue as the Owner had
+// approved it by then. A Reviewer Trial shows Models these, so a pull
+// request changed since is reviewed as it was. Kept while it has a Known Bug.
+export const reviewedPullRequests = pgTable(
+  "reviewed_pull_requests",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    pullRequest: integer("pull_request").notNull(),
+    title: text("title").notNull(),
+    branch: text("branch").notNull(),
+    baseSha: text("base_sha").notNull(),
+    headSha: text("head_sha").notNull(),
+    /** The issue it was for; null when none is known. */
+    issue: integer("issue"),
+    issueTitle: text("issue_title").notNull(),
+    issueBody: text("issue_body").notNull(),
+    /** When AI Office reviewed it; null when it did not. */
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.pullRequest] }),
+    check(
+      "reviewed_pull_requests_numbers",
+      sql`${table.pullRequest} > 0 AND (${table.issue} IS NULL OR ${table.issue} > 0)`,
+    ),
+  ],
+);
+
+// Known Bugs (Reviewer trials PRD, FR-337): bugs the Owner knows a past pull
+// request had. The description is redacted, and no Model is given it.
+export const knownBugs = pgTable(
+  "known_bugs",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id").notNull(),
+    pullRequest: integer("pull_request").notNull(),
+    path: text("path").notNull(),
+    /** In the file as the pull request left it. */
+    line: integer("line").notNull(),
+    description: text("description").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "known_bugs_reviewed_pull_request",
+      columns: [table.floorId, table.pullRequest],
+      foreignColumns: [
+        reviewedPullRequests.floorId,
+        reviewedPullRequests.pullRequest,
+      ],
+    }).onDelete("cascade"),
+    index("known_bugs_pull_request").on(table.floorId, table.pullRequest),
+    check("known_bugs_line", sql`${table.line} > 0`),
+  ],
+);
+
+// Reviewer Trials (Reviewer trials PRD, FR-339 to FR-345), until the Owner
+// deletes them. One runs at a time on a Floor.
+export const reviewerTrials = pgTable(
+  "reviewer_trials",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    models: text("models").array().notNull(),
+    tokenLimit: integer("token_limit").notNull(),
+    /** Known Bugs, and the pull requests they are on, when it started. */
+    knownBugs: integer("known_bugs").notNull(),
+    pullRequests: integer("pull_requests").notNull(),
+    status: text("status").notNull(),
+    /** Why it failed; empty otherwise. */
+    reason: text("reason").notNull().default(""),
+    /** Every token it used, those of an unfinished pull request included. */
+    tokensUsed: bigint("tokens_used", { mode: "number" }).notNull().default(0),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("reviewer_trials_floor").on(table.floorId, table.id),
+    uniqueIndex("reviewer_trials_one_running")
+      .on(table.floorId)
+      .where(sql`${table.status} = 'running'`),
+    check(
+      "reviewer_trials_status",
+      sql`${table.status} IN ('running', 'finished', 'out_of_tokens', 'stopped', 'interrupted', 'failed') AND (${table.status} = 'running') = (${table.endedAt} IS NULL)`,
+    ),
+    check(
+      "reviewer_trials_counts",
+      sql`cardinality(${table.models}) BETWEEN 2 AND 4 AND ${table.tokenLimit} > 0 AND ${table.tokensUsed} >= 0 AND ${table.knownBugs} > 0 AND ${table.pullRequests} > 0`,
+    ),
+  ],
+);
+
+// What each Model made of each pull request of a Reviewer Trial (FR-342,
+// FR-345). A pull request's rows are written together once every Model has
+// reviewed it, so the Models are only ever compared on the same ones.
+export const reviewerTrialReviews = pgTable(
+  "reviewer_trial_reviews",
+  {
+    trialId: bigint("trial_id", { mode: "number" })
+      .notNull()
+      .references(() => reviewerTrials.id, { onDelete: "cascade" }),
+    pullRequest: integer("pull_request").notNull(),
+    model: text("model").notNull(),
+    /** False when its answers were not verdicts, twice. */
+    readable: boolean("readable").notNull(),
+    /** The Known Bugs the pull request had, and those it caught. */
+    bugs: integer("bugs").notNull(),
+    caught: integer("caught").notNull(),
+    /** Blocking comments that caught none, as `{ path, line, body }`. */
+    wrongBlocks: jsonb("wrong_blocks").notNull(),
+    tokens: bigint("tokens", { mode: "number" }).notNull(),
+    /** Estimated, in US dollars; null when the Model has no price. */
+    cost: doublePrecision("cost"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.trialId, table.pullRequest, table.model] }),
+    check(
+      "reviewer_trial_reviews_counts",
+      sql`${table.bugs} > 0 AND ${table.caught} BETWEEN 0 AND ${table.bugs} AND ${table.tokens} >= 0`,
     ),
   ],
 );

@@ -1,4 +1,9 @@
-import type { ModelClient, ModelReply, ModelRequest } from "./client.ts";
+import type {
+  ModelClient,
+  ModelReply,
+  ModelRequest,
+  ModelUsage,
+} from "./client.ts";
 
 // A fake model for tests: each Agent's answers are scripted in order, and
 // every request is recorded as it was made. Streamed, an answer comes a
@@ -17,6 +22,8 @@ export function createFakeModel(
   options: {
     /** The answer to any request no script is left for; none if absent. */
     readonly otherwise?: string;
+    /** What each answer says it used; nothing if absent. */
+    readonly usage?: ModelUsage;
   } = {},
 ): FakeModel {
   const requests: ModelRequest[] = [];
@@ -41,7 +48,11 @@ export function createFakeModel(
       }
       return next instanceof Error
         ? Promise.reject(next)
-        : Promise.resolve({ text: next, stopReason: "end_turn" });
+        : Promise.resolve({
+            text: next,
+            stopReason: "end_turn",
+            ...(options.usage === undefined ? {} : { usage: options.usage }),
+          });
     },
     async stream(request, { onText }) {
       const reply = await this.complete(request);

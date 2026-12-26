@@ -158,6 +158,11 @@ import {
   type RequestInboxStore,
 } from "./request-inbox/store.ts";
 import {
+  databaseReviewerTrialStore,
+  memoryReviewerTrialStore,
+  type ReviewerTrialStore,
+} from "./reviewer-trials/store.ts";
+import {
   databaseHookStore,
   memoryHookStore,
   type HookStore,
@@ -263,6 +268,7 @@ export interface OfficeStores {
   readonly securityAlerts: SecurityAlertStore;
   /** The Request Inbox's issues the Owner adopted or dismissed (FR-325). */
   readonly requestInbox: RequestInboxStore;
+  readonly reviewerTrials: ReviewerTrialStore;
   /** Office Search's index (Office search PRD, FR-327). */
   readonly search: OfficeSearchStore;
   /** Each Floor's Hooks and their runs (Guidelines PRD, FR-118 to FR-121). */
@@ -332,6 +338,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   corrections: databaseCorrectionStore(db),
   securityAlerts: databaseSecurityAlertStore(db),
   requestInbox: databaseRequestInboxStore(db),
+  reviewerTrials: databaseReviewerTrialStore(db),
   search: databaseOfficeSearchStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
@@ -425,6 +432,7 @@ export function memoryStores(): OfficeStores & {
     corrections: memoryCorrectionStore(),
     securityAlerts: memorySecurityAlertStore(),
     requestInbox: memoryRequestInboxStore(),
+    reviewerTrials: memoryReviewerTrialStore(),
     search: memoryOfficeSearchStore({
       floors,
       managerChat,

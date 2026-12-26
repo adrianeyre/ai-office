@@ -8,6 +8,7 @@ import {
   issueSizes,
   maxCommandIssues,
   maxDismissedRequests,
+  reviewerTrialStatuses,
   recurringGoalFrequencies,
   recurringGoalSkipReasons,
   correctionRunSkipReasons,
@@ -598,6 +599,28 @@ const requestAdopted = event("request.adopted", {
 const requestDismissed = event("request.dismissed", {
   floorId,
   issues: z.array(issue).min(1).max(maxDismissedRequests),
+});
+// Reviewer Trials (Reviewer trials PRD, FR-346): one started, and ended with
+// how many of its pull requests every Model reviewed.
+const trialId = z.number().int().positive();
+const reviewerTrialStarted = event("reviewer_trial.started", {
+  floorId,
+  trialId,
+  models: z.array(z.string()).min(1),
+  knownBugs: count,
+  pullRequests: count,
+  tokenLimit: count,
+});
+const reviewerTrialEnded = event("reviewer_trial.ended", {
+  floorId,
+  trialId,
+  status: z.enum(reviewerTrialStatuses).exclude(["running"]),
+  /** The pull requests its results are of. */
+  compared: count,
+  pullRequests: count,
+  tokens: count,
+  /** Why it failed; empty otherwise. */
+  reason: z.string().max(300),
 });
 // Security Alerts (Security alerts PRD, FR-318): an issue filed for them,
 // more added to one, one whose alerts have all closed on GitHub (and
@@ -1718,6 +1741,8 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   correctionsRunFailed,
   requestAdopted,
   requestDismissed,
+  reviewerTrialStarted,
+  reviewerTrialEnded,
   securityAlertFiled,
   securityAlertAdded,
   securityAlertSettled,

@@ -22,6 +22,7 @@ import {
 } from "../sandbox/environment.ts";
 import { codexProviderId } from "../sandbox/agent-tools.ts";
 import {
+  messagesUsage,
   ModelCallError,
   type OpenCallWork,
   type ModelClient,
@@ -29,6 +30,7 @@ import {
   type ModelReply,
   type ModelRequest,
   type ModelStreamOptions,
+  type ModelUsage,
 } from "./client.ts";
 
 // Model calls made through an Agent's own agent tool (PRD FR-16): Claude
@@ -145,6 +147,7 @@ function claudeEvent(line: string): {
   text?: string;
   result?: string;
   stopReason?: string | null;
+  usage?: ModelUsage;
 } {
   let event: unknown;
   try {
@@ -158,6 +161,7 @@ function claudeEvent(line: string): {
     is_error?: unknown;
     result?: unknown;
     stop_reason?: unknown;
+    usage?: unknown;
     event?: { type?: unknown; delta?: { type?: unknown; text?: unknown } };
   };
   if (
@@ -175,16 +179,42 @@ function claudeEvent(line: string): {
         `Claude Code could not answer${typeof e.result === "string" && e.result !== "" ? `: ${e.result}` : "."}`,
       );
     }
+    const usage = messagesUsage(e.usage);
     return {
       result: typeof e.result === "string" ? e.result : "",
       stopReason: typeof e.stop_reason === "string" ? e.stop_reason : null,
+      ...(usage === undefined ? {} : { usage }),
     };
   }
   return {};
 }
 
+/**
+ * What Codex says a turn used: its input counts what was read from the
+ * cache too, which a Messages answer counts apart.
+ */
+function codexUsage(usage: unknown): ModelUsage | undefined {
+  const counted = messagesUsage(usage);
+  const { cached_input_tokens: cached } = (usage ?? {}) as {
+    cached_input_tokens?: unknown;
+  };
+  if (counted?.inputTokens == null || typeof cached !== "number") {
+    return counted;
+  }
+  const read = Math.min(Math.max(0, Math.floor(cached)), counted.inputTokens);
+  return {
+    ...counted,
+    inputTokens: counted.inputTokens - read,
+    cacheReadInputTokens: read,
+  };
+}
+
 /** Codex's answer, from `exec --json` lines, old and new. */
-function codexEvent(line: string): { text?: string; error?: string } {
+function codexEvent(line: string): {
+  text?: string;
+  error?: string;
+  usage?: ModelUsage | undefined;
+} {
   let event: unknown;
   try {
     event = JSON.parse(line);
@@ -194,6 +224,7 @@ function codexEvent(line: string): { text?: string; error?: string } {
   const e = event as {
     type?: unknown;
     message?: unknown;
+    usage?: unknown;
     item?: { type?: unknown; text?: unknown };
     msg?: { type?: unknown; message?: unknown };
   };
@@ -206,6 +237,9 @@ function codexEvent(line: string): { text?: string; error?: string } {
   }
   if (e.msg?.type === "agent_message" && typeof e.msg.message === "string") {
     return { text: e.msg.message };
+  }
+  if (e.type === "turn.completed") {
+    return { usage: codexUsage(e.usage) };
   }
   if (
     (e.type === "error" || e.type === "turn.failed") &&
@@ -280,7 +314,11 @@ export function agentToolModelClient(
           if (streamed === "" && text !== "") {
             onText?.(text);
           }
-          return { text, stopReason: event.stopReason ?? "end_turn" };
+          return {
+            text,
+            stopReason: event.stopReason ?? "end_turn",
+            ...(event.usage === undefined ? {} : { usage: event.usage }),
+          };
         }
       }
       throw new ModelCallError(502, "Claude Code ended without an answer.");
@@ -310,6 +348,7 @@ export function agentToolModelClient(
       signal,
     });
     let answer = "";
+    let usage: ModelUsage | undefined;
     for await (const line of lines) {
       const event = codexEvent(line);
       if (event.error !== undefined) {
@@ -318,12 +357,17 @@ export function agentToolModelClient(
       if (event.text !== undefined) {
         answer = event.text;
       }
+      usage = event.usage ?? usage;
     }
     if (answer === "") {
       throw new ModelCallError(502, "Codex ended without an answer.");
     }
     onText?.(answer);
-    return { text: answer, stopReason: "end_turn" };
+    return {
+      text: answer,
+      stopReason: "end_turn",
+      ...(usage === undefined ? {} : { usage }),
+    };
   };
   const call = async (
     request: ModelRequest,
