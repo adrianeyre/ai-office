@@ -3,7 +3,8 @@ import {
   defaultMcpMaxResultBytes,
   loosensMcpTool,
   mcpCallerKey,
-  mcpGalleryEntry,
+  mcpCatalogueEntry,
+  mcpCatalogueUrl,
   mcpServerSlug,
   mcpToolActs,
   mcpToolReads,
@@ -182,7 +183,7 @@ export function createFakeMcpOffice() {
       } = {},
     ): string {
       const serverId = id("server");
-      const entry = mcpGalleryEntry(given.service ?? null);
+      const entry = mcpCatalogueEntry(given.service ?? null);
       const found: Kept = {
         server: {
           id: serverId,
@@ -191,7 +192,7 @@ export function createFakeMcpOffice() {
           service: given.service ?? null,
           url:
             given.url ??
-            entry?.url ??
+            (entry === undefined ? undefined : mcpCatalogueUrl(entry)) ??
             `https://${mcpServerSlug(name)}.example.com/mcp`,
           auth: given.auth ?? (entry?.signIn === "token" ? "token" : "oauth"),
           signedIn: true,

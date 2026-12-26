@@ -5,6 +5,7 @@ import {
   type McpServerRemoved,
 } from "@ai-office/shared";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Map as MapIcon, Plus, Rows3, X } from "lucide-react";
 import {
   useCallback,
@@ -16,14 +17,12 @@ import {
 } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
-import { Dialog } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
 import { cn } from "@/lib/utils.ts";
 
 import { usePhoneView } from "../phone-view.ts";
-import { AddServer } from "./add-server.tsx";
 import { CallerPanel } from "./caller-panel.tsx";
 import { stateLooks } from "./look.tsx";
 import {
@@ -50,6 +49,8 @@ export interface McpServersSearch {
   /** A caller, as `agent:<id>` or `key:<id>`. */
   readonly caller?: string | undefined;
   readonly view?: McpView | undefined;
+  /** The server chosen was just added. */
+  readonly added?: true | undefined;
 }
 
 /** Wide enough for the panel to stand beside the map. */
@@ -142,7 +143,19 @@ function Summary({ servers }: { servers: readonly McpServer[] }) {
   );
 }
 
-function Empty({ onAdd }: { onAdd: () => void }) {
+/** To the MCP Catalogue, where a server is added. */
+function AddLink() {
+  return (
+    <Button asChild>
+      <Link to="/mcp-servers/catalogue">
+        <Plus aria-hidden />
+        Add an MCP Server
+      </Link>
+    </Button>
+  );
+}
+
+function Empty() {
   return (
     <div
       data-testid="mcp-empty"
@@ -155,10 +168,7 @@ function Empty({ onAdd }: { onAdd: () => void }) {
         one here, and choose which Agents and API keys may use it and which
         tools need your answer first. They never see your sign-in.
       </p>
-      <Button onClick={onAdd}>
-        <Plus aria-hidden />
-        Add an MCP Server
-      </Button>
+      <AddLink />
     </div>
   );
 }
@@ -260,7 +270,7 @@ const removedText = (name: string, { signIn }: McpServerRemoved): string =>
       : `${name} was removed.`;
 
 export function McpServersPage({
-  search: { server: serverId, caller: callerKey, view },
+  search: { server: serverId, caller: callerKey, view, added },
   onSearchChange,
 }: {
   search: McpServersSearch;
@@ -269,8 +279,6 @@ export function McpServersPage({
   const { data: overview, isError } = useQuery(mcpOverviewQuery);
   const [feed] = useState(createCallFeed);
   useMcpLive(feed.tell);
-  const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState<string>();
   const [said, setSaid] = useState<string>();
   const [find, setFind] = useState("");
   const phone = usePhoneView();
@@ -309,9 +317,6 @@ export function McpServersPage({
     },
     [select],
   );
-  const closeAdding = useCallback(() => {
-    setAdding(false);
-  }, []);
 
   const server = overview?.servers.find(({ id }) => id === serverId);
   const caller = overview?.callers.find(
@@ -322,10 +327,13 @@ export function McpServersPage({
     [overview],
   );
   const tab =
-    server !== undefined &&
-    (server.id === added || server.toolCounts.review > 0)
+    server !== undefined && (added === true || server.toolCounts.review > 0)
       ? "tools"
       : undefined;
+  const news =
+    added === true && server !== undefined
+      ? `${server.name} was added. Choose which of its tools to allow, then who may use it.`
+      : said;
   const nothing = overview !== undefined && found(overview, find).nothing;
   const empty = overview?.servers.length === 0;
   const beside = width >= besideFrom;
@@ -340,22 +348,11 @@ export function McpServersPage({
       <PageHeader
         title="MCP Servers"
         description="Outside services your Agents and API keys may use, through AI Office. A line is access you gave."
-        actions={
-          empty ? undefined : (
-            <Button
-              onClick={() => {
-                setAdding(true);
-              }}
-            >
-              <Plus aria-hidden />
-              Add an MCP Server
-            </Button>
-          )
-        }
+        actions={empty ? undefined : <AddLink />}
       />
-      {said !== undefined && (
+      {news !== undefined && (
         <p role="status" className="text-sm">
-          {said}
+          {news}
         </p>
       )}
       {isError && (
@@ -371,11 +368,7 @@ export function McpServersPage({
             </LoadingMessage>
           )
         ) : empty ? (
-          <Empty
-            onAdd={() => {
-              setAdding(true);
-            }}
-          />
+          <Empty />
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -503,27 +496,6 @@ export function McpServersPage({
           </div>
         )}
       </div>
-      <Dialog
-        open={adding}
-        onClose={closeAdding}
-        title="Add an MCP Server"
-        closeLabel="Close"
-      >
-        {overview !== undefined && (
-          <AddServer
-            servers={overview.servers}
-            callbackUrl={overview.callbackUrl}
-            onAdded={(server) => {
-              setAdding(false);
-              setAdded(server.id);
-              setSaid(
-                `${server.name} was added. Choose which of its tools to allow, then who may use it.`,
-              );
-              select({ kind: "server", id: server.id });
-            }}
-          />
-        )}
-      </Dialog>
     </section>
   );
 }

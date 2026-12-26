@@ -93,16 +93,26 @@ const prove = async (
   );
 };
 
+/** Goes to the MCP Catalogue as the Owner does, and chooses a service. */
+const choose = async (
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+) => {
+  await user.click(screen.getByRole("link", { name: "Add an MCP Server" }));
+  await user.click(await screen.findByRole("button", { name }));
+  return screen.findByRole("dialog");
+};
+
 describe("the MCP Servers page", () => {
   it("explains itself and offers to add one when there are none", async () => {
     const { user } = show(createFakeMcpOffice());
     const empty = await screen.findByTestId("mcp-empty");
     expect(empty.textContent).toContain("lets an outside service");
     await user.click(
-      within(empty).getByRole("button", { name: "Add an MCP Server" }),
+      within(empty).getByRole("link", { name: "Add an MCP Server" }),
     );
     expect(
-      await screen.findByRole("dialog", { name: "Add an MCP Server" }),
+      await screen.findByRole("heading", { name: "MCP Catalogue" }),
     ).toBeDefined();
   });
 
@@ -506,13 +516,11 @@ describe("the MCP Servers page", () => {
     expect(office.servers).toHaveLength(6);
   });
 
-  it("adds from the gallery, showing the steps, the scopes and the callback address", async () => {
+  it("adds from the MCP Catalogue, showing the steps, the scopes and the callback address", async () => {
     const { office } = smallMcpOffice();
     const { user } = show(office);
     await map();
-    await user.click(screen.getByRole("button", { name: "Add an MCP Server" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: /^Slack/ }));
+    const dialog = await choose(user, "Slack");
     expect(
       within(dialog).getByRole("button", { name: "Copy the callback address" }),
     ).toBeDefined();
@@ -537,11 +545,7 @@ describe("the MCP Servers page", () => {
     const { office } = smallMcpOffice();
     const { user } = show(office);
     await map();
-    await user.click(screen.getByRole("button", { name: "Add an MCP Server" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(
-      within(dialog).getByRole("button", { name: /^Another server/ }),
-    );
+    const dialog = await choose(user, "Another server");
     expect(within(dialog).queryByLabelText("Client ID")).toBeNull();
     await user.type(within(dialog).getByLabelText("Name"), "Help desk");
     await user.type(
@@ -597,11 +601,7 @@ describe("the MCP Servers page", () => {
       within(open).getByRole("form", { name: "Replace the token" }).textContent,
     ).toContain("The token is sent only to api.githubcopilot.com.");
 
-    await user.click(screen.getByRole("button", { name: "Add an MCP Server" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(
-      within(dialog).getByRole("button", { name: /^Another server/ }),
-    );
+    const dialog = await choose(user, "Another server");
     await user.type(within(dialog).getByLabelText("Name"), "Notes");
     await user.type(
       within(dialog).getByLabelText("Address"),

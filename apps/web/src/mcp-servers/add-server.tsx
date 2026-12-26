@@ -1,111 +1,45 @@
 import {
   addMcpServerRequestSchema,
-  mcpGallery,
+  mcpBlankProblem,
+  mcpCatalogueUrl,
   mcpServerAddedSchema,
   mcpServerErrorCodes,
+  mcpSignInTypes,
   visibleText,
   type AddMcpServerRequest,
-  type McpGalleryEntry,
+  type McpCatalogueEntry,
   type McpServer,
 } from "@ai-office/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, Plug } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { ExternalLink } from "lucide-react";
+import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { cn } from "@/lib/utils.ts";
+import { selectClass } from "@/lib/utils.ts";
 
 import { browser, sendJson } from "../api.ts";
 import { OwnerProofFields, useOwnerProof } from "../owner-proof.tsx";
 import { sessionQuery } from "../session.ts";
 import { CopyText } from "./copy-text.tsx";
-import { ServiceIcon } from "./look.tsx";
 import { mcpOverviewQuery, readMcpError } from "./queries.ts";
 import { hostOf, SignInAt } from "./sign-in-at.tsx";
 
-// Adding an MCP Server (MCP Servers PRD, FR-278 to FR-280): one from the
-// gallery, which fills in its address and says what to do at the service
-// first, or any other by its address.
+// Adding an MCP Server (MCP Servers PRD, FR-278 to FR-280 and FR-340): one
+// from the MCP Catalogue, which fills in its address and says what to do at
+// the service first, or any other by its address.
 
 const checkedOn = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });
 
 type AuthKind = "none" | "token" | "oauth";
-
-const authNames: Readonly<Record<AuthKind, string>> = {
-  oauth: "Sign in at the service",
-  token: "Paste a token",
-  none: "No sign-in",
-};
-
-function Gallery({
-  onChoose,
-}: {
-  onChoose: (entry: McpGalleryEntry | "other") => void;
-}) {
-  const card =
-    "flex size-full items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-input hover:bg-accent";
-  // A dialog's own lists are text, with bullets and space between items:
-  // `!` undoes that here. Every row is as tall as the tallest, so the cards
-  // are all one size. Safari needs the role once the bullets are gone.
-  return (
-    <ul
-      role="list"
-      aria-label="Services"
-      className="m-0! grid auto-rows-fr list-none! gap-3 p-0! sm:grid-cols-2"
-    >
-      {mcpGallery.map((entry) => (
-        <li key={entry.id} className="m-0!">
-          <button
-            type="button"
-            className={card}
-            onClick={() => {
-              onChoose(entry);
-            }}
-          >
-            <ServiceIcon service={entry.id} />
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold">{entry.name}</span>
-              <span className="block text-xs text-muted-foreground">
-                {entry.about}
-              </span>
-            </span>
-          </button>
-        </li>
-      ))}
-      <li className="m-0!">
-        <button
-          type="button"
-          className={cn(card, "border-dashed")}
-          onClick={() => {
-            onChoose("other");
-          }}
-        >
-          <span
-            aria-hidden
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary"
-          >
-            <Plug className="size-4" />
-          </span>
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold">Another server</span>
-            <span className="block text-xs text-muted-foreground">
-              Any MCP Server, by its address
-            </span>
-          </span>
-        </button>
-      </li>
-    </ul>
-  );
-}
 
 /** What to do at the service first, with what to copy there. */
 function Steps({
   entry,
   callbackUrl,
 }: {
-  entry: McpGalleryEntry;
+  entry: McpCatalogueEntry;
   callbackUrl: string;
 }) {
   return (
@@ -160,7 +94,7 @@ function Steps({
           rel="noreferrer"
           className="underline underline-offset-4"
         >
-          {entry.name}&apos;s own guide
+          {entry.name}&apos;s MCP documentation
         </a>
         , last checked {checkedOn.format(new Date(entry.checked))}.
       </p>
@@ -184,7 +118,7 @@ function AddForm({
   callbackUrl,
   onAdded,
 }: {
-  entry: McpGalleryEntry | undefined;
+  entry: McpCatalogueEntry | undefined;
   servers: readonly McpServer[];
   callbackUrl: string;
   onAdded: (server: McpServer) => void;
@@ -196,9 +130,17 @@ function AddForm({
   const [name, setName] = useState(
     entry === undefined ? "" : freeName(entry.name, servers),
   );
-  const [url, setUrl] = useState(entry?.url ?? "");
+  const blanks = entry?.blanks ?? [];
+  const [values, setValues] = useState<Readonly<Record<string, string>>>({});
+  const [typed, setUrl] = useState(entry?.url ?? "");
+  const url =
+    entry === undefined || blanks.length === 0
+      ? typed
+      : mcpCatalogueUrl(entry, values);
   const [auth, setAuth] = useState<AuthKind>(
-    entry?.signIn === "token" ? "token" : "oauth",
+    entry?.signIn === "token" || entry?.signIn === "none"
+      ? entry.signIn
+      : "oauth",
   );
   const [token, setToken] = useState("");
   const [clientId, setClientId] = useState("");
@@ -215,6 +157,21 @@ function AddForm({
 
   const add = async () => {
     setDetails(undefined);
+    const unfilled =
+      entry === undefined
+        ? []
+        : blanks.flatMap(
+            (blank) =>
+              mcpBlankProblem(
+                entry,
+                blank,
+                values[blank.key] ?? blank.options?.[0]?.value ?? "",
+              ) ?? [],
+          );
+    if (unfilled.length > 0) {
+      setProblems(unfilled);
+      return;
+    }
     if (needsClient && auth === "oauth" && clientId.trim() === "") {
       setProblems(["Paste the client ID."]);
       return;
@@ -319,21 +276,74 @@ function AddForm({
           names to use two accounts.
         </p>
       </div>
-      <div className="space-y-1">
-        <Label htmlFor={`${id}-url`}>Address</Label>
-        <Input
-          id={`${id}-url`}
-          type="url"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="https://mcp.example.com/mcp"
-          value={url}
-          onChange={(event) => {
-            setUrl(event.target.value);
-            setSignInAt(undefined);
-          }}
-        />
-      </div>
+      {blanks.map((blank) => {
+        const fill = (value: string) => {
+          setValues((before) => ({ ...before, [blank.key]: value }));
+          setSignInAt(undefined);
+        };
+        const field = {
+          id: `${id}-blank-${blank.key}`,
+          "aria-describedby": `${id}-blank-${blank.key}-hint`,
+        };
+        return (
+          <div key={blank.key} className="space-y-1">
+            <Label htmlFor={field.id}>{blank.label}</Label>
+            {blank.options === undefined ? (
+              <Input
+                {...field}
+                autoComplete="off"
+                spellCheck={false}
+                value={values[blank.key] ?? ""}
+                onChange={(event) => {
+                  fill(event.target.value);
+                }}
+              />
+            ) : (
+              <select
+                {...field}
+                className={selectClass}
+                value={values[blank.key] ?? blank.options[0]?.value}
+                onChange={(event) => {
+                  fill(event.target.value);
+                }}
+              >
+                {blank.options.map(({ label, value }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            )}
+            <p
+              id={field["aria-describedby"]}
+              className="text-xs text-muted-foreground"
+            >
+              {blank.hint}
+            </p>
+          </div>
+        );
+      })}
+      {blanks.length > 0 ? (
+        <p className="text-sm">
+          Address: <span className="font-mono text-xs break-all">{url}</span>
+        </p>
+      ) : (
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-url`}>Address</Label>
+          <Input
+            id={`${id}-url`}
+            type="url"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="https://mcp.example.com/mcp"
+            value={url}
+            onChange={(event) => {
+              setUrl(event.target.value);
+              setSignInAt(undefined);
+            }}
+          />
+        </div>
+      )}
       {entry === undefined && (
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">
@@ -353,7 +363,9 @@ function AddForm({
                     setProblems([]);
                   }}
                 />
-                <Label htmlFor={`${id}-auth-${kind}`}>{authNames[kind]}</Label>
+                <Label htmlFor={`${id}-auth-${kind}`}>
+                  {mcpSignInTypes[kind]}
+                </Label>
               </div>
             ))}
           </div>
@@ -466,58 +478,22 @@ function AddForm({
   );
 }
 
+/** Adding `entry`, or, with none, any server by its address. */
 export function AddServer({
+  entry,
   servers,
   callbackUrl,
   onAdded,
 }: {
+  entry: McpCatalogueEntry | undefined;
   servers: readonly McpServer[];
   callbackUrl: string;
   onAdded: (server: McpServer) => void;
 }) {
-  const [chosen, setChosen] = useState<McpGalleryEntry | "other">();
-  const top = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (chosen !== undefined) {
-      top.current?.focus();
-    }
-  }, [chosen]);
-  if (chosen === undefined) {
-    return (
-      <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">
-          Choose a service, and AI Office shows what to do there first.
-        </p>
-        <Gallery onChoose={setChosen} />
-      </div>
-    );
-  }
-  const entry = chosen === "other" ? undefined : chosen;
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label="Back to the services"
-          onClick={() => {
-            setChosen(undefined);
-          }}
-        >
-          <ArrowLeft aria-hidden />
-        </Button>
-        <h3
-          ref={top}
-          tabIndex={-1}
-          className="m-0! text-base font-semibold outline-none"
-        >
-          {entry?.name ?? "Another server"}
-        </h3>
-      </div>
       {entry !== undefined && <Steps entry={entry} callbackUrl={callbackUrl} />}
       <AddForm
-        key={entry?.id ?? "other"}
         entry={entry}
         servers={servers}
         callbackUrl={callbackUrl}

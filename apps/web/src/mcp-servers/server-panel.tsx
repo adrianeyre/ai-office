@@ -1,7 +1,7 @@
 import {
   mcpErrorWords,
   mcpFixOf,
-  mcpGalleryEntry,
+  mcpCatalogueEntry,
   mcpServerRemovedSchema,
   mcpSignInStartedSchema,
   updateMcpServerRequestSchema,
@@ -30,6 +30,7 @@ import { OwnerProofFields, useOwnerProof } from "../owner-proof.tsx";
 import { sessionQuery } from "../session.ts";
 import { AccessSwitches, RiskWarning } from "./access.tsx";
 import { RecentCalls } from "./calls.tsx";
+import { DocsLink } from "./docs-link.tsx";
 import { CopyText } from "./copy-text.tsx";
 import {
   StateBadge,
@@ -389,7 +390,7 @@ function ServerSettings({ server }: { server: McpServer }) {
       proof.reset();
     }
   };
-  const entry = mcpGalleryEntry(server.service);
+  const entry = mcpCatalogueEntry(server.service);
   const edit = (set: (value: string) => void) => (value: string) => {
     setSaved(false);
     set(value);
@@ -420,6 +421,14 @@ function ServerSettings({ server }: { server: McpServer }) {
             }[server.auth]
           }
         </dd>
+        {entry !== undefined && (
+          <>
+            <dt className="text-muted-foreground">Service</dt>
+            <dd>
+              {entry.name} · <DocsLink entry={entry} />
+            </dd>
+          </>
+        )}
         <dt className="text-muted-foreground">Added</dt>
         <dd>{whenText(server.createdAt)}</dd>
       </dl>
