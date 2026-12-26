@@ -365,7 +365,7 @@ export function SearchButton({
       variant={collapsed ? "ghost" : "outline"}
       size={collapsed ? "icon" : "sm"}
       className={cn(!collapsed && "w-full justify-start", className)}
-      aria-label="Search the Office"
+      aria-label={collapsed ? "Search the Office" : undefined}
       aria-keyshortcuts="Control+K Meta+K"
       title={`Search the Office (${mac ? "⌘K" : "Ctrl+K"})`}
       onClick={onOpen}
@@ -373,8 +373,8 @@ export function SearchButton({
       <Search aria-hidden />
       {!collapsed && (
         <>
-          <span className="flex-1 text-left">Search</span>
-          <kbd className="font-sans text-xs text-muted-foreground">
+          <span className="flex-1 text-left">Search the Office</span>
+          <kbd aria-hidden className="font-sans text-xs text-muted-foreground">
             {mac ? "⌘K" : "Ctrl K"}
           </kbd>
         </>
