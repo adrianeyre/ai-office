@@ -193,6 +193,7 @@ const cases: Case[] = [
           type: "config.changed",
           version: 1,
           scope: "gateway",
+          subjectId: "00000000-0000-4000-8000-000000000002",
           keys: ["aiAccounts.added"],
           changes: [
             { key: "aiAccounts.added", before: null, after: "Claude Max" },
