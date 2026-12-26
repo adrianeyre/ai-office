@@ -72,9 +72,9 @@ async function addServer(
   auth: "Paste a token" | "Sign in at the service",
 ) {
   await page.goto("/mcp-servers");
-  await page.getByRole("button", { name: "Add an MCP Server" }).first().click();
-  const dialog = page.getByRole("dialog", { name: "Add an MCP Server" });
-  await dialog.getByRole("button", { name: /^Another server/ }).click();
+  await page.getByRole("link", { name: "Add an MCP Server" }).first().click();
+  await page.getByRole("button", { name: "Another server" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add another server" });
   await dialog.getByLabel("Name", { exact: true }).fill(name);
   await dialog.getByLabel("Address").fill(url);
   await dialog.getByRole("radio", { name: auth }).check();
@@ -337,25 +337,44 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.goto("/mcp-servers");
     await expect(page.getByTestId("mcp-empty")).toBeVisible();
     await expectAccessible(page, `MCP Servers, none (${colorScheme})`);
-    await page
-      .getByRole("button", { name: "Add an MCP Server" })
-      .last()
-      .click();
-    // The services are cards of one size in two straight columns, with no
-    // bullets from the dialog's own lists.
-    const services = page.getByRole("list", { name: "Services" });
-    await expect(services).toHaveCSS("list-style-type", "none");
-    const boxes = await services.getByRole("button").evaluateAll((cards) =>
-      cards.map((card) => {
-        const { x, y, width, height } = card.getBoundingClientRect();
-        return { x, y, size: `${width.toFixed(1)} by ${height.toFixed(1)}` };
-      }),
+    await page.getByRole("link", { name: "Add an MCP Server" }).click();
+    await expect(
+      page.getByRole("heading", { name: "MCP Catalogue" }),
+    ).toBeVisible();
+    await expectAccessible(page, `MCP Catalogue (${colorScheme})`);
+    // Found by its category and another word, and kept in the address.
+    await page.getByLabel("Search").fill("monitoring errors");
+    await expect(page.getByRole("button", { name: "Sentry" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Slack" })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByLabel("Search")).toHaveValue("monitoring errors");
+    await expect(
+      page.getByRole("link", { name: "Docs for Sentry, in a new tab" }),
+    ).toHaveAttribute("href", /^https:\/\/docs\.sentry\.io\//);
+    await page.getByRole("button", { name: "Datadog" }).press("Enter");
+    const datadog = page.getByRole("dialog", { name: "Add Datadog" });
+    await datadog.getByLabel("Region").selectOption("EU1");
+    await expect(datadog.getByText("mcp.datadoghq.eu")).toBeVisible();
+    await expectAccessible(page, `MCP Catalogue, adding (${colorScheme})`);
+    await page.keyboard.press("Escape");
+    // One column on a phone, and nothing off its side.
+    const wide = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByLabel("Search").fill("");
+    const cards = page.getByRole("main").getByRole("listitem");
+    await expect(cards).toHaveCount(155);
+    const lefts = await cards.evaluateAll((all) =>
+      all.map((card) => Math.round(card.getBoundingClientRect().x)),
     );
-    expect(boxes).toHaveLength(9);
-    expect(new Set(boxes.map(({ size }) => size)).size).toBe(1);
-    expect(new Set(boxes.map(({ x }) => Math.round(x))).size).toBe(2);
-    expect(new Set(boxes.map(({ y }) => Math.round(y))).size).toBe(5);
-    await expectAccessible(page, `MCP Servers, the services (${colorScheme})`);
+    expect(new Set(lefts).size).toBe(1);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    if (wide !== null) {
+      await page.setViewportSize(wide);
+    }
 
     await addServer(page, "Slack", fake.url, "Paste a token");
     await expect(panel(page)).toBeVisible();
