@@ -4,8 +4,12 @@ import { describe, expect, it } from "vitest";
 import { promptBudgetFor } from "../memory/budget.ts";
 import { longAgentMemory, longMemory } from "../memory/testing.ts";
 import { builtIn } from "../roles/testing.ts";
+import type { DependentCode } from "./dependent-code.ts";
 import {
+  dependentCodeLimit,
+  dependentCodeSection,
   diffLimitOf,
+  filesGivenWhole,
   notShownInFull,
   maxDiffCharacters,
   maxFileCharacters,
@@ -322,5 +326,151 @@ describe("the prompt budget (#20)", () => {
     expect(reviewerPrompt({ ...input, memory, agentMemory, budget }).user).toBe(
       user,
     );
+  });
+});
+
+describe("Dependent Code in the reviewer's prompt (FR-198 to FR-200)", () => {
+  const found = (names: number): DependentCode => ({
+    status: "searched",
+    names: Array.from({ length: names }, (_, index) => ({
+      name: `name${String(index)}`,
+      removed: index === 0,
+      matches: 10,
+      lines: Array.from({ length: 10 }, (_line, line) => ({
+        path: `src/uses-${String(line)}.ts`,
+        line: line + 1,
+        text: `name${String(index)}(${"y".repeat(100)});`,
+      })),
+    })),
+  });
+  /** The section, from its heading to the prompt's last line. */
+  const sectionOf = (user: string): string =>
+    user.slice(
+      user.indexOf("## Dependent Code"),
+      user.indexOf("\n\nNow give your verdict"),
+    );
+
+  it("quotes the lines, and says that matches are by text and may be blocked on", () => {
+    const { system, user } = reviewerPrompt({
+      ...input,
+      dependentCode: found(1),
+    });
+    expect(user).toContain(
+      "<dependent-code>\n`name0` (removed): 10 matches\n- src/uses-0.ts:1: name0(",
+    );
+    expect(system).toContain(
+      "The matches are by text, so a line may use another thing of the same name",
+    );
+    expect(system).toContain(
+      "You may block the pull request for breaking Dependent Code. Put the comment on the changed line that causes it, as `path` and `line`, and name in its `body` the file and line it breaks.",
+    );
+  });
+
+  it("says in one line when there is none, and when it could not be searched for", () => {
+    const lineFor = (dependentCode: DependentCode): string => {
+      const { system, user } = reviewerPrompt({ ...input, dependentCode });
+      expect(system).toBe(reviewerPrompt(input).system);
+      expect(user).not.toContain("<dependent-code>");
+      const [, line = "", ...more] = sectionOf(user).split("\n\n");
+      expect(more).toEqual([]);
+      expect(line).not.toContain("\n");
+      return line;
+    };
+    expect(lineFor({ status: "searched", names: [] })).toContain(
+      "changes or removes no name",
+    );
+    expect(
+      lineFor({
+        status: "searched",
+        names: [{ name: "a", removed: false, matches: 0, lines: [] }],
+      }),
+    ).toContain("nothing else in the repository uses");
+    expect(
+      lineFor({ status: "failed", names: [], reason: "Git broke." }),
+    ).toContain("Dependent Code could not be searched for: the search failed");
+    expect(
+      lineFor({ status: "timed_out", names: [], reason: "Slow." }),
+    ).toContain(
+      "Dependent Code could not be searched for: the search ran out of time",
+    );
+  });
+
+  it("changes nothing in a prompt given none", () => {
+    expect(reviewerPrompt(input).user).not.toContain("Dependent Code");
+  });
+
+  it("keeps to 12,000 characters, or a tenth of a small window, out of the files' share and never the diff's", () => {
+    const patch = `@@ -0,0 +1,900 @@\n${"+const a = 1;\n".repeat(20_000)}`;
+    const files = [{ path: "a.ts", status: "added" as const, patch }];
+    const contents = Array.from({ length: 10 }, (_, index) => ({
+      path: `src/${String(index)}.ts`,
+      text: "x".repeat(29_000),
+    }));
+    /** The characters of the diff and of the files' text a prompt carries. */
+    const measured = (window: number | null, dependentCode?: DependentCode) => {
+      const { user } = reviewerPrompt({
+        ...input,
+        files,
+        contents,
+        diffLimit: diffLimitOf(window),
+        ...(dependentCode === undefined ? {} : { dependentCode }),
+      });
+      return {
+        section: sectionOf(user).length,
+        diff: user.slice(user.indexOf("<diff>"), user.indexOf("</diff>")),
+        files: (user.match(/x{100,}/g) ?? []).join("").length,
+      };
+    };
+    for (const [window, limit] of [
+      [null, 12_000],
+      [1_048_576, 12_000],
+      [65_536, 12_000],
+      [32_768, 11_468],
+      [20_000, 6664],
+    ] as const) {
+      expect(dependentCodeLimit(diffLimitOf(window))).toBe(limit);
+      const without = measured(window);
+      const given = measured(window, found(40));
+      expect(given.section).toBeLessThanOrEqual(limit);
+      expect(given.section).toBeGreaterThan(limit - 400);
+      expect(given.diff).toBe(without.diff);
+      if (window !== null && window < 70_000) {
+        // What the section takes, the files give up (but for the note of a cut).
+        expect(without.files - given.files).toBeGreaterThan(
+          given.section - 200,
+        );
+      } else {
+        expect(given.files).toBe(without.files);
+      }
+    }
+  });
+
+  it("counts the matches it shows", () => {
+    const { text, shown } = dependentCodeSection(found(40), 12_000);
+    expect(text.match(/^- src\//gm)).toHaveLength(shown);
+    expect(text).toContain(`(${String(400 - shown)} matches left out.)`);
+  });
+
+  it("gives a file whole only when its text is not cut, for room or for length", () => {
+    const contents = Array.from({ length: 8 }, (_, index) => ({
+      path: `${String(index)}.ts`,
+      text: "x".repeat(index === 1 ? 30_001 : 20_000),
+    }));
+    // 150,000 characters: five whole, one cut at its own limit, one for room.
+    expect(filesGivenWhole(contents, diffLimitOf(null))).toEqual([
+      "0.ts",
+      "2.ts",
+      "3.ts",
+      "4.ts",
+      "5.ts",
+    ]);
+    // 29,008 for the files, less the most Dependent Code may take of them.
+    expect(filesGivenWhole(contents, diffLimitOf(32_768))).toEqual([]);
+    expect(
+      filesGivenWhole(
+        [{ path: "a.ts", text: "x".repeat(17_540) }],
+        diffLimitOf(32_768),
+      ),
+    ).toEqual(["a.ts"]);
   });
 });

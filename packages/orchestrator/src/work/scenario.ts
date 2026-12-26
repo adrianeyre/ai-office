@@ -9,7 +9,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 import {
@@ -81,6 +81,11 @@ import {
 import { memoryOwnerCommentStore } from "../owner-comments/store.ts";
 import { createPipeline } from "../pipeline/pipeline.ts";
 import { createQaFlow } from "../qa/qa.ts";
+import type { ContextWindowOf } from "../context/window.ts";
+import {
+  createDependentCodeFinder,
+  type DependentCodeFinder,
+} from "../review/dependent-code.ts";
 import type { ProofRunner } from "../review/proofs.ts";
 import { createReviewFlow } from "../review/reviewer.ts";
 import type { RoleRecord } from "../roles/store.ts";
@@ -194,6 +199,15 @@ export interface ScenarioOptions {
   readonly proofsRequired?: boolean;
   /** Runs reviewers' Command and Test Proofs (FR-155); none otherwise. */
   readonly proofRunner?: ProofRunner;
+  /**
+   * Finds each review round's Dependent Code: `real` clones the scenario's
+   * repository and searches it. None otherwise.
+   */
+  readonly dependentCode?: DependentCodeFinder | "real";
+  /** Each reviewer's Model's context window; unknown otherwise. */
+  readonly contextWindow?: ContextWindowOf;
+  /** Files the repository starts with, beside its README, by path. */
+  readonly startingFiles?: Readonly<Record<string, string>>;
   /** Further labels on issue #1, each added by the Owner unless `actor` says. */
   readonly issueLabels?: readonly {
     readonly name: string;
@@ -597,6 +611,10 @@ export async function scenario(
     await mkdir(join(seed, ".agents"));
     await writeFile(join(seed, memoryPath), options.memory);
   }
+  for (const [path, text] of Object.entries(options.startingFiles ?? {})) {
+    await mkdir(dirname(join(seed, path)), { recursive: true });
+    await writeFile(join(seed, path), text);
+  }
   await gitIn(seed, "add", "-A");
   await gitIn(seed, "commit", "--quiet", "-m", "chore: start");
   await gitIn(seed, "push", "--quiet", remote, "main");
@@ -936,6 +954,21 @@ export async function scenario(
         ...(options.proofRunner === undefined
           ? {}
           : { proofs: options.proofRunner }),
+        ...(options.dependentCode === undefined
+          ? {}
+          : {
+              dependentCode:
+                options.dependentCode === "real"
+                  ? createDependentCodeFinder({
+                      github,
+                      workDir: join(root, "dependent-code"),
+                      cloneUrl: () => remote,
+                    })
+                  : options.dependentCode,
+            }),
+        ...(options.contextWindow === undefined
+          ? {}
+          : { contextWindow: options.contextWindow }),
         floors: stores.floors,
         agents: stores.agents,
         github: stageGitHub,

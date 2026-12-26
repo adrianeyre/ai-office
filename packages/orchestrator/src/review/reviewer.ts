@@ -1,4 +1,4 @@
-import type { EventBus } from "@ai-office/events";
+import { maxDependentCodeEventNames, type EventBus } from "@ai-office/events";
 import type {
   GitHubApp,
   Issue,
@@ -54,6 +54,7 @@ import {
   reviewConflictOf,
   type Conflict,
 } from "./conflict.ts";
+import type { DependentCode, DependentCodeFinder } from "./dependent-code.ts";
 import { commentableLines } from "./diff.ts";
 import { reviewersDiffLimit } from "./diff-limit.ts";
 import {
@@ -65,12 +66,16 @@ import {
 import { approvalHandoff, reviewersHandoff } from "./handoff.ts";
 import { claimOwnerRound, countedRound } from "./owner-rounds.ts";
 import {
+  dependentCodeLimit,
+  dependentCodeSection,
   diffLimitOf,
+  filesGivenWhole,
   maxAnswerTokens,
   maxFileCharacters,
   notShownInFull,
   retryMessage,
   reviewerPrompt,
+  type DiffLimit,
 } from "./prompt.ts";
 import type {
   HandoffSummary,
@@ -114,6 +119,12 @@ import { parseVerdict } from "./verdict.ts";
 // reviewer is shown is sized from its Model's context window: a pull
 // request whose diff is more than one of its reviewers can be shown goes
 // to the Owner, "Too large to review", naming the window.
+//
+// Once a round, for all its reviewers, the rest of the repository is
+// searched for Dependent Code (FR-196 to FR-201): lines that use a name the
+// pull request changes or removes. A search that fails or runs out of time
+// holds nothing up: the reviewers are told, and review without it. Each
+// search is a `review.dependent_code` event in the Activity Feed.
 //
 // The Review Loop (FR-26 to FR-28; §5 scenarios 3 and 4): every verdict is
 // kept with its round. When every required reviewer approves with no
@@ -241,6 +252,11 @@ export interface ReviewFlowOptions {
    * Proof couldn't run.
    */
   readonly proofs?: ProofRunner;
+  /**
+   * Finds each round's Dependent Code (FR-196 to FR-201), shown to every
+   * reviewer. Without it, the prompts say nothing of Dependent Code.
+   */
+  readonly dependentCode?: DependentCodeFinder;
   /** Told of what went wrong after the work was done or given up. */
   readonly onError?: (error: unknown) => void;
 }
@@ -459,8 +475,84 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
     readonly defaults: DefaultModels | undefined;
     /** The round's 15 minutes for Proofs, on a Floor that requires them. */
     readonly proofs: ProofBudget | undefined;
+    /** What its search for Dependent Code came to, if it made one. */
+    readonly dependentCode: DependentCode | undefined;
     readonly signal: AbortSignal;
   }
+
+  /** The most of the diff `agent`'s Model can be shown. */
+  const limitOf = async (
+    agent: AgentRecord,
+    defaults: DefaultModels | undefined,
+  ): Promise<DiffLimit> =>
+    diffLimitOf(
+      (await options.contextWindow?.(
+        agent.aiProvider,
+        modelOf(agent, defaults) ?? "",
+      )) ?? null,
+    );
+
+  /**
+   * The round's Dependent Code (FR-197), searched for once for `pending`,
+   * the reviewers yet to review, and recorded in the Activity Feed
+   * (FR-201) without the lines it matched. `limit` is the least any
+   * reviewer is shown: a file it leaves out is searched.
+   */
+  const searchedDependentCode = async (
+    round: Omit<Round, "dependentCode">,
+    pending: readonly AgentRecord[],
+    limit: DiffLimit,
+  ): Promise<DependentCode | undefined> => {
+    if (options.dependentCode === undefined || pending.length === 0) {
+      return undefined;
+    }
+    const { floor, issue, pullRequest, changed } = round;
+    const started = performance.now();
+    const found = await options.dependentCode.find({
+      repository: floor.repository,
+      headSha: pullRequest.head.sha,
+      files: changed.files,
+      given: filesGivenWhole(changed.contents, limit),
+      signal: round.signal,
+    });
+    const durationMs = Math.round(performance.now() - started);
+    const record = async (): Promise<void> => {
+      // Reviewers may be shown fewer than others: the most any of them is.
+      const shown = await Promise.all(
+        pending.map(
+          async (agent) =>
+            dependentCodeSection(
+              found,
+              dependentCodeLimit(await limitOf(agent, round.defaults)),
+            ).shown,
+        ),
+      );
+      await events.publish({
+        type: "review.dependent_code",
+        version: 1,
+        floorId: floor.id,
+        issue: issue.number,
+        pullRequest: pullRequest.number,
+        round: round.number,
+        outcome: found.status,
+        names: found.names
+          .slice(0, maxDependentCodeEventNames)
+          .map(({ name }) => redactor.redactText(name).slice(0, 200)),
+        namesTotal: found.names.length,
+        matches:
+          found.status === "searched"
+            ? found.names.reduce((sum, { matches }) => sum + matches, 0)
+            : 0,
+        shown: Math.max(...shown),
+        durationMs,
+        ...(found.status === "searched"
+          ? {}
+          : { reason: redactor.redactText(found.reason).slice(0, 500) }),
+      });
+    };
+    await record().catch(report);
+    return found;
+  };
 
   /** One reviewer's verdict: asked for, checked, asked again once. */
   const verdictOf = async (
@@ -522,13 +614,10 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
       ...(why === undefined ? {} : { why }),
       ...(budget === undefined ? {} : { budget }),
       // As much of the diff as its own Model's context window holds.
-      ...(options.contextWindow === undefined
+      diffLimit: await limitOf(agent, round.defaults),
+      ...(round.dependentCode === undefined
         ? {}
-        : {
-            diffLimit: diffLimitOf(
-              await options.contextWindow(agent.aiProvider, model),
-            ),
-          }),
+        : { dependentCode: round.dependentCode }),
       ...round.changed,
     });
     const messages: ModelMessage[] = [{ role: "user", content: prompt.user }];
@@ -1222,7 +1311,7 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         }
       }
       const changed = await changes(floor, pullRequest, since);
-      const round: Round = {
+      const starting: Omit<Round, "dependentCode"> = {
         floor,
         issue,
         pullRequest,
@@ -1245,14 +1334,12 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
       // in full (P1-11): one too large to show goes to the Owner, before
       // any reviewer is asked, so no approval is recorded for it. Too
       // large is for the smallest of the reviewers' context windows.
-      const unshown = notShownInFull(
-        round.changed.files,
-        await reviewersDiffLimit(
-          reviewers,
-          round.defaults,
-          options.contextWindow,
-        ),
+      const limit = await reviewersDiffLimit(
+        reviewers,
+        starting.defaults,
+        options.contextWindow,
       );
+      const unshown = notShownInFull(starting.changed.files, limit);
       if (unshown !== undefined) {
         await escalate({
           floor,
@@ -1270,6 +1357,10 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
         await settled("idle");
         return "finished";
       }
+      const round: Round = {
+        ...starting,
+        dependentCode: await searchedDependentCode(starting, pending, limit),
+      };
       const outcomes = await Promise.allSettled(
         pending.map((agent) => review(round, agent)),
       );

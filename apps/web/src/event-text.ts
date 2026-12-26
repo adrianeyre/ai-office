@@ -115,6 +115,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "pull_request.merged": "Pull request merged",
   "pull_request.held_back": "Pull request held back",
   "review.posted": "Review posted",
+  "review.dependent_code": "Dependent Code",
   "review.proof_held": "Proof held",
   "review.proof_failed": "Proof didn't hold",
   "review.proof_could_not_run": "Proof couldn't run",
@@ -290,6 +291,7 @@ export const eventTypeGroups: readonly {
       "grilling.documents_written",
       "grilling.pull_request_opened",
       "review.posted",
+      "review.dependent_code",
       "review.proof_held",
       "review.proof_failed",
       "review.proof_could_not_run",
@@ -1070,6 +1072,18 @@ export function describeEvent(
     }
     case "review.posted":
       return `${agent(event.agentId)} reviewed pull request #${String(event.pullRequest)} for #${String(event.issue)} (round ${String(event.round)}): ${reviewVerdictLabels[event.verdict].toLowerCase()}, with ${String(event.blocking)} blocking ${event.blocking === 1 ? "comment" : "comments"} and ${String(event.nits)} ${event.nits === 1 ? "nit" : "nits"}.`;
+    case "review.dependent_code": {
+      const names = `${event.namesTotal.toLocaleString("en-GB")} ${event.namesTotal === 1 ? "name" : "names"}`;
+      const seconds = `${(event.durationMs / 1000).toFixed(1)} s`;
+      const why = event.reason === undefined ? "" : ` (${event.reason})`;
+      return `Dependent Code for PR #${String(event.pullRequest)}: ${names}, ${
+        event.outcome === "searched"
+          ? `${event.matches.toLocaleString("en-GB")} ${event.matches === 1 ? "match" : "matches"}, ${event.shown.toLocaleString("en-GB")} shown`
+          : event.outcome === "timed_out"
+            ? `the search ran out of time${why}`
+            : `the search failed${why}`
+      }, ${seconds}`;
+    }
     case "review.proof_held":
     case "review.proof_failed":
     case "review.proof_could_not_run": {
