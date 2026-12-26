@@ -44,8 +44,8 @@ const maxWithinCharacters = 100;
 /** How many names one `git grep` looks for, and how many run at once. */
 const namesAtOnce = 16;
 const searchesAtOnce = 4;
-/** The longest deleting the clone and revoking its token hold a round up. */
-const tidyMs = 5_000;
+/** The longest revoking the clone's token holds a round up. */
+const revokeMs = 5_000;
 
 /** A line that uses a name. */
 export interface DependentLine {
@@ -312,13 +312,13 @@ async function search(
     );
 }
 
-/** Waits for `work` to settle, however it does, for `tidyMs` at most. */
-async function tidied(work: readonly Promise<unknown>[]): Promise<void> {
+/** Waits for `work` to settle, however it does, for `ms` at most. */
+async function settled(work: Promise<unknown>, ms: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
-    Promise.allSettled(work),
+    Promise.allSettled([work]),
     new Promise((resolve) => {
-      timer = setTimeout(resolve, tidyMs);
+      timer = setTimeout(resolve, ms);
     }),
   ]);
   clearTimeout(timer);
@@ -390,16 +390,21 @@ export function createDependentCodeFinder(
               reason: error instanceof Error ? error.message : String(error),
             };
       } finally {
-        await tidied([
+        if (clone !== undefined) {
           // Git, just stopped, may still be writing there.
-          ...(clone === undefined
-            ? []
-            : [rm(clone, { recursive: true, force: true, maxRetries: 5 })]),
-          // Revoked however late it comes.
-          ...(minted === undefined
-            ? []
-            : [minted.then(({ token }) => client.revokeToken(token))]),
-        ]);
+          await rm(clone, {
+            recursive: true,
+            force: true,
+            maxRetries: 5,
+          }).catch(() => undefined);
+        }
+        if (minted !== undefined) {
+          // Revoked however late it comes, even once this has returned.
+          await settled(
+            minted.then(({ token }) => client.revokeToken(token)),
+            revokeMs,
+          );
+        }
       }
     },
   };
