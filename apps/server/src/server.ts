@@ -66,6 +66,7 @@ import {
   createHookRunner,
   createScorecardRecorder,
   createRecurringGoals,
+  createReleases,
   createGuidelineProposals,
   createTaskGuidelines,
   plannedFiles,
@@ -118,6 +119,7 @@ import {
   toolCallRules,
   type ExecuteWork,
   type Intake,
+  type ManagerChat,
   type Notices,
   type SandboxRunner,
 } from "@ai-office/orchestrator";
@@ -1267,10 +1269,29 @@ export async function startOffice(
     github,
   });
 
+  // Each Floor's release proposals (Releases PRD): asked for as a command
+  // in its Manager chat, which is told of the release once the Owner
+  // approves it. No Model is given them.
+  const releases = createReleases({
+    store: stores.releases,
+    floors: stores.floors,
+    github,
+    events,
+    say: async (floorId, text, replyTo) => {
+      await (replyTo === null
+        ? managerChat.postReport(floorId, text)
+        : managerChat.postProgress(floorId, text, replyTo));
+    },
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A release published was not told of.");
+    },
+  });
+
   // Each Floor's Manager chat (FR-24), whose "status" is answered with the
   // Manager's status report (FR-23), whose "complete issues …" hands the
   // Manager a Batch (FR-25), below, and whose "skip" and "move" change it.
-  const managerChat = createManagerChat({
+  const managerChat: ManagerChat = createManagerChat({
     store: stores.managerChat,
     // "/grilling" starts a Grilling Session (FR-77), whose Manager finds
     // facts in read-only sandboxes (FR-79) and keeps the Floor's documents
@@ -1320,7 +1341,10 @@ export async function startOffice(
     sweeps,
     verification: verificationSkill,
     report: (floorId, replyTo) => statusReports.write(floorId, { replyTo }),
-    carryOut: (floorId, command) => {
+    carryOut: (floorId, command, messageId) => {
+      if (command.kind === "release") {
+        return releases.propose(floorId, messageId);
+      }
       // "stop" calls off the Batch the latest chat request started (ADR 0012).
       if (command.kind === "stop") {
         return batches.callOffCommand(floorId);
@@ -1511,6 +1535,7 @@ export async function startOffice(
     guidelineProposals,
     hookRunner,
     recurringGoals,
+    releases,
     aiAccounts,
     combos,
     modelMappings,

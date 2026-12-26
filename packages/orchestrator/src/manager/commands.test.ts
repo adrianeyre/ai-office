@@ -430,3 +430,61 @@ describe("a request's own words (ADR 0012)", () => {
     }
   });
 });
+
+describe("release", () => {
+  const floor = { name: "The Web Shop", repository: "adrianeyre/web-shop" };
+
+  it.each([
+    "release",
+    "Release.",
+    "please release",
+    "release, please",
+    "release The Web Shop",
+    'release "The Web Shop"',
+    "release web-shop",
+    "release `web-shop`",
+    "release adrianeyre/Web-Shop",
+  ])("reads %j as this Floor's release", (text) => {
+    expect(readManagerCommand(text, floor)).toEqual({
+      kind: "command",
+      command: { kind: "release" },
+      understood: "Understood: propose a release of this Floor's repository.",
+    });
+  });
+
+  it.each(["release other-shop", "release someone/web-shop"])(
+    "refuses %j, another repository's, with a hint",
+    (text) => {
+      expect(readManagerCommand(text, floor)).toEqual({
+        kind: "refused",
+        hint: 'This Floor releases adrianeyre/web-shop only: type "release" on its own, or ask on the Floor of the repository you mean.',
+      });
+    },
+  );
+
+  it("refuses a typo with a hint", () => {
+    for (const text of ["relese", "releas", "realease web-shop"]) {
+      expect(readManagerCommand(text, floor), text).toEqual({
+        kind: "refused",
+        hint: 'I did not understand that. Did you mean "release"?',
+      });
+    }
+  });
+
+  it("leaves other messages about releases to the Manager's Model", () => {
+    for (const text of [
+      "release the basket when it is ready",
+      "when is the next release?",
+      "what did we release last week",
+      "please",
+      "released",
+      "write a release script for the web shop",
+    ]) {
+      const reading = readManagerCommand(text, floor);
+      expect(reading.kind === "command", text).toBe(false);
+    }
+    expect(
+      readManagerCommand("release the basket when it is ready", floor),
+    ).toEqual({ kind: "message" });
+  });
+});

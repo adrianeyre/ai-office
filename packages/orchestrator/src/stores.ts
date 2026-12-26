@@ -148,6 +148,11 @@ import {
   type RecurringGoalStore,
 } from "./recurring-goals/store.ts";
 import {
+  databaseReleaseStore,
+  memoryReleaseStore,
+  type ReleaseStore,
+} from "./releases/store.ts";
+import {
   databaseScorecardStore,
   memoryScorecardStore,
   type ScorecardStore,
@@ -240,6 +245,8 @@ export interface OfficeStores {
   readonly scorecards: ScorecardStore;
   /** Each Floor's Recurring Goals and their runs (FR-136). */
   readonly recurringGoals: RecurringGoalStore;
+  /** Each Floor's release proposals (Releases PRD, FR-310). */
+  readonly releases: ReleaseStore;
   readonly batches: BatchStore;
   /** The turns of the work Roles a Plan gives an issue (FR-25 (1)). */
   readonly workTurns: WorkTurnsStore;
@@ -263,6 +270,7 @@ export interface OfficeStores {
  * `repository_skill_reviews`, `approved_guidelines`, `guideline_changes`,
  * `guideline_proposals`, `hooks`, `hook_runs`, `hook_push_heads`,
  * `scorecard_records`, `recurring_goals`, `recurring_goal_runs`,
+ * `release_proposals`,
  * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`, `owner_comments`,
  * `owner_comment_polls`, `manager_decisions`, `batches`,
  * `plans`, `batch_issues`, `issue_work_turns`, `memory_proposals`,
@@ -300,6 +308,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
   recurringGoals: databaseRecurringGoalStore(db),
+  releases: databaseReleaseStore(db),
   batches: databaseBatchStore(db),
   workTurns: databaseWorkTurnsStore(db),
   memory: databaseMemoryStore(db),
@@ -334,6 +343,7 @@ export function memoryStores(): OfficeStores & {
   readonly hooks: ReturnType<typeof memoryHookStore>;
   readonly scorecards: ReturnType<typeof memoryScorecardStore>;
   readonly recurringGoals: ReturnType<typeof memoryRecurringGoalStore>;
+  readonly releases: ReturnType<typeof memoryReleaseStore>;
   readonly batches: ReturnType<typeof memoryBatchStore>;
   readonly workTurns: ReturnType<typeof memoryWorkTurnsStore>;
   readonly memory: ReturnType<typeof memoryMemoryStore>;
@@ -383,6 +393,7 @@ export function memoryStores(): OfficeStores & {
     hooks: memoryHookStore(),
     scorecards: memoryScorecardStore(),
     recurringGoals: memoryRecurringGoalStore(),
+    releases: memoryReleaseStore(),
     batches: memoryBatchStore(),
     workTurns: memoryWorkTurnsStore(),
     memory: memoryMemoryStore(),

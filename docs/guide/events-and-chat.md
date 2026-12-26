@@ -9,7 +9,7 @@ App ([ADR 0002](../../docs/architectural-decision-record/0002-github-app-acts-co
 `createGitHubApp({ appId, privateKey })` signs a JWT with the App's key,
 lists its installations and their repositories, and gives a client per
 repository for issues, labels, comments, branches, pull requests, reviews,
-merges, check runs and the checks a branch requires. Each repository gets its own installation token,
+merges, check runs, the checks a branch requires, tags and releases. Each repository gets its own installation token,
 scoped to that repository alone, kept until five minutes before it expires.
 Reviews are always posted as comment reviews: GitHub refuses an approval
 from a pull request's author, and the App is that author.
@@ -349,7 +349,7 @@ is implied by the Floor. The conversation is kept per Floor, in
 `manager_chat_messages`, and read when the chat opens.
 
 - **Commands, in plain code.** "complete issues 1 to 5", "skip 4", "move 5
-  up", "stop", "pause", "resume" and "status" are read by AI Office itself
+  up", "stop", "pause", "resume", "status" and "release" are read by AI Office itself
   (`readManagerCommand` in `@ai-office/orchestrator`), and no model sees
   them. Issue lists take ranges (`1 to 5`, `1-5`, `1 through 5`) and lists
   (`1, 3 and 4`, `#1 & #3`), at most 50 issues. The answer says what was
@@ -366,7 +366,8 @@ is implied by the Floor. The conversation is kept per Floor, in
   the open Batch holding the issue ([below](batches-and-memory.md#changing-a-batch-mid-way-skip-and-move)),
   and the answer goes on with its new version. "stop" calls off the Batch
   the Owner's latest request or `/goal` started
-  ([below](#goals-plain-requests-and-goal)). Pausing a Floor is not
+  ([below](#goals-plain-requests-and-goal)). "release" is answered with a
+  release to approve ([below](#releases)). Pausing a Floor is not
   available yet, so for that it adds that nothing changed. If carrying a
   command out fails, or it does not fit the Batch, the answer is an error
   saying why.
@@ -763,6 +764,76 @@ Grilling Session runs, is never a request.
   **Progress**.
 - **Contractors** are described with
   [a Floor's team](floors-and-agents.md#contractors).
+
+### Releases
+
+Type **release** in the Manager chat and AI Office proposes the next
+release of the Floor's repository (the
+[Releases PRD](../product-requirements-document/releases.md), FR-309 to
+FR-322). "release" and the Floor's or its repository's name means the same;
+another repository's is refused with a hint. It is all plain code: no model
+writes the version or the notes, and none can propose, approve or publish a
+release.
+
+**What it proposes**, in a card under the conversation:
+
+- **The version**, from the pull requests merged into the default branch
+  since the last release, by their Conventional Commits titles: a breaking
+  change raises the first number (the second, before 1.0.0), a `feat` the
+  second, anything else the third. The last release is the highest version
+  tag (`v1.4.2` or `1.4.2`) the default branch contains; the new one keeps
+  its form. A repository with none is proposed `v0.1.0`.
+- **The notes**: every one of those pull requests, linked, under Breaking
+  changes, Features, Fixes and Other changes. Their titles are other
+  people's words, so they are shown as text: Markdown, HTML and `@names` in
+  them do nothing.
+- **The commit** its tag goes on: the default branch's head when you asked.
+  What merges afterwards waits for the next release.
+- **The checks** on that commit, each by its latest run.
+- **The workflows its tag starts**, if any.
+
+You may change the version and the notes. **Approve** then tags that commit
+and publishes the release on GitHub, and **Discard** drops the proposal;
+nothing is tagged or published before you approve. A Floor has one proposal
+at a time: asking again replaces it, and archiving the Floor discards it.
+Once published, the chat links to the release, and the Activity Feed has it
+as `release.published`.
+
+**When there is none, or it is refused:**
+
+- **Nothing merged** since the last release: the chat says so.
+- **The repository releases itself from CI** (semantic-release,
+  release-please, Changesets, or a workflow that publishes releases or
+  tags by itself): none is proposed, and the file that does it is named. A
+  workflow that runs when a version tag is pushed is fine.
+- **A check failed or is still running.** The checks are read again when you
+  approve. Tick **Release anyway**, shown only then, to release all the
+  same. A commit with no checks is released.
+- **The version's tag exists already.** AI Office never moves a tag: give
+  another version.
+- **GitHub refuses** for want of a permission: the App or access token
+  needs [**Contents: read and write**](../processes/setting-up-a-floor.md#the-apps-permissions).
+
+**Approving is safe to repeat.** What you approved is kept
+(`release_proposals`) before GitHub is asked for anything, and one thing is
+done at a time, so approving twice makes one release. If AI Office or GitHub
+stops between the tag and the release, the card says **Not finished**:
+approve again to finish it as you approved it, or discard it, which leaves
+the tag on GitHub.
+
+**Commit statuses** (the older kind of check, which some CI tools still
+report) are read when the connection may: an access token with **Commit
+statuses: read** can, and the GitHub App, which does not ask for it, cannot.
+The card then says that only check runs are read.
+
+| Route | What it does |
+| ----- | ------------ |
+| `GET /api/floors/:floorId/release` | The open proposal, with its commit's checks as they are now; `null` when there is none |
+| `POST /api/floors/:floorId/release/:id/approve` | Releases it, given `version`, `notes` and `releaseAnyway` |
+| `POST /api/floors/:floorId/release/:id/discard` | Discards it |
+
+All three need the Owner's session. The proposals are made by
+`createReleases` in `@ai-office/orchestrator` (`src/releases/`).
 
 ### Clearing and compacting
 

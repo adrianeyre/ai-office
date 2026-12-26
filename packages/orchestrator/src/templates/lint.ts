@@ -68,7 +68,9 @@ export const readGlossary = async (
  * avoided only as names for an Acceptance Criterion and a Guideline. A
  * site's performance is what Lighthouse scores, and a touch target is
  * measured in points: "performance" and "points" are avoided only as names
- * for the Scorecard and a Size.
+ * for the Scorecard and a Size. A Role is told never to deploy or publish
+ * anything, and a page is published: "deploy", "publish" and "ship" are
+ * avoided only as names for a Release.
  */
 const everydayWords = new Set([
   "run",
@@ -79,13 +81,16 @@ const everydayWords = new Set([
   "rule",
   "performance",
   "points",
+  "deploy",
+  "publish",
+  "ship",
 ]);
 
 /**
  * Glossary terms whose lowercase form is an everyday word too (to notice
  * something, to plan, a batch of products, a product's model, an office,
  * a garment's or an image's size, a theme's preview, a database's
- * backups), so they are not held to their capitals.
+ * backups, an app's or a package's release), so they are not held to their capitals.
  */
 const everydaySenses = new Set([
   "Notice",
@@ -98,6 +103,7 @@ const everydaySenses = new Set([
   "Size",
   "Preview",
   "Backup",
+  "Release",
 ]);
 
 /**

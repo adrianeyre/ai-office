@@ -1017,6 +1017,19 @@ const pullRequestMerged = event("pull_request.merged", {
   by: z.enum(["app", "owner"]),
 });
 /**
+ * The Owner approved a release, and it is on GitHub (Releases PRD, FR-322):
+ * its tag, the commit tagged, and how many pull requests it covers.
+ */
+const releasePublished = event("release.published", {
+  floorId,
+  tag: z.string().min(1).max(100),
+  url: z.url(),
+  sha: z.string().regex(/^[0-9a-f]{40,64}$/),
+  pullRequests: count,
+  /** The Owner released it though a check had failed or was running. */
+  anyway: z.boolean(),
+});
+/**
  * The Floor's own rules kept a pull request from being merged
  * automatically (Scorecards PRD, FR-123, FR-125): it changes an
  * Owner-only Path, or more lines than the Floor's limit. It goes to the
@@ -1625,6 +1638,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   pullRequestOpened,
   ownerComment,
   pullRequestMerged,
+  releasePublished,
   pullRequestHeldBack,
   reviewPosted,
   reviewDependentCode,

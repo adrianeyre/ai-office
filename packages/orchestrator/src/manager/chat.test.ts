@@ -89,6 +89,7 @@ async function setUp(
       | ((
           floorId: string,
           command: ManagerCommand,
+          messageId: number,
         ) => Promise<string | undefined>);
     report?: { fail: boolean };
   } = {},
@@ -270,6 +271,42 @@ const cases: Case[] = [
         "Understood: complete 2 issues: #4 and #6. The Batch has started.",
       );
       expect(setup.carriedOut).toEqual([{ kind: "complete", issues: [4, 6] }]);
+    },
+  ],
+  [
+    'has "release" carried out in answer to its message, and never from the Model\'s words',
+    async (stores) => {
+      const asked: [ManagerCommand, number][] = [];
+      const setup = await setUp(stores, {
+        carryOut: (_floorId, command, messageId) => {
+          asked.push([command, messageId]);
+          return Promise.resolve("I propose v1.5.0.");
+        },
+      });
+      // By the repository's name, as the Floor's is read from its record.
+      const { message, reply } = await setup.chat.send(
+        "web-shop",
+        "release web-shop",
+      );
+      expect(reply).toMatchObject({
+        kind: "command",
+        command: { kind: "release" },
+        text: "Understood: propose a release of this Floor's repository. I propose v1.5.0.",
+      });
+      expect(asked).toEqual([[{ kind: "release" }, message.id]]);
+      expect(setup.model.requests).toEqual([]);
+
+      // A reply that says so is a reply, and no more (Releases PRD, FR-309).
+      setup.model.says("release");
+      const other = await setup.chat.send(
+        "web-shop",
+        "is the basket ready for its users?",
+      );
+      expect(await answerTo(setup, other.message.id)).toMatchObject({
+        kind: "reply",
+        command: null,
+      });
+      expect(asked).toHaveLength(1);
     },
   ],
   [

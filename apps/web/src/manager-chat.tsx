@@ -62,6 +62,7 @@ import {
 } from "./grilling.tsx";
 import { ManagerModelPicker } from "./manager-model-picker.tsx";
 import { ManagerStatusLine } from "./manager-status-line.tsx";
+import { ReleaseCard, releaseQuery } from "./release-card.tsx";
 import { sessionQuery } from "./session.ts";
 import { useSkillAutocomplete } from "./skill-autocomplete.tsx";
 
@@ -86,7 +87,8 @@ import { useSkillAutocomplete } from "./skill-autocomplete.tsx";
 // send while the Manager is still writing, which interrupts it; a live
 // task list shows the work each request spun off, each task opening its
 // Agent's or Contractor's live view; and the header chooses the Manager's
-// Model and effort.
+// Model and effort. "release" has a release proposed, whose card, under the
+// conversation, the Owner edits and approves (`release-card.tsx`).
 
 /** What the file picker offers: the types an attachment may be. */
 const chatAttachmentAccept = [
@@ -163,6 +165,33 @@ export function withFrame(
       },
     ],
   };
+}
+
+/**
+ * Whether `message` says that the Floor's release proposal changed: one
+ * asked for, or one published, which the Manager reports as progress.
+ */
+const changesRelease = (message: ManagerChatMessage | null): boolean =>
+  message?.command?.kind === "release" || message?.kind === "progress";
+
+/** A release's page on GitHub, in the message that says it is published. */
+const releasePage = /https:\/\/\S+\/releases\/tag\/\S+/;
+
+/** A message's text, with the page of a release published as a link. */
+function MessageText({ message }: { message: ManagerChatMessage }) {
+  const { kind, text } = message;
+  const page = kind === "progress" ? releasePage.exec(text) : null;
+  return page === null ? (
+    text
+  ) : (
+    <>
+      {text.slice(0, page.index)}
+      <a href={page[0]} target="_blank" rel="noreferrer" className="underline">
+        {page[0]}
+      </a>
+      {text.slice(page.index + page[0].length)}
+    </>
+  );
 }
 
 /** The tools each reply being written has used so far, by the message it answers. */
@@ -253,6 +282,11 @@ function useManagerChatStream(
           setLiveTools((tools) => withToolFrame(tools, frame.data));
           if (frame.data.type === "message") {
             refetchTasks();
+            if (changesRelease(frame.data.message)) {
+              void queryClient.invalidateQueries({
+                queryKey: releaseQuery(floorId).queryKey,
+              });
+            }
           }
           queryClient.setQueryData<ManagerChat>(queryKey, (chat) =>
             chat === undefined ? chat : withFrame(chat, frame.data),
@@ -433,7 +467,11 @@ function Message({
                 : "bg-muted",
           )}
         >
-          {round === undefined ? message.text : roundPreamble(message.text)}
+          {round === undefined ? (
+            <MessageText message={message} />
+          ) : (
+            roundPreamble(message.text)
+          )}
         </p>
       )}
       <ToolUses tools={message.tools} />
@@ -507,6 +545,11 @@ export function useChatSender(floorId: string) {
           return next;
         },
       );
+      if (changesRelease(sent.reply)) {
+        void queryClient.invalidateQueries({
+          queryKey: releaseQuery(floorId).queryKey,
+        });
+      }
       if (sent.message.grilling !== null || sent.reply?.grilling != null) {
         void queryClient.invalidateQueries({
           queryKey: grillingQueryKey(floorId),
@@ -606,7 +649,8 @@ export function ManagerChatPanel({
   const pending = chat.data?.pending ?? [];
   const name = chat.data?.manager.name ?? "The Manager";
   const answering = pending.length > 0;
-  const content = `${String(messages.length)}:${pending.map((reply) => reply.text).join("")}:${String(Object.values(liveTools).flat().length)}`;
+  const release = useQuery(releaseQuery(floorId)).data?.proposal?.id;
+  const content = `${String(release)}:${String(messages.length)}:${pending.map((reply) => reply.text).join("")}:${String(Object.values(liveTools).flat().length)}`;
 
   // Follows the conversation as it grows.
   useLayoutEffect(() => {
@@ -771,6 +815,9 @@ export function ManagerChatPanel({
             </li>
           ))}
         </ol>
+        <div className="mt-4 empty:hidden">
+          <ReleaseCard floorId={floorId} />
+        </div>
       </div>
       <form
         aria-label={`Write to ${name}`}

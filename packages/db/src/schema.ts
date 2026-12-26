@@ -3556,3 +3556,61 @@ export const recurringGoalRuns = pgTable(
     check("recurring_goal_runs_tokens", sql`${table.tokens} >= 0`),
   ],
 );
+
+// Release proposals (Releases PRD, FR-310, FR-319, FR-320): what "release"
+// in a Floor's Manager chat proposed. One is `open` until the Owner approves
+// it; `publishing` is kept before GitHub is asked for anything, with the
+// version and notes approved, so approving again after a crash or a failure
+// finishes the same release; then `published`, with its page. One asked for
+// again is `replaced`, and one the Owner did not want `discarded`: neither
+// can be approved. A Floor has at most one open or publishing.
+
+export const releaseProposals = pgTable(
+  "release_proposals",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    /** `owner/name`, as it was when proposed. */
+    repository: text("repository").notNull(),
+    state: text("state").notNull(),
+    /** Its tag: as proposed, then as approved. */
+    version: text("version").notNull(),
+    /** The last release's tag; null for a first release. */
+    lastVersion: text("last_version"),
+    commitSha: text("commit_sha").notNull(),
+    branch: text("branch").notNull(),
+    notes: text("notes").notNull(),
+    pullRequests: integer("pull_requests").notNull(),
+    /** The workflows its tag starts, by path. */
+    workflows: text("workflows")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    /** Approved though a check had failed or was running. */
+    anyway: boolean("anyway").notNull().default(false),
+    /** The Owner's Manager chat message that asked for it. */
+    messageId: bigint("message_id", { mode: "number" }),
+    /** The release's page, once published. */
+    url: text("url"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("release_proposals_open_unique")
+      .on(table.floorId)
+      .where(sql`${table.state} IN ('open', 'publishing')`),
+    check(
+      "release_proposals_state",
+      sql`${table.state} IN ('open', 'publishing', 'published', 'replaced', 'discarded') AND (${table.state} = 'published') = (${table.url} IS NOT NULL)`,
+    ),
+    check(
+      "release_proposals_commit",
+      sql`${table.commitSha} ~ '^[0-9a-f]{40,64}$'`,
+    ),
+    check("release_proposals_pull_requests", sql`${table.pullRequests} > 0`),
+  ],
+);

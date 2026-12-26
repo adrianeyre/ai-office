@@ -43,7 +43,11 @@ import {
   type Pricing,
   type RequestHistory,
 } from "@ai-office/gateway";
-import { GitHubNotConfiguredError, type GitHubApp } from "@ai-office/github";
+import {
+  createLiveGitHub,
+  GitHubNotConfiguredError,
+  type GitHubApp,
+} from "@ai-office/github";
 import {
   createAgents,
   workingAgentStore,
@@ -69,6 +73,7 @@ import {
   createGuidelinesAdmin,
   createHookRunner,
   createRecurringGoals,
+  createReleases,
   createHooksAdmin,
   floorChatSkills,
   createRepositoryMemoryShelf,
@@ -103,6 +108,7 @@ import {
   type GuidelineProposals,
   type HookRunner,
   type RecurringGoals,
+  type Releases,
   type Notices,
   type OfficeStores,
   type OwnerSendBacks,
@@ -185,6 +191,7 @@ import { registerGuidelineRoutes } from "./guidelines/routes.ts";
 import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
+import { registerReleaseRoutes } from "./releases/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
 import { registerMemoryRoutes } from "./memory/routes.ts";
 import {
@@ -316,6 +323,12 @@ export interface AppOptions {
    * not given (in tests), and not started, so its runs carry out nothing.
    */
   readonly recurringGoals?: RecurringGoals;
+  /**
+   * Each Floor's release proposals (Releases PRD, FR-309 to FR-322). The
+   * server passes the one its Manager chat proposes with; made from
+   * `stores` and `github` when not given (in tests).
+   */
+  readonly releases?: Releases;
   /**
    * Each Floor's AI Office branches, for the Branches page. Made from
    * `stores`, the work queue, `github` and `events` when not given.
@@ -1163,7 +1176,26 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   }
   // Each Floor's Manager chat (FR-24): commands in plain code, anything
   // else to the Manager's Model through the AI Gateway.
-  const managerChat =
+  const releases =
+    options.releases ??
+    createReleases({
+      store: stores.releases,
+      floors: stores.floors,
+      github: options.github ?? createLiveGitHub(),
+      events,
+      say: async (floorId, text, replyTo) => {
+        await (replyTo === null
+          ? managerChat.postReport(floorId, text)
+          : managerChat.postProgress(floorId, text, replyTo));
+      },
+      ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
+      now,
+      onError: (error) => {
+        app.log.warn({ err: error }, "A release published was not told of.");
+      },
+    });
+  registerReleaseRoutes(app, { releases });
+  const managerChat: ManagerChat =
     options.managerChat ??
     createManagerChat({
       store: stores.managerChat,
@@ -1183,6 +1215,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       contextUsage,
       models: options.models ?? noModels,
       defaultModels,
+      // "release" proposes one (Releases PRD, FR-309).
+      carryOut: (floorId, command, messageId) =>
+        command.kind === "release"
+          ? releases.propose(floorId, messageId)
+          : Promise.resolve(undefined),
       skills: floorChatSkills(floorSkills),
       // The files and images the Owner attaches (FR-24).
       attachments: stores.chatAttachments,
@@ -1399,6 +1436,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           floorStops.end(event.floorId),
           managerChat.end(event.floorId),
           directChats.end(event.floorId),
+          // An archived Floor has no release proposal (Releases PRD, FR-310).
+          releases.end(event.floorId),
         ]);
       }
     },

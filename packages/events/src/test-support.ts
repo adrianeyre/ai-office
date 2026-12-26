@@ -626,6 +626,16 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     sha: "89abcdef0123456789abcdef0123456789abcdef",
     by: "app",
   },
+  "release.published": {
+    type: "release.published",
+    version: 1,
+    floorId: "web-shop",
+    tag: "v1.5.0",
+    url: "https://github.com/adrianeyre/web-shop/releases/tag/v1.5.0",
+    sha: "89abcdef0123456789abcdef0123456789abcdef",
+    pullRequests: 2,
+    anyway: false,
+  },
   "recurring_goal.added": {
     type: "recurring_goal.added",
     version: 1,

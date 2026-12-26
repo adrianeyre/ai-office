@@ -767,6 +767,18 @@ export {
   type RecurringGoalStore,
 } from "./recurring-goals/store.ts";
 export {
+  createReleases,
+  ReleaseError,
+  type Releases,
+  type ReleasesOptions,
+} from "./releases/releases.ts";
+export {
+  databaseReleaseStore,
+  memoryReleaseStore,
+  type ReleaseRecord,
+  type ReleaseStore,
+} from "./releases/store.ts";
+export {
   createScorecardRecorder,
   type IssueUsage,
   type IssueUsageOf,

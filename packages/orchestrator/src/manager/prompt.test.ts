@@ -74,7 +74,7 @@ describe("managerSystemPrompt", () => {
       "such as Adrian (Coder), so the Owner knows who is who",
     );
     expect(prompt).toContain(
-      '"complete issues 1 to 5", "complete issues 1 to 5 in one PR", "skip 4", "move 5 up", "stop", "pause", "resume" and "status"',
+      '"complete issues 1 to 5", "complete issues 1 to 5 in one PR", "skip 4", "move 5 up", "stop", "pause", "resume", "status" and "release"',
     );
     // `/goal` reaches the Model, so it is not one of the commands that never do.
     expect(prompt).not.toContain('"/goal');

@@ -1759,6 +1759,25 @@ export {
   type ScorecardWorkItem,
 } from "./scorecard.ts";
 export {
+  maxReleaseNotesLength,
+  parseReleaseVersion,
+  publishedReleaseSchema,
+  releaseApprovalSchema,
+  releaseChecksSchema,
+  releaseErrorCodes,
+  releaseProposalSchema,
+  releaseResponseSchema,
+  releaseTag,
+  releaseVersionText,
+  type PublishedRelease,
+  type ReleaseApproval,
+  type ReleaseChecks,
+  type ReleaseErrorCode,
+  type ReleaseProposal,
+  type ReleaseResponse,
+  type ReleaseVersion,
+} from "./releases.ts";
+export {
   floorRecurringGoalsPath,
   maxRecurringGoals,
   maxRecurringGoalWords,

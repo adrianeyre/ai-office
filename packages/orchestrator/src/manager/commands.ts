@@ -17,6 +17,10 @@ import {
 // and no model sees it. Anything else is a message for the Manager's
 // Model.
 //
+// "release", alone or with the Floor's or its repository's name (Releases
+// PRD, FR-309), asks for a release to be proposed; another repository's
+// name is refused, saying what to type.
+//
 // A request in the Owner's own words is read here too, for what plain code
 // holds it to (ADR 0012): the issue numbers it names (`typedIssues`), which
 // the Manager may never drop, and whether it asks for one pull request
@@ -357,6 +361,8 @@ export function describeCommand(command: ManagerCommand): string {
       return "Understood: resume this Floor's work.";
     case "report":
       return "Understood: a status report on this Floor.";
+    case "release":
+      return "Understood: propose a release of this Floor's repository.";
   }
 }
 
@@ -390,9 +396,79 @@ function read(text: string): CommandReading {
   return { kind: "refused", hint: onePullRequestHint };
 }
 
-/** Reads one of the Owner's messages: a command, a refused one, or neither. */
-export function readManagerCommand(text: string): CommandReading {
+/** What a command may call the Floor it is typed on. */
+export interface CommandFloor {
+  readonly name: string;
+  /** `owner/name`. */
+  readonly repository: string;
+}
+
+/** `"web-shop"` or `` `web-shop` `` without its quotes. */
+const unquote = (text: string): string =>
+  /^(["'`“‘])(.+)["'`”’]$/.exec(text)?.[2]?.trim() ?? text;
+
+/** `web-shop` or `adrianeyre/web-shop`: one word, as a repository's name is. */
+const repositoryShaped = /^[\w.-]+(?:\/[\w.-]+)?$/;
+
+/**
+ * "release", or "release" and the Floor's name or its repository's, with
+ * or without its owner (FR-309); undefined for a message that is neither
+ * that nor "release" and one other word, which is taken for another
+ * repository's name.
+ */
+function readRelease(
+  normalised: string,
+  floor: CommandFloor | undefined,
+): CommandReading | undefined {
+  const [, verb = "", rest = ""] =
+    /^([a-z]+)(?:\s+(.+))?$/.exec(normalised) ?? [];
+  // One letter wrong, missing, extra or swapped is a typo.
+  if (editDistance(verb, "release") > 1) {
+    return undefined;
+  }
+  const named = unquote(rest);
+  const repository = floor?.repository.toLowerCase() ?? "";
+  const known =
+    named === "" ||
+    [
+      floor === undefined ? "" : normalise(floor.name),
+      repository,
+      repository.split("/")[1] ?? "",
+    ].includes(named);
+  if (known) {
+    const command: ManagerCommand = { kind: "release" };
+    return verb === "release"
+      ? { kind: "command", command, understood: describeCommand(command) }
+      : {
+          kind: "refused",
+          hint: 'I did not understand that. Did you mean "release"?',
+        };
+  }
+  return verb === "release" && repositoryShaped.test(named)
+    ? {
+        kind: "refused",
+        hint: `${
+          floor === undefined
+            ? "A release is of this Floor's repository"
+            : `This Floor releases ${floor.repository} only`
+        }: type "release" on its own, or ask on the Floor of the repository you mean.`,
+      }
+    : undefined;
+}
+
+/**
+ * Reads one of the Owner's messages, typed on `floor`: a command, a
+ * refused one, or neither.
+ */
+export function readManagerCommand(
+  text: string,
+  floor?: CommandFloor,
+): CommandReading {
   const normalised = normalise(text);
+  const release = readRelease(normalised, floor);
+  if (release !== undefined) {
+    return release;
+  }
   const tokens = tokenise(normalised);
   const reading = read(normalised);
   if (reading.kind !== "message") {

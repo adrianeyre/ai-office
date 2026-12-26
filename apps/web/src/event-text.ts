@@ -113,6 +113,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "pull_request.opened": "Pull request opened",
   "owner.comment": "Owner Comment",
   "pull_request.merged": "Pull request merged",
+  "release.published": "Release published",
   "pull_request.held_back": "Pull request held back",
   "review.posted": "Review posted",
   "review.dependent_code": "Dependent Code",
@@ -302,6 +303,7 @@ export const eventTypeGroups: readonly {
       "pull_request.held_back",
     ],
   },
+  { label: "Releases", types: ["release.published"] },
   { label: "Model calls", types: ["model_call.completed"] },
   {
     label: "Notices",
@@ -1053,6 +1055,8 @@ export function describeEvent(
       return `Issue #${String(event.issue)} "${event.title}" filed from Grilling Session ${String(event.sessionId)}, drafted by ${agent(event.agentId)}${event.blockedBy.length === 0 ? "" : `, blocked by ${event.blockedBy.map((number) => `#${String(number)}`).join(", ")}`}.`;
     case "pull_request.merged":
       return `Pull request #${String(event.pullRequest)} for #${String(event.issue)} merged by the GitHub App, ${event.by === "owner" ? "as the Owner approved it" : "as the Merge Policy allowed"}.`;
+    case "release.published":
+      return `${event.tag} released, as the Owner approved it, with ${String(event.pullRequests)} pull request${event.pullRequests === 1 ? "" : "s"}${event.anyway ? ", though a check on its commit had not passed" : ""}.`;
     case "pull_request.held_back": {
       const why = [
         ...(event.path === undefined || event.pattern === undefined

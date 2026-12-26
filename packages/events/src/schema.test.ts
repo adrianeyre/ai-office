@@ -42,6 +42,7 @@ describe("officeEventSchema", () => {
         "push",
         "qa",
         "recurring_goal",
+        "release",
         "repository",
         "review",
         "role",
