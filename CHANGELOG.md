@@ -1,3 +1,9 @@
+## [2.8.1](https://github.com/adrianeyre/ai-office/compare/v2.8.0...v2.8.1) (2026-12-26)
+
+### Bug Fixes
+
+* **web:** line up the services in Add an MCP Server ([3de1a6f](https://github.com/adrianeyre/ai-office/commit/3de1a6ff5a642d695cb3a7319a77bb001cdb2a85))
+
 ## [2.8.0](https://github.com/adrianeyre/ai-office/compare/v2.7.0...v2.8.0) (2026-12-26)
 
 ### Features
