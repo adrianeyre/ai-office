@@ -953,27 +953,22 @@ export async function serveFakeGitHub(
       body: items.map(({ name, sha }) => ({ name, commit: { sha } })),
     };
   });
-  repoRoute(
-    "GET",
-    "/git/ref/:rest",
-    "contents",
-    async ({ repo, params }) => {
-      const ref = params[0] ?? "";
-      if (!ref.startsWith("tags/")) {
-        throw new HttpError(422, "The fake only reads tags");
-      }
-      const tag = await repo.getTag(ref.slice("tags/".length));
-      if (tag === undefined) {
-        throw new HttpError(404, "Not Found");
-      }
-      return {
-        body: {
-          ref: `refs/tags/${tag.name}`,
-          object: { type: "commit", sha: tag.sha },
-        },
-      };
-    },
-  );
+  repoRoute("GET", "/git/ref/:rest", "contents", async ({ repo, params }) => {
+    const ref = params[0] ?? "";
+    if (!ref.startsWith("tags/")) {
+      throw new HttpError(422, "The fake only reads tags");
+    }
+    const tag = await repo.getTag(ref.slice("tags/".length));
+    if (tag === undefined) {
+      throw new HttpError(404, "Not Found");
+    }
+    return {
+      body: {
+        ref: `refs/tags/${tag.name}`,
+        object: { type: "commit", sha: tag.sha },
+      },
+    };
+  });
   repoRoute(
     "GET",
     "/releases/tags/:rest",
