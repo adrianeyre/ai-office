@@ -1,3 +1,9 @@
+## [2.10.0](https://github.com/adrianeyre/ai-office/compare/v2.9.0...v2.10.0) (2026-12-26)
+
+### Features
+
+* **mcp:** the MCP Catalogue, 155 services by name, category and type ([bd770c5](https://github.com/adrianeyre/ai-office/commit/bd770c50252873f8a2a62d68e2f7ff63c6824fe5))
+
 ## [2.9.0](https://github.com/adrianeyre/ai-office/compare/v2.8.1...v2.9.0) (2026-12-26)
 
 ### Features
