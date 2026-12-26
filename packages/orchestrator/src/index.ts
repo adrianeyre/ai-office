@@ -1472,3 +1472,13 @@ export {
   memoryRequestInboxStore,
   type RequestInboxStore,
 } from "./request-inbox/store.ts";
+export {
+  createOfficeSearch,
+  type OfficeSearch,
+  type OfficeSearchOptions,
+} from "./office-search/office-search.ts";
+export {
+  databaseOfficeSearchStore,
+  memoryOfficeSearchStore,
+  type OfficeSearchStore,
+} from "./office-search/store.ts";

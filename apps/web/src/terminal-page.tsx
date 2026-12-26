@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { PageHeader } from "@/components/ui/page-header.tsx";
 
+import { FoundMessage } from "./found-in-search.tsx";
 import { DirectChatPanel, directChatQuery } from "./direct-chat.tsx";
 
 // The Terminal: the Owner talks with the AI itself, outside any Floor, as
@@ -11,7 +12,14 @@ import { DirectChatPanel, directChatQuery } from "./direct-chat.tsx";
 
 const terminal = { kind: "terminal" } as const;
 
-export function TerminalPage() {
+export function TerminalPage({
+  message,
+  onBack,
+}: {
+  /** A message to show, as Office Search opens it. */
+  readonly message?: number | undefined;
+  readonly onBack?: () => void;
+} = {}) {
   const { data } = useQuery(directChatQuery(terminal));
   return (
     <section className="flex h-full flex-col gap-4">
@@ -30,7 +38,17 @@ export function TerminalPage() {
           </>
         }
       />
-      <DirectChatPanel place={terminal} terminal className="h-[70vh]" />
+      {message === undefined ? (
+        <DirectChatPanel place={terminal} terminal className="h-[70vh]" />
+      ) : (
+        <FoundMessage
+          chat="direct"
+          id={message}
+          name="The AI"
+          floorId={null}
+          onBack={() => onBack?.()}
+        />
+      )}
     </section>
   );
 }

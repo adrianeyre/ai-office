@@ -2017,3 +2017,30 @@ export {
   type RequestInbox,
   type RequestInboxErrorCode,
 } from "./request-inbox.ts";
+export {
+  extractOf,
+  foundChats,
+  foundConversationSchema,
+  matchesWords,
+  maxSearchLength,
+  maxSearchResults,
+  officeSearchRequestSchema,
+  searchKindNames,
+  searchKinds,
+  searchResultSchema,
+  searchResultsSchema,
+  searchWordsOf,
+  wordsOf,
+  type FoundChat,
+  type FoundConversation,
+  type OfficeSearchRequest,
+  type SearchKind,
+  type SearchResult,
+  type SearchResults,
+} from "./office-search.ts";
+export {
+  floorSettingsCatalogue,
+  officeSettingsCatalogue,
+  settingHref,
+  type CataloguedSetting,
+} from "./settings-catalogue.ts";

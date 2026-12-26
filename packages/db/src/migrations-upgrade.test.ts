@@ -81,6 +81,7 @@ describe("upgrading a database from the previous release", () => {
           "0006_corrections.sql",
           "0007_security_alerts.sql",
           "0008_request_inbox.sql",
+          "0009_office_search.sql",
         ],
       });
 

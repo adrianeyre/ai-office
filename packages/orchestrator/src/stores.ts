@@ -148,6 +148,11 @@ import {
   type SecurityAlertStore,
 } from "./security-alerts/store.ts";
 import {
+  databaseOfficeSearchStore,
+  memoryOfficeSearchStore,
+  type OfficeSearchStore,
+} from "./office-search/store.ts";
+import {
   databaseRequestInboxStore,
   memoryRequestInboxStore,
   type RequestInboxStore,
@@ -258,6 +263,8 @@ export interface OfficeStores {
   readonly securityAlerts: SecurityAlertStore;
   /** The Request Inbox's issues the Owner adopted or dismissed (FR-325). */
   readonly requestInbox: RequestInboxStore;
+  /** Office Search's index (Office search PRD, FR-327). */
+  readonly search: OfficeSearchStore;
   /** Each Floor's Hooks and their runs (Guidelines PRD, FR-118 to FR-121). */
   readonly hooks: HookStore;
   /** How each piece of work turned out, for the Scorecard (FR-126). */
@@ -325,6 +332,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   corrections: databaseCorrectionStore(db),
   securityAlerts: databaseSecurityAlertStore(db),
   requestInbox: databaseRequestInboxStore(db),
+  search: databaseOfficeSearchStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
   recurringGoals: databaseRecurringGoalStore(db),
@@ -382,23 +390,29 @@ export function memoryStores(): OfficeStores & {
   const agents = memoryAgentStore(roles);
   // A message's attachments are bound to it as it is kept (FR-24).
   const chatAttachments = memoryChatAttachmentStore();
+  // Read by Office Search's index too.
+  const floors = memoryFloorStore(agents);
+  const managerChat = memoryManagerChatStore({ attachments: chatAttachments });
+  const directChats = memoryDirectChatStore();
+  const notices = memoryNoticeStore();
+  const batches = memoryBatchStore();
   return {
     office: memoryOfficeSettingsStore(),
     aiProviders: memoryAiProviderSettingsStore(),
-    floors: memoryFloorStore(agents),
+    floors,
     agents,
     roles,
     floorTemplates: memoryFloorTemplateStore(),
-    notices: memoryNoticeStore(),
+    notices,
     tokenCaps: memoryTokenCapStore(),
     capPauses: memoryCapPauseStore(),
     floorStops: memoryFloorStopStore(),
     reviews: memoryReviewLoopStore(),
     skills: memorySkillStore(),
-    managerChat: memoryManagerChatStore({ attachments: chatAttachments }),
+    managerChat,
     chatAttachments,
     managerChatSessions: memoryManagerChatSessionStore(),
-    directChats: memoryDirectChatStore(),
+    directChats,
     grilling: memoryGrillingStore(),
     statusUpdates: memoryStatusUpdateStore(),
     triage: memoryTriageStore(),
@@ -411,10 +425,17 @@ export function memoryStores(): OfficeStores & {
     corrections: memoryCorrectionStore(),
     securityAlerts: memorySecurityAlertStore(),
     requestInbox: memoryRequestInboxStore(),
+    search: memoryOfficeSearchStore({
+      floors,
+      managerChat,
+      directChats,
+      notices,
+      batches,
+    }),
     hooks: memoryHookStore(),
     scorecards: memoryScorecardStore(),
     recurringGoals: memoryRecurringGoalStore(),
-    batches: memoryBatchStore(),
+    batches,
     workTurns: memoryWorkTurnsStore(),
     memory: memoryMemoryStore(),
     officeMemory,

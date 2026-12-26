@@ -1072,6 +1072,84 @@ export const handledRequests = pgTable(
   ],
 );
 
+/** Words Postgres searches, as `tsvector`. */
+const tsvector = customType<{ data: string }>({
+  dataType: () => "tsvector",
+});
+
+// What Office Search finds (Office search PRD, FR-327 to FR-335): one row
+// for each issue, chat message, Batch's latest Plan, Notice and Guideline
+// in force, its text redacted before it is written here. It refers to what
+// it came from, so whatever deletes that, such as retention, deletes this
+// in the same transaction. Settings are not kept here: their names are in
+// the code.
+export const searchEntries = pgTable(
+  "search_entries",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    /** What it came from, such as `issue:web-shop:12` or `notice:<id>`. */
+    ref: text("ref").notNull(),
+    /** `issue`, `chat`, `plan`, `notice` or `guideline`. */
+    kind: text("kind").notNull(),
+    /** Null for the Terminal's messages and the whole Office's Notices. */
+    floorId: text("floor_id").references(() => floors.id, {
+      onDelete: "cascade",
+    }),
+    managerMessageId: bigint("manager_message_id", {
+      mode: "number",
+    }).references(() => managerChatMessages.id, { onDelete: "cascade" }),
+    directMessageId: bigint("direct_message_id", {
+      mode: "number",
+    }).references(() => directChatMessages.id, { onDelete: "cascade" }),
+    noticeId: text("notice_id").references(() => notices.id, {
+      onDelete: "cascade",
+    }),
+    batchId: bigint("batch_id", { mode: "number" }).references(
+      () => batches.id,
+      { onDelete: "cascade" },
+    ),
+    /** The version of the Plan, for `plan`. */
+    planVersion: integer("plan_version"),
+    /** Its number, for `issue`. */
+    issue: integer("issue"),
+    /** Its address on GitHub, for `issue`. */
+    url: text("url"),
+    /** The Agent of a direct chat. */
+    agentId: text("agent_id"),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    words: tsvector("words").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("search_entries_ref_unique").on(table.ref),
+    index("search_entries_words_idx").using("gin", table.words),
+    index("search_entries_floor_idx").on(table.floorId, table.kind),
+    index("search_entries_issue_idx").on(table.issue),
+    index("search_entries_manager_message_idx").on(table.managerMessageId),
+    index("search_entries_direct_message_idx").on(table.directMessageId),
+    index("search_entries_notice_idx").on(table.noticeId),
+    index("search_entries_batch_idx").on(table.batchId),
+    check(
+      "search_entries_source",
+      sql`(${table.kind} = 'chat') = (num_nonnulls(${table.managerMessageId}, ${table.directMessageId}) = 1) AND (${table.kind} = 'notice') = (${table.noticeId} IS NOT NULL) AND (${table.kind} = 'plan') = (${table.batchId} IS NOT NULL AND ${table.planVersion} IS NOT NULL) AND (${table.kind} = 'issue') = (${table.issue} IS NOT NULL AND ${table.url} IS NOT NULL) AND ${table.kind} IN ('issue', 'chat', 'plan', 'notice', 'guideline')`,
+    ),
+  ],
+);
+
+// How far each Floor's issues have been read from GitHub for Office Search
+// (FR-334): those changed since `read_at` are read next, and all of them
+// once a day, so one deleted on GitHub goes.
+export const searchIssueReads = pgTable("search_issue_reads", {
+  floorId: text("floor_id")
+    .primaryKey()
+    .references(() => floors.id, { onDelete: "cascade" }),
+  readAt: timestamp("read_at", { withTimezone: true }).notNull(),
+  allReadAt: timestamp("all_read_at", { withTimezone: true }).notNull(),
+});
+
 // The office Role library (PRD FR-98, ADR 0003): Roles are data, each on
 // one of the four fixed Stages. An Agent fills a Role from here; editing a
 // Role changes every Agent with it. The schema (src/schema-extras.sql) seeds the

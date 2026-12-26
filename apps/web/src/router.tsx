@@ -189,20 +189,47 @@ const agentLiveRoute = createRoute({
   },
 });
 
+/** A chat's search: a message to show, as Office Search opens it. */
+const messageSearch = z.coerce
+  .number()
+  .int()
+  .positive()
+  .optional()
+  .catch(undefined);
+const chatSearchSchema = z.object({ message: messageSearch });
+
 const agentChatRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/floors/$floorId/agents/$agentId/chat",
   staticData: { title: "Agent chat" },
+  validateSearch: (search) => chatSearchSchema.parse(search),
   component: function AgentChatRoute() {
     const params: unknown = agentChatRoute.useParams();
     const { floorId, agentId } = agentParamsSchema.parse(params);
-    return <AgentChatPage key={agentId} floorId={floorId} agentId={agentId} />;
+    const search: unknown = agentChatRoute.useSearch();
+    const { message } = chatSearchSchema.parse(search);
+    const navigate = agentChatRoute.useNavigate();
+    return (
+      <AgentChatPage
+        key={agentId}
+        floorId={floorId}
+        agentId={agentId}
+        message={message}
+        onBack={() => {
+          void navigate({ search: {} });
+        }}
+      />
+    );
   },
 });
 
-/** The Manager chat's search: a Skill to put in its box, as running one elsewhere asks. */
+/**
+ * The Manager chat's search: a Skill to put in its box, as running one
+ * elsewhere asks, and a message to show, as Office Search opens it.
+ */
 const managerChatSearchSchema = z.object({
   skill: z.string().regex(skillNamePattern).optional().catch(undefined),
+  message: messageSearch,
 });
 
 const managerChatRoute = createRoute({
@@ -214,7 +241,7 @@ const managerChatRoute = createRoute({
     const params: unknown = managerChatRoute.useParams();
     const { floorId } = floorParamsSchema.parse(params);
     const search: unknown = managerChatRoute.useSearch();
-    const { skill } = managerChatSearchSchema.parse(search);
+    const { skill, message } = managerChatSearchSchema.parse(search);
     const navigate = managerChatRoute.useNavigate();
     const onSkillTaken = useCallback(() => {
       void navigate({ search: {}, replace: true });
@@ -225,6 +252,10 @@ const managerChatRoute = createRoute({
         floorId={floorId}
         skill={skill}
         onSkillTaken={onSkillTaken}
+        message={message}
+        onBack={() => {
+          void navigate({ search: {} });
+        }}
       />
     );
   },
@@ -620,7 +651,20 @@ const terminalRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/terminal",
   staticData: { title: "Terminal" },
-  component: TerminalPage,
+  validateSearch: (search) => chatSearchSchema.parse(search),
+  component: function TerminalRoute() {
+    const search: unknown = terminalRoute.useSearch();
+    const { message } = chatSearchSchema.parse(search);
+    const navigate = terminalRoute.useNavigate();
+    return (
+      <TerminalPage
+        message={message}
+        onBack={() => {
+          void navigate({ search: {} });
+        }}
+      />
+    );
+  },
 });
 
 const activityRoute = createRoute({

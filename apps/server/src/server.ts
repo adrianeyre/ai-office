@@ -67,6 +67,7 @@ import {
   createScorecardRecorder,
   createRecurringGoals,
   createCorrections,
+  createOfficeSearch,
   createSecurityAlerts,
   createCorrectionRuns,
   createGuidelineProposals,
@@ -1618,8 +1619,26 @@ export async function startOffice(
       );
     },
   });
+  // Office Search's index of every Floor, kept up to date in the background
+  // (Office search PRD, FR-334).
+  const officeSearch = createOfficeSearch({
+    store: stores.search,
+    floors: stores.floors,
+    agents: stores.agents,
+    notices: stores.notices,
+    github,
+    guidelines: (floor) => guidelineApprovals.approved(floor),
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "Office Search's index was not brought up to date; trying again soon.",
+      );
+    },
+  });
   const app = await buildApp({
     securityAlerts,
+    officeSearch,
     floorStops,
     logger,
     ...(options.versionCheck === undefined
@@ -2619,6 +2638,7 @@ export async function startOffice(
     await recurringGoals.stop();
     await correctionRuns.stop();
     await securityAlerts.stop();
+    await officeSearch.stop();
     capEnforcement.stop();
     workingAgents.stop();
     await intake.stop();
@@ -2714,6 +2734,7 @@ export async function startOffice(
   recurringGoals.start();
   correctionRuns.start();
   securityAlerts.start();
+  officeSearch.start();
   await communications
     .start()
     .then(async () =>

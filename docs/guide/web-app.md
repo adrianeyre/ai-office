@@ -134,6 +134,26 @@ page scrolls.
   blocked site data) the navigation is in its first order and expanded. An
   item added to AI Office later goes at the end of a saved order.
 
+### Office Search
+
+Press Ctrl+K, or Cmd+K on a Mac, on any page to search every Floor at once
+([PRD](../product-requirements-document/office-search.md)). The **Search**
+button in the menu does the same, and on a phone it is at the top of the page.
+
+- **What it finds:** issues, chats, Plans, Notices, Guidelines and settings.
+  Every word must match, whole or by its start.
+- **Order:** an exact issue number or title, then the best match, then the
+  newest. It shows 50 at most, and says when there are more.
+- **Narrow** by kind and by Floor. Archived Floors are left out unless
+  **Include archived Floors** is ticked.
+- **Opening:** the arrow keys choose and Enter opens. A chat opens at its
+  message, a closed Notice too, and a setting at its place on its page. Issues
+  open on GitHub.
+
+The index (`search_entries`) is brought up to date every half a minute, and
+issues from GitHub within ten minutes. Text is redacted before it is indexed
+and again before it is shown. What retention deletes leaves the index with it.
+
 ### The Office's colour palette
 
 The 3D Office and the 2D UI share one colour palette (PRD §7): `palette` in

@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/ui/page-header.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { cn, selectClass } from "@/lib/utils.ts";
 
+import { FoundNotice } from "./found-in-search.tsx";
 import { postJson, readApiError } from "./api.ts";
 import { AgentLink } from "./agent-link.tsx";
 import { floorQuery, floorsQuery } from "./floors.ts";
@@ -262,6 +263,15 @@ export function NoticeBoardPage({
   useLiveNotices();
   const { data: floors } = useQuery(floorsQuery);
   const { data: notices, isError } = useQuery(noticesQuery(floorId));
+  // The highlighted Notice was on the board: once the Owner closes it here,
+  // it only leaves. One closed before is shown as Office Search found it.
+  const [boarded, setBoarded] = useState<string>();
+  if (
+    highlight !== boarded &&
+    notices?.some(({ id }) => id === highlight) === true
+  ) {
+    setBoarded(highlight);
+  }
   // A Floor no longer in use, such as an archived one, is named too.
   const unlisted =
     floorId !== undefined &&
@@ -311,6 +321,9 @@ export function NoticeBoardPage({
           The Notices could not be loaded.
         </p>
       )}
+      {highlight !== undefined &&
+        notices !== undefined &&
+        boarded !== highlight && <FoundNotice key={highlight} id={highlight} />}
       {notices?.length === 0 && (
         <p className="text-muted-foreground">
           No Notices. Nothing needs you right now.

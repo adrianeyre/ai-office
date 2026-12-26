@@ -39,6 +39,7 @@ import { SaveAsTemplateCard } from "./floor-templates-page.tsx";
 import { GuidelinesCard } from "./guidelines-card.tsx";
 import { HooksCard } from "./hooks-card.tsx";
 import { RecurringGoalsCard } from "./recurring-goals-card.tsx";
+import { SettingsPlace } from "./found-in-search.tsx";
 import { RequestInboxCard } from "./request-inbox-card.tsx";
 import { SecurityAlertsCard } from "./security-alerts-card.tsx";
 import {
@@ -999,8 +1000,12 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <RecurringGoalsCard floor={floor} />
       <RequestInboxCard floor={floor} />
       <SecurityAlertsCard floor={floor} />
-      <FloorSkillsCard floor={floor} />
-      <FloorSecretsCard floor={floor} />
+      <SettingsPlace id="floor-skills">
+        <FloorSkillsCard floor={floor} />
+      </SettingsPlace>
+      <SettingsPlace id="floor-secrets">
+        <FloorSecretsCard floor={floor} />
+      </SettingsPlace>
       {!archived && <SaveAsTemplateCard floor={floor} />}
       {!archived && (
         <ArchiveSection floor={floor} csrfToken={session?.csrfToken} />

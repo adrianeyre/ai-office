@@ -1330,6 +1330,32 @@ CREATE TABLE "scorecard_records" (
 	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."owner_rounds" >= 0 AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
 );
 
+CREATE TABLE "search_entries" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "search_entries_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"ref" text NOT NULL,
+	"kind" text NOT NULL,
+	"floor_id" text,
+	"manager_message_id" bigint,
+	"direct_message_id" bigint,
+	"notice_id" text,
+	"batch_id" bigint,
+	"plan_version" integer,
+	"issue" integer,
+	"url" text,
+	"agent_id" text,
+	"title" text NOT NULL,
+	"body" text NOT NULL,
+	"words" "tsvector" NOT NULL,
+	"at" timestamp with time zone NOT NULL,
+	CONSTRAINT "search_entries_source" CHECK (("search_entries"."kind" = 'chat') = (num_nonnulls("search_entries"."manager_message_id", "search_entries"."direct_message_id") = 1) AND ("search_entries"."kind" = 'notice') = ("search_entries"."notice_id" IS NOT NULL) AND ("search_entries"."kind" = 'plan') = ("search_entries"."batch_id" IS NOT NULL AND "search_entries"."plan_version" IS NOT NULL) AND ("search_entries"."kind" = 'issue') = ("search_entries"."issue" IS NOT NULL AND "search_entries"."url" IS NOT NULL) AND "search_entries"."kind" IN ('issue', 'chat', 'plan', 'notice', 'guideline'))
+);
+
+CREATE TABLE "search_issue_reads" (
+	"floor_id" text PRIMARY KEY NOT NULL,
+	"read_at" timestamp with time zone NOT NULL,
+	"all_read_at" timestamp with time zone NOT NULL
+);
+
 CREATE TABLE "security_alert_issues" (
 	"id" text PRIMARY KEY NOT NULL,
 	"floor_id" text NOT NULL,
@@ -1505,6 +1531,12 @@ ALTER TABLE "review_verdicts" ADD CONSTRAINT "review_verdicts_floor_id_floors_id
 ALTER TABLE "role_memory" ADD CONSTRAINT "role_memory_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "role_memory" ADD CONSTRAINT "role_memory_role_roles_id_fk" FOREIGN KEY ("role") REFERENCES "public"."roles"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "roles" ADD CONSTRAINT "roles_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_manager_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("manager_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_direct_message_id_direct_chat_messages_id_fk" FOREIGN KEY ("direct_message_id") REFERENCES "public"."direct_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_notice_id_notices_id_fk" FOREIGN KEY ("notice_id") REFERENCES "public"."notices"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "search_issue_reads" ADD CONSTRAINT "search_issue_reads_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "security_alert_issues" ADD CONSTRAINT "security_alert_issues_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "security_alert_reads" ADD CONSTRAINT "security_alert_reads_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "security_alerts" ADD CONSTRAINT "security_alerts_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
@@ -1579,6 +1611,14 @@ CREATE UNIQUE INDEX "review_verdicts_one_per_round" ON "review_verdicts" USING b
 CREATE INDEX "role_memory_floor_idx" ON "role_memory" USING btree ("floor_id","role","id");
 CREATE UNIQUE INDEX "roles_name_unique" ON "roles" USING btree ("name") WHERE "roles"."floor_id" IS NULL;
 CREATE INDEX "scorecard_records_ended_at" ON "scorecard_records" USING btree ("ended_at");
+CREATE UNIQUE INDEX "search_entries_ref_unique" ON "search_entries" USING btree ("ref");
+CREATE INDEX "search_entries_words_idx" ON "search_entries" USING gin ("words");
+CREATE INDEX "search_entries_floor_idx" ON "search_entries" USING btree ("floor_id","kind");
+CREATE INDEX "search_entries_issue_idx" ON "search_entries" USING btree ("issue");
+CREATE INDEX "search_entries_manager_message_idx" ON "search_entries" USING btree ("manager_message_id");
+CREATE INDEX "search_entries_direct_message_idx" ON "search_entries" USING btree ("direct_message_id");
+CREATE INDEX "search_entries_notice_idx" ON "search_entries" USING btree ("notice_id");
+CREATE INDEX "search_entries_batch_idx" ON "search_entries" USING btree ("batch_id");
 CREATE INDEX "security_alert_issues_floor_idx" ON "security_alert_issues" USING btree ("floor_id","key");
 CREATE INDEX "security_alerts_issue_idx" ON "security_alerts" USING btree ("issue_id");
 CREATE INDEX "sessions_expires_at_idx" ON "sessions" USING btree ("expires_at");

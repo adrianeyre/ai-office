@@ -71,6 +71,7 @@ import {
   createFloorSkills,
   createGuidelineApprovals,
   createGuidelineProposals,
+  createOfficeSearch,
   createRequestInbox,
   createSecurityAlerts,
   createGuidelinesAdmin,
@@ -108,6 +109,7 @@ import {
   type ModelClient,
   type GuidelineApprovals,
   type GuidelineProposals,
+  type OfficeSearch,
   type SecurityAlerts,
   type HookRunner,
   type RecurringGoals,
@@ -196,6 +198,7 @@ import { directChatUsageOf } from "./direct-chats/usage.ts";
 import { registerGuidelineRoutes } from "./guidelines/routes.ts";
 import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
+import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
 import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
@@ -319,6 +322,8 @@ export interface AppOptions {
   readonly guidelineProposals?: GuidelineProposals;
   /** Files issues for Security Alerts; made here, not started, when not given. */
   readonly securityAlerts?: SecurityAlerts;
+  /** Office Search; when absent, one over the stores that is never updated. */
+  readonly officeSearch?: OfficeSearch;
   /**
    * Runs each Floor's Hooks (Guidelines PRD, FR-118 to FR-120; ADR 0016).
    * The server passes the one it started; made from `stores`, `models`,
@@ -1109,6 +1114,21 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // Each Floor's Recurring Goals (FR-136, ADR 0018): made and changed only
   // by the Owner, in the Floor admin's Recurring Goals card.
   const timeZone = async () => (await officeSettings.ownerProfile()).timeZone;
+  registerOfficeSearchRoutes(app, {
+    search:
+      options.officeSearch ??
+      createOfficeSearch({
+        store: stores.search,
+        floors: stores.floors,
+        agents: stores.agents,
+        notices: stores.notices,
+        github: options.github ?? createLiveGitHub(),
+        ...(options.redactor === undefined
+          ? {}
+          : { redactor: options.redactor }),
+        now,
+      }),
+  });
   registerRequestInboxRoutes(app, {
     requestInbox: createRequestInbox({
       store: stores.requestInbox,
