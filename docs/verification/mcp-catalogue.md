@@ -74,6 +74,8 @@ For #193, on 2026-12-26, on macOS, with `main` at `7b74fed` merged:
 | `pnpm typecheck` | Passes |
 | ESLint and Prettier on this branch's files | Pass |
 | `e2e/tests/mcp-servers.spec.ts` | 4 passed |
+| `pnpm test`, all but the image build (`deployment`), in four parts | 9,010 passed, 33 failed and 22 skipped, on a busy machine. Run again with less at once, or with the clock at UTC, all but 2 of the 33 passed |
+| The 2 left: one in `merge-loop.test.ts`, one in `previews.test.ts` | Time out on this Mac, and do the same on `main` without this work. They pass in CI |
 
 For #185 to #190:
 
