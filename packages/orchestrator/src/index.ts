@@ -472,6 +472,13 @@ export {
   type ReviewerPromptInput,
 } from "./review/prompt.ts";
 export { reviewersDiffLimit } from "./review/diff-limit.ts";
+export {
+  createDependentCodeFinder,
+  type DependentCode,
+  type DependentCodeFinder,
+  type DependentCodeFinderOptions,
+  type DependentCodeRequest,
+} from "./review/dependent-code.ts";
 export { parseVerdict, type ParsedVerdict } from "./review/verdict.ts";
 export {
   changedLines,

@@ -1054,6 +1054,29 @@ const reviewPosted = event("review.posted", {
   url: z.url(),
 });
 
+/** The most names a `review.dependent_code` event lists. */
+export const maxDependentCodeEventNames = 50;
+// Dependent Code (PRD FR-201): a review round's one search for lines
+// elsewhere in the repository that use a name its pull request changes or
+// removes. It never holds the lines themselves.
+const reviewDependentCode = event("review.dependent_code", {
+  floorId,
+  issue,
+  pullRequest: issue,
+  /** The round of the Review Loop, from 1. */
+  round: z.number().int().positive(),
+  outcome: z.enum(["searched", "failed", "timed_out"]),
+  /** The names searched for: the first of them, and how many in all. */
+  names: z.array(z.string().max(200)).max(maxDependentCodeEventNames),
+  namesTotal: count,
+  /** The matches found, and the most of them any reviewer was shown. */
+  matches: count,
+  shown: count,
+  durationMs: count,
+  /** Why it failed or ran out of time. */
+  reason: z.string().max(500).optional(),
+});
+
 // Proofs (Proofs, Plan Checks and Sweeps PRD, FR-152 to FR-159; ADR
 // 0021): each Command or Test Proof a blocking comment carried, run on a
 // throwaway copy of the pull request's head in the coder's sandbox, with
@@ -1604,6 +1627,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   pullRequestMerged,
   pullRequestHeldBack,
   reviewPosted,
+  reviewDependentCode,
   reviewProofHeld,
   reviewProofFailed,
   reviewProofCouldNotRun,

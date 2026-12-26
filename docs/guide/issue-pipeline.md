@@ -856,7 +856,52 @@ holds the issue while they review, all at once:
    diff is 50,124 characters, more than the 29,008 a 32,768-token context
    window holds"). No reviewer is asked and no approval is recorded, so
    the Merge Policy never merges it on an approval of part of it.
-3. **A verdict, checked.** The answer must be one JSON object that
+3. **Dependent Code** (PRD FR-196 to FR-201). A change can break code in a
+   file it doesn't touch, so each round searches the rest of the
+   repository once, for all its reviewers, and every Agent in the review
+   Stage is shown the lines that use a name the pull request changes or
+   removes. This happens on every Floor; there is no setting.
+   - **The names** (`changedNames`) come from the diff by fixed rules:
+     functions, classes, types and constants declared on an added or
+     removed line, and the one around each changed line, when declared at
+     the top level of a file or marked `export`, `pub` or `public`.
+     TypeScript, JavaScript, Python, Go, Rust and Java are read; a file in
+     another language gives no names. On a Batch's shared branch, only this
+     issue's changes give names.
+   - **The search** (`createDependentCodeFinder`) is `git grep`, for whole
+     words, over a temporary clone of the pull request's head commit. The
+     clone is made with a read-only token, which is revoked when the clone
+     is deleted. Every file is searched, in any language, except the
+     changed files whose whole text the reviewers are given: one that is
+     cut, or past the 20 whose text is sent, is searched too.
+   - **What is shown.** Removed names come first, then those with the
+     fewest matches. Within a name, product code comes first, then tests,
+     imports and prose (such as Markdown), at most 10 lines. Each has its
+     path, line number, text (cut at 200 characters) and, where Git can
+     tell, the function it is in. A name with more than 50 matches shows
+     only how many.
+   - **Its limits.** The section is at most 12,000 characters, and at most
+     a tenth of a small known context window, where its room comes out of
+     the changed files' half. The diff's limit never changes. The last
+     line says how many matches were left out.
+   - **How it is used.** The lines are quoted as untrusted text. The
+     matches are by text, so a line may use another thing of the same
+     name, and the prompt says so. A reviewer may block for breaking
+     Dependent Code, with its comment on the changed line that causes it,
+     naming the file and line it breaks. With
+     [Proofs required](#proofs), it needs a Proof like any other.
+   - **When it fails.** The clone and search have 60 seconds together. If
+     they fail or run out of time, the round goes on and the prompt says
+     that Dependent Code could not be searched for. No Notice is raised
+     and no round is used up. When there is no name or match, the prompt
+     says so in one line.
+
+   Each search is a `review.dependent_code` event in the Activity Feed,
+   such as "Dependent Code for PR #12: 4 names, 38 matches, 31 shown,
+   2.1 s". It has the first 50 names searched for and how many there were,
+   the matches found, the most any reviewer was shown, the time taken and,
+   if it failed or ran out of time, why. It never holds the matched lines.
+4. **A verdict, checked.** The answer must be one JSON object that
    `reviewVerdictSchema` (`@ai-office/shared`) accepts: `approve` or
    `changes_requested`, a summary, and comments, each `blocking` or
    `nit`, on a file and a line. An approval has no blocking comments;
@@ -865,7 +910,7 @@ holds the issue while they review, all at once:
    either, an action Notice ("Agent blocked: … gave no valid verdict")
    links the issue and pull request, and the issue is let go at
    `needs-review`.
-4. **Posted as the App.** Each verdict is a review on the pull request
+5. **Posted as the App.** Each verdict is a review on the pull request
    by the GitHub App (a comment review: the App cannot approve its own
    pull request; ADR 0002). Comments go inline on lines the diff shows,
    and in the review's body otherwise. `review.posted` records each one,

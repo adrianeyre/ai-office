@@ -77,6 +77,7 @@ import {
   createRepositoryMemory,
   createRoleMemoryReview,
   createSharedMemory,
+  createDependentCodeFinder,
   createReviewFlow,
   renameRetiredLabels,
   createFloorSkills,
@@ -1786,6 +1787,12 @@ export async function startOffice(
                         workDir: join(workDir, "proofs"),
                       }),
                     }),
+                // Dependent Code (FR-196 to FR-201): searched for once a
+                // round, over a temporary clone.
+                dependentCode: createDependentCodeFinder({
+                  github,
+                  workDir: join(workDir, "dependent-code"),
+                }),
                 floors: stores.floors,
                 agents: workingAgents,
                 issueSize: async (floorId, issue) =>

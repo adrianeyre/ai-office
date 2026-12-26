@@ -1564,6 +1564,101 @@ describe("event text", () => {
       { kind: "agent", floorId: "web-shop", agentId: "grace" },
     ]);
   });
+
+  it("says what each search for Dependent Code found, or why it could not", () => {
+    const searched: OfficeEvent = {
+      type: "review.dependent_code",
+      version: 1,
+      floorId: "web-shop",
+      issue: 4,
+      pullRequest: 12,
+      round: 2,
+      outcome: "searched",
+      names: ["total", "add", "size", "Item"],
+      namesTotal: 4,
+      matches: 38,
+      shown: 31,
+      durationMs: 2100,
+    };
+    const agent = () => "";
+    expect(describeEvent(searched, { agent })).toBe(
+      "Dependent Code for PR #12: 4 names, 38 matches, 31 shown, 2.1 s",
+    );
+    expect(
+      describeEvent(
+        { ...searched, names: ["total"], namesTotal: 1, matches: 1, shown: 1 },
+        { agent },
+      ),
+    ).toBe("Dependent Code for PR #12: 1 name, 1 match, 1 shown, 2.1 s");
+    const none = { ...searched, matches: 0, shown: 0 };
+    expect(describeEvent(none, { agent })).toBe(
+      "Dependent Code for PR #12: 4 names, 0 matches, 0 shown, 2.1 s",
+    );
+    expect(
+      describeEvent(
+        { ...none, outcome: "failed", reason: "Git could not clone it" },
+        { agent },
+      ),
+    ).toBe(
+      "Dependent Code for PR #12: 4 names, the search failed (Git could not clone it), 2.1 s",
+    );
+    expect(
+      describeEvent(
+        {
+          ...none,
+          outcome: "timed_out",
+          reason: "It took longer than 60 seconds",
+          durationMs: 60_012,
+        },
+        { agent },
+      ),
+    ).toBe(
+      "Dependent Code for PR #12: 4 names, the search ran out of time (It took longer than 60 seconds), 60.0 s",
+    );
+    expect(sourceLinks(searched, [])).toEqual([]);
+  });
+
+  it("shows a line for each outcome of a search for Dependent Code, beside the events there were", async () => {
+    const search = {
+      type: "review.dependent_code" as const,
+      version: 1 as const,
+      floorId: "web-shop",
+      issue: 4,
+      pullRequest: 12,
+      round: 1,
+      names: ["total"],
+      namesTotal: 1,
+      shown: 0,
+      durationMs: 1500,
+    } satisfies Partial<OfficeEvent>;
+    stubServer(50, [
+      ...log,
+      stored(6, { ...search, outcome: "searched", matches: 3, shown: 3 }),
+      stored(7, { ...search, outcome: "searched", matches: 0 }),
+      stored(8, {
+        ...search,
+        outcome: "failed",
+        matches: 0,
+        reason: "Git broke",
+      }),
+      stored(9, {
+        ...search,
+        outcome: "timed_out",
+        matches: 0,
+        reason: "It took too long",
+      }),
+    ]);
+    renderAt("/activity");
+    const shown = await texts();
+    expect(shown.slice(0, 4)).toEqual([
+      "Dependent Code for PR #12: 1 name, the search ran out of time (It took too long), 1.5 s",
+      "Dependent Code for PR #12: 1 name, the search failed (Git broke), 1.5 s",
+      "Dependent Code for PR #12: 1 name, 0 matches, 0 shown, 1.5 s",
+      "Dependent Code for PR #12: 1 name, 3 matches, 3 shown, 1.5 s",
+    ]);
+    expect(shown).toHaveLength(4 + log.length);
+  });
+
   it("says what QA found, and links its comment on GitHub", () => {
     const reported: OfficeEvent = {
       type: "qa.reported",
