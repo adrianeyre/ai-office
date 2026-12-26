@@ -295,6 +295,50 @@ screen, with the setup token
 - **Restarts:** every service has `restart: unless-stopped`, so the stack
   comes back after a reboot once Docker starts (it is enabled at boot).
 
+### Previews
+
+[Previews](../guide/issue-pipeline.md#previews) let you try a pull
+request's branch in your browser. They are off until you give them a
+domain of their own. Skip this if you do not want them.
+
+1. **Get a second domain**, a different site from AI Office's
+   ([ADR 0025](../architectural-decision-record/0025-previews-are-served-from-a-domain-of-their-own.md)).
+   With AI Office at `ai-office.example.com`, use a name under another
+   registered domain, such as `previews.example.net`. A name under
+   `example.com` is refused: browsers would treat a Preview's pages as AI
+   Office's neighbours. On Tailscale, a `ts.net` name cannot be used, as it
+   has no wildcard; use a domain you own.
+2. **Point its wildcard at the instance.** Add an `A` record for
+   `*.previews.example.net` with the Elastic IP (or, with Tailscale, the
+   instance's tailnet address). Each Preview has its own name under it.
+3. **Choose how Caddy gets certificates**, in `.env`:
+
+   | Variable | Value |
+   | --- | --- |
+   | `AI_OFFICE_PREVIEW_DOMAIN` | `previews.example.net` |
+   | `AI_OFFICE_PREVIEW_TLS` | `on_demand` (the default) or `files` |
+   | `AI_OFFICE_PREVIEW_CERT_DIR` | For `files`, the directory with `cert.pem` and `key.pem`. By default `./docker/caddy/preview-certs` |
+
+   - **`on_demand`:** Caddy asks Let's Encrypt for one certificate as each
+     Preview is first opened, which takes a few seconds. AI Office tells it
+     which names are live Previews, so nobody else can make it ask. It
+     needs port 80 open to everyone, as AI Office's own certificate does.
+     Let's Encrypt issues at most
+     [50 certificates a week](https://letsencrypt.org/docs/rate-limits/)
+     for one registered domain, so at most 50 Previews a week.
+   - **`files`:** your own wildcard certificate for
+     `*.previews.example.net`, such as one from Let's Encrypt's DNS
+     challenge. Use it for more than 50 Previews a week, or where port 80
+     is closed. `cert.pem` holds the certificate and its chain. Renewing it
+     is yours to do; then run
+     `docker compose --profile tls restart caddy`.
+4. **Start again:** `docker compose --profile tls up --detach --wait`.
+5. **Set the same domain in AI Office**, in General Settings' **Previews**
+   card, then each Floor's **Start command** and **Port** in its settings.
+
+The security group stays as it is: Previews use ports 443 and 80, and only
+the address you allowed reaches 443.
+
 ## 8. Turn on TOTP
 
 AI Office recommends it whenever it is not served from `localhost`
@@ -508,6 +552,7 @@ own.
 | GitHub's **Recent Deliveries** show `429` after forged ones      | `TRUST_PROXY` is not `1`, or `PROXY_SECRET` is not set, so the webhook route counts every sender's failed deliveries as Caddy's, GitHub's among them |
 | The app will not start: `TRUST_PROXY and PROXY_SECRET must be set together` | Set both in `.env`, or neither; then `docker compose --profile tls up --detach` again, so Caddy gets `PROXY_SECRET` too |
 | The session cookie is not marked `Secure`                       | `PUBLIC_URL` is not the `https://` address you use                                                                                            |
+| A Preview's tab says the connection is not secure, or never opens | The wildcard DNS record is missing, `AI_OFFICE_PREVIEW_DOMAIN` differs from General Settings' preview domain, or Let's Encrypt's weekly limit is reached: `docker compose logs caddy` |
 | Out of disk                                                     | Old images and build cache: `docker system df`, then the tidy-up in [Upgrade](#10-upgrade); or grow the volume and the filesystem              |
 
 ## See also

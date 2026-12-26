@@ -112,6 +112,10 @@ a test before it counts. Set it up in General Settings, and put one back with
 - **The AI Gateway.** One endpoint for every Agent and your own tools,
   balancing requests across your AI Accounts, with Token Caps, analytics
   and request history. See [The AI Gateway](docs/guide/ai-gateway.md).
+- **Seeing a change.** Each pull request shows its screens before and
+  after, and **Open preview** runs its branch for you to try. See
+  [Visual Evidence](docs/guide/issue-pipeline.md#visual-evidence) and
+  [Previews](docs/guide/issue-pipeline.md#previews).
 - **The issue pipeline.** Intake, triage, sandboxes, review, QA, the
   designer, docs, the Merge Policy and the Manager's watchdog. See
   [The issue pipeline](docs/guide/issue-pipeline.md).

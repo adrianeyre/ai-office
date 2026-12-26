@@ -1275,6 +1275,70 @@ change PRD, FR-250 to FR-256; `createVisualEvidence`).
   [Retention](running.md#retention) card. The **Storage** card shows what
   they take.
 
+### Previews
+
+To try a change rather than look at it, the Owner presses **Open preview**.
+AI Office runs the pull request's branch in a container of its own and
+opens it in a new tab (Seeing the change PRD, FR-257 to FR-266, ADR 0025;
+`createPreviews`).
+
+**Setting them up.**
+
+- Each Floor needs a **Start command** and a **Port**, in its settings
+  (`previewCommand` and `previewPort` in `PATCH /api/floors/:floorId`).
+  The command runs after the Floor's setup command, in a fresh clone, and
+  keeps running. The app must listen on `0.0.0.0`: `HOST` and `PORT` are
+  set to say so. **Suggest Start command and Port** asks the Manager to
+  read them from the repository's `verify` Skill, `package.json` or
+  README. Only the Owner saves them.
+- AI Office needs a **preview domain**, in General Settings' **Previews**
+  card (`GET` and `PUT /api/office/previews`). It must be a different site
+  from AI Office's own address: with AI Office at `office.example.com`,
+  `previews.example.net` will do, but `previews.example.com` is refused.
+  A local install needs none: it uses `*.localhost`. See
+  [Deploying to EC2](../processes/deploying-to-ec2.md#previews) for its DNS
+  and certificates.
+- Until both are set, **Open preview** says what is missing.
+
+**Opening one.** The button is wherever AI Office shows an open pull
+request: its Notice, its issue's card on the wall board and in the 2D
+Office, the Branches page, and the pull request's own page. Only the
+signed-in Owner can start one, and it runs the head at that moment. The new
+tab shows the start and its output, then goes on to the app. The link in it
+works once, within a minute, for that Preview only.
+
+**Its state.** Beside the button are its state (starting, running, failed
+or stopped), the commit it runs, and how many commits it is behind the
+pull request. **Restart** runs the new head; nothing restarts by itself. A
+start that fails says why and keeps its recent output, redacted. Starting,
+running, stopping and failing are in the Activity Feed.
+
+**Stopping.** A Preview stops after 30 minutes without a request, when its
+pull request closes, on **Stop**, when its app ends, and when AI Office
+restarts. Its container, network and files go with it. One runs at a time
+unless the **Previews** card allows more, up to 10. They take no sandbox
+from the Agents' limit.
+
+**At approval.** When the Owner has opened a Preview of the pull request,
+but not of the commit about to merge, the Notice says so beside **Approve
+and merge**: "You previewed c0ffee1, not d00d1e5, the commit about to
+merge."
+
+**What it can reach.** The branch is an Agent's code, not yet merged, so it
+is kept apart:
+
+- It is on a network of its own with no route out. The **preview relay**
+  is the only way in, and the only way out: over HTTPS, to the hosts
+  `SANDBOX_EGRESS_HOSTS` names. It cannot reach another Preview, the AI
+  Gateway, Postgres or the instance metadata address.
+- It holds no Gateway Key and no GitHub token. It gets only the
+  [Floor Secrets](floors-and-agents.md#floor-secrets) ticked for
+  **Preview**. Its pages run in the Owner's browser, which can send what
+  they know anywhere, so tick only test credentials.
+- AI Office's cookies and address never reach it, and AI Office's API
+  refuses every request that comes from its pages, or from any other
+  site's.
+
 ### Conflicts between Roles
 
 When QA and the reviewers hold opposite positions on a pull request,

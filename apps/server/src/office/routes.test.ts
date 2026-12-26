@@ -358,6 +358,44 @@ const cases: Case[] = [
     },
   ],
   [
+    "runs one Preview at once by default, under localhost until a preview domain is set, and sets both",
+    async (setup) => {
+      const path = "/api/office/previews";
+      expect((await request(setup, "GET", path)).json()).toEqual({
+        domain: null,
+        limit: 1,
+        effectiveDomain: "localhost",
+      });
+      const set = await request(setup, "PUT", path, {
+        domain: " Previews.Example.net ",
+        limit: 2,
+      });
+      expect(set.statusCode).toBe(200);
+      const saved = {
+        domain: "previews.example.net",
+        limit: 2,
+        effectiveDomain: "previews.example.net",
+      };
+      expect(set.json()).toEqual(saved);
+      expect((await request(setup, "GET", path)).json()).toEqual(saved);
+      for (const payload of [
+        { domain: null },
+        { domain: null, limit: 0 },
+        { domain: null, limit: 11 },
+        { domain: "https://previews.example.net", limit: 1 },
+        { domain: "previews.example.net:3000", limit: 1 },
+        { domain: "192.0.2.1", limit: 1 },
+      ]) {
+        const refused = await request(setup, "PUT", path, payload);
+        expect({ payload, status: refused.statusCode }).toEqual({
+          payload,
+          status: 400,
+        });
+      }
+      expect((await request(setup, "GET", path)).json()).toEqual(saved);
+    },
+  ],
+  [
     "stalls work after 20 minutes and kills a sandbox after an hour by default, and sets other limits, per AI Provider too",
     async (setup) => {
       const path = "/api/office/watchdog";
@@ -1315,4 +1353,54 @@ describe("the office's settings, in Postgres 18", () => {
       );
     });
   }
+});
+
+describe("the preview domain, on an AI Office with an address (#132, AC1)", () => {
+  it("is off with none set, and refuses one on AI Office's own site, saved or imported", async () => {
+    const stores = memoryStores();
+    const server = await buildApp({
+      logger: createLogger({ level: "silent", secrets: [] }),
+      checkDatabase: () => Promise.resolve(true),
+      webDistDir: "/nonexistent",
+      auth: await testAuth(),
+      stores,
+      publicUrl: "https://office.example.com",
+    });
+    const owner = await signIn(server);
+    const ask = (method: "GET" | "PUT" | "POST", url: string, body?: object) =>
+      server.inject({
+        method,
+        url,
+        headers: owner.headers,
+        ...(body === undefined ? {} : { payload: body }),
+      });
+    const path = "/api/office/previews";
+    const off = { domain: null, limit: 1, effectiveDomain: null };
+    expect((await ask("GET", path)).json()).toEqual(off);
+    for (const domain of [
+      "office.example.com",
+      "previews.example.com",
+      "example.com",
+      "a.office.example.com",
+    ]) {
+      const refused = await ask("PUT", path, { domain, limit: 1 });
+      expect(refused.statusCode, domain).toBe(400);
+      expect(apiErrorSchema.parse(refused.json()).error).toBe(
+        "preview_domain_same_site",
+      );
+    }
+    const exported = (await ask("GET", "/api/configuration/export")).json<{
+      office: object;
+    }>();
+    const looked = await ask("POST", "/api/configuration/import/preview", {
+      ...exported,
+      office: {
+        ...exported.office,
+        previews: { domain: "previews.example.com", limit: 1 },
+      },
+    });
+    expect(looked.statusCode).toBe(200);
+    expect(looked.json<{ problems: string[] }>().problems).toHaveLength(1);
+    expect((await ask("GET", path)).json()).toEqual(off);
+  });
 });

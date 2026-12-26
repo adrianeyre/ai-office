@@ -55,6 +55,7 @@ import { inspectSearch, inspectTargetOf } from "./scene/inspectable.ts";
 import { liftLocation } from "./scene/lift.ts";
 import { useLiftStore } from "./scene/lift-store.ts";
 import { SetupPage } from "./setup-page.tsx";
+import { PreviewPage } from "./preview-page.tsx";
 import { PullRequestPage } from "./pull-request-page.tsx";
 import { TerminalPage } from "./terminal-page.tsx";
 import { OverviewPage, overviewSearchSchema } from "./overview-page.tsx";
@@ -210,6 +211,25 @@ const pullRequestRoute = createRoute({
     const parsed = pullRequestParamsSchema.safeParse(params);
     return parsed.success ? (
       <PullRequestPage
+        key={`${parsed.data.floorId}#${String(parsed.data.pullRequest)}`}
+        {...parsed.data}
+      />
+    ) : (
+      <NotFoundPage />
+    );
+  },
+});
+
+/** Where Open preview goes: `previewPagePath` in @ai-office/shared. */
+const previewRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/floors/$floorId/pull-requests/$pullRequest/preview",
+  staticData: { title: "Preview" },
+  component: function PreviewRoute() {
+    const params: unknown = previewRoute.useParams();
+    const parsed = pullRequestParamsSchema.safeParse(params);
+    return parsed.success ? (
+      <PreviewPage
         key={`${parsed.data.floorId}#${String(parsed.data.pullRequest)}`}
         {...parsed.data}
       />
@@ -759,6 +779,7 @@ const routeTree = rootRoute.addChildren([
     agentLiveRoute,
     agentChatRoute,
     pullRequestRoute,
+    previewRoute,
     managerChatRoute,
     whiteboardRoute,
     gatewayRoute,

@@ -235,6 +235,14 @@ once all of it is in place:
   line: `docker compose -f docker-compose.dev.yml logs sandbox-relay`.
 - An AI Account is added under AI Settings → AI Accounts.
 
+To try a pull request's branch in your browser, set a Floor's **Start
+command** and **Port** ([Previews](issue-pipeline.md#previews)). `pnpm dev`
+starts the **preview relay** too: `PREVIEW_NETWORK` and `PREVIEW_RELAY` in
+`.env.example` name its network and where AI Office reaches it. Each
+Preview opens at a name under `localhost`, on AI Office's own port. Chrome,
+Edge and Firefox resolve those names by themselves. If your browser does
+not, set a preview domain that points at this machine.
+
 ### Using the AI Gateway from your own tools
 
 AI Office has one address, `http://localhost:3045` in development and
@@ -352,6 +360,14 @@ Docker host, because the app starts sandboxes on the host's Docker:
     where it is not (PowerShell), set `AI_OFFICE_SANDBOX_DIR` yourself.
     Never a `C:\…` path: the app inside the container could not name it
     the way the host does.
+
+**Previews under compose.** Compose starts the preview relay on
+`ai-office-previews` and sets `PREVIEW_NETWORK` and `PREVIEW_RELAY`
+itself. Over HTTPS, Previews need a second domain:
+`AI_OFFICE_PREVIEW_DOMAIN` tells Caddy to serve it, and
+`AI_OFFICE_PREVIEW_TLS` how it gets the certificates (see
+[Deploying to EC2](../processes/deploying-to-ec2.md#previews)). Without
+one, Previews are off.
 
 **Over HTTPS (the `tls` profile).** `docker compose --profile tls up`
 adds Caddy in front of the app. Caddy serves `AI_OFFICE_DOMAIN` on ports
@@ -841,7 +857,8 @@ moved, copied or rebuilt.
 
 - **What is in it:** the office's settings (Git identity, intake,
   sandboxes, body storage, load balancing, retries, usage throttling, the
-  prompt-cache TTL, Token Caps and retention), each AI Provider's default
+  prompt-cache TTL, Token Caps, retention and [Previews](issue-pipeline.md#previews)),
+  each AI Provider's default
   Model, the Owner's Model prices, the office-wide memory, the Skill
   library with each Skill's files, the Role library (every Role, built in,
   brought by a Floor Template or the Owner's own, with its Stage,

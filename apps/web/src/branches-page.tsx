@@ -44,6 +44,7 @@ import {
 } from "./branches.ts";
 import { useEventStream } from "./event-stream.ts";
 import { floorsQuery } from "./floors.ts";
+import { OpenPreview } from "./preview.tsx";
 
 // The Branches page: a Floor's AI Office branches as a lane view, the
 // default branch the trunk and each branch AI Office pushed a lane off it
@@ -51,7 +52,8 @@ import { floorsQuery } from "./floors.ts";
 // ahead of and behind the default branch, the issue it is for, its pull
 // request and CI, and the Agent on it or the stage it waits in; one far
 // behind is marked as likely to conflict. The same is in a table below,
-// for a screen reader and the keyboard. It only reads, and it keeps itself
+// for a screen reader and the keyboard. It changes no branch, only opens a
+// pull request's Preview (Seeing the change PRD, FR-258), and keeps itself
 // up to date from the event stream: GitHub's webhooks for the Floor's
 // repository, and Agents starting and stopping work.
 
@@ -487,10 +489,16 @@ function LaneTable({ branches }: { branches: FloorBranches }) {
                 {lane.pullRequest === null ? (
                   <span className="text-muted-foreground">None open</span>
                 ) : (
-                  <ExternalAnchor href={lane.pullRequest.url}>
-                    #{lane.pullRequest.number}
-                    {lane.pullRequest.draft ? " (draft)" : ""}
-                  </ExternalAnchor>
+                  <div className="space-y-2">
+                    <ExternalAnchor href={lane.pullRequest.url}>
+                      #{lane.pullRequest.number}
+                      {lane.pullRequest.draft ? " (draft)" : ""}
+                    </ExternalAnchor>
+                    <OpenPreview
+                      floorId={branches.floorId}
+                      pullRequest={lane.pullRequest.number}
+                    />
+                  </div>
                 )}
               </td>
               <td className="py-2 pr-4">

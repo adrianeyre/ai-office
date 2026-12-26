@@ -30,6 +30,7 @@ import { BackupsCard } from "./backups-card.tsx";
 import { RetentionCard } from "./retention-card.tsx";
 import type { InspectTarget } from "./scene/inspectable.ts";
 import { OfficeView } from "./scene/office-view.tsx";
+import { PreviewsCard } from "./previews-card.tsx";
 import { SandboxesCard } from "./sandboxes-card.tsx";
 import { SeasonalEventsCard } from "./seasonal-events-card.tsx";
 import { FloorTemplatesCard } from "./floor-templates-page.tsx";
@@ -138,6 +139,7 @@ export function AdminPage() {
       <IntakeCard />
       <WebhooksCard />
       <SandboxesCard />
+      <PreviewsCard />
       <WatchdogCard />
       <GitIdentityCard />
       <PromptCacheCard />

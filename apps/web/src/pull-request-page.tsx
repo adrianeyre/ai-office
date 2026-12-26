@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header.tsx";
 
 import { floorQuery } from "./floors.ts";
+import { OpenPreview } from "./preview.tsx";
 import { evidenceQuery, VisualEvidenceView } from "./visual-evidence.tsx";
 
 // AI Office's own page about a pull request (Seeing the change PRD,
@@ -44,6 +45,9 @@ export function PullRequestPage({
           </>
         }
       />
+      {data !== undefined && known?.open !== false && (
+        <OpenPreview floorId={floorId} pullRequest={pullRequest} />
+      )}
       <VisualEvidenceView
         floorId={floorId}
         pullRequest={pullRequest}
