@@ -38,6 +38,11 @@ import {
   type CapPauseStore,
 } from "./caps/pauses.ts";
 import {
+  databaseSpendCapStore,
+  memorySpendCapStore,
+  type SpendCapStore,
+} from "./caps/spend-store.ts";
+import {
   databaseTokenCapStore,
   memoryTokenCapStore,
   type TokenCapStore,
@@ -196,7 +201,7 @@ import {
 
 /**
  * Where the Office's settings (and its AI Providers'), Floors, Agents, the
- * Role library, Notices, Token Caps and the Agents paused at them, the
+ * Role library, Notices, Token Caps, Spend Caps and the Agents paused at them, the
  * Review Loop's verdicts and Handoffs, Skills and each Floor's Skill settings, the
  * Manager chats, the Manager's triage of issues and its decision log,
  * Batches with their Plans, the turns of an issue's work Roles,
@@ -217,6 +222,7 @@ export interface OfficeStores {
   readonly capacity: CapacityStore;
   readonly tokenCaps: TokenCapStore;
   readonly capPauses: CapPauseStore;
+  readonly spendCaps: SpendCapStore;
   /** The Floors where the Owner stopped everything. */
   readonly floorStops: FloorStopStore;
   readonly reviews: ReviewLoopStore;
@@ -272,7 +278,7 @@ export interface OfficeStores {
 /**
  * The `office_settings`, `ai_provider_settings`, `floors`, `agents`, `roles`,
  * `floor_templates`,
- * `notices`, `issue_token_caps`, `agent_cap_pauses`, `review_verdicts`,
+ * `notices`, `issue_token_caps`, `agent_cap_pauses`, `spend_caps`, `spend_cap_pauses`, `review_verdicts`,
  * `qa_reports`, `design_reviews`, `handoffs`, `skills`, `floor_skill_toggles`,
  * `repository_skill_reviews`, `approved_guidelines`, `guideline_changes`,
  * `guideline_proposals`, `hooks`, `hook_runs`, `hook_push_heads`,
@@ -296,6 +302,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   notices: databaseNoticeStore(db),
   tokenCaps: databaseTokenCapStore(db),
   capPauses: databaseCapPauseStore(db),
+  spendCaps: databaseSpendCapStore(db),
   floorStops: databaseFloorStopStore(db),
   reviews: databaseReviewLoopStore(db),
   skills: databaseSkillStore(db),
@@ -382,6 +389,7 @@ export function memoryStores(): OfficeStores & {
     notices: memoryNoticeStore(),
     tokenCaps: memoryTokenCapStore(),
     capPauses: memoryCapPauseStore(),
+    spendCaps: memorySpendCapStore(),
     floorStops: memoryFloorStopStore(),
     reviews: memoryReviewLoopStore(),
     skills: memorySkillStore(),

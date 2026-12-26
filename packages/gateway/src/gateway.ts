@@ -97,6 +97,11 @@ import {
 } from "./translate/gemini.ts";
 import { SseReader } from "./translate/sse.ts";
 import {
+  SpendRefusedError,
+  type GatewaySpendCaps,
+  type SpendGate,
+} from "./spend.ts";
+import {
   StreamUsageReader,
   noUsage,
   usageFromMessage,
@@ -155,6 +160,11 @@ export interface GatewayAccount {
    * requests names; absent while it is not known.
    */
   readonly codeAssistProject?: string;
+  /**
+   * Whether it is billed by use (Capacity and forecasts PRD, FR-245), so
+   * what it serves counts against Spend Caps; a subscription otherwise.
+   */
+  readonly billedByUse?: boolean;
 }
 
 /**
@@ -220,6 +230,13 @@ export interface AccountRequest {
    * PRD, FR-232): no strategy counts it as a request.
    */
   readonly probe?: boolean;
+  /**
+   * Whether an account billed by use may serve it (Capacity and forecasts
+   * PRD, FR-246, FR-247): those refused are left out, and a
+   * `SpendRefusedError` when only they could serve. Absent while no Spend
+   * Cap applies.
+   */
+  readonly spendGate?: SpendGate;
 }
 
 /** Where the Gateway finds the AI Account to serve each request from. */
@@ -370,6 +387,12 @@ export interface GatewayOptions {
     ownerTool: string,
     keyCaps: KeyTokenCaps | undefined,
   ) => Promise<CapCheck>;
+  /**
+   * Spend Caps (Capacity and forecasts PRD, FR-244 to FR-247): asked as
+   * each request's AI Account is chosen, and told of an Agent's call
+   * refused at one.
+   */
+  readonly spendCaps?: GatewaySpendCaps;
   /**
    * The work AI Office gave each Agent (FR-42; pen-testing G1-1), which
    * its calls count against whatever they name. Without it, an Agent's
@@ -1113,6 +1136,7 @@ export async function buildGateway(
     capCheck,
     communicationsCapCheck,
     ownerToolCapCheck,
+    spendCaps,
     keepAlive,
     work,
   } = options;
@@ -1441,6 +1465,7 @@ export async function buildGateway(
                 : Math.round(timing.firstByteAt - start),
             requestHeaders: shownHeaders(request.headers),
             responseHeaders: sentHeaders,
+            billedByUse: account?.billedByUse ?? false,
             ...(kept === undefined
               ? {}
               : {
@@ -1709,6 +1734,7 @@ export async function buildGateway(
       for (let attempt = 1; ; attempt += 1) {
         let chosen: ChosenAccount | undefined;
         try {
+          const spendGate = spendCaps?.gate(who.floorId);
           chosen = await accounts.select({
             agentTool,
             ...routing,
@@ -1718,11 +1744,47 @@ export async function buildGateway(
             ...(caller.kind === "owner_tool" && caller.aiProviders !== undefined
               ? { aiProviders: caller.aiProviders }
               : {}),
+            ...(spendGate === undefined ? {} : { spendGate }),
           });
         } catch (error) {
           if (lastFailure !== undefined) {
             final = lastFailure;
             break;
+          }
+          if (error instanceof SpendRefusedError) {
+            // Refused as at a Token Cap: an error the agent tool does not
+            // retry, so an Agent stops there, and AI Office pauses it.
+            const { kind, message } = error.refusal;
+            if (kind === "unread") {
+              return refuse(503, message);
+            }
+            if (kind === "reached" && caller.kind === "agent") {
+              await spendCaps
+                ?.refused({
+                  floorId: caller.floorId,
+                  agentId: caller.agentId,
+                  issue: who.issue ?? undefined,
+                })
+                .catch((failure: unknown) => {
+                  request.log.error(
+                    { err: failure },
+                    "An Agent could not be paused at a Spend Cap.",
+                  );
+                });
+            }
+            request.log.info(
+              {
+                endpoint,
+                agentId: who.agentId,
+                ownerTool: who.ownerTool,
+                issue: who.issue,
+                kind,
+              },
+              "A call was refused at a Spend Cap.",
+            );
+            return refuse(403, message, null, {
+              [refusalHeader]: "spend_cap",
+            });
           }
           if (error instanceof ForcedAccountError) {
             return refuse(503, error.message);

@@ -139,6 +139,8 @@ export async function startGateway(
     communicationsCapCheck?: GatewayOptions["communicationsCapCheck"];
     /** The office's Token Cap an Owner tool is refused at. */
     ownerToolCapCheck?: GatewayOptions["ownerToolCapCheck"];
+    /** Spend Caps, asked as each request's AI Account is chosen. */
+    spendCaps?: GatewayOptions["spendCaps"];
     /** The work AI Office gave each Agent, which its calls count against. */
     work?: GatewayOptions["work"];
     /** The TTL given to prompt-cache breakpoints. */
@@ -184,6 +186,9 @@ export async function startGateway(
     ...(options.ownerToolCapCheck === undefined
       ? {}
       : { ownerToolCapCheck: options.ownerToolCapCheck }),
+    ...(options.spendCaps === undefined
+      ? {}
+      : { spendCaps: options.spendCaps }),
     ...(options.work === undefined ? {} : { work: options.work }),
     ...(options.promptCacheTtl === undefined
       ? {}

@@ -643,6 +643,7 @@ const toStored = (row: Row): StoredRequest => ({
   requestHeaders: headers(row.requestHeaders),
   responseHeaders: headers(row.responseHeaders),
   keepAlive: row.keepAlive,
+  billedByUse: row.billedByUse,
 });
 
 /** The SQL conditions a filter means. */

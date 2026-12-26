@@ -664,14 +664,14 @@ describe("the coder flow", () => {
       agentId: setup.coder.id,
       status: "capped",
       issue: 1,
-      reason: `${setup.coder.name} was paused at its Token Cap`,
+      reason: `${setup.coder.name} was paused at a Token Cap or Spend Cap`,
     });
     expect(events.map(({ type }) => type)).toContain("branch.pushed");
     expect(events.map(({ type }) => type)).not.toContain("pull_request.opened");
     await setup.progress.stop();
     const [progress] = await setup.fake.repository(repository).listComments(1);
     expect(progress?.body).toContain("### AI Office paused work on this issue");
-    expect(progress?.body).toContain("was paused at its Token Cap");
+    expect(progress?.body).toContain("was paused at a Token Cap or Spend Cap");
 
     // Resumed: the work starts again, and this time it is delivered.
     setup.paused.clear();

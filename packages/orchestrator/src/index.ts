@@ -683,6 +683,22 @@ export {
   type UsageTallyOptions,
 } from "./caps/tally.ts";
 export {
+  createSpendCaps,
+  SpendCapError,
+  type ReachedSpendCap,
+  type SpendCapRefusal,
+  type SpendCapService,
+  type SpendCapsOptions,
+} from "./caps/spend-caps.ts";
+export {
+  databaseSpendCapStore,
+  memorySpendCapStore,
+  type SpendCapPause,
+  type SpendCapRecord,
+  type SpendCapStore,
+} from "./caps/spend-store.ts";
+export type { Spending } from "./caps/spend-ledger.ts";
+export {
   skillDirectories,
   skillMounts,
   writeSkills,

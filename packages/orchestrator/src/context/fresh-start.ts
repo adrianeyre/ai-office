@@ -427,8 +427,8 @@ export function createFreshStarts(options: FreshStartsOptions): FreshStarts {
 }
 
 /**
- * Why a sandbox flow's work stopped with its Agent paused: at a Token Cap
- * (FR-33), or at the Fresh Start cap (FR-86).
+ * Why a sandbox flow's work stopped with its Agent paused: at a cap (a Token
+ * Cap, FR-33, or a Spend Cap; its Notice says which), or at the Fresh Start cap (FR-86).
  */
 export type Pause =
   | { readonly kind: "token_cap" }
@@ -437,7 +437,7 @@ export type Pause =
 /** The reason its status and progress comment give. */
 export const pauseReason = (name: string, pause: Pause): string =>
   pause.kind === "token_cap"
-    ? `${name} was paused at its Token Cap`
+    ? `${name} was paused at a Token Cap or Spend Cap`
     : `${name} was paused after ${String(pause.count)} Fresh Starts`;
 
 /** The status it shows: capped at a Token Cap, otherwise paused. */

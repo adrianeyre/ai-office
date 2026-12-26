@@ -47,6 +47,7 @@ import { getJson } from "./api.ts";
 import { useFloorNames } from "./floors.ts";
 import { currencyName, formatTotal, useMoney, type Money } from "./money.ts";
 import { scorecardWidgets } from "./scorecard.tsx";
+import { SpendAgainstCaps } from "./spend-caps.tsx";
 import { useStoredLayout, WidgetGrid, type Widget } from "./widget-grid.tsx";
 import type { WidgetLayout } from "./widget-layout.ts";
 
@@ -925,7 +926,7 @@ export const analyticsLayoutKey = "ai-office:analytics-layout";
 /**
  * Where each analytics widget starts: the totals across the top, the
  * charts two by two (the prompt-cache keep-alives among them), then the
- * insights, how each Floor, Agent, AI
+ * insights, spending against the Spend Caps, how each Floor, Agent, AI
  * Provider, AI Account and Model performed, the breakdown and the usage
  * windows.
  */
@@ -942,15 +943,16 @@ export const defaultAnalyticsLayout: WidgetLayout = {
   "cache-reads": { x: 6, y: 30, w: 6, h: 8 },
   "keep-alives": { x: 0, y: 38, w: 6, h: 8 },
   "near-limits": { x: 6, y: 38, w: 6, h: 8 },
-  floors: { x: 0, y: 46, w: 12, h: 8 },
-  agents: { x: 0, y: 54, w: 12, h: 11 },
-  "ai-providers": { x: 0, y: 65, w: 6, h: 8 },
-  "ai-accounts": { x: 6, y: 65, w: 6, h: 8 },
-  models: { x: 0, y: 73, w: 12, h: 8 },
-  breakdown: { x: 0, y: 81, w: 12, h: 6 },
-  "usage-windows": { x: 0, y: 87, w: 12, h: 9 },
-  "scorecard-work": { x: 0, y: 96, w: 12, h: 11 },
-  "scorecard-review": { x: 0, y: 107, w: 12, h: 9 },
+  "spend-caps": { x: 0, y: 46, w: 12, h: 6 },
+  floors: { x: 0, y: 52, w: 12, h: 8 },
+  agents: { x: 0, y: 60, w: 12, h: 11 },
+  "ai-providers": { x: 0, y: 71, w: 6, h: 8 },
+  "ai-accounts": { x: 6, y: 71, w: 6, h: 8 },
+  models: { x: 0, y: 79, w: 12, h: 8 },
+  breakdown: { x: 0, y: 87, w: 12, h: 6 },
+  "usage-windows": { x: 0, y: 93, w: 12, h: 9 },
+  "scorecard-work": { x: 0, y: 102, w: 12, h: 11 },
+  "scorecard-review": { x: 0, y: 113, w: 12, h: 9 },
 };
 
 /** What the page's address says: the range, the breakdown, the Scorecard's. */
@@ -1144,6 +1146,20 @@ export function AnalyticsPage({
             id: "near-limits",
             title: "AI Accounts near their limits",
             content: <AccountsNearLimits from={from} to={to} />,
+          },
+          {
+            id: "spend-caps",
+            title: "Spend Caps",
+            // Every cap shows, however many there are.
+            fitContent: true,
+            content: (
+              <ChartCard
+                title="Spend Caps"
+                description="What was spent against each Spend Cap so far, whatever the range above. Costs are estimates from known prices."
+              >
+                <SpendAgainstCaps />
+              </ChartCard>
+            ),
           },
           ...performanceWidgets(from, to),
           {

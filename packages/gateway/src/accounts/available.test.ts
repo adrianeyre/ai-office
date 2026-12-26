@@ -71,6 +71,16 @@ describe("whether an AI Account can serve a Model now", () => {
     });
   });
 
+  it("says no at a Spend Cap while only one billed by use could (FR-246)", async () => {
+    const { accounts } = await setUp();
+    expect(
+      await accountAvailable(accounts, {
+        ...asked,
+        spendGate: () => ({ kind: "reached", message: "The cap is spent." }),
+      }),
+    ).toEqual({ available: false, why: "The cap is spent." });
+  });
+
   it("says no when there is none for the Model", async () => {
     const { accounts, work } = await setUp();
     expect(

@@ -34,6 +34,7 @@ import {
   type ConfigurationOffice,
   type ConfigurationPreview,
   type ConfigurationRole,
+  type ConfigurationSpendCap,
   type FloorSettings,
   type FloorTemplate,
   type ModelPrice,
@@ -42,6 +43,8 @@ import {
 
 import { agentCreatedEvent } from "../agents/agents.ts";
 import type { AgentRecord } from "../agents/store.ts";
+import { spendCapChange } from "../caps/spend-caps.ts";
+import type { SpendCapRecord } from "../caps/spend-store.ts";
 import type { FloorRecord } from "../floors/store.ts";
 import { createSharedMemory } from "../memory/shared.ts";
 import { createOfficeSettings } from "../office/settings.ts";
@@ -197,6 +200,21 @@ const roleOf = (role: RoleRecord): ConfigurationRole => ({
   model: role.model,
 });
 
+/** One level's Spend Caps as a document has them: the Office's with null. */
+const spendCapsOf = (
+  caps: readonly SpendCapRecord[],
+  floorId: string | null,
+): ConfigurationSpendCap[] =>
+  caps
+    .filter((cap) => cap.floorId === floorId)
+    .map(({ period, amount, currency, limitUsd }) => ({
+      period,
+      amount,
+      // Stored only as one of them.
+      currency: currency as ConfigurationSpendCap["currency"],
+      limitUsd,
+    }));
+
 /** One thing an import does, and what the preview says of it. */
 interface Step {
   readonly change: ConfigurationChange;
@@ -243,6 +261,8 @@ export function createConfiguration(
         ...(await stores.tokenCaps.officeCaps()),
       },
       headroom: await settings.headroomSettings(),
+      spendCaps: spendCapsOf(await stores.spendCaps.caps(), null),
+      spendUnpricedModels: await stores.spendCaps.unpricedModels(),
       retention: await settings.retentionSettings(),
     };
   };
@@ -262,6 +282,7 @@ export function createConfiguration(
     issueTokenCaps: (await stores.tokenCaps.issueCaps(floor.id))
       .map(({ issue, caps }) => ({ issue, caps }))
       .sort((a, b) => a.issue - b.issue),
+    spendCaps: spendCapsOf(await stores.spendCaps.caps(), floor.id),
     skillToggles: (await stores.floorSkills.list(floor.id))
       .map(({ skillName, role, enabled }) => ({ skillName, role, enabled }))
       .sort(
@@ -376,12 +397,59 @@ export function createConfiguration(
     /** Increasing times, so what is added keeps the document's order. */
     const nextCreatedAt = () => new Date(now().getTime() + created++);
 
+    // Spend Caps (Capacity and forecasts PRD, FR-244), kept at the limits
+    // they were exported with. One not in the document stays.
+    const capsHere = await stores.spendCaps.caps();
+    const spendCapSteps = (
+      floorId: string | null,
+      wanted: readonly ConfigurationSpendCap[],
+    ) => {
+      for (const cap of wanted) {
+        const before = capsHere.find(
+          (here) => here.floorId === floorId && here.period === cap.period,
+        );
+        if (
+          before?.amount === cap.amount &&
+          before.currency === cap.currency &&
+          before.limitUsd === cap.limitUsd
+        ) {
+          continue;
+        }
+        step(
+          "spend_cap",
+          floorId ?? "the Office",
+          before === undefined ? "add" : "change",
+          [cap.period],
+          async () => {
+            const after: SpendCapRecord = {
+              ...cap,
+              floorId,
+              setAt: now(),
+              warnedPeriod: null,
+              reachedPeriod: null,
+              noticeId: null,
+            };
+            await stores.spendCaps.putCap(after);
+            await changed(
+              floorId === null ? "office" : "floor",
+              [spendCapChange(cap.period, before, after)],
+              floorId === null ? {} : { floorId },
+            );
+          },
+        );
+      }
+    };
+
     // The office's settings, a group at a time.
     const office = await officeOf();
     const next = configuration.office;
-    const groups: {
-      readonly [Key in keyof ConfigurationOffice]: () => Promise<unknown>;
-    } = {
+    spendCapSteps(null, next.spendCaps);
+    const groups: Readonly<
+      Record<
+        Exclude<keyof ConfigurationOffice, "spendCaps">,
+        () => Promise<unknown>
+      >
+    > = {
       gitIdentity: () =>
         settings.setGitIdentity(next.gitIdentity ?? defaultGitIdentity),
       intake: () => settings.setIntakeSettings(next.intake),
@@ -407,9 +475,22 @@ export function createConfiguration(
         );
       },
       headroom: () => settings.setHeadroomSettings(next.headroom),
+      spendUnpricedModels: async () => {
+        await stores.spendCaps.setUnpricedModels(
+          next.spendUnpricedModels,
+          now(),
+        );
+        await changed("office", [
+          settingChange(
+            "spendCaps.unpricedModels",
+            office.spendUnpricedModels,
+            next.spendUnpricedModels,
+          ),
+        ]);
+      },
       retention: () => settings.setRetentionSettings(next.retention),
     };
-    for (const key of Object.keys(groups) as (keyof ConfigurationOffice)[]) {
+    for (const key of Object.keys(groups) as (keyof typeof groups)[]) {
       const current: unknown = office[key];
       const wanted: unknown = next[key];
       const fields =
@@ -1087,6 +1168,8 @@ export function createConfiguration(
           );
         }
       }
+
+      spendCapSteps(floor.id, floor.spendCaps);
 
       // Skills turned on or off for a Role (FR-75).
       const toggles =

@@ -493,6 +493,7 @@ const cases: Case[] = [
           apiFormat: "anthropic",
           apiPath: "/v1",
           authorization: "bearer",
+          billedByUse: false,
           betas: ["oauth-2025-04-20"],
         },
       );

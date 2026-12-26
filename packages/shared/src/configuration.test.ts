@@ -48,6 +48,14 @@ const floor = {
   ],
   requiredReviewerAgentIds: ["grace"],
   issueTokenCaps: [],
+  spendCaps: [
+    {
+      period: "daily" as const,
+      amount: 5,
+      currency: "USD" as const,
+      limitUsd: 5,
+    },
+  ],
   skillToggles: [],
   hooks: [
     {
@@ -91,6 +99,10 @@ const configuration: Configuration = {
     promptCache: defaultPromptCacheSettings,
     tokenCaps: defaultOfficeTokenCaps,
     headroom: { headroomCheck: true },
+    spendCaps: [
+      { period: "monthly", amount: 100, currency: "GBP", limitUsd: 125 },
+    ],
+    spendUnpricedModels: true,
     retention: defaultRetentionSettings,
   },
   aiProviders: [{ aiProvider: "Claude", defaultModel: "claude-opus-5-5" }],
@@ -280,6 +292,28 @@ describe("a configuration export", () => {
         ],
       }).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("reads an export made before Spend Caps as having none, and takes one a period", () => {
+    const without = (value: object, ...left: string[]) =>
+      Object.fromEntries(
+        Object.entries(value).filter(([key]) => !left.includes(key)),
+      );
+    const before = configurationSchema.parse({
+      ...configuration,
+      office: without(configuration.office, "spendCaps", "spendUnpricedModels"),
+      floors: [without(floor, "spendCaps")],
+    });
+    expect(before.office.spendCaps).toEqual([]);
+    expect(before.office.spendUnpricedModels).toBe(false);
+    expect(before.floors[0]?.spendCaps).toEqual([]);
+    const cap = configuration.office.spendCaps[0];
+    expect(
+      problems({
+        ...configuration,
+        office: { ...configuration.office, spendCaps: [cap, cap] },
+      }),
+    ).toEqual(["Give each period one Spend Cap at most."]);
   });
 
   it("gives each Floor one Manager, Agents of their own names and reviewers it has", () => {

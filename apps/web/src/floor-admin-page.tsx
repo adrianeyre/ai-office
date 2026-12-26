@@ -48,6 +48,7 @@ import {
   hourlyStatusUpdatesHint,
   hourlyStatusUpdatesLabel,
 } from "./hourly-status-setting.tsx";
+import { FloorSpendCapsCard } from "./spend-caps.tsx";
 import { sessionQuery } from "./session.ts";
 import { floorTokenUsageQuery } from "./token-caps.tsx";
 import { WorkHoursCard } from "./work-hours-card.tsx";
@@ -908,6 +909,7 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
         </CardContent>
       </Card>
       <WorkHoursCard floor={floor} />
+      <FloorSpendCapsCard floor={floor} />
       <GuidelinesCard floor={floor} />
       <HooksCard floor={floor} />
       <RecurringGoalsCard floor={floor} />

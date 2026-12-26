@@ -13,6 +13,7 @@ import { ModelPricesCard } from "./model-prices-card.tsx";
 import { OutboundProxyCard } from "./outbound-proxy-card.tsx";
 import { RequestBodiesCard } from "./request-bodies-card.tsx";
 import { RetriesCard } from "./retries-card.tsx";
+import { SpendCapsCard } from "./spend-caps.tsx";
 import { TokenCapsCard } from "./token-caps.tsx";
 import { UsageThrottlingCard } from "./usage-throttling-card.tsx";
 
@@ -57,6 +58,7 @@ export function AiSettingsPage({
       <RequestBodiesCard />
       <TokenCapsCard />
       <HeadroomCheckCard />
+      <SpendCapsCard />
     </section>
   );
 }

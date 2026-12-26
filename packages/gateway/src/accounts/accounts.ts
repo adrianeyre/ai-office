@@ -35,6 +35,7 @@ import {
   aiProviderTakes,
   kindServes,
   servesAnyModel,
+  isBilledByUse,
   subscriptionPlanOf,
   aliasedModel,
   mappedModel,
@@ -90,6 +91,7 @@ import {
   usageWindowsOfBody,
   type UsageWindowReadings,
 } from "../limits/usage-windows.ts";
+import { SpendRefusedError, type SpendRefusal } from "../spend.ts";
 import { CodeAssistError, codeAssistProject } from "./code-assist.ts";
 import {
   anthropicOAuth,
@@ -1158,6 +1160,7 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
         id: account.id,
         name: account.name,
         apiKey: "",
+        billedByUse: isBilledByUse(account),
         baseUrl,
         apiFormat: "anthropic",
         apiPath: kind?.apiPath ?? "/v1",
@@ -1179,6 +1182,7 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
       id: account.id,
       name: account.name,
       apiKey,
+      billedByUse: isBilledByUse(account),
       baseUrl:
         account.endpointUrl ??
         (kind?.apiFormat === "gemini" ? options.codeAssistUrl : undefined) ??
@@ -2292,6 +2296,58 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
           model == null ||
           servesAnyModel(account.aiProvider) ||
           aiProviderOfModel(model) !== undefined);
+      // Why an account may not serve now for what it costs (Capacity and
+      // forecasts PRD, FR-246, FR-247): only one billed by use is ever
+      // refused, at a Spend Cap or for a Model with no known price.
+      const overSpent = (
+        account: AiAccountRecord,
+        comboModel?: string,
+      ): SpendRefusal | undefined =>
+        request.spendGate !== undefined && isBilledByUse(account)
+          ? request.spendGate(sentTo(account, comboModel) ?? requested)
+          : undefined;
+      /**
+       * `choose` among the candidates Spend Caps let serve: a subscription,
+       * while one can. When none is left to serve, but one billed by use
+       * could have, the Spend Cap is why.
+       */
+      const withinSpend = <Each>(
+        candidates: readonly Each[],
+        refusalOf: (each: Each) => SpendRefusal | undefined,
+        accountOf: (each: Each) => AiAccountRecord,
+        choose: (within: Each[]) => Each | undefined,
+      ): Each | undefined => {
+        const within: Each[] = [];
+        const refused: { each: Each; refusal: SpendRefusal }[] = [];
+        for (const each of candidates) {
+          const refusal = refusalOf(each);
+          if (refusal === undefined) {
+            within.push(each);
+          } else {
+            refused.push({ each, refusal });
+          }
+        }
+        const [first] = refused;
+        if (first === undefined) {
+          return choose(within);
+        }
+        if (within.length === 0) {
+          throw new SpendRefusedError(first.refusal);
+        }
+        try {
+          return choose(within);
+        } catch (error) {
+          const could =
+            error instanceof AccountsUnavailableError
+              ? refused.find(
+                  ({ each }) => limitOf(accountOf(each), at) === undefined,
+                )
+              : undefined;
+          throw could === undefined
+            ? error
+            : new SpendRefusedError(could.refusal);
+        }
+      };
       const forced = request.forcedAccount ?? null;
       if (forced !== null) {
         const account = every.find(
@@ -2327,6 +2383,10 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
             `The forced AI Account "${account.name}" has reached its maximum usage.`,
             stop.until,
           );
+        }
+        const refusal = overSpent(account);
+        if (refusal !== undefined) {
+          throw new SpendRefusedError(refusal);
         }
         return chosenWith(account, sentTo(account));
       }
@@ -2460,21 +2520,31 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
             undefined,
           );
         }
-        const working = slots.filter(
-          ({ account }) => reasonOf(account) !== "circuit_open",
-        );
-        if (working.length === 0) {
-          throw allFailing(slots.map(({ account }) => account));
-        }
-        const chosen = route(
-          inOrder,
-          working,
-          { sessionKey: null, avoid: request.avoid ?? [] },
-          at,
-          {
-            capacity: ({ account, model }) =>
-              capacity(account, modelFamilyOf(sentTo(account, model) ?? model)),
-            throttling: ({ account }) => throttled(account),
+        const chosen = withinSpend(
+          slots,
+          ({ account, model }) => overSpent(account, model),
+          ({ account }) => account,
+          (within) => {
+            const working = within.filter(
+              ({ account }) => reasonOf(account) !== "circuit_open",
+            );
+            if (working.length === 0) {
+              throw allFailing(within.map(({ account }) => account));
+            }
+            return route(
+              inOrder,
+              working,
+              { sessionKey: null, avoid: request.avoid ?? [] },
+              at,
+              {
+                capacity: ({ account, model }) =>
+                  capacity(
+                    account,
+                    modelFamilyOf(sentTo(account, model) ?? model),
+                  ),
+                throttling: ({ account }) => throttled(account),
+              },
+            );
           },
         );
         return chosen === undefined
@@ -2529,22 +2599,31 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
       // Failing accounts are left out after the strategy ranks them, not
       // before, so a session moved off one is known to have fallen back,
       // and returns to the better accounts once their circuit closes.
-      const chosen = route(
-        // A probe leaves the strategy's turns and sessions as they are.
-        request.probe === true ? inOrder : balancer,
+      const chosen = withinSpend(
         serving,
-        { sessionKey: request.sessionKey ?? null, avoid: request.avoid ?? [] },
-        at,
-        {
-          failing: (account) => {
-            const limit = limitOf(account, at);
-            return limit?.reason === "circuit_open"
-              ? { message: failingMessage, until: limit.until }
-              : undefined;
-          },
-          capacity: (account) => capacity(account, familyOf(account)),
-          throttling: throttled,
-        },
+        (account) => overSpent(account),
+        (account) => account,
+        (within) =>
+          route(
+            // A probe leaves the strategy's turns and sessions as they are.
+            request.probe === true ? inOrder : balancer,
+            within,
+            {
+              sessionKey: request.sessionKey ?? null,
+              avoid: request.avoid ?? [],
+            },
+            at,
+            {
+              failing: (account) => {
+                const limit = limitOf(account, at);
+                return limit?.reason === "circuit_open"
+                  ? { message: failingMessage, until: limit.until }
+                  : undefined;
+              },
+              capacity: (account) => capacity(account, familyOf(account)),
+              throttling: throttled,
+            },
+          ),
       );
       return chosen === undefined
         ? undefined

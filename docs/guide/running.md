@@ -768,7 +768,8 @@ moved, copied or rebuilt.
 
 - **What is in it:** the office's settings (Git identity, intake,
   sandboxes, body storage, load balancing, retries, usage throttling, the
-  prompt-cache TTL, Token Caps, the [Headroom Check](issue-pipeline.md#the-headroom-check) and retention), each AI Provider's default
+  prompt-cache TTL, Token Caps, [Spend Caps](ai-gateway.md#spend-caps) (at
+  their limits in US dollars, whatever the rate now), the [Headroom Check](issue-pipeline.md#the-headroom-check) and retention), each AI Provider's default
   Model, the Owner's Model prices, the office-wide memory, the Skill
   library with each Skill's files, the Role library (every Role, built in,
   brought by a Floor Template or the Owner's own, with its Stage,
@@ -778,7 +779,7 @@ moved, copied or rebuilt.
   Template it started from and its 3D theme, its settings, Merge Policy
   (with its [Owner-only Paths and changed-lines limit](issue-pipeline.md#the-merge-policy))
   and Fresh Start threshold, its [Work Hours](floors-and-agents.md#work-hours), its Agents (Avatars, Models, effort, instructions, Token Caps, Fresh
-  Start thresholds and the [Sizes](floors-and-agents.md#the-agent-editor) each takes), its issues' Token Caps, its Skill settings per Role,
+  Start thresholds and the [Sizes](floors-and-agents.md#the-agent-editor) each takes), its issues' Token Caps, its Spend Caps, its Skill settings per Role,
   its [Hooks](guidelines-specs-and-hooks.md#hooks) and its
   [Recurring Goals](batches-and-memory.md#recurring-goals) as the Owner
   made them (never their runs), and each Role's accepted memory. A file
