@@ -9,7 +9,7 @@ import {
   correctionsTimeSchema,
   defaultCorrectionsDay,
   defaultCorrectionsTime,
-} from "./corrections.ts";
+} from "./corrections-schedule.ts";
 import { gitIdentitySchema } from "./git-identity.ts";
 import { tokenCapSchema } from "./token-caps.ts";
 

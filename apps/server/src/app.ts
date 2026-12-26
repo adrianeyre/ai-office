@@ -1012,6 +1012,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       floors: stores.floors,
       agents: stores.agents,
       store: stores.guidelineProposals,
+      corrections: stores.corrections,
       guidelines: stores.guidelines,
       events,
       github: options.github ?? {

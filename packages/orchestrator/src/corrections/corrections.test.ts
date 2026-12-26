@@ -187,17 +187,19 @@ async function floorIn(stores: OfficeStores): Promise<void> {
 const storeCase = async (stores: OfficeStores): Promise<void> => {
   await floorIn(stores);
   const store = stores.corrections;
-  const { record } = createCorrections({
+  const corrections = createCorrections({
     store,
     onError: (error) => {
       throw error;
     },
   });
-  await record(correction());
+  await corrections.record(correction());
   // The same one again: kept once.
-  await record(correction({ text: "Seen by the poll." }));
-  await record(correction({ sourceKey: "send-back:1", text: anthropicKey }));
-  await record(
+  await corrections.record(correction({ text: "Seen by the poll." }));
+  await corrections.record(
+    correction({ sourceKey: "send-back:1", text: anthropicKey }),
+  );
+  await corrections.record(
     correction({
       sourceKey: "send-back:2",
       source: "send_back",

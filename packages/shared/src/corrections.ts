@@ -1,11 +1,5 @@
 import { z } from "zod";
 
-import {
-  nextRecurringRun,
-  scheduleText,
-  timeOfDaySchema,
-} from "./recurring-goals.ts";
-
 // Learning from corrections (PRD "Learning from corrections", FR-221 to
 // FR-229; ADR 0014). A Correction is something the Owner or a reviewer had
 // to put right: a send-back note, an Owner Comment that sent work back, a
@@ -80,36 +74,6 @@ export function correctionScore(
     repeats: byIssue.size >= minCorrectionIssues && score >= minCorrectionScore,
   };
 }
-
-/** The day the weekly run comes round: 0 for Sunday to 6 for Saturday. */
-export const correctionsDaySchema = z
-  .number({ error: "The day is a number from 0 (Sunday) to 6 (Saturday)." })
-  .int({ error: "The day is a number from 0 (Sunday) to 6 (Saturday)." })
-  .min(0, { error: "The day is a number from 0 (Sunday) to 6 (Saturday)." })
-  .max(6, { error: "The day is a number from 0 (Sunday) to 6 (Saturday)." });
-export const correctionsTimeSchema = timeOfDaySchema;
-
-/** Mondays at 09:00, in the Office's time zone. */
-export const defaultCorrectionsDay = 1;
-export const defaultCorrectionsTime = "09:00";
-
-const weekly = (day: number, time: string) => ({
-  frequency: "weekly" as const,
-  days: [day],
-  time,
-});
-
-/** When the weekly run next comes round after `after`, in `timeZone`. */
-export const nextCorrectionsRun = (
-  day: number,
-  time: string,
-  after: Date,
-  timeZone: string,
-): Date => nextRecurringRun(weekly(day, time), after, timeZone);
-
-/** "Mondays at 09:00". */
-export const correctionsScheduleText = (day: number, time: string): string =>
-  scheduleText(weekly(day, time));
 
 /** Why a weekly run was skipped (FR-223). */
 export const correctionRunSkipReasons = [

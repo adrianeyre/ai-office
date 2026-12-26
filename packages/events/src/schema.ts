@@ -7,6 +7,7 @@ import {
   maxCommandIssues,
   recurringGoalFrequencies,
   recurringGoalSkipReasons,
+  correctionRunSkipReasons,
   maxMemoryEntries,
   maxMemoryEntryLength,
   maxMemoryProposals,
@@ -553,6 +554,31 @@ const guidelineProposed = event("guideline.proposed", {
   contentHash: guidelineHash,
   /** Whether it is a new Guideline: none of that name was approved. */
   new: z.boolean(),
+  /** How many Corrections the weekly run proposed it for, if it did. */
+  corrections: count.optional(),
+});
+// The Manager's weekly run over a Floor's Corrections (Learning from
+// corrections PRD, FR-223 to FR-229): what it read and how many Guidelines it
+// proposed, each a `guideline.proposed` too; that it was skipped; or that it
+// failed. No Correction's words are in them.
+const correctionRunId = z.number().int().positive();
+const correctionsRunFinished = event("corrections.run_finished", {
+  floorId,
+  runId: correctionRunId,
+  corrections: count,
+  proposals: count,
+  tokens: count,
+});
+const correctionsRunSkipped = event("corrections.run_skipped", {
+  floorId,
+  runId: correctionRunId,
+  reason: z.enum(correctionRunSkipReasons),
+});
+const correctionsRunFailed = event("corrections.run_failed", {
+  floorId,
+  runId: correctionRunId,
+  reason: z.string().min(1).max(500),
+  tokens: count,
 });
 // A task's Guidelines were longer together than the characters a prompt
 // carries (FR-108): those left out are named, never quoted.
@@ -1614,6 +1640,9 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   recurringGoalRunSkipped,
   recurringGoalRunFinished,
   recurringGoalRunFailed,
+  correctionsRunFinished,
+  correctionsRunSkipped,
+  correctionsRunFailed,
   sweepRan,
   sandboxStarted,
   sandboxStopped,

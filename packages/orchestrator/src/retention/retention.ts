@@ -132,13 +132,13 @@ export function createRetention(options: RetentionOptions): Retention {
     }
     // The fixed ones, whatever the Owner's rules say.
     for (const [rule, age] of fixedJobs) {
-      const target = options.targets[rule];
-      if (target === undefined) {
+      const { targets } = options;
+      if (targets[rule] === undefined) {
         continue;
       }
       const before = new Date(at.getTime() - age);
       try {
-        deleted.push({ rule, before, count: await target(before) });
+        deleted.push({ rule, before, count: await targets[rule](before) });
       } catch (error) {
         failed.push({ rule, error });
       }

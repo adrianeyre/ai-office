@@ -254,9 +254,11 @@ export function putBackPlace(
       page: to,
       of: subject
         ? [event.subjectId ?? ""]
-        : found
+        : [...found]
             .slice(1)
-            .filter((group) => group !== undefined && group !== field),
+            // A group the setting's name has no part for is undefined.
+            .filter((group: string | undefined) => group !== undefined)
+            .filter((group) => group !== field),
       field: field ?? "",
     };
   }

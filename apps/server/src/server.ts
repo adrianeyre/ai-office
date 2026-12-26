@@ -67,6 +67,7 @@ import {
   createScorecardRecorder,
   createRecurringGoals,
   createCorrections,
+  createCorrectionRuns,
   createGuidelineProposals,
   createTaskGuidelines,
   plannedFiles,
@@ -893,6 +894,7 @@ export async function startOffice(
     floors: stores.floors,
     agents: stores.agents,
     store: stores.guidelineProposals,
+    corrections: stores.corrections,
     guidelines: stores.guidelines,
     events,
     github,
@@ -1446,6 +1448,15 @@ export async function startOffice(
     () => false,
   );
   const setupToken = passwordSet ? undefined : await writeSetupToken();
+  // What a scheduled run's Agents used, as the AI Gateway counted it, from
+  // the run's start.
+  const tokensUsedBy = async (
+    agentIds: readonly string[],
+    since: Date,
+  ): Promise<number> =>
+    (await requestHistory.tokenUsage(since, new Date()))
+      .filter(({ agentId }) => agentId !== null && agentIds.includes(agentId))
+      .reduce((sum, { totals }) => sum + totals.tokens, 0);
   // Each Floor's Recurring Goals (Scorecards PRD, FR-136 to FR-141; ADR
   // 0018): on their schedules, the Manager works each one's words by the
   // chat request's path, and its Plan waits for the Owner.
@@ -1482,14 +1493,37 @@ export async function startOffice(
     events,
     timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
     officeTokenCap: async () => (await tokenCaps.officeCaps()).daily,
-    // What the run's Manager and research Contractor used, as the AI
-    // Gateway counted it, from the run's start.
-    tokensUsed: async (agentIds, since) =>
-      (await requestHistory.tokenUsage(since, new Date()))
-        .filter(({ agentId }) => agentId !== null && agentIds.includes(agentId))
-        .reduce((sum, { totals }) => sum + totals.tokens, 0),
+    tokensUsed: tokensUsedBy,
     onError: (error) => {
       logger.warn({ err: error }, "A Recurring Goal's run went wrong.");
+    },
+  });
+  // Each Floor's weekly look for Corrections that repeat (Learning from
+  // corrections PRD, FR-223 to FR-229): what its Manager proposes waits for
+  // the Owner, as any proposed Guideline does.
+  const correctionRuns = createCorrectionRuns({
+    store: stores.corrections,
+    floors: stores.floors,
+    agents: stores.agents,
+    proposals: guidelineProposals,
+    guidelines: guidelineApprovals,
+    models,
+    defaultModels: () => aiProviders.defaultModels(),
+    notices,
+    events,
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    officeTokenCap: async () => (await tokenCaps.officeCaps()).daily,
+    tokensUsed: tokensUsedBy,
+    capPaused: (agentId) => capEnforcement.isPaused(agentId),
+    ownerWorkQueued: async (floorId) =>
+      (await workQueueStore.active()).some(
+        (item) =>
+          item.floorId === floorId &&
+          item.status === "queued" &&
+          item.scheduled !== true,
+      ),
+    onError: (error) => {
+      logger.warn({ err: error }, "A weekly run over Corrections went wrong.");
     },
   });
   const app = await buildApp({
@@ -2481,6 +2515,7 @@ export async function startOffice(
     stopHooks();
     await scorecard.stop();
     await recurringGoals.stop();
+    await correctionRuns.stop();
     capEnforcement.stop();
     workingAgents.stop();
     await intake.stop();
@@ -2567,6 +2602,7 @@ export async function startOffice(
   retention.start();
   scorecard.start();
   recurringGoals.start();
+  correctionRuns.start();
   await communications
     .start()
     .then(async () =>

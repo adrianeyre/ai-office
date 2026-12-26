@@ -16,6 +16,7 @@ import {
   issuePriorityLabels,
   recurringGoalFailuresToTurnOff,
   recurringGoalSkipText,
+  correctionRunSkipText,
   reviewVerdictLabels,
   roleName,
   type OwnerCommentAction,
@@ -95,6 +96,9 @@ export const eventTypeLabels: Record<EventType, string> = {
   "recurring_goal.run_skipped": "Recurring Goal run skipped",
   "recurring_goal.run_finished": "Recurring Goal run finished",
   "recurring_goal.run_failed": "Recurring Goal run failed",
+  "corrections.run_finished": "Corrections read",
+  "corrections.run_skipped": "Corrections run skipped",
+  "corrections.run_failed": "Corrections run failed",
   "sweep.ran": "Sweep ran",
   "sandbox.started": "Sandbox started",
   "sandbox.stopped": "Sandbox stopped",
@@ -243,6 +247,9 @@ export const eventTypeGroups: readonly {
       "guideline.dismissed",
       "guideline.proposed",
       "guideline.over_budget",
+      "corrections.run_finished",
+      "corrections.run_skipped",
+      "corrections.run_failed",
     ],
   },
   {
@@ -865,7 +872,11 @@ export function describeEvent(
     case "guideline.proposed":
       return `${agent(event.agentId)} proposed ${
         event.new ? "a new Guideline" : "a change to Guideline"
-      } "${event.name}" on #${String(event.issue)}: it waits for the Owner in the Floor admin, and no Agent gets it unless the Owner merges it.`;
+      } "${event.name}" ${
+        event.corrections === undefined
+          ? `on #${String(event.issue)}`
+          : `from ${String(event.corrections)} Corrections that repeat`
+      }: it waits for the Owner in the Floor admin, and no Agent gets it unless the Owner merges it.`;
     case "guideline.over_budget": {
       const names = event.leftOut.map((name) => `"${name}"`);
       const list =
@@ -912,6 +923,16 @@ export function describeEvent(
         : `The Recurring Goal "${event.name}" filed ${event.issues.length === 0 ? "no new issues" : event.issues.map((number) => `#${String(number)}`).join(", ")} and proposed Batch ${String(event.batchId)}'s Plan, which waits for the Owner's approval.`;
     case "recurring_goal.run_failed":
       return `The Recurring Goal "${event.name}" failed: ${event.reason}.${event.turnedOff ? " It turned itself off." : ""}`;
+    case "corrections.run_finished":
+      return `The Manager read ${event.corrections === 1 ? "1 Correction" : `${String(event.corrections)} Corrections`} for the week and ${
+        event.proposals === 0
+          ? "found nothing that repeats: it proposed no Guideline"
+          : `proposed ${event.proposals === 1 ? "a Guideline" : `${String(event.proposals)} Guidelines`}, which wait for the Owner`
+      }.`;
+    case "corrections.run_skipped":
+      return `The weekly run over Corrections was skipped: ${correctionRunSkipText[event.reason]}.`;
+    case "corrections.run_failed":
+      return `The weekly run over Corrections failed: ${event.reason}.`;
     case "sweep.ran": {
       const by =
         event.by === "owner" ? "the Owner ran" : "a Recurring Goal ran";

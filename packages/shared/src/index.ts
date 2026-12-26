@@ -1800,16 +1800,10 @@ export {
   correctionScore,
   correctionSources,
   correctionSourceText,
-  correctionsDaySchema,
-  correctionsScheduleText,
-  correctionsTimeSchema,
-  defaultCorrectionsDay,
-  defaultCorrectionsTime,
   maxCorrectionLength,
   maxCorrectionProposals,
   minCorrectionIssues,
   minCorrectionScore,
-  nextCorrectionsRun,
   type CitedCorrection,
   type CorrectionAuthor,
   type CorrectionRunOutcome,
@@ -1817,6 +1811,13 @@ export {
   type CorrectionScore,
   type CorrectionSource,
 } from "./corrections.ts";
+export {
+  correctionsDaySchema,
+  correctionsTimeSchema,
+  defaultCorrectionsDay,
+  defaultCorrectionsTime,
+  nextCorrectionsRun,
+} from "./corrections-schedule.ts";
 export {
   isOwnerNoteFromAiOffice,
   maxOwnerCommentEventText,

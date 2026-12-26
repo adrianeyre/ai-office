@@ -824,6 +824,11 @@ export {
   type CorrectionsOptions,
 } from "./corrections/corrections.ts";
 export {
+  createCorrectionRuns,
+  type CorrectionRuns,
+  type CorrectionRunsOptions,
+} from "./corrections/weekly-run.ts";
+export {
   databaseCorrectionStore,
   memoryCorrectionStore,
   type CorrectionRecord,

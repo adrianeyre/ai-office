@@ -13,7 +13,7 @@ import {
   correctionsTimeSchema,
   defaultCorrectionsDay,
   defaultCorrectionsTime,
-} from "./corrections.ts";
+} from "./corrections-schedule.ts";
 import {
   floorTemplateFilesSchema,
   floorTemplateOriginSchema,
