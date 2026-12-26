@@ -219,14 +219,21 @@ export function useAddressedElement(): void {
     const stop = () => {
       observer.disconnect();
       clearTimeout(timer);
-      window.removeEventListener("pointerdown", stop);
-      window.removeEventListener("keydown", stop);
+      window.removeEventListener("pointerdown", goneOn);
+      window.removeEventListener("keydown", goneOn);
+    };
+    // The Owner has gone on to something else: not the very key press that
+    // opened this, which may still be on its way up to the window.
+    const from = performance.now();
+    const goneOn = (event: Event) => {
+      if (event.timeStamp > from) {
+        stop();
+      }
     };
     const timer = setTimeout(stop, showWithinMs);
     observer.observe(document.body, { childList: true, subtree: true });
-    // The Owner has gone on to something else.
-    window.addEventListener("pointerdown", stop);
-    window.addEventListener("keydown", stop);
+    window.addEventListener("pointerdown", goneOn);
+    window.addEventListener("keydown", goneOn);
     return stop;
   }, [hash, key]);
 }

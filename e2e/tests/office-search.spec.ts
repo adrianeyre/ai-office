@@ -12,6 +12,7 @@ async function officeToSearch(office: Office, page: Page): Promise<void> {
   office.github.installRepository("adrianeyre/web-shop");
   await office.setUp();
   await signIn(page);
+  await page.waitForURL(({ pathname }) => pathname !== "/login");
   await page.goto("/floor-settings");
   await page
     .getByRole("button", { name: "Add adrianeyre/web-shop as a Floor" })
@@ -48,6 +49,8 @@ test("search opens on any page with Ctrl+K, and a result with Enter", async ({
 });
 
 test("a Notice is found, closed or open", async ({ office, page }) => {
+  // The index is brought up to date every half a minute.
+  test.setTimeout(120_000);
   await officeToSearch(office, page);
   await office.raiseNotice({
     kind: "info",
@@ -60,10 +63,10 @@ test("a Notice is found, closed or open", async ({ office, page }) => {
     .first()
     .click();
   await expect(page.getByText("The aubergine is ready")).toHaveCount(0);
-  await page.keyboard.press("Control+k");
-  // The index is brought up to date every half a minute.
   await expect(async () => {
-    await box(page).fill("");
+    await page.keyboard.press("Escape");
+    await expect(box(page)).toHaveCount(0);
+    await page.keyboard.press("Control+k");
     await box(page).fill("aubergine");
     await expect(results(page)).toHaveCount(1, { timeout: 1000 });
   }).toPass({ timeout: 60_000 });
@@ -88,11 +91,10 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Search the Office" }).tap();
     const dialog = page.getByRole("dialog", { name: "Search" });
     await expect(box(page)).toBeFocused();
-    expect(await dialog.boundingBox()).toEqual({
-      x: 0,
-      y: 0,
-      ...viewport,
-    });
+    // Once it has finished opening.
+    await expect
+      .poll(() => dialog.boundingBox())
+      .toEqual({ x: 0, y: 0, ...viewport });
     await box(page).fill("round cap");
     await results(page).first().tap();
     await expect(page.getByLabel("Round Cap")).toBeInViewport();
