@@ -6,6 +6,7 @@ import {
   skillListSchema,
   skillProblems,
   skillSchema,
+  skillSourceChecksSchema,
   skillSourceLabels,
   skillTemplate,
   type Skill,
@@ -17,9 +18,11 @@ import {
   Eye,
   FileCheck,
   FilePlus,
+  History,
   Pencil,
   Power,
   PowerOff,
+  RefreshCw,
   Trash2,
   X,
 } from "lucide-react";
@@ -47,12 +50,15 @@ import {
   sendJson,
 } from "./api.ts";
 import { sessionQuery } from "./session.ts";
+import { SkillHistory, SkillUpdateReview } from "./skill-history.tsx";
 
 // The office Skill library (PRD FR-71, FR-72, FR-76): Skills in the Agent
 // Skills format, added by uploading a folder, by importing from a Git
 // repository, or by writing one here. Skills are instructions Agents
 // follow, so one that was uploaded or imported starts disabled: the Owner
-// reads its full contents here, then enables it.
+// reads its full contents here, then enables it. Each keeps its past
+// versions, and one imported from Git says when its source has changed
+// (`skill-history.tsx`).
 
 /** The library, by name (`GET /api/skills`). */
 export const skillsQuery = queryOptions({
@@ -425,6 +431,102 @@ function EditSkill({
   );
 }
 
+/** Loads what a Skill holds now, then shows its update against it. */
+function UpdateSkill({
+  id,
+  ...rest
+}: {
+  id: string;
+  csrfToken: string | undefined;
+  onChanged: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const skill = useQuery(skillQuery(id));
+  if (skill.isError) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        The Skill could not be loaded.
+      </p>
+    );
+  }
+  if (skill.data === undefined) {
+    return <LoadingMessage className="text-sm">Loading…</LoadingMessage>;
+  }
+  return <SkillUpdateReview current={skill.data} {...rest} />;
+}
+
+/** When a Git Skill's source was last checked, and what went wrong. */
+function SourceStatus({ status }: { status: SkillSummary["sourceStatus"] }) {
+  if (status === null) {
+    return null;
+  }
+  const { checkedAt, error } = status;
+  const at = checkedAt === null ? "" : new Date(checkedAt).toLocaleString();
+  return error === null ? (
+    <p className="text-muted-foreground">
+      {checkedAt === null
+        ? "Its source has not been checked yet."
+        : `Its source was last checked ${at}.`}
+    </p>
+  ) : (
+    <p className="break-words">
+      Its source could not be checked, {at}: {error} The Skill is unchanged.
+    </p>
+  );
+}
+
+/** Reads the source of every Skill imported from Git, now. */
+function CheckForUpdates({
+  csrfToken,
+  onChecked,
+}: {
+  csrfToken: string | undefined;
+  onChecked: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string>();
+  const check = async () => {
+    setBusy(true);
+    setSaid(undefined);
+    const response = await postJson("/api/skills/check-updates", {}, csrfToken);
+    if (response.ok) {
+      const { checked, available, failed } = skillSourceChecksSchema.parse(
+        await response.json(),
+      );
+      await onChecked();
+      setSaid(
+        `Checked ${String(checked)} ${checked === 1 ? "source" : "sources"}: ${
+          available === 0
+            ? "no updates"
+            : `${String(available)} ${available === 1 ? "update" : "updates"} available`
+        }${failed === 0 ? "" : `, ${String(failed)} could not be read`}.`,
+      );
+    } else {
+      setSaid("The sources could not be checked.");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        size="sm"
+        variant="outline"
+        pending={busy}
+        disabled={busy || csrfToken === undefined}
+        onClick={() => void check()}
+      >
+        <RefreshCw aria-hidden />
+        {busy ? "Checking…" : "Check for updates"}
+      </Button>
+      {said !== undefined && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {said}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** One Skill in the library, with its actions. */
 function SkillRow({
   skill,
@@ -436,9 +538,9 @@ function SkillRow({
   onChanged: () => Promise<void>;
 }) {
   const queryClient = useQueryClient();
-  const [mode, setMode] = useState<"show" | "contents" | "edit" | "delete">(
-    "show",
-  );
+  const [mode, setMode] = useState<
+    "show" | "contents" | "edit" | "delete" | "history" | "update"
+  >("show");
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
 
@@ -470,6 +572,9 @@ function SkillRow({
         <p className="flex items-center gap-2">
           <span className="font-mono font-medium">{skill.name}</span>
           <Status skill={skill} />
+          {skill.sourceStatus?.updateAvailable === true && (
+            <Badge tone="info">Update available</Badge>
+          )}
         </p>
         <p>{skill.description}</p>
         <p className="text-muted-foreground">
@@ -481,9 +586,23 @@ function SkillRow({
             </>
           )}
         </p>
+        <SourceStatus status={skill.sourceStatus} />
       </div>
       {mode === "show" && (
         <div className="flex flex-wrap gap-2">
+          {skill.sourceStatus?.updateAvailable === true && (
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={`See the update to ${skill.name}`}
+              onClick={() => {
+                setMode("update");
+              }}
+            >
+              <RefreshCw aria-hidden />
+              See the update
+            </Button>
+          )}
           {needsReview(skill) ? (
             <Button
               size="sm"
@@ -518,6 +637,17 @@ function SkillRow({
           >
             <Pencil aria-hidden />
             Edit
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label={`History of ${skill.name}`}
+            onClick={() => {
+              setMode("history");
+            }}
+          >
+            <History aria-hidden />
+            History
           </Button>
           {!needsReview(skill) && (
             <Button
@@ -588,6 +718,26 @@ function SkillRow({
       )}
       {mode === "contents" && (
         <SkillContents
+          id={skill.id}
+          csrfToken={csrfToken}
+          onChanged={changed}
+          onClose={() => {
+            setMode("show");
+          }}
+        />
+      )}
+      {mode === "history" && (
+        <SkillHistory
+          skill={skill}
+          csrfToken={csrfToken}
+          onChanged={changed}
+          onClose={() => {
+            setMode("show");
+          }}
+        />
+      )}
+      {mode === "update" && (
+        <UpdateSkill
           id={skill.id}
           csrfToken={csrfToken}
           onChanged={changed}
@@ -965,6 +1115,10 @@ export function SkillsCard() {
             <p className="text-sm text-muted-foreground">
               No Skills yet. Upload one, import one from Git, or write one.
             </p>
+          )}
+          {skills.data?.some(({ sourceStatus }) => sourceStatus !== null) ===
+            true && (
+            <CheckForUpdates csrfToken={csrfToken} onChecked={refresh} />
           )}
           {skills.data !== undefined && skills.data.length > 0 && (
             <ul aria-label="Skills" className="divide-y">

@@ -569,6 +569,71 @@ of each issue (outcome, pull request, rounds, tokens, estimated cost) and
 what is blocked. The API's Batches carry `acknowledgements`, `finishedAt`
 and `wrapUp`.
 
+### Joint Batches
+
+A **Joint Batch** works one Goal across two or three Floors, such as an
+API and the web app that calls it ([its own
+PRD](../product-requirements-document/joint-batches.md),
+[ADR 0028](../architectural-decision-record/0028-a-joint-batch-links-one-batch-per-floor.md);
+`createJointBatches` in `@ai-office/orchestrator`). Each Floor works its
+part as an ordinary Batch, and one combined Plan says what waits for what.
+
+- **Asking for one.** In a Floor's Manager chat, type `/goal across
+  web-shop: add gift cards to checkout`. The names before the colon are
+  Floors, by name or id, separated by commas. The Floor it is typed on
+  leads, and is always included. Refused before a Model is asked, saying
+  why: more than three Floors, a name that is no Floor in use, a Goal
+  "in one PR", and a [Recurring Goal](#recurring-goals).
+- **Planning only reads.** The leading Floor's Manager reads the named
+  Floors' repositories, and drafts one Plan: each issue with its Floor,
+  what it asks for, its Acceptance Criteria and the issues it depends on,
+  on any of the Floors. Plain code refuses to read any other Floor,
+  whatever a Model or a repository says; the Manager may only suggest
+  another Floor in words. Each other Floor's Manager then checks its own
+  part, with its own Model and Gateway Key, and the Plan is revised once
+  for their concerns. If one cannot check, the chat says which and why,
+  and nothing is filed.
+- **It always waits for you**, whatever a Floor's plan approval says: a
+  "Plan awaiting approval" Notice opens the leading Floor's whiteboard,
+  where you **Approve the Plan**, **Ask for changes** with a note, or
+  **Discard** it. Issues are filed only once you approve.
+- **Each Floor's own rules.** On approval each Floor's issues are filed on
+  its repository as a Batch there, with that Floor's Agents, Token Caps,
+  Guidelines and Merge Policy.
+- **Order.** An issue starts once each issue it depends on is closed by a
+  merged pull request and the default branch it merged into is green, as
+  [Merge Watch](issue-pipeline.md#merge-watch) sees it. Where that branch
+  has no CI, or Merge Watch is off, merged is enough. The rest run in
+  parallel.
+- **What a dependent issue is told.** At every Stage its Agents are given
+  the title, description and diff of each merged pull request it depends
+  on, redacted, as untrusted data and within a
+  [prompt budget](#prompt-budgets). They cannot reach the other
+  repository.
+- **When an issue fails** (it reaches `needs-human`, or closes without a
+  merged pull request), only the issues that depend on it wait, and
+  nothing merged is reverted. One Notice on the leading Floor says what
+  merged and what waits:
+  - **Replan the rest** plans again what has not started. The new version
+    is checked, and waits for you, as the first did; work under way
+    carries on.
+  - **Stop the Joint Batch** drops what has not started and hands you the
+    work under way. What merged stays.
+
+  The Notice closes by itself if the issue recovers.
+- **On the whiteboard** (`apps/web/src/joint-batches.tsx`), above the
+  Floor's Batches. The leading Floor's shows the whole Plan with each
+  issue's Floor and state, each Manager's check, and the choices above
+  (`?joint=<id>` names one). Another Floor's shows its own part, with
+  links to the issues it waits for, and marks its Batch **Joint Batch**.
+- **API** (a signed-in session): `GET
+  /api/floors/:floorId/joint-batches`, and on the leading Floor `POST
+  …/joint-batches/:id/approve` and `/discard` (`{version}`),
+  `/request-changes` (`{version, note}`), `/replan` and `/stop`. Each
+  change is a `joint_batch.changed` event on every one of its Floors. They
+  are kept in `joint_batches`, `joint_batch_plans` and
+  `joint_batch_issues`.
+
 ### Recurring Goals
 
 A **Recurring Goal** is a Goal the Owner saves on a Floor with a
@@ -809,9 +874,10 @@ so each has a **prompt budget**, in characters (`@ai-office/orchestrator`'s
 | Role memory        | 12,000  | its newest entries that fit (each entry's text counts)        |
 | Skills listing     | 40,000  | the first Skills that fit (each one's name and description)   |
 | Guidelines         | 12,000  | `always` ones first, then `manual`, then `fileMatch`, each whole, the largest left out first ([how](guidelines-specs-and-hooks.md#how-they-reach-agents)) |
+| Merged work        | 24,000  | what a [Joint Batch](#joint-batches)'s issue depends on: each pull request's words and diff, cut there |
 | A Spec             | 12,000  | the issue's Acceptance Criteria first, each whole, in order; then the design, cut there ([how](guidelines-specs-and-hooks.md#what-agents-get-of-a-spec)) |
 
-The Guidelines' and the Spec's budgets are AI Office's, not the Owner's
+The Guidelines', the merged work's and the Spec's budgets are AI Office's, not the Owner's
 settings: the Guidelines' as long as one Guideline may be, so one always
 fits.
 
@@ -824,7 +890,7 @@ fits.
   context window is known (the catalogue's, or the **Context window** set
   on an AI Account: see [the AI Gateway](ai-gateway.md#context-windows)),
   each memory gets at most a twentieth of it and the Skills, the
-  Guidelines and a Spec a tenth, at 3.5 characters a token. A 32,768-token
+  Guidelines, merged work and a Spec a tenth, at 3.5 characters a token. A 32,768-token
   window carries 5,734 characters of each memory and 11,468 of Skills, of
   Guidelines and of a Spec; from about 69,000 tokens (memory), 35,000
   (Guidelines, a Spec) and 115,000 (Skills) up, the budgets are the

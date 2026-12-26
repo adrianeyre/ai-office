@@ -135,6 +135,7 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
   deleteBranch: refuse("github_delete_branch"),
   listBranches: (prefix) => client.listBranches(prefix),
   compareBranches: (base, head) => client.compareBranches(base, head),
+  listCommits: (ref, limit) => client.listCommits(ref, limit),
   lastCommitChanging: (path, ref) => client.lastCommitChanging(path, ref),
   mergedPullRequestOf: (sha) => client.mergedPullRequestOf(sha),
   pusherOf: (sha, branch) => client.pusherOf(sha, branch),
@@ -150,6 +151,7 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
   listFiles: (ref) => client.listFiles(ref),
   compareCommits: (base, head) => client.compareCommits(base, head),
 
+  closePullRequest: refuse("github_close_pull_request"),
   createReview: refuse("github_create_review"),
   listReviews: (pullRequest) => client.listReviews(pullRequest),
   listReviewComments: (pullRequest, options) =>
@@ -161,6 +163,8 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
 
   listCheckRuns: (ref) => client.listCheckRuns(ref),
   requiredChecks: (branch) => client.requiredChecks(branch),
+  checkOutput: (id) => client.checkOutput(id),
+  rerunFailedChecks: refuse("github_rerun_checks"),
 });
 
 /**

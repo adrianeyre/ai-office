@@ -426,7 +426,7 @@ export function reviewerPrompt(input: ReviewerPromptInput): ReviewerPrompt {
     ...(input.spec === undefined
       ? []
       : ["", ...reviewerSpecSection(input.spec, input.budget?.spec)]),
-    ...withWhyThisWork(input.why, "review"),
+    ...withWhyThisWork(input.why, "review", input.budget?.mergedWork),
     ...(input.dependentCode?.status === "searched" &&
     input.dependentCode.names.some(({ matches }) => matches > 0)
       ? dependentCodeLines

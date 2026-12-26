@@ -60,6 +60,9 @@ const officeSkill = (
   digest: "0".repeat(64),
   enabled: true,
   reviewedAt: new Date(Date.UTC(2026, 9, 1)),
+  version: 1,
+  made: { change: "added", at: new Date(Date.UTC(2026, 9, 1)), by: null },
+  importedDigest: null,
   createdAt: new Date(Date.UTC(2026, 9, 1, 0, 0, at)),
   updatedAt: new Date(Date.UTC(2026, 9, 1)),
 });

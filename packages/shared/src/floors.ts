@@ -162,6 +162,12 @@ export const floorSettingsSchema = z.object({
    */
   proofsRequired: z.boolean(),
   /**
+   * Whether AI Office watches the default branch's checks after each merge
+   * and push (Merge Watch PRD, FR-206), and holds automatic merges while
+   * they are broken.
+   */
+  mergeWatch: z.boolean(),
+  /**
    * Paths whose changes the Merge Policy never merges automatically
    * (Scorecards PRD, FR-122): the pull request goes to the Owner.
    */
@@ -226,6 +232,7 @@ export const defaultFloorSettings = {
   roundCap: defaultRoundCap,
   stallDetection: true,
   proofsRequired: false,
+  mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   tokenCaps: { daily: null, monthly: null },

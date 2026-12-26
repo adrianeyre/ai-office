@@ -1,7 +1,12 @@
 // A line-by-line difference between two texts, for the Guidelines card's
-// view of a version awaiting approval against the one approved. Texts are
-// short (a Guideline is at most 12,000 characters), so the longest common
-// subsequence of their lines is found directly.
+// view of a version awaiting approval against the one approved, and for two
+// versions of a Skill. The lines both start and end with are set aside, and
+// the longest common subsequence of the rest is found directly. A Skill's
+// file may be long, so where the rest is too much for that, all of it is
+// shown as taken out and put in.
+
+/** At most this many pairs of lines are compared: about a second's work. */
+const maxPairs = 9_000_000;
 
 /** One line of a difference: kept, taken out or put in. */
 export interface DiffLine {
@@ -20,8 +25,37 @@ const linesOf = (text: string): string[] => {
 
 /** The lines of `after` against those of `before`, in order. */
 export function lineDiff(before: string, after: string): DiffLine[] {
-  const a = linesOf(before);
-  const b = linesOf(after);
+  const from = linesOf(before);
+  const to = linesOf(after);
+  const shorter = Math.min(from.length, to.length);
+  let start = 0;
+  while (start < shorter && from[start] === to[start]) {
+    start += 1;
+  }
+  let end = 0;
+  while (end < shorter - start && from.at(-1 - end) === to.at(-1 - end)) {
+    end += 1;
+  }
+  const kept = (lines: readonly string[]): DiffLine[] =>
+    lines.map((text) => ({ kind: "same", text }));
+  return [
+    ...kept(from.slice(0, start)),
+    ...middleDiff(
+      from.slice(start, from.length - end),
+      to.slice(start, to.length - end),
+    ),
+    ...kept(from.slice(from.length - end)),
+  ];
+}
+
+/** The difference between two texts' lines, their shared ends set aside. */
+function middleDiff(a: readonly string[], b: readonly string[]): DiffLine[] {
+  if (a.length * b.length > maxPairs) {
+    return [
+      ...a.map((text): DiffLine => ({ kind: "removed", text })),
+      ...b.map((text): DiffLine => ({ kind: "added", text })),
+    ];
+  }
   // common[i][j]: the longest common subsequence of a[i..] and b[j..].
   const common = Array.from({ length: a.length + 1 }, () =>
     new Array<number>(b.length + 1).fill(0),

@@ -91,6 +91,7 @@ const restPullRequest = (pull: PullRequest) => ({
   state: pull.state,
   merged: pull.merged,
   merged_at: pull.merged ? new Date(0).toISOString() : null,
+  merge_commit_sha: pull.mergeSha ?? null,
   draft: pull.draft,
   user: user(pull.author),
   head: { ref: pull.head.name, sha: pull.head.sha },
@@ -197,6 +198,7 @@ const restCheckRun = (run: CheckRun) => ({
   head_sha: run.headSha,
   html_url: run.htmlUrl,
   details_url: null,
+  app: run.app === undefined ? null : { slug: run.app },
 });
 
 const readBody = async (request: IncomingMessage): Promise<unknown> => {
@@ -906,6 +908,11 @@ export async function serveFakeGitHub(
     async ({ repo, params, body }) => {
       const title = text(body, "title");
       const changed = text(body, "body");
+      if (body["state"] === "closed") {
+        return {
+          body: restPullRequest(await repo.closePullRequest(number(params[0]))),
+        };
+      }
       return {
         body: restPullRequest(
           await repo.updatePullRequest(number(params[0]), {
@@ -1116,16 +1123,26 @@ export async function serveFakeGitHub(
     },
   );
 
-  // The fake lists only the newest commit that changed a path.
+  // A ref's newest commits, or only the newest that changed a path.
   repoRoute("GET", "/commits", "contents", async ({ repo, query }) => {
     const path = query.get("path");
-    if (path === null || query.get("per_page") !== "1") {
+    const ref = query.get("sha") ?? (await repo.get()).defaultBranch;
+    if (path === null) {
+      return {
+        body: (
+          await repo.listCommits(ref, Number(query.get("per_page") ?? 30))
+        ).map((commit) => ({
+          ...restCommit(commit),
+          parents: commit.parents.map((sha) => ({ sha })),
+        })),
+      };
+    }
+    if (query.get("per_page") !== "1") {
       throw new HttpError(
         422,
         "The fake lists only the newest commit that changed a path",
       );
     }
-    const ref = query.get("sha") ?? (await repo.get()).defaultBranch;
     const commit = await repo.lastCommitChanging(path, ref);
     return { body: commit === undefined ? [] : [restCommit(commit)] };
   });
@@ -1179,6 +1196,55 @@ export async function serveFakeGitHub(
       return {
         body: { total_count: runs.length, check_runs: runs.map(restCheckRun) },
       };
+    },
+  );
+
+  repoRoute("GET", "/check-runs/:id", "checks", async ({ repo, params }) => {
+    const output = await repo.checkOutput(number(params[0]));
+    return {
+      body: {
+        id: number(params[0]),
+        output: {
+          title: output.title === "" ? null : output.title,
+          summary: output.summary === "" ? null : output.summary,
+          text: output.text === "" ? null : output.text,
+          annotations_count: output.annotations.length,
+        },
+      },
+    };
+  });
+  repoRoute(
+    "GET",
+    "/check-runs/:id/annotations",
+    "checks",
+    async ({ repo, params }) => ({
+      body: (await repo.checkOutput(number(params[0]))).annotations.map(
+        ({ path, line, title, message }) => ({
+          path,
+          start_line: line,
+          end_line: line,
+          annotation_level: "failure",
+          title,
+          message,
+        }),
+      ),
+    }),
+  );
+  // Each fake Actions check is one job of a workflow run of its own.
+  repoRoute("GET", "/actions/jobs/:id", "actions", ({ params }) =>
+    Promise.resolve({
+      body: { id: number(params[0]), run_id: number(params[0]) },
+    }),
+  );
+  repoRoute(
+    "POST",
+    "/actions/runs/:id/rerun-failed-jobs",
+    "actions",
+    ({ repo, params }) => {
+      if (!fake.rerunCheck(repo.fullName, number(params[0]))) {
+        throw new HttpError(404, "Not Found");
+      }
+      return Promise.resolve({ status: 201, body: {} });
     },
   );
 

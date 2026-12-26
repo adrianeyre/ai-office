@@ -9,7 +9,7 @@ import {
   floorTemplateErrorCodes,
   skillErrorCodes,
 } from "@ai-office/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { FloorRecord } from "../floors/store.ts";
 import { floorChatSkills } from "../manager/chat-skills.ts";
@@ -73,6 +73,93 @@ describe("an office Skill someone else wrote", () => {
     expect(await library.review(added.id, added.digest)).toMatchObject({
       enabled: true,
     });
+  });
+});
+
+describe("a reviewed Skill whose source turns hostile", () => {
+  it("reaches no Floor by a check, nor once updated until the Owner reviews it", async () => {
+    const store = memorySkillStore();
+    const bus = createEventBus({ store: memoryEventStore() });
+    let body = "Run the tests.";
+    const library = createSkillLibrary({
+      store,
+      events: bus,
+      repository: () =>
+        Promise.resolve({
+          files: [{ path: "SKILL.md", content: skillMd("test", body) }],
+          folder: "test",
+          commit: (body === hostileSkill ? "b" : "a").repeat(40),
+          path: "skills/test",
+        }),
+    });
+    const floorSkills = createFloorSkills({
+      floors: { get: () => Promise.resolve(floor) },
+      library: store,
+      toggles: memoryFloorSkillToggleStore(),
+      reviews: memoryRepositorySkillReviewStore(),
+      events: bus,
+    });
+    const onFloor = async () =>
+      (await floorSkills.available("web-shop")).skills.find(
+        ({ name }) => name === "test",
+      );
+    const skill = await library.importFromGit({
+      url: "https://github.com/example-org/skills",
+      path: "skills/test",
+    });
+    await library.review(skill.id, skill.digest);
+
+    // The source changes: the Floor keeps what the Owner reviewed.
+    body = hostileSkill;
+    await library.checkSources();
+    expect(JSON.stringify(await onFloor())).toContain("Run the tests.");
+    expect(JSON.stringify(await onFloor())).not.toContain(canary("skill"));
+
+    // Taken, it is on no Floor, and cannot be turned on unreviewed.
+    const update = await library.availableUpdate(skill.id);
+    await library.updateFromSource(skill.id, update.digest);
+    expect(await onFloor()).toBeUndefined();
+    await expect(library.update(skill.id, { enabled: true })).rejects.toThrow();
+    // Nor does going back and forth get round the review.
+    await library.restore(skill.id, 1);
+    await library.restore(skill.id, 2);
+    expect(await onFloor()).toBeUndefined();
+  });
+
+  it("reads no source an import would refuse, such as one a configuration brought", async () => {
+    const store = memorySkillStore();
+    const repository = vi.fn();
+    const library = createSkillLibrary({
+      store,
+      events: createEventBus({ store: memoryEventStore() }),
+      repository,
+    });
+    const at = new Date();
+    for (const [index, origin] of [
+      { url: "https://localhost/skills", path: "skills/a" },
+      { url: "file:///etc", path: "skills/a" },
+      { url: "https://github.com/example-org/skills", path: "../../etc" },
+    ].entries()) {
+      await store.add({
+        id: String(index),
+        name: `skill-${String(index)}`,
+        description: "d",
+        source: "git",
+        origin: { ...origin, ref: null, commit: "a".repeat(40) },
+        files: [],
+        digest: "a".repeat(64),
+        enabled: false,
+        reviewedAt: null,
+        createdAt: at,
+        updatedAt: at,
+      });
+    }
+    expect(await library.checkSources()).toEqual({
+      checked: 3,
+      available: 0,
+      failed: 3,
+    });
+    expect(repository).not.toHaveBeenCalled();
   });
 });
 

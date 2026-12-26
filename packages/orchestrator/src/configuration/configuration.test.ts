@@ -1295,6 +1295,37 @@ cases.push(
   ],
 );
 
+cases.push([
+  "replaces a Skill whose contents differ, keeping the version before it in its history",
+  async (source, target) => {
+    const files = (body: string) => [
+      {
+        path: "SKILL.md",
+        content: `---\nname: shared\ndescription: Shared.\n---\n\n${body}\n`,
+      },
+    ];
+    const libraryOf = ({ stores, bus }: Office) =>
+      createSkillLibrary({ store: stores.skills, events: bus });
+    await libraryOf(source).add({ source: "editor", files: files("Theirs.") });
+    const library = libraryOf(target);
+    const here = await library.add({ source: "editor", files: files("Ours.") });
+
+    await target.configuration.import(
+      asFile(await source.configuration.export()),
+    );
+    expect(await library.versions(here.id)).toMatchObject([
+      {
+        version: 2,
+        files: files("Theirs."),
+        reviewedAt: null,
+        made: { change: "configured" },
+      },
+      { version: 1, files: files("Ours."), made: { change: "added" } },
+    ]);
+    expect((await library.get(here.id)).enabled).toBe(false);
+  },
+]);
+
 describe("configuration export and import, in memory", () => {
   for (const [name, run] of cases) {
     it(name, () =>

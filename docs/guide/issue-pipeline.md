@@ -65,6 +65,8 @@ not yet in the pipeline is triaged by the Floor's Manager
   - **the [Merge Policy](#the-merge-policy)'s look at CI**, for any
     other pull request change, a check run or a check suite, if it is
     waiting for CI on that Floor;
+  - **[Merge Watch](#merge-watch)'s look at the default branch**, for a
+    push, a pull request closed, a check run or a check suite;
   - **a `repository.changed` event**, for a push, a pull request change,
     a check run or a check suite, on which the
     [Branches page](events-and-chat.md#the-branches-page) reads the
@@ -185,6 +187,39 @@ checks it is clear enough to work, and sets its priority (PRD FR-23;
   it again, and the earlier Notice is taken off the board.
 - **Work it as it is**, the Notice's action, has the issue picked up as
   it is at the next check, at the priority the Manager set.
+
+#### Duplicate check
+
+Before the Manager judges an issue, AI Office checks that it is not asked
+for, or done, already
+([Duplicate check PRD](../product-requirements-document/duplicate-check.md),
+FR-309 to FR-315; `createDuplicateCheck` in `@ai-office/orchestrator`):
+
+- **What it is compared with.** The Floor's other open issues, and the
+  latest 100 commits on the default branch, each with its merged pull
+  request. Plain code shortlists the closest five of each by the words they
+  share. With nothing on the shortlist, no model is asked.
+- **What counts.** The Manager's Model, with the Manager's own Gateway Key,
+  names one only if finishing it leaves nothing to do on this issue.
+  Overlap is not enough. The issues are quoted to it as untrusted text,
+  redacted, and an answer that names anything not shortlisted is ignored.
+- **A flagged issue waits**, out of the pipeline. An action Notice, "#40
+  looks like a duplicate of #12" or "#41 looks already fixed by pull
+  request #38", links the other and gives the reason, and an
+  `issue.flagged` event records it. AI Office never closes, labels or
+  comments on an issue because of it: closing it is yours to do on GitHub.
+- **Not a duplicate** or **Not fixed yet**, the Notice's action, has the
+  issue triaged at once. That pair is never flagged again, whichever of the
+  two is triaged next (`dismissed_matches`). Editing the issue has it
+  checked again, and so does closing the issue it repeats.
+- **Two copies never wait on each other.** An older issue always counts. A
+  newer one counts only once triage has let it through.
+- **Issues made together are never compared**: those split from one issue,
+  filed from one Spec or Grilling Session, or worked for one chat request,
+  Goal or Recurring Goal. An issue filed from a Spec is not checked at all.
+- **When the check fails**, because GitHub or the Model cannot be asked or
+  the answer cannot be read, triage carries on without it and the server
+  logs why.
 
 #### Size
 
@@ -701,6 +736,9 @@ restart (PRD FR-22).
   an issue to a coder that takes its Size; a [Plan](batches-and-memory.md)
   that gives it to one that does not stands, as the Owner approves it, but
   the whiteboard flags it first ("Ada takes only small issues").
+- **The fix for a broken default branch** goes to the front of its
+  Floor's queue, ahead of the issues' own priorities. It stops no work
+  already running ([Merge Watch](#merge-watch)).
 - **Restarts and archiving.** Work left running by a server that
   stopped is queued again when it starts. Work on archived Floors does
   not start.
@@ -1642,6 +1680,75 @@ protect each Floor's default branch to require CI, but not an approval
 count (ADR 0002): the App cannot approve its own pull request. [Setting up
 a Floor](../../docs/processes/setting-up-a-floor.md#6-protect-the-default-branch)
 has the protection for each Merge Policy, setting by setting.
+
+### Merge Watch
+
+A pull request can pass on its own branch and still break the default
+branch once it is merged beside others. **Merge Watch**
+([PRD](../product-requirements-document/merge-watch.md), FR-202 to FR-214;
+[ADR 0024](../architectural-decision-record/0024-ai-office-prepares-a-revert-and-the-owner-merges-it.md);
+`createMergeWatch` in `@ai-office/orchestrator`) reads the checks on each
+Floor's default branch after every change to it, whoever made it: a merge
+by AI Office, a merge by you, or a direct push. It uses no tokens until you
+ask for a fix.
+
+It is on for every Floor. **Merge Watch**, beside the Merge Policy in the
+Floor's settings (`mergeWatch` in `PATCH /api/floors/:floorId`, and in the
+exported configuration), turns it off: AI Office then stops watching that
+Floor, closes the Notice and lets the merges it held go through the gate.
+A repository whose default branch has no checks has nothing to watch: the
+settings and the wall board say "Not watched: no CI on the default
+branch", and nothing is raised.
+
+- **When it looks.** At once on a [webhook](#issue-intake-and-the-pipeline),
+  when they are on; and every minute, on or not. Both read the same
+  commits from GitHub, so one break is reported once.
+- **What counts as broken.** A check that passed on the latest earlier
+  commit of the branch where it finished, and now fails. A check that was
+  failing already, or that never finished there before, does not count.
+  Skipped and cancelled checks did not finish. A check is known by its
+  name and the GitHub App that reports it, so another App's check of the
+  same name is another check.
+- **Re-run once.** A failed GitHub Actions check is re-run once a commit
+  before it counts, if you granted the App
+  [**Actions: Read and write**](../processes/setting-up-a-floor.md). If it
+  then passes, no Notice is raised: both results are in the Activity Feed.
+  Without that permission, or for a check from another CI service, the
+  first failure counts, and the Notice says "not re-run, so this may be a
+  flaky test".
+- **Suspects.** What merged or was pushed after the commit each check last
+  passed on, up to the one it failed on. Those whose files the check's
+  output names come first, then the newest. Each failed check has its own.
+- **The Notice.** One action Notice says which checks fail and since what,
+  with links to the runs and each Suspect. The wall board says so too.
+  Its choices:
+  - **Merge the revert**, when there is a single Suspect and AI Office
+    opened it. AI Office has a pull request ready that reverts it, by the
+    Floor's Git identity. **Only you merge a revert**: the Merge Policy
+    never does, on any Floor and with any label. If the change does not
+    come out cleanly, the Notice says why and no pull request is left
+    behind. There is none for several Suspects, a direct push, or a pull
+    request AI Office did not open.
+  - **Have the coder fix it** files one issue that links each Suspect and
+    quotes what the checks said. It is the next work on that Floor, goes
+    through every Stage, and its pull request always waits for you. Once
+    it merges, an unmerged revert is closed. The checks' output is
+    untrusted: it is redacted, cut to 6,000 characters and quoted as data.
+  - **Leave it to me** closes an unmerged revert. Merges stay paused.
+- **Merges are paused.** While the branch is broken nothing merges
+  automatically on that Floor, whatever its labels say. A pull request the
+  gate would have merged is held, with an info Notice giving the reason,
+  and goes through the whole gate again once the branch is green. Coding,
+  review, QA and docs carry on, and other Floors are not affected. **Approve and
+  merge** still merges, with a warning beside it.
+- **Green again.** Once every check that broke the branch passes on its
+  head, the Notice closes itself. If you remove or rename such a check, it
+  never passes again: turn Merge Watch off and on for the Floor.
+
+Every step is in the Activity Feed (`merge_watch.broken`, `.check_rerun`,
+`.rerun_finished`, `.merge_held`, `.revert_opened`, `.chosen` and
+`.green`). The [Scorecard](ai-gateway.md#the-scorecard) counts a break
+only when it is certain.
 
 ### The Manager's watchdog
 

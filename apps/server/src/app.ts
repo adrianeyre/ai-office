@@ -96,6 +96,7 @@ import {
   type Backups,
   type Batches,
   type Branches,
+  type MergeWatch,
   type ContextUsage,
   type FreshStarts,
   type FloorSecrets,
@@ -165,6 +166,10 @@ import { createSessions, type SessionOptions } from "./auth/sessions.ts";
 import { createSignInChallenges } from "./auth/sign-in-challenges.ts";
 import { registerAgentRoutes } from "./agents/routes.ts";
 import { registerBatchRoutes } from "./batches/routes.ts";
+import {
+  registerJointBatchRoutes,
+  type JointBatchChoices,
+} from "./joint-batches/routes.ts";
 import { registerGoogleRoutes } from "./connections/google-routes.ts";
 import { registerConnectionRoutes } from "./connections/routes.ts";
 import {
@@ -352,6 +357,13 @@ export interface AppOptions {
    * `stores`, the work queue, `github` and `events` when not given.
    */
   readonly branches?: Branches;
+  /**
+   * Merge Watch (its PRD): how each Floor's default branch stands, for its
+   * wall board and settings. Not known without it.
+   */
+  readonly mergeWatch?: Pick<MergeWatch, "status">;
+  /** Goals worked across several Floors, on their whiteboards. */
+  readonly jointBatches?: JointBatchChoices;
   /**
    * The AI Gateway's AI Accounts. The server passes the ones the Gateway
    * serves from, kept in `ai_accounts`; without them (in tests) they are
@@ -1319,6 +1331,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     plans: options.plans,
     triage: stores.triage,
   });
+  // The Goals worked across several Floors, on each one's whiteboard.
+  registerJointBatchRoutes(app, {
+    floors: stores.floors,
+    jointBatches: options.jointBatches,
+  });
   const gatewayKeys =
     options.gatewayKeys ??
     createGatewayKeys({
@@ -1428,6 +1445,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       work,
       reviews: stores.reviews,
       events,
+      ...(options.mergeWatch === undefined
+        ? {}
+        : { mergeWatch: options.mergeWatch }),
       ...(options.capPaused === undefined
         ? {}
         : { capPaused: options.capPaused }),

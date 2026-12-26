@@ -122,6 +122,10 @@ _Avoid_: Scheduled task, cron job, routine
 A Batch the Owner hands over "in one PR", by command or in a Goal's words: its issues are worked one at a time, in the Plan's order, on one shared branch, and merge together in one pull request that closes them all.
 _Avoid_: Combined PR, mega-PR, stacked PRs
 
+**Joint Batch**:
+One Goal worked across two or three Floors: an ordinary Batch on each, linked by one combined Plan with dependencies between them. The Floor where the Goal is typed leads.
+_Avoid_: Cross-repository Batch, multi-Floor Batch, epic
+
 **Plan**:
 The Manager's proposal for a Batch (order, dependencies, assignments), shown on the Floor's whiteboard.
 _Avoid_: Roadmap, schedule

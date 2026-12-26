@@ -88,6 +88,8 @@ async function setUp(
     sizeOf: async (floorId, issue) =>
       (await stores.triage.get(floorId, issue))?.size ?? null,
     planCheckOf: (_floorId, issue) => Promise.resolve(planChecks.get(issue)),
+    defaultBranchBreaks: (floorId, issue) =>
+      stores.mergeWatch.blamedFor(floorId, issue),
     github: fake,
     now: () => clock.now,
   });
@@ -267,6 +269,7 @@ const cases: Case[] = [
         premiseRounds: 0,
         premiseRoundsResolved: 0,
         ownerRounds: 0,
+        defaultBranchBreaks: 0,
         endedAt: current.clock.now,
       };
       expect(recorded).toEqual([
@@ -693,6 +696,34 @@ const cases: Case[] = [
   ],
 
   [
+    "counts a merge that broke the default branch once the Owner says so, on each of the issue's rows, and keeps it when recorded afresh (Merge Watch PRD, FR-214)",
+    async (stores, bus) => {
+      current = await setUp(stores, bus);
+      for (const event of worked(current, 4)) {
+        await current.publish(event);
+      }
+      await current.publish(merged(4));
+      const breaks = async () =>
+        (await current?.recorded())?.map(
+          ({ defaultBranchBreaks }) => defaultBranchBreaks,
+        );
+      expect(await breaks()).toEqual([0, 0]);
+      const { id } = await stores.mergeWatch.addBreak({
+        floorId: "web-shop",
+        branch: "main",
+        checks: [],
+        brokenAt: current.clock.now,
+      });
+      await stores.mergeWatch.updateBreak(id, { blamedIssues: [4] });
+      await stores.scorecards.setDefaultBranchBreaks("web-shop", 4, 1);
+      await stores.scorecards.setDefaultBranchBreaks("web-shop", 5, 1);
+      expect(await breaks()).toEqual([1, 1]);
+      await current.publish(merged(4));
+      expect(await breaks()).toEqual([1, 1]);
+    },
+  ],
+
+  [
     "finds an issue closed without being merged, once an hour",
     async (stores, bus) => {
       current = await setUp(stores, bus);
@@ -920,6 +951,7 @@ describe("adding the records up", () => {
         premiseRounds: 1,
         premiseRoundsResolved: 1,
         ownerRounds: 0,
+        defaultBranchBreaks: 0,
         tokens: 4000,
         estimatedCostUsd: 1.8,
         tokensPerMergedIssue: 2000,
@@ -941,6 +973,7 @@ describe("adding the records up", () => {
         proofsHeldShare: 0.75,
         planFindingsRaised: 2,
         planFindingsAccepted: 1,
+        defaultBranchBreaks: 0,
         tokens: 300,
         estimatedCostUsd: 0.15,
       },
@@ -969,6 +1002,29 @@ describe("adding the records up", () => {
       ["small", 0],
       ["medium", 1],
       ["large", 0],
+    ]);
+  });
+
+  it("counts a break of the default branch once for each it is broken down by, for its work Agents and its reviewers (Merge Watch PRD, FR-214)", () => {
+    // Issue 2 broke it: its three rows are one break.
+    const broke = rows.map((each) =>
+      each.issue === 2 ? { ...each, defaultBranchBreaks: 1 } : each,
+    );
+    for (const by of ["agent", "role", "floor", "size"] as const) {
+      const { work, review } = scorecardOf(broke, by, names);
+      for (const items of [work, review]) {
+        expect(
+          items.reduce((sum, item) => sum + item.defaultBranchBreaks, 0),
+        ).toBe(1);
+      }
+    }
+    expect(
+      scorecardOf(broke, "model", names).work.map(
+        ({ key, defaultBranchBreaks }) => [key, defaultBranchBreaks],
+      ),
+    ).toEqual([
+      ["opus", 1],
+      ["sonnet", 1],
     ]);
   });
 
