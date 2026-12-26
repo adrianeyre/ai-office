@@ -45,6 +45,11 @@ const openByIntent: Readonly<Record<string, string>> = {
   "HEAD /robots.txt": "public",
   "GET /sitemap.xml": "public",
   "HEAD /sitemap.xml": "public",
+  // Beyond FR-2: Caddy asks whether a name under the preview domain is a
+  // live Preview's before it gets a certificate for it (ADR 0025). It says
+  // yes only to a name nobody guesses.
+  "GET /api/preview-certificate": "public",
+  "HEAD /api/preview-certificate": "public",
 };
 
 async function routes(): Promise<{

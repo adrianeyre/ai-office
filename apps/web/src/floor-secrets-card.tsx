@@ -48,9 +48,24 @@ export const floorSecretsQuery = (floorId: string) =>
       (await getJson(secretsUrl(floorId), floorSecretListSchema)).secrets,
   });
 
+/** What a Stage's secrets are given to. */
+const recipientText = (stage: FloorSecretStage): string =>
+  stage === "preview"
+    ? "Previews"
+    : `${floorSecretStageNames[stage]} sandboxes`;
+
 /** Which Stages a secret is ticked for, as the card says it. */
-const stagesText = (stages: readonly FloorSecretStage[]): string =>
-  stages.map((stage) => floorSecretStageNames[stage]).join(" and ");
+const stagesText = (stages: readonly FloorSecretStage[]): string => {
+  const sandboxes = stages.filter((stage) => stage !== "preview");
+  return [
+    ...(sandboxes.length === 0
+      ? []
+      : [
+          `${sandboxes.map((stage) => floorSecretStageNames[stage]).join(" and ")} sandboxes`,
+        ]),
+    ...(stages.includes("preview") ? ["Previews"] : []),
+  ].join(", and ");
+};
 
 /** A checkbox for each Stage. */
 function StageBoxes({
@@ -89,7 +104,7 @@ function StageBoxes({
             }}
             className="size-4"
           />
-          {floorSecretStageNames[stage]} sandboxes
+          {recipientText(stage)}
         </label>
       ))}
     </div>
@@ -167,13 +182,20 @@ function SecretRow({
           <p className="flex flex-wrap items-center gap-2 font-mono font-medium">
             {secret.name}
             {secret.stages.map((stage) => (
-              <Badge key={stage} tone={stage === "work" ? "indigo" : "violet"}>
+              <Badge
+                key={stage}
+                tone={
+                  ({ work: "indigo", qa: "violet", preview: "info" } as const)[
+                    stage
+                  ]
+                }
+              >
                 {floorSecretStageNames[stage]}
               </Badge>
             ))}
           </p>
           <p className="text-muted-foreground">
-            Given to {stagesText(secret.stages)} sandboxes · Changed{" "}
+            Given to {stagesText(secret.stages)} · Changed{" "}
             {new Date(secret.updatedAt).toLocaleString()}
           </p>
         </div>
@@ -209,9 +231,7 @@ function SecretRow({
       {!archived && (
         <StageBoxes
           idPrefix={`floor-secret-${secret.name}`}
-          label={(stage) =>
-            `${secret.name} for ${floorSecretStageNames[stage]} sandboxes`
-          }
+          label={(stage) => `${secret.name} for ${recipientText(stage)}`}
           stages={secret.stages}
           disabled={locked}
           onChange={(stages) =>
@@ -376,9 +396,7 @@ function AddSecretForm({
         <legend className="text-sm font-medium">Given to</legend>
         <StageBoxes
           idPrefix="floor-secret-new"
-          label={(stage) =>
-            `New secret for ${floorSecretStageNames[stage]} sandboxes`
-          }
+          label={(stage) => `New secret for ${recipientText(stage)}`}
           stages={stages}
           disabled={submitting}
           onChange={setStages}
@@ -425,7 +443,9 @@ export function FloorSecretsCard({ floor }: { floor: Floor }) {
           Named values this Floor&apos;s work and QA sandboxes get in their
           environment, such as a test database&apos;s address, so tests that
           need them can run. Contractors at a ticked Stage get them too;
-          reviewers, docs and designer Agents never do.
+          reviewers, docs and designer Agents never do. One ticked for Preview
+          is given to the app a pull request&apos;s Preview runs, whose code can
+          read it.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

@@ -7,13 +7,15 @@ import {
   mergePolicies,
   maxRoundCap,
   mergePolicyLabels,
+  previewSuggestionSchema,
   type Floor,
   type FloorSettingsUpdate,
   type MergePolicy,
+  type PreviewSuggestion,
 } from "@ai-office/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Archive, ClipboardList, MessageSquare } from "lucide-react";
+import { Archive, ClipboardList, MessageSquare, Wand } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
@@ -69,6 +71,9 @@ interface FormValues {
   defaultBranch: string;
   setupCommand: string;
   testCommand: string;
+  /** What runs its app for a Preview (FR-257): blank for no Previews. */
+  previewCommand: string;
+  previewPort: string;
   mergePolicy: MergePolicy;
   roundCap: string;
   /** Whether a stalled Review Loop goes to the Owner early (FR-28). */
@@ -105,6 +110,8 @@ const formValues = (floor: Floor): FormValues => ({
   defaultBranch: floor.defaultBranch,
   setupCommand: floor.setupCommand,
   testCommand: floor.testCommand,
+  previewCommand: floor.previewCommand,
+  previewPort: text(floor.previewPort),
   mergePolicy: floor.mergePolicy,
   roundCap: String(floor.roundCap),
   stallDetection: floor.stallDetection,
@@ -143,6 +150,7 @@ function settingsUpdate(
     "defaultBranch",
     "setupCommand",
     "testCommand",
+    "previewCommand",
     "mergePolicy",
     "stallDetection",
     "proofsRequired",
@@ -156,6 +164,9 @@ function settingsUpdate(
   }
   if (dirty.roundCap === true) {
     update["roundCap"] = Number(values.roundCap);
+  }
+  if (dirty.previewPort === true) {
+    update["previewPort"] = optionalNumber(values.previewPort);
   }
   if (dirty.priority === true) {
     update["priority"] = Number(values.priority);
@@ -230,6 +241,78 @@ function Field({
   );
 }
 
+/**
+ * Asks the Manager for a Start command and Port (Seeing the change PRD,
+ * FR-257), and puts them in the form for the Owner to look over: only
+ * Save keeps them.
+ */
+function SuggestPreviewSettings({
+  floorId,
+  csrfToken,
+  onSuggested,
+}: {
+  floorId: string;
+  csrfToken: string | undefined;
+  onSuggested: (suggestion: PreviewSuggestion) => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [note, setNote] = useState<string>();
+  const [problem, setProblem] = useState<string>();
+  const ask = async () => {
+    setAsking(true);
+    setNote(undefined);
+    setProblem(undefined);
+    try {
+      const response = await postJson(
+        `/api/floors/${encodeURIComponent(floorId)}/preview-suggestion`,
+        {},
+        csrfToken,
+      );
+      if (!response.ok) {
+        setProblem(
+          (await readApiError(response)).message ??
+            "The Manager has no suggestion.",
+        );
+        return;
+      }
+      const suggestion = previewSuggestionSchema.parse(await response.json());
+      if (suggestion.command !== "") {
+        onSuggested(suggestion);
+      }
+      setNote(suggestion.note);
+    } catch {
+      setProblem("The Manager could not be asked.");
+    } finally {
+      setAsking(false);
+    }
+  };
+  return (
+    <div className="space-y-2 sm:col-span-2">
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        pending={asking}
+        disabled={asking || csrfToken === undefined}
+        onClick={() => void ask()}
+      >
+        <Wand aria-hidden />
+        {asking ? "Asking the Manager…" : "Suggest Start command and Port"}
+      </Button>
+      {note !== undefined && (
+        <p role="status" className="text-sm">
+          {note} Nothing is saved until you save the settings.
+        </p>
+      )}
+      {problem !== undefined && (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function SettingsForm({
   floor,
   csrfToken,
@@ -245,6 +328,7 @@ function SettingsForm({
     handleSubmit,
     reset,
     resetField,
+    setValue,
     getFieldState,
     control,
     formState: { dirtyFields, isDirty, isSubmitting },
@@ -357,6 +441,44 @@ function SettingsForm({
             {...register("testCommand")}
           />
         </Field>
+        <Field
+          id="floor-preview-command"
+          label="Start command"
+          hint="Runs the app for a Preview of a pull request, after the setup command. The app must listen on 0.0.0.0, at the Port: HOST and PORT say so. Empty for no Previews."
+        >
+          <Input
+            id="floor-preview-command"
+            className="font-mono"
+            aria-describedby="floor-preview-command-hint"
+            {...register("previewCommand")}
+          />
+        </Field>
+        <Field
+          id="floor-preview-port"
+          label="Port"
+          hint="Where the Start command serves the app, such as 5173."
+        >
+          <Input
+            id="floor-preview-port"
+            type="number"
+            inputMode="numeric"
+            min={1024}
+            max={65_535}
+            aria-describedby="floor-preview-port-hint"
+            {...register("previewPort")}
+          />
+        </Field>
+        {!archived && (
+          <SuggestPreviewSettings
+            floorId={floor.id}
+            csrfToken={csrfToken}
+            onSuggested={({ command, port }) => {
+              const options = { shouldDirty: true, shouldTouch: true };
+              setValue("previewCommand", command, options);
+              setValue("previewPort", text(port), options);
+            }}
+          />
+        )}
         <Field
           id="floor-merge-policy"
           label="Merge Policy"

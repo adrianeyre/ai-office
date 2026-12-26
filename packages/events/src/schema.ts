@@ -1,5 +1,6 @@
 import {
   aiAccountLimitReasons,
+  backupTriggers,
   connectionTypes,
   floorSecretStages,
   issuePriorities,
@@ -23,6 +24,8 @@ import {
   managerActions,
   qaResults,
   designResults,
+  evidenceOutcomes,
+  previewStopReasons,
   reviewVerdicts,
   roleIdSchema,
   routeJudges,
@@ -1168,6 +1171,39 @@ const designReported = event("design.reported", {
   url: z.url(),
 });
 
+// Visual Evidence (Seeing the change PRD, FR-250 to FR-253): the screens of
+// a pull request QA, or a designer, captured and AI Office kept.
+const visualEvidenceCaptured = event("visual_evidence.captured", {
+  floorId,
+  agentId,
+  issue,
+  pullRequest: issue,
+  outcome: z.enum(evidenceOutcomes),
+  /** How many screens; none when there were none or it could not. */
+  screens: z.number().int().min(0),
+});
+
+// Previews (Seeing the change PRD, FR-257 to FR-266): a pull request's
+// branch, run for the Owner to use. What went wrong is redacted.
+const previewShape = {
+  floorId,
+  pullRequest: issue,
+  /** The commit it runs. */
+  headSha: z.string().min(1),
+};
+/** The Owner asked for it: its container is being made. */
+const previewStarting = event("preview.starting", previewShape);
+/** Its app answers: the Owner can open it. */
+const previewRunning = event("preview.running", previewShape);
+const previewStopped = event("preview.stopped", {
+  ...previewShape,
+  reason: z.enum(previewStopReasons),
+});
+const previewFailed = event("preview.failed", {
+  ...previewShape,
+  reason: z.string().max(1000),
+});
+
 // Handoffs (PRD FR-26): a short structured summary, never a transcript.
 const handoff = event("handoff", {
   floorId,
@@ -1455,6 +1491,27 @@ const googleGrantRevoked = event("google.grant_revoked", {
   connections: count,
 });
 
+// Backups (Backups PRD, FR-276): each one started, and how it ended. It
+// passed once a test restored it. A reason is redacted; none holds a
+// credential or the passphrase.
+const backupName = z.string().min(1);
+const backupStarted = event("backup.started", {
+  name: backupName,
+  trigger: z.enum(backupTriggers),
+});
+const backupPassed = event("backup.passed", {
+  name: backupName,
+  trigger: z.enum(backupTriggers),
+  sizeBytes: count,
+  /** Where it was sent, in words. */
+  destination: z.string().min(1),
+});
+const backupFailed = event("backup.failed", {
+  name: backupName,
+  trigger: z.enum(backupTriggers),
+  reason: z.string().min(1),
+});
+
 // The office Skill library (PRD FR-72, FR-76): every add, change and
 // removal. A Skill is named; its contents stay in the library.
 const skillId = z.string().min(1);
@@ -1669,6 +1726,11 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   reviewPremiseRound,
   qaReported,
   designReported,
+  visualEvidenceCaptured,
+  previewStarting,
+  previewRunning,
+  previewStopped,
+  previewFailed,
   handoff,
   modelCallCompleted,
   noticeRaised,
@@ -1689,6 +1751,9 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   googleSignedIn,
   googleSignedOut,
   googleGrantRevoked,
+  backupStarted,
+  backupPassed,
+  backupFailed,
   mcpServerAdded,
   mcpServerRemoved,
   mcpServerCalled,

@@ -11,8 +11,8 @@
 //   3. backs the database up with pg_dump (unless --skip-backup);
 //   4. builds any sandbox image not built yet, and the app's image, while the
 //      running app keeps serving;
-//   5. replaces the app (and starts the sandbox relay), waiting for it to be
-//      healthy. The app applies the schema to an empty database, or runs the
+//   5. replaces the app (and starts the sandbox and preview relays), waiting
+//      for it to be healthy. The app applies the schema to an empty database, or runs the
 //      migrations an older one needs, as it starts;
 //   6. if the new app never gets healthy and its database was left as it
 //      was, puts the previous image back. If the database was migrated, it
@@ -225,13 +225,15 @@ step("Building the app image");
 compose("build", "app");
 
 // 5. Replace the app.
+/** What sandboxes and Previews reach the network through. */
+const relays = ["sandbox-relay", "preview-relay"];
 step(
   planned.action === "migrate"
     ? "Starting the new app (it migrates the database as it starts)"
     : "Starting the new app (it applies the schema as it starts)",
 );
 try {
-  compose("up", "--detach", "--wait", "app", "sandbox-relay");
+  compose("up", "--detach", "--wait", "app", ...relays);
 } catch {
   console.error("\nThe new app did not become healthy. Its last log lines:");
   spawnSync("docker", ["compose", "logs", "--tail=60", "app"], {
@@ -243,7 +245,7 @@ try {
   if (after === current && imageExists(rollbackImage)) {
     step("The database was left as it was: putting the previous image back");
     run("docker", ["tag", rollbackImage, appImage]);
-    compose("up", "--detach", "--wait", "--no-build", "app", "sandbox-relay");
+    compose("up", "--detach", "--wait", "--no-build", "app", ...relays);
     fail(
       "Rolled back to the previous image; the database is unchanged. See the logs above.",
     );

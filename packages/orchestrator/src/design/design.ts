@@ -397,6 +397,11 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
     });
     // Why it exists, when it is worked in a Batch (FR-173).
     const why = await options.whyOf?.(floor.id, issue.number);
+    // QA's screenshots, which it starts from (Seeing the change PRD, FR-253).
+    const given =
+      (await options.evidence?.screenshots(floor.id, issue.number)) ?? [];
+    const since =
+      batch === undefined ? null : (baseOf(batch, issue.number) ?? null);
     let run: SandboxRun | undefined;
     try {
       run = await options.runner.run({
@@ -434,6 +439,7 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
           ...(handed === undefined ? {} : { handoff: handed.summary }),
           ...(why === undefined ? {} : { why }),
           ...(guidelines === undefined ? {} : { guidelines }),
+          ...(options.evidence === undefined ? {} : { screenshots: given }),
           ...(memory === undefined ? {} : { memory }),
           ...(agentMemory === undefined ? {} : { agentMemory }),
           ...(budget === undefined ? {} : { budget }),
@@ -444,6 +450,9 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
         ...(guidelines === undefined
           ? {}
           : { guidelines: guidelineFiles(guidelines) }),
+        ...(options.evidence === undefined
+          ? {}
+          : { takesScreenshots: true, qaScreenshots: given }),
         ...(budget === undefined ? {} : { skillsBudget: budget.skills }),
         gitIdentity: await options.gitIdentity(floor.id),
         signal,
@@ -487,15 +496,32 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
       // The fixes it made go on the pull request's branch first.
       const published = await push();
       const committed = published?.commits.length ?? 0;
+      const headSha = published?.sha ?? pullRequest.head.sha;
+      // What it captured joins QA's, and never decides the round.
+      const screenshots =
+        (await options.evidence?.keep({
+          floorId: floor.id,
+          issue: issue.number,
+          pullRequest: pullRequest.number,
+          agentId: agent.id,
+          takenBy: "designer",
+          run,
+          defaultBranch: floor.defaultBranch,
+          since,
+          headSha,
+        })) ?? [];
       const comment = await client.createComment(
         pullRequest.number,
         redactor.redactText(
-          designCommentOf(
-            trailer,
-            { number: round, cap: designRoundCap },
-            found,
-            committed,
-          ),
+          [
+            designCommentOf(
+              trailer,
+              { number: round, cap: designRoundCap },
+              found,
+              committed,
+            ),
+            ...screenshots,
+          ].join("\n"),
         ),
       );
       await reviews.recordDesignReview({
@@ -504,7 +530,7 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
         pullRequest: pullRequest.number,
         round,
         agentId: agent.id,
-        headSha: published?.sha ?? pullRequest.head.sha,
+        headSha,
         result: found.result,
         summary: found.summary,
         findings: found.findings,

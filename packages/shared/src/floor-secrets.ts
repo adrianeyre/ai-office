@@ -2,15 +2,15 @@ import { z } from "zod";
 
 // Floor Secrets (Steering work in flight PRD, FR-190 to FR-192, FR-195;
 // ADR 0023): named values the Owner gives a Floor, such as a test
-// database's address, which that Floor's work or QA sandboxes read from
-// their environment. Only the Owner sets them, in Floor settings and their
+// database's address, which that Floor's work or QA sandboxes, or its
+// Previews (Seeing the change PRD, FR-263), read from their environment. Only the Owner sets them, in Floor settings and their
 // API. A value is sealed at rest and never sent back once saved: what the
 // API answers with is each secret's name and Stages. They are in neither
 // configuration export nor Floor Template export, and an import never sets
 // one.
 
 /** The Stages a Floor Secret can be ticked for: whose sandboxes get it. */
-export const floorSecretStages = ["work", "qa"] as const;
+export const floorSecretStages = ["work", "qa", "preview"] as const;
 export type FloorSecretStage = (typeof floorSecretStages)[number];
 
 /** Each Stage's name, as the card says it. */
@@ -18,6 +18,7 @@ export const floorSecretStageNames: Readonly<Record<FloorSecretStage, string>> =
   {
     work: "Work",
     qa: "QA",
+    preview: "Preview",
   };
 
 /** What the card warns, word for word (FR-192). */
@@ -63,9 +64,9 @@ export const floorSecretValueSchema = z
 /** The Stages a secret is ticked for: at least one, each once, in order. */
 export const floorSecretStagesSchema = z
   .array(z.enum(floorSecretStages), {
-    error: "Tick the work Stage, the QA Stage, or both.",
+    error: "Tick at least one of Work, QA and Preview.",
   })
-  .min(1, { error: "Tick the work Stage, the QA Stage, or both." })
+  .min(1, { error: "Tick at least one of Work, QA and Preview." })
   .transform((stages) =>
     floorSecretStages.filter((stage) => stages.includes(stage)),
   );

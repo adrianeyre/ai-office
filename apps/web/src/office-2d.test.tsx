@@ -64,6 +64,8 @@ const floor = (id: string): Floor => ({
   proofsRequired: false,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  previewCommand: "",
+  previewPort: null,
   tokenCaps: { daily: null, monthly: null },
   concurrencyLimit: null,
   priority: 0,
@@ -241,39 +243,41 @@ function stubServer() {
                   ? { notices: [notice] }
                   : url === "/api/floors/web-shop/agents"
                     ? { agents: team }
-                    : url === "/api/floors/web-shop/wall-board"
-                      ? server.board
-                      : url === "/api/floors/web-shop/token-usage"
-                        ? {
-                            floorId: "web-shop",
-                            caps: { daily: null, monthly: null },
-                            agentDefaults: {
-                              daily: { level: "office", cap: 1_000 },
-                              monthly: { level: "office", cap: 10_000 },
-                            },
-                            usage: {
-                              daily: totals,
-                              monthly: totals,
-                            },
-                            agents: [],
-                            issues: [],
-                          }
-                        : path === "/api/events"
+                    : url === "/api/floors/web-shop/pull-requests/12/preview"
+                      ? { unavailable: null, preview: null, openedSha: null }
+                      : url === "/api/floors/web-shop/wall-board"
+                        ? server.board
+                        : url === "/api/floors/web-shop/token-usage"
                           ? {
-                              events: server.events
-                                .toReversed()
-                                .slice(
-                                  0,
-                                  Number(
-                                    new URL(
-                                      url,
-                                      "http://office",
-                                    ).searchParams.get("limit") ?? 50,
-                                  ),
-                                ),
-                              nextBefore: null,
+                              floorId: "web-shop",
+                              caps: { daily: null, monthly: null },
+                              agentDefaults: {
+                                daily: { level: "office", cap: 1_000 },
+                                monthly: { level: "office", cap: 10_000 },
+                              },
+                              usage: {
+                                daily: totals,
+                                monthly: totals,
+                              },
+                              agents: [],
+                              issues: [],
                             }
-                          : undefined;
+                          : path === "/api/events"
+                            ? {
+                                events: server.events
+                                  .toReversed()
+                                  .slice(
+                                    0,
+                                    Number(
+                                      new URL(
+                                        url,
+                                        "http://office",
+                                      ).searchParams.get("limit") ?? 50,
+                                    ),
+                                  ),
+                                nextBefore: null,
+                              }
+                            : undefined;
       return Promise.resolve(
         answer === undefined
           ? Response.json({}, { status: 404 })
@@ -512,7 +516,7 @@ describe("the Office on a phone", () => {
       .map((item) => item.textContent);
     expect(issues).toEqual([
       "#4WorkWorkingBy BoReview rounds 0 of 3",
-      "#7ReviewWaitingPR #12For CyReview rounds 1 of 3",
+      "#7ReviewWaitingPR #12For CyReview rounds 1 of 3ScreenshotsOpen preview",
     ]);
     // An issue's Agent brings its entry into view.
     await userEvent.setup().click(floors.getByRole("link", { name: "Cy" }));

@@ -1,4 +1,8 @@
-import type { OfficeSettings } from "@ai-office/orchestrator";
+import {
+  effectivePreviewDomain,
+  previewDomainProblem,
+  type OfficeSettings,
+} from "@ai-office/orchestrator";
 import {
   decisionModelSettingsSchema,
   gatewayRetrySettingsSchema,
@@ -19,11 +23,16 @@ import {
   outboundProxyUpdateSchema,
   requestBodiesSettingsSchema,
   retentionSettingsSchema,
+  previewErrorCodes,
+  previewSettingsSchema,
   sandboxSettingsSchema,
   watchdogSettingsSchema,
   currencySettingsSchema,
+  type ApiError,
   type CurrencyResponse,
   type CurrencySettings,
+  type PreviewSettings,
+  type PreviewSettingsState,
 } from "@ai-office/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -55,9 +64,11 @@ export function registerOfficeRoutes(
     readonly settings: OfficeSettings;
     /** The day's exchange rates; without them, none are known. */
     readonly exchangeRates?: ExchangeRates;
+    /** AI Office's own address, which the preview domain is checked by. */
+    readonly publicUrl: string;
   },
 ): void {
-  const { settings, exchangeRates } = options;
+  const { settings, exchangeRates, publicUrl } = options;
 
   // The currency costs are shown in, with the day's exchange rates.
   const currencyAnswer = async (
@@ -202,6 +213,41 @@ export function registerOfficeRoutes(
       const intake = await settings.setIntakeSettings(parsed.data);
       request.log.info("The office's intake settings were set.");
       return intake;
+    },
+  );
+
+  // Previews (Seeing the change PRD, FR-260, FR-261): the domain they are
+  // served under, never on AI Office's own site (ADR 0025), and how many.
+  const previewState = (previews: PreviewSettings): PreviewSettingsState => ({
+    ...previews,
+    effectiveDomain: effectivePreviewDomain(previews, publicUrl),
+  });
+
+  app.get("/api/office/previews", { config: { access: "owner" } }, async () =>
+    previewState(await settings.previewSettings()),
+  );
+
+  app.put(
+    "/api/office/previews",
+    { config: { access: "owner" } },
+    async (request, reply) => {
+      const parsed = previewSettingsSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return sendInvalidRequest(reply, parsed.error);
+      }
+      const { domain } = parsed.data;
+      const problem =
+        domain === null ? null : previewDomainProblem(domain, publicUrl);
+      if (problem !== null) {
+        const body: ApiError = {
+          error: previewErrorCodes.sameSite,
+          message: problem,
+        };
+        return reply.code(400).send(body);
+      }
+      const previews = await settings.setPreviewSettings(parsed.data);
+      request.log.info(previews, "The Previews' settings were set.");
+      return previewState(previews);
     },
   );
 

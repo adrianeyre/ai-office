@@ -331,6 +331,18 @@ const pages = (
       page.getByRole("link", { name: "Open web-shop's Agent Settings" }),
   },
   {
+    name: "a pull request",
+    url: "/floors/web-shop/pull-requests/1",
+    heading: "Pull request #1",
+    ready: (page) => page.getByText(/QA has taken no screenshots/),
+  },
+  {
+    name: "a Preview",
+    url: "/floors/web-shop/pull-requests/1/preview",
+    heading: "Preview of pull request #1",
+    ready: (page) => page.getByText(/Previews run in containers/),
+  },
+  {
     name: "an Agent's live view",
     url: `/floors/web-shop/agents/${coder.id}`,
     heading: coder.name,

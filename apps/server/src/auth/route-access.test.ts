@@ -18,6 +18,10 @@ const exemptions: Readonly<Record<string, RouteAccess>> = {
   "HEAD /robots.txt": "public",
   "GET /sitemap.xml": "public",
   "HEAD /sitemap.xml": "public",
+  // Caddy asks it for a Preview's certificate (ADR 0025): 200 or 404, for a
+  // name only the Owner was given.
+  "GET /api/preview-certificate": "public",
+  "HEAD /api/preview-certificate": "public",
   // The first-run setup screen; a 404 once the password exists.
   "POST /api/setup": "setup",
   "POST /api/login": "sign-in",

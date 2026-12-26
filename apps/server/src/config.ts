@@ -214,6 +214,22 @@ const environmentSchema = z.object({
       error: "must be a Docker network's name",
     })
     .default("ai-office-sandboxes"),
+  // Previews (ADR 0025): the Docker network the preview relay is on, where
+  // AI Office finds it, and where it takes AI Office's connections:
+  // published on this machine's loopback by docker-compose.dev.yml, and
+  // `preview-relay:3050` under compose.
+  PREVIEW_NETWORK: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, {
+      error: "must be a Docker network's name",
+    })
+    .default("ai-office-previews"),
+  PREVIEW_RELAY: z
+    .string()
+    .regex(/^[A-Za-z0-9.-]+:\d{1,5}$/, {
+      error: "must be a host and a port, such as 127.0.0.1:3050",
+    })
+    .default("127.0.0.1:3050"),
   // The AI Gateway's own port (ADR 0001), the sandboxes' way to it: the
   // Owner's tools use the app's port, which serves the Gateway's `/v1`
   // paths too. Every request needs a Gateway Key, but it listens on
@@ -301,6 +317,12 @@ export interface Config {
      * each sandbox has one of its own, which the relay joins.
      */
     readonly network: string;
+  };
+  readonly previews: {
+    /** The Docker network the preview relay is on. */
+    readonly network: string;
+    /** Where the preview relay takes AI Office's connections. */
+    readonly relay: { readonly host: string; readonly port: number };
   };
   /** Where a sign-in's local callback is listened for (OAUTH_CALLBACK_HOST). */
   readonly oauthCallbackHost: string;
@@ -431,6 +453,13 @@ export function loadConfig(
       workDir: values.SANDBOX_WORK_DIR ?? join(tmpdir(), "ai-office-sandboxes"),
       ...sandboxGateway(values.SANDBOX_GATEWAY_URL),
       network: values.SANDBOX_NETWORK,
+    },
+    previews: {
+      network: values.PREVIEW_NETWORK,
+      relay: {
+        host: values.PREVIEW_RELAY.split(":", 1)[0] ?? "",
+        port: Number(values.PREVIEW_RELAY.split(":")[1]),
+      },
     },
     oauthCallbackHost: values.OAUTH_CALLBACK_HOST,
     allowedInternalHosts: values.ALLOWED_INTERNAL_HOSTS ?? [],

@@ -24,6 +24,7 @@ function recordingTargets() {
     activity: target("activity"),
     connectionDeliveries: target("connectionDeliveries"),
     scorecards: target("scorecards"),
+    visualEvidence: target("visualEvidence"),
   };
   return { calls, targets };
 }
@@ -47,6 +48,7 @@ describe("retention's job", () => {
       ["activity", "2025-10-10T12:00:00.000Z"],
       ["connectionDeliveries", "2026-07-12T12:00:00.000Z"],
       ["scorecards", "2025-10-10T12:00:00.000Z"],
+      ["visualEvidence", "2026-09-10T12:00:00.000Z"],
     ]);
     expect(report.deleted.map(({ rule, count }) => [rule, count])).toEqual([
       ["requestBodiesDays", 1],
@@ -54,6 +56,7 @@ describe("retention's job", () => {
       ["activityDays", 3],
       ["connectionDeliveriesDays", 4],
       ["scorecardDays", 5],
+      ["visualEvidenceDays", 6],
     ]);
     expect(report.failed).toEqual([]);
   });
@@ -96,6 +99,7 @@ describe("retention's job", () => {
       activityDays: 60,
       connectionDeliveriesDays: 14,
       scorecardDays: 120,
+      visualEvidenceDays: 7,
     };
     await retention.run();
     expect(calls.map(([, before]) => before)).toEqual([
@@ -104,6 +108,7 @@ describe("retention's job", () => {
       new Date(now.getTime() - 60 * day).toISOString(),
       new Date(now.getTime() - 14 * day).toISOString(),
       new Date(now.getTime() - 120 * day).toISOString(),
+      new Date(now.getTime() - 7 * day).toISOString(),
     ]);
   });
 
@@ -124,6 +129,7 @@ describe("retention's job", () => {
       "activity",
       "connectionDeliveries",
       "scorecards",
+      "visualEvidence",
     ]);
     expect(report.failed).toEqual([
       { rule: "requestMetadataDays", error: failure },
@@ -133,6 +139,7 @@ describe("retention's job", () => {
       "activityDays",
       "connectionDeliveriesDays",
       "scorecardDays",
+      "visualEvidenceDays",
     ]);
   });
 
@@ -151,7 +158,7 @@ describe("retention's job", () => {
     expect(reports).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
     expect(reports).toHaveLength(2);
-    expect(calls[5]).toEqual([
+    expect(calls[6]).toEqual([
       "requestBodies",
       new Date(now.getTime() + 60 * 60 * 1000 - 7 * day).toISOString(),
     ]);

@@ -66,12 +66,13 @@ export const sandboxHardening: readonly string[] = [
 ];
 
 /** The sandbox's home, as the sandbox images make it. */
-const sandboxHome = "/home/agent";
+export const sandboxHome = "/home/agent";
 
 /** The most of each stream's output a streamed command's result keeps. */
 const maxTailChars = 64 * 1024;
 
-const dockerOutput = (args: readonly string[]): Promise<string> =>
+/** What a `docker` command prints; throws what it said when it fails. */
+export const dockerOutput = (args: readonly string[]): Promise<string> =>
   new Promise((resolve, reject) => {
     execFile(
       "docker",
@@ -93,7 +94,7 @@ const dockerOutput = (args: readonly string[]): Promise<string> =>
   });
 
 /** Runs each `docker` command in turn, now; for when AI Office exits. */
-const dockerNow = (...commands: readonly (readonly string[])[]) => {
+export const dockerNow = (...commands: readonly (readonly string[])[]) => {
   for (const args of commands) {
     try {
       execFileSync("docker", args, { stdio: "ignore" });
@@ -137,7 +138,7 @@ export interface SandboxNetwork {
   removeNow(): void;
 }
 
-const lines = (output: string): string[] =>
+export const dockerLines = (output: string): string[] =>
   output
     .split("\n")
     .map((line) => line.trim())
@@ -145,7 +146,7 @@ const lines = (output: string): string[] =>
 
 /** The sandbox relay's container on `relayNetwork`, as compose started it. */
 async function findRelay(relayNetwork: string): Promise<string> {
-  const [relay] = lines(
+  const [relay] = dockerLines(
     await dockerOutput([
       "ps",
       "--quiet",
@@ -163,7 +164,8 @@ async function findRelay(relayNetwork: string): Promise<string> {
   return relay;
 }
 
-const removeNetwork = async (network: string, relay: string) => {
+/** Takes `relay` off `network` and removes it; never fails. */
+export const removeNetwork = async (network: string, relay: string) => {
   await dockerOutput([
     "network",
     "disconnect",
@@ -193,7 +195,7 @@ function sweep(relayNetwork: string, relay: string): Promise<void> {
       `label=${sandboxNetworkLabel}=${relayNetwork}`,
     ])
       .then(async (output) => {
-        for (const network of lines(output)) {
+        for (const network of dockerLines(output)) {
           await removeNetwork(network, relay);
         }
       })
@@ -249,7 +251,10 @@ export async function sandboxNetwork(
 }
 
 /** Refuses an image whose user is not the one the sandbox runs as. */
-async function checkImageUser(image: string, uid: number): Promise<void> {
+export async function checkImageUser(
+  image: string,
+  uid: number,
+): Promise<void> {
   let user: string;
   try {
     user = (

@@ -23,6 +23,7 @@ import {
   whyThisWorkOf,
   createAiProviders,
   createBatchBranches,
+  createBackups,
   createBatches,
   communicationsCapRefusal,
   ownerToolCapRefusal,
@@ -98,6 +99,10 @@ import {
   createSpendCaps,
   createTokenCaps,
   createTriage,
+  createVisualEvidence,
+  createPreviews,
+  createPreviewSuggestions,
+  dockerPreviews,
   createWorkTurns,
   createUsageTally,
   createWatchdog,
@@ -107,6 +112,7 @@ import {
   createContextUsage,
   createFreshStarts,
   databaseStores,
+  postgresBackupDatabase,
   databaseWorkQueueStore,
   dockerSandbox,
   executeByStage,
@@ -126,6 +132,7 @@ import {
   type Intake,
   type ManagerChat,
   type Notices,
+  type PreviewHost,
   type SandboxRunner,
 } from "@ai-office/orchestrator";
 import {
@@ -212,6 +219,7 @@ import { createLogHub } from "./gateway-requests/log-hub.ts";
 import { createLogger } from "./logger.ts";
 import { createOfficeMcp } from "./mcp-servers/mcp-servers.ts";
 import { resealWithCurrentKey } from "./reseal.ts";
+import { appVersion } from "./backups/app-version.ts";
 import { retentionTargets } from "./retention.ts";
 import type { VersionCheckOptions } from "./version/routes.ts";
 
@@ -251,6 +259,8 @@ export interface OfficeOptions {
    * configured, without `SANDBOX_GATEWAY_URL`.
    */
   readonly sandboxRunner?: SandboxRunner;
+  /** Runs Previews in place of Docker, as the end-to-end tests do. */
+  readonly previewHost?: PreviewHost;
   /**
    * How the version check finds the latest version, in place of asking
    * GitHub. The end-to-end tests answer with the version they run, so a
@@ -633,6 +643,7 @@ export async function startOffice(
       communications: communicationsStore,
       chatAttachments: stores.chatAttachments,
       scorecards: stores.scorecards,
+      visualEvidence: stores.visualEvidence,
       mcpServers: mcpServerStore,
     }),
     onReport: ({ deleted, failed }) => {
@@ -663,6 +674,27 @@ export async function startOffice(
     },
     { types: ["config.changed"] },
   );
+  // Backups (Backups PRD, FR-267 to FR-276; ADR 0026): the whole database,
+  // daily, encrypted, and shown to restore.
+  const backups = createBackups({
+    store: stores.backups,
+    database: postgresBackupDatabase({
+      pool: database.pool,
+      databaseUrl: config.databaseUrl,
+    }),
+    encryptor,
+    events,
+    notices,
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    appVersion: await appVersion(),
+    redactor,
+    onSecret: (secret) => {
+      redactor.register(secret);
+    },
+    onError: (error, what) => {
+      logger.warn({ err: error }, what);
+    },
+  });
   // Token Caps are enforced as Agents call models (FR-33): the day's and
   // the month's use is kept in memory, from the request history and each
   // request as it is recorded, so the Gateway asks it before every call
@@ -1672,7 +1704,39 @@ export async function startOffice(
       logger.warn({ err: error }, "A Recurring Goal's run went wrong.");
     },
   });
+  // Pull requests' Previews (Seeing the change PRD, ADR 0025): their own
+  // containers, beside the Agents' sandboxes and not counted with them.
+  const previews = createPreviews({
+    store: stores.previews,
+    floors: stores.floors,
+    github,
+    events,
+    settings: () => officeSettings.previewSettings(),
+    officeUrl: config.publicUrl,
+    // Under compose the port is PUBLIC_URL's; outside it, the server's own.
+    localPort: config.publishedAddress === undefined ? config.port : undefined,
+    host:
+      options.previewHost ??
+      (config.sandboxes.gatewayUrl === undefined
+        ? undefined
+        : dockerPreviews(config.previews)),
+    floorSecrets: (floorId) => floorSecrets.values(floorId),
+    isAiAccountCredential: (value) => aiAccounts.holdsCredential(value),
+    workDir: join(config.sandboxes.workDir, "previews"),
+    redactor,
+    onError: (error, what) => {
+      logger.warn({ err: error }, what);
+    },
+  });
   const app = await buildApp({
+    previews,
+    previewSuggestions: createPreviewSuggestions({
+      floors: stores.floors,
+      agents: stores.agents,
+      github,
+      models,
+      defaultModels: () => aiProviders.defaultModels(),
+    }),
     floorStops,
     logger,
     ...(options.versionCheck === undefined
@@ -1688,6 +1752,7 @@ export async function startOffice(
     checkDatabase: () => ping(database.pool),
     events,
     stores,
+    backups,
     notices,
     guidelineApprovals,
     guidelineProposals,
@@ -1849,6 +1914,17 @@ export async function startOffice(
           },
           freshStarts,
         }));
+  // The screens QA and designers capture of what a pull request changes
+  // (Seeing the change PRD), kept here and linked to from its comments.
+  const visualEvidence = createVisualEvidence({
+    store: stores.visualEvidence,
+    events,
+    officeUrl: config.publicUrl,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "Visual Evidence was not kept.");
+    },
+  });
   // The Batches handed over "in one PR" (ADR 0010): every Stage works
   // their issues on the Batch's one branch, into its one pull request.
   const batchBranches = createBatchBranches(stores.batches);
@@ -2036,6 +2112,8 @@ export async function startOffice(
                 scratchDir: workDir,
                 floorSecrets: pushSecrets,
                 reviews: stores.reviews,
+                // The screens QA captures (Seeing the change PRD, FR-250).
+                evidence: visualEvidence,
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
                 progress,
                 capPaused,
@@ -2110,6 +2188,7 @@ export async function startOffice(
                 scratchDir: workDir,
                 floorSecrets: pushSecrets,
                 reviews: stores.reviews,
+                evidence: visualEvidence,
                 // Docs', or the Merge Policy's work, or the coder's changes.
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
                 progress,
@@ -2668,12 +2747,14 @@ export async function startOffice(
     clearInterval(tokenRefresh);
     clearInterval(usageRefresh);
     await retention.stop();
+    await backups.stop();
     clearInterval(keepCachesWarm);
     reauthentication.stop();
     noAccountLeft.stop();
     guidelineApprovals.stop();
     taskGuidelines.stop();
     stopHooks();
+    await previews.end();
     await scorecard.stop();
     await recurringGoals.stop();
     capEnforcement.stop();
@@ -2700,6 +2781,11 @@ export async function startOffice(
     await database.close();
   });
 
+  // Before it listens, so no Preview is asked for before what an AI Office
+  // before this one left is cleared away.
+  await previews.begin().catch((error: unknown) => {
+    logger.warn({ err: error }, "Earlier Previews were not cleared away.");
+  });
   // Before the first call can come: any left waiting are from before.
   const stopMcp = await mcp.start();
   app.addHook("onClose", (_instance, done) => {
@@ -2774,6 +2860,7 @@ export async function startOffice(
   memoryCuration.start();
   roleMemoryReview.start();
   retention.start();
+  backups.start();
   scorecard.start();
   recurringGoals.start();
   await communications

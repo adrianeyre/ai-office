@@ -25,6 +25,8 @@ const webShop: Floor = {
   defaultBranch: "main",
   setupCommand: "",
   testCommand: "",
+  previewCommand: "",
+  previewPort: null,
   mergePolicy: "send_to_me",
   roundCap: 3,
   stallDetection: true,

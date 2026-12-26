@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import { createFloors } from "../floors/floors.ts";
 import { createOfficeSettings } from "../office/settings.ts";
 import { createSkillLibrary } from "../skills/skills.ts";
+import { noBackupSettings } from "../backups/store.ts";
 import { databaseStores, memoryStores, type OfficeStores } from "../stores.ts";
 import { createFloorTemplateLibrary } from "../templates/library.ts";
 import { loadFloorTemplates } from "../templates/load.ts";
@@ -137,6 +138,11 @@ async function configure(source: Office): Promise<void> {
     activityDays: 730,
     connectionDeliveriesDays: 45,
     scorecardDays: 400,
+    visualEvidenceDays: 30,
+  });
+  await settings.setPreviewSettings({
+    domain: "previews.example.net",
+    limit: 2,
   });
   const at = new Date("2026-10-09T12:00:00.000Z");
   await stores.tokenCaps.setOfficeCaps(
@@ -226,6 +232,9 @@ async function configure(source: Office): Promise<void> {
     name: "Storefront",
     setupCommand: "pnpm install",
     testCommand: "pnpm test",
+    // Previews (Seeing the change PRD, FR-257).
+    previewCommand: "pnpm dev --host 0.0.0.0",
+    previewPort: 5173,
     mergePolicy: "auto_merge",
     roundCap: 4,
     stallDetection: true,
@@ -644,6 +653,20 @@ const cases: Case[] = [
         activityDays: 730,
         connectionDeliveriesDays: 45,
         scorecardDays: 400,
+        visualEvidenceDays: 30,
+      });
+      // Previews (#131, AC7): off for a Floor that never set them.
+      expect(exported.office.previews).toEqual({
+        domain: "previews.example.net",
+        limit: 2,
+      });
+      expect(floor("web-shop")).toMatchObject({
+        previewCommand: "pnpm dev --host 0.0.0.0",
+        previewPort: 5173,
+      });
+      expect(floor("blog")).toMatchObject({
+        previewCommand: "",
+        previewPort: null,
       });
       expect(exported.office.spendCaps).toEqual([
         { period: "monthly", amount: 100, currency: "GBP", limitUsd: 125 },
@@ -912,8 +935,35 @@ const cases: Case[] = [
         ...agent,
         extraInstructions: `Call the API with ${aiAccountKey} if stuck.`,
       });
+      // Backups' settings, with their storage's credentials (issue #135).
+      await source.stores.backups.saveSettings({
+        ...noBackupSettings,
+        destination: "s3",
+        s3: {
+          endpoint: "https://s3.example.com",
+          region: "eu-west-2",
+          bucket: "the-owners-backups",
+          folder: "",
+        },
+        s3Credentials: "aio1:1:sealed-storage-credentials",
+        passphrase: "aio1:1:sealed-passphrase",
+      });
+      // A Floor Secret, for Previews too (#131, AC7).
+      const added = new Date("2026-10-09T12:00:00.000Z");
+      await source.stores.floorSecrets.add({
+        id: "secret-1",
+        floorId: "web-shop",
+        name: "PAYMENTS_TEST_KEY",
+        value: "aio1:1:sealed-floor-secret",
+        stages: ["preview"],
+        createdAt: added,
+        updatedAt: added,
+      });
       const text = JSON.stringify(await source.configuration.export());
       expect(text).not.toContain(aiAccountKey);
+      expect(text).not.toContain("PAYMENTS_TEST_KEY");
+      expect(text).not.toContain("aio1:");
+      expect(text).not.toContain("the-owners-backups");
       expect(text).toContain("[REDACTED]");
       // And no field that could hold one.
       expect(text).not.toMatch(

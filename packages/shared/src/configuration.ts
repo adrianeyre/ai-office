@@ -40,6 +40,12 @@ import {
   maxOfficeMemoryLength,
   maxRoleMemoryEntries,
 } from "./office-memory.ts";
+import {
+  defaultPreviewLimit,
+  previewCommandSchema,
+  previewPortSchema,
+  previewSettingsSchema,
+} from "./previews.ts";
 import { modelNameSchema, modelPriceSchema } from "./pricing.ts";
 import { promptCacheSettingsSchema } from "./prompt-cache.ts";
 import { retentionSettingsSchema } from "./retention.ts";
@@ -61,9 +67,10 @@ import { workHoursSchema } from "./work-hours.ts";
 // office Role library (FR-98, FR-101) with it, so a Floor's Agents arrive
 // with their Roles, and the Owner's own Floor Templates. AI
 // Accounts, Gateway Keys, the password and TOTP are credentials or hold
-// them, so they are never in it; nor is anything AI Office recorded
-// rather than was told (requests, events, Notices, Batches). Importing a
-// document is previewed first: what it adds and changes, and anything
+// them, so they are never in it, and Backups' settings are left out too:
+// where a Backup goes and what opens it are this Office's alone. Nor is
+// anything AI Office recorded rather than was told (requests, events,
+// Notices, Batches). Importing a document is previewed first: what it adds and changes, and anything
 // that stops it. An import adds and changes; it never removes.
 
 /** What a document says it is, so another JSON file is not mistaken for one. */
@@ -137,6 +144,8 @@ export const configurationFloorSchema = floorSettingsSchema
     proofsRequired: z.boolean().default(false),
     ownerOnlyPaths: ownerOnlyPathsSchema.default([]),
     changedLinesLimit: changedLinesLimitSchema.default(null),
+    previewCommand: previewCommandSchema.default(""),
+    previewPort: previewPortSchema.default(null),
     id: z
       .string()
       .regex(/^[a-z0-9][a-z0-9-]*$/, { error: "A Floor's id is a slug." }),
@@ -292,6 +301,11 @@ export const configurationOfficeSchema = z.strictObject({
   /** Whether Models with no known price may be used under them (FR-247). */
   spendUnpricedModels: z.boolean().default(false),
   retention: retentionSettingsSchema,
+  /** Previews (FR-260, FR-261); off in a document from before them. */
+  previews: previewSettingsSchema.default({
+    domain: null,
+    limit: defaultPreviewLimit,
+  }),
 });
 export type ConfigurationOffice = z.infer<typeof configurationOfficeSchema>;
 

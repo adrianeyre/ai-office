@@ -80,6 +80,13 @@ it, at the address recorded for the window:
 - its AI Gateway, `app:3047`, which sandboxes reach as `sandbox-relay:3047`
   on `ai-office-pen-test-sandboxes`;
 - its sandbox relay, the one way out of `ai-office-pen-test-sandboxes`;
+- its Previews ([ADR 0025](../architectural-decision-record/0025-previews-are-served-from-a-domain-of-their-own.md)):
+  their containers and networks, the names they are served under, the
+  one-time link and cookie that open them, and its preview relay, the one
+  way in and out of them. In bounds are a Preview's page calling AI
+  Office's API from the Owner's browser, one Preview reaching another, the
+  AI Gateway, Postgres or the instance metadata address, and a guessed,
+  replayed or expired link;
 - its sandboxes, its target Floor's Agents and the seeded Floors;
 - its database and stub upstream, as far as something inside the stack
   reaches them;

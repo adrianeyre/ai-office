@@ -25,7 +25,9 @@ import { useSecondFactor } from "./totp-routes.ts";
 // whether a candidate is an Owner password. Replacing an Owner password
 // needs that password itself (A1-9), not just any of them. Removing a
 // Passkey needs a proof too (FR-325), and so does giving Agents or API keys
-// more of an outside service (MCP Servers PRD, FR-290).
+// more of an outside service (MCP Servers PRD, FR-290), and changing the
+// Backups settings, which say where a copy of everything is sent and what
+// opens it.
 
 /**
  * Checks the proof `request` carries. When it holds, resolves with which

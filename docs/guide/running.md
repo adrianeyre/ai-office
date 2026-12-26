@@ -1,6 +1,6 @@
 # Running AI Office
 
-Running AI Office in development, with docker compose, the server's first run and sign-in, freeing storage, retention, and configuration export and import. Part of the [AI Office guide](README.md); back to the [README](../../README.md).
+Running AI Office in development, with docker compose, the server's first run and sign-in, freeing storage, retention, Backups and restoring them, and configuration export and import. Part of the [AI Office guide](README.md); back to the [README](../../README.md).
 
 ## Running in development
 
@@ -149,7 +149,8 @@ finish (the database is unreachable, say), every value still opens with
 the retired key, and the next start tries again; a value no configured key
 opens is left as it is and the log counts it, by table and column. Changed
 any other way, `ENCRYPTION_KEY` leaves everything sealed with the old key
-unreadable.
+unreadable. [Backups](#backups) made before you replaced it still need the
+old key, so keep it as long as you keep them.
 
 ### 5. Run
 
@@ -233,6 +234,14 @@ once all of it is in place:
   them. The relay logs every connection it refuses, with why, as a JSON
   line: `docker compose -f docker-compose.dev.yml logs sandbox-relay`.
 - An AI Account is added under AI Settings → AI Accounts.
+
+To try a pull request's branch in your browser, set a Floor's **Start
+command** and **Port** ([Previews](issue-pipeline.md#previews)). `pnpm dev`
+starts the **preview relay** too: `PREVIEW_NETWORK` and `PREVIEW_RELAY` in
+`.env.example` name its network and where AI Office reaches it. Each
+Preview opens at a name under `localhost`, on AI Office's own port. Chrome,
+Edge and Firefox resolve those names by themselves. If your browser does
+not, set a preview domain that points at this machine.
 
 ### Using the AI Gateway from your own tools
 
@@ -351,6 +360,14 @@ Docker host, because the app starts sandboxes on the host's Docker:
     where it is not (PowerShell), set `AI_OFFICE_SANDBOX_DIR` yourself.
     Never a `C:\…` path: the app inside the container could not name it
     the way the host does.
+
+**Previews under compose.** Compose starts the preview relay on
+`ai-office-previews` and sets `PREVIEW_NETWORK` and `PREVIEW_RELAY`
+itself. Over HTTPS, Previews need a second domain:
+`AI_OFFICE_PREVIEW_DOMAIN` tells Caddy to serve it, and
+`AI_OFFICE_PREVIEW_TLS` how it gets the certificates (see
+[Deploying to EC2](../processes/deploying-to-ec2.md#previews)). Without
+one, Previews are off.
 
 **Over HTTPS (the `tls` profile).** `docker compose --profile tls up`
 adds Caddy in front of the app. Caddy serves `AI_OFFICE_DOMAIN` on ports
@@ -538,11 +555,11 @@ Without one, pages redirect to `/login` and API routes answer `401`.
   "apiKeys"}}`, by name),
   and the login page shows it, so the Owner can remove what they do not
   recognise.
-- A change that adds a way to sign in needs a **fresh proof of the
-  Owner**, not just a session: adding an Owner password or a passkey (and
-  removing a passkey), making an API key
+- A change that adds a way to sign in, or to the [Backups](#backups)
+  settings, needs a **fresh proof of the Owner**, not just a session: adding
+  an Owner password or a passkey (and removing a passkey), making an API key
   with UI access (or giving a key UI access, or enabling such a key
-  again), and turning TOTP on each take `currentPassword` (one of the
+  again), turning TOTP on, and saving the Backups settings each take `currentPassword` (one of the
   Owner's passwords) and, when TOTP is on, `code`. A session begun with an
   API key cannot give one (`403 proof_required`). So a stolen session
   cannot leave itself a way back in that outlives sign-out-everywhere.
@@ -681,6 +698,7 @@ back to a number of days, once the Owner confirms (`POST
 | Sign-in history | Each sign-in, and each failed one | 1 day | 365 days | Activity Feed and Notices |
 | Connection deliveries | Each Connection's log of what it sent (`connection_deliveries`); one still waiting to go stays | 1 day | 90 days | Connection deliveries |
 | Scorecard records | How each piece of work turned out, for the [Scorecard](ai-gateway.md#the-scorecard) (`scorecard_records`), by when it ended | 90 days | 365 days | Scorecard records |
+| Visual Evidence | Pull requests' [screenshots](issue-pipeline.md#visual-evidence) (`visual_evidence`, `visual_evidence_images`), by when they were taken | 1 day | 30 days | Visual Evidence |
 
 The kinds, what each always keeps and what is suggested are
 [retention](#retention)'s (`historyKindRetention` and
@@ -736,6 +754,7 @@ the Owner changes a period:
 | Activity Feed and Notices | `events`, Notices dismissed or acted on before then, and `sign_in_events` | 365 days | 30 days |
 | Connection deliveries | Connections' finished deliveries (`connection_deliveries`); those still waiting to go stay | 90 days | 1 day |
 | Scorecard records | The Scorecard's records (`scorecard_records`), by when their work ended (Scorecards PRD, FR-127): they outlive the events and requests they were built from | 365 days | 90 days |
+| Visual Evidence | Pull requests' screenshots (`visual_evidence`, `visual_evidence_images`), by when they were taken | 30 days | 1 day |
 
 - **Manager chat attachments never sent** (`manager_chat_attachments`
   with no message) are deleted a day after they were uploaded, on the same
@@ -755,10 +774,148 @@ the Owner changes a period:
   switch in AI Settings' **Request history** card (see
   [Request history](ai-gateway.md#request-history-and-live-streams)).
 - **API.** `GET` and `PUT /api/office/retention` with
-  `{"requestBodiesDays","requestMetadataDays","activityDays","connectionDeliveriesDays","scorecardDays"}`
-  (a request without `scorecardDays` keeps its default). Each change
+  `{"requestBodiesDays","requestMetadataDays","activityDays","connectionDeliveriesDays","scorecardDays","visualEvidenceDays"}`
+  (a request without `scorecardDays` or `visualEvidenceDays` keeps its
+  default). Each change
   is a `config.changed` event (`retention.requestBodiesDays`, …). The
   periods live in `office_settings`. What each run deleted is logged.
+
+## Backups
+
+AI Office backs up its own database every day, encrypts it with a
+passphrase only you have, sends it where you choose, and restores each one
+in a test before it counts ([Backups PRD](../product-requirements-document/backups.md),
+[ADR 0026](../architectural-decision-record/0026-backups-are-encrypted-with-a-passphrase-of-their-own.md)).
+A **Backup** is everything in the database: settings, Floors, Agents,
+memory, history and credentials, which stay sealed with `ENCRYPTION_KEY`
+inside it. Repositories are on GitHub, and are not in it.
+
+### Setting them up
+
+In General Settings' **Backups** card:
+
+1. **Choose the time and how many to keep.** By default 02:00 in the
+   Office's time zone, and the newest 14.
+2. **Choose where they go:**
+   - **S3-compatible storage** (Amazon S3, Cloudflare R2, Backblaze B2,
+     MinIO and others): its endpoint, region, bucket, an optional folder in
+     the bucket, and an access key. [Deploying to EC2](../processes/deploying-to-ec2.md#9-back-up)
+     lists the permissions the key needs. Storage on your own network must
+     be named in `ALLOWED_INTERNAL_HOSTS`.
+   - **A folder on the server**, by its whole path. Under docker compose,
+     `/backups` is ready to use: a Docker volume, or the host's directory
+     `AI_OFFICE_BACKUP_FOLDER` names. A folder on the machine is lost with
+     the machine, so copy the files somewhere else.
+3. **Choose a backup passphrase**, at least 15 characters, and save it and
+   `ENCRYPTION_KEY` somewhere that is not this machine, such as a password
+   manager. None is made until you confirm that you have: without the
+   passphrase no Backup opens, and without `ENCRYPTION_KEY` the credentials
+   in it do not. Neither is ever in a Backup.
+4. **Save**, with your password (and a code, if TOTP is on), as a Backup
+   holds everything in the Office. Then press **Test**, which writes, reads
+   and deletes a small file where the saved settings say, and shows the
+   storage's own error if it cannot; and **Back up now**.
+
+The passphrase and the access key are stored encrypted, never shown again,
+and left out of the configuration export and the Activity Feed. A new
+passphrase is for later Backups only: those already made still need the one
+they were made with, so keep it too.
+
+### What happens each day
+
+- **Made.** The database is read as it was at one moment, compressed and
+  encrypted as it is read, and sent. Nothing unencrypted is ever written to
+  disk.
+- **Tested.** It is read back from the storage, decrypted and restored
+  into a temporary database, whose schema version and rows are compared
+  with those recorded as it was made. The temporary database is then
+  removed. The card says **Restored successfully in a test**.
+- **Older ones deleted.** Only once a newer one has passed, and only files
+  this Office made. Changing where they go leaves those already made where
+  they are.
+- **Missed ones made up.** One missed while AI Office was off is made as it
+  starts, and one it stopped in the middle of is tidied up and made again.
+  Two never run at once.
+- **You are told.** One that fails, or none that passes for 48 hours,
+  raises one action Notice, which closes when the next one passes.
+  Everything is in the Activity Feed too. While no Backups are set up, the
+  Overview page says so until you dismiss it.
+
+The temporary database is as big as AI Office's own, on the same Postgres,
+so leave room for a second copy.
+
+### Restoring one
+
+Restoring replaces everything in the database, so nothing in the web app
+does it: it is a command on the server, `pnpm restore`. You need the
+Backup's file, its passphrase, and AI Office at the version that made it or
+a later one, with the same `ENCRYPTION_KEY` in `.env` (or in
+`RETIRED_ENCRYPTION_KEYS`, if you have
+[replaced it](#replacing-encryption_key) since). Download the file from
+your storage first.
+
+**On a new machine**, install AI Office as usual, with the
+`ENCRYPTION_KEY` you saved, and stop the old one if it still runs: two
+Offices with the same GitHub connections would work the same issues.
+
+**Under docker compose**, from your clone, with the Backup in this folder:
+
+```bash
+docker compose stop app
+docker compose run --rm --volume "$PWD/ai-office-20261226T020000Z-0123abcd.aiobackup:/restore.aiobackup:ro" app pnpm restore /restore.aiobackup
+docker compose up --detach --wait app
+```
+
+On a new machine, run `docker compose build app` in place of the first
+line. The file must be one UID 1000, the app's user, can read. One kept in
+`/backups` needs no `--volume`:
+`docker compose run --rm app pnpm restore /backups/<name>`.
+
+**Outside compose**, stop AI Office, then:
+
+```bash
+pnpm restore ai-office-20261226T020000Z-0123abcd.aiobackup
+```
+
+It asks for the passphrase, never showing it, and then:
+
+1. **Checks everything before it changes anything:** the passphrase, that
+   the file is whole and unchanged, that this version knows its schema (one
+   from a newer AI Office is refused, saying which version to install),
+   that `ENCRYPTION_KEY` opens its credentials, and that AI Office is
+   stopped.
+2. **Asks you to go on**, saying when the Backup was made and what is in
+   it.
+3. **Dumps the database that is there now**, unless it is empty, to a file
+   in `~/ai-office-backups` (`AI_OFFICE_BACKUP_DIR`), or in `/backups` under
+   compose. It is a Backup itself, with the passphrase you just gave, so
+   `pnpm restore` puts it back too. AI Office never deletes it.
+4. **Restores, all or nothing.** If it fails, or is stopped, the database
+   is as it was.
+
+A Backup from an older version is migrated when AI Office starts, as any
+upgrade is.
+
+Afterwards, sign in again with the password the Office had when the Backup
+was made. What happened since is gone from AI Office, but not from GitHub:
+an issue worked on since then may be picked up again. Backups made after
+the one you restored stay in the storage, but the card no longer lists or
+deletes them.
+
+**With a different `ENCRYPTION_KEY`**, it says so and asks again. Everything
+is restored but the credentials, so add each again: AI Accounts, GitHub Apps
+and access tokens, Connections, MCP Servers' sign-ins, Floor Secrets, the
+outbound proxy's password and the webhook secret. TOTP and Backups are turned off until you set them
+up again, and each Agent gets a new Gateway Key.
+
+- **API.** `GET /api/office/backups` (the settings, when the next is due,
+  and each Backup), `POST /api/office/backups` (Back up now),
+  `PUT /api/office/backups/settings` (with a
+  [fresh proof of the Owner](#signing-in)), `POST /api/office/backups/test`,
+  and `GET /api/office/backups/reminder` with `POST …/reminder/dismiss`.
+  None restores a Backup or gives one out.
+- **`pnpm redeploy`** still makes [its own dump](#redeploying-pnpm-redeploy)
+  before each upgrade.
 
 ## Configuration export and import
 
@@ -769,7 +926,7 @@ moved, copied or rebuilt.
 - **What is in it:** the office's settings (Git identity, intake,
   sandboxes, body storage, load balancing, retries, usage throttling, the
   prompt-cache TTL, Token Caps, [Spend Caps](ai-gateway.md#spend-caps) (at
-  their limits in US dollars, whatever the rate now), the [Headroom Check](issue-pipeline.md#the-headroom-check) and retention), each AI Provider's default
+  their limits in US dollars, whatever the rate now), the [Headroom Check](issue-pipeline.md#the-headroom-check) retention and [Previews](issue-pipeline.md#previews)), each AI Provider's default
   Model, the Owner's Model prices, the [MCP Servers](ai-gateway.md#mcp-servers)
   with their tools' settings, the office-wide memory, the Skill
   library with each Skill's files, the Role library (every Role, built in,
@@ -788,6 +945,7 @@ moved, copied or rebuilt.
   Size, no Recurring Goals. The settings shown
   in AI Settings are in it as well as General Settings'.
 - **Never a credential.** AI Accounts, Gateway Keys, MCP Servers' sign-ins, the password, TOTP,
+  the [Backups](#backups) settings,
   [Floor Secrets](floors-and-agents.md#floor-secrets) and anything sealed
   with `ENCRYPTION_KEY` are not in it, and an import never sets them. The
   whole file passes the central redactor, so a secret typed into a free-text field

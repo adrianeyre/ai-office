@@ -78,9 +78,11 @@ describe("upgrading a database from the previous release", () => {
           "0003_steering_work_in_flight.sql",
           "0004_github_repositories.sql",
           "0005_mcp_servers.sql",
-          "0006_capacity_and_forecasts.sql",
-          "0007_releases.sql",
-          "0008_passkeys.sql",
+          "0006_visual_evidence_and_previews.sql",
+          "0007_backups.sql",
+          "0008_capacity_and_forecasts.sql",
+          "0009_releases.sql",
+          "0010_passkeys.sql",
         ],
       });
 

@@ -32,6 +32,7 @@ import { agentsQuery, floorsQuery } from "./floors.ts";
 import { NoticeItem, floorNameOf } from "./notice-board.tsx";
 import { SendBackToCoder } from "./send-back-to-coder.tsx";
 import { noticeEventTypes, noticesKey, noticesQuery } from "./notices.ts";
+import { OpenPreview } from "./preview.tsx";
 import type { InspectTarget } from "./scene/inspectable.ts";
 import {
   StatusUpdateButton,
@@ -40,6 +41,7 @@ import {
   useGivenStatusUpdates,
 } from "./status-update.tsx";
 import { floorTokenUsageQuery } from "./token-caps.tsx";
+import { PullRequestPageLink } from "./visual-evidence.tsx";
 import {
   currentIssueOf,
   floorHealth,
@@ -466,6 +468,21 @@ function IssueEntry({
         {issue.qaRounds > 0 &&
           ` · QA rounds ${String(issue.qaRounds)} of ${String(board.qaRoundCap)}`}
       </p>
+      {issue.pullRequest !== null && (
+        <>
+          <PullRequestPageLink
+            floorId={board.floorId}
+            pullRequest={issue.pullRequest.number}
+          >
+            Screenshots
+          </PullRequestPageLink>
+          <OpenPreview
+            floorId={board.floorId}
+            pullRequest={issue.pullRequest.number}
+            stream={false}
+          />
+        </>
+      )}
       {issue.stage === "needs-human" && issue.pullRequest !== null && (
         <SendBackToCoder floorId={board.floorId} issue={issue.issue} />
       )}

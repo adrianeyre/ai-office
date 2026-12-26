@@ -15,6 +15,8 @@ import {
 } from "@ai-office/shared";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
+import { looksLikeImage } from "../images.ts";
+
 // The files and images the Owner attaches to Manager chat messages (PRD
 // FR-24, ADR 0004), as Claude Code takes a screenshot or a log: each is
 // uploaded first, unsent, and kept with the message that sends it, going
@@ -85,26 +87,6 @@ const listed = (attachment: StoredChatAttachment): ChatAttachment => ({
   size: attachment.size,
 });
 
-/** Whether `content` starts as an image of `mediaType` does. */
-function looksLike(mediaType: string, content: Buffer): boolean {
-  const starts = (bytes: readonly number[], at = 0) =>
-    bytes.every((byte, index) => content[at + index] === byte);
-  switch (mediaType) {
-    case "image/png":
-      return starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    case "image/jpeg":
-      return starts([0xff, 0xd8, 0xff]);
-    case "image/gif":
-      return starts([0x47, 0x49, 0x46, 0x38]);
-    case "image/webp":
-      return (
-        starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)
-      );
-    default:
-      return false;
-  }
-}
-
 /**
  * Reads an upload's content (base64), checked against its type: its real
  * size within the limit (5 MiB for an image, 1 MiB for text), an image
@@ -129,7 +111,7 @@ export function readChatAttachment(
     return { ok: false, problem: "The file is empty." };
   }
   if (image) {
-    return looksLike(upload.mediaType, content)
+    return looksLikeImage(upload.mediaType, content)
       ? { ok: true, content }
       : {
           ok: false,

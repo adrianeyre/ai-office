@@ -73,6 +73,8 @@ const floor = (overrides: Partial<Floor> = {}): Floor => ({
   proofsRequired: false,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  previewCommand: "",
+  previewPort: null,
   tokenCaps: { daily: null, monthly: null },
   concurrencyLimit: null,
   priority: 0,
@@ -476,6 +478,13 @@ function stubServer(
                 .length,
               inStartingTeam: defaultTeamRoles.includes(role.id),
             })),
+        });
+      }
+      if (url === "/api/floors/web-shop/preview-suggestion") {
+        return Response.json({
+          command: "pnpm dev --host 0.0.0.0",
+          port: 5173,
+          note: "The Verification Skill starts it so.",
         });
       }
       if (url === "/api/office/sandboxes") {
@@ -1152,6 +1161,36 @@ describe("a Floor's own settings page", () => {
         csrf: "csrf-token-1",
       },
     ]);
+  });
+
+  it("takes the Manager's suggestion of a Start command and Port, which only the Owner saves (Seeing the change PRD, FR-257)", async () => {
+    const { calls } = stubServer({ floors: [floor()] });
+    renderAt("/floor-settings/web-shop");
+    const settings = await card("Settings");
+    const patches = () =>
+      changes(calls).filter(({ method }) => method === "PATCH");
+    await userEvent.click(
+      settings.getByRole("button", { name: "Suggest Start command and Port" }),
+    );
+    expect((await settings.findByRole("status")).textContent).toContain(
+      "The Verification Skill starts it so. Nothing is saved until you save",
+    );
+    expect(
+      settings.getByLabelText<HTMLInputElement>("Start command").value,
+    ).toBe("pnpm dev --host 0.0.0.0");
+    const port = settings.getByLabelText<HTMLInputElement>("Port");
+    expect(port.value).toBe("5173");
+    expect(patches()).toEqual([]);
+    await userEvent.clear(port);
+    await userEvent.type(port, "3000");
+    await userEvent.click(
+      settings.getByRole("button", { name: "Save settings" }),
+    );
+    await waitFor(() => {
+      expect(patches().map(({ body }) => body)).toEqual([
+        { previewCommand: "pnpm dev --host 0.0.0.0", previewPort: 3000 },
+      ]);
+    });
   });
 
   it("sets the Floor's most Agents, or no limit, whether the Manager spins work off from chat, and hourly Status updates", async () => {

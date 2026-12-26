@@ -105,6 +105,7 @@ const configuration: Configuration = {
     ],
     spendUnpricedModels: true,
     retention: defaultRetentionSettings,
+    previews: { domain: null, limit: 1 },
   },
   aiProviders: [{ aiProvider: "Claude", defaultModel: "claude-opus-5-5" }],
   modelPrices: [],

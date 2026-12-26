@@ -33,6 +33,7 @@ pnpm install
 | `pnpm site:dev` / `pnpm site:preview` | Serves the website as you change it / serves the built `site/dist/` |
 | `pnpm sandbox:build` | Builds the sandbox images for Claude Code, Codex and opencode (needs Docker); for compose, `AGENT_UID=1000 AGENT_GID=1000 pnpm sandbox:build` |
 | `pnpm sandbox:ensure` | Builds only the sandbox images not built yet; `pnpm dev` runs it first |
+| `pnpm restore <file>` | Restores a [Backup](running.md#restoring-one), replacing everything in the database |
 | `docker compose up --build` | Runs the whole AI Office in Docker: the app, Postgres, and Agents' and the Manager chat's sandboxes, started from inside the app (build the sandbox images first, as above); see [Running with docker compose](running.md#running-ai-office-with-docker-compose) |
 
 AI Office has one address, `http://localhost:3045` both in `pnpm dev` and

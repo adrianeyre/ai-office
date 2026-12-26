@@ -311,12 +311,12 @@ describe("why a tool's run failed", () => {
     expect(
       toolFailure(
         "Claude Code",
-        "ai-office/sandbox-claude:6",
+        "ai-office/sandbox-claude:7",
         125,
-        "Unable to find image 'ai-office/sandbox-claude:6' locally\ndocker: Error response from daemon: pull access denied for ai-office/sandbox-claude, repository does not exist or may require 'docker login'\n\nRun 'docker run --help' for more information\n",
+        "Unable to find image 'ai-office/sandbox-claude:7' locally\ndocker: Error response from daemon: pull access denied for ai-office/sandbox-claude, repository does not exist or may require 'docker login'\n\nRun 'docker run --help' for more information\n",
       ),
     ).toBe(
-      "Claude Code could not start: its sandbox image ai-office/sandbox-claude:6 is not built. Build it with `pnpm sandbox:build claude`.",
+      "Claude Code could not start: its sandbox image ai-office/sandbox-claude:7 is not built. Build it with `pnpm sandbox:build claude`.",
     );
   });
 
@@ -324,7 +324,7 @@ describe("why a tool's run failed", () => {
     expect(
       toolFailure(
         "Codex",
-        "ai-office/sandbox-codex:6",
+        "ai-office/sandbox-codex:7",
         125,
         "docker: invalid mount config for type \"bind\": bind source path does not exist: /tmp/x\n\nRun 'docker run --help' for more information\n",
       ),
@@ -354,7 +354,7 @@ describe("a run that never answers", () => {
         process.env["PATH"] = `${bin}:${path ?? ""}`;
         const run = dockerToolRunner({ timeoutMs: 1000 })({
           tool: "Codex",
-          image: "ai-office/sandbox-codex:6",
+          image: "ai-office/sandbox-codex:7",
           args: [],
           environment: {},
           input: "Hello",
