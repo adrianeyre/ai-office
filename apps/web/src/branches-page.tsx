@@ -1,4 +1,5 @@
 import {
+  shortSha,
   stageNames,
   type Avatar,
   type BranchCiStatus,
@@ -37,7 +38,6 @@ import {
   lastBranchesFloor,
   layoutLanes,
   rememberBranchesFloor,
-  shortSha,
   timeAgo,
   type LaidOutCommit,
   type LaidOutLane,

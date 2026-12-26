@@ -91,6 +91,7 @@ const configuration: Configuration = {
     promptCache: defaultPromptCacheSettings,
     tokenCaps: defaultOfficeTokenCaps,
     retention: defaultRetentionSettings,
+    previews: { domain: null, limit: 1 },
   },
   aiProviders: [{ aiProvider: "Claude", defaultModel: "claude-opus-5-5" }],
   modelPrices: [],

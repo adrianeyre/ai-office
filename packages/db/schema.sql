@@ -277,7 +277,7 @@ CREATE TABLE "floor_secrets" (
 	"updated_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "floor_secrets_name" CHECK ("floor_secrets"."name" ~ '^[A-Z_][A-Z0-9_]*$' AND length("floor_secrets"."name") <= 128),
 	CONSTRAINT "floor_secrets_value_sealed" CHECK ("floor_secrets"."value" LIKE 'aio1:%'),
-	CONSTRAINT "floor_secrets_stages" CHECK (cardinality("floor_secrets"."stages") > 0 AND "floor_secrets"."stages" <@ ARRAY['work', 'qa']::text[])
+	CONSTRAINT "floor_secrets_stages" CHECK (cardinality("floor_secrets"."stages") > 0 AND "floor_secrets"."stages" <@ ARRAY['work', 'qa', 'preview']::text[])
 );
 
 CREATE TABLE "floor_skill_toggles" (
@@ -323,6 +323,8 @@ CREATE TABLE "floors" (
 	"default_branch" text NOT NULL,
 	"setup_command" text DEFAULT '' NOT NULL,
 	"test_command" text DEFAULT '' NOT NULL,
+	"preview_command" text DEFAULT '' NOT NULL,
+	"preview_port" integer,
 	"merge_policy" text DEFAULT 'send_to_me' NOT NULL,
 	"round_cap" integer DEFAULT 10 NOT NULL,
 	"stall_detection" boolean DEFAULT true NOT NULL,
@@ -350,6 +352,7 @@ CREATE TABLE "floors" (
 	CONSTRAINT "floors_id_slug" CHECK ("floors"."id" ~ '^[a-z0-9][a-z0-9-]*$'),
 	CONSTRAINT "floors_merge_policy" CHECK ("floors"."merge_policy" IN ('send_to_me', 'auto_merge')),
 	CONSTRAINT "floors_round_cap" CHECK ("floors"."round_cap" >= 1 AND "floors"."round_cap" <= 100),
+	CONSTRAINT "floors_preview_port" CHECK ("floors"."preview_port" IS NULL OR "floors"."preview_port" BETWEEN 1024 AND 65535),
 	CONSTRAINT "floors_changed_lines_limit" CHECK ("floors"."changed_lines_limit" IS NULL OR "floors"."changed_lines_limit" >= 1),
 	CONSTRAINT "floors_token_caps" CHECK (("floors"."daily_token_cap" IS NULL OR "floors"."daily_token_cap" > 0) AND ("floors"."monthly_token_cap" IS NULL OR "floors"."monthly_token_cap" > 0)),
 	CONSTRAINT "floors_concurrency_limit" CHECK ("floors"."concurrency_limit" IS NULL OR "floors"."concurrency_limit" >= 1),
@@ -863,6 +866,8 @@ CREATE TABLE "office_settings" (
 	"owner_login" text,
 	"intake_interval_seconds" integer,
 	"sandbox_concurrency_limit" integer,
+	"preview_domain" text,
+	"preview_limit" integer,
 	"gateway_store_bodies" boolean,
 	"gateway_strategy" text,
 	"gateway_session_window_minutes" integer,
@@ -893,6 +898,7 @@ CREATE TABLE "office_settings" (
 	"retention_activity_days" integer,
 	"retention_connection_deliveries_days" integer,
 	"retention_scorecard_days" integer,
+	"retention_visual_evidence_days" integer,
 	"github_webhooks_enabled" boolean,
 	"github_webhook_secret" text,
 	"owner_profile" jsonb,
@@ -907,6 +913,7 @@ CREATE TABLE "office_settings" (
 	"updated_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "office_settings_single_row" CHECK ("office_settings"."id" = 1),
 	CONSTRAINT "office_settings_outbound_proxy" CHECK (("office_settings"."gateway_outbound_proxy_url" IS NOT NULL OR "office_settings"."gateway_outbound_proxy_username" IS NULL) AND ("office_settings"."gateway_outbound_proxy_username" IS NOT NULL OR "office_settings"."gateway_outbound_proxy_password" IS NULL) AND ("office_settings"."gateway_outbound_proxy_password" IS NULL OR "office_settings"."gateway_outbound_proxy_password" LIKE 'aio1:%')),
+	CONSTRAINT "office_settings_preview_limit" CHECK ("office_settings"."preview_limit" IS NULL OR "office_settings"."preview_limit" BETWEEN 1 AND 10),
 	CONSTRAINT "office_settings_sandbox_concurrency_limit" CHECK ("office_settings"."sandbox_concurrency_limit" IS NULL OR "office_settings"."sandbox_concurrency_limit" >= 1),
 	CONSTRAINT "office_settings_intake_interval" CHECK ("office_settings"."intake_interval_seconds" IS NULL OR "office_settings"."intake_interval_seconds" >= 10),
 	CONSTRAINT "office_settings_git_identity" CHECK (("office_settings"."git_name" IS NULL) = ("office_settings"."git_email" IS NULL)),
@@ -917,7 +924,7 @@ CREATE TABLE "office_settings" (
 	CONSTRAINT "office_settings_gateway_prompt_cache_ttl" CHECK ("office_settings"."gateway_prompt_cache_ttl" IS NULL OR "office_settings"."gateway_prompt_cache_ttl" IN ('5m', '1h')),
 	CONSTRAINT "office_settings_gateway_keep_alive" CHECK (("office_settings"."gateway_keep_alive_idle_minutes" IS NULL OR "office_settings"."gateway_keep_alive_idle_minutes" BETWEEN 5 AND 480) AND ("office_settings"."gateway_keep_alive_max_per_account_per_hour" IS NULL OR "office_settings"."gateway_keep_alive_max_per_account_per_hour" BETWEEN 1 AND 600)),
 	CONSTRAINT "office_settings_token_caps" CHECK (("office_settings"."daily_token_cap" IS NULL OR "office_settings"."daily_token_cap" > 0) AND ("office_settings"."monthly_token_cap" IS NULL OR "office_settings"."monthly_token_cap" > 0)),
-	CONSTRAINT "office_settings_retention" CHECK (("office_settings"."retention_request_bodies_days" IS NULL OR "office_settings"."retention_request_bodies_days" BETWEEN 0 AND 3650) AND ("office_settings"."retention_request_metadata_days" IS NULL OR "office_settings"."retention_request_metadata_days" BETWEEN 32 AND 3650) AND ("office_settings"."retention_activity_days" IS NULL OR "office_settings"."retention_activity_days" BETWEEN 30 AND 3650) AND ("office_settings"."retention_connection_deliveries_days" IS NULL OR "office_settings"."retention_connection_deliveries_days" BETWEEN 1 AND 3650) AND ("office_settings"."retention_scorecard_days" IS NULL OR "office_settings"."retention_scorecard_days" BETWEEN 90 AND 3650)),
+	CONSTRAINT "office_settings_retention" CHECK (("office_settings"."retention_request_bodies_days" IS NULL OR "office_settings"."retention_request_bodies_days" BETWEEN 0 AND 3650) AND ("office_settings"."retention_request_metadata_days" IS NULL OR "office_settings"."retention_request_metadata_days" BETWEEN 32 AND 3650) AND ("office_settings"."retention_activity_days" IS NULL OR "office_settings"."retention_activity_days" BETWEEN 30 AND 3650) AND ("office_settings"."retention_connection_deliveries_days" IS NULL OR "office_settings"."retention_connection_deliveries_days" BETWEEN 1 AND 3650) AND ("office_settings"."retention_scorecard_days" IS NULL OR "office_settings"."retention_scorecard_days" BETWEEN 90 AND 3650) AND ("office_settings"."retention_visual_evidence_days" IS NULL OR "office_settings"."retention_visual_evidence_days" BETWEEN 1 AND 3650)),
 	CONSTRAINT "office_settings_github_webhook_secret_sealed" CHECK ("office_settings"."github_webhook_secret" IS NULL OR "office_settings"."github_webhook_secret" LIKE 'aio1:%'),
 	CONSTRAINT "office_settings_github_webhooks_secret" CHECK ("office_settings"."github_webhooks_enabled" IS NOT TRUE OR "office_settings"."github_webhook_secret" IS NOT NULL),
 	CONSTRAINT "office_settings_gateway_circuit_breaker" CHECK (("office_settings"."gateway_circuit_breaker_threshold" IS NULL OR "office_settings"."gateway_circuit_breaker_threshold" BETWEEN 1 AND 100) AND ("office_settings"."gateway_circuit_breaker_cooldown_seconds" IS NULL OR "office_settings"."gateway_circuit_breaker_cooldown_seconds" BETWEEN 1 AND 3600))
@@ -1005,6 +1012,23 @@ CREATE TABLE "plans" (
 	CONSTRAINT "plans_drafted_by" CHECK ("plans"."drafted_by" IN ('model', 'rules')),
 	CONSTRAINT "plans_edited_from" CHECK ("plans"."edited_from" IS NULL OR ("plans"."edited_from" > 0 AND "plans"."edited_from" < "plans"."version")),
 	CONSTRAINT "plans_changes_requested" CHECK ("plans"."changes_requested" IS NULL OR "plans"."edited_from" IS NOT NULL)
+);
+
+CREATE TABLE "previews" (
+	"id" text NOT NULL,
+	"floor_id" text NOT NULL,
+	"pull_request" integer NOT NULL,
+	"state" text NOT NULL,
+	"head_sha" text NOT NULL,
+	"reason" text DEFAULT '' NOT NULL,
+	"output" text DEFAULT '' NOT NULL,
+	"opened_sha" text,
+	"started_at" timestamp with time zone NOT NULL,
+	"ended_at" timestamp with time zone,
+	CONSTRAINT "previews_floor_id_pull_request_pk" PRIMARY KEY("floor_id","pull_request"),
+	CONSTRAINT "previews_id_unique" UNIQUE("id"),
+	CONSTRAINT "previews_state" CHECK ("previews"."state" IN ('starting', 'running', 'failed', 'stopped')),
+	CONSTRAINT "previews_pull_request" CHECK ("previews"."pull_request" > 0)
 );
 
 CREATE TABLE "qa_reports" (
@@ -1230,6 +1254,39 @@ CREATE TABLE "status_updates" (
 	CONSTRAINT "status_updates_trigger" CHECK ("status_updates"."trigger" IN ('owner', 'daily'))
 );
 
+CREATE TABLE "visual_evidence" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "visual_evidence_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"pull_request" integer NOT NULL,
+	"outcome" text NOT NULL,
+	"reason" text NOT NULL,
+	"head_sha" text NOT NULL,
+	"problems" jsonb NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "visual_evidence_outcome" CHECK ("visual_evidence"."outcome" IN ('captured', 'no_screens', 'failed')),
+	CONSTRAINT "visual_evidence_numbers" CHECK ("visual_evidence"."issue" > 0 AND "visual_evidence"."pull_request" > 0)
+);
+
+CREATE TABLE "visual_evidence_images" (
+	"id" text PRIMARY KEY NOT NULL,
+	"evidence_id" bigint NOT NULL,
+	"position" integer NOT NULL,
+	"screen" text NOT NULL,
+	"side" text NOT NULL,
+	"width" integer NOT NULL,
+	"sha" text NOT NULL,
+	"head_sha" text NOT NULL,
+	"taken_by" text NOT NULL,
+	"media_type" text NOT NULL,
+	"content" "bytea" NOT NULL,
+	CONSTRAINT "visual_evidence_images_side" CHECK ("visual_evidence_images"."side" IN ('before', 'after')),
+	CONSTRAINT "visual_evidence_images_width" CHECK ("visual_evidence_images"."width" IN (1280, 390)),
+	CONSTRAINT "visual_evidence_images_taken_by" CHECK ("visual_evidence_images"."taken_by" IN ('qa', 'designer')),
+	CONSTRAINT "visual_evidence_images_media_type" CHECK ("visual_evidence_images"."media_type" IN ('image/png', 'image/jpeg', 'image/webp')),
+	CONSTRAINT "visual_evidence_images_size" CHECK (octet_length("visual_evidence_images"."content") BETWEEN 1 AND 4194304)
+);
+
 CREATE TABLE "work_queue" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "work_queue_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"floor_id" text NOT NULL,
@@ -1301,6 +1358,7 @@ ALTER TABLE "owner_comment_polls" ADD CONSTRAINT "owner_comment_polls_floor_id_f
 ALTER TABLE "owner_comments" ADD CONSTRAINT "owner_comments_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "owner_send_backs" ADD CONSTRAINT "owner_send_backs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "plans" ADD CONSTRAINT "plans_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "previews" ADD CONSTRAINT "previews_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "qa_reports" ADD CONSTRAINT "qa_reports_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "recurring_goal_runs" ADD CONSTRAINT "recurring_goal_runs_goal_id_recurring_goals_id_fk" FOREIGN KEY ("goal_id") REFERENCES "public"."recurring_goals"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "recurring_goal_runs" ADD CONSTRAINT "recurring_goal_runs_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
@@ -1313,6 +1371,8 @@ ALTER TABLE "roles" ADD CONSTRAINT "roles_floor_id_floors_id_fk" FOREIGN KEY ("f
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_gateway_key_id_gateway_keys_id_fk" FOREIGN KEY ("gateway_key_id") REFERENCES "public"."gateway_keys"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_password_id_owner_passwords_id_fk" FOREIGN KEY ("password_id") REFERENCES "public"."owner_passwords"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "status_updates" ADD CONSTRAINT "status_updates_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "visual_evidence" ADD CONSTRAINT "visual_evidence_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "visual_evidence_images" ADD CONSTRAINT "visual_evidence_images_evidence_id_visual_evidence_id_fk" FOREIGN KEY ("evidence_id") REFERENCES "public"."visual_evidence"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "work_queue" ADD CONSTRAINT "work_queue_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "work_queue" ADD CONSTRAINT "work_queue_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE no action ON UPDATE no action;
 CREATE UNIQUE INDEX "agents_floor_name_unique" ON "agents" USING btree ("floor_id","name") WHERE "agents"."removed_at" IS NULL;
@@ -1372,6 +1432,10 @@ CREATE UNIQUE INDEX "roles_name_unique" ON "roles" USING btree ("name") WHERE "r
 CREATE INDEX "scorecard_records_ended_at" ON "scorecard_records" USING btree ("ended_at");
 CREATE INDEX "sessions_expires_at_idx" ON "sessions" USING btree ("expires_at");
 CREATE INDEX "sign_in_events_occurred_at_idx" ON "sign_in_events" USING btree ("occurred_at");
+CREATE UNIQUE INDEX "visual_evidence_one_per_issue" ON "visual_evidence" USING btree ("floor_id","issue");
+CREATE INDEX "visual_evidence_pull_request_idx" ON "visual_evidence" USING btree ("floor_id","pull_request");
+CREATE INDEX "visual_evidence_created_at_idx" ON "visual_evidence" USING btree ("created_at");
+CREATE UNIQUE INDEX "visual_evidence_images_one_each" ON "visual_evidence_images" USING btree ("evidence_id","screen","side","width");
 CREATE INDEX "work_queue_status_idx" ON "work_queue" USING btree ("status","created_at");
 CREATE INDEX "work_queue_floor_idx" ON "work_queue" USING btree ("floor_id","id");
 CREATE UNIQUE INDEX "work_queue_one_active_per_stage" ON "work_queue" USING btree ("floor_id","issue","stage") WHERE "work_queue"."status" IN ('queued', 'running');

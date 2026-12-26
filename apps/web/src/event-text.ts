@@ -14,10 +14,12 @@ import {
   hookFailuresToTurnOff,
   hookTriggerText,
   issuePriorityLabels,
+  previewStopReasonText,
   recurringGoalFailuresToTurnOff,
   recurringGoalSkipText,
   reviewVerdictLabels,
   roleName,
+  shortSha,
   type OwnerCommentAction,
   type RouteJudge,
   type TriageJudge,
@@ -122,6 +124,11 @@ export const eventTypeLabels: Record<EventType, string> = {
   "review.premise_round": "Premise Round",
   "qa.reported": "QA result",
   "design.reported": "Design review",
+  "visual_evidence.captured": "Visual Evidence",
+  "preview.starting": "Preview starting",
+  "preview.running": "Preview running",
+  "preview.stopped": "Preview stopped",
+  "preview.failed": "Preview failed",
   handoff: "Handoff",
   "model_call.completed": "Model call",
   "notice.raised": "Notice raised",
@@ -298,6 +305,11 @@ export const eventTypeGroups: readonly {
       "review.premise_round",
       "qa.reported",
       "design.reported",
+      "visual_evidence.captured",
+      "preview.starting",
+      "preview.running",
+      "preview.stopped",
+      "preview.failed",
       "pull_request.merged",
       "pull_request.held_back",
     ],
@@ -1104,6 +1116,22 @@ export function describeEvent(
       return `${agent(event.agentId)} checked pull request #${String(event.pullRequest)} for #${String(event.issue)} (QA round ${String(event.round)}): ${event.result === "pass" ? "passed" : "failed"}.`;
     case "design.reported":
       return `${agent(event.agentId)} reviewed the UI of pull request #${String(event.pullRequest)} for #${String(event.issue)} (design round ${String(event.round)}): ${event.result === "pass" ? "approved" : "changes requested"}.`;
+    case "visual_evidence.captured": {
+      const what = `pull request #${String(event.pullRequest)} for #${String(event.issue)}`;
+      return event.outcome === "captured"
+        ? `${agent(event.agentId)} captured ${String(event.screens)} ${event.screens === 1 ? "screen" : "screens"} of ${what}.`
+        : event.outcome === "no_screens"
+          ? `${agent(event.agentId)} took no screenshots of ${what}: it changes no screens.`
+          : `${agent(event.agentId)} could take no screenshots of ${what}.`;
+    }
+    case "preview.starting":
+      return `A Preview of pull request #${String(event.pullRequest)} is starting, at ${shortSha(event.headSha)}.`;
+    case "preview.running":
+      return `The Preview of pull request #${String(event.pullRequest)} is running, at ${shortSha(event.headSha)}.`;
+    case "preview.stopped":
+      return `The Preview of pull request #${String(event.pullRequest)} stopped: ${previewStopReasonText[event.reason]}.`;
+    case "preview.failed":
+      return `The Preview of pull request #${String(event.pullRequest)} failed: ${event.reason}`;
     case "handoff":
       // The Owner's own, sending work back to the coder (ADR 0022).
       return `${event.fromAgentId === "owner" ? "The Owner" : agent(event.fromAgentId)} handed #${String(event.issue)} to ${agent(event.toAgentId)} (${event.stage}): ${event.summary.changed}`;

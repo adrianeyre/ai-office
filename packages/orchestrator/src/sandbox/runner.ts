@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -36,9 +36,14 @@ import { sandboxImages } from "./images.ts";
 import { guidelinesMount, writeGuidelines } from "./guidelines.ts";
 import { memoryMount, writeMemory } from "./memory.ts";
 import {
+  qaScreenshotsMount,
+  screenshotsMount,
+  writeScreenshots,
+} from "./screenshots.ts";
+import {
   skillMounts,
   writeSkills,
-  type SkillMount,
+  type SandboxMount,
   type SkillToMount,
 } from "./skills.ts";
 import {
@@ -67,7 +72,8 @@ import { makeWorkDir } from "./work-dir.ts";
 // them (FR-75), as many as its prompt budget lists, the office-wide
 // and Role memory mounted read-only (FR-54, FR-55), and the Owner's
 // Guidelines for the task mounted read-only beside it (Guidelines PRD,
-// FR-106), and streams what the
+// FR-106), a folder to save screenshots in for an Agent that takes them
+// (Seeing the change PRD, FR-254), and streams what the
 // Agent says and the tools it calls to the event bus. Each tool call is screened (FR-17: AI Office's rules,
 // and the Decision Model while it is on), and one judged unsafe stops the
 // run: its work is thrown away and the run fails, saying why. With the
@@ -125,6 +131,20 @@ export interface SandboxTask {
    */
   readonly guidelines?: readonly GuidelineFile[];
   /**
+   * Whether the Agent takes screenshots for the Owner (Seeing the change
+   * PRD, FR-250): its sandbox gets a folder beside the clone to save them
+   * in, and the run says where it is on the host.
+   */
+  readonly takesScreenshots?: boolean;
+  /**
+   * QA's screenshots, mounted read-only for a designer (FR-253); none when
+   * absent or empty.
+   */
+  readonly qaScreenshots?: readonly {
+    readonly file: string;
+    readonly content: Buffer;
+  }[];
+  /**
    * The most characters of its Skills' listing (each one's name and
    * description) the Agent's tool is given, its prompt budget's: the
    * first that fit are mounted, and its prompt says how many were left
@@ -180,7 +200,12 @@ export interface SandboxRun {
   readonly escalated: boolean;
   /** The host clone holding `branch`, for AI Office to push from. */
   readonly workspace: string;
-  /** Deletes the clone. */
+  /**
+   * The host folder the Agent saved its screenshots in, when it takes them:
+   * its writing, so untrusted. Gone once discarded.
+   */
+  readonly screenshots?: string;
+  /** Deletes the clone, and what was mounted beside it. */
   discard(): Promise<void>;
 }
 
@@ -216,14 +241,15 @@ export interface SandboxRunnerOptions {
   readonly events: EventBus;
   /**
    * The Sandcastle sandbox provider to start with `environment`, for
-   * `tool`, with `mounts` (the Agent's Skills and memory, read-only): Docker with the
+   * `tool`, with `mounts` (the Agent's Skills and memory, read-only, and
+   * where its screenshots go): Docker with the
    * agent tool's image in production. Whatever else it or Sandcastle adds
    * to the environment is dropped.
    */
   readonly sandbox: (
     environment: SandboxEnvironment,
     tool: AgentTool,
-    mounts: readonly SkillMount[],
+    mounts: readonly SandboxMount[],
   ) => SandboxProvider;
   /**
    * The Skills the task's Agent is given (FR-75), its Floor's repository
@@ -302,7 +328,7 @@ export interface SandboxRunnerOptions {
 
 /**
  * Docker sandboxes from the agent tool's image (`sandboxImages`, or
- * `images` in its place), with `environment` only and `mounts` read-only,
+ * `images` in its place), with `environment` only and `mounts` as they say,
  * attached to `network` (the Docker network the AI Gateway is reachable
  * on) when one is given, and hardened as every container AI Office starts
  * for an Agent is (`sandboxHardening`, pen-testing S2-4).
@@ -317,7 +343,7 @@ export const dockerSandbox =
   (
     environment: SandboxEnvironment,
     tool: AgentTool,
-    mounts: readonly SkillMount[] = [],
+    mounts: readonly SandboxMount[] = [],
   ): SandboxProvider =>
     dockerProvider({
       imageName: options.images?.[tool] ?? sandboxImages[tool],
@@ -325,10 +351,10 @@ export const dockerSandbox =
       ...(mounts.length === 0
         ? {}
         : {
-            mounts: mounts.map(({ hostPath, sandboxPath }) => ({
+            mounts: mounts.map(({ hostPath, sandboxPath, readonly }) => ({
               hostPath,
               sandboxPath,
-              readonly: true,
+              readonly,
             })),
           }),
       ...(options.network === undefined ? {} : { network: options.network }),
@@ -529,6 +555,15 @@ export function createSandboxRunner(
         options.workDir,
         `${firstSandboxId}-guidelines`,
       );
+      // Where it saves its screenshots, and QA's for a designer.
+      const screenshotsDir = join(
+        options.workDir,
+        `${firstSandboxId}-screenshots`,
+      );
+      const qaScreenshotsDir = join(
+        options.workDir,
+        `${firstSandboxId}-qa-screenshots`,
+      );
       const subject = () => ({
         floorId: task.floor.id,
         agentId: task.agent.id,
@@ -543,6 +578,8 @@ export function createSandboxRunner(
         await rm(skillsDir, removed);
         await rm(memoryDir, removed);
         await rm(guidelinesDir, removed);
+        await rm(screenshotsDir, removed);
+        await rm(qaScreenshotsDir, removed);
       };
 
       // Published one after another, in the order Sandcastle streamed them.
@@ -782,7 +819,7 @@ export function createSandboxRunner(
           leftOut === 0 || task.skillsBudget === undefined
             ? task.prompt
             : `${task.prompt}\n## Skills left out\n\nYour Role has more Skills on this Floor than your prompt has room for: only the first are mounted. ${skillsLeftOutLine(leftOut, task.skillsBudget)}\n`;
-        let mounts: SkillMount[] = [];
+        let mounts: SandboxMount[] = [];
         if (skills.length > 0) {
           await writeSkills(skillsDir, skills);
           mounts = skillMounts(skillsDir, toolFor(sandboxId).tool);
@@ -795,6 +832,16 @@ export function createSandboxRunner(
           await writeGuidelines(guidelinesDir, task.guidelines);
           mounts = [...mounts, guidelinesMount(guidelinesDir)];
         }
+        if (task.takesScreenshots === true) {
+          await mkdir(screenshotsDir, { recursive: true });
+          mounts = [...mounts, screenshotsMount(screenshotsDir)];
+        }
+        if (task.qaScreenshots !== undefined && task.qaScreenshots.length > 0) {
+          await writeScreenshots(qaScreenshotsDir, task.qaScreenshots);
+          mounts = [...mounts, qaScreenshotsMount(qaScreenshotsDir)];
+        }
+        const screenshots =
+          task.takesScreenshots === true ? { screenshots: screenshotsDir } : {};
         const setup = task.floor.setupCommand.trim();
         // The setup command runs in every session's sandbox, before the
         // Agent: it is screened once, before any of them (P1-8).
@@ -926,6 +973,7 @@ export function createSandboxRunner(
               freshStarts: made,
               escalated: false,
               workspace,
+              ...screenshots,
               discard,
             };
           }
@@ -953,6 +1001,7 @@ export function createSandboxRunner(
               freshStarts: made,
               escalated: true,
               workspace,
+              ...screenshots,
               discard,
             };
           }

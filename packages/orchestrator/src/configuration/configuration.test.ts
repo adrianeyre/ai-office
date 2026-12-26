@@ -135,6 +135,7 @@ async function configure(source: Office): Promise<void> {
     activityDays: 730,
     connectionDeliveriesDays: 45,
     scorecardDays: 400,
+    visualEvidenceDays: 30,
   });
   const at = new Date("2026-10-09T12:00:00.000Z");
   await stores.tokenCaps.setOfficeCaps(
@@ -621,6 +622,7 @@ const cases: Case[] = [
         activityDays: 730,
         connectionDeliveriesDays: 45,
         scorecardDays: 400,
+        visualEvidenceDays: 30,
       });
       expect(floor("web-shop")?.agents).toHaveLength(5);
       // Fresh Start thresholds (FR-86): the Floor's, and an Agent's own.

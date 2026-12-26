@@ -94,6 +94,7 @@ import {
   createHourlyStatusUpdates,
   createTokenCaps,
   createTriage,
+  createVisualEvidence,
   createWorkTurns,
   createUsageTally,
   createWatchdog,
@@ -610,6 +611,7 @@ export async function startOffice(
       communications: communicationsStore,
       chatAttachments: stores.chatAttachments,
       scorecards: stores.scorecards,
+      visualEvidence: stores.visualEvidence,
     }),
     onReport: ({ deleted, failed }) => {
       for (const { rule, error } of failed) {
@@ -1663,6 +1665,17 @@ export async function startOffice(
           },
           freshStarts,
         }));
+  // The screens QA and designers capture of what a pull request changes
+  // (Seeing the change PRD), kept here and linked to from its comments.
+  const visualEvidence = createVisualEvidence({
+    store: stores.visualEvidence,
+    events,
+    officeUrl: config.publicUrl,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "Visual Evidence was not kept.");
+    },
+  });
   // The Batches handed over "in one PR" (ADR 0010): every Stage works
   // their issues on the Batch's one branch, into its one pull request.
   const batchBranches = createBatchBranches(stores.batches);
@@ -1850,6 +1863,8 @@ export async function startOffice(
                 scratchDir: workDir,
                 floorSecrets: pushSecrets,
                 reviews: stores.reviews,
+                // The screens QA captures (Seeing the change PRD, FR-250).
+                evidence: visualEvidence,
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
                 progress,
                 capPaused: (agentId) => capEnforcement.isPaused(agentId),
@@ -1924,6 +1939,7 @@ export async function startOffice(
                 scratchDir: workDir,
                 floorSecrets: pushSecrets,
                 reviews: stores.reviews,
+                evidence: visualEvidence,
                 // Docs', or the Merge Policy's work, or the coder's changes.
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
                 progress,

@@ -814,6 +814,13 @@ export const floors = pgTable(
     setupCommand: text("setup_command").notNull().default(""),
     /** Run in the sandbox to test the work; empty for none. */
     testCommand: text("test_command").notNull().default(""),
+    /**
+     * Starts the app for a Preview (Seeing the change PRD, FR-257); empty
+     * for none.
+     */
+    previewCommand: text("preview_command").notNull().default(""),
+    /** The port the Start command serves on; null until it is set. */
+    previewPort: integer("preview_port"),
     /** `send_to_me` (the default) or `auto_merge` (FR-29). */
     mergePolicy: text("merge_policy").notNull().default("send_to_me"),
     /** The most rounds of its Review Loops (FR-28), from 1 to 100. */
@@ -904,6 +911,10 @@ export const floors = pgTable(
     check(
       "floors_round_cap",
       sql`${table.roundCap} >= 1 AND ${table.roundCap} <= 100`,
+    ),
+    check(
+      "floors_preview_port",
+      sql`${table.previewPort} IS NULL OR ${table.previewPort} BETWEEN 1024 AND 65535`,
     ),
     check(
       "floors_changed_lines_limit",
@@ -1125,6 +1136,13 @@ export const officeSettings = pgTable(
     /** How many sandboxes may run at once (FR-22); null for 3. */
     sandboxConcurrencyLimit: integer("sandbox_concurrency_limit"),
     /**
+     * The domain Previews are served under (ADR 0025); null until the Owner
+     * sets one.
+     */
+    previewDomain: text("preview_domain"),
+    /** How many Previews may run at once (FR-260); null for 1. */
+    previewLimit: integer("preview_limit"),
+    /**
      * Whether the AI Gateway keeps request and response bodies, encrypted
      * (FR-44, §7); null for the default, on.
      */
@@ -1199,7 +1217,8 @@ export const officeSettings = pgTable(
      * Retention (PRD §7), in days; each null for its default: request and
      * response bodies 7, requests' records and usage readings 90, the
      * Activity Feed, closed Notices and sign-ins 365, Connections'
-     * delivery logs 90, and the Scorecard's records 365.
+     * delivery logs 90, the Scorecard's records 365, and Visual Evidence
+     * 30.
      */
     retentionRequestBodiesDays: integer("retention_request_bodies_days"),
     retentionRequestMetadataDays: integer("retention_request_metadata_days"),
@@ -1209,6 +1228,8 @@ export const officeSettings = pgTable(
     ),
     /** The Scorecard's records (Scorecards PRD, FR-127): 365. */
     retentionScorecardDays: integer("retention_scorecard_days"),
+    /** Visual Evidence (Seeing the change PRD, FR-256): 30. */
+    retentionVisualEvidenceDays: integer("retention_visual_evidence_days"),
     /**
      * Whether the GitHub App's webhooks are taken (FR-8); null for the
      * default, off. Intake's polling carries on either way.
@@ -1262,6 +1283,10 @@ export const officeSettings = pgTable(
       sql`(${table.gatewayOutboundProxyUrl} IS NOT NULL OR ${table.gatewayOutboundProxyUsername} IS NULL) AND (${table.gatewayOutboundProxyUsername} IS NOT NULL OR ${table.gatewayOutboundProxyPassword} IS NULL) AND (${table.gatewayOutboundProxyPassword} IS NULL OR ${table.gatewayOutboundProxyPassword} LIKE 'aio1:%')`,
     ),
     check(
+      "office_settings_preview_limit",
+      sql`${table.previewLimit} IS NULL OR ${table.previewLimit} BETWEEN 1 AND 10`,
+    ),
+    check(
       "office_settings_sandbox_concurrency_limit",
       sql`${table.sandboxConcurrencyLimit} IS NULL OR ${table.sandboxConcurrencyLimit} >= 1`,
     ),
@@ -1303,7 +1328,7 @@ export const officeSettings = pgTable(
     ),
     check(
       "office_settings_retention",
-      sql`(${table.retentionRequestBodiesDays} IS NULL OR ${table.retentionRequestBodiesDays} BETWEEN 0 AND 3650) AND (${table.retentionRequestMetadataDays} IS NULL OR ${table.retentionRequestMetadataDays} BETWEEN 32 AND 3650) AND (${table.retentionActivityDays} IS NULL OR ${table.retentionActivityDays} BETWEEN 30 AND 3650) AND (${table.retentionConnectionDeliveriesDays} IS NULL OR ${table.retentionConnectionDeliveriesDays} BETWEEN 1 AND 3650) AND (${table.retentionScorecardDays} IS NULL OR ${table.retentionScorecardDays} BETWEEN 90 AND 3650)`,
+      sql`(${table.retentionRequestBodiesDays} IS NULL OR ${table.retentionRequestBodiesDays} BETWEEN 0 AND 3650) AND (${table.retentionRequestMetadataDays} IS NULL OR ${table.retentionRequestMetadataDays} BETWEEN 32 AND 3650) AND (${table.retentionActivityDays} IS NULL OR ${table.retentionActivityDays} BETWEEN 30 AND 3650) AND (${table.retentionConnectionDeliveriesDays} IS NULL OR ${table.retentionConnectionDeliveriesDays} BETWEEN 1 AND 3650) AND (${table.retentionScorecardDays} IS NULL OR ${table.retentionScorecardDays} BETWEEN 90 AND 3650) AND (${table.retentionVisualEvidenceDays} IS NULL OR ${table.retentionVisualEvidenceDays} BETWEEN 1 AND 3650)`,
     ),
     check(
       "office_settings_github_webhook_secret_sealed",
@@ -1630,6 +1655,140 @@ export const qaReports = pgTable(
   ],
 );
 
+/** Raw bytes, as Postgres `bytea`. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => "bytea",
+});
+
+// Visual Evidence (Seeing the change PRD, FR-250 to FR-256): how QA's
+// latest round captured the screens an issue's pull request changes. The
+// next round replaces it. Its images are in `visual_evidence_images`.
+// Kept for its own retention period (`retention_visual_evidence_days`).
+export const visualEvidence = pgTable(
+  "visual_evidence",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    issue: integer("issue").notNull(),
+    pullRequest: integer("pull_request").notNull(),
+    /** `captured`, `no_screens` or `failed`. */
+    outcome: text("outcome").notNull(),
+    /** Why there are no screenshots; empty when there are. */
+    reason: text("reason").notNull(),
+    /** The pull request's head when they were taken. */
+    headSha: text("head_sha").notNull(),
+    /** The screens that could not be captured, as `{ screen, reason }`. */
+    problems: jsonb("problems").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("visual_evidence_one_per_issue").on(table.floorId, table.issue),
+    index("visual_evidence_pull_request_idx").on(
+      table.floorId,
+      table.pullRequest,
+    ),
+    index("visual_evidence_created_at_idx").on(table.createdAt),
+    check(
+      "visual_evidence_outcome",
+      sql`${table.outcome} IN ('captured', 'no_screens', 'failed')`,
+    ),
+    check(
+      "visual_evidence_numbers",
+      sql`${table.issue} > 0 AND ${table.pullRequest} > 0`,
+    ),
+  ],
+);
+
+/** Each screenshot, checked by content before it is kept (FR-254). */
+export const visualEvidenceImages = pgTable(
+  "visual_evidence_images",
+  {
+    id: text("id").primaryKey(),
+    evidenceId: bigint("evidence_id", { mode: "number" })
+      .notNull()
+      .references(() => visualEvidence.id, { onDelete: "cascade" }),
+    /** Its place in the round's order. */
+    position: integer("position").notNull(),
+    screen: text("screen").notNull(),
+    /** `before` or `after`. */
+    side: text("side").notNull(),
+    /** 1280 or 390, in CSS pixels. */
+    width: integer("width").notNull(),
+    /** The commit it shows. */
+    sha: text("sha").notNull(),
+    /** The pull request's head when it was taken. */
+    headSha: text("head_sha").notNull(),
+    /** `qa` or `designer`. */
+    takenBy: text("taken_by").notNull(),
+    mediaType: text("media_type").notNull(),
+    content: bytea("content").notNull(),
+  },
+  (table) => [
+    uniqueIndex("visual_evidence_images_one_each").on(
+      table.evidenceId,
+      table.screen,
+      table.side,
+      table.width,
+    ),
+    check(
+      "visual_evidence_images_side",
+      sql`${table.side} IN ('before', 'after')`,
+    ),
+    check("visual_evidence_images_width", sql`${table.width} IN (1280, 390)`),
+    check(
+      "visual_evidence_images_taken_by",
+      sql`${table.takenBy} IN ('qa', 'designer')`,
+    ),
+    check(
+      "visual_evidence_images_media_type",
+      sql`${table.mediaType} IN ('image/png', 'image/jpeg', 'image/webp')`,
+    ),
+    check(
+      "visual_evidence_images_size",
+      sql`octet_length(${table.content}) BETWEEN 1 AND 4194304`,
+    ),
+  ],
+);
+
+// Previews (Seeing the change PRD, FR-257 to FR-266; ADR 0025): each pull
+// request's latest one. Its container goes when it stops; this says what
+// happened to it, and which commit the Owner last opened.
+export const previews = pgTable(
+  "previews",
+  {
+    /** Its host name under the preview domain, and its container's. */
+    id: text("id").notNull().unique(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    pullRequest: integer("pull_request").notNull(),
+    /** `starting`, `running`, `failed` or `stopped`. */
+    state: text("state").notNull(),
+    /** The commit it runs. */
+    headSha: text("head_sha").notNull(),
+    /** Why it failed or stopped; empty while it is live. */
+    reason: text("reason").notNull().default(""),
+    /** Its recent output, redacted. */
+    output: text("output").notNull().default(""),
+    /** The commit the Owner last opened, in this Preview or one before. */
+    openedSha: text("opened_sha"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.pullRequest] }),
+    check(
+      "previews_state",
+      sql`${table.state} IN ('starting', 'running', 'failed', 'stopped')`,
+    ),
+    check("previews_pull_request", sql`${table.pullRequest} > 0`),
+  ],
+);
+
 /**
  * Each round of a designer's review of an issue's pull request (PRD FR-10,
  * FR-18): what it found in the screenshots it took, one per round, kept so
@@ -1918,11 +2077,6 @@ export const managerChatMessages = pgTable(
     ),
   ],
 );
-
-/** Raw bytes, as Postgres `bytea`. */
-const bytea = customType<{ data: Buffer; driverData: Buffer }>({
-  dataType: () => "bytea",
-});
 
 // The files and images the Owner attaches to Manager chat messages (PRD
 // FR-24): a screenshot, a log. Each is uploaded first, unsent
@@ -3169,7 +3323,8 @@ export const githubRepositories = pgTable("github_repositories", {
 
 // Floor Secrets (Steering work in flight PRD, FR-190, FR-191; ADR 0023):
 // named values the Owner gives a Floor, which its sandboxes at the Stages
-// each is ticked for (`work`, `qa`) get in their environment. The value is
+// each is ticked for (`work`, `qa`), and its Previews (`preview`), get in
+// their environment. The value is
 // sealed with ENCRYPTION_KEY for its own row and never read back by the
 // API. A name is an environment variable's, one per Floor.
 export const floorSecrets = pgTable(
@@ -3197,7 +3352,7 @@ export const floorSecrets = pgTable(
     check("floor_secrets_value_sealed", sql`${table.value} LIKE 'aio1:%'`),
     check(
       "floor_secrets_stages",
-      sql`cardinality(${table.stages}) > 0 AND ${table.stages} <@ ARRAY['work', 'qa']::text[]`,
+      sql`cardinality(${table.stages}) > 0 AND ${table.stages} <@ ARRAY['work', 'qa', 'preview']::text[]`,
     ),
   ],
 );

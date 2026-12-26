@@ -686,6 +686,7 @@ export {
   skillDirectories,
   skillMounts,
   writeSkills,
+  type SandboxMount,
   type SkillMount,
   type SkillToMount,
 } from "./sandbox/skills.ts";
@@ -1429,3 +1430,23 @@ export {
   type FloorSecretValue,
   type SandboxStage,
 } from "./sandbox/environment.ts";
+export {
+  collectEvidence,
+  evidenceManifest,
+  type CollectedEvidence,
+  type CollectedImage,
+} from "./evidence/collect.ts";
+export {
+  createVisualEvidence,
+  type EvidenceRun,
+  type VisualEvidenceKeeper,
+  type VisualEvidenceOptions,
+} from "./evidence/evidence.ts";
+export {
+  databaseVisualEvidenceStore,
+  memoryVisualEvidenceStore,
+  type NewEvidenceImage,
+  type NewVisualEvidence,
+  type StoredEvidenceImage,
+  type VisualEvidenceStore,
+} from "./evidence/store.ts";

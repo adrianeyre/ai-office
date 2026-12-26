@@ -6,6 +6,7 @@ import type {
   NoticeStore,
   RetentionTargets,
   ScorecardStore,
+  VisualEvidenceStore,
 } from "@ai-office/orchestrator";
 
 import type { AuthStore } from "./auth/store.ts";
@@ -24,11 +25,14 @@ export interface RetentionStores {
   readonly chatAttachments?: Pick<ChatAttachmentStore, "deleteUnsentBefore">;
   /** The Scorecard's records (Scorecards PRD, FR-127). */
   readonly scorecards?: Pick<ScorecardStore, "deleteBefore">;
+  /** Visual Evidence (Seeing the change PRD, FR-256). */
+  readonly visualEvidence?: Pick<VisualEvidenceStore, "deleteBefore">;
 }
 
 export function retentionTargets(stores: RetentionStores): RetentionTargets {
   const attachments = stores.chatAttachments;
   const scorecards = stores.scorecards;
+  const visualEvidence = stores.visualEvidence;
   return {
     // Bodies first, by their own (shorter) period; the requests stay.
     requestBodies: (before) => stores.requests.deleteBodiesBefore(before),
@@ -54,6 +58,12 @@ export function retentionTargets(stores: RetentionStores): RetentionTargets {
     ...(scorecards === undefined
       ? {}
       : { scorecards: (before: Date) => scorecards.deleteBefore(before) }),
+    // Visual Evidence, by when QA took it; its images go with it.
+    ...(visualEvidence === undefined
+      ? {}
+      : {
+          visualEvidence: (before: Date) => visualEvidence.deleteBefore(before),
+        }),
     // Manager chat attachments never sent, after a day.
     ...(attachments === undefined
       ? {}

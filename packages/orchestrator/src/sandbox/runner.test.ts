@@ -40,7 +40,7 @@ import {
   type SandboxRunnerOptions,
   type SandboxTask,
 } from "./runner.ts";
-import type { SkillMount } from "./skills.ts";
+import type { SandboxMount } from "./skills.ts";
 
 // The sandbox runner (PRD FR-19) with real Sandcastle, a fake sandbox
 // provider (the host stands in for Docker) and a local bare repository
@@ -348,7 +348,7 @@ describe("the sandbox runner", () => {
   });
 
   it("mounts the Skills on for the Agent's Role read-only where its agent tool finds them, beside the clone rather than in it", async () => {
-    const mounted: (readonly SkillMount[])[] = [];
+    const mounted: (readonly SandboxMount[])[] = [];
     const asked: { role: string; clone: string; readme: boolean }[] = [];
     setup = await setUp(works, {
       sandbox: (environment, _tool, mounts) => {
@@ -415,7 +415,7 @@ describe("the sandbox runner", () => {
   });
 
   it("mounts nothing when the Agent has no Skills", async () => {
-    const mounted: (readonly SkillMount[])[] = [];
+    const mounted: (readonly SandboxMount[])[] = [];
     setup = await setUp(works, {
       sandbox: (environment, _tool, mounts) => {
         mounted.push(mounts);
@@ -431,7 +431,7 @@ describe("the sandbox runner", () => {
   });
 
   it("mounts only the first Skills whose listing fits the prompt budget, and says in the prompt how many were left out", async () => {
-    const mounted: (readonly SkillMount[])[] = [];
+    const mounted: (readonly SandboxMount[])[] = [];
     let prompt = "";
     const skill = (name: string) => ({
       name,
@@ -468,7 +468,7 @@ describe("the sandbox runner", () => {
   });
 
   it("mounts the office-wide and Role memory read-only at the same place for every agent tool, beside the clone rather than in it", async () => {
-    const mounted: (readonly SkillMount[])[] = [];
+    const mounted: (readonly SandboxMount[])[] = [];
     // What the Agent finds while it works, read from the mount's host side.
     const seen: { files: string[]; office: string; role: string }[] = [];
     let memoryDir = "";
@@ -552,7 +552,7 @@ describe("the sandbox runner", () => {
   });
 
   it("mounts no memory when there is none", async () => {
-    const mounted: (readonly SkillMount[])[] = [];
+    const mounted: (readonly SandboxMount[])[] = [];
     setup = await setUp(works, {
       sandbox: (environment, _tool, mounts) => {
         mounted.push(mounts);
@@ -567,7 +567,7 @@ describe("the sandbox runner", () => {
   });
 
   it("mounts the task's Guidelines read-only beside the memory, never in the clone, and deletes them with it", async () => {
-    const mounted: (readonly SkillMount[])[] = [];
+    const mounted: (readonly SandboxMount[])[] = [];
     const seen: { files: string[]; tech: string }[] = [];
     let guidelinesDir = "";
     setup = await setUp(
@@ -631,7 +631,7 @@ describe("the sandbox runner", () => {
   });
 
   it("mounts no Guidelines when the task has none, and refuses a file that is not a Guideline's", async () => {
-    const mounted: (readonly SkillMount[])[] = [];
+    const mounted: (readonly SandboxMount[])[] = [];
     setup = await setUp(works, {
       sandbox: (environment, _tool, mounts) => {
         mounted.push(mounts);

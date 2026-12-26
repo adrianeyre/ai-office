@@ -23,6 +23,8 @@ import {
   managerActions,
   qaResults,
   designResults,
+  evidenceOutcomes,
+  previewStopReasons,
   reviewVerdicts,
   roleIdSchema,
   routeJudges,
@@ -1155,6 +1157,39 @@ const designReported = event("design.reported", {
   url: z.url(),
 });
 
+// Visual Evidence (Seeing the change PRD, FR-250 to FR-253): the screens of
+// a pull request QA, or a designer, captured and AI Office kept.
+const visualEvidenceCaptured = event("visual_evidence.captured", {
+  floorId,
+  agentId,
+  issue,
+  pullRequest: issue,
+  outcome: z.enum(evidenceOutcomes),
+  /** How many screens; none when there were none or it could not. */
+  screens: z.number().int().min(0),
+});
+
+// Previews (Seeing the change PRD, FR-257 to FR-266): a pull request's
+// branch, run for the Owner to use. What went wrong is redacted.
+const previewShape = {
+  floorId,
+  pullRequest: issue,
+  /** The commit it runs. */
+  headSha: z.string().min(1),
+};
+/** The Owner asked for it: its container is being made. */
+const previewStarting = event("preview.starting", previewShape);
+/** Its app answers: the Owner can open it. */
+const previewRunning = event("preview.running", previewShape);
+const previewStopped = event("preview.stopped", {
+  ...previewShape,
+  reason: z.enum(previewStopReasons),
+});
+const previewFailed = event("preview.failed", {
+  ...previewShape,
+  reason: z.string().max(1000),
+});
+
 // Handoffs (PRD FR-26): a short structured summary, never a transcript.
 const handoff = event("handoff", {
   floorId,
@@ -1634,6 +1669,11 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   reviewPremiseRound,
   qaReported,
   designReported,
+  visualEvidenceCaptured,
+  previewStarting,
+  previewRunning,
+  previewStopped,
+  previewFailed,
   handoff,
   modelCallCompleted,
   noticeRaised,

@@ -3,8 +3,9 @@ import { z } from "zod";
 // Retention (PRD §7, FR-65): how long AI Office keeps what it records.
 // Request and response bodies go after 7 days, usage and request metadata
 // after 90, the Activity Feed and Notices after a year, Connections'
-// delivery logs after 90 days and the Scorecard's records (Scorecards PRD,
-// FR-127) after a year, unless the Owner sets other periods in the
+// delivery logs after 90 days, the Scorecard's records (Scorecards PRD,
+// FR-127) after a year and Visual Evidence (Seeing the change PRD, FR-256)
+// after 30 days, unless the Owner sets other periods in the
 // office admin. Storing bodies at all is a switch
 // of its own (`requestBodiesSettingsSchema`). Admin's Storage card deletes
 // the same kinds of history by hand, to free space; both read their
@@ -20,6 +21,7 @@ export const retentionRules = [
   "activityDays",
   "connectionDeliveriesDays",
   "scorecardDays",
+  "visualEvidenceDays",
 ] as const;
 export type RetentionRule = (typeof retentionRules)[number];
 
@@ -32,6 +34,7 @@ export const historyKinds = [
   "sign_ins",
   "connection_deliveries",
   "scorecards",
+  "visual_evidence",
 ] as const;
 export type HistoryKind = (typeof historyKinds)[number];
 
@@ -61,6 +64,7 @@ export const historyKindRetention: Readonly<
   connection_deliveries: { rule: "connectionDeliveriesDays", minDays: 1 },
   // The Scorecard reads up to 90 days at a time, as Analytics do.
   scorecards: { rule: "scorecardDays", minDays: 90 },
+  visual_evidence: { rule: "visualEvidenceDays", minDays: 1 },
 };
 
 /** The fewest days a rule keeps: the most any kind it deletes keeps. */
@@ -123,6 +127,15 @@ export const retentionSettingsSchema = z
       "The Scorecard",
       retentionMinDays.scorecardDays,
     ).default(365),
+    /**
+     * Visual Evidence, the screenshots QA takes (Seeing the change PRD,
+     * FR-256): 30 days. A document or request from before it takes the
+     * default.
+     */
+    visualEvidenceDays: days(
+      "Visual Evidence",
+      retentionMinDays.visualEvidenceDays,
+    ).default(30),
   })
   .refine(
     (settings) => settings.requestBodiesDays <= settings.requestMetadataDays,
@@ -141,6 +154,7 @@ export const defaultRetentionSettings: RetentionSettings = {
   activityDays: 365,
   connectionDeliveriesDays: 90,
   scorecardDays: 365,
+  visualEvidenceDays: 30,
 };
 
 /** Records older than this, at `now`, are past `days` of retention. */

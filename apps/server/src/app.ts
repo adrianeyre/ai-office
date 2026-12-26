@@ -161,6 +161,7 @@ import {
 import { registerEventHistory } from "./events/history.ts";
 import { registerEventStream } from "./events/stream.ts";
 import { registerFloorTemplateRoutes } from "./floor-templates/routes.ts";
+import { registerEvidenceRoutes } from "./evidence/routes.ts";
 import { registerBranchRoutes } from "./branches/routes.ts";
 import { registerFloorRoutes } from "./floors/routes.ts";
 import { registerWorkingNowRoutes } from "./working-now/routes.ts";
@@ -1334,6 +1335,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         events,
         now,
       }),
+  });
+  // What QA captured of the screens each pull request changes (Seeing the
+  // change PRD, FR-255), for the signed-in Owner alone.
+  registerEvidenceRoutes(app, {
+    evidence: stores.visualEvidence,
+    floors: stores.floors,
+    github: options.github,
   });
   const pricing =
     options.pricing ??

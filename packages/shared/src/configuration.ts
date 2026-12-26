@@ -38,6 +38,12 @@ import {
   maxOfficeMemoryLength,
   maxRoleMemoryEntries,
 } from "./office-memory.ts";
+import {
+  defaultPreviewLimit,
+  previewCommandSchema,
+  previewPortSchema,
+  previewSettingsSchema,
+} from "./previews.ts";
 import { modelNameSchema, modelPriceSchema } from "./pricing.ts";
 import { promptCacheSettingsSchema } from "./prompt-cache.ts";
 import { retentionSettingsSchema } from "./retention.ts";
@@ -120,6 +126,8 @@ export const configurationFloorSchema = floorSettingsSchema
     proofsRequired: z.boolean().default(false),
     ownerOnlyPaths: ownerOnlyPathsSchema.default([]),
     changedLinesLimit: changedLinesLimitSchema.default(null),
+    previewCommand: previewCommandSchema.default(""),
+    previewPort: previewPortSchema.default(null),
     id: z
       .string()
       .regex(/^[a-z0-9][a-z0-9-]*$/, { error: "A Floor's id is a slug." }),
@@ -266,6 +274,11 @@ export const configurationOfficeSchema = z.strictObject({
   promptCache: promptCacheSettingsSchema,
   tokenCaps: officeTokenCapsSchema,
   retention: retentionSettingsSchema,
+  /** Previews (FR-260, FR-261); off in a document from before them. */
+  previews: previewSettingsSchema.default({
+    domain: null,
+    limit: defaultPreviewLimit,
+  }),
 });
 export type ConfigurationOffice = z.infer<typeof configurationOfficeSchema>;
 

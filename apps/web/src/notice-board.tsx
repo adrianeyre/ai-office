@@ -16,6 +16,7 @@ import { floorQuery, floorsQuery } from "./floors.ts";
 import { noticesKey, noticesQuery, useLiveNotices } from "./notices.ts";
 import { SendBackToCoder, useAtNeedsHuman } from "./send-back-to-coder.tsx";
 import { sessionQuery } from "./session.ts";
+import { VisualEvidenceView } from "./visual-evidence.tsx";
 
 // The 2D Notice Board (PRD FR-48, FR-50): every Floor's open Notices, or
 // one Floor's, kept live by the event stream. Each can be dismissed, and
@@ -24,7 +25,9 @@ import { sessionQuery } from "./session.ts";
 // again, links there instead. A conflict between Roles (FR-30) shows its
 // two positions side by side, wherever the Notice has the room. The action
 // Notice for a pull request at `needs-human` also offers "Send back to the
-// coder", with a note (Steering work in flight PRD, FR-189).
+// coder", with a note (Steering work in flight PRD, FR-189), and shows the
+// screens the pull request changes, before and after (Seeing the change PRD,
+// FR-255).
 
 function ExternalAnchor({ href, label }: { href: string; label: string }) {
   return (
@@ -176,6 +179,16 @@ export function NoticeItem({
           </ul>
         </div>
       )}
+      {/* What it changes, before and after, beside what it asks. */}
+      {notice.kind === "action" &&
+        notice.floorId !== null &&
+        notice.pullRequest !== null && (
+          <VisualEvidenceView
+            floorId={notice.floorId}
+            pullRequest={notice.pullRequest.number}
+            most={3}
+          />
+        )}
       <div className="flex flex-wrap gap-2">
         {notice.actions.map(({ id, label, href }) =>
           href === undefined ? (

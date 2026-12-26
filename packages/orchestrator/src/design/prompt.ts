@@ -1,3 +1,5 @@
+import { sandboxScreenshotsDirectory } from "@ai-office/shared";
+
 import { command, commitRules, quotedIn } from "../coder/prompt.ts";
 import { withWhyThisWork, type WhyThisWork } from "../batches/why.ts";
 import { agentTrailer, type TrailerAgent } from "../git/identity.ts";
@@ -5,6 +7,10 @@ import {
   withMountedGuidelines,
   type GivenGuidelines,
 } from "../guidelines/prompt.ts";
+import {
+  designerScreenshotLines,
+  type GivenScreenshot,
+} from "../evidence/prompt.ts";
 import { memorySection, proposingMemory } from "../memory/memory.ts";
 import {
   withMountedMemory,
@@ -71,6 +77,12 @@ export interface DesignPromptInput {
    * (Guidelines PRD, FR-105 to FR-108); none when absent.
    */
   readonly guidelines?: GivenGuidelines;
+  /**
+   * The issue's screenshots so far, QA's, mounted read-only (Seeing the
+   * change PRD, FR-253); it then adds its own to them. Without it, the
+   * designer's own are thrown away with its sandbox.
+   */
+  readonly screenshots?: readonly GivenScreenshot[];
   /** The repository's memory, redacted, if it has any (FR-53). */
   readonly memory?: string;
   /** The office-wide and Role memory mounted in its sandbox (FR-54, FR-55). */
@@ -138,10 +150,17 @@ export function designPrompt(input: DesignPromptInput): string {
     "",
     "1. Find the repository's style guide: a style guide or design document (such as `STYLEGUIDE.md`, `docs/style-guide.md` or an art direction), its design tokens, its theme or Tailwind configuration, and the components its UI already uses. Without a written guide, the UI's existing look is the guide.",
     `2. Read what the branch changes from \`${since}\`, to find the screens it touches:${command(`git diff ${since}...HEAD`)}`,
-    `3. Build and start the UI the way the repository does (its README and scripts say how), and take screenshots with Playwright (for example \`pnpm dlx playwright install chromium\`, then a short script calling \`page.screenshot\`) of each screen the change touches, at a desktop width (1280 px) and a phone width (390 px), and in each state the change adds (such as empty, error, hover and focus). Save them in \`${screenshotsDirectory}/\`, outside the repository, and never commit them.`,
+    `3. Build and start the UI the way the repository does (its README and scripts say how), and take screenshots with Playwright (for example \`pnpm dlx playwright install chromium\`, then a short script calling \`page.screenshot\`) of each screen the change touches, at a desktop width (1280 px) and a phone width (390 px), and in each state the change adds (such as empty, error, hover and focus). Save them in \`${input.screenshots === undefined ? screenshotsDirectory : sandboxScreenshotsDirectory}/\`, outside the repository, and never commit them.`,
     "4. Look at each screenshot and review it against the style guide: colours, typography, spacing and alignment, the components used, states, how it fits a phone, and accessibility (contrast, focus, text size).",
     "5. Fix small, contained styling problems yourself (CSS, a component's classes or props, design tokens) and commit them as `style` or `fix` commits. Anything larger, or anything that changes what the UI does, is a finding for the coder: describe the component or CSS change to make.",
     "6. If the repository has no UI, or the change touches none, take no screenshots and pass, saying so.",
+    ...(input.screenshots === undefined
+      ? []
+      : designerScreenshotLines({
+          defaultBranch: base,
+          since: input.shared?.since ?? null,
+          given: input.screenshots,
+        })),
     "",
     "## How to work",
     "",

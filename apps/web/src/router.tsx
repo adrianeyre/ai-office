@@ -55,6 +55,7 @@ import { inspectSearch, inspectTargetOf } from "./scene/inspectable.ts";
 import { liftLocation } from "./scene/lift.ts";
 import { useLiftStore } from "./scene/lift-store.ts";
 import { SetupPage } from "./setup-page.tsx";
+import { PullRequestPage } from "./pull-request-page.tsx";
 import { TerminalPage } from "./terminal-page.tsx";
 import { OverviewPage, overviewSearchSchema } from "./overview-page.tsx";
 import { WhiteboardPage } from "./whiteboard.tsx";
@@ -191,6 +192,30 @@ const agentChatRoute = createRoute({
     const params: unknown = agentChatRoute.useParams();
     const { floorId, agentId } = agentParamsSchema.parse(params);
     return <AgentChatPage key={agentId} floorId={floorId} agentId={agentId} />;
+  },
+});
+
+const pullRequestParamsSchema = z.object({
+  floorId: z.string(),
+  pullRequest: z.coerce.number().int().positive(),
+});
+
+/** A pull request's screenshots and Preview (Seeing the change PRD). */
+const pullRequestRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/floors/$floorId/pull-requests/$pullRequest",
+  staticData: { title: "Pull request" },
+  component: function PullRequestRoute() {
+    const params: unknown = pullRequestRoute.useParams();
+    const parsed = pullRequestParamsSchema.safeParse(params);
+    return parsed.success ? (
+      <PullRequestPage
+        key={`${parsed.data.floorId}#${String(parsed.data.pullRequest)}`}
+        {...parsed.data}
+      />
+    ) : (
+      <NotFoundPage />
+    );
   },
 });
 
@@ -733,6 +758,7 @@ const routeTree = rootRoute.addChildren([
     oldFloorAdminRoute,
     agentLiveRoute,
     agentChatRoute,
+    pullRequestRoute,
     managerChatRoute,
     whiteboardRoute,
     gatewayRoute,

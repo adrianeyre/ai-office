@@ -565,9 +565,9 @@ Each agent tool has a sandbox image (PRD FR-16):
 
 | Agent tool | Dockerfile | Tag | Pinned version |
 | --- | --- | --- | --- |
-| Claude Code | `docker/sandbox-claude/Dockerfile` | `ai-office/sandbox-claude:6` | `@anthropic-ai/claude-code` 2.1.287 |
-| Codex | `docker/sandbox-codex/Dockerfile` | `ai-office/sandbox-codex:6` | `@openai/codex` 0.162.1 |
-| opencode | `docker/sandbox-opencode/Dockerfile` | `ai-office/sandbox-opencode:6` | `opencode-ai` 1.19.0 |
+| Claude Code | `docker/sandbox-claude/Dockerfile` | `ai-office/sandbox-claude:7` | `@anthropic-ai/claude-code` 2.1.287 |
+| Codex | `docker/sandbox-codex/Dockerfile` | `ai-office/sandbox-codex:7` | `@openai/codex` 0.162.1 |
+| opencode | `docker/sandbox-opencode/Dockerfile` | `ai-office/sandbox-opencode:7` | `opencode-ai` 1.19.0 |
 
 Each has:
 
@@ -578,6 +578,9 @@ Each has:
   `package-lock.json` beside the Dockerfile, which pin each package's
   version and SHA-512 and name the only install scripts that may run.
   Claude Code and opencode are told never to update themselves;
+- Chromium, with fonts, and `playwright-core` to drive it, for the
+  screenshots QA and designers take
+  ([Visual Evidence](#visual-evidence));
 - a non-root `agent` user, with the UID and GID of the user that runs AI
   Office, so files an Agent writes in the bind-mounted worktree belong
   to that user (Sandcastle refuses to start an image built for another
