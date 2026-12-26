@@ -90,7 +90,7 @@ _Avoid_: Connection (the Communications Agent's), MCP connection
 
 **MCP Catalogue**:
 The services AI Office knows how to connect to, each with its address, one category and the steps to sign in. A service in it is not an MCP Server until the Owner adds it.
-_Avoid_: Gallery, marketplace, registry, directory
+_Avoid_: Gallery, marketplace, directory
 
 **Browser access**:
 Whether one of the Owner's own tools' Gateway Keys may be used from a web page in a browser: off (the default), from the exact origins the Owner lists, or from any origin. Never with cookies (ADR 0013).
