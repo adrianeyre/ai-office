@@ -108,6 +108,10 @@ newest first.
   (`gateway_key.failed`, `gateway_key.locked_out`), with the client's
   address. The key never is (see
   [Gateway Keys](ai-gateway.md#gateway-keys)).
+- **Backups:** each [Backup](running.md#backups) started, and whether it
+  passed its test or failed, is an event (`backup.started`,
+  `backup.passed`, `backup.failed`). Neither the passphrase nor the
+  storage's credentials ever are.
 
 `GET /api/events` serves it: a page of stored events, newest first, with
 the stream's filters (`floorId`, `agentId`, `issue`, `type`, `changedBy`)
