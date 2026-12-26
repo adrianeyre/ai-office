@@ -12,7 +12,7 @@ import {
   type GitHubApp,
 } from "@ai-office/github";
 import { createFakeGitHub, type FakeGitHub } from "@ai-office/github/testing";
-import { floorErrorCodes } from "@ai-office/shared";
+import { defaultAlertSeverities, floorErrorCodes } from "@ai-office/shared";
 import { describe, expect, it } from "vitest";
 
 import { FloorError } from "./errors.ts";
@@ -522,7 +522,7 @@ describe("Floors, kept in Postgres 18", () => {
         correctionsDay: 1,
         correctionsTime: "09:00",
         correctionsTokenCap: null,
-        alertSeverities: ["critical", "high"],
+        alertSeverities: [...defaultAlertSeverities],
         gitIdentity: null,
         template: { id: "development", name: "Development" },
         theme: "office" as const,

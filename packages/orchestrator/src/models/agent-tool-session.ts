@@ -6,6 +6,11 @@ import {
 
 import { codexRepositoryConfig } from "../sandbox/agent-tools.ts";
 import {
+  claudeOfficeMcp,
+  codexOfficeMcp,
+  officeMcpServer,
+} from "../sandbox/mcp.ts";
+import {
   codexNoShellConfig,
   codexProviderConfig,
   type CallingTool,
@@ -111,12 +116,18 @@ export const claudeDisallowedTools = [
   `Read(/${sessionToolHomes["Claude Code"]}/**)`,
 ] as const;
 
-/** The repository tools, as Claude Code's `--mcp-config` takes them. */
-export const claudeMcpConfig = JSON.stringify({
-  mcpServers: {
-    [repositoryToolsServer]: { type: "stdio", ...repositoryToolsCommand },
-  },
-});
+/**
+ * The MCP servers Claude Code is given (`--mcp-config`): the repository
+ * tools and, for a Manager allowed an MCP Server, the AI Gateway's MCP
+ * address (MCP Servers PRD, FR-294).
+ */
+export const claudeMcpConfig = (mcpGatewayUrl?: string): string =>
+  JSON.stringify({
+    mcpServers: {
+      [repositoryToolsServer]: { type: "stdio", ...repositoryToolsCommand },
+      ...(mcpGatewayUrl === undefined ? {} : claudeOfficeMcp(mcpGatewayUrl)),
+    },
+  });
 
 const claudeEfforts = ["low", "medium", "high", "xhigh", "max"] as const;
 
@@ -135,6 +146,11 @@ export interface SessionCommand {
   readonly session:
     | { readonly resume: false; readonly id: string | null }
     | { readonly resume: true; readonly id: string };
+  /**
+   * The Gateway's URL, for a Manager allowed an MCP Server: its session is
+   * told of the Gateway's MCP address.
+   */
+  readonly mcpGatewayUrl?: string;
 }
 
 /** The effort, if the Manager's AI Provider takes it. */
@@ -164,6 +180,8 @@ export function claudeSessionArgs(command: SessionCommand): string[] {
     claudeSessionTools.join(","),
     "--allowedTools",
     ...claudeAllowedTools,
+    // Every tool the Gateway lists: it decides each call itself.
+    ...(command.mcpGatewayUrl === undefined ? [] : [`mcp__${officeMcpServer}`]),
     "--disallowedTools",
     ...claudeDisallowedTools,
     "--permission-mode",
@@ -171,7 +189,7 @@ export function claudeSessionArgs(command: SessionCommand): string[] {
     "--setting-sources",
     "user",
     "--mcp-config",
-    claudeMcpConfig,
+    claudeMcpConfig(command.mcpGatewayUrl),
     "--strict-mcp-config",
     ...(session.resume
       ? ["--resume", session.id]
@@ -210,6 +228,9 @@ export function codexSessionArgs(
       ...codexRepositoryConfig,
       `mcp_servers.${repositoryToolsServer}.command="${repositoryToolsCommand.command}"`,
       `mcp_servers.${repositoryToolsServer}.args=${JSON.stringify(repositoryToolsCommand.args)}`,
+      ...(command.mcpGatewayUrl === undefined
+        ? []
+        : codexOfficeMcp(command.mcpGatewayUrl)),
       ...codexProviderConfig(baseUrl),
       ...(effort === undefined ? [] : [`model_reasoning_effort="${effort}"`]),
     ].flatMap((value) => ["-c", value]),
@@ -294,9 +315,22 @@ export function claudeToolSummary(
             name.slice(`mcp__${repositoryToolsServer}__`.length),
             input,
           )
-        : toolUse(name, path === undefined ? "" : repositoryPath(path));
+        : name.startsWith(`mcp__${officeMcpServer}__`)
+          ? officeToolSummary(name.slice(`mcp__${officeMcpServer}__`.length))
+          : toolUse(name, path === undefined ? "" : repositoryPath(path));
   }
 }
+
+/**
+ * An MCP Server's tool, by its server: `slack__send_message`. What it was
+ * used with is in the server's history, redacted, and not here.
+ */
+const officeToolSummary = (tool: string): ManagerChatToolUse => {
+  const [server = "", ...rest] = tool.split("__");
+  return rest.length === 0
+    ? toolUse(tool, "")
+    : toolUse(rest.join("__"), `with ${server}`);
+};
 
 /** What a repository tool was used on, in a line, such as "git log src/a.ts". */
 export function repositoryToolSummary(
@@ -420,10 +454,12 @@ export function codexSessionEvent(text: string): SessionEvent {
                     ? (item["arguments"] as Record<string, unknown>)
                     : {},
                 )
-              : toolUse(
-                  stringOf(item["tool"]) ?? "Tool",
-                  stringOf(item["server"]) ?? "",
-                ),
+              : item["server"] === officeMcpServer
+                ? officeToolSummary(stringOf(item["tool"]) ?? "Tool")
+                : toolUse(
+                    stringOf(item["tool"]) ?? "Tool",
+                    stringOf(item["server"]) ?? "",
+                  ),
           ],
         };
       case "file_change": {

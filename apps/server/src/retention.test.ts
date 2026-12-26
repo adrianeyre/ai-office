@@ -18,11 +18,14 @@ import {
   createAiAccounts,
   createRequestHistory,
   databaseAiAccountStore,
+  databaseMcpServerStore,
   databaseRequestHistoryStore,
   memoryAiAccountStore,
+  memoryMcpServerStore,
   memoryRequestHistoryStore,
   type AiAccountStore,
   type GatewayRequestRecord,
+  type McpServerStore,
   type RequestHistory,
   type RequestHistoryStore,
 } from "@ai-office/gateway";
@@ -569,4 +572,67 @@ describe("retention, kept in Postgres 18", () => {
       );
     });
   }
+});
+
+describe("calls to MCP Servers (MCP Servers PRD, FR-298)", () => {
+  const run = async (
+    mcpServers: McpServerStore,
+    rest: Omit<Parameters<typeof retentionTargets>[0], "mcpServers">,
+  ) => {
+    const call = (
+      id: string,
+      startedAt: Date,
+    ): Parameters<McpServerStore["addCall"]>[0] => ({
+      id,
+      serverId: "slack",
+      serverName: "Slack",
+      caller: { kind: "key", id: "laptop" },
+      callerName: "laptop",
+      floorId: null,
+      issue: null,
+      tool: "search",
+      outcome: "ok",
+      place: null,
+      errorKind: null,
+      refusal: null,
+      inputs: "{}",
+      answer: null,
+      answeredAt: null,
+      answeredBy: null,
+      noticeId: null,
+      startedAt,
+      durationMs: 12,
+    });
+    await mcpServers.addCall(call("old", new Date(start - 91 * day)));
+    await mcpServers.addCall(call("new", new Date(start - 89 * day)));
+    const targets = retentionTargets({ ...rest, mcpServers });
+    await expect(
+      targets.requestMetadata(new Date(start - 90 * day)),
+    ).resolves.toBe(1);
+    // They outlive their server (FR-283), so they are found by its id alone.
+    expect(
+      (await mcpServers.calls("slack", { limit: 10 })).map(({ id }) => id),
+    ).toEqual(["new"]);
+  };
+  it("go with the Gateway requests' metadata, in memory", () =>
+    run(memoryMcpServerStore(), {
+      requests: memoryRequestHistoryStore(),
+      aiAccounts: memoryAiAccountStore(),
+      events: memoryEventStore(),
+      notices: memoryStores().notices,
+      auth: memoryAuthStore(),
+      communications: memoryCommunicationsStore(),
+    }));
+  postgresTest(
+    "go with the Gateway requests' metadata, in Postgres 18",
+    ({ database }) =>
+      run(databaseMcpServerStore(database.db), {
+        requests: databaseRequestHistoryStore(database.db),
+        aiAccounts: databaseAiAccountStore(database.db),
+        events: databaseEventStore(database.db),
+        notices: databaseStores(database.db).notices,
+        auth: databaseAuthStore(database.db),
+        communications: databaseCommunicationsStore(database.db),
+      }),
+  );
 });

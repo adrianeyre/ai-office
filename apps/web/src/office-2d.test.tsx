@@ -174,6 +174,7 @@ const notice: Notice = {
   actedOn: null,
   links: [],
   positions: [],
+  details: null,
 };
 
 const stored = (id: number, event: OfficeEvent): StreamedEvent => ({

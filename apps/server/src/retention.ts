@@ -1,6 +1,10 @@
 import type { CommunicationsStore } from "@ai-office/communications";
 import type { EventStore } from "@ai-office/events";
-import type { AiAccountStore, RequestHistoryStore } from "@ai-office/gateway";
+import type {
+  AiAccountStore,
+  McpServerStore,
+  RequestHistoryStore,
+} from "@ai-office/gateway";
 import type {
   ChatAttachmentStore,
   CorrectionStore,
@@ -27,6 +31,8 @@ export interface RetentionStores {
   readonly scorecards?: Pick<ScorecardStore, "deleteBefore">;
   /** Corrections, kept 90 days (Learning from corrections PRD, FR-222). */
   readonly corrections?: Pick<CorrectionStore, "deleteBefore">;
+  /** Calls to MCP Servers (MCP Servers PRD, FR-298). */
+  readonly mcpServers?: Pick<McpServerStore, "deleteCallsBefore">;
 }
 
 export function retentionTargets(stores: RetentionStores): RetentionTargets {
@@ -37,11 +43,13 @@ export function retentionTargets(stores: RetentionStores): RetentionTargets {
     // Bodies first, by their own (shorter) period; the requests stay.
     requestBodies: (before) => stores.requests.deleteBodiesBefore(before),
     // Requests' records, once what they used is kept a day at a time for
-    // Token Caps, and AI Accounts' usage-window readings.
+    // Token Caps, AI Accounts' usage-window readings, and calls to MCP
+    // Servers.
     async requestMetadata(before) {
       const requests = await stores.requests.deleteBefore(before);
       const readings = await stores.aiAccounts.deleteUsageBefore(before);
-      return requests + readings;
+      const calls = (await stores.mcpServers?.deleteCallsBefore(before)) ?? 0;
+      return requests + readings + calls;
     },
     // The Activity Feed, Notices closed before the cutoff (an open one stays
     // until the Owner closes it), and the sign-ins the feed records.

@@ -255,6 +255,7 @@ describe("re-sealing with a new ENCRYPTION_KEY (pen-testing G1-9)", () => {
       "packages/gateway/src/accounts/accounts.ts", // ai_accounts.*
       "packages/gateway/src/history/history.ts", // gateway_request_bodies.*
       "packages/gateway/src/keys/keys.ts", // gateway_keys.sealed_key
+      "packages/gateway/src/mcp/connections.ts", // mcp_servers' token, client_secret, access_token, refresh_token
       "packages/orchestrator/src/floor-secrets/secrets.ts", // floor_secrets.value
       "packages/orchestrator/src/github-connections/connections.ts", // github_connections.*
       "packages/orchestrator/src/office/settings.ts", // office_settings.gateway_outbound_proxy_password
