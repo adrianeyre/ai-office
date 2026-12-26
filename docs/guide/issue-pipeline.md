@@ -1241,6 +1241,40 @@ twice.)
 A QA Agent paused at a Token Cap stops at its run's end, keeps the tests it
 committed, and its work waits, as the coder's does.
 
+### Visual Evidence
+
+So the Owner can judge a visual change without running anything, QA also
+captures the screens a pull request changes, before and after (Seeing the
+change PRD, FR-250 to FR-256; `createVisualEvidence`).
+
+- **What QA takes.** Once its checks are done, it starts the app as the
+  repository's `verify` Skill says, or as the repository documents, and
+  captures each changed screen at 1280 px and 390 px wide, on the pull
+  request's base ("before") and on its head ("after"), up to 20 screens. A
+  new screen has only an "after". The sandbox images have Chromium and
+  Playwright for it.
+- **It never blocks.** A change with no screens says "No screens changed".
+  When the app does not start, the evidence says "No screenshots", with the
+  reason, and the issue moves on with QA's own result.
+- **What is accepted.** QA saves the images in a directory of its own,
+  mounted beside the clone, with a manifest naming each, so none is
+  committed. AI Office takes only PNG, JPEG and WebP images, recognised by
+  their content rather than their name, up to 4 MB each, 80 images and
+  60 MB in all. It follows no link out of the directory.
+- **The designer** gets QA's screenshots read-only, and adds any it takes
+  to the same evidence. One that shows an older commit than the pull
+  request's head as QA or the designer last saw it is marked **Not the
+  latest**. QA's next round replaces them all.
+- **Where they are shown.** In the action Notice, beside **Approve and
+  merge**, and on the pull request's own page in AI Office, each with its
+  screen, width and commit. The App's comment on the pull request links to
+  that page and says it needs the Owner's sign-in. It embeds no image:
+  they are kept in AI Office (`visual_evidence_images`), and only the
+  signed-in Owner is sent one.
+- **How long.** 30 days, unless the Owner changes it in General Settings'
+  [Retention](running.md#retention) card. The **Storage** card shows what
+  they take.
+
 ### Conflicts between Roles
 
 When QA and the reviewers hold opposite positions on a pull request,
@@ -1291,8 +1325,9 @@ without a designer skips it.
    UI's existing look), read the branch's diff, start the UI as the
    repository does, and **take screenshots with Playwright** of each screen
    the change touches, at 1280 px and 390 px and in each state it adds.
-   Screenshots stay in `/tmp/design-review/` in the sandbox and are never
-   committed. It reviews them against the guide: colours, typography,
+   It starts from the screenshots QA took, and the ones it takes join
+   them in the pull request's [Visual Evidence](#visual-evidence), never in
+   a commit. It reviews them against the guide: colours, typography,
    spacing and alignment, components, states, phones and accessibility.
    A repository without a UI, or a change that touches none, passes.
 2. **Its own fixes.** Small, contained styling fixes (CSS, a component's
