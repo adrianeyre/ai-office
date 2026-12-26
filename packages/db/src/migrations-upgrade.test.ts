@@ -77,7 +77,8 @@ describe("upgrading a database from the previous release", () => {
           "0002_proofs_plan_checks_and_sweeps.sql",
           "0003_steering_work_in_flight.sql",
           "0004_github_repositories.sql",
-          "0005_releases.sql",
+          "0005_capacity_and_forecasts.sql",
+          "0006_releases.sql",
         ],
       });
 
@@ -247,6 +248,74 @@ describe("upgrading a database from the previous release", () => {
       await addFloor(db, "at-hundred", 10, 100);
       await expect(addFloor(db, "too-many", 11, 101)).rejects.toThrow();
       await expect(addFloor(db, "too-few", 12, 0)).rejects.toThrow();
+    },
+  );
+
+  postgresTest(
+    "leaves Floors open at any time, keeps when work first started, and marks the requests billed by use",
+    async ({ database }) => {
+      const { db } = database;
+      await madeByThePreviousRelease(db);
+      await addFloor(db, "web-shop", 1, 10);
+      await db.execute(sql`
+        INSERT INTO work_queue (floor_id, issue, stage, status, created_at,
+          started_at)
+        VALUES ('web-shop', 1, 'needs-work', 'queued', now(), NULL),
+          ('web-shop', 2, 'needs-work', 'finished', now(),
+            '2026-12-01T09:00:00Z')`);
+      const account = (
+        id: string,
+        type: string,
+        aiProvider: string,
+        endpointUrl: string | null,
+      ) => sql`
+        INSERT INTO ai_accounts (id, name, account_type, ai_provider,
+          credential, endpoint_url, priority, refresh_token,
+          token_expires_at, created_at, updated_at)
+        VALUES (${id}, ${id}, ${type}, ${aiProvider}, 'aio1:sealed',
+          ${endpointUrl}, 1,
+          CASE WHEN ${type}::text = 'oauth' THEN 'aio1:sealed' END,
+          CASE WHEN ${type}::text = 'oauth' THEN now() END, now(), now())`;
+      await db.execute(account("api", "api_key", "Claude", null));
+      await db.execute(account("glm-api", "api_key", "Z.ai", null));
+      await db.execute(
+        account(
+          "glm-plan",
+          "api_key",
+          "Z.ai",
+          "https://api.z.ai/api/coding/paas/v4/",
+        ),
+      );
+      await db.execute(account("max", "oauth", "Claude", null));
+      await db.execute(
+        account("own", "endpoint", "Ollama", "http://ollama:11434"),
+      );
+      for (const id of ["api", "glm-api", "glm-plan", "max", "own", null]) {
+        await db.execute(sql`
+          INSERT INTO gateway_requests (started_at, ai_account_id, endpoint,
+            streamed, status, latency_ms)
+          VALUES (now(), ${id}, '/v1/messages', false, 200, 1)`);
+      }
+
+      await applySchema(db);
+
+      const floors = await db.execute(sql`SELECT work_hours FROM floors`);
+      expect(floors.rows).toEqual([{ work_hours: null }]);
+      const work = await db.execute(sql`
+        SELECT issue, first_started_at = '2026-12-01T09:00:00Z' AS kept,
+          worked_ms::int AS worked_ms
+        FROM work_queue ORDER BY issue`);
+      expect(work.rows).toEqual([
+        { issue: 1, kept: null, worked_ms: 0 },
+        { issue: 2, kept: true, worked_ms: 0 },
+      ]);
+      const billed = await db.execute<{ ai_account_id: string }>(sql`
+        SELECT ai_account_id FROM gateway_requests WHERE billed_by_use
+        ORDER BY ai_account_id`);
+      expect(billed.rows.map((row) => row.ai_account_id)).toEqual([
+        "api",
+        "glm-api",
+      ]);
     },
   );
 });

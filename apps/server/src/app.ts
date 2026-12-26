@@ -94,6 +94,7 @@ import {
   type AiProviders,
   type Batches,
   type Branches,
+  type Capacity,
   type ContextUsage,
   type FreshStarts,
   type FloorSecrets,
@@ -169,6 +170,7 @@ import { registerEventStream } from "./events/stream.ts";
 import { registerFloorTemplateRoutes } from "./floor-templates/routes.ts";
 import { registerBranchRoutes } from "./branches/routes.ts";
 import { registerFloorRoutes } from "./floors/routes.ts";
+import { registerCapacityRoutes } from "./capacity/routes.ts";
 import { registerWorkingNowRoutes } from "./working-now/routes.ts";
 import { gatewayEntry } from "./gateway-entry.ts";
 import { keepAgentKeys } from "./gateway-keys/agent-keys.ts";
@@ -485,6 +487,11 @@ export interface AppOptions {
    * server passes its cap enforcement's; without it none is.
    */
   readonly capPaused?: (agentId: string) => boolean;
+  /**
+   * Work Hours, the Headroom Check and Forecasts (Capacity and forecasts
+   * PRD). The server passes its work queue's; without it nothing is held.
+   */
+  readonly capacity?: Capacity;
   /**
    * The Floors where the Owner stopped everything. The server passes its
    * own, which interrupt its work queue's work; without them (in tests)
@@ -1353,6 +1360,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       ...(options.capPaused === undefined
         ? {}
         : { capPaused: options.capPaused }),
+      ...(options.capacity === undefined ? {} : { capacity: options.capacity }),
     }),
   });
   // Each Floor's AI Office branches, as lanes off its default branch: read
@@ -1424,6 +1432,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     stops: floorStops,
     managerChat,
     events,
+    ...(options.capacity === undefined ? {} : { capacity: options.capacity }),
+  });
+  registerCapacityRoutes(app, {
+    settings: officeSettings,
+    floors: stores.floors,
+    batches: stores.batches,
+    gate: options.capacity?.gate,
   });
   // A Floor removed (archived) stops all it was doing, not only what it
   // would start: its Agents' work and sandboxes, its Manager's reply or

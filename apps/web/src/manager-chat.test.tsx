@@ -95,6 +95,7 @@ const floor = {
   mostAgents: 8,
   spinOffFromChat: true,
   hourlyStatusUpdates: true,
+  workHours: null,
   freshStartThreshold: 85,
   gitIdentity: null,
   createdAt: "2026-10-08T12:00:00.000Z",

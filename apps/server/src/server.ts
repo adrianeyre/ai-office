@@ -26,6 +26,8 @@ import {
   createBatches,
   communicationsCapRefusal,
   ownerToolCapRefusal,
+  agentToolOf,
+  createCapacity,
   createCapEnforcement,
   createFloorStops,
   createFloorSecrets,
@@ -107,6 +109,7 @@ import {
   databaseWorkQueueStore,
   dockerSandbox,
   executeByStage,
+  modelOf,
   followSandboxSessions,
   gatewayDecisionModelClient,
   gatewayModelClient,
@@ -146,6 +149,7 @@ import { createEncryptor } from "@ai-office/shared/crypto";
 import {
   buildGateway,
   createAgentWork,
+  accountAvailable,
   createAiAccounts,
   createCombos,
   createPromptCacheKeepAlive,
@@ -1015,6 +1019,41 @@ export async function startOffice(
   });
   // Where the work queue lives (PRD FR-22), which wall boards read too.
   const workQueueStore = databaseWorkQueueStore(database.db);
+  // What holds queued work though an Agent is free (Capacity and forecasts
+  // PRD): its Floor's Work Hours, and the Headroom Check, which weighs an
+  // issue's estimate against the Token Caps it will count against.
+  const capacity = createCapacity({
+    store: stores.capacity,
+    floors: stores.floors,
+    agents: workingAgents,
+    work: workQueueStore,
+    scorecards: stores.scorecards,
+    batches: stores.batches,
+    triage: {
+      size: (floorId, issue) => triage.size(floorId, issue),
+      role: async (floorId, issue) =>
+        (await turns.role(floorId, issue)) ?? triage.role(floorId, issue),
+    },
+    caps: tokenCaps,
+    usage: (from, to) => requestHistory.tokenUsage(from, to),
+    available: async (agent) =>
+      accountAvailable(aiAccounts, {
+        agentTool: agentToolOf(agent.aiProvider),
+        model: modelOf(agent, await aiProviders.defaultModels()) ?? null,
+      }),
+    headroomCheck: async () =>
+      (await officeSettings.headroomSettings()).headroomCheck,
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    pausedAgents: () => capEnforcement.pausedAgents(),
+    notices,
+    events,
+    wake: () => {
+      workQueue.wake();
+    },
+    onError: (error) => {
+      logger.warn({ err: error }, "A Start anyway could not be ended.");
+    },
+  });
   // "Stop everything" from the Meeting Room: a stopped Floor's work waits
   // in the queue until the Owner continues.
   const floorStops = createFloorStops({
@@ -1085,6 +1124,12 @@ export async function startOffice(
     redactor,
     // A Hook's run leaves the Owner's work its Agents (FR-176).
     work: workQueueStore,
+    // Outside Work Hours an event waits for the next opening, unless its
+    // issue was started anyway (Capacity and forecasts PRD, FR-237).
+    heldUntil: (floorId, issue) =>
+      issue === undefined
+        ? capacity.workHours.opensAt(floorId)
+        : capacity.workHours.heldUntil({ floorId, issue, stage: "needs-work" }),
     onError: (error) => {
       logger.warn({ err: error }, "A Hook could not be run.");
     },
@@ -1503,6 +1548,7 @@ export async function startOffice(
     notices,
     events,
     timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    opensAt: (floorId, at) => capacity.workHours.opensAt(floorId, at),
     officeTokenCap: async () => (await tokenCaps.officeCaps()).daily,
     // What the run's Manager and research Contractor used, as the AI
     // Gateway counted it, from the run's start.
@@ -1570,6 +1616,7 @@ export async function startOffice(
     agents,
     workingAgents,
     capPaused: (agentId) => capEnforcement.isPaused(agentId),
+    capacity,
     githubConnections,
     floorSecrets,
     github,
@@ -2021,6 +2068,7 @@ export async function startOffice(
     ...(execute === undefined ? {} : { execute: sendBacks.around(execute) }),
     pausedAgents: () => capEnforcement.pausedAgents(),
     stoppedFloors: () => floorStops.stopped(),
+    gate: () => capacity.gate.pass(),
     issuePriority: (floorId: string, issue: number) =>
       triage.priority(floorId, issue),
     // A Recurring Goal's Batch queues behind the Owner's work (FR-175).
@@ -2048,12 +2096,31 @@ export async function startOffice(
         event.type !== "config.changed" ||
         event.scope === "floor" ||
         event.scope === "agent" ||
-        event.keys.includes("sandboxes.concurrencyLimit")
+        event.keys.some(
+          (key) =>
+            key === "sandboxes.concurrencyLimit" ||
+            // More room, or none asked for; an account that may serve now;
+            // a time zone its Work Hours are in.
+            key === "headroomCheck" ||
+            key === "ownerProfile.timeZone" ||
+            key.startsWith("tokenCaps.") ||
+            key.startsWith("aiAccounts."),
+        )
       ) {
         workQueue.wake();
       }
     },
-    { types: ["config.changed", "agent.created", "agent.removed"] },
+    {
+      types: [
+        "config.changed",
+        "agent.created",
+        "agent.removed",
+        // An AI Account that may serve again, for an issue that waits for one.
+        "ai_account.limit_changed",
+        "ai_account.token_health",
+        "ai_account.window_refreshed",
+      ],
+    },
   );
   // The Manager's watchdog (PRD FR-23) looks over the work every minute:
   // stalled or failing work, and Review Loops near their Round Cap. It
@@ -2502,6 +2569,7 @@ export async function startOffice(
     await memoryCuration.stop();
     await roleMemoryReview.stop();
     triage.stop();
+    capacity.gate.stop();
     mergeFlow.stop();
     await watchdog?.stop();
     await statusReports.stop();

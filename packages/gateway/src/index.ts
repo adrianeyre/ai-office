@@ -67,6 +67,7 @@ export {
   type UsageRefreshReport,
   type WindowRefreshReport,
 } from "./accounts/accounts.ts";
+export { accountAvailable, type Availability } from "./accounts/available.ts";
 export {
   anthropicOAuth,
   authorizationUrl,

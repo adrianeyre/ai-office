@@ -35,6 +35,7 @@ const webShop = {
   mostAgents: 8,
   spinOffFromChat: true,
   hourlyStatusUpdates: true,
+  workHours: null,
   freshStartThreshold: 85,
   gitIdentity: null,
   template: { id: "development", name: "Development" },

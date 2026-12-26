@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { heldWorkSchema } from "./capacity.ts";
 import { pipelineStages } from "./pipeline.ts";
 
 // The Working now page: every Agent's work and every Manager's answer
@@ -35,6 +36,8 @@ export const workingAgentSchema = z.object({
   scheduled: z.literal(true).optional(),
   /** Scheduled work waiting while the Owner's starts first; absent otherwise. */
   waitingBehindOwner: z.literal(true).optional(),
+  /** Its Floor's Work Hours, or no headroom, hold it; absent otherwise. */
+  held: heldWorkSchema.optional(),
   /** What its sandbox did last, said or ran; null before it does anything. */
   latest: z
     .object({

@@ -93,6 +93,36 @@ export interface NewWork {
   readonly scheduled?: boolean;
 }
 
+/** An issue on a Floor. */
+export interface IssueKey {
+  readonly floorId: string;
+  readonly issue: number;
+}
+
+/**
+ * How long one piece of work took (Capacity and forecasts PRD, FR-230):
+ * only while it ran, so time in the queue, as when its Agent is paused at
+ * a cap or no sandbox is free, is left out.
+ */
+export interface WorkTime extends IssueKey {
+  readonly stage: PipelineStage;
+  readonly agentId: string | null;
+  readonly status: WorkStatus;
+  /** When it first started; null while it never has. */
+  readonly firstStartedAt: Date | null;
+  readonly finishedAt: Date | null;
+  /** How long it has run, up to the time asked about while it runs. */
+  readonly workedMs: number;
+}
+
+/** What `claimNext` and `peekNext` leave out, or are limited to. */
+export interface ClaimOptions {
+  /** Pieces of work that wait for another reason, by id: passed over. */
+  readonly skip?: readonly number[];
+  /** Only this piece of work, by id, if it may start. */
+  readonly only?: number;
+}
+
 export interface WorkQueueStore {
   /**
    * Queues work, unless the issue is already queued or running at that
@@ -123,11 +153,26 @@ export interface WorkQueueStore {
     at: Date,
     paused?: readonly string[],
     stopped?: readonly string[],
+    options?: ClaimOptions,
   ): Promise<WorkItem | undefined>;
+  /** The work `claimNext` would start, left in the queue. */
+  peekNext(
+    limit: number,
+    paused?: readonly string[],
+    stopped?: readonly string[],
+    options?: ClaimOptions,
+  ): Promise<WorkItem | undefined>;
+  /** Puts work just claimed back in the queue, as if it never started. */
+  unclaim(id: number): Promise<void>;
   /** Records how running work ended. */
   end(id: number, outcome: WorkOutcome, at: Date): Promise<void>;
-  /** Puts running work back in the queue, to start again later. */
-  requeue(id: number): Promise<void>;
+  /**
+   * Puts running work back in the queue, to start again later; how long
+   * it ran, up to `at`, is kept.
+   */
+  requeue(id: number, at?: Date): Promise<void>;
+  /** How long each piece of these issues' work ran, up to `at`. */
+  workTimes(issues: readonly IssueKey[], at: Date): Promise<WorkTime[]>;
   /** The work queued or running, oldest first. */
   active(): Promise<WorkItem[]>;
   /**
@@ -135,9 +180,16 @@ export interface WorkQueueStore {
    * first: what the Manager's watchdog reads (FR-23).
    */
   recent(floorId: string, limit: number): Promise<WorkItem[]>;
-  /** Puts work left running (by a server that stopped) back in the queue. */
+  /**
+   * Puts work left running (by a server that stopped) back in the queue.
+   * When the server stopped is not known, so that run is not timed.
+   */
   requeueRunning(): Promise<number>;
 }
+
+/** Milliseconds from `from` to `to`, never less than none. */
+const elapsed = (from: Date, to: Date): number =>
+  Math.max(0, to.getTime() - from.getTime());
 
 const byAge = (a: WorkItem, b: WorkItem): number =>
   a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id;
@@ -175,9 +227,75 @@ export function memoryWorkQueueStore(
   floorStore: FloorStore,
 ): WorkQueueStore & { readonly items: Map<number, WorkItem> } {
   const items = new Map<number, WorkItem>();
+  /** When each piece of work first started, and how long it ran before. */
+  const times = new Map<
+    number,
+    { readonly firstStartedAt: Date; readonly workedMs: number }
+  >();
   let nextId = 1;
   const isActive = (item: WorkItem) =>
     item.status === "queued" || item.status === "running";
+
+  /** The queued work that starts next, as `claimNext` describes. */
+  const find = async (
+    limit: number,
+    paused: readonly string[] = [],
+    stopped: readonly string[] = [],
+    options: ClaimOptions = {},
+  ): Promise<WorkItem | undefined> => {
+    const all = [...items.values()];
+    const running = all.filter(({ status }) => status === "running");
+    const inSandboxes = running.filter(({ stage }) => runsInSandbox(stage));
+    const full = inSandboxes.length >= limit;
+    const floorsInUse = await floorStore.list();
+    const priorities = new Map(
+      floorsInUse.map(({ id, priority }) => [id, priority]),
+    );
+    const floorsFull = new Set(
+      floorsInUse
+        .filter(
+          ({ id, concurrencyLimit }) =>
+            concurrencyLimit !== null &&
+            inSandboxes.filter(({ floorId }) => floorId === id).length >=
+              concurrencyLimit,
+        )
+        .map(({ id }) => id),
+    );
+    const reviewersPaused = new Set(
+      floorsInUse
+        .filter(({ requiredReviewerAgentIds }) =>
+          requiredReviewerAgentIds.some((id) => paused.includes(id)),
+        )
+        .map(({ id }) => id),
+    );
+    const busy = new Set(running.map(({ agentId }) => agentId));
+    const [next] = all
+      .filter(
+        (item) =>
+          item.status === "queued" &&
+          !(options.skip?.includes(item.id) ?? false) &&
+          (options.only === undefined || item.id === options.only) &&
+          priorities.has(item.floorId) &&
+          !stopped.includes(item.floorId) &&
+          !(
+            (full || floorsFull.has(item.floorId)) &&
+            runsInSandbox(item.stage)
+          ) &&
+          !(
+            item.stage === "needs-review" && reviewersPaused.has(item.floorId)
+          ) &&
+          (item.agentId === null ||
+            (!busy.has(item.agentId) && !paused.includes(item.agentId))),
+      )
+      .sort(
+        (a, b) =>
+          scheduledRank(a) - scheduledRank(b) ||
+          (priorities.get(b.floorId) ?? 0) - (priorities.get(a.floorId) ?? 0) ||
+          rankOf(b.priority) - rankOf(a.priority) ||
+          byAge(a, b),
+      );
+    return next;
+  };
 
   return {
     items,
@@ -212,63 +330,32 @@ export function memoryWorkQueueStore(
       items.set(id, { ...item, agentId: to });
       return Promise.resolve(true);
     },
-    async claimNext(limit, at, paused = [], stopped = []) {
-      const all = [...items.values()];
-      const running = all.filter(({ status }) => status === "running");
-      const inSandboxes = running.filter(({ stage }) => runsInSandbox(stage));
-      const full = inSandboxes.length >= limit;
-      const floorsInUse = await floorStore.list();
-      const priorities = new Map(
-        floorsInUse.map(({ id, priority }) => [id, priority]),
-      );
-      const floorsFull = new Set(
-        floorsInUse
-          .filter(
-            ({ id, concurrencyLimit }) =>
-              concurrencyLimit !== null &&
-              inSandboxes.filter(({ floorId }) => floorId === id).length >=
-                concurrencyLimit,
-          )
-          .map(({ id }) => id),
-      );
-      const reviewersPaused = new Set(
-        floorsInUse
-          .filter(({ requiredReviewerAgentIds }) =>
-            requiredReviewerAgentIds.some((id) => paused.includes(id)),
-          )
-          .map(({ id }) => id),
-      );
-      const busy = new Set(running.map(({ agentId }) => agentId));
-      const [next] = all
-        .filter(
-          (item) =>
-            item.status === "queued" &&
-            priorities.has(item.floorId) &&
-            !stopped.includes(item.floorId) &&
-            !(
-              (full || floorsFull.has(item.floorId)) &&
-              runsInSandbox(item.stage)
-            ) &&
-            !(
-              item.stage === "needs-review" && reviewersPaused.has(item.floorId)
-            ) &&
-            (item.agentId === null ||
-              (!busy.has(item.agentId) && !paused.includes(item.agentId))),
-        )
-        .sort(
-          (a, b) =>
-            scheduledRank(a) - scheduledRank(b) ||
-            (priorities.get(b.floorId) ?? 0) -
-              (priorities.get(a.floorId) ?? 0) ||
-            rankOf(b.priority) - rankOf(a.priority) ||
-            byAge(a, b),
-        );
+    async claimNext(limit, at, paused, stopped, options) {
+      const next = await find(limit, paused, stopped, options);
       if (next === undefined) {
         return undefined;
       }
       const claimed: WorkItem = { ...next, status: "running", startedAt: at };
       items.set(claimed.id, claimed);
+      if (!times.has(claimed.id)) {
+        times.set(claimed.id, { firstStartedAt: at, workedMs: 0 });
+      }
       return { ...claimed };
+    },
+    async peekNext(limit, paused, stopped, options) {
+      const next = await find(limit, paused, stopped, options);
+      return next === undefined ? undefined : { ...next };
+    },
+    unclaim(id) {
+      const item = items.get(id);
+      if (item?.status === "running") {
+        items.set(id, { ...item, status: "queued", startedAt: null });
+        const time = times.get(id);
+        if (time?.firstStartedAt.getTime() === item.startedAt?.getTime()) {
+          times.delete(id);
+        }
+      }
+      return Promise.resolve();
     },
     end(id, outcome, at) {
       const item = items.get(id);
@@ -277,13 +364,43 @@ export function memoryWorkQueueStore(
       }
       return Promise.resolve();
     },
-    requeue(id) {
+    requeue(id, at) {
       const item = items.get(id);
       if (item?.status === "running") {
+        const time = times.get(id);
+        if (time !== undefined && at !== undefined && item.startedAt !== null) {
+          times.set(id, {
+            ...time,
+            workedMs: time.workedMs + elapsed(item.startedAt, at),
+          });
+        }
         items.set(id, { ...item, status: "queued", startedAt: null });
       }
       return Promise.resolve();
     },
+    workTimes: (issues, at) =>
+      Promise.resolve(
+        [...items.values()]
+          .filter(({ floorId, issue }) =>
+            issues.some(
+              (key) => key.floorId === floorId && key.issue === issue,
+            ),
+          )
+          .map((item) => ({
+            floorId: item.floorId,
+            issue: item.issue,
+            stage: item.stage,
+            agentId: item.agentId,
+            status: item.status,
+            firstStartedAt: times.get(item.id)?.firstStartedAt ?? null,
+            finishedAt: item.finishedAt,
+            workedMs:
+              (times.get(item.id)?.workedMs ?? 0) +
+              (item.startedAt === null
+                ? 0
+                : elapsed(item.startedAt, item.finishedAt ?? at)),
+          })),
+      ),
     active: () =>
       Promise.resolve(
         [...items.values()]
@@ -329,11 +446,112 @@ const toItem = (row: WorkRow): WorkItem => ({
   finishedAt: row.finishedAt,
 });
 
+/** Whether a row's floor and issue are among `issues`. */
+const ofIssues = (issues: readonly IssueKey[]) =>
+  or(
+    ...[...new Set(issues.map(({ floorId }) => floorId))].map((floorId) =>
+      and(
+        eq(workQueue.floorId, floorId),
+        inArray(workQueue.issue, [
+          ...new Set(
+            issues
+              .filter((key) => key.floorId === floorId)
+              .map(({ issue }) => issue),
+          ),
+        ]),
+      ),
+    ),
+  );
+
+/** How long a running row has run, up to `at`, in whole milliseconds. */
+const ranMs = (at: Date) =>
+  sql`greatest(0, floor(extract(epoch FROM ${at.toISOString()}::timestamptz - ${workQueue.startedAt}) * 1000))::bigint`;
+
 /** Serialises claims across connections (and servers on one database). */
 const claimLock = 0x5a4e_4251;
 
 /** Keeps the queue in the `work_queue` table. */
 export function databaseWorkQueueStore(db: Database): WorkQueueStore {
+  /** The id of the queued work that starts next, as `claimNext` says. */
+  const find = async (
+    tx: Pick<Database, "select">,
+    limit: number,
+    paused: readonly string[] = [],
+    stopped: readonly string[] = [],
+    options: ClaimOptions = {},
+  ): Promise<number | undefined> => {
+    const [counted] = await tx
+      .select({ running: sql<number>`count(*)::int` })
+      .from(workQueue)
+      .where(
+        and(
+          eq(workQueue.status, "running"),
+          inArray(workQueue.stage, [...sandboxStages]),
+        ),
+      );
+    const full = (counted?.running ?? 0) >= limit;
+    const pausedIds = sql`ARRAY[${sql.join(
+      paused.map((id) => sql`${id}`),
+      sql`, `,
+    )}]::text[]`;
+    const [next] = await tx
+      .select({ id: workQueue.id })
+      .from(workQueue)
+      .innerJoin(floors, eq(floors.id, workQueue.floorId))
+      .where(
+        and(
+          eq(workQueue.status, "queued"),
+          options.skip === undefined || options.skip.length === 0
+            ? undefined
+            : notInArray(workQueue.id, [...options.skip]),
+          options.only === undefined
+            ? undefined
+            : eq(workQueue.id, options.only),
+          isNull(floors.archivedAt),
+          stopped.length === 0
+            ? undefined
+            : notInArray(workQueue.floorId, [...stopped]),
+          full ? notInArray(workQueue.stage, [...sandboxStages]) : undefined,
+          // Within its Floor's own limit, when it has one.
+          or(
+            notInArray(workQueue.stage, [...sandboxStages]),
+            isNull(floors.concurrencyLimit),
+            sql`(SELECT count(*) FROM work_queue AS floor_running WHERE floor_running.status = 'running' AND floor_running.floor_id = ${workQueue.floorId} AND floor_running.stage IN (${sql.join(
+              sandboxStages.map((stage) => sql`${stage}`),
+              sql`, `,
+            )})) < ${floors.concurrencyLimit}`,
+          ),
+          paused.length === 0
+            ? undefined
+            : or(
+                ne(workQueue.stage, "needs-review"),
+                sql`NOT (${floors.requiredReviewerAgentIds} && ${pausedIds})`,
+              ),
+          or(
+            isNull(workQueue.agentId),
+            and(
+              sql`NOT EXISTS (SELECT 1 FROM work_queue AS busy WHERE busy.status = 'running' AND busy.agent_id = ${workQueue.agentId})`,
+              paused.length === 0
+                ? undefined
+                : notInArray(workQueue.agentId, [...paused]),
+            ),
+          ),
+        ),
+      )
+      .orderBy(
+        // The Owner's work before scheduled work (FR-176).
+        asc(workQueue.scheduled),
+        desc(floors.priority),
+        desc(
+          sql`CASE ${workQueue.priority} WHEN 'high' THEN 2 WHEN 'normal' THEN 1 ELSE 0 END`,
+        ),
+        asc(workQueue.createdAt),
+        asc(workQueue.id),
+      )
+      .limit(1);
+    return next?.id;
+  };
+
   return {
     async add(work, at) {
       // The partial unique index refuses a second active row for a stage.
@@ -362,84 +580,47 @@ export function databaseWorkQueueStore(db: Database): WorkQueueStore {
       return rows.length > 0;
     },
 
-    claimNext: (limit, at, paused = [], stopped = []) =>
+    claimNext: (limit, at, paused, stopped, options) =>
       db.transaction(async (tx) => {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(${claimLock})`);
-        const [counted] = await tx
-          .select({ running: sql<number>`count(*)::int` })
-          .from(workQueue)
-          .where(
-            and(
-              eq(workQueue.status, "running"),
-              inArray(workQueue.stage, [...sandboxStages]),
-            ),
-          );
-        const full = (counted?.running ?? 0) >= limit;
-        const pausedIds = sql`ARRAY[${sql.join(
-          paused.map((id) => sql`${id}`),
-          sql`, `,
-        )}]::text[]`;
-        const [next] = await tx
-          .select({ id: workQueue.id })
-          .from(workQueue)
-          .innerJoin(floors, eq(floors.id, workQueue.floorId))
-          .where(
-            and(
-              eq(workQueue.status, "queued"),
-              isNull(floors.archivedAt),
-              stopped.length === 0
-                ? undefined
-                : notInArray(workQueue.floorId, [...stopped]),
-              full
-                ? notInArray(workQueue.stage, [...sandboxStages])
-                : undefined,
-              // Within its Floor's own limit, when it has one.
-              or(
-                notInArray(workQueue.stage, [...sandboxStages]),
-                isNull(floors.concurrencyLimit),
-                sql`(SELECT count(*) FROM work_queue AS floor_running WHERE floor_running.status = 'running' AND floor_running.floor_id = ${workQueue.floorId} AND floor_running.stage IN (${sql.join(
-                  sandboxStages.map((stage) => sql`${stage}`),
-                  sql`, `,
-                )})) < ${floors.concurrencyLimit}`,
-              ),
-              paused.length === 0
-                ? undefined
-                : or(
-                    ne(workQueue.stage, "needs-review"),
-                    sql`NOT (${floors.requiredReviewerAgentIds} && ${pausedIds})`,
-                  ),
-              or(
-                isNull(workQueue.agentId),
-                and(
-                  sql`NOT EXISTS (SELECT 1 FROM work_queue AS busy WHERE busy.status = 'running' AND busy.agent_id = ${workQueue.agentId})`,
-                  paused.length === 0
-                    ? undefined
-                    : notInArray(workQueue.agentId, [...paused]),
-                ),
-              ),
-            ),
-          )
-          .orderBy(
-            // The Owner's work before scheduled work (FR-176).
-            asc(workQueue.scheduled),
-            desc(floors.priority),
-            desc(
-              sql`CASE ${workQueue.priority} WHEN 'high' THEN 2 WHEN 'normal' THEN 1 ELSE 0 END`,
-            ),
-            asc(workQueue.createdAt),
-            asc(workQueue.id),
-          )
-          .limit(1);
-        if (next === undefined) {
+        const id = await find(tx, limit, paused, stopped, options);
+        if (id === undefined) {
           return undefined;
         }
         const [row] = await tx
           .update(workQueue)
-          .set({ status: "running", startedAt: at })
-          .where(eq(workQueue.id, next.id))
+          .set({
+            status: "running",
+            startedAt: at,
+            firstStartedAt: sql`coalesce(${workQueue.firstStartedAt}, ${at.toISOString()}::timestamptz)`,
+          })
+          .where(eq(workQueue.id, id))
           .returning();
         return row === undefined ? undefined : toItem(row);
       }),
+
+    async peekNext(limit, paused, stopped, options) {
+      const id = await find(db, limit, paused, stopped, options);
+      if (id === undefined) {
+        return undefined;
+      }
+      const [row] = await db
+        .select()
+        .from(workQueue)
+        .where(eq(workQueue.id, id));
+      return row === undefined ? undefined : toItem(row);
+    },
+
+    async unclaim(id) {
+      await db
+        .update(workQueue)
+        .set({
+          status: "queued",
+          startedAt: null,
+          firstStartedAt: sql`nullif(${workQueue.firstStartedAt}, ${workQueue.startedAt})`,
+        })
+        .where(and(eq(workQueue.id, id), eq(workQueue.status, "running")));
+    },
 
     async end(id, outcome, at) {
       await db
@@ -448,11 +629,48 @@ export function databaseWorkQueueStore(db: Database): WorkQueueStore {
         .where(eq(workQueue.id, id));
     },
 
-    async requeue(id) {
+    async requeue(id, at) {
       await db
         .update(workQueue)
-        .set({ status: "queued", startedAt: null })
+        .set({
+          status: "queued",
+          startedAt: null,
+          ...(at === undefined
+            ? {}
+            : {
+                workedMs: sql`${workQueue.workedMs} + ${ranMs(at)}`,
+              }),
+        })
         .where(and(eq(workQueue.id, id), eq(workQueue.status, "running")));
+    },
+
+    async workTimes(issues, at) {
+      if (issues.length === 0) {
+        return [];
+      }
+      const rows = await db
+        .select({
+          floorId: workQueue.floorId,
+          issue: workQueue.issue,
+          stage: workQueue.stage,
+          agentId: workQueue.agentId,
+          status: workQueue.status,
+          firstStartedAt: workQueue.firstStartedAt,
+          startedAt: workQueue.startedAt,
+          finishedAt: workQueue.finishedAt,
+          workedMs: workQueue.workedMs,
+        })
+        .from(workQueue)
+        .where(ofIssues(issues))
+        .orderBy(asc(workQueue.id));
+      return rows.map(({ startedAt, ...row }) => ({
+        ...row,
+        stage: row.stage as PipelineStage,
+        status: row.status as WorkStatus,
+        workedMs:
+          row.workedMs +
+          (startedAt === null ? 0 : elapsed(startedAt, row.finishedAt ?? at)),
+      }));
     },
 
     async active() {

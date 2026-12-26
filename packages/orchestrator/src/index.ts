@@ -1441,3 +1441,26 @@ export {
   type FloorSecretValue,
   type SandboxStage,
 } from "./sandbox/environment.ts";
+export {
+  createCapacity,
+  type Capacity,
+  type CapacityOptions,
+} from "./capacity/capacity.ts";
+export {
+  createEstimates,
+  levelOf,
+  type Estimates,
+  type Levels,
+  type UsualStage,
+  type UsualWork,
+} from "./capacity/estimates.ts";
+export { headroomNoticeTitle, type CapacityGate } from "./capacity/gate.ts";
+export type { AgentAvailability } from "./capacity/headroom.ts";
+export {
+  databaseCapacityStore,
+  memoryCapacityStore,
+  type CapacityStore,
+  type StartedAnyway,
+  type WaitingIssue,
+} from "./capacity/store.ts";
+export type { WorkHoursService } from "./capacity/work-hours.ts";

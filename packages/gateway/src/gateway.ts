@@ -215,6 +215,11 @@ export interface AccountRequest {
    * every AI Provider.
    */
   readonly aiProviders?: readonly string[];
+  /**
+   * Only asks whether an account could serve it now (Capacity and forecasts
+   * PRD, FR-232): no strategy counts it as a request.
+   */
+  readonly probe?: boolean;
 }
 
 /** Where the Gateway finds the AI Account to serve each request from. */

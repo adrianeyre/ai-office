@@ -104,6 +104,7 @@ const cases: Case[] = [
         mostAgents: 8,
         spinOffFromChat: true,
         hourlyStatusUpdates: true,
+        workHours: null,
         freshStartThreshold: 85,
         // The office's Git identity (#23).
         gitIdentity: null,
@@ -512,6 +513,7 @@ describe("Floors, kept in Postgres 18", () => {
         mostAgents: 8,
         spinOffFromChat: true,
         hourlyStatusUpdates: true,
+        workHours: null,
         freshStartThreshold: 85,
         gitIdentity: null,
         template: { id: "development", name: "Development" },

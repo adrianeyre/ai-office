@@ -1809,6 +1809,19 @@ export {
   type RecurringGoalUpdate,
 } from "./recurring-goals.ts";
 export {
+  isWorkTime,
+  nextOpening,
+  openingsFrom,
+  openingText,
+  timeIn,
+  workHoursDaySchema,
+  workHoursSchema,
+  workHoursText,
+  type WorkHours,
+  type WorkHoursDay,
+  type WorkOpening,
+} from "./work-hours.ts";
+export {
   isOwnerNoteFromAiOffice,
   maxOwnerCommentEventText,
   maxOwnerNote,
@@ -1858,3 +1871,17 @@ export {
   type FloorSecretStage,
   type FloorSecretUpdate,
 } from "./floor-secrets.ts";
+export {
+  defaultHeadroomSettings,
+  estimateDays,
+  estimateIssues,
+  headroomActions,
+  headroomSettingsSchema,
+  headroomWaitSchema,
+  heldText,
+  heldWorkSchema,
+  neverEnough,
+  type HeadroomSettings,
+  type HeldWork,
+  type HeadroomWait,
+} from "./capacity.ts";

@@ -1,4 +1,10 @@
-import { hookPushHeads, hookRuns, hooks, type Database } from "@ai-office/db";
+import {
+  heldHookEvents,
+  hookPushHeads,
+  hookRuns,
+  hooks,
+  type Database,
+} from "@ai-office/db";
 import {
   hookRunStatuses,
   hookStages,
@@ -82,6 +88,18 @@ export type HookRunEnd = Pick<
 /** How many of a Hook's latest runs are kept. */
 export const keptHookRuns = 100;
 
+/**
+ * An event that came outside its Floor's Work Hours (Capacity and forecasts
+ * PRD, FR-237), as the runner keeps it until the next opening.
+ */
+export interface HeldHookEvent {
+  readonly floorId: string;
+  /** What happened, for the runner to read again. */
+  readonly occurrence: unknown;
+  /** The Hooks whose runs led to it, by id. */
+  readonly causes: readonly number[];
+}
+
 export interface HookStore {
   /** The Floor's Hooks, oldest first. */
   list(floorId: string): Promise<HookRecord[]>;
@@ -136,6 +154,12 @@ export interface HookStore {
   /** The default branch's head a Floor's push Hooks last saw. */
   pushHead(floorId: string): Promise<string | undefined>;
   setPushHead(floorId: string, sha: string, at: Date): Promise<void>;
+
+  /** Keeps an event for its Floor's next opening. */
+  holdEvent(event: HeldHookEvent, at: Date): Promise<void>;
+  /** The events held, oldest first, each with an id to release it by. */
+  heldEvents(): Promise<(HeldHookEvent & { readonly id: number })[]>;
+  releaseEvent(id: number): Promise<void>;
 }
 
 /** Keeps them in memory: for tests. */
@@ -146,6 +170,8 @@ export function memoryHookStore(): HookStore & {
   const records = new Map<number, HookRecord>();
   const runRecords = new Map<number, HookRunRecord>();
   const heads = new Map<string, string>();
+  const held = new Map<number, HeldHookEvent & { readonly id: number }>();
+  let nextHeld = 1;
   let nextHook = 1;
   let nextRun = 1;
   const taken = (floorId: string, name: string, except?: number) =>
@@ -315,6 +341,16 @@ export function memoryHookStore(): HookStore & {
       heads.set(floorId, sha);
       return Promise.resolve();
     },
+    holdEvent(event) {
+      held.set(nextHeld, { ...event, id: nextHeld });
+      nextHeld += 1;
+      return Promise.resolve();
+    },
+    heldEvents: () => Promise.resolve([...held.values()]),
+    releaseEvent(id) {
+      held.delete(id);
+      return Promise.resolve();
+    },
   };
 }
 
@@ -390,7 +426,10 @@ const columnsOf = (fields: HookFields) => ({
   enabled: fields.enabled,
 });
 
-/** Keeps them in `hooks`, `hook_runs` and `hook_push_heads`. */
+/**
+ * Keeps them in `hooks`, `hook_runs`, `hook_push_heads` and
+ * `held_hook_events`.
+ */
 export function databaseHookStore(db: Database): HookStore {
   const ofFloor = (floorId: string, id: number) =>
     and(eq(hooks.floorId, floorId), eq(hooks.id, id));
@@ -561,6 +600,28 @@ export function databaseHookStore(db: Database): HookStore {
           target: hookPushHeads.floorId,
           set: { sha, seenAt: at },
         });
+    },
+
+    async holdEvent({ floorId, occurrence, causes }, at) {
+      await db
+        .insert(heldHookEvents)
+        .values({ floorId, occurrence, causes: [...causes], heldAt: at });
+    },
+
+    async heldEvents() {
+      return db
+        .select({
+          id: heldHookEvents.id,
+          floorId: heldHookEvents.floorId,
+          occurrence: heldHookEvents.occurrence,
+          causes: heldHookEvents.causes,
+        })
+        .from(heldHookEvents)
+        .orderBy(asc(heldHookEvents.id));
+    },
+
+    async releaseEvent(id) {
+      await db.delete(heldHookEvents).where(eq(heldHookEvents.id, id));
     },
   };
 }
