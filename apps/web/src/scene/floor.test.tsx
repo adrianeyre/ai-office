@@ -378,6 +378,7 @@ describe("a Floor in the scene", () => {
       actedOn: null,
       links: [],
       positions: [],
+      details: null,
     });
     const scene = await renderFloor(
       agents,
@@ -727,6 +728,7 @@ describe("a Floor's cost", () => {
             actedOn: null,
             links: [],
             positions: [],
+            details: null,
           })),
         ),
         { looks, needsOwner: true },

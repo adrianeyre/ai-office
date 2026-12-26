@@ -1373,6 +1373,26 @@ const aiAccountWindowRefreshed = event("ai_account.window_refreshed", {
   resetsAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
+// MCP Servers (MCP Servers PRD, FR-298; ADR 0027): one added or removed,
+// and each call an Agent made to one's tool. An API key's calls are in the
+// server's own history only. A changed setting or access is a
+// `config.changed`. Never a credential, a call's inputs or its result.
+const mcpServerShape = {
+  serverId: z.string().min(1),
+  serverName: z.string().min(1),
+};
+const mcpServerAdded = event("mcp_server.added", mcpServerShape);
+const mcpServerRemoved = event("mcp_server.removed", mcpServerShape);
+const mcpServerCalled = event("mcp_server.called", {
+  ...mcpServerShape,
+  floorId,
+  agentId,
+  issue: issue.optional(),
+  tool: z.string().min(1).max(500),
+  outcome: z.enum(["ok", "tool_error", "failed", "refused", "not_answered"]),
+  durationMs: z.number().int().nonnegative(),
+});
+
 // Configuration changes (PRD FR-52, FR-178 to FR-180): which settings
 // changed, each one's value before and after (`config-change.ts` builds
 // them), and who changed them. A credential's value never: it is recorded
@@ -1417,6 +1437,7 @@ const configChangedEvent = event("config.changed", {
     "security",
     "communications",
     "google",
+    "mcp",
   ]),
   floorId: floorId.optional(),
   agentId: agentId.optional(),
@@ -1781,6 +1802,9 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   googleSignedIn,
   googleSignedOut,
   googleGrantRevoked,
+  mcpServerAdded,
+  mcpServerRemoved,
+  mcpServerCalled,
   skillAdded,
   skillChanged,
   skillRemoved,

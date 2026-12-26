@@ -188,6 +188,15 @@ export function NoticeItem({
           </ul>
         </div>
       )}
+      {notice.details !== null && (
+        <pre
+          tabIndex={0}
+          aria-label="Exact inputs"
+          className="max-h-96 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs break-words whitespace-pre-wrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          {notice.details}
+        </pre>
+      )}
       {broken !== undefined && (
         <p
           id={`${notice.id}-broken`}

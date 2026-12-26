@@ -47,6 +47,7 @@ import {
   problemsOf,
 } from "./gateway-keys-card.tsx";
 import { aiProvidersQuery } from "./ai-providers-card.tsx";
+import { CallerMcpServers } from "./mcp-servers/caller-panel.tsx";
 import { OwnerPasswords } from "./owner-passwords.tsx";
 import { OwnerProofFields, useOwnerProof } from "./owner-proof.tsx";
 import { timeZoneLabel, timeZones } from "./time-zones.ts";
@@ -838,6 +839,9 @@ function KeyCard({
       <CardContent className="space-y-4">
         <KeyUsageFacts usage={usage} />
         <KeyForm gatewayKey={gatewayKey} />
+        {gatewayKey.kind === "owner_tool" && (
+          <CallerMcpServers kind="key" id={gatewayKey.id} />
+        )}
         {gatewayKey.kind === "owner_tool" && (
           <div className="flex flex-wrap items-start gap-2">
             <EnableKey gatewayKey={gatewayKey} />

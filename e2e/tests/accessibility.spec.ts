@@ -255,6 +255,13 @@ const pages = (
     heading: "Request 1",
     ready: (page) => page.getByText("claude-opus-5-5").first(),
   },
+  // With servers, it is checked in `mcp-servers.spec.ts`.
+  {
+    name: "MCP Servers",
+    url: "/mcp-servers",
+    heading: "MCP Servers",
+    ready: (page) => page.getByTestId("mcp-empty"),
+  },
   {
     name: "Analytics",
     url: "/analytics",

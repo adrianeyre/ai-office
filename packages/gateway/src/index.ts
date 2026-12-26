@@ -251,3 +251,36 @@ export {
   topConsumersOf,
   type AnalyticsNames,
 } from "./analytics/analytics.ts";
+export {
+  createMcpClient,
+  type McpClient,
+  type McpClientOptions,
+} from "./mcp/client.ts";
+export {
+  createMcpConnections,
+  mcpSealedColumns,
+  mcpSecretContext,
+  McpServerError,
+  type McpConnections,
+} from "./mcp/connections.ts";
+export { shownDetails } from "./mcp/errors.ts";
+export {
+  createMcpServers,
+  type McpNotices,
+  type McpServers,
+  type McpServersOptions,
+} from "./mcp/servers.ts";
+export {
+  createMcpCalls,
+  maxAskedInputs,
+  type McpAnswer,
+  type McpAsks,
+  type McpCallingAs,
+  type McpCalls,
+  type McpCallsOptions,
+} from "./mcp/calls.ts";
+export {
+  databaseMcpServerStore,
+  memoryMcpServerStore,
+  type McpServerStore,
+} from "./mcp/store.ts";

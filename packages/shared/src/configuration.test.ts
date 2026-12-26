@@ -77,6 +77,7 @@ const floor = {
 };
 
 const configuration: Configuration = {
+  mcpServers: [],
   format: "ai-office.configuration",
   version: 1,
   exportedAt: "2026-10-10T09:00:00.000Z",

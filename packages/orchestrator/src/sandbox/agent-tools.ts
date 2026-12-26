@@ -21,6 +21,7 @@ import {
   type ModelAttribution,
   type ModelEnvironment,
 } from "./environment.ts";
+import { claudeOfficeMcp, codexOfficeMcp } from "./mcp.ts";
 
 // The agent tool an Agent's sandbox runs, by its AI Provider (PRD FR-16):
 // Claude Code for Claude, Codex for ChatGPT, opencode for every other.
@@ -106,7 +107,7 @@ export const codexRepositoryConfig = ["project_doc_max_bytes=0"] as const;
  * nothing of it (P1-9): only the user's settings (its image's) and AI
  * Office's own (`--settings`) are read, never the project's or local
  * `.claude/settings.json` (hooks, permissions, `disableAllHooks`) or the
- * project's `CLAUDE.md`, and only MCP servers AI Office names (none),
+ * project's `CLAUDE.md`, and only the MCP server AI Office names, if any,
  * never the project's `.mcp.json`.
  */
 export const claudeRepositoryArgs = [
@@ -129,7 +130,11 @@ export const repositoryAgentFilesNote =
  * at `OPENAI_BASE_URL` with the Gateway Key in `AI_OFFICE_GATEWAY_KEY`,
  * sending AI Office's headers from the environment, and the effort.
  */
-export function codexOverrides(effort: string | undefined): string {
+export function codexOverrides(
+  effort: string | undefined,
+  /** The Gateway's URL, for an Agent allowed an MCP Server (FR-294). */
+  mcpGatewayUrl?: string,
+): string {
   const provider = `model_providers.${codexProviderId}`;
   const headers = Object.entries({
     [aiOfficeHeaders.issue]: "AI_OFFICE_ISSUE",
@@ -148,6 +153,7 @@ export function codexOverrides(effort: string | undefined): string {
       `${provider}.env_http_headers={ ${headers} }`,
       ...(effort === undefined ? [] : [`model_reasoning_effort="${effort}"`]),
       ...codexRepositoryConfig,
+      ...(mcpGatewayUrl === undefined ? [] : codexOfficeMcp(mcpGatewayUrl)),
     ].map((override) => `-c ${shellQuote(override)}`),
     // The URL from the sandbox's environment, as the shell expands it.
     `-c "${provider}.base_url=\\"$OPENAI_BASE_URL\\""`,
@@ -155,10 +161,13 @@ export function codexOverrides(effort: string | undefined): string {
 }
 
 /** Codex, with the Gateway as its model provider. */
-function codexTool(agent: ToolAgent): AgentProvider {
+function codexTool(
+  agent: ToolAgent,
+  mcpGatewayUrl: string | undefined,
+): AgentProvider {
   // The effort goes in the overrides: Sandcastle's own takes no `minimal`.
   const inner = codex(agent.model, { captureSessions: false });
-  const overrides = codexOverrides(effortOf(agent));
+  const overrides = codexOverrides(effortOf(agent), mcpGatewayUrl);
   return {
     ...inner,
     buildPrintCommand: (options) => {
@@ -272,11 +281,13 @@ export const claudeHookAnswer = (reason: string | undefined): object =>
 
 /**
  * Claude Code, after Sandcastle's command reading none of the repository's
- * settings (P1-9), and given AI Office's `settings`, if any.
+ * settings (P1-9), and given AI Office's `settings`, if any, and its MCP
+ * address, for an Agent allowed an MCP Server (FR-294).
  */
 function claudeCodeTool(
   agent: ToolAgent,
   settings: string | undefined,
+  mcpGatewayUrl: string | undefined,
 ): AgentProvider {
   const effort = claudeEfforts.find((level) => level === effortOf(agent));
   const inner = claudeCode(agent.model, {
@@ -287,6 +298,12 @@ function claudeCodeTool(
   const args = [
     ...claudeRepositoryArgs,
     ...(settings === undefined ? [] : ["--settings", settings]),
+    ...(mcpGatewayUrl === undefined
+      ? []
+      : [
+          "--mcp-config",
+          JSON.stringify({ mcpServers: claudeOfficeMcp(mcpGatewayUrl) }),
+        ]),
   ]
     .map(shellQuote)
     .join(" ");
@@ -313,6 +330,7 @@ export function agentToolSetup(
   screening?: ToolCallScreening,
 ): AgentToolSetup {
   const tool = agentToolOf(agent.aiProvider);
+  const mcpGatewayUrl = access.mcp === true ? access.url : undefined;
   switch (tool) {
     case "Claude Code": {
       const session =
@@ -323,6 +341,7 @@ export function agentToolSetup(
         provider: claudeCodeTool(
           agent,
           session === undefined ? undefined : claudeScreenSettings(session),
+          mcpGatewayUrl,
         ),
         screensBeforeCalls: session !== undefined,
       };
@@ -331,7 +350,7 @@ export function agentToolSetup(
       return {
         tool,
         environment: codexModelEnvironment(access, attribution),
-        provider: codexTool(agent),
+        provider: codexTool(agent, mcpGatewayUrl),
         screensBeforeCalls: false,
       };
     case "opencode":

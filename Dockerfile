@@ -36,6 +36,7 @@ COPY packages/db/package.json packages/db/
 COPY packages/events/package.json packages/events/
 COPY packages/gateway/package.json packages/gateway/
 COPY packages/github/package.json packages/github/
+COPY packages/mcp-testing/package.json packages/mcp-testing/
 COPY packages/orchestrator/package.json packages/orchestrator/
 COPY packages/shared/package.json packages/shared/
 COPY e2e/package.json e2e/

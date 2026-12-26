@@ -389,7 +389,11 @@ export function createDecisionModel(
 export const toolCallCheck =
   (decisionModel: Pick<DecisionModel, "toolCall">) =>
   async (
-    task: Pick<SandboxTask, "floor" | "agent" | "issue">,
+    task: {
+      readonly floor: Pick<SandboxTask["floor"], "id">;
+      readonly agent: Pick<SandboxTask["agent"], "role">;
+      readonly issue: Pick<SandboxTask["issue"], "number" | "title">;
+    },
     call: { readonly name: string; readonly args: string },
   ): Promise<string | undefined> => {
     const ruled = toolCallRules(call);

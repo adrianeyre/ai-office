@@ -25,6 +25,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { resetLift } from "./scene/lift-store.ts";
+import { createFakeMcpOffice, fakeAgent } from "./testing/fake-mcp-office.ts";
 import { location } from "./totp-settings.tsx";
 
 // Agent Settings (each Floor's Agents, and the lobby's cast: the
@@ -88,7 +89,7 @@ const agent = (
   contractor: null,
 });
 
-function stubServer() {
+function stubServer(mcp = createFakeMcpOffice()) {
   const state: {
     cast: LobbyCast;
     profile: OwnerProfile;
@@ -260,6 +261,8 @@ function stubServer() {
           return Promise.resolve(Response.json(state.communicationsAgent));
         case "/api/office/profile":
           return Promise.resolve(Response.json(state.profile));
+        case "/api/mcp-servers":
+          return Promise.resolve(Response.json(mcp.overview()));
         default:
           return Promise.resolve(Response.json({}, { status: 404 }));
       }
@@ -646,6 +649,38 @@ describe("removing an Agent in Agent Settings", () => {
       "Ada was removed.",
     );
     expect(deletes).toEqual(["/api/floors/web-shop/agents/ada"]);
+  });
+});
+
+describe("an Agent's MCP Servers in Agent Settings", () => {
+  it("shows what the Agent may use, and says why a reviewer may use none (FR-286)", async () => {
+    const office = createFakeMcpOffice();
+    const ada = fakeAgent("Ada", "coder", "Web shop", { id: "ada" });
+    office.addCallers(
+      ada,
+      fakeAgent("Rex", "reviewer", "Web shop", { id: "rex" }),
+    );
+    office.addServer("Slack", { service: "slack", access: [ada] });
+    office.addServer("Gmail", { service: "gmail" });
+    stubServer(office);
+    renderAt("/agent-settings?floor=web-shop&agent=ada");
+    await userEvent.click(
+      await screen.findByRole("tab", { name: "MCP Servers" }),
+    );
+    expect(
+      await screen.findByRole("switch", { name: "Ada may use Slack" }),
+    ).toHaveProperty("checked", true);
+    expect(
+      screen.getByRole("switch", { name: "Ada may use Gmail" }),
+    ).toHaveProperty("checked", false);
+    await userEvent.click(screen.getByRole("tab", { name: "Rex" }));
+    await userEvent.click(
+      await screen.findByRole("tab", { name: "MCP Servers" }),
+    );
+    expect(
+      await screen.findByText(/a reviewer reads other Agents' work/),
+    ).toBeDefined();
+    expect(screen.queryByRole("switch", { name: /Rex may use/ })).toBeNull();
   });
 });
 

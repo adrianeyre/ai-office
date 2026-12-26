@@ -84,7 +84,10 @@ export const credentialPatterns: readonly CredentialPattern[] = [
   {
     // JWTs, the shape of most OAuth access and ID tokens.
     name: "JWT",
-    pattern: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+    // The header's length is bounded, so text that only begins like many of
+    // them is not read to its end for each.
+    pattern:
+      /\beyJ[A-Za-z0-9_-]{8,4000}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
   },
   {
     name: "Authorization header value",
@@ -93,8 +96,9 @@ export const credentialPatterns: readonly CredentialPattern[] = [
   },
   {
     // The password in scheme://user:password@host (DATABASE_URL, proxies).
+    // The scheme's length is bounded, as the JWT's header is.
     name: "URL password",
-    pattern: /\b([a-z][a-z0-9+.-]*:\/\/[^\s:/?#@"']+:)[^\s@/?#"']+(?=@)/gi,
+    pattern: /\b([a-z][a-z0-9+.-]{0,30}:\/\/[^\s:/?#@"']+:)[^\s@/?#"']+(?=@)/gi,
     replace: keepPrefix,
   },
   {
@@ -171,12 +175,23 @@ const isCopied = (value: unknown): value is object => {
 /** Registered values shorter than this are ignored: they would match noise. */
 export const minimumSecretLength = 4;
 
+/**
+ * Values longer than this are looked for one by one: a pattern of many long
+ * ones can grow past what the engine takes.
+ */
+const longSecret = 256;
+
 const escapeRegExp = (text: string): string =>
   text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export interface Redactor {
   /** Adds exact values (say, a credential just decrypted) to remove. */
   register(...secrets: readonly string[]): void;
+  /**
+   * Takes back one `register` of each value, for one that is of no more use:
+   * a token replaced by another. A value registered elsewhere too stays.
+   */
+  unregister(...secrets: readonly string[]): void;
   /** `text` with every registered value and credential shape removed. */
   redactText(text: string): string;
   /**
@@ -196,33 +211,63 @@ export interface RedactorOptions {
 
 export function createRedactor(options: RedactorOptions = {}): Redactor {
   const patterns = [...credentialPatterns, ...(options.patterns ?? [])];
-  const forms = new Set<string>();
-  let registered: RegExp | undefined;
+  /** How many times each value is registered. */
+  const held = new Map<string, number>();
+  /** What to look for, longest first; undefined after a change. */
+  let known: { long: readonly string[]; short: RegExp | undefined } | undefined;
 
   const register = (...secrets: readonly string[]): void => {
     for (const secret of secrets) {
       if (secret.length < minimumSecretLength) {
         continue;
       }
+      const times = held.get(secret) ?? 0;
+      held.set(secret, times + 1);
+      if (times === 0) {
+        known = undefined;
+      }
+    }
+  };
+
+  const unregister = (...secrets: readonly string[]): void => {
+    for (const secret of secrets) {
+      const times = held.get(secret) ?? 0;
+      if (times > 1) {
+        held.set(secret, times - 1);
+      } else if (held.delete(secret)) {
+        known = undefined;
+      }
+    }
+  };
+
+  const look = () => {
+    const forms = new Set<string>();
+    for (const secret of held.keys()) {
       // As written, inside a JSON string, and URL-encoded.
       forms.add(secret);
       forms.add(JSON.stringify(secret).slice(1, -1));
-      forms.add(encodeURIComponent(secret));
+      forms.add(encodeURIComponent(secret.toWellFormed()));
     }
-    registered =
-      forms.size === 0
-        ? undefined
-        : new RegExp(
-            [...forms]
-              .sort((a, b) => b.length - a.length)
-              .map(escapeRegExp)
-              .join("|"),
-            "g",
-          );
+    const sorted = [...forms].sort((a, b) => b.length - a.length);
+    const short = sorted.filter(({ length }) => length <= longSecret);
+    return {
+      long: sorted.filter(({ length }) => length > longSecret),
+      short:
+        short.length === 0
+          ? undefined
+          : new RegExp(short.map(escapeRegExp).join("|"), "g"),
+    };
   };
 
   const redactText = (text: string): string => {
-    let result = registered ? text.replace(registered, redactedText) : text;
+    known ??= look();
+    let result = text;
+    for (const form of known.long) {
+      result = result.replaceAll(form, redactedText);
+    }
+    if (known.short !== undefined) {
+      result = result.replace(known.short, redactedText);
+    }
     for (const { pattern, replace } of patterns) {
       result = replace
         ? result.replace(pattern, replace)
@@ -328,6 +373,7 @@ export function createRedactor(options: RedactorOptions = {}): Redactor {
   register(...(options.secrets ?? []));
   return {
     register,
+    unregister,
     redactText,
     redact: <T>(value: T): T => copy(value, new WeakMap()) as T,
   };

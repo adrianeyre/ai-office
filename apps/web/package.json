@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc",
     "test": "vitest run",
-    "screenshots:serve": "vite build --config vite.screenshots.config.ts && vite preview --config vite.screenshots.config.ts"
+    "screenshots:serve": "vite build --config vite.screenshots.config.ts && vite preview --config vite.screenshots.config.ts",
+    "prototype:serve": "vite build --config vite.prototype.config.ts && vite preview --config vite.prototype.config.ts"
   },
   "dependencies": {
     "@ai-office/events": "workspace:*",
