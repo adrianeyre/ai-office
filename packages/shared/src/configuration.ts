@@ -34,6 +34,7 @@ import {
   loadBalancingSettingsSchema,
   usageThrottlingSettingsSchema,
 } from "./load-balancing.ts";
+import { configurationMcpServerSchema } from "./mcp-servers.ts";
 import { maxMemoryEntryLength } from "./memory.ts";
 import {
   maxOfficeMemoryLength,
@@ -326,6 +327,12 @@ export const configurationSchema = z
      * exports made before them.
      */
     floorTemplates: z.array(configurationFloorTemplateSchema).default([]),
+    /**
+     * MCP Servers and their tools' settings (MCP Servers PRD, FR-308),
+     * never a credential or who may use them; none in a document exported
+     * before.
+     */
+    mcpServers: z.array(configurationMcpServerSchema).default([]),
     floors: z.array(configurationFloorSchema),
   })
   .superRefine((configuration, context) => {
@@ -374,6 +381,10 @@ export const configurationSchema = z
       configuration.aiProviders.map(({ aiProvider }) => aiProvider),
     );
     duplicates(
+      "The MCP Server",
+      configuration.mcpServers.map(({ name }) => name.toLowerCase()),
+    );
+    duplicates(
       "The Model price for",
       configuration.modelPrices.map(({ model }) => model),
     );
@@ -412,6 +423,7 @@ export const configurationAreas = [
   "role_memory",
   "hook",
   "recurring_goal",
+  "mcp_server",
 ] as const;
 export type ConfigurationArea = (typeof configurationAreas)[number];
 
@@ -436,6 +448,11 @@ export type ConfigurationChange = z.infer<typeof configurationChangeSchema>;
 export const configurationPreviewSchema = z.object({
   changes: z.array(configurationChangeSchema),
   problems: z.array(z.string()),
+  /**
+   * Whether applying it needs a fresh proof of the Owner (MCP Servers PRD,
+   * FR-290): it adds an MCP Server, or raises one's limits.
+   */
+  needsProof: z.boolean().default(false),
 });
 export type ConfigurationPreview = z.infer<typeof configurationPreviewSchema>;
 

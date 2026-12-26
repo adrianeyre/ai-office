@@ -8,6 +8,7 @@
     "e2e": "playwright test",
     "typecheck": "tsc && tsc -p server",
     "screenshots": "playwright test --config playwright.screenshots.config.ts",
+    "prototype": "playwright test --config playwright.prototype.config.ts",
     "scenes": "playwright test --config playwright.scenes.config.ts"
   },
   "devDependencies": {
@@ -15,6 +16,7 @@
     "@ai-office/db": "workspace:*",
     "@ai-office/events": "workspace:*",
     "@ai-office/github": "workspace:*",
+    "@ai-office/mcp-testing": "workspace:*",
     "@ai-office/server": "workspace:*",
     "@ai-office/shared": "workspace:*",
     "@axe-core/playwright": "^4.14.0",

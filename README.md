@@ -161,7 +161,7 @@ How AI Office works, part by part, is in [`docs/guide/`](docs/guide/README.md):
 | [Roles, Stages and Floor Templates](docs/guide/roles-and-templates.md) | An overview of the Role library, the four Stages and the built-in and the Owner's own Floor Templates. |
 | [Screenshots](docs/guide/screenshots.md) | Every page of AI Office, as `pnpm screenshots` takes it. |
 | [Running AI Office](docs/guide/running.md) | Running AI Office in development, with docker compose, redeploying with `pnpm redeploy`, the server's first run and sign-in, freeing storage, retention, and configuration export and import. |
-| [The AI Gateway](docs/guide/ai-gateway.md) | The built-in AI Gateway: its endpoints, prices, Spend Caps, analytics, request history, Gateway Keys, AI Accounts, the outbound proxy, the Decision Model and AI Providers. |
+| [The AI Gateway](docs/guide/ai-gateway.md) | The built-in AI Gateway: its endpoints, prices, Spend Caps, analytics, request history, Gateway Keys, MCP Servers, AI Accounts, the outbound proxy, the Decision Model and AI Providers. |
 | [Floors and Agents](docs/guide/floors-and-agents.md) | Floors and Floor Templates (the built-in ones and the Owner's own), Agents and their editors, the Role library, Token Caps and the Git identity. |
 | [The issue pipeline](docs/guide/issue-pipeline.md) | From issue to merged pull request: intake, triage, sandboxes, reviews, QA, the designer, docs, the Merge Policy and the Manager's watchdog. |
 | [GitHub, events and the Manager chat](docs/guide/events-and-chat.md) | The GitHub App client, the event bus, the Activity Feed, the Agent live view, the Manager chat (clearing and compacting it), releases and its Grilling Sessions, and the direct chats with each Agent and the Terminal. |

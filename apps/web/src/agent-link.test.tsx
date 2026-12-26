@@ -71,6 +71,7 @@ const blocked: Notice = {
   actedOn: null,
   links: [],
   positions: [],
+  details: null,
 };
 
 const webShop = {

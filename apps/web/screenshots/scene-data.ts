@@ -305,6 +305,7 @@ const notice = (
   ciRunUrl: null,
   links: [],
   positions: [],
+  details: null,
   actions: [],
   createdAt,
   dismissedAt: null,

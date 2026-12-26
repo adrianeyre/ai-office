@@ -5,24 +5,31 @@ import {
 import {
   configurationErrorCodes,
   configurationSchema,
+  ownerProofSchema,
   type ApiError,
 } from "@ai-office/shared";
 import type { FastifyInstance } from "fastify";
 
+import type { ProveOwner } from "../auth/owner-proof.ts";
 import { sendInvalidRequest } from "../auth/responses.ts";
 
 // Configuration export and import (PRD FR-65): every setting the Owner
 // has made, as one JSON file without a credential; and the same file
-// read back, previewed first.
+// read back, previewed first. One that adds an MCP Server, or lets callers
+// use more of one, needs a fresh proof of the Owner beside it (MCP Servers
+// PRD, FR-290).
 
 /** A whole configuration, Skills' folders and all, escaped as JSON. */
 const configurationBodyLimit = 64 * 1024 * 1024;
 
 export function registerConfigurationRoutes(
   app: FastifyInstance,
-  options: { readonly configuration: ConfigurationService },
+  options: {
+    readonly configuration: ConfigurationService;
+    readonly proveOwner: ProveOwner;
+  },
 ): void {
-  const { configuration } = options;
+  const { configuration, proveOwner } = options;
 
   app.get(
     "/api/configuration/export",
@@ -56,12 +63,29 @@ export function registerConfigurationRoutes(
     "/api/configuration/import",
     { config: { access: "owner" }, bodyLimit: configurationBodyLimit },
     async (request, reply) => {
-      const parsed = configurationSchema.safeParse(request.body);
+      const proof = ownerProofSchema.safeParse(request.body);
+      if (!proof.success) {
+        return sendInvalidRequest(reply, proof.error);
+      }
+      // The proof is the request's, not the document's.
+      const document = { ...(request.body as Record<string, unknown>) };
+      delete document["currentPassword"];
+      delete document["code"];
+      const parsed = configurationSchema.safeParse(document);
       if (!parsed.success) {
         return sendInvalidRequest(reply, parsed.error);
       }
       try {
-        const applied = await configuration.import(parsed.data);
+        const applied = await configuration.import(
+          parsed.data,
+          async () =>
+            (await proveOwner(request, reply, proof.data, {
+              does: "adds an MCP Server, or lets callers use more of one",
+            })) !== false,
+        );
+        if (applied === undefined) {
+          return await reply;
+        }
         request.log.info(
           { changes: applied.changes.length },
           "A configuration was imported.",

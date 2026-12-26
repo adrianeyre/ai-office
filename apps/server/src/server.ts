@@ -121,6 +121,7 @@ import {
   type ModelClient,
   toolCallCheck,
   toolCallRules,
+  type GatewayAccess,
   type ExecuteWork,
   type Intake,
   type ManagerChat,
@@ -168,6 +169,7 @@ import {
   databaseComboStore,
   databaseModelMappingStore,
   databaseGatewayKeyStore,
+  databaseMcpServerStore,
   databaseModelCatalogueStore,
   databaseModelPriceStore,
   databaseRequestHistoryStore,
@@ -208,6 +210,7 @@ import {
 import { keysAtWork } from "./gateway-keys/agent-keys.ts";
 import { createLogHub } from "./gateway-requests/log-hub.ts";
 import { createLogger } from "./logger.ts";
+import { createOfficeMcp } from "./mcp-servers/mcp-servers.ts";
 import { resealWithCurrentKey } from "./reseal.ts";
 import { retentionTargets } from "./retention.ts";
 import type { VersionCheckOptions } from "./version/routes.ts";
@@ -230,6 +233,14 @@ export interface RunningOffice {
   readonly intake?: Intake;
   /** Every request through the AI Gateway (FR-44). */
   readonly requestHistory: RequestHistory;
+  /**
+   * An Agent's way to the Gateway, as its sandbox or its Manager chat's
+   * session is given it: its Gateway Key, and whether it is told of the
+   * Gateway's MCP address. For the end-to-end tests, which have no Docker.
+   */
+  readonly agentGatewayAccess: (
+    agentId: string,
+  ) => Promise<GatewayAccess | undefined>;
 }
 
 /** What a test may put in place of what AI Office starts itself. */
@@ -607,6 +618,7 @@ export async function startOffice(
   const notices = createNotices({ store: stores.notices, events, redactor });
   const authStore = databaseAuthStore(database.db);
   const communicationsStore = databaseCommunicationsStore(database.db);
+  const mcpServerStore = databaseMcpServerStore(database.db);
   // Retention (PRD §7): every hour, and as soon as a period changes, what
   // is past the period the Owner set is deleted. What Token Caps count is
   // kept a day at a time as requests' records go.
@@ -621,6 +633,7 @@ export async function startOffice(
       communications: communicationsStore,
       chatAttachments: stores.chatAttachments,
       scorecards: stores.scorecards,
+      mcpServers: mcpServerStore,
     }),
     onReport: ({ deleted, failed }) => {
       for (const { rule, error } of failed) {
@@ -754,6 +767,61 @@ export async function startOffice(
     spendGate: (floorId) => spendCaps.gate(floorId),
     fetch: upstream.fetch,
   });
+  // MCP Servers (ADR 0027): their credentials stay here, and each call an
+  // Agent or an API key makes goes through the Gateway, checked again.
+  const mcp = createOfficeMcp({
+    store: mcpServerStore,
+    encryptor,
+    events,
+    notices,
+    stores,
+    gatewayKeys,
+    fetch: upstream.fetch,
+    publicUrl: config.publicUrl,
+    redactor,
+    // An Agent's call is screened like any of its tool calls (FR-296):
+    // by AI Office's rules, and the Decision Model while it is on.
+    screen: async ({ agentId, floorId, name, args }) => {
+      const call = { name: `MCP Server ${name}`, args };
+      const { issue: number } = agentWork.of(agentId, undefined);
+      const [floor, team] = await Promise.all([
+        stores.floors.get(floorId),
+        stores.agents.list(floorId),
+      ]);
+      const agent = team.find(({ id }) => id === agentId);
+      if (number === null || floor === undefined || agent === undefined) {
+        // A Manager's chat works no issue.
+        return toolCallRules(call);
+      }
+      const title = await github
+        .repository(floor.repository)
+        .getIssue(number)
+        .then(
+          (issue) => issue.title,
+          () => "",
+        );
+      return toolCallCheck(decisionModel)(
+        { floor, agent, issue: { number, title } },
+        call,
+      );
+    },
+    onError: (error, message) => {
+      logger.warn({ err: error }, message);
+    },
+  });
+  /** An Agent's way to the Gateway, with its own Gateway Key. */
+  const gatewayAccessOf = async (
+    url: string,
+    agentId: string,
+  ): Promise<GatewayAccess | undefined> => {
+    const [key, usesMcp] = await Promise.all([
+      gatewayKeys.agentKey(agentId),
+      mcp.serves(agentId),
+    ]);
+    return key === undefined
+      ? undefined
+      : { url, key, ...(usesMcp ? { mcp: true } : {}) };
+  };
   // AI Office's tool-call screen, which Agents' sandboxes ask through the
   // Gateway before each call runs (FR-17, P1-8): each sandbox session,
   // an Agent's task or a fact found, opens its own here.
@@ -761,6 +829,7 @@ export async function startOffice(
   const gateway = await buildGateway({
     logger: logger.child({ component: "gateway" }),
     toolCallScreen: (request) => toolCallScreens.answer(request),
+    mcp: { calls: mcp.calls, version: "1" },
     accounts: aiAccounts,
     // `GET /v1/models`: the catalogue's Models of the accounts there are,
     // of the AI Providers the caller's key may use.
@@ -1254,12 +1323,7 @@ export async function startOffice(
           store: stores.managerChatSessions,
           tool: dockerSessionTool({
             github,
-            gateway: async (managerId) => {
-              const key = await gatewayKeys.agentKey(managerId);
-              return key === undefined
-                ? undefined
-                : { url: factsGatewayUrl, key };
-            },
+            gateway: (managerId) => gatewayAccessOf(factsGatewayUrl, managerId),
             run: dockerToolRunner({ network: config.sandboxes.network }),
             isAiAccountCredential: (value) => aiAccounts.holdsCredential(value),
             workDir: join(config.sandboxes.workDir, "manager-chat"),
@@ -1634,6 +1698,7 @@ export async function startOffice(
     combos,
     modelMappings,
     gatewayKeys,
+    mcp,
     pricing,
     requestHistory,
     gatewayLogs,
@@ -1729,11 +1794,11 @@ export async function startOffice(
           // The Gateway's URL and the Agent's own Gateway Key; never an
           // AI Account's credential (ADR 0001), which is checked for.
           gateway: async (agent) => {
-            const key = await gatewayKeys.agentKey(agent.id);
-            if (key === undefined) {
+            const access = await gatewayAccessOf(gatewayUrl, agent.id);
+            if (access === undefined) {
               throw new Error(`The Agent ${agent.id} has no Gateway Key.`);
             }
-            return { url: gatewayUrl, key };
+            return access;
           },
           // Its Agent's calls count against the issue while it runs.
           holdWork: ({ agentId, ...work }) => agentWork.hold(agentId, work),
@@ -2635,6 +2700,13 @@ export async function startOffice(
     await database.close();
   });
 
+  // Before the first call can come: any left waiting are from before.
+  const stopMcp = await mcp.start();
+  app.addHook("onClose", (_instance, done) => {
+    stopMcp();
+    done();
+  });
+
   try {
     // Before the Gateway serves anything. Until they are read, it serves
     // nothing billed by use.
@@ -2773,6 +2845,7 @@ export async function startOffice(
     events,
     notices,
     requestHistory,
+    agentGatewayAccess: (agentId) => gatewayAccessOf(config.publicUrl, agentId),
     intake,
   };
 }

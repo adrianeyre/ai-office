@@ -1497,6 +1497,11 @@ export const notices = pgTable(
     positions: jsonb("positions")
       .notNull()
       .default(sql`'[]'`),
+    /**
+     * What it is about word for word, as plain text: the exact inputs an
+     * MCP Server's tool would be called with (MCP Servers PRD, FR-295).
+     */
+    details: text("details"),
     /** The actions it offers, as `{ id, label, href? }`, in order. */
     actions: jsonb("actions")
       .notNull()
@@ -3834,5 +3839,220 @@ export const releaseProposals = pgTable(
       sql`${table.commitSha} ~ '^[0-9a-f]{40,64}$'`,
     ),
     check("release_proposals_pull_requests", sql`${table.pullRequests} > 0`),
+  ],
+);
+
+// MCP Servers (MCP Servers PRD, FR-277; ADR 0027): outside services the
+// Owner added, each with one sign-in every caller allowed to use it shares.
+// Its credentials (a pasted token, or an OAuth app's secret and the tokens
+// it was given) are each sealed with ENCRYPTION_KEY for their own row and
+// column, never read back by the API and sent only to their own server;
+// `oauth` holds what is not secret about the sign-in. `state` is what the
+// last answers said of it (FR-299); a paused server keeps its own.
+export const mcpServers = pgTable(
+  "mcp_servers",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    /** Its name as its tools carry it: `slack` in `slack__send_message`. */
+    slug: text("slug").notNull().unique(),
+    /** The gallery entry it was added from; null for any other address. */
+    service: text("service"),
+    url: text("url").notNull(),
+    /** `none`, `token` or `oauth`. */
+    auth: text("auth").notNull(),
+    /** Sealed: a pasted token. */
+    token: text("token"),
+    /** Sealed: the OAuth app's secret. */
+    clientSecret: text("client_secret"),
+    /** Sealed: what the service gave when the Owner signed in. */
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
+    /** The service's sign-in addresses, client ID and scopes; null for none. */
+    oauth: jsonb("oauth"),
+    paused: boolean("paused").notNull().default(false),
+    /** The MCP version it last answered in; null until it has. */
+    protocolVersion: text("protocol_version"),
+    /** `checking`, `working`, `slow`, `sign_in_needed` or `not_working`. */
+    state: text("state").notNull(),
+    stateSince: timestamp("state_since", { withTimezone: true }).notNull(),
+    /** Failures in a row: two make it `not_working` (FR-300). */
+    failures: integer("failures").notNull().default(0),
+    // What is wrong (FR-301): its kind, the server's own words, redacted,
+    // and when it began. All null while nothing is.
+    errorKind: text("error_kind"),
+    errorDetails: text("error_details"),
+    errorSince: timestamp("error_since", { withTimezone: true }),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    /** When it last answered as it should: mends its lines (FR-304). */
+    lastOkAt: timestamp("last_ok_at", { withTimezone: true }),
+    latencyMs: integer("latency_ms"),
+    /** Its limits (FR-297), for each caller. */
+    callsPerMinute: integer("calls_per_minute").notNull().default(60),
+    maxResultBytes: integer("max_result_bytes").notNull().default(1048576),
+    /** The action Notice that says it needs the Owner; null for none. */
+    noticeId: text("notice_id"),
+    /** The one that says its tools wait for a review; null for none. */
+    toolsNoticeId: text("tools_notice_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("mcp_servers_name_unique").on(sql`lower(${table.name})`),
+    check(
+      "mcp_servers_name",
+      sql`length(${table.name}) BETWEEN 1 AND 60 AND ${table.name} = btrim(${table.name})`,
+    ),
+    check("mcp_servers_slug", sql`${table.slug} ~ '^[a-z0-9_]{1,24}$'`),
+    check("mcp_servers_auth", sql`${table.auth} IN ('none', 'token', 'oauth')`),
+    check(
+      "mcp_servers_sealed",
+      sql`(${table.token} IS NULL OR ${table.token} LIKE 'aio1:%') AND (${table.clientSecret} IS NULL OR ${table.clientSecret} LIKE 'aio1:%') AND (${table.accessToken} IS NULL OR ${table.accessToken} LIKE 'aio1:%') AND (${table.refreshToken} IS NULL OR ${table.refreshToken} LIKE 'aio1:%')`,
+    ),
+    check(
+      "mcp_servers_state",
+      sql`${table.state} IN ('checking', 'working', 'slow', 'sign_in_needed', 'not_working')`,
+    ),
+    check(
+      "mcp_servers_error",
+      sql`(${table.errorKind} IS NULL) = (${table.errorSince} IS NULL)`,
+    ),
+    check(
+      "mcp_servers_limits",
+      sql`${table.callsPerMinute} > 0 AND ${table.maxResultBytes} > 0 AND ${table.failures} >= 0`,
+    ),
+  ],
+);
+
+// Each tool an MCP Server offers (FR-287 to FR-289), as it last described
+// itself, and the Owner's setting for it: off until they confirm one. A
+// tool that is `new`, or `changed` since the Owner set it, waits for their
+// review; `previous` is what a changed one said then. One the server no
+// longer lists is kept, not `present`, so its setting is not lost, but is
+// `changed` if it comes back different.
+export const mcpServerTools = pgTable(
+  "mcp_server_tools",
+  {
+    serverId: text("server_id")
+      .notNull()
+      .references(() => mcpServers.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Its place in the server's own list. */
+    position: integer("position").notNull(),
+    title: text("title"),
+    description: text("description"),
+    inputSchema: jsonb("input_schema").notNull(),
+    /** The server's own label; null when it says nothing. */
+    readOnly: boolean("read_only"),
+    /** `allow`, `ask` or `off`. */
+    setting: text("setting").notNull(),
+    /** What AI Office suggests, or an import held (FR-288, FR-308). */
+    suggestion: text("suggestion").notNull(),
+    /** `new` or `changed` while it waits for the Owner; null otherwise. */
+    review: text("review"),
+    previous: jsonb("previous"),
+    present: boolean("present").notNull().default(true),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.serverId, table.name] }),
+    check(
+      "mcp_server_tools_setting",
+      sql`${table.setting} IN ('allow', 'ask', 'off') AND ${table.suggestion} IN ('allow', 'ask', 'off')`,
+    ),
+    // A tool the Owner has not reviewed is never on.
+    check(
+      "mcp_server_tools_review",
+      sql`${table.review} IS NULL OR (${table.review} IN ('new', 'changed') AND ${table.setting} = 'off')`,
+    ),
+  ],
+);
+
+// Which callers may use an MCP Server (FR-284 to FR-286): an Agent, by its
+// id, or one of the Owner's own tools' Gateway Keys, by the key's. No row,
+// no access: a new server, Agent or key has none.
+export const mcpServerAccess = pgTable(
+  "mcp_server_access",
+  {
+    serverId: text("server_id")
+      .notNull()
+      .references(() => mcpServers.id, { onDelete: "cascade" }),
+    /** `agent` or `key`. */
+    callerKind: text("caller_kind").notNull(),
+    callerId: text("caller_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.serverId, table.callerKind, table.callerId],
+    }),
+    index("mcp_server_access_caller_idx").on(table.callerKind, table.callerId),
+    check(
+      "mcp_server_access_caller_kind",
+      sql`${table.callerKind} IN ('agent', 'key')`,
+    ),
+  ],
+);
+
+// Each call to an MCP Server's tool (FR-298): who made it, how it ended and
+// its inputs, redacted; never its result. It names its server and caller
+// rather than referring to them, so it outlives both, for as long as
+// Gateway request metadata is kept. One that asked the Owner is `waiting`
+// until it is answered (FR-295); one still waiting when AI Office starts is
+// refused then.
+export const mcpCalls = pgTable(
+  "mcp_calls",
+  {
+    id: text("id").primaryKey(),
+    serverId: text("server_id").notNull(),
+    serverName: text("server_name").notNull(),
+    callerKind: text("caller_kind").notNull(),
+    callerId: text("caller_id").notNull(),
+    callerName: text("caller_name").notNull(),
+    /** The Agent's Floor, and the issue it worked on; null for a key. */
+    floorId: text("floor_id"),
+    issue: integer("issue"),
+    tool: text("tool").notNull(),
+    outcome: text("outcome").notNull(),
+    /** Where a failure happened: `caller`, `ai_office` or `server`. */
+    place: text("place"),
+    errorKind: text("error_kind"),
+    /** Why AI Office, or the Owner, refused it. */
+    refusal: text("refusal"),
+    /** Redacted JSON, cut to a length worth keeping. */
+    inputs: text("inputs").notNull(),
+    /** What the Owner answered, when, and in whose session. */
+    answer: text("answer"),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+    answeredBy: text("answered_by"),
+    noticeId: text("notice_id"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    durationMs: integer("duration_ms"),
+  },
+  (table) => [
+    index("mcp_calls_server_idx").on(table.serverId, table.startedAt),
+    index("mcp_calls_caller_idx").on(
+      table.callerKind,
+      table.callerId,
+      table.startedAt,
+    ),
+    index("mcp_calls_started_at_idx").on(table.startedAt),
+    check(
+      "mcp_calls_caller_kind",
+      sql`${table.callerKind} IN ('agent', 'key')`,
+    ),
+    check(
+      "mcp_calls_outcome",
+      sql`${table.outcome} IN ('waiting', 'ok', 'tool_error', 'failed', 'refused', 'not_answered')`,
+    ),
+    check(
+      "mcp_calls_place",
+      sql`${table.place} IS NULL OR ${table.place} IN ('caller', 'ai_office', 'server')`,
+    ),
+    check(
+      "mcp_calls_answer",
+      sql`${table.answer} IS NULL OR (${table.answer} IN ('allowed', 'refused') AND ${table.answeredAt} IS NOT NULL)`,
+    ),
   ],
 );

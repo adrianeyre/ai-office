@@ -27,6 +27,7 @@ import {
   Radar,
   Settings,
   SquareTerminal,
+  Unplug,
   UserCog,
   X,
   type LucideIcon,
@@ -64,6 +65,7 @@ const navigation: readonly {
     | "/activity"
     | "/terminal"
     | "/gateway"
+    | "/mcp-servers"
     | "/analytics"
     | "/branches"
     | "/agent-settings"
@@ -80,6 +82,7 @@ const navigation: readonly {
   { to: "/activity", label: "Activity", icon: Activity },
   { to: "/terminal", label: "Terminal", icon: SquareTerminal },
   { to: "/gateway", label: "Gateway", icon: Network },
+  { to: "/mcp-servers", label: "MCP Servers", icon: Unplug },
   { to: "/analytics", label: "Analytics", icon: ChartColumn },
   { to: "/branches", label: "Branches", icon: GitBranch },
   { to: "/agent-settings", label: "Agent Settings", icon: UserCog },

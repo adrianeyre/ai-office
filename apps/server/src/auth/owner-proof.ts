@@ -24,20 +24,22 @@ import { useSecondFactor } from "./totp-routes.ts";
 // attempt is (A1-4): a session learns no faster than a sign-in would
 // whether a candidate is an Owner password. Replacing an Owner password
 // needs that password itself (A1-9), not just any of them. Removing a
-// Passkey needs a proof too (FR-325).
+// Passkey needs a proof too (FR-325), and so does giving Agents or API keys
+// more of an outside service (MCP Servers PRD, FR-290).
 
 /**
  * Checks the proof `request` carries. When it holds, resolves with which
  * password proved it (null for the first); otherwise with false: the
  * refusal has been sent on `reply`, and the route must stop. `of` names
  * the password `currentPassword` must be: null for the first, or a
- * further one's id; any of them when absent.
+ * further one's id; any of them when absent. `does` says what the change
+ * does, for the refusal: it changes how the Owner signs in, when absent.
  */
 export type ProveOwner = (
   request: FastifyRequest,
   reply: FastifyReply,
   proof: OwnerProof,
-  options?: { readonly of?: string | null },
+  options?: { readonly of?: string | null; readonly does?: string },
 ) => Promise<{ readonly passwordId: string | null } | false>;
 
 const refuse = (
@@ -61,13 +63,14 @@ export function createOwnerProof(options: {
 }): ProveOwner {
   const { store, encryptor, loginLimiter, events, now } = options;
 
-  return async (request, reply, proof, { of } = {}) => {
+  return async (request, reply, proof, options = {}) => {
+    const { of, does = "changes how you sign in" } = options;
     if ((sessionOf(request).gatewayKeyId ?? null) !== null) {
       return refuse(
         reply,
         403,
         apiErrorCodes.proofRequired,
-        "This changes how you sign in, so it needs your password: a session begun with an API key cannot. Sign in with a password first.",
+        `This ${does}, so it needs your password: a session begun with an API key cannot. Sign in with a password first.`,
       );
     }
     const totp = await store.totp();
@@ -81,8 +84,8 @@ export function createOwnerProof(options: {
         403,
         apiErrorCodes.proofRequired,
         totpOn
-          ? "This changes how you sign in: confirm it with your current password and a code from your authenticator app."
-          : "This changes how you sign in: confirm it with your current password.",
+          ? `This ${does}: confirm it with your current password and a code from your authenticator app.`
+          : `This ${does}: confirm it with your current password.`,
       );
     }
     const client = clientKey(request.ip);
@@ -104,7 +107,7 @@ export function createOwnerProof(options: {
       );
       request.log.warn(
         { client, ...(secondFactor === undefined ? {} : { secondFactor }) },
-        "A change to how the Owner signs in was refused: the proof was wrong.",
+        "A change that needs a fresh proof of the Owner was refused: the proof was wrong.",
       );
     };
 

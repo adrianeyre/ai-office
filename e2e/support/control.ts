@@ -36,6 +36,16 @@ export interface SeededGatewayRequest {
   readonly ownerTool?: string;
 }
 
+/**
+ * What an Agent's sandbox, or a Manager's chat session, is given to reach
+ * the Gateway with: its key, and whether it is told of the Gateway's MCP
+ * address (MCP Servers PRD, FR-294).
+ */
+export interface AgentGatewayAccess {
+  readonly key: string;
+  readonly mcp: boolean;
+}
+
 /** What a test asks of its server. */
 export type ControlRequest =
   | { readonly command: "raiseNotice"; readonly notice: NewNotice }
@@ -50,6 +60,8 @@ export type ControlRequest =
       readonly agentId: string;
       readonly issue: number;
     }
+  /** What the Agent's sandbox is given to reach the Gateway with. */
+  | { readonly command: "agentGatewayAccess"; readonly agentId: string }
   /** Records requests in the Gateway's history, as if it had served them. */
   | {
       readonly command: "recordGatewayRequests";
@@ -60,9 +72,11 @@ export type ControlMessage = ControlRequest & { readonly id: number };
 
 /**
  * What the server answers: the id of what it made, how many issues intake
- * picked up, the tasks Agents were given, or a task's prompt.
+ * picked up, the tasks Agents were given, a task's prompt, or an Agent's
+ * way to the Gateway.
  */
-export type ControlResult = string | number | readonly SandboxTaskRecord[];
+export type ControlResult =
+  string | number | readonly SandboxTaskRecord[] | AgentGatewayAccess;
 
 /** The answer, or why the server could not do it. */
 export type ControlReply =

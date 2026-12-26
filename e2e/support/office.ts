@@ -28,6 +28,7 @@ import {
   urlFor,
 } from "./paths.ts";
 import type {
+  AgentGatewayAccess,
   ControlMessage,
   ControlReply,
   ControlRequest,
@@ -79,6 +80,8 @@ export interface Office {
   sandboxTasks(): Promise<readonly SandboxTaskRecord[]>;
   /** The prompt the Agent's latest task on `issue` was given. */
   sandboxPrompt(agentId: string, issue: number): Promise<string>;
+  /** The Gateway Key the Agent's sandbox is given, and whether for MCP too. */
+  agentGatewayAccess(agentId: string): Promise<AgentGatewayAccess>;
   /** Records requests in the Gateway's history; answers how many. */
   recordGatewayRequests(
     requests: readonly SeededGatewayRequest[],
@@ -376,9 +379,19 @@ export const test = base.extend<{
             "string",
             await control({ command: "sandboxPrompt", agentId, issue }),
           ),
+        async agentGatewayAccess(agentId) {
+          const access = await control({
+            command: "agentGatewayAccess",
+            agentId,
+          });
+          if (typeof access !== "object" || !("key" in access)) {
+            throw new TypeError("The server answered no Gateway access.");
+          }
+          return access;
+        },
         async sandboxTasks() {
           const tasks = await control({ command: "sandboxTasks" });
-          if (typeof tasks === "string" || typeof tasks === "number") {
+          if (!(tasks instanceof Array)) {
             throw new TypeError("The server answered no list of tasks.");
           }
           return tasks;

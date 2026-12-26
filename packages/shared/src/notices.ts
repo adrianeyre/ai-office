@@ -93,6 +93,11 @@ export const newNoticeSchema = z.strictObject({
   links: z.array(noticeLinkSchema).max(10).default([]),
   /** The two sides of a conflict between Roles, in the order they arose. */
   positions: z.array(noticePositionSchema).max(2).default([]),
+  /**
+   * What it is about word for word, shown as plain text: the exact inputs
+   * an MCP Server's tool would be called with (MCP Servers PRD, FR-295).
+   */
+  details: z.string().max(400_000).optional(),
   /** Its one-click actions; an info Notice's need nothing of the Owner. */
   actions: z.array(noticeActionSchema).max(4).default([]),
 });
@@ -117,6 +122,8 @@ export const noticeSchema = z.object({
       url: z.string().optional(),
     }),
   ),
+  /** What it is about word for word, as plain text; null for nothing. */
+  details: z.string().nullable(),
   actions: z.array(noticeActionSchema),
   createdAt: z.iso.datetime({ offset: true }),
   /** When the Owner dismissed it; null otherwise. */

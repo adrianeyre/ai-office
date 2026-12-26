@@ -7,6 +7,8 @@ import {
   bodyContext,
   credentialContext,
   gatewayKeyContext,
+  mcpSealedColumns,
+  mcpSecretContext,
   refreshTokenContext,
 } from "@ai-office/gateway";
 import {
@@ -114,6 +116,12 @@ export const sealedColumns: readonly SealedColumn[] = [
     column: "read_only_token",
     context: (key) => githubConnectionSecretContext(key, "read_only_token"),
   },
+  ...mcpSealedColumns.map((column) => ({
+    table: "mcp_servers",
+    key: "id",
+    column,
+    context: (key: string) => mcpSecretContext(key, column),
+  })),
   {
     table: "connections",
     key: "id",

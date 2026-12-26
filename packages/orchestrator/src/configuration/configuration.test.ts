@@ -752,6 +752,7 @@ const cases: Case[] = [
       expect(await target.configuration.preview(exported)).toEqual({
         changes: [],
         problems: [],
+        needsProof: false,
       });
     },
   ],
@@ -948,9 +949,9 @@ const cases: Case[] = [
         },
         floors: exported.floors.map((floor) => ({ ...floor, spendCaps: [] })),
       };
-      const { changes } = await target.configuration.import(changed);
+      const applied = await target.configuration.import(changed);
       expect(
-        changes.map(({ area, subject, action, fields }) => [
+        applied?.changes.map(({ area, subject, action, fields }) => [
           area,
           subject,
           action,
@@ -1283,6 +1284,7 @@ cases.push(
       expect(await target.configuration.preview(exported)).toEqual({
         changes: [],
         problems: [],
+        needsProof: false,
       });
     },
   ],
