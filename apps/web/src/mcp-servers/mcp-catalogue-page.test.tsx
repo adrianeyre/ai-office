@@ -125,7 +125,20 @@ describe("the MCP Catalogue page", () => {
 
   it("lists every service under its category, with its own MCP documentation", async () => {
     await show();
-    expect(docsLinks()).toHaveLength(mcpCatalogue.length);
+    const links = new Map(
+      docsLinks().map((link) => [
+        link.getAttribute("aria-label"),
+        link.getAttribute("href"),
+      ]),
+    );
+    expect(links).toEqual(
+      new Map(
+        mcpCatalogue.map(({ name, docs }) => [
+          `Docs for ${name}, in a new tab`,
+          docs,
+        ]),
+      ),
+    );
     for (const name of Object.values(mcpCategories)) {
       expect(
         screen.getByRole("heading", { level: 2, name: new RegExp(`^${name}`) }),

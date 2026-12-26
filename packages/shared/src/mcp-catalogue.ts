@@ -290,6 +290,15 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     checked,
   },
   oauth("communication", {
+    id: "avoma",
+    name: "Avoma",
+    about: "Search meetings, transcripts and notes",
+    url: "https://mcp.avoma.com/mcp",
+    docs: "https://help.avoma.com/admins-add-avoma-mcp-connector-in-claude",
+    first:
+      "Avoma needs an Organization or Enterprise plan, or its API Access add-on.",
+  }),
+  oauth("communication", {
     id: "circleback",
     name: "Circleback",
     about: "Search meeting notes, transcripts and action items",
@@ -302,6 +311,15 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     about: "Find and read meeting recordings and summaries",
     url: "https://api.fathom.ai/mcp",
     docs: "https://developers.fathom.ai/mcp-docs",
+  }),
+  oauth("communication", {
+    id: "fellow",
+    name: "Fellow",
+    about: "Search meeting notes, transcripts and action items",
+    url: "https://fellow.app/mcp",
+    docs: "https://help.fellow.ai/en/articles/12622641-fellow-s-mcp-server",
+    first:
+      "A Fellow administrator must turn on its MCP server in Workspace Settings first.",
   }),
   oauth("communication", {
     id: "fireflies",
@@ -318,11 +336,50 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://docs.granola.ai/help-center/sharing/integrations/mcp",
   }),
   oauth("communication", {
+    id: "knock",
+    name: "Knock",
+    about: "Manage notification workflows and messages",
+    url: "https://mcp.knock.app/mcp",
+    docs: "https://docs.knock.app/ai/mcp-server",
+  }),
+  oauth("communication", {
+    id: "krisp",
+    name: "Krisp",
+    about: "Search meeting notes and transcripts",
+    url: "https://mcp.krisp.ai/mcp",
+    docs: "https://help.krisp.ai/hc/en-us/articles/25396920405148-Krisp-MCP",
+  }),
+  oauth("communication", {
+    id: "meetgeek",
+    name: "MeetGeek",
+    about: "Search meeting summaries and transcripts",
+    url: "https://mcp.meetgeek.ai/mcp",
+    docs: "https://docs.meetgeek.ai/mcp/cloud-mcp/setup",
+  }),
+  oauth("communication", {
+    id: "novu",
+    name: "Novu",
+    about: "Manage notification workflows and subscribers",
+    url: "https://{region}/",
+    docs: "https://docs.novu.co/platform/build-with-ai/mcp",
+    blanks: region("Your Novu dashboard's region.", [
+      ["United States", "mcp.novu.co"],
+      ["Europe", "eu.mcp.novu.co"],
+    ]),
+  }),
+  oauth("communication", {
     id: "otter",
     name: "Otter.ai",
     about: "Search and read meeting transcripts",
     url: "https://mcp.otter.ai/mcp",
     docs: "https://help.otter.ai/hc/en-us/articles/35287607569687-Otter-MCP-Server",
+  }),
+  oauth("communication", {
+    id: "quo",
+    name: "Quo",
+    about: "Read calls and messages, and send texts",
+    url: "https://mcp.quo.com/mcp",
+    docs: "https://support.quo.com/core-concepts/integrations/mcp/other-ai-agents",
   }),
   oauth("communication", {
     id: "telnyx",
@@ -541,11 +598,25 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://evernote.com/mcp",
   }),
   oauth("files", {
+    id: "gitbook",
+    name: "GitBook",
+    about: "Search and edit documentation",
+    url: "https://mcp.gitbook.com/mcp",
+    docs: "https://gitbook.com/docs/docs-as-code/gitbook-mcp",
+  }),
+  oauth("files", {
     id: "mem",
     name: "Mem",
     about: "Search, read and write notes",
     url: "https://mcp.mem.ai/mcp",
     docs: "https://docs.mem.ai/mcp/setup",
+  }),
+  oauth("files", {
+    id: "nuclino",
+    name: "Nuclino",
+    about: "Search, read and edit a team's pages",
+    url: "https://api.nuclino.com/mcp",
+    docs: "https://help.nuclino.com/70af7f4f-connect-nuclino-to-ai-assistants-with-mcp",
   }),
   oauth("files", {
     id: "readwise",
@@ -635,11 +706,32 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server",
   }),
   oauth("projects", {
+    id: "everhour",
+    name: "Everhour",
+    about: "Track time and read projects and reports",
+    url: "https://api.everhour.com/mcp",
+    docs: "https://developers.everhour.com/mcp-connect",
+  }),
+  oauth("projects", {
+    id: "fibery",
+    name: "Fibery",
+    about: "Query and update a workspace",
+    url: "https://mcp.fibery.io/mcp",
+    docs: "https://the.fibery.io/@public/User_Guide/Guide/Fibery-MCP-Server-401",
+  }),
+  oauth("projects", {
     id: "monday",
     name: "monday.com",
     about: "Read and change boards, items and updates",
     url: "https://mcp.monday.com/mcp",
     docs: "https://github.com/mondaycom/mcp",
+  }),
+  oauth("projects", {
+    id: "shortcut",
+    name: "Shortcut",
+    about: "Find and update stories, epics and iterations",
+    url: "https://mcp.shortcut.com/mcp",
+    docs: "https://www.shortcut.com/help/integrations/mcp-server/",
   }),
   {
     id: "smartsheet",
@@ -682,6 +774,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     url: "https://mcp.trello.com/v1",
     docs: "https://trello.com/mcp",
   }),
+  oauth("projects", {
+    id: "zenhub",
+    name: "Zenhub",
+    about: "Find and update issues, epics and sprints",
+    url: "https://api.zenhub.com/mcp",
+    docs: "https://developers.zenhub.com/mcp/index.html",
+  }),
 
   // Development
   {
@@ -702,6 +801,34 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     checked,
   },
   oauth("development", {
+    id: "alchemy",
+    name: "Alchemy",
+    about: "Query blockchains and manage apps",
+    url: "https://mcp.alchemy.com/mcp",
+    docs: "https://www.alchemy.com/docs/alchemy-mcp-server",
+  }),
+  oauth("development", {
+    id: "braintrust",
+    name: "Braintrust",
+    about: "Query AI logs, experiments and datasets",
+    url: "https://{region}/mcp",
+    docs: "https://docs.braintrust.dev/integrations/developer-tools/mcp",
+    blanks: region(
+      "Where your Braintrust organization is. Under Settings, Data plane.",
+      [
+        ["United States", "api.braintrust.dev"],
+        ["Europe", "api-eu.braintrust.dev"],
+      ],
+    ),
+  }),
+  oauth("development", {
+    id: "browserstack",
+    name: "BrowserStack",
+    about: "Run and debug tests on real browsers and devices",
+    url: "https://mcp.browserstack.com/mcp",
+    docs: "https://www.browserstack.com/docs/browserstack-mcp-server/get-started/remote-mcp-server",
+  }),
+  oauth("development", {
     id: "buildkite",
     name: "Buildkite",
     about: "Look into pipelines, builds and test results",
@@ -715,12 +842,30 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     url: "https://mcp.clerk.com/mcp",
     docs: "https://clerk.com/docs/guides/ai/mcp/clerk-mcp-server",
   }),
+  oauth("development", {
+    id: "coderabbit",
+    name: "CodeRabbit",
+    about: "Read code reviews and their findings",
+    url: "https://{region}/",
+    docs: "https://docs.coderabbit.ai/api/mcp",
+    blanks: region("Europe if you use CodeRabbit at app.eu.coderabbit.ai.", [
+      ["United States", "mcp.coderabbit.ai"],
+      ["Europe", "mcp.eu.coderabbit.ai"],
+    ]),
+  }),
   open("development", {
     id: "context7",
     name: "Context7",
     about: "Look up current documentation for libraries",
     url: "https://mcp.context7.com/mcp",
     docs: "https://context7.com/docs/resources/all-clients",
+  }),
+  oauth("development", {
+    id: "cubic",
+    name: "cubic",
+    about: "Read code reviews and their findings",
+    url: "https://www.cubic.dev/api/mcp",
+    docs: "https://docs.cubic.dev/ide/mcp-server",
   }),
   open("development", {
     id: "deepwiki",
@@ -737,6 +882,17 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://docs.expo.dev/eas/ai/mcp/",
   }),
   oauth("development", {
+    id: "gitguardian",
+    name: "GitGuardian",
+    about: "Find leaked secrets and manage incidents",
+    url: "https://{region}/mcp",
+    docs: "https://docs.gitguardian.com/ggmcp-docs/installation",
+    blanks: region("Where your GitGuardian workspace is.", [
+      ["United States", "mcp.gitguardian.com"],
+      ["Europe", "mcp.eu1.gitguardian.com"],
+    ]),
+  }),
+  oauth("development", {
     id: "gitlab",
     name: "GitLab",
     about: "Read and change projects, issues and merge requests",
@@ -746,11 +902,60 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
       "This is for GitLab.com. Add a GitLab of your own as another server, at /api/v4/mcp on its address.",
   }),
   oauth("development", {
+    id: "growthbook",
+    name: "GrowthBook",
+    about: "Manage feature flags and experiments",
+    url: "https://mcp.growthbook.io/mcp",
+    docs: "https://docs.growthbook.io/integrations/mcp",
+  }),
+  oauth("development", {
+    id: "inngest",
+    name: "Inngest",
+    about: "Look into functions, runs and events",
+    url: "https://api.inngest.com/mcp",
+    docs: "https://www.inngest.com/docs/ai-dev-tools/mcp",
+  }),
+  oauth("development", {
+    id: "jam",
+    name: "Jam",
+    about: "Read bug reports, with their logs and recordings",
+    url: "https://mcp.jam.dev/mcp",
+    docs: "https://jam.dev/docs/jam-mcp",
+  }),
+  oauth("development", {
     id: "launchdarkly",
     name: "LaunchDarkly",
     about: "Manage feature flags and experiments",
     url: "https://mcp.launchdarkly.com/mcp",
     docs: "https://launchdarkly.com/docs/home/getting-started/mcp-hosted",
+  }),
+  oauth("development", {
+    id: "liveblocks",
+    name: "Liveblocks",
+    about: "Manage rooms, threads and notifications",
+    url: "https://mcp.liveblocks.io/mcp",
+    docs: "https://liveblocks.io/docs/tools/mcp-server",
+  }),
+  oauth("development", {
+    id: "lokalise",
+    name: "Lokalise",
+    about: "Manage translation projects, keys and tasks",
+    url: "https://mcp.lokalise.com/mcp",
+    docs: "https://docs.lokalise.com/en/articles/13547066-setting-up-and-using-the-lokalise-mcp-server",
+  }),
+  oauth("development", {
+    id: "lovable",
+    name: "Lovable",
+    about: "Create and edit apps",
+    url: "https://mcp.lovable.dev",
+    docs: "https://docs.lovable.dev/integrations/lovable-mcp-server",
+  }),
+  oauth("development", {
+    id: "mapbox",
+    name: "Mapbox",
+    about: "Find places, routes and travel times",
+    url: "https://mcp.mapbox.com/mcp",
+    docs: "https://docs.mapbox.com/location-ai/mcp-servers/mcp-server/",
   }),
   open("development", {
     id: "microsoft-learn",
@@ -767,11 +972,32 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://github.com/postmanlabs/postman-mcp-server",
   }),
   oauth("development", {
+    id: "retool",
+    name: "Retool",
+    about: "Build and manage internal apps",
+    url: "https://mcp.retool.com/mcp",
+    docs: "https://docs.retool.com/org-users/guides/mcp",
+  }),
+  oauth("development", {
+    id: "smartling",
+    name: "Smartling",
+    about: "Translate text and manage translation jobs",
+    url: "https://mcp.smartling.com/mcp",
+    docs: "https://help.smartling.com/en-us/articles/16965748-smartling-mcp-server-connect-your-ai-chat-tools-to-smartling",
+  }),
+  oauth("development", {
     id: "socket",
     name: "Socket",
     about: "Check dependencies for supply chain risks",
     url: "https://mcp.socket.dev/",
     docs: "https://docs.socket.dev/docs/remote-socket-mcp",
+  }),
+  oauth("development", {
+    id: "sourcery",
+    name: "Sourcery",
+    about: "Read code reviews and security findings",
+    url: "https://mcp.sourcery.ai/mcp",
+    docs: "https://docs.sourcery.ai/api/mcp-server/",
   }),
   oauth("development", {
     id: "statsig",
@@ -859,11 +1085,25 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://docs.cloud.google.com/kubernetes-engine/docs/how-to/use-gke-mcp",
   }),
   oauth("cloud", {
+    id: "fly-io",
+    name: "Fly.io",
+    about: "Manage apps, machines and volumes",
+    url: "https://mcp.fly.io/",
+    docs: "https://fly.io/mcp/",
+  }),
+  oauth("cloud", {
     id: "heroku",
     name: "Heroku",
     about: "Manage apps, add-ons and databases",
     url: "https://mcp.heroku.com/mcp",
     docs: "https://devcenter.heroku.com/articles/heroku-remote-mcp-server",
+  }),
+  oauth("cloud", {
+    id: "hostinger",
+    name: "Hostinger",
+    about: "Manage websites, domains and servers",
+    url: "https://mcp.hostinger.com/",
+    docs: "https://docs.hostinger.com/getting-started/hostinger-mcp-server",
   }),
   oauth("cloud", {
     id: "netlify",
@@ -896,6 +1136,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://render.com/docs/mcp-server",
     checked,
   },
+  oauth("cloud", {
+    id: "runpod",
+    name: "Runpod",
+    about: "Manage GPU pods and endpoints",
+    url: "https://mcp.runpod.io/",
+    docs: "https://docs.runpod.io/get-started/mcp-servers",
+  }),
 
   // Databases & data
   oauth("data", {
@@ -909,6 +1156,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
       ["Europe", "mcp.eu.amplitude.com"],
     ]),
   }),
+  oauth("data", {
+    id: "baserow",
+    name: "Baserow",
+    about: "Read and update databases",
+    url: "https://api.baserow.io/mcp",
+    docs: "https://baserow.io/user-docs/mcp-server",
+  }),
   googleCloud({
     id: "bigquery",
     name: "BigQuery",
@@ -917,6 +1171,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     host: "bigquery.googleapis.com",
     scope: "bigquery",
     docs: "https://docs.cloud.google.com/bigquery/docs/use-bigquery-mcp",
+  }),
+  open("data", {
+    id: "blockscout",
+    name: "Blockscout",
+    about: "Look into blockchain addresses, tokens and transactions",
+    url: "https://mcp.blockscout.com/mcp",
+    docs: "https://docs.blockscout.com/devs/mcp-server",
   }),
   oauth("data", {
     id: "clickhouse",
@@ -928,11 +1189,27 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
       "In ClickHouse Cloud, open your service, choose Connect, then MCP, and turn it on.",
   }),
   oauth("data", {
+    id: "datahub",
+    name: "DataHub Cloud",
+    about: "Search a data catalogue, its lineage and queries",
+    url: "https://mcp.datahub.com/mcp",
+    docs: "https://docs.datahub.com/docs/features/feature-guides/mcp",
+    first:
+      "DataHub asks for your DataHub Cloud address first, such as acme.acryl.io.",
+  }),
+  oauth("data", {
     id: "digitalocean-databases",
     name: "DigitalOcean Databases",
     about: "Manage database clusters and users",
     url: "https://databases.mcp.digitalocean.com/mcp",
     docs: "https://docs.digitalocean.com/reference/mcp/configure-mcp/",
+  }),
+  oauth("data", {
+    id: "dune",
+    name: "Dune",
+    about: "Query blockchain data",
+    url: "https://api.dune.com/mcp/v1",
+    docs: "https://dune.com/docs/docs/agents/mcp",
   }),
   oauth("data", {
     id: "hex",
@@ -948,6 +1225,20 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
         ["HIPAA", "hc.hex.tech"],
       ],
     ),
+  }),
+  oauth("data", {
+    id: "keboola",
+    name: "Keboola",
+    about: "Query data and manage pipelines",
+    url: "https://{region}/mcp",
+    docs: "https://help.keboola.com/ai/mcp-server/",
+    blanks: region("Your Keboola stack, as in the address you use it at.", [
+      ["AWS US East (N. Virginia)", "mcp.keboola.com"],
+      ["Google Cloud US East (Virginia)", "mcp.us-east4.gcp.keboola.com"],
+      ["AWS Europe (Frankfurt)", "mcp.eu-central-1.keboola.com"],
+      ["Azure North Europe (Ireland)", "mcp.north-europe.azure.keboola.com"],
+      ["Google Cloud Europe (Frankfurt)", "mcp.europe-west3.gcp.keboola.com"],
+    ]),
   }),
   oauth("data", {
     id: "mixpanel",
@@ -1000,6 +1291,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     url: "https://mcp.prisma.io/mcp",
     docs: "https://www.prisma.io/docs/postgres/integrations/mcp-server",
   }),
+  oauth("data", {
+    id: "rudderstack",
+    name: "RudderStack",
+    about: "Look into sources, destinations and events",
+    url: "https://mcp.rudderstack.com/mcp",
+    docs: "https://www.rudderstack.com/docs/ai-features/rudderstack-mcp/connect/",
+  }),
   {
     id: "snowflake",
     name: "Snowflake",
@@ -1047,6 +1345,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     about: "Manage projects, databases and functions",
     url: "https://mcp.supabase.com/mcp",
     docs: "https://supabase.com/docs/guides/getting-started/mcp",
+  }),
+  oauth("data", {
+    id: "upstash",
+    name: "Upstash",
+    about: "Manage Redis databases, queues and workflows",
+    url: "https://mcp.upstash.com/mcp",
+    docs: "https://upstash.com/docs/agent-resources/mcp",
   }),
 
   // Monitoring
@@ -1131,6 +1436,46 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     ]),
   }),
   oauth("monitoring", {
+    id: "embrace",
+    name: "Embrace",
+    about: "Look into mobile and web app crashes and sessions",
+    url: "https://mcp.embrace.io/mcp",
+    docs: "https://embrace.io/docs/mcp/",
+  }),
+  oauth("monitoring", {
+    id: "grafana-cloud",
+    name: "Grafana Cloud",
+    about: "Query metrics, logs, dashboards and alerts",
+    url: "https://mcp.grafana.com/mcp",
+    docs: "https://grafana.com/docs/grafana-cloud/ai-tools/mcp-servers/cloud-mcp/",
+  }),
+  oauth("monitoring", {
+    id: "honeybadger",
+    name: "Honeybadger",
+    about: "Look into errors, uptime and logs",
+    url: "https://{region}/mcp",
+    docs: "https://docs.honeybadger.io/tools/mcp/",
+    blanks: region("Where your Honeybadger account is.", [
+      ["United States", "mcp.honeybadger.io"],
+      ["Europe", "eu-mcp.honeybadger.io"],
+    ]),
+  }),
+  oauth("monitoring", {
+    id: "logz-io",
+    name: "Logz.io",
+    about: "Query logs, metrics and traces",
+    url: "https://{region}/mcp",
+    docs: "https://docs.logz.io/docs/open360/logzio-mcp/",
+    blanks: region("Your Logz.io account's region.", [
+      ["US East (N. Virginia)", "api.logz.io"],
+      ["Europe (Frankfurt)", "api-eu.logz.io"],
+      ["Europe (London)", "api-uk.logz.io"],
+      ["Asia Pacific (Sydney)", "api-au.logz.io"],
+      ["Asia Pacific (Tokyo)", "api-jp.logz.io"],
+      ["Canada", "api-ca.logz.io"],
+    ]),
+  }),
+  oauth("monitoring", {
     id: "new-relic",
     name: "New Relic",
     about: "Query telemetry, alerts and errors",
@@ -1200,6 +1545,25 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     url: "https://mcp.sentry.dev/mcp",
     docs: "https://docs.sentry.io/ai/mcp/",
   }),
+  oauth("monitoring", {
+    id: "uptimerobot",
+    name: "UptimeRobot",
+    about: "Manage monitors and look into downtime",
+    url: "https://mcp.uptimerobot.com/mcp",
+    docs: "https://help.uptimerobot.com/en/articles/12928342-uptimerobot-mcp-integration-guide",
+  }),
+  oauth("monitoring", {
+    id: "vanta",
+    name: "Vanta",
+    about: "Look into compliance tests, controls and risks",
+    url: "https://{region}/mcp",
+    docs: "https://developer.vanta.com/docs/vanta-mcp",
+    blanks: region("Where your Vanta account is.", [
+      ["United States", "mcp.vanta.com"],
+      ["Europe", "mcp.eu.vanta.com"],
+      ["Australia", "mcp.aus.vanta.com"],
+    ]),
+  }),
 
   // Design
   oauth("design", {
@@ -1224,6 +1588,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://www.framer.com/mcp/",
   }),
   oauth("design", {
+    id: "lottiefiles",
+    name: "LottieFiles",
+    about: "Find and create animations",
+    url: "https://mcp.lottiefiles.com/mcp",
+    docs: "https://docs.lottiefiles.com/en/platform/mcp",
+  }),
+  oauth("design", {
     id: "lucid",
     name: "Lucid",
     about: "Find, read and create diagrams",
@@ -1231,6 +1602,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://help.lucid.co/hc/en-us/articles/42578801807508-Integrate-Lucid-with-AI-tools-using-the-Lucid-MCP-server",
     first:
       "On a Team or Enterprise account, a Lucid administrator must turn on MCP access first.",
+  }),
+  oauth("design", {
+    id: "magic-patterns",
+    name: "Magic Patterns",
+    about: "Create and edit interface designs",
+    url: "https://mcp.magicpatterns.com/mcp",
+    docs: "https://www.magicpatterns.com/docs/documentation/features/mcp-server/overview",
   }),
   oauth("design", {
     id: "mermaid",
@@ -1254,6 +1632,20 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     about: "Query and edit content and schemas",
     url: "https://mcp.sanity.io",
     docs: "https://www.sanity.io/docs/compute-and-ai/mcp-server",
+  }),
+  oauth("design", {
+    id: "spline",
+    name: "Spline",
+    about: "Create and edit 3D scenes",
+    url: "https://mcp.spline.design/mcp",
+    docs: "https://docs.spline.design/generate/spline-mcp-server",
+  }),
+  oauth("design", {
+    id: "storyblok",
+    name: "Storyblok",
+    about: "Read and edit content and its structure",
+    url: "https://mcp.storyblok.com/mcp",
+    docs: "https://www.storyblok.com/docs/tooling/mcp-server",
   }),
   oauth("design", {
     id: "webflow",
@@ -1290,6 +1682,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://docs.attio.com/mcp/overview",
   }),
   oauth("sales", {
+    id: "clarify",
+    name: "Clarify",
+    about: "Find and update people, companies and deals",
+    url: "https://api.clarify.ai/mcp",
+    docs: "https://docs.clarify.ai/en/articles/13367278-clarify-mcp",
+  }),
+  oauth("sales", {
     id: "clay",
     name: "Clay",
     about: "Find and enrich people and companies",
@@ -1302,6 +1701,27 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     about: "Find and update leads, contacts and activity",
     url: "https://mcp.close.com/mcp",
     docs: "https://help.close.com/docs/mcp-server",
+  }),
+  oauth("sales", {
+    id: "common-room",
+    name: "Common Room",
+    about: "Find people and companies, and their buying signals",
+    url: "https://mcp.commonroom.io/mcp",
+    docs: "https://www.commonroom.io/docs/using-common-room/mcp-server/",
+  }),
+  oauth("sales", {
+    id: "coresignal",
+    name: "Coresignal",
+    about: "Search company, employee and job data",
+    url: "https://mcp.coresignal.com/mcp/v2",
+    docs: "https://docs.coresignal.com/self-service/mcp",
+  }),
+  oauth("sales", {
+    id: "folk",
+    name: "folk",
+    about: "Find and update contacts, companies and deals",
+    url: "https://mcp.folk.app/mcp",
+    docs: "https://help.folk.app/en/articles/15503108-mcp-how-to-connect-folk-to-claude",
   }),
   {
     id: "hubspot",
@@ -1327,6 +1747,36 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     about: "Find and verify professional email addresses",
     url: "https://mcp.hunter.io/mcp",
     docs: "https://hunter.io/api-documentation/v2",
+  }),
+  oauth("sales", {
+    id: "instantly",
+    name: "Instantly",
+    about: "Manage email campaigns, leads and replies",
+    url: "https://mcp.instantly.ai",
+    docs: "https://developer.instantly.ai/mcp/quickstart",
+    first:
+      "You need to be an Owner, Admin or Editor of the Instantly workspace.",
+  }),
+  oauth("sales", {
+    id: "onepagecrm",
+    name: "OnePageCRM",
+    about: "Find and update contacts, deals and actions",
+    url: "https://app.onepagecrm.com/mcp",
+    docs: "https://developer.onepagecrm.com/mcp/overview/",
+  }),
+  oauth("sales", {
+    id: "streak",
+    name: "Streak",
+    about: "Find and update pipelines, boxes and contacts",
+    url: "https://api.streak.com/mcp",
+    docs: "https://developer.streak.com/ai/mcp",
+  }),
+  oauth("sales", {
+    id: "sybill",
+    name: "Sybill",
+    about: "Search sales calls and deals",
+    url: "https://mcp.sybill.ai/mcp",
+    docs: "https://help.sybill.ai/en/articles/16497554-use-ask-sybill-through-the-api-and-mcp",
   }),
   oauth("sales", {
     id: "zoominfo",
@@ -1394,6 +1844,24 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://developers.klaviyo.com/en/docs/connect_to_the_klaviyo_mcp_server",
   }),
   oauth("marketing", {
+    id: "listen-labs",
+    name: "Listen Labs",
+    about: "Run customer interviews and read their findings",
+    url: "https://{region}/mcp",
+    docs: "https://docs.listenlabs.com/mcp-docs/connect",
+    blanks: region("Europe if you use Listen Labs at eu.listenlabs.com.", [
+      ["United States", "mcp.listenlabs.ai"],
+      ["Europe", "mcp.eu.listenlabs.com"],
+    ]),
+  }),
+  oauth("marketing", {
+    id: "local-falcon",
+    name: "Local Falcon",
+    about: "Track rankings in local and AI search",
+    url: "https://mcp.localfalcon.com",
+    docs: "https://docs.localfalcon.com/mcp",
+  }),
+  oauth("marketing", {
     id: "mailchimp",
     name: "Mailchimp",
     about: "Manage audiences and campaigns",
@@ -1408,6 +1876,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://developers.mailerlite.com/mcp/",
   }),
   oauth("marketing", {
+    id: "peec-ai",
+    name: "Peec AI",
+    about: "Track how AI search mentions a brand",
+    url: "https://api.peec.ai/mcp",
+    docs: "https://docs.peec.ai/mcp",
+  }),
+  oauth("marketing", {
     id: "semrush",
     name: "Semrush",
     about: "Research keywords, traffic and competitors",
@@ -1420,6 +1895,14 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     about: "Research website traffic and markets",
     url: "https://mcp.similarweb.com",
     docs: "https://docs.similarweb.com/api-v5/mcp/mcp-setup",
+  }),
+  oauth("marketing", {
+    id: "sprig",
+    name: "Sprig",
+    about: "Create surveys and read their results",
+    url: "https://mcp.sprig.com/mcp",
+    docs: "https://docs.sprig.com/docs/native-ai/sprig-mcp",
+    first: "A Sprig administrator must turn on its MCP server first.",
   }),
   oauth("marketing", {
     id: "supermetrics",
@@ -1442,8 +1925,36 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     url: "https://api.typeform.com/mcp",
     docs: "https://www.typeform.com/mcp",
   }),
+  oauth("marketing", {
+    id: "typefully",
+    name: "Typefully",
+    about: "Draft, schedule and publish social media posts",
+    url: "https://mcp.typefully.com/mcp",
+    docs: "https://support.typefully.com/en/articles/13128440-typefully-mcp-server",
+  }),
+  oauth("marketing", {
+    id: "windsor-ai",
+    name: "Windsor.ai",
+    about: "Query marketing data from many platforms",
+    url: "https://mcp.windsor.ai/",
+    docs: "https://windsor.ai/documentation/mcp/",
+  }),
+  oauth("marketing", {
+    id: "zernio",
+    name: "Zernio",
+    about: "Schedule and publish social media posts",
+    url: "https://mcp.zernio.com/v2/mcp",
+    docs: "https://docs.zernio.com/mcp",
+  }),
 
   // Support
+  oauth("support", {
+    id: "chatbase",
+    name: "Chatbase",
+    about: "Manage support agents and read conversations",
+    url: "https://mcp.chatbase.co/api/mcp",
+    docs: "https://www.chatbase.com/docs/developer-guides/mcp",
+  }),
   {
     id: "front",
     name: "Front",
@@ -1477,6 +1988,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     url: "https://mcp.usepylon.com/",
     docs: "https://docs.usepylon.com/pylon-docs/integrations/pylon-mcp",
   }),
+  oauth("support", {
+    id: "respond-io",
+    name: "respond.io",
+    about: "Manage contacts and conversations",
+    url: "https://mcp.respond.io/mcp",
+    docs: "https://respond.io/help/integrations/model-context-protocol-mcp",
+  }),
 
   // Finance & payments
   oauth("finance", {
@@ -1487,6 +2005,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://mcp.alphavantage.co/",
   }),
   oauth("finance", {
+    id: "bitrefill",
+    name: "Bitrefill",
+    about: "Find and buy gift cards and top-ups",
+    url: "https://api.bitrefill.com/mcp",
+    docs: "https://docs.bitrefill.com/docs/ecommerce-mcp",
+  }),
+  oauth("finance", {
     id: "brex",
     name: "Brex",
     about: "Look into expenses, cards and accounts",
@@ -1494,6 +2019,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://developer.brex.com/docs/mcp/",
     first:
       "A Brex administrator must accept the Developer API agreement first, under Settings, Developer.",
+  }),
+  oauth("finance", {
+    id: "chartmogul",
+    name: "ChartMogul",
+    about: "Query subscription revenue and customers",
+    url: "https://mcp.chartmogul.com/",
+    docs: "https://chartmogul.com/integrations/mcp/",
   }),
   open("finance", {
     id: "coingecko",
@@ -1522,6 +2054,20 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     about: "Look into payments, orders and balances",
     url: "https://mcp.mollie.com/mcp",
     docs: "https://docs.mollie.com/docs/mollie-mcp-server",
+  }),
+  oauth("finance", {
+    id: "nominal",
+    name: "Nominal",
+    about: "Query accounts and financial reports",
+    url: "https://api.nominal.so/mcp",
+    docs: "https://support.nominal.so/articles/1361002688-connecting-nominal-to-your-ai-assistant-mcp",
+  }),
+  oauth("finance", {
+    id: "orb",
+    name: "Orb",
+    about: "Look into customers, subscriptions and usage",
+    url: "https://mcp.withorb.com/mcp",
+    docs: "https://docs.withorb.com/api-reference/mcp-server",
   }),
   oauth("finance", {
     id: "paddle",
@@ -1575,11 +2121,25 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
 
   // Automation
   oauth("automation", {
+    id: "browse-ai",
+    name: "Browse AI",
+    about: "Run robots that read and watch websites",
+    url: "https://mcp.browse.ai/mcp",
+    docs: "https://help.browse.ai/en/articles/19106341-how-to-connect-browse-ai-to-your-ai-agent-mcp",
+  }),
+  oauth("automation", {
     id: "ifttt",
     name: "IFTTT",
     about: "Run and manage Applets",
     url: "https://ifttt.com/mcp",
     docs: "https://ifttt.com/mcp",
+  }),
+  oauth("automation", {
+    id: "lindy",
+    name: "Lindy",
+    about: "Manage and run AI assistants",
+    url: "https://api.lindy.ai/mcp",
+    docs: "https://docs.lindy.ai/integrations/lindy-mcp-server",
   }),
   oauth("automation", {
     id: "make",
@@ -1603,6 +2163,20 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
         hint: "The start of your n8n address, before .app.n8n.cloud.",
       },
     ],
+  }),
+  oauth("automation", {
+    id: "relevance-ai",
+    name: "Relevance AI",
+    about: "Build and run AI agents and tools",
+    url: "https://mcp.relevanceai.com/",
+    docs: "https://relevanceai.com/docs/integrations/mcp/mcp-server",
+  }),
+  oauth("automation", {
+    id: "stackone",
+    name: "StackOne",
+    about: "Use actions in connected business apps",
+    url: "https://mcp.stackone.com/mcp",
+    docs: "https://docs.stackone.com/embed/call-actions/mcp",
   }),
   oauth("automation", {
     id: "trigger-dev",
@@ -1634,6 +2208,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     url: "https://mcp.brightdata.com/mcp",
     docs: "https://github.com/brightdata/brightdata-mcp",
   }),
+  oauth("search", {
+    id: "consensus",
+    name: "Consensus",
+    about: "Search scientific papers",
+    url: "https://mcp.consensus.app/mcp",
+    docs: "https://docs.consensus.app/core-features/mcp",
+  }),
   open("search", {
     id: "exa",
     name: "Exa",
@@ -1648,6 +2229,13 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     url: "https://mcp.firecrawl.dev/v2/mcp",
     docs: "https://docs.firecrawl.dev/mcp-server",
   }),
+  oauth("search", {
+    id: "hyperbrowser",
+    name: "Hyperbrowser",
+    about: "Read, crawl and act on web pages",
+    url: "https://mcp.hyperbrowser.ai/mcp",
+    docs: "https://www.hyperbrowser.ai/docs/mcp/overview",
+  }),
   open("search", {
     id: "jina",
     name: "Jina AI",
@@ -1657,6 +2245,20 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     first:
       "Reading pages needs no account. Some of its tools need a Jina API key: to use those, add it as another server, with the key as its token.",
   }),
+  oauth("search", {
+    id: "newsapi-ai",
+    name: "NewsAPI.ai",
+    about: "Search news articles and events",
+    url: "https://mcp.newsapi.ai/mcp",
+    docs: "https://newsapi.ai/documentation?tab=newsapi_mcp",
+  }),
+  oauth("search", {
+    id: "octoparse",
+    name: "Octoparse",
+    about: "Run tasks that collect data from websites",
+    url: "https://mcp.octoparse.com",
+    docs: "https://docs.octoparse.com/en/mcp",
+  }),
   open("search", {
     id: "parallel-search",
     name: "Parallel Search",
@@ -1665,11 +2267,60 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://docs.parallel.ai/integrations/mcp/search-mcp",
   }),
   oauth("search", {
+    id: "perplexity",
+    name: "Perplexity",
+    about: "Search the web and research questions",
+    url: "https://api.perplexity.ai/mcp",
+    docs: "https://docs.perplexity.ai/docs/getting-started/integrations/mcp-server",
+  }),
+  oauth("search", {
+    id: "scite",
+    name: "Scite",
+    about: "Search scientific papers and how they are cited",
+    url: "https://api.scite.ai/mcp",
+    docs: "https://docs.scite.ai/mcp/overview",
+  }),
+  oauth("search", {
+    id: "scrapfly",
+    name: "Scrapfly",
+    about: "Read web pages and take screenshots",
+    url: "https://mcp.scrapfly.io/mcp",
+    docs: "https://scrapfly.io/docs/mcp/getting-started",
+  }),
+  oauth("search", {
+    id: "simplescraper",
+    name: "Simplescraper",
+    about: "Collect data from web pages",
+    url: "https://mcp.simplescraper.io/mcp",
+    docs: "https://simplescraper.io/docs/mcp-server",
+  }),
+  oauth("search", {
+    id: "supadata",
+    name: "Supadata",
+    about: "Read video transcripts and web pages",
+    url: "https://api.supadata.ai/mcp",
+    docs: "https://docs.supadata.ai/integrations/mcp",
+  }),
+  oauth("search", {
     id: "tavily",
     name: "Tavily",
     about: "Search, read and crawl the web",
     url: "https://mcp.tavily.com/mcp/",
     docs: "https://docs.tavily.com/documentation/mcp",
+  }),
+  oauth("search", {
+    id: "tinyfish",
+    name: "TinyFish",
+    about: "Search, read and act on web pages",
+    url: "https://agent.tinyfish.ai/mcp",
+    docs: "https://docs.tinyfish.ai/mcp-integration",
+  }),
+  oauth("search", {
+    id: "webscraping-ai",
+    name: "WebScraping.AI",
+    about: "Read web pages and ask about them",
+    url: "https://mcp.webscraping.ai/mcp",
+    docs: "https://webscraping.ai/integrations/mcp-server",
   }),
   oauth("search", {
     id: "you-com",
@@ -1681,11 +2332,39 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
 
   // AI & media
   oauth("media", {
+    id: "assemblyai",
+    name: "AssemblyAI",
+    about: "Transcribe and understand audio",
+    url: "https://mcp.assemblyai.com/mcp",
+    docs: "https://www.assemblyai.com/docs/mcp-server",
+  }),
+  oauth("media", {
+    id: "cartesia",
+    name: "Cartesia",
+    about: "Create speech and manage voices",
+    url: "https://mcp.cartesia.ai/mcp",
+    docs: "https://docs.cartesia.ai/tools/ai/mcp",
+  }),
+  oauth("media", {
+    id: "deepl",
+    name: "DeepL",
+    about: "Translate and improve text",
+    url: "https://mcp.deepl.com/v1/mcp",
+    docs: "https://developers.deepl.com/docs/mcp",
+  }),
+  oauth("media", {
     id: "fal",
     name: "fal",
     about: "Find and run image, video and audio models",
     url: "https://mcp.fal.ai/mcp",
     docs: "https://docs.fal.ai/model-apis/mcp",
+  }),
+  oauth("media", {
+    id: "hedra",
+    name: "Hedra",
+    about: "Create video, images and speech",
+    url: "https://mcp.hedra.com",
+    docs: "https://www.hedra.com/docs/pages/developer/v3/mcp",
   }),
   oauth("media", {
     id: "heygen",
@@ -1702,11 +2381,53 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://huggingface.co/docs/hub/en/hf-mcp-server",
   }),
   oauth("media", {
+    id: "ideogram",
+    name: "Ideogram",
+    about: "Create and edit images",
+    url: "https://mcp.ideogram.ai/mcp",
+    docs: "https://developer.ideogram.ai/ideogram-api/mcp-server",
+  }),
+  oauth("media", {
     id: "invideo",
     name: "invideo AI",
     about: "Create videos",
     url: "https://mcp.invideo.io/mcp",
     docs: "https://docs.invideo.io/reference/mcp-tools",
+  }),
+  oauth("media", {
+    id: "krea",
+    name: "Krea",
+    about: "Create images and video",
+    url: "https://api.krea.ai/mcp",
+    docs: "https://www.krea.ai/docs/developers/mcp",
+  }),
+  oauth("media", {
+    id: "mux",
+    name: "Mux",
+    about: "Manage video and see how it plays",
+    url: "https://mcp.mux.com",
+    docs: "https://www.mux.com/docs/integrations/mcp-server",
+  }),
+  oauth("media", {
+    id: "openrouter",
+    name: "OpenRouter",
+    about: "Compare and try AI models",
+    url: "https://mcp.openrouter.ai/mcp",
+    docs: "https://openrouter.ai/docs/guides/overview/mcp-server",
+  }),
+  oauth("media", {
+    id: "photoroom",
+    name: "Photoroom",
+    about: "Edit product photos and their backgrounds",
+    url: "https://mcp.photoroom.com/mcp",
+    docs: "https://help.photoroom.com/en/articles/15277320-what-is-the-photoroom-mcp",
+  }),
+  oauth("media", {
+    id: "recraft",
+    name: "Recraft",
+    about: "Create and edit images and vector art",
+    url: "https://mcp.recraft.ai/mcp",
+    docs: "https://www.recraft.ai/docs/mcp-reference/getting-started",
   }),
   oauth("media", {
     id: "replicate",
@@ -1716,11 +2437,46 @@ export const mcpCatalogue: readonly McpCatalogueEntry[] = [
     docs: "https://replicate.com/docs/reference/mcp",
   }),
   oauth("media", {
+    id: "restream",
+    name: "Restream",
+    about: "Manage live streams and their channels",
+    url: "https://mcp.restream.io/mcp",
+    docs: "https://restream.io/mcp/docs-connect",
+  }),
+  oauth("media", {
     id: "runway",
     name: "Runway",
     about: "Create images and video",
     url: "https://dev.runwayml.com/mcp",
     docs: "https://docs.dev.runwayml.com/guides/mcp",
+  }),
+  oauth("media", {
+    id: "submagic",
+    name: "Submagic",
+    about: "Add captions to videos and edit them",
+    url: "https://api.submagic.co/mcp",
+    docs: "https://docs.submagic.co/mcp-server",
+  }),
+  oauth("media", {
+    id: "synthesia",
+    name: "Synthesia",
+    about: "Create avatar videos",
+    url: "https://mcp.synthesia.io/mcp",
+    docs: "https://developers.synthesia.io/docs/synthesia-mcp",
+  }),
+  oauth("media", {
+    id: "tavus",
+    name: "Tavus",
+    about: "Create and manage video agents",
+    url: "https://mcp.tavus.io/mcp",
+    docs: "https://docs.tavus.io/sections/agent-tools/mcp-server",
+  }),
+  oauth("media", {
+    id: "vapi",
+    name: "Vapi",
+    about: "Build and manage voice agents",
+    url: "https://mcp.vapi.ai/mcp",
+    docs: "https://docs.vapi.ai/sdk/mcp-server",
   }),
 ];
 
