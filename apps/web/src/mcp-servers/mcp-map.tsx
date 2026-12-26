@@ -435,7 +435,7 @@ const Callers = memo(function Callers({
           ) : (
             <Ban aria-hidden className="size-4 shrink-0 opacity-70" />
           )}
-          <span className="min-w-0 truncate font-medium">{each.name}</span>
+          <span className="min-w-0 truncate font-medium">{each.name}</span>{" "}
           <span className="ml-auto min-w-0 shrink-[2] truncate text-xs text-muted-foreground">
             {each.disabled ? "Off" : (each.role ?? "")}
           </span>
@@ -486,11 +486,11 @@ function ServerNode({
         aria-label={[
           server.name,
           mcpServerStateNames[server.state],
+          ...(review === 0 ? [] : [`${String(review)} to review`]),
           ...(server.error === null
             ? []
             : [mcpErrorWords(server.error.kind, server.name).what]),
           toolsText(server),
-          ...(review === 0 ? [] : [`${plural(review, "tool")} to review`]),
           server.access.length === 0
             ? "nobody may use it"
             : `${plural(server.access.length, "caller")} may use it`,
@@ -510,7 +510,7 @@ function ServerNode({
         <Port side="left" joined={server.access.length > 0} />
         <ServiceIcon service={server.service} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold">{server.name}</span>
+          <span className="block truncate font-semibold">{server.name}</span>{" "}
           <span
             className={cn(
               "mt-0.5 flex items-center gap-1 text-xs font-medium",
@@ -528,8 +528,8 @@ function ServerNode({
               {mcpServerStateNames[server.state]}
               {review > 0 && (
                 <span className="font-normal text-foreground">
-                  {" "}
-                  · {review} to review
+                  <span aria-hidden> · </span>
+                  {review} to review
                 </span>
               )}
             </span>

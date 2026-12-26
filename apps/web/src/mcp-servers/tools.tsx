@@ -29,6 +29,7 @@ import {
   mcpServerPath,
   readMcpError,
 } from "./queries.ts";
+import { SavedNote } from "./saved-note.tsx";
 
 // A server's tools (MCP Servers PRD, FR-287 to FR-290): each is allow, ask
 // or off for every caller with access. Everything a tool says of itself is
@@ -405,9 +406,7 @@ export function ToolSettings({ server }: { server: McpServer }) {
         </div>
       )}
       {said !== undefined && changes.length === 0 && (
-        <p role="status" className="text-sm">
-          {said}
-        </p>
+        <SavedNote>{said}</SavedNote>
       )}
     </form>
   );

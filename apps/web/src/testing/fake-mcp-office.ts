@@ -244,7 +244,7 @@ export function createFakeMcpOffice() {
     ) {
       change(serverId, {
         state,
-        stateSince: iso(),
+        stateSince: iso(Date.now() - (error === undefined ? 0 : 4 * minute)),
         signedIn: state !== "sign_in_needed",
         latencyMs: state === "slow" ? 6400 : 240,
         lastCheckedAt: iso(),

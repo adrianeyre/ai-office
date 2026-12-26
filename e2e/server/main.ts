@@ -90,6 +90,13 @@ const run = async (request: ControlRequest): Promise<ControlResult> => {
       }
       return prompt;
     }
+    case "agentGatewayAccess": {
+      const access = await office.agentGatewayAccess(request.agentId);
+      if (access === undefined) {
+        throw new Error(`${request.agentId} has no Gateway Key.`);
+      }
+      return { key: access.key, mcp: access.mcp === true };
+    }
     case "recordGatewayRequests":
       for (const seeded of request.requests) {
         await office.requestHistory.record({

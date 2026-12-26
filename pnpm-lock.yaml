@@ -438,6 +438,9 @@ importers:
       '@ai-office/github':
         specifier: workspace:*
         version: link:../packages/github
+      '@ai-office/mcp-testing':
+        specifier: workspace:*
+        version: link:../packages/mcp-testing
       '@ai-office/server':
         specifier: workspace:*
         version: link:../apps/server

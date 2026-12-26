@@ -663,7 +663,7 @@ the Owner changes a period:
 | Rule | Deletes | Default | At least |
 | --- | --- | --- | --- |
 | Request and response bodies | `gateway_request_bodies`; the requests stay | 7 days | 0 days |
-| Requests and usage | `gateway_requests` (with their bodies) and AI Accounts' usage-window readings (`ai_account_usage`) | 90 days | 32 days |
+| Requests and usage | `gateway_requests` (with their bodies), AI Accounts' usage-window readings (`ai_account_usage`) and calls to MCP Servers (`mcp_calls`) | 90 days | 32 days |
 | Activity Feed and Notices | `events`, Notices dismissed or acted on before then, and `sign_in_events` | 365 days | 30 days |
 | Connection deliveries | Connections' finished deliveries (`connection_deliveries`); those still waiting to go stay | 90 days | 1 day |
 | Scorecard records | The Scorecard's records (`scorecard_records`), by when their work ended (Scorecards PRD, FR-127): they outlive the events and requests they were built from | 365 days | 90 days |
@@ -700,7 +700,8 @@ moved, copied or rebuilt.
 - **What is in it:** the office's settings (Git identity, intake,
   sandboxes, body storage, load balancing, retries, usage throttling, the
   prompt-cache TTL, Token Caps and retention), each AI Provider's default
-  Model, the Owner's Model prices, the office-wide memory, the Skill
+  Model, the Owner's Model prices, the [MCP Servers](ai-gateway.md#mcp-servers)
+  with their tools' settings, the office-wide memory, the Skill
   library with each Skill's files, the Role library (every Role, built in,
   brought by a Floor Template or the Owner's own, with its Stage,
   instructions, Skills, desk dressing and suggested AI Provider and
@@ -716,7 +717,7 @@ moved, copied or rebuilt.
   exported before these took their defaults: no Owner-only Paths, every
   Size, no Recurring Goals. The settings shown
   in AI Settings are in it as well as General Settings'.
-- **Never a credential.** AI Accounts, Gateway Keys, the password, TOTP,
+- **Never a credential.** AI Accounts, Gateway Keys, MCP Servers' sign-ins, the password, TOTP,
   [Floor Secrets](floors-and-agents.md#floor-secrets) and anything sealed
   with `ENCRYPTION_KEY` are not in it, and an import never sets them. The
   whole file passes the central redactor, so a secret typed into a free-text field
@@ -746,6 +747,11 @@ moved, copied or rebuilt.
 - **Role instructions reach models** (ADR 0003), so the preview marks each
   Role whose instructions it adds or changes: read them in the file before
   importing it.
+- **Imported MCP Servers wait for you.** Each arrives paused, with every
+  tool off, its exported settings shown as suggestions, and allowed for
+  nobody, until you sign in to it and confirm. For one of the same name
+  here, an import changes only its limits, never its address or tools. Who
+  may use a server is never exported.
 - **Imported Skills wait for review** (FR-76), as uploaded ones do: they
   arrive disabled, and one whose files differ from the Skill of its name
   here replaces it and waits too.

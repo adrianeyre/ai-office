@@ -18,6 +18,7 @@ import { OwnerProofFields, useOwnerProof } from "../owner-proof.tsx";
 import { sessionQuery } from "../session.ts";
 import { namesText } from "./look.tsx";
 import { mcpOverviewQuery, readMcpError } from "./queries.ts";
+import { SavedNote } from "./saved-note.tsx";
 
 // Who may use what (MCP Servers PRD, FR-284 to FR-286, FR-290, FR-291):
 // the same switches on the MCP Servers page, in an Agent's settings and on
@@ -356,9 +357,7 @@ export function AccessSwitches({
         </div>
       )}
       {said !== undefined && turned.length === 0 && (
-        <p role="status" className="text-sm">
-          {said}
-        </p>
+        <SavedNote>{said}</SavedNote>
       )}
     </form>
   );

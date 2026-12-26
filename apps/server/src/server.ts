@@ -222,6 +222,14 @@ export interface RunningOffice {
   readonly intake?: Intake;
   /** Every request through the AI Gateway (FR-44). */
   readonly requestHistory: RequestHistory;
+  /**
+   * An Agent's way to the Gateway, as its sandbox or its Manager chat's
+   * session is given it: its Gateway Key, and whether it is told of the
+   * Gateway's MCP address. For the end-to-end tests, which have no Docker.
+   */
+  readonly agentGatewayAccess: (
+    agentId: string,
+  ) => Promise<GatewayAccess | undefined>;
 }
 
 /** What a test may put in place of what AI Office starts itself. */
@@ -2686,6 +2694,7 @@ export async function startOffice(
     events,
     notices,
     requestHistory,
+    agentGatewayAccess: (agentId) => gatewayAccessOf(config.publicUrl, agentId),
     intake,
   };
 }

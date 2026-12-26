@@ -366,7 +366,8 @@ recorded. The key is checked as the request arrives, before its body is
 read, so a caller without one never has the Gateway take in a body of up
 to its 32 MiB limit; a path the Gateway does not serve is answered `404`
 before its body too (pen-testing I2-2). A key is `aio_gk_` and 43 random
-characters; it only calls models, and opens nothing else in AI Office.
+characters; it calls models, and the tools of the
+[MCP Servers](#mcp-servers) you allow it, and opens nothing else in AI Office.
 
 Keys presented at `/v1` on AI Office's address are limited per client, as
 [sign-ins](running.md#signing-in) are, by the same client address (so
@@ -633,6 +634,155 @@ How the Gateway answers a page:
   development database needs `pnpm db:reset`. A change is a
   `config.changed` event naming `gatewayKeys.browserAccess`, never the
   origins.
+
+### MCP Servers
+
+Agents and your own tools can use outside services, such as Slack and
+Gmail, through MCP Servers you add
+([PRD](../product-requirements-document/mcp-servers.md),
+[ADR 0027](../architectural-decision-record/0027-mcp-calls-go-through-the-gateway-to-hosted-servers.md)).
+Every call goes through the AI Gateway, which checks it, adds the
+service's credential, forwards it and records it. AI Office never runs an
+MCP server: each is hosted elsewhere and reached at its address.
+
+![The MCP Servers page: Agents by Floor and API keys on the left, AI Office in the middle, and seven working servers on the right, with a line for each access given](../images/mcp-servers.png)
+
+The **MCP Servers** page (`/mcp-servers`) is a live map. A line is an
+access you gave. A pulse travels along it only when a real call is made.
+Choose an Agent, a key or a server to light its lines and open its panel.
+**Table** shows the same, and is what a phone gets.
+
+#### Adding one
+
+**Add an MCP Server** offers a gallery (Slack, Gmail, Google Drive, Google
+Calendar, GitHub, Notion, Linear and Atlassian), with what to do at each
+service first, and **Another server** for any address. Adding one needs
+your password, or whatever else you sign in with, again. AI Office
+connects, lists the server's tools, or says why it could not.
+
+- **Signing in.** **Sign in at the service** uses OAuth with PKCE. Where
+  the service registers apps by itself, there is nothing to fill in.
+  Otherwise register an app of your own there with the callback address
+  the form shows (`<PUBLIC_URL>/mcp-servers/callback`), and paste its
+  client ID and secret. **Paste a token** and **No sign-in** are the other
+  two. Access is renewed before it expires.
+- **The address** is `https://`, and is refused if it is, resolves to or
+  redirects to an internal host, as any address you give is
+  ([Internal addresses](#internal-addresses)). List a server of your own in
+  `ALLOWED_INTERNAL_HOSTS`.
+- **Versions.** AI Office speaks MCP 2026-07-28, and the earlier versions
+  that keep a session.
+- **Twice, for two accounts.** Add the same service again under another
+  name.
+- **Credentials** are sealed with `ENCRYPTION_KEY`, sent only to their own
+  server, and never shown again. They reach no sandbox, Model, caller, log
+  or export.
+
+#### Tools, and who may use them
+
+Everything starts off: every tool, and access for every Agent and key.
+
+- **Each tool** is **Allow**, **Ask me** or **Off**, for everyone who may
+  use the server. AI Office suggests allowing tools the server says only
+  read, and asking for the rest. The label is the server's own word, so
+  check it. A tool the server adds later starts off. One whose description
+  or inputs change goes off until you review what changed. Both raise a
+  Notice.
+- **Access** is a switch for each Agent and API key. The same switch is on
+  the server's panel, in an Agent's settings (**MCP Servers**) and on a
+  key's card in API Key Management. Reviewers, the Communications Agent and
+  the Terminal cannot use tools; the page says why. A Manager uses them in
+  its chat, where its AI Provider gives it a session.
+- **Loosening needs proof.** Giving access, and moving a tool towards
+  Allow, ask for your password again. A session begun with an API key
+  cannot do either. Tightening never asks. Every change applies from the
+  next call.
+- **An API key acts as you.** Whoever holds an allowed key uses the service
+  as the account you signed in with. Give an app its own key.
+- **A warning** shows when one Agent can both read outside content and act
+  without asking. Something it reads, such as an email, could then make it
+  act. **Ask me** on what sends or changes is the safeguard.
+
+#### When a tool asks
+
+The call waits while a Notice shows who wants to use which tool, and its
+exact inputs. **Allow once** runs that one call with those inputs.
+**Refuse** tells the caller. After 10 minutes, or if AI Office restarts,
+the caller is told it was not answered. Removing the access, or pausing or
+removing the server, refuses the calls that wait.
+
+#### When something breaks
+
+![The map with Slack not working: its line is broken at the server, and its panel says what happened, since when, who it affects and what to press](../images/mcp-servers-error.png)
+
+A server is **Working**, **Slow** (over 5 seconds to answer), **Sign-in
+needed**, **Not working**, **Paused** or **Checking**. AI Office knows from
+real calls, from a check every 5 minutes that only lists tools, and from
+**Test now**. Two failures in a row make a server Not working. A refused
+sign-in shows at once. A tool's own error marks only its call.
+
+- **The line breaks where it went wrong**: at the caller (over its limit,
+  say), at AI Office, or at the server. Press the mark for the error: what
+  happened, since when, who it affects, and a button for what to do. The
+  service's own words are under **Details**. It mends by itself once a call
+  or a check works.
+- **One Notice** for each server that needs a sign-in or stops working. It
+  closes itself on recovery.
+- **Callers** are told in plain words, and whether to try again.
+- **Pause** refuses calls at once and keeps the set-up. **Remove** shows
+  who loses access, then deletes the credentials and access. The sign-in is
+  withdrawn at the service where it can be; otherwise the page says to do
+  it there. Records of past calls stay.
+
+#### Limits and records
+
+Each caller may make 60 calls a minute to each server, and a result may be
+1 MB. Change both in the server's **Settings**. A caller over one is told
+which.
+
+Each call's caller, server, tool, outcome, time and redacted inputs are
+kept as long as [requests' metadata](running.md#retention). What the tool
+answered is never stored. Agents' calls are also in the Activity Feed;
+your own tools' are only in the server's **Calls**.
+
+#### Connecting an MCP client
+
+Any MCP client that speaks Streamable HTTP can use the servers you allow
+its Gateway Key:
+
+- **Address:** `<your AI Office address>/v1/mcp`
+- **Header:** `Authorization: Bearer aio_gk_…`
+
+It lists only the tools that key may use now, each named with its server,
+such as `gmail__search_threads`. For example:
+
+```bash
+# Claude Code
+claude mcp add --transport http office https://office.example.com/v1/mcp \
+  --header "Authorization: Bearer $AI_OFFICE_KEY"
+
+# Codex, in ~/.codex/config.toml
+[mcp_servers.office]
+url = "https://office.example.com/v1/mcp"
+bearer_token_env_var = "AI_OFFICE_KEY"
+tool_timeout_sec = 720
+```
+
+Give the client a tool timeout of at least 12 minutes if any tool is set
+to **Ask me**. The key's card shows how many MCP calls it has made and when
+it last made one. Disable or revoke the key and its next call is refused.
+A web page cannot use this address, whatever the key's
+[Browser access](#browser-access).
+
+#### In a sandbox
+
+An allowed Agent's sandbox is given the Gateway's MCP address and nothing
+else new. It uses the Gateway Key it already holds, and reaches no new
+host. Claude Code, Codex and opencode each get it as a server named
+`office`. MCP servers a repository names, such as in `.mcp.json`, stay
+ignored. What a tool answers reaches the Agent marked as untrusted data,
+and an Agent's calls go through the
+[tool-call screen](#the-decision-model) like its others.
 
 ### AI Accounts
 

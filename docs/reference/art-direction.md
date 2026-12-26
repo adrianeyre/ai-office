@@ -240,6 +240,60 @@ composer tone-maps, the renderer's own tone mapping is off and the
 - **Reduced motion** (PRD §7) changes no effect; it is about how things
   move, not how they look.
 
+## The MCP Servers map
+
+How the map on the MCP Servers page looks
+([PRD](../product-requirements-document/mcp-servers.md) FR-303 to FR-307).
+It is a page, not the 3D scene, so it uses the app's own colours and type.
+
+**Awaiting the Owner's approval** (issue #155). What is recorded here is
+what was built and is put to the Owner; once approved, this line says so,
+with the date. Try it with
+`pnpm --filter @ai-office/web prototype:serve`.
+
+![Every state at once: working, slow, sign-in needed, not working and paused](../images/mcp-servers-states.png)
+
+![The same in the dark theme](../images/mcp-servers-states-dark.png)
+
+- **Three places, left to right.** Who may call, AI Office, and the
+  servers. Every line passes through AI Office, because every call does.
+  AI Office is the one filled shape on the page, with a gate for each
+  server that says how its tools are set.
+- **A line is an access given**, and nothing else is drawn as one. It is
+  quiet (`--mcp-line`) until chosen. From AI Office to a server is one
+  shared line, as there is one sign-in.
+- **Movement means a call.** One small pulse goes out as a call starts and
+  back as it is answered, 0.9 seconds each way. Nothing moves otherwise.
+  Under reduced motion the line is lit instead, still.
+- **State is never colour alone.** Each has its own colour, icon and words:
+
+  | State | Colour | Icon | Line |
+  | --- | --- | --- | --- |
+  | Working | Green | Tick in a circle | Solid |
+  | Slow | Amber | Stopwatch | Solid, amber |
+  | Sign-in needed | Violet | Arrow into a door | Broken at the server |
+  | Not working | Red | Cross in a circle | Broken at the server |
+  | Paused | Grey | Pause in a circle | Dashed |
+  | Checking | Blue | Turning arrow | Solid |
+
+- **A break is where it broke**: a gap and a red mark at the caller, at AI
+  Office's gate or at the server. The mark is a button that opens the
+  error.
+- **Choosing fades the rest.** The chosen node is outlined, its lines are
+  drawn over the others, and everything unrelated loses its box. The panel
+  opens beside the map, never over it on a wide screen.
+- **Busy offices.** From 24 callers, Floors start collapsed, and each says
+  how many of its Agents have access.
+
+  ![The map with 50 Agents, 20 API keys and 15 servers, one server chosen](../images/mcp-servers-busy.png)
+
+- **Phones get the table**, with the same facts and switches.
+
+  <img src="../images/mcp-servers-phone.png" alt="The table on a phone" width="300">
+
+- **Service icons are plain symbols, not logos**, so no brand's terms
+  apply.
+
 ## World scale
 
 - **1 unit is 1 metre.** Y is up, the floor of every Floor is at `y = 0`,

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Planned |
+| **Status** | Built: all three releases, issues #155 to #166 (2026-12-26). Still to do by the Owner: approve the map (FR-307), and try each gallery entry with a real account (FR-278) |
 | **Label** | `prd:mcp-servers` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
@@ -104,4 +104,4 @@ Agents and the Owner's own tools can use outside services, such as Slack and Gma
 
 ## 8. Rollout
 
-Three releases: servers, sign-in, tool settings and calls for Agents and API keys; then ask, health and errors; then the map and gallery. The prototype comes first. Until the map ships the page is its table. Until ask ships, a tool cannot be set to it, and tools it would suggest for ask stay off. The guide's [AI Gateway](../guide/ai-gateway.md) page covers it, and the pen-test cases pass before the last release.
+Planned as three releases, and built together in one pull request: servers, sign-in, tool settings and calls for Agents and API keys; then ask, health and errors; then the map and gallery. So the rules for the time between releases (the page as its table alone, and no tool set to ask) were never needed. The prototype is the page itself on made-up data, for the Owner to approve. All eight gallery entries are in: each one's address, sign-in and steps were checked against the service and its documentation, but none has yet been signed in to with a real account; one that then does not work comes out, and this says so. The guide's [AI Gateway](../guide/ai-gateway.md) page covers it, and the pen-test cases pass before the last release.

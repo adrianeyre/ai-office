@@ -188,6 +188,22 @@ function Panel({
     onClose();
     from?.focus();
   };
+  // A button pressed may be gone, and the focus with it: Escape still closes.
+  const closeNow = useRef(close);
+  useEffect(() => {
+    closeNow.current = close;
+  });
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && event.target === document.body) {
+        closeNow.current();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
   return (
     <aside
       aria-labelledby="mcp-panel-title"

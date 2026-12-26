@@ -140,7 +140,7 @@ export const mcpGallery: readonly McpGalleryEntry[] = [
   google({
     id: "gmail",
     name: "Gmail",
-    about: "Search and read mail, and draft and label it",
+    about: "Search and read mail, and draft, send and label it",
     api: "Gmail MCP API",
     host: "gmailmcp.googleapis.com",
     apis: ["gmail.googleapis.com", "gmailmcp.googleapis.com"],
