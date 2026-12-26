@@ -18,7 +18,7 @@ export function AppLink({
 }) {
   // Undefined outside the router, whatever its type says.
   const router = useRouter({ warn: false }) as
-    ReturnType<typeof useRouter> | undefined;
+    { readonly history: { push(path: string): void } } | undefined;
   return (
     <a
       href={href}

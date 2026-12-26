@@ -61,7 +61,8 @@ export function PreviewPage({
       takePreviewIntent(floorId, pullRequest) &&
       status.unavailable === null
     ) {
-      void open();
+      // After this render, as if the Owner had pressed it here.
+      void Promise.resolve().then(open);
     }
   }, [ready, status, floorId, pullRequest, open]);
 

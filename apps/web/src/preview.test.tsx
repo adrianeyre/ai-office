@@ -72,11 +72,16 @@ let answers: Record<string, () => Response>;
 let posted: { url: string; csrf: string | null }[];
 let streams: { url: string; source: EventSourceLike }[];
 let open: boolean;
+/** Where the tab went on to. */
+let wentTo: string[];
 
 beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal("scrollTo", vi.fn());
-  vi.spyOn(browser, "replace").mockImplementation(() => undefined);
+  wentTo = [];
+  vi.spyOn(browser, "replace").mockImplementation((url) => {
+    wentTo.push(url);
+  });
   status = { unavailable: null, preview: null, openedSha: null };
   answers = {};
   posted = [];
@@ -203,12 +208,12 @@ describe("Open preview, on an open pull request", () => {
     renderAt(page);
     expect(await screen.findByText("Preview starting")).toBeTruthy();
     expect(screen.getByText("Installing…")).toBeTruthy();
-    expect(browser.replace).not.toHaveBeenCalled();
+    expect(wentTo).toEqual([]);
 
     status = { ...status, preview: previewOf() };
     happened({ type: "preview.running", pullRequest: 14, headSha: head });
     await waitFor(() => {
-      expect(browser.replace).toHaveBeenCalledWith(link);
+      expect(wentTo).toEqual([link]);
     });
     expect(posted).toEqual([
       { url: `${path}/start`, csrf: "csrf-token-1" },
@@ -240,7 +245,7 @@ describe("Open preview, on an open pull request", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "One Preview may run at once, and #9 is running.",
     );
-    expect(browser.replace).not.toHaveBeenCalled();
+    expect(wentTo).toEqual([]);
   });
 
   it.each([
