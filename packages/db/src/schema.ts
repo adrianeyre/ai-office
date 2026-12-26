@@ -1759,8 +1759,25 @@ export const skills = pgTable(
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    /** The number of the version it holds now, from 1 (FR-316). */
+    version: integer("version").notNull().default(1),
+    /** How that version was made, as `skill_versions.change`. */
+    versionChange: text("version_change").notNull().default("added"),
+    versionAt: timestamp("version_at", { withTimezone: true }).notNull(),
+    /** Who made it, as `config.changed` names them; null when not known. */
+    versionBy: jsonb("version_by"),
+    /**
+     * For a Skill imported from Git, the SHA-256 of the files as last read
+     * from there: `digest` differs once the Owner edits it. Null when it is
+     * not known.
+     */
+    importedDigest: text("imported_digest"),
   },
   (table) => [
+    check(
+      "skills_version_change",
+      sql`${table.versionChange} IN ('added', 'edited', 'updated', 'restored', 'configured')`,
+    ),
     check(
       "skills_source",
       sql`${table.source} IN ('upload', 'git', 'editor', 'template')`,
@@ -1777,6 +1794,59 @@ export const skills = pgTable(
     check("skills_digest", sql`${table.digest} ~ '^[0-9a-f]{64}$'`),
   ],
 );
+
+// Each library Skill's past versions (Skill history PRD, FR-316): the files
+// and details it had before an edit, an update from its source, going back
+// to an earlier version, or a configuration import. The 20 newest of each
+// Skill are kept, and go with it. The version it holds now is in `skills`.
+export const skillVersions = pgTable(
+  "skill_versions",
+  {
+    skillId: text("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    name: text("name").notNull(),
+    description: text("description").notNull(),
+    source: text("source").notNull(),
+    gitUrl: text("git_url"),
+    gitRef: text("git_ref"),
+    gitCommit: text("git_commit"),
+    gitPath: text("git_path"),
+    files: jsonb("files").notNull(),
+    digest: text("digest").notNull(),
+    importedDigest: text("imported_digest"),
+    /** When the Owner reviewed it; null if they never did. */
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    /** `added`, `edited`, `updated`, `restored` or `configured`. */
+    versionChange: text("version_change").notNull(),
+    versionAt: timestamp("version_at", { withTimezone: true }).notNull(),
+    versionBy: jsonb("version_by"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.skillId, table.version] }),
+    check(
+      "skill_versions_change",
+      sql`${table.versionChange} IN ('added', 'edited', 'updated', 'restored', 'configured')`,
+    ),
+  ],
+);
+
+// What the source of each Skill imported from Git held when it was last
+// read (FR-319), which is compared with the Skill to say whether there is
+// an update. These files reach no Agent. `error` is why the last check
+// failed (FR-322), leaving what was read before; null when it did not.
+export const skillSourceChecks = pgTable("skill_source_checks", {
+  skillId: text("skill_id")
+    .primaryKey()
+    .references(() => skills.id, { onDelete: "cascade" }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  error: text("error"),
+  // Null until the source has been read once.
+  gitCommit: text("git_commit"),
+  digest: text("digest"),
+  files: jsonb("files"),
+});
 
 // The Owner's own Floor Templates (PRD FR-101): duplicated from another
 // template, saved from a Floor's set-up, or imported from a file or a Git

@@ -884,10 +884,18 @@ export {
 export {
   databaseSkillStore,
   memorySkillStore,
+  type NewSkill,
   type SkillChanges,
+  type SkillMade,
   type SkillRecord,
+  type SkillSourceCheck,
   type SkillStore,
+  type SkillVersionRecord,
 } from "./skills/store.ts";
+export {
+  createSkillSourceChecker,
+  type SkillSourceChecker,
+} from "./skills/source-checks.ts";
 export {
   describeCommand,
   editDistance,

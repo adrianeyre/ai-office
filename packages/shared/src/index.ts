@@ -779,6 +779,12 @@ export {
   skillSourceLabels,
   skillSources,
   skillSummarySchema,
+  maxSkillVersions,
+  skillSourceChecksSchema,
+  skillSourceStatusSchema,
+  skillSourceUpdateSchema,
+  skillVersionChanges,
+  updateSkillFromSourceSchema,
   skillTemplate,
   skillUpdateSchema,
   type AddSkillRequest,
@@ -801,6 +807,10 @@ export {
   type SkillOrigin,
   type SkillSource,
   type SkillSummary,
+  type SkillSourceChecks,
+  type SkillSourceStatus,
+  type SkillSourceUpdate,
+  type SkillVersionChange,
   type SkillUpdate,
 } from "./skills.ts";
 export {

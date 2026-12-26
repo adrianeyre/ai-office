@@ -611,10 +611,14 @@ function describeSkillChange(event: EventOfType<"skill.changed">): string {
     reviewed: "reviewed and enabled",
     enabled: "enabled",
     disabled: "disabled",
+    updated: "updated from its source, and waits for your review",
+    restored: `taken back to version ${String(event.restoredFrom ?? "")}`,
+    configured: "replaced by a configuration import",
   }[event.change];
-  // Turned on or off says it all; an edit says what changed.
+  // Turned on or off says it all; new files say what changed.
   const changes =
-    event.change === "edited" && event.changes !== undefined
+    ["edited", "updated", "restored", "configured"].includes(event.change) &&
+    event.changes !== undefined
       ? event.changes.map((change) =>
           describeSettingChange(change, skillFieldName(change.key)),
         )
