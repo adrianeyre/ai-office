@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Settled with the Owner; being built |
+| **Status** | Built: issue #146 (2026-12-26) |
 | **Label** | `prd:office-search` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

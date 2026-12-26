@@ -1219,6 +1219,40 @@ at the same head commit: only the reviewers without a verdict there review
 again. A round can send an issue back before its coder's own work has
 ended; the work queue adds the fix once that work ends.
 
+### Reviewer trials
+
+A Reviewer Trial compares reviewer Models over past pull requests whose bugs
+you already know, so you can choose a Model on evidence. It is in Floor
+Settings, under **Reviewer trials**.
+
+1. **Add Known Bugs.** Give the pull request's number, the file, the line and
+   what was wrong. AI Office keeps the commit it last reviewed (or the pull
+   request's head, if it never did) and the issue as you had approved it then.
+   So later pushes and edits change nothing.
+2. **Start a trial.** Choose two to four Models and a token limit: 500,000 for
+   all of them together, unless you change it. It takes at least 5 Known Bugs.
+   With fewer than 10 the results say **Too few to compare**.
+3. **Read the results.** For each Model: the Known Bugs it caught, its wrong
+   blocks, answers that could not be read, tokens and estimated cost.
+
+**How it is counted:**
+
+- **Caught:** a blocking comment on the bug's file, within 10 lines of it.
+- **Wrong block:** a blocking comment near no Known Bug. You can read each one,
+  as it may have found a bug you didn't know of.
+
+**What the Models are told:** a live review's prompt, the same for each. It
+says nothing of a trial or a bug. Your Guidelines and the memory are left out,
+because either may have been written about the bug.
+
+**What it touches:** nothing on GitHub, no issue, and not the Scorecard. The
+calls go through the AI Gateway as the Floor's first reviewer's, so they do
+count in Analytics, that Agent's Token Caps and your AI Accounts' usage.
+
+**When it stops early:** if the tokens left would not cover the next pull
+request for every Model, if you stop it, if a Model can't be asked, or if AI
+Office restarts. It then compares the pull requests every Model finished.
+
 ### QA
 
 Work at `needs-qa` is done by the Floor's QA Agent (`createQaFlow`; PRD

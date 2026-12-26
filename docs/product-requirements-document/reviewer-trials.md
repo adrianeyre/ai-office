@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Settled with the Owner; being built |
+| **Status** | Built: issue #147 (2026-12-26), but for Merge Watch's confirmed breaks (FR-338), which wait for #114 |
 | **Label** | `prd:reviewer-trials` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
