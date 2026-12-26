@@ -45,14 +45,17 @@ What is left fails on `main` too, in the same number:
 
 ## Run again
 
-On 2026-12-26, on `main` at `d18a864` (2.8.0), with only documents changed
-since:
+On 2026-12-26, on `main` at `d18a864` (2.8.0), with only documents changed:
 
 - the tests of `apps/web/src/mcp-servers`, `apps/server/src/mcp-servers`,
   `packages/gateway/src/mcp`, `packages/shared` and `theme-contrast.test.ts`:
   1,286 passed;
 - `e2e/tests/mcp-servers.spec.ts`: 4 passed;
 - `pnpm --filter @ai-office/e2e prototype`: 7 passed, at 60 frames a second.
+
+Then the services in **Add an MCP Server** were made cards of one size, with
+no bullets. `e2e/tests/mcp-servers.spec.ts` now checks that too: 4 passed, and
+the 29 tests of `apps/web/src/mcp-servers` passed again.
 
 ## The PRD's scenarios
 

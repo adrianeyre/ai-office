@@ -45,11 +45,18 @@ function Gallery({
   onChoose: (entry: McpGalleryEntry | "other") => void;
 }) {
   const card =
-    "flex w-full items-start gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-input hover:bg-accent";
+    "flex size-full items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-input hover:bg-accent";
+  // A dialog's own lists are text, with bullets and space between items:
+  // `!` undoes that here. Every row is as tall as the tallest, so the cards
+  // are all one size. Safari needs the role once the bullets are gone.
   return (
-    <ul aria-label="Services" className="grid gap-2 sm:grid-cols-2">
+    <ul
+      role="list"
+      aria-label="Services"
+      className="m-0! grid auto-rows-fr list-none! gap-3 p-0! sm:grid-cols-2"
+    >
       {mcpGallery.map((entry) => (
-        <li key={entry.id}>
+        <li key={entry.id} className="m-0!">
           <button
             type="button"
             className={card}
@@ -67,7 +74,7 @@ function Gallery({
           </button>
         </li>
       ))}
-      <li>
+      <li className="m-0!">
         <button
           type="button"
           className={cn(card, "border-dashed")}
