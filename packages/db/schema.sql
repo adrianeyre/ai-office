@@ -1920,6 +1920,9 @@ CREATE INDEX "search_entries_manager_message_idx" ON "search_entries" USING btre
 CREATE INDEX "search_entries_direct_message_idx" ON "search_entries" USING btree ("direct_message_id");
 CREATE INDEX "search_entries_notice_idx" ON "search_entries" USING btree ("notice_id");
 CREATE INDEX "search_entries_batch_idx" ON "search_entries" USING btree ("batch_id");
+CREATE INDEX "search_entries_newest_chats_idx" ON "search_entries" USING btree ("at") WHERE "search_entries"."kind" = 'chat';
+CREATE INDEX "search_entries_newest_rest_idx" ON "search_entries" USING btree ("at") WHERE "search_entries"."kind" <> 'chat';
+CREATE INDEX "search_entries_title_idx" ON "search_entries" USING hash (lower("title"));
 CREATE INDEX "security_alert_issues_floor_idx" ON "security_alert_issues" USING btree ("floor_id","key");
 CREATE INDEX "security_alerts_issue_idx" ON "security_alerts" USING btree ("issue_id");
 CREATE INDEX "sessions_expires_at_idx" ON "sessions" USING btree ("expires_at");

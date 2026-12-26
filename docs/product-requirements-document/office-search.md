@@ -47,7 +47,7 @@ Finding an old decision means knowing which Floor and page it is on.
 - **FR-365 (no credentials):** text is redacted before it is indexed and again before it is shown, so a credential is not in the index and cannot be found. When a new secret is registered, the index is redacted again.
 - **FR-366 (retention):** an index entry goes with what it came from, in the same transaction.
 - **FR-367 (fresh):** what AI Office holds is found within a minute, and a change to an issue on GitHub within ten.
-- **FR-368 (speed):** results come back from the server within 500 ms with a year of data: 20 Floors, 10,000 issues, 100,000 chat messages, 2,000 Plans and 10,000 Notices.
+- **FR-368 (speed):** results come back from the server within 500 ms with a year of data: 20 Floors, 10,000 issues, 100,000 chat messages, 2,000 Plans and 10,000 Notices. When a word is so common that many of the newest entries have it, only the newest are ranked. An issue number or an exact title is always found.
 - **FR-369 (for everyone):** it works by keyboard alone, tells a screen reader how many results there are and which is chosen, and fills the screen on a phone, where a button opens it.
 
 ## 7. Verification

@@ -1,5 +1,5 @@
--- from: 86fbf493aafeff60eaa9ed1c5d24b3b4b86da3a488629b4799cde2412da1958d
--- to: 0a59aea171c48c3a1ca20e9eca36afa6fcf6b8fc2b9341895e8994510ea28b4c
+-- from: 01dcf91a798a541aa7f5dbfa47323c01b4bd5a711ebc1b71151932912f6e3ab0
+-- to: f7d2a39d1cf12e1b49c2a5414fe2da45d610ab6f16d7ab452392fc5329905eb4
 -- Office Search (PRD "Office search", #146): the index, empty until AI
 -- Office fills it in the background after this version starts.
 
@@ -41,3 +41,6 @@ CREATE INDEX "search_entries_manager_message_idx" ON "search_entries" USING btre
 CREATE INDEX "search_entries_direct_message_idx" ON "search_entries" USING btree ("direct_message_id");
 CREATE INDEX "search_entries_notice_idx" ON "search_entries" USING btree ("notice_id");
 CREATE INDEX "search_entries_batch_idx" ON "search_entries" USING btree ("batch_id");
+CREATE INDEX "search_entries_newest_chats_idx" ON "search_entries" USING btree ("at") WHERE "search_entries"."kind" = 'chat';
+CREATE INDEX "search_entries_newest_rest_idx" ON "search_entries" USING btree ("at") WHERE "search_entries"."kind" <> 'chat';
+CREATE INDEX "search_entries_title_idx" ON "search_entries" USING hash (lower("title"));

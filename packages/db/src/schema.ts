@@ -1282,6 +1282,14 @@ export const searchEntries = pgTable(
     index("search_entries_direct_message_idx").on(table.directMessageId),
     index("search_entries_notice_idx").on(table.noticeId),
     index("search_entries_batch_idx").on(table.batchId),
+    // The newest first, chats apart from the rest, and exact titles.
+    index("search_entries_newest_chats_idx")
+      .on(table.at)
+      .where(sql`${table.kind} = 'chat'`),
+    index("search_entries_newest_rest_idx")
+      .on(table.at)
+      .where(sql`${table.kind} <> 'chat'`),
+    index("search_entries_title_idx").using("hash", sql`lower(${table.title})`),
     check(
       "search_entries_source",
       sql`(${table.kind} = 'chat') = (num_nonnulls(${table.managerMessageId}, ${table.directMessageId}) = 1) AND (${table.kind} = 'notice') = (${table.noticeId} IS NOT NULL) AND (${table.kind} = 'plan') = (${table.batchId} IS NOT NULL AND ${table.planVersion} IS NOT NULL) AND (${table.kind} = 'issue') = (${table.issue} IS NOT NULL AND ${table.url} IS NOT NULL) AND ${table.kind} IN ('issue', 'chat', 'plan', 'notice', 'guideline')`,

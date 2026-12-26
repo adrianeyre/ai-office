@@ -69,6 +69,11 @@ describe("the speed of Office Search", () => {
         INSERT INTO search_entries (ref, kind, floor_id, issue, url, title, body, words, at)
         SELECT 'issue:' || g, 'issue', 'floor-' || (1 + g % 20), g, 'https://github.com/x/y/issues/' || g, title, body, ${indexed}, now() - g * interval '50 minutes'
         FROM (SELECT g, ${text(8)} AS title, ${text(250)} AS body FROM generate_series(1, 10000) g) i`);
+      // The oldest of all, named by a word that most of them have.
+      await db.execute(sql`
+        INSERT INTO search_entries (ref, kind, floor_id, issue, url, title, body, words, at)
+        SELECT 'issue:oldest', 'issue', 'floor-1', 20000, 'https://github.com/x/y/issues/20000', title, body, ${indexed}, now() - interval '5 years'
+        FROM (SELECT 'Word42' AS title, '' AS body) i`);
       await db.execute(sql`ANALYZE`);
 
       const office = createOfficeSearch({
@@ -110,6 +115,9 @@ describe("the speed of Office Search", () => {
       }
       expect((await office.search({ text: "#214" })).results[0]?.title).toMatch(
         /^#214 /,
+      );
+      expect((await office.search({ text: "word42" })).results[0]?.title).toBe(
+        "#20000 Word42",
       );
     },
   );

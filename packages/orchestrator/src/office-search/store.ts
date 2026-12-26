@@ -480,6 +480,14 @@ const documentOf = (row: Omit<Row, "words">): SearchDocument => {
   };
 };
 
+// How much of a search is ranked, so that it stays quick (FR-368).
+/** The newest chats, and the newest of the rest, tried first. */
+const newestTried = 2000;
+/** This many of those with the words make them common ones. */
+const commonFrom = 500;
+/** The most found by less common words that are ranked. */
+const maxRanked = 5000;
+
 /** Keeps the index in the `search_entries` table. */
 export function databaseOfficeSearchStore(db: Database): OfficeSearchStore {
   return {
@@ -700,36 +708,82 @@ export function databaseOfficeSearchStore(db: Database): OfficeSearchStore {
       // Letters and digits only, each quoted, so none is an operator.
       const query = sql`to_tsquery('simple', ${words.map((word) => `'${word}':*`).join(" & ")})`;
       const number = numberIn(text);
-      const byNumber =
+      const isExact =
         number === undefined
-          ? sql`false`
-          : sql`coalesce(${searchEntries.issue} = ${number}, false)`;
-      const exact = sql<boolean>`(${byNumber} OR lower(${searchEntries.title}) = lower(${text}))`;
-      const rank = sql<number>`ts_rank(${searchEntries.words}, ${query})`;
-      const rows = await db
-        .select({ ...columns, exact, rank })
-        .from(searchEntries)
-        .where(
-          and(
-            sql`(${searchEntries.words} @@ ${query} OR ${byNumber})`,
-            kind === undefined ? undefined : eq(searchEntries.kind, kind),
-            floorId === undefined
-              ? undefined
-              : eq(searchEntries.floorId, floorId),
-            includeArchived
-              ? undefined
-              : sql`(${searchEntries.floorId} IS NULL OR ${searchEntries.floorId} IN (SELECT id FROM floors WHERE archived_at IS NULL))`,
-          ),
-        )
-        .orderBy(
-          sql`${exact} DESC, ${rank} DESC, ${searchEntries.at} DESC, ${searchEntries.id} DESC`,
-        )
-        .limit(limit);
-      return rows.map((row) => ({
-        ...documentOf(row),
-        exact: row.exact,
-        rank: row.rank,
-      }));
+          ? sql`lower(${searchEntries.title}) = lower(${text})`
+          : sql`(${searchEntries.issue} = ${number} OR lower(${searchEntries.title}) = lower(${text}))`;
+      const wanted = and(
+        kind === undefined ? undefined : eq(searchEntries.kind, kind),
+        floorId === undefined ? undefined : eq(searchEntries.floorId, floorId),
+        includeArchived
+          ? undefined
+          : sql`(${searchEntries.floorId} IS NULL OR ${searchEntries.floorId} IN (SELECT id FROM floors WHERE archived_at IS NULL))`,
+      );
+      return db.transaction(async (tx) => {
+        // Postgres takes reading every entry to be cheap, not counting the
+        // unpacking of each one's words: it is kept to the indexes.
+        await tx.execute(sql`SET LOCAL enable_seqscan = off`);
+        const exact = await tx
+          .select({ id: searchEntries.id })
+          .from(searchEntries)
+          .where(and(sql`${searchEntries.kind} <> 'chat'`, isExact, wanted))
+          .orderBy(desc(searchEntries.at))
+          .limit(limit);
+        const candidates = new Set(exact.map(({ id }) => id));
+        // Ranking reads each one's words, so of very many the newest are
+        // ranked. Chats apart, as there are more of them than of the rest.
+        const groups =
+          kind === undefined
+            ? [sql`<> 'chat'`, sql`= 'chat'`]
+            : [kind === "chat" ? sql`= 'chat'` : sql`<> 'chat'`];
+        for (const group of groups) {
+          const inGroup = and(sql`${searchEntries.kind} ${group}`, wanted);
+          // A word that many of the newest have is found in those alone: to
+          // find each entry with it would take too long.
+          const newest = tx
+            .select({ id: searchEntries.id, words: searchEntries.words })
+            .from(searchEntries)
+            .where(inGroup)
+            .orderBy(desc(searchEntries.at))
+            .limit(newestTried)
+            .as("newest");
+          let found = await tx
+            .select({ id: newest.id })
+            .from(newest)
+            .where(sql`${newest.words} @@ ${query}`);
+          if (found.length < commonFrom) {
+            found = await tx
+              .select({ id: searchEntries.id })
+              .from(searchEntries)
+              .where(and(sql`${searchEntries.words} @@ ${query}`, inGroup))
+              .orderBy(desc(searchEntries.at))
+              .limit(maxRanked);
+          }
+          for (const { id } of found) {
+            candidates.add(id);
+          }
+        }
+        if (candidates.size === 0) {
+          return [];
+        }
+        const isFirst = sql<boolean>`coalesce(${isExact}, false)`;
+        const rank = sql<number>`ts_rank(${searchEntries.words}, ${query})`;
+        const rows = await tx
+          .select({ ...columns, exact: isFirst, rank })
+          .from(searchEntries)
+          .where(
+            sql`${searchEntries.id} = ANY(${`{${[...candidates].join(",")}}`}::bigint[])`,
+          )
+          .orderBy(
+            sql`${isFirst} DESC, ${rank} DESC, ${searchEntries.at} DESC, ${searchEntries.id} DESC`,
+          )
+          .limit(limit);
+        return rows.map((row) => ({
+          ...documentOf(row),
+          exact: row.exact,
+          rank: row.rank,
+        }));
+      });
     },
 
     async conversation(chat, id) {
