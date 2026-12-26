@@ -1130,6 +1130,22 @@ export {
   type StatusReportsOptions,
 } from "./manager/report.ts";
 export {
+  createDuplicateCheck,
+  type DuplicateCheck,
+  type DuplicateCheckOptions,
+} from "./manager/duplicate-check.ts";
+export {
+  databaseDismissedMatchStore,
+  memoryDismissedMatchStore,
+  type DismissedMatchStore,
+  type IssueMatch,
+  type MatchRef,
+} from "./manager/match-store.ts";
+export {
+  relatedIssues,
+  type RelatedIssuesOptions,
+} from "./manager/related-issues.ts";
+export {
   databaseTriageStore,
   memoryTriageStore,
   type TriageAnswer,

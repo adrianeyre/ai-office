@@ -27,6 +27,7 @@ import type {
 import {
   listingPermissions,
   maxComparedCommits,
+  maxListedCommits,
   readOnlyPermissions,
   writingPermissions,
 } from "./types.ts";
@@ -916,6 +917,20 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
         };
       },
 
+      listCommits: async (ref, limit = maxListedCommits) =>
+        (
+          await call(() =>
+            rest.repos.listCommits({
+              owner,
+              repo,
+              sha: ref,
+              per_page: Math.min(limit, maxListedCommits),
+            }),
+          )
+        ).data.map((commit) => ({
+          ...toCommit(commit),
+          parents: commit.parents.map(({ sha }) => sha),
+        })),
       lastCommitChanging: async (path, ref) => {
         const { data } = await call(() =>
           rest.repos.listCommits({ owner, repo, sha: ref, path, per_page: 1 }),

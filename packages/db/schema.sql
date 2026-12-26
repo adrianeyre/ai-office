@@ -255,6 +255,17 @@ CREATE TABLE "direct_chat_messages" (
 	CONSTRAINT "direct_chat_messages_agent" CHECK (("direct_chat_messages"."chat" = 'terminal' AND "direct_chat_messages"."floor_id" IS NULL AND "direct_chat_messages"."agent_id" IS NULL) OR ("direct_chat_messages"."chat" = 'agent:' || "direct_chat_messages"."agent_id" AND "direct_chat_messages"."floor_id" IS NOT NULL))
 );
 
+CREATE TABLE "dismissed_matches" (
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"kind" text NOT NULL,
+	"ref" text NOT NULL,
+	"dismissed_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "dismissed_matches_floor_id_issue_kind_ref_pk" PRIMARY KEY("floor_id","issue","kind","ref"),
+	CONSTRAINT "dismissed_matches_issue" CHECK ("dismissed_matches"."issue" > 0),
+	CONSTRAINT "dismissed_matches_kind" CHECK ("dismissed_matches"."kind" IN ('issue', 'pull_request', 'commit'))
+);
+
 CREATE TABLE "events" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "events_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"occurred_at" timestamp with time zone NOT NULL,
@@ -678,10 +689,11 @@ CREATE TABLE "issue_triage" (
 	"size" text,
 	"triaged_at" timestamp with time zone NOT NULL,
 	"answers" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"match" jsonb,
 	CONSTRAINT "issue_triage_floor_id_issue_pk" PRIMARY KEY("floor_id","issue"),
 	CONSTRAINT "issue_triage_issue" CHECK ("issue_triage"."issue" > 0),
 	CONSTRAINT "issue_triage_size" CHECK ("issue_triage"."size" IS NULL OR "issue_triage"."size" IN ('small', 'medium', 'large')),
-	CONSTRAINT "issue_triage_status" CHECK ("issue_triage"."status" IN ('clear', 'waiting', 'routing')),
+	CONSTRAINT "issue_triage_status" CHECK ("issue_triage"."status" IN ('clear', 'waiting', 'routing', 'flagged')),
 	CONSTRAINT "issue_triage_priority" CHECK ("issue_triage"."priority" IN ('high', 'normal', 'low')),
 	CONSTRAINT "issue_triage_judged_by" CHECK ("issue_triage"."judged_by" IN ('model', 'decision_model', 'rules', 'owner'))
 );
@@ -1264,6 +1276,7 @@ ALTER TABLE "connection_deliveries" ADD CONSTRAINT "connection_deliveries_connec
 ALTER TABLE "design_reviews" ADD CONSTRAINT "design_reviews_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "direct_chat_messages" ADD CONSTRAINT "direct_chat_messages_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "direct_chat_messages" ADD CONSTRAINT "direct_chat_messages_reply_to_direct_chat_messages_id_fk" FOREIGN KEY ("reply_to") REFERENCES "public"."direct_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "dismissed_matches" ADD CONSTRAINT "dismissed_matches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "floor_secrets" ADD CONSTRAINT "floor_secrets_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "floor_skill_toggles" ADD CONSTRAINT "floor_skill_toggles_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "floor_stops" ADD CONSTRAINT "floor_stops_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;

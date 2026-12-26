@@ -1116,16 +1116,28 @@ export async function serveFakeGitHub(
     },
   );
 
-  // The fake lists only the newest commit that changed a path.
+  // A branch's newest commits, or the newest one that changed a path.
   repoRoute("GET", "/commits", "contents", async ({ repo, query }) => {
     const path = query.get("path");
-    if (path === null || query.get("per_page") !== "1") {
+    const ref = query.get("sha") ?? (await repo.get()).defaultBranch;
+    if (path === null) {
+      const commits = await repo.listCommits(
+        ref,
+        Number(query.get("per_page") ?? 30),
+      );
+      return {
+        body: commits.map((commit) => ({
+          ...restCommit(commit),
+          parents: commit.parents.map((sha) => ({ sha })),
+        })),
+      };
+    }
+    if (query.get("per_page") !== "1") {
       throw new HttpError(
         422,
         "The fake lists only the newest commit that changed a path",
       );
     }
-    const ref = query.get("sha") ?? (await repo.get()).defaultBranch;
     const commit = await repo.lastCommitChanging(path, ref);
     return { body: commit === undefined ? [] : [restCommit(commit)] };
   });

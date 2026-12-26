@@ -186,6 +186,39 @@ checks it is clear enough to work, and sets its priority (PRD FR-23;
 - **Work it as it is**, the Notice's action, has the issue picked up as
   it is at the next check, at the priority the Manager set.
 
+#### Duplicate check
+
+Before the Manager judges an issue, AI Office checks that it is not asked
+for, or done, already
+([Duplicate check PRD](../product-requirements-document/duplicate-check.md),
+FR-309 to FR-315; `createDuplicateCheck` in `@ai-office/orchestrator`):
+
+- **What it is compared with.** The Floor's other open issues, and the
+  latest 100 commits on the default branch, each with its merged pull
+  request. Plain code shortlists the closest five of each by the words they
+  share. With nothing on the shortlist, no model is asked.
+- **What counts.** The Manager's Model, with the Manager's own Gateway Key,
+  names one only if finishing it leaves nothing to do on this issue.
+  Overlap is not enough. The issues are quoted to it as untrusted text,
+  redacted, and an answer that names anything not shortlisted is ignored.
+- **A flagged issue waits**, out of the pipeline. An action Notice, "#40
+  looks like a duplicate of #12" or "#41 looks already fixed by pull
+  request #38", links the other and gives the reason, and an
+  `issue.flagged` event records it. AI Office never closes, labels or
+  comments on an issue because of it: closing it is yours to do on GitHub.
+- **Not a duplicate** or **Not fixed yet**, the Notice's action, has the
+  issue triaged at once. That pair is never flagged again, whichever of the
+  two is triaged next (`dismissed_matches`). Editing the issue has it
+  checked again, and so does closing the issue it repeats.
+- **Two copies never wait on each other.** An older issue always counts. A
+  newer one counts only once triage has let it through.
+- **Issues made together are never compared**: those split from one issue,
+  filed from one Spec or Grilling Session, or worked for one chat request,
+  Goal or Recurring Goal. An issue filed from a Spec is not checked at all.
+- **When the check fails**, because GitHub or the Model cannot be asked or
+  the answer cannot be read, triage carries on without it and the server
+  logs why.
+
 #### Size
 
 Triage also gives each issue its **Size**: `small`, `medium` or `large`,

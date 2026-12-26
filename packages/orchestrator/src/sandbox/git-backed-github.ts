@@ -116,6 +116,10 @@ export function gitBackedGitHub(fake: FakeGitHub, remote: string): GitHubApp {
           await catchUp(client);
           return client.compareBranches(base, head);
         },
+        async listCommits(ref, limit) {
+          await catchUp(client);
+          return client.listCommits(ref, limit);
+        },
         async getFileContent(path, ref) {
           await catchUp(client);
           return client.getFileContent(path, ref);

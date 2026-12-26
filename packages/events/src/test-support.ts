@@ -136,6 +136,17 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     size: "small",
     judgedBy: "model",
   },
+  "issue.flagged": {
+    type: "issue.flagged",
+    version: 1,
+    floorId: "web-shop",
+    issue: 40,
+    agentId: "grace",
+    kind: "issue",
+    ref: "12",
+    url: "https://github.com/adrianeyre/web-shop/issues/12",
+    reason: "Both ask for a dark theme.",
+  },
   "issue.routed": {
     type: "issue.routed",
     version: 1,

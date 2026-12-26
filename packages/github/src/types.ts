@@ -123,6 +123,15 @@ export interface BranchComparison {
 /** The most of a branch's own commits `compareBranches` gives. */
 export const maxComparedCommits = 100;
 
+/** A commit with the commits it was made from, as a history lists it. */
+export interface HistoryCommit extends Commit {
+  /** Their SHAs: none for the first commit, two or more for a merge. */
+  readonly parents: readonly string[];
+}
+
+/** The most commits one `listCommits` gives: one page of GitHub's. */
+export const maxListedCommits = 100;
+
 export interface PullRequest {
   readonly number: number;
   readonly title: string;
@@ -455,6 +464,13 @@ export interface RepositoryClient {
    * when either does not exist.
    */
   compareBranches(base: string, head: string): Promise<BranchComparison>;
+
+  /**
+   * The newest commits reachable from `ref` (a branch or a commit), newest
+   * first: at most `limit` of them, which is one page
+   * (`maxListedCommits`) unless it says, and never more.
+   */
+  listCommits(ref: string, limit?: number): Promise<HistoryCommit[]>;
 
   // Who changed a file (ADR 0014): GitHub's record, never a commit's author
   /**

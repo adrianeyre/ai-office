@@ -30,6 +30,7 @@ import type {
 import {
   appPermissions,
   maxComparedCommits,
+  maxListedCommits,
   readOnlyPermissions,
   writingPermissions,
 } from "./types.ts";
@@ -1507,6 +1508,19 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
             actor: botLogin,
           }),
         })),
+
+      listCommits: (ref, limit = maxListedCommits) =>
+        run(() => {
+          const repo = state();
+          return [...ancestry(repo, commitOf(repo, ref))]
+            .sort(byOrder(repo))
+            .reverse()
+            .slice(0, Math.min(limit, maxListedCommits))
+            .map((sha) => ({
+              ...toCommit(repo, sha),
+              parents: [...(repo.history.get(sha)?.parents ?? [])],
+            }));
+        }),
 
       lastCommitChanging: (path, ref) =>
         run(() => {

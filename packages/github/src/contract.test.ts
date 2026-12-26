@@ -939,6 +939,15 @@ for (const target of [inMemory, overHttp, realApp]) {
         expect(
           await repo.lastCommitChanging(file.path, base?.sha ?? ""),
         ).toBeUndefined();
+        // The branch's newest commits, newest first, at most as many as asked.
+        expect(
+          (await repo.listCommits(branch, 2)).map(({ sha }) => sha),
+        ).toEqual([later, changed]);
+        expect(await repo.listCommits(changed, 1)).toMatchObject([
+          { sha: changed, parents: [base?.sha] },
+        ]);
+        expect((await repo.listCommits(branch))[0]?.sha).toBe(later);
+        await rejectsWith(repo.listCommits(`no-such-branch-${run}`, 1), 404);
         // No pull request merged it: it was pushed, by the App.
         expect(await repo.mergedPullRequestOf(changed)).toBeUndefined();
         expect(await repo.pusherOf(changed, branch)).toMatch(/\[bot\]$/);
