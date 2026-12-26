@@ -1,22 +1,22 @@
 # The MCP Catalogue (#184): the checks
 
-For issues #185 to #190, and #193, which added 100 services. The services are in
+For issues #185 to #190, and #193, which added 173 services. The services are in
 `packages/shared/src/mcp-catalogue.ts`, each with its documentation.
 
 ## The real services
 
-On 2026-12-26, `pnpm mcp:check-catalogue` asked all 255 with AI Office's own
+On 2026-12-26, `pnpm mcp:check-catalogue` asked all 328 with AI Office's own
 client and sign-in discovery, with no account and registering nothing:
 
-- **253 answered as their entries say:** they listed tools to anyone, or
+- **326 answered as their entries say:** they listed tools to anyone, or
   refused and said where to sign in, and whether they register AI Office
   themselves.
-- **Regions:** a service with regions is asked at its first. For the 100 added
+- **Regions:** a service with regions is asked at its first. For those added
   in #193, every other region was asked too, and answered the same.
 - **2 could not be asked:** Snowflake and n8n Cloud are at an address of each
   customer's own. Theirs are from the services' documentation.
-- **No link was gone.** The documentation of Otter.ai, Coda and Apollo.io
-  turns scripts away (403), so open those in a browser.
+- **No link was gone.** The documentation of Otter.ai, Coda, Apollo.io and
+  Syllaby turns scripts away (403), so open those in a browser.
 
 This does not show that a service lets AI Office sign in. Some check who is
 asking only when it registers or signs in, which was not tried.
@@ -31,15 +31,20 @@ asking only when it registers or signs in, which was not tried.
 | Browserbase, Linkup | They take a key in a header or address of their own, or could not be asked in a version AI Office speaks |
 | WordPress.com | Its address, 192.0.78.0/24, is refused as an internal one: the guard refuses all of 192.0.0.0/16, though only 192.0.0.0/24 is meant |
 | Qonto, AppsFlyer | Their documentation names the clients they connect to. Qonto takes another only once an administrator there adds its callback address |
-| Tactiq, Tomba, Snov.io, Blotato, GetResponse, Custify, Visme, Swarmia, Productboard, Magnific, Higgsfield, Suno, OpusClip | Only a product page was found that gives the address, not documentation |
+| VEED, D-ID, Artlist, Stability AI, WellSaid, MusicGPT, getimg.ai | For making video and audio. No page of their own documentation was found that gives an address AI Office can sign in to |
+| Pika, FLORA, Resemble AI, Rime, Mirage | For making video and audio. They list their tools to anyone, and whether using one needs a sign-in was not tried |
 | Cortex | Its documentation gives a different address from the one that answered |
-| MongoDB, Elastic, Loops, Nango, ngrok, Softr | They do not register AI Office by themselves, and how to make an app for it was not looked into |
+| MongoDB, Elastic, Loops, Nango, ngrok, Softr, Plainly, Atlabs | They do not register AI Office by themselves, and how to make an app for it was not looked into |
 | Gong, Glean, Databricks, Shopify | They need an integration, tenant address or profile AI Office cannot yet describe |
 
 Any of them can still be tried with **Another server**.
 
 For #193, each documentation page was also opened, and gives the address its
-entry has.
+entry has. For some services that page is their own page about their MCP
+server, with how to connect to it, as they have no other.
+
+ElevenLabs is still left out: its hosted server does not register AI Office by
+itself.
 
 ## Trying a service with a real account
 
