@@ -1,3 +1,14 @@
+## [2.7.0](https://github.com/adrianeyre/ai-office/compare/v2.6.1...v2.7.0) (2026-12-26)
+
+### Features
+
+* **mcp:** MCP Servers behind the AI Gateway, for Agents and API keys ([a45b439](https://github.com/adrianeyre/ai-office/commit/a45b43962cdef26c3024044998cdfd10c6fa2073))
+* **web:** the MCP Servers page, its live map, and switches on each caller ([6a60fec](https://github.com/adrianeyre/ai-office/commit/6a60fec1dd01054efc71f1c50e9acd846002400a))
+
+### Bug Fixes
+
+* **mcp:** what the pen-test of MCP Servers found, M1-1 to M1-14 ([8eacb20](https://github.com/adrianeyre/ai-office/commit/8eacb205da15d8aa0e25bb1f28809ca1eee1bc1e))
+
 ## [2.6.1](https://github.com/adrianeyre/ai-office/compare/v2.6.0...v2.6.1) (2026-12-26)
 
 ### Bug Fixes
