@@ -56,6 +56,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "contractor.left": "Contractor left",
   "issue.picked_up": "Issue picked up",
   "issue.triaged": "Issue triaged",
+  "issue.flagged": "Issue flagged",
   "issue.routed": "Issue routed",
   "issue.assigned": "Issue assigned",
   "issue.label_changed": "Stage changed",
@@ -200,6 +201,7 @@ export const eventTypeGroups: readonly {
     types: [
       "issue.picked_up",
       "issue.triaged",
+      "issue.flagged",
       "issue.routed",
       "owner.comment",
       "issue.assigned",
@@ -696,6 +698,14 @@ export function describeEvent(
       return event.outcome === "clear"
         ? `${agent(event.agentId)} triaged #${String(event.issue)}: clear to work, ${issuePriorityLabels[event.priority].toLowerCase()} priority${event.size === undefined ? "" : `, ${event.size}`}${judgedBy[event.judgedBy]}.`
         : `${agent(event.agentId)} triaged #${String(event.issue)}: not clear enough to work, so it waits for the Owner${judgedBy[event.judgedBy]}.`;
+    case "issue.flagged":
+      return `${agent(event.agentId)} flagged #${String(event.issue)}: it looks like ${
+        event.kind === "issue"
+          ? `a duplicate of #${event.ref}`
+          : event.kind === "pull_request"
+            ? `pull request #${event.ref} fixed it already`
+            : `commit ${event.ref.slice(0, 7)} fixed it already`
+      }, so it waits for the Owner. "${event.reason}"`;
     case "issue.routed":
       return `${agent(event.agentId)} gave #${String(event.issue)} to the ${event.roleName} Role${routedBy[event.routedBy]}.`;
     case "owner.comment":

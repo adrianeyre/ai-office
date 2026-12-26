@@ -93,7 +93,9 @@ import {
   createStatusUpdates,
   createHourlyStatusUpdates,
   createTokenCaps,
+  createDuplicateCheck,
   createTriage,
+  relatedIssues,
   createWorkTurns,
   createUsageTally,
   createWatchdog,
@@ -135,6 +137,7 @@ import {
   defaultWatchdogSettings,
   designerRole,
   leastUsedWindowMs,
+  triageActions,
   watchdogLimitsFor,
   type OutboundProxy,
   type PromptCacheTtl,
@@ -1975,6 +1978,23 @@ export async function startOffice(
     // An issue filed from a Spec is clear by construction: no model is
     // asked of it (Guidelines, Specs and Hooks PRD, FR-115).
     specIssues: (floorId) => specIssues(stores.grilling, floorId),
+    // What is asked for, or done, already waits for the Owner (Duplicate
+    // check PRD).
+    duplicates: createDuplicateCheck({
+      github,
+      models,
+      defaultModels: () => aiProviders.defaultModels(),
+      triage: stores.triage,
+      dismissed: stores.dismissedMatches,
+      related: (floorId, issue) => relatedIssues(stores, floorId, issue),
+      redactor,
+      onError: (error) => {
+        logger.warn(
+          { err: error },
+          "An issue was not checked for duplicates: triage carries on.",
+        );
+      },
+    }),
     redactor,
     ...memory,
     guidelines: taskGuidelines,
@@ -2261,19 +2281,24 @@ export async function startOffice(
       }
     },
   });
-  // The Owner's choice of a waiting issue's work Role (FR-23), or answer
-  // to triage's questions (FR-183), lets it into the pipeline: intake
+  // The Owner's choice of a waiting issue's work Role (FR-23), answer to
+  // triage's questions (FR-183), or word that it is no duplicate or not
+  // fixed yet (FR-313), lets it into the pipeline: intake
   // looks at once, rather than at its next poll.
   events.subscribe(
     ({ event }) => {
       if (
         (event.type === "issue.routed" && event.routedBy === "owner") ||
-        (event.type === "owner.comment" && event.action === "answered_triage")
+        (event.type === "owner.comment" &&
+          event.action === "answered_triage") ||
+        (event.type === "notice.acted_on" &&
+          (event.action === triageActions.notADuplicate ||
+            event.action === triageActions.notFixedYet))
       ) {
         intake.wake();
       }
     },
-    { types: ["issue.routed", "owner.comment"] },
+    { types: ["issue.routed", "owner.comment", "notice.acted_on"] },
   );
   // Published prices are refreshed at start and once a day.
   const refreshPrices = () => {

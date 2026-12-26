@@ -2135,8 +2135,10 @@ export const issueTriage = pgTable(
     /** The issue's number on its Floor's repository. */
     issue: integer("issue").notNull(),
     /**
-     * `clear` (it may be worked), `waiting` (for the Owner's answer) or
-     * `routing` (clear, waiting for the Owner to choose its work Role).
+     * `clear` (it may be worked), `waiting` (for the Owner's answer),
+     * `routing` (clear, waiting for the Owner to choose its work Role) or
+     * `flagged` (it looks like a duplicate, or already fixed, and waits for
+     * the Owner: Duplicate check PRD, FR-312).
      */
     status: text("status").notNull(),
     /** `high`, `normal` or `low`. */
@@ -2172,6 +2174,11 @@ export const issueTriage = pgTable(
      * reads them with the issue.
      */
     answers: jsonb("answers").notNull().default([]),
+    /**
+     * What it repeats, or what fixed it, while `flagged` (Duplicate check
+     * PRD, FR-312): `{ kind, ref, title, url, reason }`.
+     */
+    match: jsonb("match"),
   },
   (table) => [
     primaryKey({ columns: [table.floorId, table.issue] }),
@@ -2182,7 +2189,7 @@ export const issueTriage = pgTable(
     ),
     check(
       "issue_triage_status",
-      sql`${table.status} IN ('clear', 'waiting', 'routing')`,
+      sql`${table.status} IN ('clear', 'waiting', 'routing', 'flagged')`,
     ),
     check(
       "issue_triage_priority",
@@ -2191,6 +2198,36 @@ export const issueTriage = pgTable(
     check(
       "issue_triage_judged_by",
       sql`${table.judgedBy} IN ('model', 'decision_model', 'rules', 'owner')`,
+    ),
+  ],
+);
+
+// The matches the Owner turned down (Duplicate check PRD, FR-313): "Not a
+// duplicate" of another issue, kept under the lower number so it holds from
+// both sides, or "Not fixed yet" by a pull request or commit. Such a pair is
+// never flagged again.
+export const dismissedMatches = pgTable(
+  "dismissed_matches",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    /** The issue's number; of two issues, the lower. */
+    issue: integer("issue").notNull(),
+    /** `issue`, `pull_request` or `commit`. */
+    kind: text("kind").notNull(),
+    /** The higher issue's number, the pull request's, or the commit's SHA. */
+    ref: text("ref").notNull(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.floorId, table.issue, table.kind, table.ref],
+    }),
+    check("dismissed_matches_issue", sql`${table.issue} > 0`),
+    check(
+      "dismissed_matches_kind",
+      sql`${table.kind} IN ('issue', 'pull_request', 'commit')`,
     ),
   ],
 );

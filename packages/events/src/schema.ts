@@ -2,7 +2,9 @@ import {
   aiAccountLimitReasons,
   connectionTypes,
   floorSecretStages,
+  issueMatchKinds,
   issuePriorities,
+  maxMatchReasonLength,
   issueSizes,
   maxCommandIssues,
   recurringGoalFrequencies,
@@ -224,6 +226,23 @@ const issueTriaged = event("issue.triaged", {
    */
   size: z.enum(issueSizes).optional(),
   judgedBy: z.enum(triageJudges),
+});
+/**
+ * Triage's duplicate check flagged an issue (Duplicate check PRD, FR-312):
+ * it looks like it repeats another open issue, or is already fixed, and
+ * waits for the Owner.
+ */
+const issueFlagged = event("issue.flagged", {
+  floorId,
+  issue,
+  /** The Floor's Manager. */
+  agentId,
+  /** What it repeats (`issue`), or what fixed it. */
+  kind: z.enum(issueMatchKinds),
+  /** The issue's or pull request's number, or the commit's SHA. */
+  ref: z.string().min(1),
+  url: z.url(),
+  reason: z.string().min(1).max(maxMatchReasonLength),
 });
 /**
  * The work Role chosen for an issue on a Floor with several (PRD FR-23,
@@ -1638,6 +1657,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   agentContextUsage,
   issuePickedUp,
   issueTriaged,
+  issueFlagged,
   issueRouted,
   issueAssigned,
   issueLabelChanged,
