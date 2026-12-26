@@ -8,7 +8,7 @@ import { ownerUrl } from "./internal-hosts.ts";
 // The server, the Gateway and the web app share these: what a server, its
 // tools and its callers look like, what may be asked of them, and the words
 // each state and error is told in, so the page, a Notice and a caller all
-// say the same thing. The gallery is `./mcp-gallery.ts`.
+// say the same thing. The MCP Catalogue is `./mcp-catalogue.ts`.
 
 /** Where the AI Gateway serves MCP, with a Gateway Key (FR-292). */
 export const mcpPath = "/v1/mcp";
@@ -388,7 +388,7 @@ export type McpNewAuth = z.infer<typeof mcpNewAuthSchema>;
 export const addMcpServerRequestSchema = z.strictObject({
   ...ownerProofShape,
   name: mcpServerNameSchema,
-  /** The gallery entry it was added from; null for any other address. */
+  /** The MCP Catalogue entry it was added from; null for any other address. */
   service: z.string().min(1).max(40).nullable().default(null),
   url: mcpServerUrlSchema,
   auth: mcpNewAuthSchema,

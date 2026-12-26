@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Built: all three releases, issues #155 to #166 (2026-12-26). The Owner approved the map (FR-307), and accepted the gallery before any entry was tried with a real account (FR-278); they will [test each](../verification/issue-165.md#the-owners-test) themselves |
+| **Status** | Built: all three releases, issues #155 to #166 (2026-12-26). The Owner approved the map (FR-307), and accepted the gallery before any entry was tried with a real account (FR-278); they will [test each](../verification/issue-165.md#the-owners-test) themselves. The MCP Catalogue (§6.6) replaces the gallery: built, issues #184 to #190 |
 | **Label** | `prd:mcp-servers` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
@@ -50,8 +50,8 @@ Agents and the Owner's own tools can use outside services, such as Slack and Gma
 ### 6.1 Adding and removing
 
 - **FR-277 (what one is):** an MCP Server has a name, an address, a way to sign in, tools with settings, and the callers allowed to use it. The same service may be added more than once, with different accounts.
-- **FR-278 (adding):** from a gallery (Slack, Gmail, Google Drive, Google Calendar, GitHub, Notion, Linear, Atlassian) or by any address. A gallery entry gives the service's steps and the exact callback address to copy. An entry's address, sign-in and steps are checked against the real service and its documentation before it ships. The Owner tests it with a real account, and one that does not work comes out.
-- **FR-279 (addresses):** Streamable HTTP over `https://`, held to ADR 0007 when entered, before each connection and on each redirect. The current MCP version (2026-07-28) and the earlier versions the gallery's services use are supported.
+- **FR-278 (adding):** from the MCP Catalogue (§6.6) or by any address. A catalogue entry gives the service's steps and the exact callback address to copy. An entry's address, sign-in and steps are checked against the real service and its documentation before it ships. One the Owner has used with a real account is marked **Tried**; one that does not work comes out.
+- **FR-279 (addresses):** Streamable HTTP over `https://`, held to ADR 0007 when entered, before each connection and on each redirect. The current MCP version (2026-07-28) and the earlier versions the catalogue's services use are supported.
 - **FR-280 (signing in):** OAuth, a pasted token, or none. OAuth uses PKCE, and an app the Owner registered or automatic registration where the service offers it. Access is renewed before it expires. Where a server would send the Owner to sign in at a host that is not plainly its own, they are told both and agree first.
 - **FR-281 (credentials):** sealed at rest, never shown again, and sent only to their own server. They never reach a sandbox, a Model, a caller, a log or an export.
 - **FR-282 (pausing):** **Pause** refuses calls at once and keeps the set-up. **Resume** checks the server first.
@@ -94,14 +94,22 @@ Agents and the Owner's own tools can use outside services, such as Slack and Gma
 - **FR-307 (prototype first):** the Owner approves a clickable prototype, showing every state, before the page is built.
 - **FR-308 (export):** configuration export holds servers and tool settings, never credentials or access. An imported server is paused, with every tool off, its exported settings shown as suggestions, until the Owner signs in and confirms.
 
+### 6.6 The MCP Catalogue
+
+- **FR-337 (what is in it):** the services AI Office knows how to connect to, shipped with it: hosted servers, run or named by the service itself, that answer AI Office and are covered by the service's own documentation. Each has one category, and a type: how AI Office signs in (**Sign in at the service**, **Needs your own app**, **Paste a token** or **No sign-in**). A service that admits only clients it has approved, takes a key other than as a bearer token, or only runs locally, is left out.
+- **FR-338 (finding one):** a page, **MCP Catalogue**, at `/mcp-servers/catalogue`, opened from MCP Servers. It lists services by category, with one search over name, category, type and description, and filters for category and type that show how many each has. The search and filters are kept in the page's address. **Another server** is always offered. A service already added is marked, with a link to it, and can be added again.
+- **FR-339 (documentation):** each service links to its own MCP documentation on the page, in its steps, and on the panel of a server added from it.
+- **FR-340 (addresses that differ):** where a service has regions, or an address for each customer, the Owner chooses or fills in that part, which can never lead outside the service's own domain. A server counts as a service's only at an address its entry can make. Where the customer gives part of the host, a sign-in elsewhere is still asked about (FR-280).
+- **FR-341 (keeping it true):** `pnpm mcp:check-catalogue` asks every address, without an account, whether it still answers and signs in as its entry says, and whether its links open. It is run by hand, not in CI. Corrections ship with AI Office.
+
 ## 7. Verification
 
 - **Unit tests:** access and tool settings, state changes, limits, changed tools, and redaction.
 - **Tests with a fake MCP server and real Postgres:** scenarios 1 to 6 in §5, for each supported MCP version, with sign-in, renewal, slow answers, errors and restarts.
 - **Component and end-to-end tests:** each state of the map and table, keyboard use, contrast in both themes, reduced motion, and frame rate at the size in FR-305.
-- **Real services:** each gallery entry added, used and removed by hand, by the Owner, by the steps in its issue's [verification document](../verification/issue-165.md#the-owners-test).
+- **Real services:** catalogue entries added, used and removed by hand, by the Owner, by the steps in the [verification document](../verification/mcp-catalogue.md#trying-a-service-with-a-real-account).
 - **Pen-test cases:** credentials searched for in sandboxes, logs, prompts and exports; hostile results, tool descriptions and error text; a server address or redirect to an internal host; a caller using a tool or server it may not; an API key with UI access giving itself access; replayed approvals and OAuth callbacks.
 
 ## 8. Rollout
 
-Planned as three releases, and built together in one pull request: servers, sign-in, tool settings and calls for Agents and API keys; then ask, health and errors; then the map and gallery. So the rules for the time between releases (the page as its table alone, and no tool set to ask) were never needed. The prototype is the page itself on made-up data, and the Owner approved it as it was on 2026-12-26. All eight gallery entries are in: each one's address, sign-in and steps were checked against the service and its documentation, but none has yet been signed in to with a real account. The Owner accepted all eight so on 2026-12-26, Slack and Gmail among them, and will test them with their own accounts; one that then does not work comes out, and this says so. The guide's [AI Gateway](../guide/ai-gateway.md) page covers it, and the pen-test cases pass before the last release.
+Planned as three releases, and built together in one pull request: servers, sign-in, tool settings and calls for Agents and API keys; then ask, health and errors; then the map and gallery. So the rules for the time between releases (the page as its table alone, and no tool set to ask) were never needed. The prototype is the page itself on made-up data, and the Owner approved it as it was on 2026-12-26. All eight gallery entries are in: each one's address, sign-in and steps were checked against the service and its documentation, but none has yet been signed in to with a real account. The Owner accepted all eight so on 2026-12-26, Slack and Gmail among them, and will test them with their own accounts; one that then does not work comes out, and this says so. The MCP Catalogue (§6.6, issues #184 to #190) then took the gallery's place, with 155 services. It is built; which of them work with a real account is for the Owner to try (#190). The guide's [AI Gateway](../guide/ai-gateway.md) page covers it, and the pen-test cases pass before the last release.

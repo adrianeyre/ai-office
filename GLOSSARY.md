@@ -88,6 +88,10 @@ _Avoid_: API key, token
 An outside service, such as Slack or Gmail, whose tools the Owner lets chosen Agents and Gateway Keys use through the AI Gateway, all acting as the one account the Owner signed in with. It is hosted elsewhere, never run by AI Office.
 _Avoid_: Connection (the Communications Agent's), MCP connection
 
+**MCP Catalogue**:
+The services AI Office knows how to connect to, each with its address, one category and the steps to sign in. A service in it is not an MCP Server until the Owner adds it.
+_Avoid_: Gallery, marketplace, registry, directory
+
 **Browser access**:
 Whether one of the Owner's own tools' Gateway Keys may be used from a web page in a browser: off (the default), from the exact origins the Owner lists, or from any origin. Never with cookies (ADR 0013).
 _Avoid_: CORS, allowed origins, browser mode

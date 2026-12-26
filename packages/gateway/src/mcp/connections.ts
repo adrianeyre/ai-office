@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 
 import {
+  mcpCatalogueEntry,
+  mcpCatalogueKnowsHost,
   mcpCallbackPath,
   mcpErrorWords,
   mcpServerErrorCodes,
@@ -546,10 +548,11 @@ export function createMcpConnections(
           "This server does not say where to sign in. If the service gives you a token, choose “A token” and paste it.",
         );
       }
+      const service = mcpCatalogueEntry(server.service);
       const elsewhere = signInElsewhere(
         server.url,
         found,
-        server.service !== null,
+        service !== undefined && mcpCatalogueKnowsHost(service),
       );
       if (
         elsewhere !== undefined &&
