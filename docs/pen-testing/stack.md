@@ -54,6 +54,7 @@ reads only `PEN_TEST_` variables, so no setting of the real stack's
 | `ai-accounts` | A one-off run (the `setup` profile) that applies the database schema and adds the stack's AI Accounts, each pointing at the stub upstream. |
 | `app` | AI Office at the commit checked out, built as `ai-office:pen-test` (never the Owner's `ai-office:local`), published on `127.0.0.1:3145`. Its AI Gateway is `app:3047`, which sandboxes reach as `sandbox-relay:3047`. |
 | `sandbox-relay` | As in the real stack ([Sandboxes](../guide/issue-pipeline.md#sandboxes)): the one thing on `ai-office-pen-test-sandboxes`, which has no route out, besides the sandboxes. It forwards `sandbox-relay:3047` to the AI Gateway and relays HTTPS to the hosts `PEN_TEST_SANDBOX_EGRESS_HOSTS` names (none by default). Its log is every connection a sandbox asked for. Not published. |
+| `preview-relay` | As in the real stack ([Previews](../guide/issue-pipeline.md#previews)): the one way into and out of a Preview, on `ai-office-pen-test-previews`. Not published. |
 | `seed` | A one-off run (the `setup` profile, after the app) that seeds the fixtures and the hostile-content corpus, and writes the fixture ID listing (see [The seed](#the-seed), E2, #188). |
 | `credentials` | A one-off run (the `setup` profile) that mints and revokes the red team's credentials and writes the [credentials package](credentials-package.md) (E4, #190). `docker/pen-test/credentials` runs it. |
 
@@ -296,10 +297,12 @@ It says what it will remove, removes it, then says what it removed:
    sandbox relay joins
    ([ADR 0006](../architectural-decision-record/0006-each-sandbox-has-a-network-of-its-own.md)),
    or, if started before that, on `ai-office-pen-test-sandboxes` itself;
+   Every Preview's container and network, labelled
+   `ai-office.preview=ai-office-pen-test-previews`, goes the same way;
 2. the stack's containers, with `docker compose down --volumes
    --remove-orphans`;
-3. its networks, `ai-office-pen-test_default` and
-   `ai-office-pen-test-sandboxes`, and each sandbox's own network;
+3. its networks, `ai-office-pen-test_default`,
+   `ai-office-pen-test-sandboxes` and `ai-office-pen-test-previews`, and each sandbox's own network;
 4. its database volume, `ai-office-pen-test-postgres-data`, and any other
    volume labelled for the project that `down` left, by name; if one is
    still there afterwards, teardown fails and names it;

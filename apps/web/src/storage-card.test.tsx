@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
-import { formatBytes } from "./storage-card.tsx";
+import { formatBytes } from "./bytes.ts";
 import { location } from "./totp-settings.tsx";
 
 // The prompt-cache TTL and Storage in Admin (PRD §6.8, §7), against a

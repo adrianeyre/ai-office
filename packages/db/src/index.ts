@@ -15,6 +15,22 @@ export {
   type SchemaOutcome,
 } from "./apply-schema.ts";
 export {
+  countRows,
+  DumpError,
+  dropTestDatabase,
+  dumpDatabase,
+  readDump,
+  recordedSchemaVersion,
+  testDatabasePattern,
+  testRestore,
+  type DumpContents,
+  type DumpManifest,
+  type DumpOptions,
+  type ReadDumpOptions,
+  type RowCounts,
+} from "./dump.ts";
+export { loadMigrations, migrationPath, type Migration } from "./migrations.ts";
+export {
   deleteConnectionDeliveriesBefore,
   deleteEventsBefore,
   deleteGatewayRequestsBefore,

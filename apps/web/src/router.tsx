@@ -61,6 +61,8 @@ import {
 } from "./mcp-servers/mcp-callback-page.tsx";
 import { McpServersPage } from "./mcp-servers/mcp-servers-page.tsx";
 import { SetupPage } from "./setup-page.tsx";
+import { PreviewPage } from "./preview-page.tsx";
+import { PullRequestPage } from "./pull-request-page.tsx";
 import { TerminalPage } from "./terminal-page.tsx";
 import { OverviewPage, overviewSearchSchema } from "./overview-page.tsx";
 import { WhiteboardPage } from "./whiteboard.tsx";
@@ -219,6 +221,49 @@ const agentChatRoute = createRoute({
           void navigate({ search: {} });
         }}
       />
+    );
+  },
+});
+
+const pullRequestParamsSchema = z.object({
+  floorId: z.string(),
+  pullRequest: z.coerce.number().int().positive(),
+});
+
+/** A pull request's screenshots and Preview (Seeing the change PRD). */
+const pullRequestRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/floors/$floorId/pull-requests/$pullRequest",
+  staticData: { title: "Pull request" },
+  component: function PullRequestRoute() {
+    const params: unknown = pullRequestRoute.useParams();
+    const parsed = pullRequestParamsSchema.safeParse(params);
+    return parsed.success ? (
+      <PullRequestPage
+        key={`${parsed.data.floorId}#${String(parsed.data.pullRequest)}`}
+        {...parsed.data}
+      />
+    ) : (
+      <NotFoundPage />
+    );
+  },
+});
+
+/** Where Open preview goes: `previewPagePath` in @ai-office/shared. */
+const previewRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/floors/$floorId/pull-requests/$pullRequest/preview",
+  staticData: { title: "Preview" },
+  component: function PreviewRoute() {
+    const params: unknown = previewRoute.useParams();
+    const parsed = pullRequestParamsSchema.safeParse(params);
+    return parsed.success ? (
+      <PreviewPage
+        key={`${parsed.data.floorId}#${String(parsed.data.pullRequest)}`}
+        {...parsed.data}
+      />
+    ) : (
+      <NotFoundPage />
     );
   },
 });
@@ -867,6 +912,8 @@ const routeTree = rootRoute.addChildren([
     oldFloorAdminRoute,
     agentLiveRoute,
     agentChatRoute,
+    pullRequestRoute,
+    previewRoute,
     managerChatRoute,
     whiteboardRoute,
     gatewayRoute,

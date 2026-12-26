@@ -246,10 +246,8 @@ How the map on the MCP Servers page looks
 ([PRD](../product-requirements-document/mcp-servers.md) FR-303 to FR-307).
 It is a page, not the 3D scene, so it uses the app's own colours and type.
 
-**Awaiting the Owner's approval** (issue #155). What is recorded here is
-what was built and is put to the Owner; once approved, this line says so,
-with the date. Try it with
-`pnpm --filter @ai-office/web prototype:serve`.
+**Approved by the Owner on 2026-12-26**, as it is here (issue #155). Try it
+with `pnpm --filter @ai-office/web prototype:serve`.
 
 ![Every state at once: working, slow, sign-in needed, not working and paused](../images/mcp-servers-states.png)
 

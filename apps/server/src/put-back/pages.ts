@@ -158,6 +158,7 @@ export const putBackPages: Readonly<Record<PutBackPage, Page>> = {
   },
   intake: whole("/api/office/intake"),
   sandboxes: whole("/api/office/sandboxes"),
+  previews: whole("/api/office/previews", ["domain", "limit"]),
   officeTokenCaps: {
     ...whole("/api/office/token-caps"),
     settings: (body) => objectOf(body)["caps"],

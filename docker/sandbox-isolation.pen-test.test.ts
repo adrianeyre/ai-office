@@ -220,7 +220,7 @@ describe("S2-2: the instance metadata service on the documented EC2 set-up (H2)"
     );
   });
 
-  it("regression (S2-2): it still picks Ubuntu 24.04, IMDSv2 only and an IAM role on the instance, but no longer leaves the hop limit at the AMI's default: it sets 1", () => {
+  it("regression (S2-2): it still picks Ubuntu 24.04, and IMDSv2 only, but no longer leaves the hop limit at the AMI's default: it sets 1, and puts no IAM role on the instance", () => {
     expect(ec2).toContain("**AMI:** Ubuntu Server 24.04 LTS");
     expect(ec2).toMatch(
       /Metadata version:\*\* \*\*V2 only \(token\s+required\)\*\*, and \*\*Metadata response hop limit:\*\* \*\*1\*\*/,
@@ -233,8 +233,10 @@ describe("S2-2: the instance metadata service on the documented EC2 set-up (H2)"
       ),
     ).toEqual(expect.arrayContaining(["1"]));
     expect(ec2).not.toMatch(/hop[- ]limit[^0-9\n]*\b[2-9]\b(?! hops?)/i);
-    // The role is still there, for the host's own backups.
-    expect(ec2).toMatch(/give the instance an IAM role that\s+can write to it/);
+    // Nor is there a role to reach any more: Backups (ADR 0026) go to the
+    // bucket with an access key of their own, for that bucket alone.
+    expect(ec2).toMatch(/AI Office needs no\s+IAM role/);
+    expect(ec2).not.toMatch(/give the instance an IAM role/);
   });
 
   it("sibling (S2-2): an instance launched before, or another way, is given the same hop limit, and the document says how to check it", () => {
@@ -242,9 +244,9 @@ describe("S2-2: the instance metadata service on the documented EC2 set-up (H2)"
       "aws ec2 modify-instance-metadata-options --instance-id <instance-id> \\\n  --http-tokens required --http-put-response-hop-limit 1 --http-endpoint enabled",
     );
     expect(ec2).toContain('"HttpPutResponseHopLimit": 1');
-    // The backups use the role from the host, never from a container.
+    // The app's container is kept from a role an instance has all the same.
     expect(ec2).toMatch(
-      /install the AWS CLI on the\s+instance itself, never in a container/,
+      /AI Office takes no instance role:\s+the hop limit of 1 from \[Launch it\]\(#2-launch-it\) keeps its container\s+from one/,
     );
   });
 
@@ -572,5 +574,75 @@ describe("S2-1, S2-3, S2-5 · the sandboxes the app starts under compose, and .e
     expect(config.host).toBe("127.0.0.1");
     expect(config.oauthCallbackHost).toBe("127.0.0.1");
     expect(everyInterface(config.gateway.host)).toBe(false);
+  });
+});
+
+// Previews (Seeing the change PRD, ADR 0025) run a pull request's branch as
+// a sandbox runs an Agent, and are held as closely: here, by what the
+// compose files give the preview relay, the one container beside each. What
+// a real Preview reaches is probed in
+// docker/preview-relay/preview.pen-test.test.ts.
+describe("ADR 0025 · the preview relay, in every compose file", () => {
+  it("is closed as the sandbox relay is, on a network of its own, and has no way to the AI Gateway to give", () => {
+    for (const [path, file] of Object.entries(composeFiles)) {
+      const relay = file.services["preview-relay"] as ComposeService & {
+        read_only?: boolean;
+        cap_drop?: string[];
+        security_opt?: string[];
+        user?: string;
+      };
+      expect(relay, path).toBeDefined();
+      expect(relay.image, path).toBe(file.services["sandbox-relay"]?.image);
+      expect(relay.command, path).toEqual([
+        "node",
+        "/relay/preview-relay/relay.ts",
+      ]);
+      expect(relay.volumes, path).toEqual([
+        expect.stringMatching(
+          /\/preview-relay\/relay\.ts:\/relay\/preview-relay\/relay\.ts:ro$/,
+        ),
+        expect.stringMatching(
+          /\/sandbox-relay\/relay\.ts:\/relay\/sandbox-relay\/relay\.ts:ro$/,
+        ),
+      ]);
+      expect(relay.user, path).toBe("node");
+      expect(relay.read_only, path).toBe(true);
+      expect(relay.cap_drop, path).toEqual(["ALL"]);
+      expect(relay.security_opt, path).toEqual(["no-new-privileges:true"]);
+      expect(relay.networks, path).toEqual(["default", "previews"]);
+      // The same hosts as a sandbox reaches, and nothing else.
+      expect(relay.environment, path).toEqual({
+        SANDBOX_EGRESS_HOSTS:
+          file.services["sandbox-relay"]?.environment?.["SANDBOX_EGRESS_HOSTS"],
+      });
+      const network = file.networks?.["previews"];
+      expect(network?.internal, path).toBe(true);
+      expect(
+        network?.driver_opts?.["com.docker.network.bridge.enable_icc"],
+        path,
+      ).toBe("false");
+      expect(
+        Object.entries(file.services)
+          .filter(([, service]) => service.networks?.includes("previews"))
+          .map(([name]) => name),
+        path,
+      ).toEqual(["preview-relay"]);
+    }
+  });
+
+  it("publishes its tunnel only for `pnpm dev`, and there on this machine's loopback", () => {
+    expect(compose.services["preview-relay"]?.ports).toBeUndefined();
+    expect(penTestCompose.services["preview-relay"]?.ports).toBeUndefined();
+    expect(devCompose.services["preview-relay"]?.ports).toEqual([
+      "127.0.0.1:3050:3050",
+    ]);
+    expect(loadConfig(fakeSecrets).previews).toEqual({
+      network: devCompose.networks?.["previews"]?.name,
+      relay: { host: "127.0.0.1", port: 3050 },
+    });
+    expect(composeConfig().previews).toEqual({
+      network: compose.networks?.["previews"]?.name,
+      relay: { host: "preview-relay", port: 3050 },
+    });
   });
 });

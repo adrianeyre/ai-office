@@ -241,6 +241,9 @@ describe("no secret shared with the real stack", () => {
       "OAUTH_CALLBACK_HOST",
       "SANDBOX_GATEWAY_URL",
       "SANDBOX_NETWORK",
+      "PREVIEW_NETWORK",
+      "PREVIEW_RELAY",
+      "AI_OFFICE_PREVIEW_TLS",
       "SANDBOX_EGRESS_HOSTS",
       "GITHUB_API_URL",
     ]);

@@ -27,9 +27,11 @@ import { usePhoneView } from "./phone-view.ts";
 import { OfficeMemoryCard } from "./office-memory-card.tsx";
 import { PromptBudgetCard } from "./prompt-budget-card.tsx";
 import { PromptCacheCard } from "./prompt-cache-card.tsx";
+import { BackupsCard } from "./backups-card.tsx";
 import { RetentionCard } from "./retention-card.tsx";
 import type { InspectTarget } from "./scene/inspectable.ts";
 import { OfficeView } from "./scene/office-view.tsx";
+import { PreviewsCard } from "./previews-card.tsx";
 import { SandboxesCard } from "./sandboxes-card.tsx";
 import { SeasonalEventsCard } from "./seasonal-events-card.tsx";
 import { FloorTemplatesCard } from "./floor-templates-page.tsx";
@@ -158,6 +160,7 @@ export function AdminPage() {
       <SettingsPlace id="sandboxes">
         <SandboxesCard />
       </SettingsPlace>
+      <PreviewsCard />
       <SettingsPlace id="watchdog">
         <WatchdogCard />
       </SettingsPlace>
@@ -173,6 +176,7 @@ export function AdminPage() {
       <SettingsPlace id="storage">
         <StorageCard />
       </SettingsPlace>
+      <BackupsCard />
       <SettingsPlace id="configuration">
         <ConfigurationCard />
       </SettingsPlace>

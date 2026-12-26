@@ -213,6 +213,8 @@ function stubServer(
             proofsRequired: false,
             ownerOnlyPaths: [],
             changedLinesLimit: null,
+            previewCommand: "",
+            previewPort: null,
             tokenCaps: { daily: null, monthly: null },
             concurrencyLimit: null,
             priority: 0,

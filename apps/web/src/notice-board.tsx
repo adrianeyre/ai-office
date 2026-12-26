@@ -1,4 +1,4 @@
-import type { Floor, Notice } from "@ai-office/shared";
+import { mergeActions, type Floor, type Notice } from "@ai-office/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
@@ -14,9 +14,11 @@ import { FoundNotice } from "./found-in-search.tsx";
 import { postJson, readApiError } from "./api.ts";
 import { AgentLink } from "./agent-link.tsx";
 import { floorQuery, floorsQuery } from "./floors.ts";
+import { OpenPreview, PreviewApprovalWarning } from "./preview.tsx";
 import { noticesKey, noticesQuery, useLiveNotices } from "./notices.ts";
 import { SendBackToCoder, useAtNeedsHuman } from "./send-back-to-coder.tsx";
 import { sessionQuery } from "./session.ts";
+import { VisualEvidenceView } from "./visual-evidence.tsx";
 
 // The 2D Notice Board (PRD FR-48, FR-50): every Floor's open Notices, or
 // one Floor's, kept live by the event stream. Each can be dismissed, and
@@ -25,7 +27,10 @@ import { sessionQuery } from "./session.ts";
 // again, links there instead. A conflict between Roles (FR-30) shows its
 // two positions side by side, wherever the Notice has the room. The action
 // Notice for a pull request at `needs-human` also offers "Send back to the
-// coder", with a note (Steering work in flight PRD, FR-189).
+// coder", with a note (Steering work in flight PRD, FR-189), and shows the
+// screens the pull request changes, before and after (Seeing the change PRD,
+// FR-255), with Open preview, and a warning beside Approve and merge when
+// the Owner previewed an older commit (FR-265).
 
 function ExternalAnchor({ href, label }: { href: string; label: string }) {
   return (
@@ -65,6 +70,16 @@ export function NoticeItem({
       ? notice.floorId
       : null,
     notice.issue?.number,
+  );
+
+  const preview =
+    notice.kind === "action" &&
+    notice.floorId !== null &&
+    notice.pullRequest !== null
+      ? { floorId: notice.floorId, pullRequest: notice.pullRequest.number }
+      : null;
+  const approve = notice.actions.find(
+    ({ id }) => id === mergeActions.approveAndMerge,
   );
 
   useEffect(() => {
@@ -176,6 +191,21 @@ export function NoticeItem({
             ))}
           </ul>
         </div>
+      )}
+      {/* What it changes, before and after, beside what it asks. */}
+      {notice.kind === "action" &&
+        notice.floorId !== null &&
+        notice.pullRequest !== null && (
+          <VisualEvidenceView
+            floorId={notice.floorId}
+            pullRequest={notice.pullRequest.number}
+            most={3}
+          />
+        )}
+      {/* Its own branch, running (Seeing the change PRD, FR-258). */}
+      {preview !== null && <OpenPreview {...preview} />}
+      {preview !== null && approve !== undefined && (
+        <PreviewApprovalWarning {...preview} sha={approve.sha} />
       )}
       {notice.details !== null && (
         <pre

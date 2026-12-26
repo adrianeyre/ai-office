@@ -86,8 +86,8 @@ In the EC2 console, **Launch instance**:
 6. **Storage:** the size from the table, `gp3`, encrypted.
 7. **Advanced details → Metadata version:** **V2 only (token
    required)**, and **Metadata response hop limit:** **1**. Leave
-   **Metadata accessible** on: the host's own AWS CLI uses the instance's
-   IAM role for [backups](#9-back-up).
+   **Metadata accessible** on, for the host's own tools. AI Office needs no
+   IAM role: [Backups](#9-back-up) use an access key of their own.
 
    The hop limit of 1 keeps every container on the instance (the app and
    every Agent's sandbox) from the instance metadata service, and so from
@@ -295,6 +295,50 @@ screen, with the setup token
 - **Restarts:** every service has `restart: unless-stopped`, so the stack
   comes back after a reboot once Docker starts (it is enabled at boot).
 
+### Previews
+
+[Previews](../guide/issue-pipeline.md#previews) let you try a pull
+request's branch in your browser. They are off until you give them a
+domain of their own. Skip this if you do not want them.
+
+1. **Get a second domain**, a different site from AI Office's
+   ([ADR 0025](../architectural-decision-record/0025-previews-are-served-from-a-domain-of-their-own.md)).
+   With AI Office at `ai-office.example.com`, use a name under another
+   registered domain, such as `previews.example.net`. A name under
+   `example.com` is refused: browsers would treat a Preview's pages as AI
+   Office's neighbours. On Tailscale, a `ts.net` name cannot be used, as it
+   has no wildcard; use a domain you own.
+2. **Point its wildcard at the instance.** Add an `A` record for
+   `*.previews.example.net` with the Elastic IP (or, with Tailscale, the
+   instance's tailnet address). Each Preview has its own name under it.
+3. **Choose how Caddy gets certificates**, in `.env`:
+
+   | Variable | Value |
+   | --- | --- |
+   | `AI_OFFICE_PREVIEW_DOMAIN` | `previews.example.net` |
+   | `AI_OFFICE_PREVIEW_TLS` | `on_demand` (the default) or `files` |
+   | `AI_OFFICE_PREVIEW_CERT_DIR` | For `files`, the directory with `cert.pem` and `key.pem`. By default `./docker/caddy/preview-certs` |
+
+   - **`on_demand`:** Caddy asks Let's Encrypt for one certificate as each
+     Preview is first opened, which takes a few seconds. AI Office tells it
+     which names are live Previews, so nobody else can make it ask. It
+     needs port 80 open to everyone, as AI Office's own certificate does.
+     Let's Encrypt issues at most
+     [50 certificates a week](https://letsencrypt.org/docs/rate-limits/)
+     for one registered domain, so at most 50 Previews a week.
+   - **`files`:** your own wildcard certificate for
+     `*.previews.example.net`, such as one from Let's Encrypt's DNS
+     challenge. Use it for more than 50 Previews a week, or where port 80
+     is closed. `cert.pem` holds the certificate and its chain. Renewing it
+     is yours to do; then run
+     `docker compose --profile tls restart caddy`.
+4. **Start again:** `docker compose --profile tls up --detach --wait`.
+5. **Set the same domain in AI Office**, in General Settings' **Previews**
+   card, then each Floor's **Start command** and **Port** in its settings.
+
+The security group stays as it is: Previews use ports 443 and 80, and only
+the address you allowed reaches 443.
+
 ## 8. Turn on TOTP
 
 AI Office recommends it whenever it is not served from `localhost`
@@ -313,72 +357,103 @@ safe as a password, or make none.
 
 Two things are worth keeping:
 
-- **The Postgres volume** (`ai-office_postgres-data`): every setting,
-  Floor, Agent, Notice, the Activity Feed and the AI Gateway's history.
-- **`.env`**, above all `ENCRYPTION_KEY`. AI Account credentials, the
-  TOTP secret and the webhook secret are encrypted with it, so a database
-  restored without it has them unreadable.
+- **The database**: every setting, Floor, Agent, Notice, the Activity Feed
+  and the AI Gateway's history. AI Office backs it up itself, every day.
+- **`ENCRYPTION_KEY`**, from `.env`, and the backup passphrase you choose
+  below. AI Account credentials, the TOTP secret and the webhook secret are
+  sealed with `ENCRYPTION_KEY`, so a database restored without it has them
+  unreadable. Neither is in a Backup. Save both in a password manager, not
+  on the instance.
 
 Repositories need no backup: they live on GitHub.
 
-### A nightly dump
+### A bucket for Backups
 
-`pg_dump` copies the database while it runs, consistently. Save this as
-`~/backup-ai-office.sh` and make it executable (`chmod +x`):
+A Backup on the instance dies with the instance, so send them to S3.
+
+1. **Make a bucket** in the instance's region, with **Block all public
+   access** on (the default). Turn on **Bucket Versioning**, and add a
+   lifecycle rule that expires noncurrent versions after 30 days: then a
+   stolen access key cannot destroy every Backup at once.
+2. **Make an IAM user** for AI Office alone, with no console access and
+   this policy, with your own bucket's name in place of `<bucket>`:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": ["s3:ListBucket", "s3:ListBucketMultipartUploads"],
+         "Resource": "arn:aws:s3:::<bucket>"
+       },
+       {
+         "Effect": "Allow",
+         "Action": [
+           "s3:PutObject",
+           "s3:GetObject",
+           "s3:DeleteObject",
+           "s3:AbortMultipartUpload"
+         ],
+         "Resource": "arn:aws:s3:::<bucket>/*"
+       }
+     ]
+   }
+   ```
+
+   `PutObject` sends a Backup, `GetObject` reads it back for its test,
+   `DeleteObject` removes the oldest, `ListBucket` finds them, and the two
+   for multipart uploads clear up one that was cut off. Give it nothing
+   else.
+3. **Make an access key** for that user. AI Office takes no instance role:
+   the hop limit of 1 from [Launch it](#2-launch-it) keeps its container
+   from one, on purpose.
+
+Other S3-compatible storage works the same way, with a key that may read,
+write, list and delete in one bucket.
+
+### Turn Backups on
+
+In **General Settings → Backups**:
+
+1. Choose **S3-compatible storage** and give the endpoint
+   (`https://s3.<region>.amazonaws.com`), region, bucket and access key.
+2. Choose a passphrase, and confirm that it and `ENCRYPTION_KEY` are saved
+   somewhere else.
+3. Tick **Make a Backup every day**, and **Save**.
+4. Press **Test**, then **Back up now**, and wait for **Restored
+   successfully in a test**.
+
+From then on one is made each day, tested, and the newest 14 kept. You get
+a Notice if one fails, or if none has passed for 48 hours. See
+[Backups](../guide/running.md#backups) for the rest.
+
+If you set up the nightly `pg_dump` script this page used to describe,
+remove its line with `crontab -e` once the first Backup has passed.
+
+**EBS snapshots.** As well, have **Data Lifecycle Manager** snapshot the
+instance's volume daily (EC2 → Lifecycle Manager → Create lifecycle
+policy, targeting the `Name: ai-office` tag). A snapshot restores the
+whole machine; a Backup restores the database alone.
+
+### Restoring a Backup
+
+On this instance, or a new one set up as this page says, up to
+[section 6](#6-configure-it), with the `ENCRYPTION_KEY` you saved in `.env`:
 
 ```bash
-#!/bin/sh
-# A compressed dump of AI Office's database, keeping the last 14.
-set -eu
 cd ~/ai-office
-mkdir -p ~/backups
-docker compose exec -T postgres \
-  pg_dump --username=ai_office --dbname=ai_office --format=custom \
-  > ~/backups/ai-office-$(date +%F).dump
-find ~/backups -name 'ai-office-*.dump' -mtime +14 -delete
-```
-
-Run it every night at 03:00 with `crontab -e`:
-
-```text
-0 3 * * * /home/ubuntu/backup-ai-office.sh
-```
-
-- **Off the instance.** A backup on the instance dies with the instance.
-  Copy the dumps to an S3 bucket too: give the instance an IAM role that
-  can write to it (and nothing else), install the AWS CLI on the
-  instance itself, never in a container (the hop limit of 1 from
-  [Launch it](#2-launch-it) keeps containers from the role), and add
-  `aws s3 cp ~/backups/ai-office-$(date +%F).dump s3://<bucket>/` to the
-  script. Turn on the bucket's versioning and a lifecycle rule to expire
-  old copies.
-- **EBS snapshots.** As well, have **Data Lifecycle Manager** snapshot the
-  instance's volume daily (EC2 → Lifecycle Manager → Create lifecycle
-  policy, targeting the `Name: ai-office` tag). A snapshot restores the
-  whole machine; a dump restores the database alone.
-
-### Restoring a dump
-
-Into an empty database, before the app starts, from the same version of
-AI Office or an earlier one: the app checks the database's schema version
-(`schema_hash` in `schema_meta`) and migrates a dump from an earlier
-version as it starts. It refuses to start on one older than the
-migrations' baseline.
-
-```bash
-cd ~/ai-office
-docker compose --profile tls down
-docker volume rm ai-office_postgres-data
-docker compose up --detach --wait postgres
-docker compose exec -T postgres \
-  pg_restore --username=ai_office --dbname=ai_office --exit-on-error \
-  < ~/backups/ai-office-2026-10-10.dump
+docker compose build app
+docker compose stop app
+docker compose run --rm --volume "$PWD/<name>.aiobackup:/restore.aiobackup:ro" app pnpm restore /restore.aiobackup
 docker compose --profile tls up --detach --wait
 ```
 
-The `.env` must hold the same `ENCRYPTION_KEY` the dump was made with, or
-have it in `RETIRED_ENCRYPTION_KEYS` beside a newer one (see
-[Replacing `ENCRYPTION_KEY`](../guide/running.md#replacing-encryption_key)).
+Download the file from the bucket to `~/ai-office` first, in the AWS
+console or with your own credentials. It asks for the passphrase, checks
+everything, and dumps the database that is there before it replaces it.
+[Restoring one](../guide/running.md#restoring-one) says what it checks, and
+what to do with a different `ENCRYPTION_KEY`.
 
 ### A copy of the volume itself
 
@@ -388,6 +463,7 @@ first, so Postgres is not writing:
 ```bash
 cd ~/ai-office
 docker compose --profile tls stop
+mkdir -p ~/backups
 docker run --rm -v ai-office_postgres-data:/data:ro -v ~/backups:/backup alpine \
   tar czf /backup/postgres-data-$(date +%F).tar.gz -C /data .
 docker compose --profile tls start
@@ -431,7 +507,8 @@ See [Redeploying](../guide/running.md#redeploying-pnpm-redeploy).
 
 ### By hand
 
-1. **Back up first:** `~/backup-ai-office.sh`.
+1. **Back up first:** **Back up now**, in General Settings' **Backups**
+   card, and wait for it to pass.
 2. **Update and rebuild.** The app migrates the database as it starts. If
    a migration fails, it rolls back and the app exits;
    `docker compose logs app` says why.
@@ -475,6 +552,7 @@ own.
 | GitHub's **Recent Deliveries** show `429` after forged ones      | `TRUST_PROXY` is not `1`, or `PROXY_SECRET` is not set, so the webhook route counts every sender's failed deliveries as Caddy's, GitHub's among them |
 | The app will not start: `TRUST_PROXY and PROXY_SECRET must be set together` | Set both in `.env`, or neither; then `docker compose --profile tls up --detach` again, so Caddy gets `PROXY_SECRET` too |
 | The session cookie is not marked `Secure`                       | `PUBLIC_URL` is not the `https://` address you use                                                                                            |
+| A Preview's tab says the connection is not secure, or never opens | The wildcard DNS record is missing, `AI_OFFICE_PREVIEW_DOMAIN` differs from General Settings' preview domain, or Let's Encrypt's weekly limit is reached: `docker compose logs caddy` |
 | Out of disk                                                     | Old images and build cache: `docker system df`, then the tidy-up in [Upgrade](#10-upgrade); or grow the volume and the filesystem              |
 
 ## See also

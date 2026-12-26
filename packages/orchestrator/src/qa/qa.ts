@@ -28,6 +28,7 @@ import type { AgentRecord, AgentStore } from "../agents/store.ts";
 import type { WhyThisWorkOf } from "../batches/why.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import { AgentBlockedError } from "../coder/coder.ts";
+import type { VisualEvidenceKeeper } from "../evidence/evidence.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import type { TrailerAgent } from "../git/identity.ts";
 import { createPushRun, type PushSecretsOf } from "../git/push-run.ts";
@@ -153,6 +154,12 @@ export interface QaFlowOptions {
   readonly floorSecrets?: PushSecretsOf;
   /** The Review Loop's verdicts, QA's results and Handoffs. */
   readonly reviews: ReviewLoopStore;
+  /**
+   * Keeps the screenshots QA and a designer take of the screens a pull
+   * request changes (Seeing the change PRD, FR-250 to FR-256). Without it,
+   * none are asked for.
+   */
+  readonly evidence?: VisualEvidenceKeeper;
   /** Where the next stage's work, or the coder's fix, is queued. */
   readonly queue?: IntakeQueue;
   /** Keeps the issue told of the Agent's progress (FR-21), if given. */
@@ -681,6 +688,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
           ...(spec === undefined ? {} : { spec }),
           ...(why === undefined ? {} : { why }),
           ...(verifySkill ? { verifySkill } : {}),
+          ...(options.evidence === undefined ? {} : { takesScreenshots: true }),
           ...(memory === undefined ? {} : { memory }),
           ...(agentMemory === undefined ? {} : { agentMemory }),
           ...(budget === undefined ? {} : { budget }),
@@ -691,6 +699,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
         ...(guidelines === undefined
           ? {}
           : { guidelines: guidelineFiles(guidelines) }),
+        ...(options.evidence === undefined ? {} : { takesScreenshots: true }),
         ...(budget === undefined ? {} : { skillsBudget: budget.skills }),
         gitIdentity: await options.gitIdentity(floor.id),
         signal,
@@ -742,15 +751,33 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
       // The tests it added go on the pull request's branch first.
       const published = await push();
       const added = published?.commits.length ?? 0;
+      const headSha = published?.sha ?? pullRequest.head.sha;
+      // The screens it captured, which never decide the round (FR-252).
+      const screenshots =
+        (await options.evidence?.keep({
+          floorId: floor.id,
+          issue: issue.number,
+          pullRequest: pullRequest.number,
+          agentId: agent.id,
+          takenBy: "qa",
+          run,
+          defaultBranch: floor.defaultBranch,
+          since:
+            batch === undefined ? null : (baseOf(batch, issue.number) ?? null),
+          headSha,
+        })) ?? [];
       const comment = await client.createComment(
         pullRequest.number,
         redactor.redactText(
-          qaCommentOf(
-            trailer,
-            { number: round, cap: qaRoundCap },
-            found,
-            added,
-          ),
+          [
+            qaCommentOf(
+              trailer,
+              { number: round, cap: qaRoundCap },
+              found,
+              added,
+            ),
+            ...screenshots,
+          ].join("\n"),
         ),
       );
       await reviews.recordQaReport({
@@ -759,7 +786,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
         pullRequest: pullRequest.number,
         round,
         agentId: agent.id,
-        headSha: published?.sha ?? pullRequest.head.sha,
+        headSha,
         result: found.result,
         summary: found.summary,
         steps: found.steps,

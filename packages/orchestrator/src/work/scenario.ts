@@ -27,6 +27,8 @@ import {
   initialDefaultModels,
   memoryPath,
   sandboxGuidelinesDirectory,
+  sandboxQaScreenshotsDirectory,
+  sandboxScreenshotsDirectory,
   sandboxMemoryDirectory,
   type DecisionModelSettings,
   type DesignResult,
@@ -49,6 +51,7 @@ import {
   createFakeDecisionModel,
   type FakeDecisionModel,
 } from "../decision-model/fake-decision-model.ts";
+import { createVisualEvidence } from "../evidence/evidence.ts";
 import { createDesignFlow } from "../design/design.ts";
 import { createDocsFlow } from "../docs/docs.ts";
 import { createFloors } from "../floors/floors.ts";
@@ -100,7 +103,7 @@ import {
 import { gitBackedGitHub, gitIn } from "../sandbox/git-backed-github.ts";
 import type { FloorSecretValue } from "../sandbox/environment.ts";
 import { createSandboxRunner } from "../sandbox/runner.ts";
-import type { SkillMount } from "../sandbox/skills.ts";
+import type { SandboxMount } from "../sandbox/skills.ts";
 import { memoryStores, type OfficeStores } from "../stores.ts";
 import { createWorkQueue, executeByStage, type WorkQueue } from "./queue.ts";
 import { memoryWorkQueueStore, type WorkItem } from "./store.ts";
@@ -145,6 +148,8 @@ export const takes = [
 
 /** What the QA Agent does in one of its runs. */
 export interface QaRun {
+  /** Saves screenshots, on a scenario with `visualEvidence`. */
+  readonly screenshots?: TakesScreenshots;
   readonly result: QaResult;
   /** Commits a test file first. */
   readonly addsTest?: boolean;
@@ -159,9 +164,20 @@ export interface QaRun {
   readonly criteria?: readonly string[];
 }
 
+/**
+ * What an Agent does with its screenshots folders, as the host has them:
+ * the one it saves in, and QA's, which only a designer has.
+ */
+export type TakesScreenshots = (folders: {
+  readonly into: string;
+  readonly given: string | undefined;
+}) => Promise<void>;
+
 /** What the designer does in one of its runs. */
 export interface DesignRun {
   readonly result: DesignResult;
+  /** Saves screenshots, on a scenario with `visualEvidence`. */
+  readonly screenshots?: TakesScreenshots;
   /** Commits a styling fix of its own first. */
   readonly fixesStyle?: boolean;
   /** Ends without its report. */
@@ -173,6 +189,8 @@ export interface ScenarioOptions {
   readonly written?: readonly string[];
   /** What QA finds, run by run; the last repeats. Passing by default. */
   readonly qa?: readonly QaRun[];
+  /** Whether QA and the designer take screenshots (Seeing the change PRD). */
+  readonly visualEvidence?: boolean;
   /** Whether the Floor keeps its QA Agent (it starts with one). */
   readonly withQa?: boolean;
   /** Whether a docs Agent is added to the Floor (it starts without one). */
@@ -295,7 +313,7 @@ export interface MountedGuidelines {
 /** The memory a sandbox had mounted, as its Agent found it while it worked. */
 export interface MountedMemory {
   readonly agent: "coder" | "qa" | "docs";
-  readonly mount: SkillMount | undefined;
+  readonly mount: SandboxMount | undefined;
   /** Each file, with whether its mode lets anyone write it. */
   readonly files: readonly {
     readonly name: string;
@@ -396,7 +414,7 @@ const proposingBoth = (proposed: Proposing | undefined): string[] => [
 /** The Guidelines mounted among `mounts`, by file name. */
 async function mountedGuidelinesOf(
   agent: MountedGuidelines["agent"],
-  mounts: readonly SkillMount[],
+  mounts: readonly SandboxMount[],
 ): Promise<MountedGuidelines> {
   const mount = mounts.find(
     ({ sandboxPath }) => sandboxPath === sandboxGuidelinesDirectory,
@@ -410,7 +428,7 @@ async function mountedGuidelinesOf(
 /** The memory mounted among `mounts`, read as the Agent finds it. */
 async function mountedMemory(
   agent: MountedMemory["agent"],
-  mounts: readonly SkillMount[],
+  mounts: readonly SandboxMount[],
 ): Promise<MountedMemory> {
   const mount = mounts.find(
     ({ sandboxPath }) => sandboxPath === sandboxMemoryDirectory,
@@ -431,6 +449,19 @@ async function mountedMemory(
       }),
     ),
   };
+}
+
+/** Runs what an Agent does with its screenshots, where they are mounted. */
+async function takeScreenshots(
+  takes: TakesScreenshots | undefined,
+  mounts: readonly SandboxMount[],
+): Promise<void> {
+  const at = (path: string) =>
+    mounts.find(({ sandboxPath }) => sandboxPath === path)?.hostPath;
+  const into = at(sandboxScreenshotsDirectory);
+  if (takes !== undefined && into !== undefined) {
+    await takes({ into, given: at(sandboxQaScreenshotsDirectory) });
+  }
 }
 
 const writeFileIn = async (
@@ -736,7 +767,7 @@ export async function scenario(
       : { sharedMemory };
   const mounted: MountedMemory[] = [];
   const guidelinesMounted: MountedGuidelines[] = [];
-  let mounts: readonly SkillMount[] = [];
+  let mounts: readonly SandboxMount[] = [];
   const sandbox = await createFakeSandbox(async (context) => {
     const agent = context.prompt.includes("a designer Agent in AI Office")
       ? "designer"
@@ -749,11 +780,10 @@ export async function scenario(
     if (context.prompt.includes("a designer Agent in AI Office")) {
       designPrompts.push(context.prompt);
       const run = designPrompts.length;
-      await designing(
-        context,
-        run,
-        designRuns[run - 1] ?? designRuns.at(-1) ?? { result: "pass" },
-      );
+      const designRun = designRuns[run - 1] ??
+        designRuns.at(-1) ?? { result: "pass" as const };
+      await takeScreenshots(designRun.screenshots, mounts);
+      await designing(context, run, designRun);
       return;
     }
     if (context.prompt.includes("a docs Agent in AI Office")) {
@@ -773,19 +803,14 @@ export async function scenario(
         await context.sh(options.shell.qa);
       }
       const run = qaPrompts.length;
-      await checking(
-        context,
-        run,
-        qaRuns[run - 1] ??
-          qaRuns.at(-1) ?? {
-            result: "pass",
-          },
-        {
-          memory: options.proposals?.qa,
-          role: options.roleProposals?.qa,
-          guideline: options.guidelineProposals?.qa,
-        },
-      );
+      const qaRun = qaRuns[run - 1] ??
+        qaRuns.at(-1) ?? { result: "pass" as const };
+      await takeScreenshots(qaRun.screenshots, mounts);
+      await checking(context, run, qaRun, {
+        memory: options.proposals?.qa,
+        role: options.roleProposals?.qa,
+        guideline: options.guidelineProposals?.qa,
+      });
       return;
     }
     prompts.push(context.prompt);
@@ -897,6 +922,15 @@ export async function scenario(
     specs,
     whyOf,
     ...floorSecrets,
+    ...(options.visualEvidence === true
+      ? {
+          evidence: createVisualEvidence({
+            store: stores.visualEvidence,
+            events: bus,
+            officeUrl: "https://office.example.com",
+          }),
+        }
+      : {}),
   };
   // The Merge Policy waits for CI on its own clock: each wait passes at
   // once, and the checks given finish during the first.

@@ -34,6 +34,11 @@ export interface RetentionTargets {
    */
   scorecards?(before: Date): Promise<number>;
   /**
+   * Visual Evidence, with its images (Seeing the change PRD, FR-256); none
+   * deleted when absent.
+   */
+  visualEvidence?(before: Date): Promise<number>;
+  /**
    * Manager chat attachments uploaded before `before` and never sent
    * (FR-24); sent ones stay with their messages. Run a day back, always.
    */
@@ -105,6 +110,7 @@ const targetOf: Readonly<
   activityDays: "activity",
   connectionDeliveriesDays: "connectionDeliveries",
   scorecardDays: "scorecards",
+  visualEvidenceDays: "visualEvidence",
 };
 
 export function createRetention(options: RetentionOptions): Retention {

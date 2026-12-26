@@ -1,6 +1,7 @@
 import type { EventType } from "@ai-office/events/schema";
 import {
   floorBranchesSchema,
+  shortSha,
   type BranchCommit,
   type BranchLane,
 } from "@ai-office/shared";
@@ -70,9 +71,6 @@ export const aheadBehindText = (
   defaultBranch: string,
 ): string =>
   `${commits(lane.aheadBy)} ahead of ${defaultBranch}, ${String(lane.behindBy)} behind`;
-
-/** A commit's sha as people quote it. */
-export const shortSha = (sha: string): string => sha.slice(0, 7);
 
 /** What a commit's dot says when hovered or focused. */
 export const commitText = (commit: BranchCommit, at: string): string =>

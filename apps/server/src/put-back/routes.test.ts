@@ -26,6 +26,7 @@ import {
   intakeSettingsSchema,
   loadBalancingSettingsSchema,
   ownerProfileSchema,
+  previewSettingsSchema,
   promptBudgetSettingsSchema,
   promptCacheKeepAliveSettingsSchema,
   putBackConflictSchema,
@@ -218,6 +219,12 @@ const edits: Readonly<
   intake: put("/api/office/intake", {
     ownerLogin: "someone-else",
     intervalSeconds: 90,
+  }),
+  previews: () => ({
+    method: "PUT",
+    route: "/api/office/previews",
+    read: "/api/office/previews",
+    body: { domain: "previews.example.net", limit: 5 },
   }),
   sandboxes: put("/api/office/sandboxes", { concurrencyLimit: 7 }),
   officeTokenCaps: () => ({
@@ -477,6 +484,8 @@ const edits: Readonly<
         mergePolicy: "auto_merge",
         roundCap: 12,
         stallDetection: false,
+        previewCommand: "pnpm dev",
+        previewPort: 5173,
         proofsRequired: true,
         ownerOnlyPaths: ["infra/**"],
         changedLinesLimit: 400,
@@ -600,6 +609,7 @@ const edits: Readonly<
  */
 const fieldsOf: Partial<Record<PutBackPage, readonly string[]>> = {
   intake: Object.keys(intakeSettingsSchema.shape),
+  previews: Object.keys(previewSettingsSchema.shape),
   sandboxes: Object.keys(sandboxSettingsSchema.shape),
   retention: Object.keys(retentionSettingsSchema.shape),
   promptBudget: Object.keys(promptBudgetSettingsSchema.shape),
@@ -654,6 +664,7 @@ const notPutBack: readonly string[] = [
   "PUT /api/owner-passwords/:passwordId",
   "PUT /api/gateway-keys/:keyId/profile",
   "PUT /api/google/client",
+  "PUT /api/office/backups/settings",
   // Unsupported: what the Owner's accounts elsewhere are opened to.
   "PATCH /api/mcp-servers/:serverId",
   "PUT /api/mcp-servers/:serverId/tools",

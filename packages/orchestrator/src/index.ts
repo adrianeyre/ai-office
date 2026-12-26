@@ -686,6 +686,7 @@ export {
   skillDirectories,
   skillMounts,
   writeSkills,
+  type SandboxMount,
   type SkillMount,
   type SkillToMount,
 } from "./sandbox/skills.ts";
@@ -1494,3 +1495,85 @@ export {
   memoryOfficeSearchStore,
   type OfficeSearchStore,
 } from "./office-search/store.ts";
+export {
+  collectEvidence,
+  evidenceManifest,
+  type CollectedEvidence,
+  type CollectedImage,
+} from "./evidence/collect.ts";
+export {
+  createVisualEvidence,
+  type EvidenceRun,
+  type VisualEvidenceKeeper,
+  type VisualEvidenceOptions,
+} from "./evidence/evidence.ts";
+export {
+  databaseVisualEvidenceStore,
+  memoryVisualEvidenceStore,
+  type NewEvidenceImage,
+  type NewVisualEvidence,
+  type StoredEvidenceImage,
+  type VisualEvidenceStore,
+} from "./evidence/store.ts";
+export {
+  dockerPreviews,
+  maxPreviewOutput,
+  previewAlias,
+  previewLabel,
+  type DockerPreviewsOptions,
+  type PreviewContainer,
+  type PreviewHost,
+  type PreviewRun,
+} from "./previews/container.ts";
+export {
+  effectivePreviewDomain,
+  isLocalHost,
+  previewDomainProblem,
+  previewHostId,
+  previewOrigin,
+} from "./previews/domain.ts";
+export {
+  createPreviews,
+  PreviewError,
+  previewEntryPath,
+  previewLinkSeconds,
+  type Previews,
+  type PreviewsOptions,
+} from "./previews/previews.ts";
+export {
+  databasePreviewStore,
+  memoryPreviewStore,
+  type PreviewRecord,
+  type PreviewStore,
+} from "./previews/store.ts";
+export {
+  createPreviewSuggestions,
+  type PreviewSuggestions,
+} from "./previews/suggest.ts";
+export {
+  BackupError,
+  backupsAction,
+  createBackups,
+  type Backups,
+  type BackupsOptions,
+} from "./backups/backups.ts";
+export {
+  noBackupDatabase,
+  postgresBackupDatabase,
+  type BackupDatabase,
+} from "./backups/database.ts";
+export {
+  BackupFileError,
+  backupFileOf,
+  dumpIn,
+  type BackupFileProblem,
+} from "./backups/file.ts";
+export { opensKeyCheck, sealKeyCheck } from "./backups/key-check.ts";
+export { createFolderStorage, type BackupStorage } from "./backups/storage.ts";
+export {
+  databaseBackupStore,
+  memoryBackupStore,
+  type BackupRecord,
+  type BackupSettingsRecord,
+  type BackupStore,
+} from "./backups/store.ts";

@@ -143,8 +143,10 @@ them.
   (`409 floor_secret_name_taken`). A value shaped like an AI Provider's
   key or token is refused too (`400 floor_secret_value_refused`): Agents
   reach Models only through the Gateway.
-- Each secret is ticked for the **Work** Stage, the **QA** Stage, or
-  both. Its value is set in the environment of the Floor's sandboxes at
+- Each secret is ticked for the **Work** Stage, the **QA** Stage,
+  **Preview**, or more than one. **Preview** gives it to the app a pull
+  request's [Preview](issue-pipeline.md#previews) runs, and is off until
+  the Owner ticks it. A Stage's value is set in the environment of the Floor's sandboxes at
   those Stages, from the next sandbox started: a coder's, a work
   Contractor's, a QA Agent's. Reviewers have no sandbox and get none;
   docs and designer Agents never get them, though a designer works at the

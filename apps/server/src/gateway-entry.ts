@@ -7,6 +7,8 @@ import {
 
 import type { FastifyInstance, FastifyServerFactory } from "fastify";
 
+import type { PreviewDoor } from "./previews/door.ts";
+
 /**
  * Whether a request is the AI Gateway's: `/v1` and everything under it
  * (`/v1/messages`, `/v1/chat/completions`, `/v1/responses`, …). The app's
@@ -14,6 +16,12 @@ import type { FastifyInstance, FastifyServerFactory } from "fastify";
  */
 export const isGatewayPath = (url: string): boolean =>
   /^\/v1(?:[/?#]|$)/.test(url);
+
+/** What a Preview's page is told when it calls AI Office (FR-262). */
+export const fromPreviewBody = {
+  error: "from_preview",
+  message: "AI Office takes no request from a Preview's pages.",
+} as const;
 
 /**
  * One entry point (Q32): a server factory for the app that hands every
@@ -28,23 +36,47 @@ export const isGatewayPath = (url: string): boolean =>
  * see a Gateway request; it authenticates by Gateway Key alone. `before`
  * is what each Gateway request gets from the app first, all the same: the
  * app's own requests get it from its `rewriteUrl` and hooks.
+ *
+ * A request for a Preview's host name goes to the `previews` door before
+ * either (ADR 0025), whatever its path: neither the app nor the Gateway
+ * answers there. Its page's calls to the Gateway are refused.
  */
 export function gatewayEntry(
-  gateway: Pick<FastifyInstance, "routing">,
+  gateway: Pick<FastifyInstance, "routing"> | undefined,
   before: (request: IncomingMessage, response: ServerResponse) => void = () =>
     undefined,
+  previews?: PreviewDoor,
 ): FastifyServerFactory {
   return (handler, options): Server => {
     const server = createServer(
+      {
+        // Only a Preview's upgrades are taken: any other is answered as an
+        // ordinary request, as AI Office has none of its own.
+        shouldUpgradeCallback: (request: IncomingMessage) =>
+          previews?.isFor(request) ?? false,
+      },
       (request: IncomingMessage, response: ServerResponse) => {
-        if (isGatewayPath(request.url ?? "")) {
+        if (previews?.handle(request, response) === true) {
+          return;
+        }
+        if (gateway !== undefined && isGatewayPath(request.url ?? "")) {
           before(request, response);
+          if (previews?.fromPreview(request) === true) {
+            response.writeHead(403, { "content-type": "application/json" });
+            response.end(JSON.stringify(fromPreviewBody));
+            return;
+          }
           gateway.routing(request, response);
         } else {
           handler(request, response);
         }
       },
     );
+    server.on("upgrade", (request, socket, head) => {
+      if (previews?.upgrade(request, socket, head) !== true) {
+        socket.destroy();
+      }
+    });
     // As Fastify sets up its own server (its defaults are in `options`).
     const number = (key: string): number | undefined => {
       const value = options[key];

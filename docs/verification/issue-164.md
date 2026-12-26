@@ -9,7 +9,7 @@ MCP Servers, is in [`mcp-servers.md`](mcp-servers.md).
 
 ## Acceptance criteria
 
-- [ ] **AC1:** **The Owner's to do**, with #155's AC6. The prototype and the page are the same code, so they cannot differ in themselves.
+- [x] **AC1:** The Owner approved the prototype on 2026-12-26 (#155 AC6), and took that as the check of this page too. The two are the same code, so they cannot differ in themselves.
 - [x] **AC2:** `apps/web/src/mcp-servers/mcp-servers-page.test.tsx` and `e2e/tests/mcp-servers.spec.ts`: as many lines as accesses, after giving and after taking.
 - [x] **AC3:** `e2e/tests/mcp-servers.spec.ts`: for each of four callers, a pulse on its own line within 2 seconds of a real call. `apps/web/src/mcp-servers/mcp-servers-page.test.tsx`: "moves a pulse along a line only for a real call".
 - [x] **AC4:** `apps/web/src/mcp-servers/mcp-servers-page.test.tsx`: "breaks a line where the call failed, with its error a click away, and mends it live". `e2e/tests/mcp-servers.spec.ts` with a real failure.

@@ -143,6 +143,8 @@ const toRecord = (row: FloorRow): FloorRecord => ({
   defaultBranch: row.defaultBranch,
   setupCommand: row.setupCommand,
   testCommand: row.testCommand,
+  previewCommand: row.previewCommand,
+  previewPort: row.previewPort,
   mergePolicy: row.mergePolicy === "auto_merge" ? "auto_merge" : "send_to_me",
   roundCap: row.roundCap,
   stallDetection: row.stallDetection,

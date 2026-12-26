@@ -17,6 +17,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { previewLabel as orchestratorPreviewLabel } from "../../packages/orchestrator/src/previews/container.ts";
 import { sandboxNetworkLabel as orchestratorSandboxNetworkLabel } from "../../packages/orchestrator/src/sandbox/docker.ts";
 import {
   bindAddressProblem,
@@ -29,6 +30,8 @@ import {
   mintCredentialsPackage,
   parseEnv,
   postgresVolume,
+  previewLabel,
+  previewNetwork,
   projectName,
   revokeCredentialsPackage,
   sandboxNetwork,
@@ -83,6 +86,9 @@ function fakeDocker(state: {
   sandboxes?: string[];
   /** Sandboxes' own networks (S2-5), labelled for the stack's. */
   sandboxNetworks?: string[];
+  /** Previews' containers, and their own networks, by their label. */
+  previews?: string[];
+  previewNetworks?: string[];
   containers?: string[];
   networks?: string[];
   volumes?: string[];
@@ -112,6 +118,9 @@ function fakeDocker(state: {
       },
       lines(args) {
         const [kind] = args;
+        if (args.includes(`label=${previewLabel}=${previewNetwork}`)) {
+          return (kind === "ps" ? state.previews : state.previewNetworks) ?? [];
+        }
         if (kind === "ps") {
           return args.some((arg) => arg.startsWith("network="))
             ? (state.sandboxes ?? [])
@@ -264,7 +273,7 @@ describe("stand-up", () => {
       "build app",
       "up --detach --wait postgres stub-upstream",
       "run --rm ai-accounts",
-      "up --detach --wait app sandbox-relay",
+      "up --detach --wait app sandbox-relay preview-relay",
       "run --rm seed",
     ]);
     for (const args of docker.runs) {
@@ -459,8 +468,9 @@ describe("teardown", () => {
     );
     expect(teardownList("/state/ai-office-pen-test/sandboxes")).toEqual([
       `every sandbox container, on a network of its own or on the ${sandboxNetwork} network, and those networks of their own`,
+      "every Preview's container, and its network",
       `the stack's containers (project ${projectName})`,
-      `its networks, ${projectName}_default and ${sandboxNetwork}`,
+      `its networks, ${projectName}_default, ${sandboxNetwork} and ${previewNetwork}`,
       `its database volume, ${postgresVolume}`,
       "its sandbox work directory, /state/ai-office-pen-test/sandboxes",
       "its credentials package (no credentials directory is set)",
@@ -579,6 +589,35 @@ describe("teardown", () => {
     ]);
     expect(removed).toContain(
       "sandbox network(s): ai-office-sandbox-1, ai-office-sandbox-2",
+    );
+  });
+
+  it("removes the Previews by their label, and their networks once down has taken the preview relay off them (ADR 0025)", () => {
+    ownerSettings();
+    standUp({ paths, env: {}, home, docker: fakeDocker({}).make, log: quiet });
+    const docker = fakeDocker({
+      previews: ["preview1"],
+      previewNetworks: ["ai-office-preview-1"],
+      containers: ["c1"],
+      networks: [`${projectName}_default`, sandboxNetwork, previewNetwork],
+      volumes: [postgresVolume],
+    });
+    const removed = teardown({
+      paths,
+      env: {},
+      home,
+      docker: docker.make,
+      log: quiet,
+    });
+    expect(previewLabel).toBe(orchestratorPreviewLabel);
+    expect(docker.runs[0]).toEqual(["rm", "--force", "--volumes", "preview1"]);
+    expect(docker.runs[1]).toContain("down");
+    expect(docker.runs[2]).toEqual(["network", "rm", "ai-office-preview-1"]);
+    expect(removed).toEqual(
+      expect.arrayContaining([
+        "1 Preview container(s): preview1",
+        "Preview network(s): ai-office-preview-1",
+      ]),
     );
   });
 

@@ -78,11 +78,13 @@ describe("upgrading a database from the previous release", () => {
           "0003_steering_work_in_flight.sql",
           "0004_github_repositories.sql",
           "0005_mcp_servers.sql",
-          "0006_corrections.sql",
-          "0007_security_alerts.sql",
-          "0008_request_inbox.sql",
-          "0009_office_search.sql",
-          "0010_reviewer_trials.sql",
+          "0006_visual_evidence_and_previews.sql",
+          "0007_backups.sql",
+          "0008_corrections.sql",
+          "0009_security_alerts.sql",
+          "0010_request_inbox.sql",
+          "0011_office_search.sql",
+          "0012_reviewer_trials.sql",
         ],
       });
 

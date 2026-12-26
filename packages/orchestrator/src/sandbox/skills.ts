@@ -23,6 +23,11 @@ export interface SkillMount {
   readonly readonly: true;
 }
 
+/** Any mount beside the clone: read-only, but for where screenshots go. */
+export interface SandboxMount extends Omit<SkillMount, "readonly"> {
+  readonly readonly: boolean;
+}
+
 /**
  * A Skill to mount: its name (its folder's), its description (which its
  * listing gives) and files.

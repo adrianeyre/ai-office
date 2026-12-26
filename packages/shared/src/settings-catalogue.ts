@@ -39,6 +39,16 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "Run in the sandbox to test the work.",
   ),
   onFloor(
+    "floor-preview-command",
+    "Start command",
+    "Runs the app for a Preview of a pull request.",
+  ),
+  onFloor(
+    "floor-preview-port",
+    "Port",
+    "Where the Start command serves the app for a Preview.",
+  ),
+  onFloor(
     "floor-merge-policy",
     "Merge Policy",
     "What happens to a pull request that passes its Review Loop.",
@@ -244,6 +254,12 @@ export const officeSettingsCatalogue: readonly CataloguedSetting[] = [
     "Sandboxes",
     "How many run at once, and what each may use.",
   ),
+  on(
+    general,
+    "previews",
+    "Previews",
+    "The domain pull requests' Previews are served from, and how many run.",
+  ),
   on(general, "watchdog", "Watchdog", "Stops an Agent that has stalled."),
   on(
     general,
@@ -268,6 +284,12 @@ export const officeSettingsCatalogue: readonly CataloguedSetting[] = [
     "storage",
     "Storage",
     "How much history takes, and deleting the oldest.",
+  ),
+  on(
+    general,
+    "backups",
+    "Backups",
+    "Daily encrypted copies of the database, and where they are kept.",
   ),
   on(
     general,

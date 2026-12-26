@@ -40,6 +40,7 @@ export type PutBackPage =
   | "officeTokenCaps"
   | "outboundProxy"
   | "ownerProfile"
+  | "previews"
   | "promptBudget"
   | "promptCache"
   | "requestBodies"
@@ -93,6 +94,10 @@ const rules: readonly Rule[] = [
   { scope: "office", key: /^gitIdentity$/, to: "gitIdentity" },
   { scope: "office", key: /^intake\.(?<field>.+)$/, to: "intake" },
   { scope: "office", key: /^sandboxes\.(?<field>.+)$/, to: "sandboxes" },
+  { scope: "office", key: /^previews\.(?<field>.+)$/, to: "previews" },
+  // Where a copy of everything goes needs a fresh proof of the Owner (Backups
+  // PRD), which only its own page asks for.
+  { scope: "office", key: /^backups\./, to: "unsupported" },
   { scope: "office", key: /^tokenCaps\.(?<field>.+)$/, to: "officeTokenCaps" },
   { scope: "office", key: /^retention\.(?<field>.+)$/, to: "retention" },
   { scope: "office", key: /^promptBudget\.(?<field>.+)$/, to: "promptBudget" },
@@ -196,7 +201,7 @@ const rules: readonly Rule[] = [
   },
   {
     scope: "floor",
-    key: /^(?<field>name|defaultBranch|setupCommand|testCommand|mergePolicy|roundCap|stallDetection|proofsRequired|ownerOnlyPaths|changedLinesLimit|tokenCaps(?:\.(?:daily|monthly))?|concurrencyLimit|priority|requiredReviewerAgentIds|planApproval|mostAgents|spinOffFromChat|hourlyStatusUpdates|freshStartThreshold|learnFromCorrections|corrections(?:Day|Time|TokenCap)|alertSeverities|gitIdentity)$/,
+    key: /^(?<field>name|defaultBranch|setupCommand|testCommand|previewCommand|previewPort|mergePolicy|roundCap|stallDetection|proofsRequired|ownerOnlyPaths|changedLinesLimit|tokenCaps(?:\.(?:daily|monthly))?|concurrencyLimit|priority|requiredReviewerAgentIds|planApproval|mostAgents|spinOffFromChat|hourlyStatusUpdates|freshStartThreshold|learnFromCorrections|corrections(?:Day|Time|TokenCap)|alertSeverities|gitIdentity)$/,
     to: "floor",
   },
   // An Agent.
