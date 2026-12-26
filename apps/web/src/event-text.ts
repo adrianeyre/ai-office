@@ -22,6 +22,7 @@ import {
   type RouteJudge,
   type TriageJudge,
   type WatchdogTrigger,
+  visibleText,
 } from "@ai-office/shared";
 
 // How events read to the Owner: in the Activity Feed (PRD FR-52) and an
@@ -142,6 +143,9 @@ export const eventTypeLabels: Record<EventType, string> = {
   "floor_template.added": "Floor Template added",
   "floor_template.changed": "Floor Template changed",
   "floor_template.removed": "Floor Template deleted",
+  "mcp_server.added": "MCP Server added",
+  "mcp_server.removed": "MCP Server removed",
+  "mcp_server.called": "MCP Server called",
   "connection.added": "Connection added",
   "connection.changed": "Connection changed",
   "connection.removed": "Connection removed",
@@ -342,6 +346,10 @@ export const eventTypeGroups: readonly {
     ],
   },
   {
+    label: "MCP Servers",
+    types: ["mcp_server.added", "mcp_server.removed", "mcp_server.called"],
+  },
+  {
     label: "Sign-ins",
     types: [
       "sign_in.succeeded",
@@ -461,6 +469,7 @@ const configScopeNames: Record<EventOfType<"config.changed">["scope"], string> =
     security: "Security",
     communications: "Communications Agent",
     google: "Google sign-in",
+    mcp: "MCP Servers",
   };
 
 /** Who changed a setting (FR-179), for people. */
@@ -1171,6 +1180,30 @@ export function describeEvent(
           }`
         : `Auto-refresh's request to ${event.name} was not served, so no new ${names} window started. It is sent again only once a later window resets.`;
     }
+    case "mcp_server.added":
+      return `MCP Server "${event.serverName}" added. Nobody may use it until you let them.`;
+    case "mcp_server.removed":
+      return `MCP Server "${event.serverName}" removed.`;
+    case "mcp_server.called": {
+      // The tool's name is the server's own text.
+      const used = `${visibleText(event.tool)} with ${event.serverName}${
+        event.issue === undefined ? "" : ` for #${String(event.issue)}`
+      }`;
+      switch (event.outcome) {
+        case "ok":
+          return `${agent(event.agentId)} used ${used}.`;
+        case "tool_error":
+          return `${agent(event.agentId)} used ${used}, and it said it could not do it.`;
+        case "failed":
+          return `${agent(event.agentId)} tried ${used}, and it went wrong.`;
+        case "refused":
+          return `${agent(event.agentId)} was refused ${used}.`;
+        case "not_answered":
+          return `${agent(event.agentId)} asked for ${used}, and was not answered in time.`;
+      }
+    }
+    // Every outcome answers above.
+    // eslint-disable-next-line no-fallthrough
     case "config.changed":
       if (event.floorSecret !== undefined) {
         const { name, stages, change } = event.floorSecret;

@@ -44,6 +44,7 @@ import {
   type GatewayAccess,
   type ModelEnvironment,
 } from "../sandbox/environment.ts";
+import { mcpToolTimeoutMs } from "../sandbox/mcp.ts";
 import { sandboxImages } from "../sandbox/images.ts";
 import { makeWorkDir } from "../sandbox/work-dir.ts";
 import type { ManagerChatSessionStore } from "./chat-session-store.ts";
@@ -266,7 +267,10 @@ export interface DockerSessionToolOptions {
   /** Where to clone a repository from; its GitHub page plus `.git`. */
   readonly cloneUrl?: (repository: Repository) => string;
   readonly images?: Partial<Record<CallingTool, string>>;
-  /** How long one turn may take; 10 minutes by default. */
+  /**
+   * How long one turn may take; 10 minutes by default, and longer by
+   * `mcpToolTimeoutMs` for a Manager allowed an MCP Server.
+   */
   readonly timeoutMs?: number;
 }
 
@@ -380,14 +384,17 @@ export function dockerSessionTool(
     },
 
     async run(run) {
-      const signal = AbortSignal.any([
-        run.signal,
-        AbortSignal.timeout(timeoutMs),
-      ]);
       const access = await options.gateway(run.manager.id);
       if (access === undefined) {
         throw new ModelCallError(401, "The Manager has no Gateway Key.");
       }
+      const signal = AbortSignal.any([
+        run.signal,
+        // A turn may wait for the Owner to allow an MCP Server's tool.
+        AbortSignal.timeout(
+          timeoutMs + (access.mcp === true ? mcpToolTimeoutMs : 0),
+        ),
+      ]);
       // Its calls name the conversation as their session (FR-37, FR-84),
       // and no issue: it works none.
       const attribution = { session: run.conversation };
@@ -442,6 +449,7 @@ export function dockerSessionTool(
           effort: run.effort,
           system: run.system,
           session: run.session,
+          ...(access.mcp === true ? { mcpGatewayUrl: access.url } : {}),
         };
         const lines = options.run({
           tool: run.tool,

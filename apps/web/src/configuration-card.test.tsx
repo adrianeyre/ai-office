@@ -45,6 +45,7 @@ const configuration: Configuration = {
   officeMemory: "",
   skills: [],
   roles: [],
+  mcpServers: [],
   floorTemplates: [],
   floors: [],
 };

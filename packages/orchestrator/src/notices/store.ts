@@ -29,6 +29,8 @@ export interface NoticeRecord {
   readonly links: readonly NoticeLink[];
   /** The sides of a conflict between Roles, in the order they arose. */
   readonly positions: readonly NoticePosition[];
+  /** What it is about word for word, as plain text. */
+  readonly details: string | null;
   readonly actions: readonly NoticeAction[];
   readonly createdAt: Date;
   readonly dismissedAt: Date | null;
@@ -150,6 +152,7 @@ const toRecord = (row: NoticeRow): NoticeRecord => ({
   ciRunUrl: row.ciRunUrl,
   links: noticeLinkSchema.array().parse(row.links),
   positions: noticePositionSchema.array().parse(row.positions),
+  details: row.details,
   actions: noticeActionSchema.array().parse(row.actions),
   createdAt: row.createdAt,
   dismissedAt: row.dismissedAt,
@@ -176,6 +179,7 @@ export function databaseNoticeStore(db: Database): NoticeStore {
         ciRunUrl: notice.ciRunUrl,
         links: notice.links,
         positions: notice.positions,
+        details: notice.details,
         actions: notice.actions,
         createdAt: notice.createdAt,
         dismissedAt: notice.dismissedAt,

@@ -9,8 +9,13 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 // the Gateway authenticates by Gateway Key alone, so a cookie stays
 // useless. A request without `Origin` is answered as it always was.
 
-/** Whether a path is the Gateway's API: `/v1` and everything under it. */
-const isV1Path = (url: string): boolean => /^\/v1(?:[/?#]|$)/.test(url);
+/**
+ * Whether a path is one a page may be let use: the Gateway's API, `/v1`
+ * and everything under it, but not its MCP address, which no key's Browser
+ * access opens (MCP Servers PRD, §4). That refuses any page itself.
+ */
+const isV1Path = (url: string): boolean =>
+  /^\/v1(?:[/?#]|$)/.test(url) && !/^\/v1\/mcp(?:[/?#]|$)/.test(url);
 
 /** The methods a page may use: the Gateway's routes take no other. */
 const allowedMethods = ["GET", "POST"] as const;

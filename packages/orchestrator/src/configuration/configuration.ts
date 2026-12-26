@@ -31,6 +31,7 @@ import {
   type ConfigurationArea,
   type ConfigurationChange,
   type ConfigurationFloor,
+  type ConfigurationMcpServer,
   type ConfigurationOffice,
   type ConfigurationPreview,
   type ConfigurationRole,
@@ -60,7 +61,8 @@ import type { OfficeStores } from "../stores.ts";
 // Configuration export and import (PRD FR-65): everything the Owner has
 // configured, as one JSON document without a credential, and back again.
 // The office's settings, AI Providers' default Models, the Owner's Model
-// prices, the office-wide memory, the Skill library, the Role library
+// prices, MCP Servers and their tools' settings (MCP Servers PRD, FR-308),
+// the office-wide memory, the Skill library, the Role library
 // (FR-98), the Owner's own Floor Templates (FR-101), and every Floor with its settings and Merge Policy, Agents,
 // issues' Token Caps, Skill settings, Hooks and accepted Role memory. An Agent's
 // Role is checked against the Role library here and the document's, never
@@ -97,6 +99,18 @@ export interface ModelPriceOverrides {
   set(model: string, price: ModelPrice): Promise<void>;
 }
 
+/** MCP Servers (MCP Servers PRD, FR-308), which the AI Gateway keeps. */
+export interface McpServerConfiguration {
+  exported(): Promise<ConfigurationMcpServer[]>;
+  /** Adds one: paused, every tool off, its settings as suggestions. */
+  addImported(server: ConfigurationMcpServer): Promise<void>;
+  /** Sets the limits of the one of this name. */
+  setLimits(
+    name: string,
+    limits: Pick<ConfigurationMcpServer, "callsPerMinute" | "maxResultBytes">,
+  ): Promise<void>;
+}
+
 export interface ConfigurationService {
   /** Everything configured, without a credential. */
   export(): Promise<Configuration>;
@@ -113,6 +127,8 @@ export interface ConfigurationOptions {
   readonly stores: OfficeStores;
   readonly events: EventBus;
   readonly modelPrices: ModelPriceOverrides;
+  /** None are exported, and none can be imported, when absent. */
+  readonly mcpServers?: McpServerConfiguration;
   /** Knows the Owner's own secrets, which never leave in an export. */
   readonly redactor?: Redactor;
   /**
@@ -330,6 +346,7 @@ export function createConfiguration(
         })),
         enabled: template.reviewedAt !== null,
       })),
+      mcpServers: (await options.mcpServers?.exported()) ?? [],
       floors: await Promise.all(
         (await stores.floors.list({ includeArchived: true })).map(floorOf),
       ),
@@ -477,6 +494,48 @@ export function createConfiguration(
           current === undefined ? "add" : "change",
           fields,
           () => options.modelPrices.set(model, price),
+        );
+      }
+    }
+
+    // MCP Servers (FR-308): one not here is added, paused, with every tool
+    // off, until the Owner signs in and confirms. Of one that is, only its
+    // limits change: an import never points a sign-in at another address,
+    // and never turns a tool on.
+    const { mcpServers } = options;
+    const servers = new Map(
+      ((await mcpServers?.exported()) ?? []).map((server) => [
+        server.name.toLowerCase(),
+        server,
+      ]),
+    );
+    for (const server of configuration.mcpServers) {
+      if (mcpServers === undefined) {
+        problems.push(
+          `This AI Office cannot add the MCP Server ${server.name}.`,
+        );
+        continue;
+      }
+      const current = servers.get(server.name.toLowerCase());
+      if (current === undefined) {
+        step(
+          "mcp_server",
+          server.name,
+          "add",
+          [],
+          () => mcpServers.addImported(server),
+          "It is paused, with every tool off and allowed for nobody, until you sign in to it and confirm its tools.",
+        );
+        continue;
+      }
+      const limitsOf = ({
+        callsPerMinute,
+        maxResultBytes,
+      }: ConfigurationMcpServer) => ({ callsPerMinute, maxResultBytes });
+      const fields = differing(limitsOf(current), limitsOf(server));
+      if (fields.length > 0) {
+        step("mcp_server", server.name, "change", fields, () =>
+          mcpServers.setLimits(server.name, limitsOf(server)),
         );
       }
     }

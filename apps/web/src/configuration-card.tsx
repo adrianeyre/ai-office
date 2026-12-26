@@ -33,6 +33,7 @@ const areaNames: Record<ConfigurationArea, string> = {
   ai_provider: "AI Providers",
   model_price: "Model prices",
   office_memory: "Office-wide memory",
+  mcp_server: "MCP Servers",
   skill: "Skills",
   role: "Role library",
   floor_template: "Floor Templates",
