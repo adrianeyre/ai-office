@@ -157,6 +157,40 @@ and after, and who changed it. A Skill's files are named by their path:
   read as "Floor settings changed: roundCap." (or "Role "Merchandiser"
   changed: instructions.").
 
+### Putting a change back
+
+**Put back** beside a setting in the Activity Feed, or in the 2D view's
+Activity, returns it to the value it had before that change (Undo a
+settings change PRD, FR-215 to FR-220). A change to several settings has
+one for each, and **Put back all**, which returns every one that can be, or
+none if any is refused.
+
+- **It is an edit like any other.** It goes through the setting's own page,
+  so a value no longer allowed is refused with the message that page gives.
+- **Changed since:** when the setting has moved on, AI Office shows its
+  current value and the one it would return to, and waits for a yes.
+- **It is recorded** as a change of its own, "5,000,000 → 2,000,000, put
+  back by Adrian Eyre", which can itself be put back.
+- **Only the Owner** can, signed in to the web app. Managers, Agents and
+  Gateway Keys cannot.
+
+A setting that cannot be put back says why:
+
+| Reason | What it means |
+|---|---|
+| value hidden | It is a credential, or the redactor hid part of its value |
+| text not kept | It was longer than 500 characters, so only its length was recorded |
+| no longer exists | The Floor, Agent, AI Account or other thing it belongs to was deleted |
+| cannot be put back here | It is not a setting with an earlier value, such as something added; or it is a Gateway Key's or a sign-in setting, which only its own page changes. An AI Account's, Combo's or model mapping's change from before Put back also says this, as it did not record which one it was |
+
+For developers: `POST /api/events/<id>/put-back` does it, for the
+settings named in `keys` or all that can be. When one changed since, it
+answers `409` with each `current` and `earlier` value; send the current
+ones back as `confirmed` (`[{"key","current"}]`) to go ahead. A new setting
+needs a rule in `packages/events/src/put-back.ts`, its page in
+`apps/server/src/put-back/pages.ts` and an edit in that folder's test, which
+fails until it has them.
+
 For developers: build each change with `settingChange` (or
 `settingChanges` for several), and the event with `configChanged`, all in
 `@ai-office/events`. They apply the rules above. A credential's key is

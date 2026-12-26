@@ -1,6 +1,6 @@
 import { createRedactor, type Redactor } from "@ai-office/shared";
 
-import { currentChangedBy } from "./changed-by.ts";
+import { currentChangedBy, currentPutBack } from "./changed-by.ts";
 import {
   matchesFilter,
   officeEventSchema,
@@ -18,7 +18,8 @@ import type { EventHistoryQuery, EventStore } from "./store.ts";
 // committed and delivered in the same order. A `config.changed`,
 // `role.changed` or `skill.changed` event that does not say who made it
 // is given the `by` of whoever is changing settings as it is published
-// (`changed-by.ts`).
+// (`changed-by.ts`), and a `config.changed` made by putting an event back
+// names that event.
 
 export type EventListener = (stored: StoredEvent) => void | Promise<void>;
 
@@ -98,11 +99,16 @@ export function createEventBus(options: EventBusOptions): EventBus {
         recordsChangedBy(event) && event.by === undefined
           ? currentChangedBy()
           : undefined;
+      const putsBack = currentPutBack();
+      const told: OfficeEvent =
+        putsBack !== undefined && event.type === "config.changed"
+          ? { ...event, putsBack }
+          : event;
       const published = previous.then(async () =>
         storeAndDeliver(
-          by === undefined || !recordsChangedBy(event)
-            ? event
-            : { ...event, by: await by() },
+          by === undefined || !recordsChangedBy(told)
+            ? told
+            : { ...told, by: await by() },
         ),
       );
       previous = published.catch(() => undefined);

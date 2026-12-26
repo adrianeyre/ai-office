@@ -7,6 +7,8 @@ export {
 export {
   changedBy,
   currentChangedBy,
+  currentPutBack,
+  puttingBack,
   type ChangedBySource,
 } from "./changed-by.ts";
 export * from "./schema.ts";

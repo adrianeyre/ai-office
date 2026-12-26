@@ -478,7 +478,7 @@ export function changedByText(by: ChangedBy): string {
 }
 
 /** A setting's key, for people: a Token Cap by its period. */
-const settingName = (key: string): string => {
+export const settingName = (key: string): string => {
   const cap = /^(?:issues\.(\d+)\.)?tokenCaps\.(daily|monthly)$/.exec(key);
   if (cap !== null) {
     return `${cap[1] === undefined ? "" : `#${cap[1]} `}${cap[2] ?? ""} Token Cap`;
@@ -489,7 +489,7 @@ const settingName = (key: string): string => {
 type SettingValue = Extract<ConfigChange, { before: unknown }>["before"];
 
 /** A setting's value, for people. */
-const settingValue = (value: SettingValue): string => {
+export const settingValue = (value: SettingValue): string => {
   if (value === null) {
     return "none";
   }
@@ -540,7 +540,11 @@ function describeConfigChange(
   event: EventOfType<"config.changed">,
   names: Required<EventNames>,
 ): string {
-  const by = event.by === undefined ? "" : `, by ${changedByText(event.by)}`;
+  const putBack = event.putsBack === undefined ? "" : "put back ";
+  const by =
+    event.by === undefined
+      ? putBack && ", put back"
+      : `, ${putBack}by ${changedByText(event.by)}`;
   if (event.changes === undefined || event.changes.length === 0) {
     return `${configScopeNames[event.scope]} settings changed: ${event.keys.join(", ")}${by}.`;
   }

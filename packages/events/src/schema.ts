@@ -1315,11 +1315,18 @@ const configChangedEvent = event("config.changed", {
   ]),
   floorId: floorId.optional(),
   agentId: agentId.optional(),
+  /**
+   * Which AI Account, Combo or model mapping changed, by id, so it can be
+   * put back; absent for anything else, and in older events.
+   */
+  subjectId: z.string().min(1).optional(),
   keys: z.array(z.string().min(1)).min(1),
   /** Each key's change; absent in events from before FR-178. */
   changes: z.array(configChangeSchema).max(200).optional(),
   /** Who made them; absent in events from before FR-179. */
   by: changedBySchema.optional(),
+  /** The event whose change this put back (FR-220); absent for any other. */
+  putsBack: z.number().int().positive().optional(),
   /**
    * A Floor Secret added, changed (its value, its Stages or both) or
    * deleted (FR-195): its name and the Stages it is (or was) ticked for,
@@ -1765,3 +1772,4 @@ export function matchesFilter(
 }
 
 export * from "./config-change.ts";
+export * from "./put-back.ts";

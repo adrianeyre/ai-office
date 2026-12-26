@@ -174,6 +174,7 @@ import { registerNoticeRoutes } from "./notices/routes.ts";
 import { registerSendBackRoutes } from "./send-back/routes.ts";
 import { registerConfigurationRoutes } from "./configuration/routes.ts";
 import { registerPricingRoutes } from "./pricing/routes.ts";
+import { registerPutBackRoute } from "./put-back/routes.ts";
 import type { ExchangeRates } from "./office/exchange-rates.ts";
 import { registerOfficeRoutes } from "./office/routes.ts";
 import { registerStorageRoutes } from "./storage/routes.ts";
@@ -712,6 +713,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       (await sessions.authenticate(request)) !== undefined,
   });
   registerEventHistory(app, { bus: events });
+  registerPutBackRoute(app, { bus: events });
   const stores = options.stores ?? memoryStores();
   const modelMappings =
     options.modelMappings ??

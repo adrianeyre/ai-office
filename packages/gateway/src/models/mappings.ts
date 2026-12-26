@@ -86,8 +86,8 @@ export function createModelMappings(
     return cached;
   };
 
-  const changed = (changes: readonly ConfigChange[]) =>
-    events.publish(configChanged({ scope: "gateway" }, changes));
+  const changed = (subjectId: string, changes: readonly ConfigChange[]) =>
+    events.publish(configChanged({ scope: "gateway", subjectId }, changes));
   /** A mapping as `config.changed` records it. */
   const shown = (mapping: ModelMapping) => ({
     from: mapping.from,
@@ -140,7 +140,7 @@ export function createModelMappings(
       if (added === "taken") {
         throw taken(request);
       }
-      await changed([
+      await changed(mapping.id, [
         settingChange("modelMappings.added", null, shown(mapping)),
       ]);
       return mapping;
@@ -171,7 +171,7 @@ export function createModelMappings(
       if (updated === "taken") {
         throw taken(request);
       }
-      await changed([
+      await changed(id, [
         settingChange("modelMappings.changed", shown(current), shown(updated)),
       ]);
       return updated;
@@ -184,7 +184,7 @@ export function createModelMappings(
       if (!removed) {
         throw notFound(id);
       }
-      await changed([
+      await changed(id, [
         settingChange(
           "modelMappings.deleted",
           current === undefined ? null : shown(current),
