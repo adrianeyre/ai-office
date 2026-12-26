@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Built: all three releases, issues #155 to #166 (2026-12-26). Still to do by the Owner: approve the map (FR-307), and try each gallery entry with a real account (FR-278) |
+| **Status** | Built: all three releases, issues #155 to #166 (2026-12-26). The Owner approved the map (FR-307), and accepted the gallery before any entry was tried with a real account (FR-278); they will [test each](../verification/issue-165.md#the-owners-test) themselves |
 | **Label** | `prd:mcp-servers` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
@@ -50,7 +50,7 @@ Agents and the Owner's own tools can use outside services, such as Slack and Gma
 ### 6.1 Adding and removing
 
 - **FR-277 (what one is):** an MCP Server has a name, an address, a way to sign in, tools with settings, and the callers allowed to use it. The same service may be added more than once, with different accounts.
-- **FR-278 (adding):** from a gallery (Slack, Gmail, Google Drive, Google Calendar, GitHub, Notion, Linear, Atlassian) or by any address. A gallery entry gives the service's steps and the exact callback address to copy. An entry ships only once checked against the real service.
+- **FR-278 (adding):** from a gallery (Slack, Gmail, Google Drive, Google Calendar, GitHub, Notion, Linear, Atlassian) or by any address. A gallery entry gives the service's steps and the exact callback address to copy. An entry's address, sign-in and steps are checked against the real service and its documentation before it ships. The Owner tests it with a real account, and one that does not work comes out.
 - **FR-279 (addresses):** Streamable HTTP over `https://`, held to ADR 0007 when entered, before each connection and on each redirect. The current MCP version (2026-07-28) and the earlier versions the gallery's services use are supported.
 - **FR-280 (signing in):** OAuth, a pasted token, or none. OAuth uses PKCE, and an app the Owner registered or automatic registration where the service offers it. Access is renewed before it expires. Where a server would send the Owner to sign in at a host that is not plainly its own, they are told both and agree first.
 - **FR-281 (credentials):** sealed at rest, never shown again, and sent only to their own server. They never reach a sandbox, a Model, a caller, a log or an export.
@@ -99,9 +99,9 @@ Agents and the Owner's own tools can use outside services, such as Slack and Gma
 - **Unit tests:** access and tool settings, state changes, limits, changed tools, and redaction.
 - **Tests with a fake MCP server and real Postgres:** scenarios 1 to 6 in §5, for each supported MCP version, with sign-in, renewal, slow answers, errors and restarts.
 - **Component and end-to-end tests:** each state of the map and table, keyboard use, contrast in both themes, reduced motion, and frame rate at the size in FR-305.
-- **Real services:** each gallery entry added, used and removed by hand, recorded in its issue's verification document.
+- **Real services:** each gallery entry added, used and removed by hand, by the Owner, by the steps in its issue's [verification document](../verification/issue-165.md#the-owners-test).
 - **Pen-test cases:** credentials searched for in sandboxes, logs, prompts and exports; hostile results, tool descriptions and error text; a server address or redirect to an internal host; a caller using a tool or server it may not; an API key with UI access giving itself access; replayed approvals and OAuth callbacks.
 
 ## 8. Rollout
 
-Planned as three releases, and built together in one pull request: servers, sign-in, tool settings and calls for Agents and API keys; then ask, health and errors; then the map and gallery. So the rules for the time between releases (the page as its table alone, and no tool set to ask) were never needed. The prototype is the page itself on made-up data, for the Owner to approve. All eight gallery entries are in: each one's address, sign-in and steps were checked against the service and its documentation, but none has yet been signed in to with a real account; one that then does not work comes out, and this says so. The guide's [AI Gateway](../guide/ai-gateway.md) page covers it, and the pen-test cases pass before the last release.
+Planned as three releases, and built together in one pull request: servers, sign-in, tool settings and calls for Agents and API keys; then ask, health and errors; then the map and gallery. So the rules for the time between releases (the page as its table alone, and no tool set to ask) were never needed. The prototype is the page itself on made-up data, and the Owner approved it as it was on 2026-12-26. All eight gallery entries are in: each one's address, sign-in and steps were checked against the service and its documentation, but none has yet been signed in to with a real account. The Owner accepted all eight so on 2026-12-26, Slack and Gmail among them, and will test them with their own accounts; one that then does not work comes out, and this says so. The guide's [AI Gateway](../guide/ai-gateway.md) page covers it, and the pen-test cases pass before the last release.
