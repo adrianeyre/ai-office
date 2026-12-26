@@ -327,7 +327,7 @@ The AI Gateway is built into AI Office ([ADR 0001](../architectural-decision-rec
 - **FR-46 (Gateway Keys):**
   - Each Agent gets a Gateway Key automatically.
   - The Owner can create named Gateway Keys for their own tools (local Claude Code, Codex and others).
-  - Keys can be revoked, show when they were last used, and are scoped to calling models only.
+  - Keys can be revoked, show when they were last used, and are scoped to calling models only. [MCP Servers](./mcp-servers.md) will also let a key use the tools of the MCP Servers the Owner allows it, none by default ([ADR 0027](../architectural-decision-record/0027-mcp-calls-go-through-the-gateway-to-hosted-servers.md)).
   - An Owner tool's key may use every AI Provider the Owner has an AI Account for (the default), or only the ones the Owner chooses for it, set in API Key Management.
   - An Owner tool's key may be used from web pages in a browser (CORS), set in API Key Management as its Browser access: off (the default), from the exact origins the Owner lists, or from any origin; never with cookies or other credentials ([ADR 0013](../architectural-decision-record/0013-browser-pages-use-a-gateway-key-only-when-it-allows-them.md)).
 - **FR-47 (health):** a health endpoint with account and database status, used by `docker compose` health checks.
@@ -739,8 +739,9 @@ Each phase is useful on its own and complete when its exit criteria pass.
 | **15. Capacity and forecasts** | Its own PRD, [Capacity and forecasts](./capacity-and-forecasts.md): the Headroom Check, Work Hours, Forecasts and Spend Caps | §5 scenarios of that PRD pass |
 | **16. Seeing the change** | Its own PRD, [Seeing the change](./seeing-the-change.md): Visual Evidence, then Previews on a domain of their own ([ADR 0025](../architectural-decision-record/0025-previews-are-served-from-a-domain-of-their-own.md)) | §5 scenarios and pen-test cases of that PRD pass |
 | **17. Backups** | Its own PRD, [Backups](./backups.md): daily, encrypted ([ADR 0026](../architectural-decision-record/0026-backups-are-encrypted-with-a-passphrase-of-their-own.md)) and test-restored | §5 scenarios of that PRD pass. Needs no other phase, so it may be built at any point |
-| **18. Later features** | [Later features](./later-features.md), each with its own PRD before it is built: security alerts, the request inbox, Office search, Reviewer trials, outside tools for Agents, releases, passkeys, the duplicate check at triage, Skill history and updates, and cross-repository Batches | Set in each PRD |
-| **19. Future** | Agents operating live business systems (store admin, ads, customer email), creating repositories from a template, two-way Connections (acting on Notices from Slack or email), multiple users, signed commits, 3D on phones | — |
+| **18. MCP Servers** | Its own PRD, [MCP Servers](./mcp-servers.md): outside services' tools for the Agents and API keys the Owner allows, through the AI Gateway ([ADR 0027](../architectural-decision-record/0027-mcp-calls-go-through-the-gateway-to-hosted-servers.md)), with a live map of what is connected and working | §5 scenarios of that PRD pass |
+| **19. Later features** | [Later features](./later-features.md), each with its own PRD before it is built: security alerts, the request inbox, Office search, Reviewer trials, releases, passkeys, the duplicate check at triage, Skill history and updates, and cross-repository Batches | Set in each PRD |
+| **20. Future** | Agents operating live business systems (store admin, ads, customer email), creating repositories from a template, two-way Connections (acting on Notices from Slack or email), multiple users, signed commits, 3D on phones | — |
 
 ## 11. Risks
 
@@ -823,4 +824,5 @@ Settled during design review (2026-10-08):
   - Six PRDs are ready to build: Merge Watch, Undo a settings change, Learning from corrections, Capacity and forecasts, Seeing the change, and Backups. Ten more features are agreed in outline.
   - AI Office prepares a revert and the Owner merges it (ADR 0024). Previews are served from a domain of their own (ADR 0025). Backups are encrypted with a passphrase of their own (ADR 0026).
   - Estimates come from past work of the same Size, never from a model.
+- **MCP Servers** (added 2026-12-26): outside tools for Agents move out of the later features into a PRD of their own, and cover API keys too. Calls go through the AI Gateway to servers hosted elsewhere, with one sign-in per server (ADR 0027). Access is per Agent and per API key; allow, ask or off is per tool; everything starts off.
 - **Out of scope for now:** multiple users, cross-repository issues, signed commits, 3D on phones, acting on Notices from outside AI Office, non-Floor repositories, issues from other authors.
