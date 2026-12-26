@@ -823,4 +823,7 @@ Settled during design review (2026-10-08):
   - Six PRDs are ready to build: Merge Watch, Undo a settings change, Learning from corrections, Capacity and forecasts, Seeing the change, and Backups. Ten more features are agreed in outline.
   - AI Office prepares a revert and the Owner merges it (ADR 0024). Previews are served from a domain of their own (ADR 0025). Backups are encrypted with a passphrase of their own (ADR 0026).
   - Estimates come from past work of the same Size, never from a model.
+- **Releases and Passkeys** (added 2026-12-26):
+  - A release's version comes from Conventional Commits. A repository that releases from CI is refused, and a broken default branch stops a release unless the Owner overrides it ([Releases](./releases.md)).
+  - A Passkey replaces the password and the second factor. Password sign-in stays on, and a Passkey made for another address is kept but cannot be used ([Passkey sign-in](./passkeys.md)).
 - **Out of scope for now:** multiple users, cross-repository issues, signed commits, 3D on phones, acting on Notices from outside AI Office, non-Floor repositories, issues from other authors.
