@@ -78,7 +78,7 @@ Keeps each Skill's past versions, and shows what has changed at its source befor
 
 ## 10. Cross-repository Batches
 
-> Settled in full in its own PRD, [Joint Batches](./joint-batches.md), with [ADR 0027](../architectural-decision-record/0027-a-joint-batch-links-one-batch-per-floor.md).
+> Settled in full in its own PRD, [Joint Batches](./joint-batches.md), with [ADR 0028](../architectural-decision-record/0028-a-joint-batch-links-one-batch-per-floor.md).
 
 One Goal worked across several Floors, such as an API and the web app that uses it.
 

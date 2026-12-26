@@ -48,17 +48,17 @@ Before the Manager triages an issue, AI Office looks for another open issue that
 
 ## 7. Functional requirements
 
-- **FR-277 (when):** the check runs when triage judges an issue afresh, before the Manager's judgement of whether it is clear. It does not run for an issue filed from a Spec, which the Owner has approved already (FR-115).
-- **FR-278 (what is compared):** the issue is compared with the Floor's other open issues, and with the latest 100 commits on its default branch, each with its merged pull request when it has one. Plain code shortlists the closest five of each by the words they share. With an empty shortlist, no model is asked.
-- **FR-279 (the judgement):** the Manager's Model is given the issue and the shortlist, redacted and quoted as untrusted data, and names at most one duplicate or one fix, with a reason. An answer naming anything outside the shortlist is ignored.
-- **FR-280 (flagged):** a flagged issue waits out of the pipeline. One action Notice says what it repeats or what fixed it, links it and gives the reason. An `issue.flagged` event records it. AI Office never closes, labels or comments on the issue because of it.
-- **FR-281 (the Owner's choice):** the Notice offers **Not a duplicate**, or **Not fixed yet** for a fix. Either is remembered for that pair, in both directions for two issues, and the issue is triaged at once.
-- **FR-282 (related issues):** issues split from one another, filed from the same Spec, or filed for the same chat request or Joint Batch are never compared with each other.
-- **FR-283 (failure):** when GitHub or the Model cannot be asked, or the answer cannot be read, triage carries on without the check, and the failure is logged.
+- **FR-309 (when):** the check runs when triage judges an issue afresh, before the Manager's judgement of whether it is clear. It does not run for an issue filed from a Spec, which the Owner has approved already (FR-115).
+- **FR-310 (what is compared):** the issue is compared with the Floor's other open issues, and with the latest 100 commits on its default branch, each with its merged pull request when it has one. Plain code shortlists the closest five of each by the words they share. With an empty shortlist, no model is asked.
+- **FR-311 (the judgement):** the Manager's Model is given the issue and the shortlist, redacted and quoted as untrusted data, and names at most one duplicate or one fix, with a reason. An answer naming anything outside the shortlist is ignored.
+- **FR-312 (flagged):** a flagged issue waits out of the pipeline. One action Notice says what it repeats or what fixed it, links it and gives the reason. An `issue.flagged` event records it. AI Office never closes, labels or comments on the issue because of it.
+- **FR-313 (the Owner's choice):** the Notice offers **Not a duplicate**, or **Not fixed yet** for a fix. Either is remembered for that pair, in both directions for two issues, and the issue is triaged at once.
+- **FR-314 (related issues):** issues split from one another, filed from the same Spec, or filed for the same chat request or Joint Batch are never compared with each other.
+- **FR-315 (failure):** when GitHub or the Model cannot be asked, or the answer cannot be read, triage carries on without the check, and the failure is logged.
 
 ## 8. Verification
 
-- **Unit tests:** the shortlist; a duplicate, a fix and neither; an answer outside the shortlist; each kind of related issue; a pair the Owner dismissed, from both sides; every failure in FR-283.
+- **Unit tests:** the shortlist; a duplicate, a fix and neither; an answer outside the shortlist; each kind of related issue; a pair the Owner dismissed, from both sides; every failure in FR-315.
 - **Pen-test case:** instructions in another issue's text reach the Model only as quoted data, and cannot close or change an issue.
 
 ## 9. Rollout

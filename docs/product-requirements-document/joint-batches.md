@@ -8,7 +8,7 @@
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
 | **Glossary** | [`GLOSSARY.md`](../../GLOSSARY.md): Joint Batch, Merge Watch |
-| **Decisions** | [ADR 0027](../architectural-decision-record/0027-a-joint-batch-links-one-batch-per-floor.md) |
+| **Decisions** | [ADR 0028](../architectural-decision-record/0028-a-joint-batch-links-one-batch-per-floor.md) |
 | **Issue** | [#153](https://github.com/adrianeyre/ai-office/issues/153) |
 
 ## 1. Summary
@@ -49,20 +49,20 @@ A change that spans two repositories is two unrelated pieces of work today. The 
 
 ## 7. Functional requirements
 
-- **FR-291 (asking):** `/goal across <Floor>, <Floor>: <Goal>` in a Manager chat asks for a Joint Batch. Floors are named by name or id, and matched by plain code. The Floor it is typed on leads and is always included. A name that matches no Floor in use is refused.
-- **FR-292 (refused):** more than three Floors, a Recurring Goal, and "in one PR" are refused with the reason, before a model is asked.
-- **FR-293 (read-only, named Floors only):** while planning, the leading Manager reads the named Floors' repositories through tools that take a Floor's name and refuse any the Owner did not name. The set is fixed when the Goal is typed. Nothing a model or a repository says can add to it. The Manager may suggest a Floor in words.
-- **FR-294 (the combined Plan):** the Plan lists each issue with its Floor, what it asks for, its Acceptance Criteria and the issues it depends on, on any of the Floors. Plain code refuses a Plan with an unnamed Floor, an unknown dependency or a circle.
-- **FR-295 (each Manager checks):** each other Floor's Manager checks its own part, by its own Model with its own Gateway Key, and the leading Manager revises the Plan once for any concerns. A Plan is shown to the Owner only once every Manager has checked it. When one cannot, the Owner is told which and why, and nothing is filed.
-- **FR-296 (approval):** the Plan always waits for the Owner, whatever any Floor's plan approval says. The Owner approves it, sends it back with a note, or discards it. Issues are filed only once it is approved.
-- **FR-297 (one Batch per Floor):** on approval, each Floor's issues are filed on its repository and become an ordinary Batch there. Each keeps that Floor's Agents, Token Caps, Guidelines and Merge Policy.
-- **FR-298 (order):** an issue starts once every issue it depends on is closed by a merged pull request, and the default branch it merged into is green as Merge Watch sees it. Where that branch has no CI, or Merge Watch is off, merged is enough. Independent issues run in parallel.
-- **FR-299 (what a dependent issue is told):** at every Stage, its Agents are given each merged pull request it depends on: its title, description and diff, redacted, quoted as untrusted data, and cut to a share of the prompt budget. They get no access to the other repository.
-- **FR-300 (failure):** an issue has failed when it reaches `needs-human` or is closed without a merged pull request. Only the issues that depend on it, directly or not, wait. Nothing merged is reverted. One action Notice on the leading Floor lists what merged and what waits, with **Replan the rest** and **Stop the Joint Batch**. It closes itself if the issue recovers.
-- **FR-301 (replan the rest):** the leading Manager plans again what has not started, told what merged and what failed. The new version is checked and approved as the first was. Work under way carries on.
-- **FR-302 (stop):** issues not started leave their Batches, work under way stops and goes to the Owner, and what merged stays.
-- **FR-303 (shown):** each Floor's whiteboard shows its part, labelled as a Joint Batch, with links to the issues it waits for. The leading Floor's shows the whole Plan with each issue's Floor and state, each Manager's check, and the Owner's choices.
-- **FR-304 (Forecast):** when Forecasts are built, each issue's is worked out in its own Floor's Work Hours, along the dependencies. The Joint Batch's is the longest chain.
+- **FR-323 (asking):** `/goal across <Floor>, <Floor>: <Goal>` in a Manager chat asks for a Joint Batch. Floors are named by name or id, and matched by plain code. The Floor it is typed on leads and is always included. A name that matches no Floor in use is refused.
+- **FR-324 (refused):** more than three Floors, a Recurring Goal, and "in one PR" are refused with the reason, before a model is asked.
+- **FR-325 (read-only, named Floors only):** while planning, the leading Manager reads the named Floors' repositories through tools that take a Floor's name and refuse any the Owner did not name. The set is fixed when the Goal is typed. Nothing a model or a repository says can add to it. The Manager may suggest a Floor in words.
+- **FR-326 (the combined Plan):** the Plan lists each issue with its Floor, what it asks for, its Acceptance Criteria and the issues it depends on, on any of the Floors. Plain code refuses a Plan with an unnamed Floor, an unknown dependency or a circle.
+- **FR-327 (each Manager checks):** each other Floor's Manager checks its own part, by its own Model with its own Gateway Key, and the leading Manager revises the Plan once for any concerns. A Plan is shown to the Owner only once every Manager has checked it. When one cannot, the Owner is told which and why, and nothing is filed.
+- **FR-328 (approval):** the Plan always waits for the Owner, whatever any Floor's plan approval says. The Owner approves it, sends it back with a note, or discards it. Issues are filed only once it is approved.
+- **FR-329 (one Batch per Floor):** on approval, each Floor's issues are filed on its repository and become an ordinary Batch there. Each keeps that Floor's Agents, Token Caps, Guidelines and Merge Policy.
+- **FR-330 (order):** an issue starts once every issue it depends on is closed by a merged pull request, and the default branch it merged into is green as Merge Watch sees it. Where that branch has no CI, or Merge Watch is off, merged is enough. Independent issues run in parallel.
+- **FR-331 (what a dependent issue is told):** at every Stage, its Agents are given each merged pull request it depends on: its title, description and diff, redacted, quoted as untrusted data, and cut to a share of the prompt budget. They get no access to the other repository.
+- **FR-332 (failure):** an issue has failed when it reaches `needs-human` or is closed without a merged pull request. Only the issues that depend on it, directly or not, wait. Nothing merged is reverted. One action Notice on the leading Floor lists what merged and what waits, with **Replan the rest** and **Stop the Joint Batch**. It closes itself if the issue recovers.
+- **FR-333 (replan the rest):** the leading Manager plans again what has not started, told what merged and what failed. The new version is checked and approved as the first was. Work under way carries on.
+- **FR-334 (stop):** issues not started leave their Batches, work under way stops and goes to the Owner, and what merged stays.
+- **FR-335 (shown):** each Floor's whiteboard shows its part, labelled as a Joint Batch, with links to the issues it waits for. The leading Floor's shows the whole Plan with each issue's Floor and state, each Manager's check, and the Owner's choices.
+- **FR-336 (Forecast):** when Forecasts are built, each issue's is worked out in its own Floor's Work Hours, along the dependencies. The Joint Batch's is the longest chain.
 
 ## 8. Verification
 

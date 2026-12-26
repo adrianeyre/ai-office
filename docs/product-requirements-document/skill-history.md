@@ -47,13 +47,13 @@ The office Skill library keeps each Skill's past versions, so the Owner can comp
 
 ## 7. Functional requirements
 
-- **FR-284 (what is kept):** each change to a Skill's files, whether by an edit, an update or going back, keeps the version before it: its files, name, description, origin, whether it was reviewed, how it was made, when, and by whom. The 20 newest past versions are kept. Removing a Skill removes them.
-- **FR-285 (compare):** the Owner can choose any two versions, the current one included, and see the difference file by file, with files added and removed.
-- **FR-286 (go back):** going back to a version makes it the current one as a new version, so nothing is lost. A version the Owner had reviewed stays reviewed. One they had not must be reviewed before it is on.
-- **FR-287 (checking the source):** once a day, and on request, AI Office reads the source of each Skill imported from Git, by the same guarded path as an import (FR-72), and compares it with what was last imported. A change is kept as an available update. The Skill itself is not changed.
-- **FR-288 (updating):** the Owner sees the difference between the current files and the update, then updates to exactly what was shown. An edited Skill is marked with a warning. If the available update has changed meanwhile, updating is refused and the new difference is shown.
-- **FR-289 (review):** an updated Skill is off, and waits for the Owner's review before any Agent uses it (FR-76).
-- **FR-290 (failure):** a source that cannot be reached, or no longer holds a valid Skill, changes nothing. The library shows when it was last checked and what went wrong.
+- **FR-316 (what is kept):** each change to a Skill's files, whether by an edit, an update or going back, keeps the version before it: its files, name, description, origin, whether it was reviewed, how it was made, when, and by whom. The 20 newest past versions are kept. Removing a Skill removes them.
+- **FR-317 (compare):** the Owner can choose any two versions, the current one included, and see the difference file by file, with files added and removed.
+- **FR-318 (go back):** going back to a version makes it the current one as a new version, so nothing is lost. A version the Owner had reviewed stays reviewed. One they had not must be reviewed before it is on.
+- **FR-319 (checking the source):** once a day, and on request, AI Office reads the source of each Skill imported from Git, by the same guarded path as an import (FR-72), and compares it with what was last imported. A change is kept as an available update. The Skill itself is not changed.
+- **FR-320 (updating):** the Owner sees the difference between the current files and the update, then updates to exactly what was shown. An edited Skill is marked with a warning. If the available update has changed meanwhile, updating is refused and the new difference is shown.
+- **FR-321 (review):** an updated Skill is off, and waits for the Owner's review before any Agent uses it (FR-76).
+- **FR-322 (failure):** a source that cannot be reached, or no longer holds a valid Skill, changes nothing. The library shows when it was last checked and what went wrong.
 
 ## 8. Verification
 
