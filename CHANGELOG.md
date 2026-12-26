@@ -1,3 +1,22 @@
+## [2.8.1](https://github.com/adrianeyre/ai-office/compare/v2.8.0...v2.8.1) (2026-12-26)
+
+### Bug Fixes
+
+* **web:** line up the services in Add an MCP Server ([3de1a6f](https://github.com/adrianeyre/ai-office/commit/3de1a6ff5a642d695cb3a7319a77bb001cdb2a85))
+
+## [2.8.0](https://github.com/adrianeyre/ai-office/compare/v2.7.0...v2.8.0) (2026-12-26)
+
+### Features
+
+* **backups:** make, test, keep and tell of daily Backups ([bd86584](https://github.com/adrianeyre/ai-office/commit/bd86584c06206a68d55b73d7a1e6624f0f37adab)), references [#134](https://github.com/adrianeyre/ai-office/issues/134) [#135](https://github.com/adrianeyre/ai-office/issues/135) [#136](https://github.com/adrianeyre/ai-office/issues/136)
+* **backups:** restore one with pnpm restore, under docker compose too ([322e0e2](https://github.com/adrianeyre/ai-office/commit/322e0e25087345f4b7144b797b37c787fa539f57)), references [#137](https://github.com/adrianeyre/ai-office/issues/137)
+* **backups:** schema, database dump, encrypted file and storage ([ab3a3d0](https://github.com/adrianeyre/ai-office/commit/ab3a3d093e88f92a689738088bc3c27beaa290e1)), references [#134](https://github.com/adrianeyre/ai-office/issues/134) [#135](https://github.com/adrianeyre/ai-office/issues/135)
+* **backups:** serve Backups' settings, test, Back up now and reminder ([f1f8e52](https://github.com/adrianeyre/ai-office/commit/f1f8e52e61638283851873bac51a671d41f0f297))
+* **backups:** the Backups card, and Overview's reminder ([6723a9c](https://github.com/adrianeyre/ai-office/commit/6723a9c2a5278bdcaddcd91df72e0890e8c9e962))
+* **previews:** open a pull request's Preview, with its state and commit ([4d83ffb](https://github.com/adrianeyre/ai-office/commit/4d83ffb0ef15d1b8d0bfee0350ff0273010076e0)), closes [#131](https://github.com/adrianeyre/ai-office/issues/131) [#132](https://github.com/adrianeyre/ai-office/issues/132) [#133](https://github.com/adrianeyre/ai-office/issues/133)
+* **previews:** run a pull request's branch behind a relay and a domain of its own ([5d31556](https://github.com/adrianeyre/ai-office/commit/5d31556276783bd41848c3ad217444f134f5d8d0))
+* **review:** keep before and after screenshots of the screens a pull request changes ([b39cf8d](https://github.com/adrianeyre/ai-office/commit/b39cf8d20bec2dbbb7c84527e7844b2a0a9fc74b)), closes [#128](https://github.com/adrianeyre/ai-office/issues/128) [#129](https://github.com/adrianeyre/ai-office/issues/129) [#130](https://github.com/adrianeyre/ai-office/issues/130)
+
 ## [2.7.0](https://github.com/adrianeyre/ai-office/compare/v2.6.1...v2.7.0) (2026-12-26)
 
 ### Features

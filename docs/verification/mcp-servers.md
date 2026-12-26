@@ -43,6 +43,20 @@ What is left fails on `main` too, in the same number:
 - six in `apps/web/src/whiteboard.test.tsx`, over how a date is written;
 - four in `docker/sandbox-dir.pen-test.test.ts`, which needs Linux's `stat`.
 
+## Run again
+
+On 2026-12-26, on `main` at `d18a864` (2.8.0), with only documents changed:
+
+- the tests of `apps/web/src/mcp-servers`, `apps/server/src/mcp-servers`,
+  `packages/gateway/src/mcp`, `packages/shared` and `theme-contrast.test.ts`:
+  1,286 passed;
+- `e2e/tests/mcp-servers.spec.ts`: 4 passed;
+- `pnpm --filter @ai-office/e2e prototype`: 7 passed, at 60 frames a second.
+
+Then the services in **Add an MCP Server** were made cards of one size, with
+no bullets. `e2e/tests/mcp-servers.spec.ts` now checks that too: 4 passed, and
+the 29 tests of `apps/web/src/mcp-servers` passed again.
+
 ## The PRD's scenarios
 
 | Scenario | Where |
@@ -54,9 +68,28 @@ What is left fails on `main` too, in the same number:
 | 5. Hostile mail | `mcp.pen-test.test.ts`: "sends no code out because an email said to, unless the Owner allows it" |
 | 6. Remove | `mcp-servers-page.test.tsx`: "tests, pauses, changes and removes a server"; `mcp.test.ts`: "refuses a waiting call when access goes, the server is paused, or the tool is off" |
 
+## What the Owner decided
+
+On 2026-12-26 the Owner:
+
+- approved the map as it is (#155 AC6, #164 AC1);
+- accepted the gallery's eight services before any was tried with a real
+  account (#165 AC2), Slack and Gmail among them (#148 AC3), to
+  [test themselves](issue-165.md#the-owners-test).
+
+## The epic's acceptance criteria (#148)
+
+- [x] **AC1:** #156 to #163 and #166 are closed. #155, #164 and #165 close
+  with this, #165 with its AC2 accepted by the Owner without being met.
+- [x] **AC2:** [The PRD's scenarios](#the-prds-scenarios) pass, with a fake
+  service in place of each real one.
+- [ ] **AC3:** **Accepted by the Owner without being met.** An allowed Agent
+  and key work, and ones not allowed are refused, with a fake service
+  (`e2e/tests/mcp-servers.spec.ts`), not yet with Slack or Gmail.
+- [x] **AC4:** [The guide](../guide/ai-gateway.md#mcp-servers) covers MCP
+  Servers, and the PRD's status is current.
+
 ## Still the Owner's to do
 
-- Approve the map (#155 AC6, #164 AC1).
-- Try each gallery entry with a real account (#165 AC2), Slack and Gmail among
-  them (#148 AC3).
+- [Test each gallery entry](issue-165.md#the-owners-test) with a real account.
 - Triage the pen-test's findings, #167 to #180.

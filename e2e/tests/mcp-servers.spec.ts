@@ -341,6 +341,20 @@ for (const colorScheme of ["light", "dark"] as const) {
       .getByRole("button", { name: "Add an MCP Server" })
       .last()
       .click();
+    // The services are cards of one size in two straight columns, with no
+    // bullets from the dialog's own lists.
+    const services = page.getByRole("list", { name: "Services" });
+    await expect(services).toHaveCSS("list-style-type", "none");
+    const boxes = await services.getByRole("button").evaluateAll((cards) =>
+      cards.map((card) => {
+        const { x, y, width, height } = card.getBoundingClientRect();
+        return { x, y, size: `${width.toFixed(1)} by ${height.toFixed(1)}` };
+      }),
+    );
+    expect(boxes).toHaveLength(9);
+    expect(new Set(boxes.map(({ size }) => size)).size).toBe(1);
+    expect(new Set(boxes.map(({ x }) => Math.round(x))).size).toBe(2);
+    expect(new Set(boxes.map(({ y }) => Math.round(y))).size).toBe(5);
     await expectAccessible(page, `MCP Servers, the services (${colorScheme})`);
 
     await addServer(page, "Slack", fake.url, "Paste a token");
