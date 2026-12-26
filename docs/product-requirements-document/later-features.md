@@ -42,10 +42,7 @@ Runs a reviewer Model over past pull requests whose bugs are known, and scores w
 
 ## 5. Outside tools for Agents
 
-Connects MCP servers, such as a documentation or design tool, to Agents.
-
-- **Settled:** each tool is set to allow, ask or off per Agent. It gets a session of its own, because it reopens the decisions on what a sandbox reaches (ADR 0008).
-- **Open:** where the servers run; how their credentials stay out of sandboxes; how long an Agent waits on "ask"; how a tool's answers are treated as untrusted. It needs an ADR.
+Now has its own PRD, [MCP Servers](./mcp-servers.md), which also covers API keys.
 
 ## 6. Releases
 
