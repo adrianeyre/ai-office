@@ -3556,3 +3556,87 @@ export const recurringGoalRuns = pgTable(
     check("recurring_goal_runs_tokens", sql`${table.tokens} >= 0`),
   ],
 );
+
+// Backups (Backups PRD, FR-267 to FR-276; ADR 0026): how the Owner has them
+// made. One row, with `id` 1; none until the Owner sets them up or
+// dismisses the reminder. The passphrase and the storage's credentials
+// (one JSON value) are sealed with ENCRYPTION_KEY and never read back by
+// the API.
+export const backupSettings = pgTable(
+  "backup_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    enabled: boolean("enabled").notNull().default(false),
+    /** The time of day it is made at, in the Office's time zone. */
+    time: text("time").notNull().default("02:00"),
+    /** How many are kept (FR-272). */
+    keep: integer("keep").notNull().default(14),
+    /** `folder` (on the server) or `s3`. */
+    destination: text("destination").notNull().default("folder"),
+    folder: text("folder"),
+    /** The endpoint, region, bucket and folder. */
+    s3: jsonb("s3"),
+    s3Credentials: text("s3_credentials"),
+    passphrase: text("passphrase"),
+    /** When the Owner confirmed the passphrase and key are saved (FR-269). */
+    savedElsewhereAt: timestamp("saved_elsewhere_at", { withTimezone: true }),
+    /** Times of day before this were not missed: set as the time is. */
+    scheduledSince: timestamp("scheduled_since", { withTimezone: true }),
+    reminderDismissedAt: timestamp("reminder_dismissed_at", {
+      withTimezone: true,
+    }),
+  },
+  (table) => [
+    check("backup_settings_single_row", sql`${table.id} = 1`),
+    check(
+      "backup_settings_destination",
+      sql`${table.destination} IN ('folder', 's3')`,
+    ),
+    check("backup_settings_keep", sql`${table.keep} > 0`),
+    check(
+      "backup_settings_sealed",
+      sql`${table.s3Credentials} LIKE 'aio1:%' AND ${table.passphrase} LIKE 'aio1:%'`,
+    ),
+    // None is made until the passphrase is set and saved (FR-269).
+    check(
+      "backup_settings_enabled",
+      sql`NOT ${table.enabled} OR (${table.passphrase} IS NOT NULL AND ${table.savedElsewhereAt} IS NOT NULL AND ${table.scheduledSince} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// Each Backup (FR-272, FR-273, FR-276): only files named here were written
+// by AI Office, so only they are ever deleted. `destination` says where it
+// was sent. `row_counts` and `schema_version` are recorded as it is made,
+// for its test restore to be compared with; `test_database` names the
+// temporary database while there is one, so a restart removes it.
+export const backups = pgTable(
+  "backups",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull().unique(),
+    /** `schedule` or `owner` (Back up now). */
+    trigger: text("trigger").notNull(),
+    destination: text("destination").notNull(),
+    /** `making`, `testing`, `passed`, `failed` or `interrupted`. */
+    status: text("status").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    sizeBytes: bigint("size_bytes", { mode: "number" }),
+    /** The sha256 of its schema.sql. */
+    schemaVersion: text("schema_version"),
+    appVersion: text("app_version").notNull(),
+    /** Each table's rows, by its name. */
+    rowCounts: jsonb("row_counts"),
+    error: text("error"),
+    testDatabase: text("test_database"),
+  },
+  (table) => [
+    index("backups_started_at_index").on(table.startedAt),
+    check("backups_trigger", sql`${table.trigger} IN ('schedule', 'owner')`),
+    check(
+      "backups_status",
+      sql`${table.status} IN ('making', 'testing', 'passed', 'failed', 'interrupted')`,
+    ),
+  ],
+);

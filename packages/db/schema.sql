@@ -125,6 +125,45 @@ CREATE TABLE "approved_guidelines" (
 	CONSTRAINT "approved_guidelines_approval" CHECK ("approved_guidelines"."approval" IN ('owner_merge', 'owner_push', 'owner_admin'))
 );
 
+CREATE TABLE "backup_settings" (
+	"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
+	"enabled" boolean DEFAULT false NOT NULL,
+	"time" text DEFAULT '02:00' NOT NULL,
+	"keep" integer DEFAULT 14 NOT NULL,
+	"destination" text DEFAULT 'folder' NOT NULL,
+	"folder" text,
+	"s3" jsonb,
+	"s3_credentials" text,
+	"passphrase" text,
+	"saved_elsewhere_at" timestamp with time zone,
+	"scheduled_since" timestamp with time zone,
+	"reminder_dismissed_at" timestamp with time zone,
+	CONSTRAINT "backup_settings_single_row" CHECK ("backup_settings"."id" = 1),
+	CONSTRAINT "backup_settings_destination" CHECK ("backup_settings"."destination" IN ('folder', 's3')),
+	CONSTRAINT "backup_settings_keep" CHECK ("backup_settings"."keep" > 0),
+	CONSTRAINT "backup_settings_sealed" CHECK ("backup_settings"."s3_credentials" LIKE 'aio1:%' AND "backup_settings"."passphrase" LIKE 'aio1:%'),
+	CONSTRAINT "backup_settings_enabled" CHECK (NOT "backup_settings"."enabled" OR ("backup_settings"."passphrase" IS NOT NULL AND "backup_settings"."saved_elsewhere_at" IS NOT NULL AND "backup_settings"."scheduled_since" IS NOT NULL))
+);
+
+CREATE TABLE "backups" (
+	"id" text PRIMARY KEY NOT NULL,
+	"name" text NOT NULL,
+	"trigger" text NOT NULL,
+	"destination" text NOT NULL,
+	"status" text NOT NULL,
+	"started_at" timestamp with time zone NOT NULL,
+	"finished_at" timestamp with time zone,
+	"size_bytes" bigint,
+	"schema_version" text,
+	"app_version" text NOT NULL,
+	"row_counts" jsonb,
+	"error" text,
+	"test_database" text,
+	CONSTRAINT "backups_name_unique" UNIQUE("name"),
+	CONSTRAINT "backups_trigger" CHECK ("backups"."trigger" IN ('schedule', 'owner')),
+	CONSTRAINT "backups_status" CHECK ("backups"."status" IN ('making', 'testing', 'passed', 'failed', 'interrupted'))
+);
+
 CREATE TABLE "batch_acknowledgements" (
 	"batch_id" bigint NOT NULL,
 	"agent_id" text NOT NULL,
@@ -1319,6 +1358,7 @@ CREATE UNIQUE INDEX "agents_floor_name_unique" ON "agents" USING btree ("floor_i
 CREATE UNIQUE INDEX "agents_one_manager_per_floor" ON "agents" USING btree ("floor_id") WHERE "agents"."role" = 'manager';
 CREATE INDEX "ai_account_usage_account_idx" ON "ai_account_usage" USING btree ("ai_account_id","observed_at");
 CREATE INDEX "ai_accounts_order_idx" ON "ai_accounts" USING btree ("priority","created_at");
+CREATE INDEX "backups_started_at_index" ON "backups" USING btree ("started_at");
 CREATE INDEX "batches_floor_idx" ON "batches" USING btree ("floor_id","id");
 CREATE INDEX "batches_finished_idx" ON "batches" USING btree ("finished_at");
 CREATE UNIQUE INDEX "connection_deliveries_event_unique" ON "connection_deliveries" USING btree ("connection_id","event_id");
