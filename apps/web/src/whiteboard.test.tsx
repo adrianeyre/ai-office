@@ -505,6 +505,9 @@ function stubServer(initial: BatchDetail[] = initialBatches()) {
     if (url === "/api/floors/web-shop/batches") {
       return Response.json({ batches: batches.map(({ batch }) => batch) });
     }
+    if (url === "/api/floors/web-shop/joint-batches") {
+      return Response.json({ jointBatches: [] });
+    }
     if (url === "/api/floors/web-shop/agents") {
       return Response.json({
         agents: [

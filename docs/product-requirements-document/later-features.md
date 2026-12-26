@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Agreed in outline; each gets its own PRD before it is built |
+| **Status** | Agreed in outline; each gets its own PRD before it is built. Built so far: [the duplicate check](./duplicate-check.md), [Skill history](./skill-history.md) and [Joint Batches](./joint-batches.md) |
 | **Label** | `later-feature` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

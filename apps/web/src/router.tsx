@@ -224,9 +224,10 @@ const managerChatRoute = createRoute({
   },
 });
 
-/** The whiteboard's search: the Batch to show, as a Notice links it. */
+/** The whiteboard's search: the Batch, or Joint Batch, to show, as a Notice links it. */
 const whiteboardSearchSchema = z.object({
   batch: z.coerce.number().int().positive().optional().catch(undefined),
+  joint: z.coerce.number().int().positive().optional().catch(undefined),
 });
 
 const whiteboardRoute = createRoute({
@@ -238,15 +239,16 @@ const whiteboardRoute = createRoute({
     const params: unknown = whiteboardRoute.useParams();
     const { floorId } = floorParamsSchema.parse(params);
     const search: unknown = whiteboardRoute.useSearch();
-    const { batch } = whiteboardSearchSchema.parse(search);
+    const { batch, joint } = whiteboardSearchSchema.parse(search);
     const navigate = whiteboardRoute.useNavigate();
     return (
       <WhiteboardPage
         key={floorId}
         floorId={floorId}
         batchId={batch}
+        jointId={joint}
         onBatchChange={(next) => {
-          void navigate({ search: { batch: next }, replace: true });
+          void navigate({ search: { batch: next, joint }, replace: true });
         }}
       />
     );

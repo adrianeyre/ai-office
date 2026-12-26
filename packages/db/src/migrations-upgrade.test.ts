@@ -77,6 +77,7 @@ describe("upgrading a database from the previous release", () => {
           "0002_proofs_plan_checks_and_sweeps.sql",
           "0003_steering_work_in_flight.sql",
           "0004_github_repositories.sql",
+          "0005_merge_watch_and_later_features.sql",
         ],
       });
 
@@ -224,6 +225,55 @@ describe("upgrading a database from the previous release", () => {
         { issue: 30, scheduled: false },
         { issue: 1, scheduled: false },
       ]);
+    },
+  );
+
+  postgresTest(
+    "watches every Floor's default branch, makes each Skill its version 1 and keeps triage and the queue as they were",
+    async ({ database }) => {
+      const { db } = database;
+      await madeByThePreviousRelease(db);
+      await addFloor(db, "web-shop", 1, 10);
+      await db.execute(sql`
+        INSERT INTO skills (id, name, description, source, files, digest,
+          created_at, updated_at)
+        VALUES ('s1', 'tidy', 'Tidies.', 'upload', '[]', repeat('a', 64),
+          '2026-10-01T10:00:00Z', '2026-11-02T10:00:00Z')`);
+      await db.execute(sql`
+        INSERT INTO work_queue (floor_id, issue, stage, status, created_at)
+        VALUES ('web-shop', 1, 'needs-work', 'queued', now())`);
+
+      await applySchema(db);
+
+      const floors = await db.execute(sql`SELECT merge_watch FROM floors`);
+      expect(floors.rows).toEqual([{ merge_watch: true }]);
+      const work = await db.execute(sql`SELECT issue, front FROM work_queue`);
+      expect(work.rows).toEqual([{ issue: 1, front: false }]);
+      const skills = await db.execute(sql`
+        SELECT version, version_change, version_at = updated_at AS as_changed,
+          version_by, imported_digest FROM skills`);
+      expect(skills.rows).toEqual([
+        {
+          version: 1,
+          version_change: "added",
+          as_changed: true,
+          version_by: null,
+          imported_digest: null,
+        },
+      ]);
+      for (const table of [
+        "merge_watches",
+        "merge_breaks",
+        "dismissed_matches",
+        "skill_versions",
+        "skill_source_checks",
+        "joint_batches",
+      ]) {
+        const { rows } = await db.execute(
+          sql`SELECT count(*)::int AS rows FROM ${sql.identifier(table)}`,
+        );
+        expect(rows, table).toEqual([{ rows: 0 }]);
+      }
     },
   );
 
