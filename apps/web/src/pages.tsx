@@ -26,6 +26,7 @@ import { usePhoneView } from "./phone-view.ts";
 import { OfficeMemoryCard } from "./office-memory-card.tsx";
 import { PromptBudgetCard } from "./prompt-budget-card.tsx";
 import { PromptCacheCard } from "./prompt-cache-card.tsx";
+import { BackupsCard } from "./backups-card.tsx";
 import { RetentionCard } from "./retention-card.tsx";
 import type { InspectTarget } from "./scene/inspectable.ts";
 import { OfficeView } from "./scene/office-view.tsx";
@@ -142,6 +143,7 @@ export function AdminPage() {
       <PromptCacheCard />
       <RetentionCard />
       <StorageCard />
+      <BackupsCard />
       <ConfigurationCard />
       <NoticeAlertsCard />
       <CommunicationsCard />
