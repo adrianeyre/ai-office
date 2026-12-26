@@ -13,6 +13,7 @@ import type { Capacity } from "../capacity/capacity.ts";
 import { FloorError } from "../floors/errors.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import { qaRoundCap } from "../qa/caps.ts";
+import type { MergeWatch } from "../merge-watch/merge-watch.ts";
 import type { ReviewLoopStore } from "../review/store.ts";
 import {
   queuedStages,
@@ -36,7 +37,8 @@ import {
 // An issue handed to the Owner at `needs-human` is on it too, waiting for
 // the Owner, by the latest stage its events moved it to: its card is where
 // the Owner sends it back to the coder from (Steering work in flight PRD,
-// FR-189).
+// FR-189). It also says how the default branch stands (Merge Watch PRD,
+// FR-209).
 
 export interface WallBoard {
   /** A Floor's wall board, archived or not. */
@@ -52,6 +54,8 @@ export interface WallBoardOptions {
     "verdicts" | "qaReports" | "latestHandoff"
   >;
   readonly events: Pick<EventBus, "history">;
+  /** How the default branch stands (Merge Watch PRD, FR-206, FR-209). */
+  readonly mergeWatch?: Pick<MergeWatch, "status">;
   /** Whether an Agent is paused at a Token Cap; none is without it. */
   readonly capPaused?: (agentId: string) => boolean;
   /** Work Hours and the Headroom Check, which hold no work without them. */
@@ -237,7 +241,9 @@ export function createWallBoard(options: WallBoardOptions): WallBoard {
         floorId,
         new Set(onFloor.map(({ issue }) => issue)),
       );
+      const mergeWatch = await options.mergeWatch?.status(floorId);
       return {
+        ...(mergeWatch === undefined ? {} : { mergeWatch }),
         floorId,
         roundCap: floor.roundCap,
         qaRoundCap,

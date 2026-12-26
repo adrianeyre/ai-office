@@ -85,17 +85,14 @@ const restIssue = (issue: Issue) => ({
   ...(issue.htmlUrl.includes("/pull/") ? { pull_request: {} } : {}),
 });
 
-const restPullRequest = (
-  pull: PullRequest,
-  mergeSha: string | null = null,
-) => ({
+const restPullRequest = (pull: PullRequest) => ({
   number: pull.number,
   title: pull.title,
   body: pull.body,
   state: pull.state,
-  merge_commit_sha: mergeSha,
   merged: pull.merged,
   merged_at: pull.merged ? new Date(0).toISOString() : null,
+  merge_commit_sha: pull.mergeSha ?? null,
   draft: pull.draft,
   user: user(pull.author),
   head: { ref: pull.head.name, sha: pull.head.sha },
@@ -202,6 +199,7 @@ const restCheckRun = (run: CheckRun) => ({
   head_sha: run.headSha,
   html_url: run.htmlUrl,
   details_url: null,
+  app: run.app === undefined ? null : { slug: run.app },
 });
 
 const restRelease = (release: Release) => ({
@@ -940,9 +938,7 @@ export async function serveFakeGitHub(
       const { items, headers } = page(request, query, pulls);
       return {
         headers,
-        body: items.map((pull) =>
-          restPullRequest(pull, fake.mergeCommitOf(repo.fullName, pull.number)),
-        ),
+        body: items.map((pull) => restPullRequest(pull)),
       };
     },
   );
@@ -1037,6 +1033,11 @@ export async function serveFakeGitHub(
     async ({ repo, params, body }) => {
       const title = text(body, "title");
       const changed = text(body, "body");
+      if (body["state"] === "closed") {
+        return {
+          body: restPullRequest(await repo.closePullRequest(number(params[0]))),
+        };
+      }
       return {
         body: restPullRequest(
           await repo.updatePullRequest(number(params[0]), {
@@ -1327,6 +1328,55 @@ export async function serveFakeGitHub(
       return {
         body: { total_count: runs.length, check_runs: runs.map(restCheckRun) },
       };
+    },
+  );
+
+  repoRoute("GET", "/check-runs/:id", "checks", async ({ repo, params }) => {
+    const output = await repo.checkOutput(number(params[0]));
+    return {
+      body: {
+        id: number(params[0]),
+        output: {
+          title: output.title === "" ? null : output.title,
+          summary: output.summary === "" ? null : output.summary,
+          text: output.text === "" ? null : output.text,
+          annotations_count: output.annotations.length,
+        },
+      },
+    };
+  });
+  repoRoute(
+    "GET",
+    "/check-runs/:id/annotations",
+    "checks",
+    async ({ repo, params }) => ({
+      body: (await repo.checkOutput(number(params[0]))).annotations.map(
+        ({ path, line, title, message }) => ({
+          path,
+          start_line: line,
+          end_line: line,
+          annotation_level: "failure",
+          title,
+          message,
+        }),
+      ),
+    }),
+  );
+  // Each fake Actions check is one job of a workflow run of its own.
+  repoRoute("GET", "/actions/jobs/:id", "actions", ({ params }) =>
+    Promise.resolve({
+      body: { id: number(params[0]), run_id: number(params[0]) },
+    }),
+  );
+  repoRoute(
+    "POST",
+    "/actions/runs/:id/rerun-failed-jobs",
+    "actions",
+    ({ repo, params }) => {
+      if (!fake.rerunCheck(repo.fullName, number(params[0]))) {
+        throw new HttpError(404, "Not Found");
+      }
+      return Promise.resolve({ status: 201, body: {} });
     },
   );
 

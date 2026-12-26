@@ -45,6 +45,7 @@ const webShop: Floor = {
   gitIdentity: null,
   createdAt: "2026-10-08T12:00:00.000Z",
   workHours: null,
+  mergeWatch: true,
   archivedAt: null,
 };
 

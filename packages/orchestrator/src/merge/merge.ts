@@ -28,6 +28,7 @@ import type { BatchStore } from "../batches/store.ts";
 import type { ContextWindowOf } from "../context/window.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import type { IntakeQueue } from "../intake/intake.ts";
+import type { MergeWatch } from "../merge-watch/merge-watch.ts";
 import type { NoticeRecord } from "../notices/store.ts";
 import { NoticeOutdatedError, type Notices } from "../notices/notices.ts";
 import {
@@ -120,6 +121,13 @@ import {
 // for the Owner's approval; only the Owner may waive it). With both, the
 // Owner decides.
 //
+// While Merge Watch says the Floor's default branch is broken (its PRD,
+// FR-207), nothing merges automatically there, whatever the labels say: a
+// pull request the gate would merge is held instead, with an info Notice,
+// and is looked at again, through the whole gate, once the branch is
+// green. The Owner may still approve and merge. A pull request that fixes
+// a broken branch always waits for the Owner (FR-213).
+//
 // "Approve and merge" has the App merge the pull request as the Owner
 // approved it: the Owner is the human of last resort, so the gate is not
 // asked again, though GitHub's branch protection still is. Each merge is a
@@ -160,6 +168,8 @@ export interface MergeFlowOptions {
   readonly reviews: ReviewLoopStore;
   /** Which issues a chat request's Batch holds: never merged by policy (P2-3). */
   readonly batches: Pick<BatchStore, "chatIssue">;
+  /** Holds automatic merges while the default branch is broken (FR-207). */
+  readonly mergeWatch?: Pick<MergeWatch, "hold" | "ownerOnly">;
   /** The Batches handed over "in one PR", merged as one (ADR 0010). */
   readonly batchBranches?: BatchBranches;
   /** Moves an issue back to review; one on `github` and `events` otherwise. */
@@ -873,10 +883,20 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
         diffLimit: await diffLimitFor(floor),
       });
     }
-    const policy =
+    const ownPolicy =
       batch === undefined
         ? await policyOf(floor, client, issue)
         : await batchPolicyOf(floor, client, issues);
+    // A fix for the broken branch is the Owner's, whatever its labels say.
+    const ownersOnly = await options.mergeWatch?.ownerOnly(
+      floor.id,
+      issues.map(({ number }) => number),
+      pullRequest.number,
+    );
+    const policy: IssuePolicy =
+      ownersOnly === undefined || ownPolicy.policy === "send_to_me"
+        ? ownPolicy
+        : { policy: "send_to_me", because: ownersOnly };
 
     if (policy.policy === "send_to_me") {
       await sendToOwner({
@@ -944,6 +964,15 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
         ci: checked.ci,
         heldBack: atHead.heldBack,
       });
+      return "finished";
+    }
+    if (
+      (await options.mergeWatch?.hold(floor.id, issue.number, {
+        number: checked.pullRequest.number,
+        url: checked.pullRequest.htmlUrl,
+      })) !== undefined
+    ) {
+      // Merge Watch says so, and queues it here again once it is green.
       return "finished";
     }
     let sha: string;

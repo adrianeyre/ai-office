@@ -6,11 +6,13 @@ import type {
   Branch,
   BranchComparison,
   CheckRun,
+  CheckOutput,
   CheckRunConclusion,
   Commit,
   CommitStatus,
   DirectoryEntry,
   GitHubApp,
+  HistoryCommit,
   InlineReviewComment,
   Installation,
   InstallationToken,
@@ -32,8 +34,10 @@ import type {
   TokenPermissions,
 } from "./types.ts";
 import {
+  actionsAppSlug,
   appPermissions,
   maxComparedCommits,
+  maxListedCommits,
   readOnlyPermissions,
   writingPermissions,
 } from "./types.ts";
@@ -182,7 +186,8 @@ export interface FakeGitHub extends GitHubApp {
   /**
    * Someone (the repository's owner unless `actor` says) merges a pull
    * request on GitHub, by `method` (`merge` unless it says). Returns the
-   * merge commit's sha.
+   * merge commit's sha: `sha` if given, with those `files`, for a merge
+   * made on a real Git remote standing in for GitHub's.
    */
   mergePullRequest(
     fullName: string,
@@ -190,6 +195,8 @@ export interface FakeGitHub extends GitHubApp {
     options?: {
       readonly actor?: string;
       readonly method?: MergeMethod;
+      readonly sha?: string;
+      readonly files?: Readonly<Record<string, string>>;
     },
   ): string;
   /**
@@ -247,7 +254,11 @@ export interface FakeGitHub extends GitHubApp {
   startCI(
     fullName: string,
     ref: string,
-    options?: { readonly name?: string },
+    options?: {
+      readonly name?: string;
+      /** The App that reports it; GitHub Actions unless it says. */
+      readonly app?: string;
+    },
   ): CheckRun;
   /**
    * CI finishes on a commit, or on a branch's head commit: the check run
@@ -259,8 +270,17 @@ export interface FakeGitHub extends GitHubApp {
     options?: {
       readonly conclusion?: CheckRunConclusion;
       readonly name?: string;
+      /** The App that reports it; GitHub Actions unless it says. */
+      readonly app?: string;
+      /** What it says of its result; nothing unless it says. */
+      readonly output?: Partial<CheckOutput>;
     },
   ): CheckRun;
+  /**
+   * Re-runs a failed GitHub Actions check by its id, as GitHub's own page
+   * does; false when it is no such check.
+   */
+  rerunCheck(fullName: string, checkRun: number): boolean;
   /**
    * The Owner protects a branch: the checks named must pass before
    * anything merges into it (none, to lift it).
@@ -328,8 +348,6 @@ export interface FakeGitHub extends GitHubApp {
   activity(fullName: string): FakeActivity[];
   /** Who merged a pull request, as GitHub records it; null until merged. */
   mergerOf(fullName: string, pullRequest: number): string | null;
-  /** The commit its merge made; null until merged. */
-  mergeCommitOf(fullName: string, pullRequest: number): string | null;
   /** `sha` and every commit it descends from, newest first. */
   log(fullName: string, sha: string): Commit[];
   /** A commit's parents. */
@@ -369,8 +387,10 @@ interface PullState {
   merged: boolean;
   /** Who merged it, as GitHub records it; null until merged. */
   mergedBy: string | null;
-  /** The commit its merge made; null until merged. */
-  mergeSha: string | null;
+  /** The commit its merge made; undefined until merged. */
+  mergeSha?: string;
+  /** What it changed, as it was when it merged. */
+  mergedFiles?: PullRequestFile[];
   /** The commits its merge brought into its base, the merge's own too. */
   brought: ReadonlySet<string>;
   readonly reviews: ReviewRecord[];
@@ -452,6 +472,8 @@ interface RepositoryState {
   readonly tags: Map<string, string>;
   /** Each release, by its tag. */
   readonly releases: Map<string, Release>;
+  /** What each check run says of its result, by its id. */
+  readonly checkOutputs: Map<number, CheckOutput>;
   /** Each protected branch's required checks, by branch. */
   readonly requiredChecks: Map<string, readonly string[]>;
   /**
@@ -463,6 +485,13 @@ interface RepositoryState {
   })[];
   nextNumber: number;
 }
+
+const noOutput: CheckOutput = {
+  title: "",
+  summary: "",
+  text: "",
+  annotations: [],
+};
 
 const tokenLifetimeMs = 60 * 60 * 1000;
 
@@ -969,6 +998,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       body: issue.body,
       state: issue.state,
       merged: pull.merged,
+      ...(pull.mergeSha === undefined ? {} : { mergeSha: pull.mergeSha }),
       draft: pull.draft,
       author: issue.author,
       head: { name: pull.head, sha: pull.headSha },
@@ -1015,9 +1045,14 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       readonly sha?: string;
       readonly title?: string;
       readonly actor: string;
+      /** The merge commit, when a real Git remote made it. */
+      readonly made?: {
+        readonly sha: string;
+        readonly files: Readonly<Record<string, string>>;
+      };
     },
   ): string => {
-    const { method, sha, title, actor } = options;
+    const { method, sha, title, actor, made } = options;
     const issue = pullOf(repo, pullRequest);
     const current = toPullRequest(repo, issue);
     if (current.state !== "open") {
@@ -1029,8 +1064,9 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         "Head branch was modified. Review and try the merge again.",
       );
     }
-    const merged = newSha();
+    const merged = made?.sha ?? newSha();
     const baseSha = resolveRef(repo, current.base);
+    issue.pull.mergedFiles = pullFiles(repo, issue.pull);
     addCommit(
       repo,
       merged,
@@ -1043,7 +1079,9 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         author: repo.repository.owner,
         authoredAt: stamp(),
       },
-      treeOf(repo, current.head.sha),
+      made === undefined
+        ? treeOf(repo, current.head.sha)
+        : new Map(Object.entries(made.files)),
     );
     repo.branches.set(current.base, merged);
     const onBase = ancestry(repo, baseSha);
@@ -1114,10 +1152,11 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     state: RepositoryState,
     ref: string,
     name: string,
+    app: string,
   ): { run: CheckRun; index: number } => {
     const sha = resolveRef(state, ref);
     const index = state.checkRuns.findIndex(
-      (run) => run.headSha === sha && run.name === name,
+      (run) => run.headSha === sha && run.name === name && run.app === app,
     );
     const existing = state.checkRuns[index];
     if (existing !== undefined) {
@@ -1131,9 +1170,33 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       conclusion: null,
       headSha: sha,
       htmlUrl: `${state.repository.htmlUrl}/runs/${String(runId)}`,
+      app,
     };
     state.checkRuns.push(run);
     return { run, index: state.checkRuns.length - 1 };
+  };
+
+  /**
+   * Re-runs a failed GitHub Actions check, as GitHub does: a new check run
+   * takes the failed one's place. False when it is no such check.
+   */
+  const rerun = (state: RepositoryState, checkRun: number): boolean => {
+    const index = state.checkRuns.findIndex(
+      ({ id: known }) => known === checkRun,
+    );
+    const failed = state.checkRuns[index];
+    if (failed?.app !== actionsAppSlug || failed.status !== "completed") {
+      return false;
+    }
+    const runId = id();
+    state.checkRuns[index] = {
+      ...failed,
+      id: runId,
+      status: "in_progress",
+      conclusion: null,
+      htmlUrl: `${state.repository.htmlUrl}/runs/${String(runId)}`,
+    };
+    return true;
   };
 
   const mintToken = (
@@ -1380,6 +1443,22 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
           };
         }),
 
+      listCommits: (ref, limit = maxListedCommits) =>
+        run(() => {
+          const repo = state();
+          return [...ancestry(repo, resolveRef(repo, ref))]
+            .map((sha): HistoryCommit => ({
+              ...toCommit(repo, sha),
+              parents: [...(repo.history.get(sha)?.parents ?? [])],
+            }))
+            .sort(
+              (a, b) =>
+                (repo.history.get(b.sha)?.order ?? 0) -
+                (repo.history.get(a.sha)?.order ?? 0),
+            )
+            .slice(0, Math.min(limit, maxListedCommits));
+        }),
+
       createPullRequest: ({ title, body, head, base, draft }) =>
         run(() => {
           const repo = state();
@@ -1417,7 +1496,6 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
               draft: draft ?? false,
               merged: false,
               mergedBy: null,
-              mergeSha: null,
               brought: new Set(),
               reviews: [],
             },
@@ -1429,6 +1507,14 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         }),
       getPullRequest: (number) =>
         run(() => toPullRequest(state(), pullOf(state(), number))),
+      closePullRequest: (number) =>
+        run(() => {
+          const repo = state();
+          const issue = pullOf(repo, number);
+          toPullRequest(repo, issue);
+          issue.state = "closed";
+          return toPullRequest(repo, issue);
+        }),
       updatePullRequest: (number, { title, body }) =>
         run(() => {
           const repo = state();
@@ -1442,7 +1528,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
           const repo = state();
           const issue = pullOf(repo, pullRequest);
           toPullRequest(repo, issue);
-          return pullFiles(repo, issue.pull);
+          return issue.pull.mergedFiles ?? pullFiles(repo, issue.pull);
         }),
       compareCommits: (base, head) =>
         run(() => {
@@ -1627,6 +1713,22 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
             .map((check) => ({ ...check }));
         }),
 
+      checkOutput: (checkRun) =>
+        run(() => {
+          const repo = state();
+          if (!repo.checkRuns.some(({ id: known }) => known === checkRun)) {
+            throw notFound(`check run ${String(checkRun)}`);
+          }
+          return repo.checkOutputs.get(checkRun) ?? noOutput;
+        }),
+      rerunFailedChecks: (checkRuns) =>
+        run(() => {
+          const repo = state();
+          return grants(grantedTo(repo.installationId), "actions", "write")
+            ? checkRuns.filter((checkRun) => rerun(repo, checkRun))
+            : [];
+        }),
+
       requiredChecks: (branch) =>
         run(() => {
           const repo = state();
@@ -1771,6 +1873,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         statuses: new Map(),
         tags: new Map(),
         releases: new Map(),
+        checkOutputs: new Map(),
         requiredChecks: new Map(),
         activity: [],
         nextNumber: 1,
@@ -1912,11 +2015,16 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       });
     },
 
-    mergePullRequest(fullName, pullRequest, { actor, method = "merge" } = {}) {
+    mergePullRequest(
+      fullName,
+      pullRequest,
+      { actor, method = "merge", sha, files = {} } = {},
+    ) {
       const state = stateOf(fullName);
       return merge(state, pullRequest, {
         method,
         actor: actor ?? state.repository.owner,
+        ...(sha === undefined ? {} : { made: { sha, files } }),
       });
     },
 
@@ -1984,16 +2092,30 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       );
     },
 
-    startCI(fullName, ref, { name = "CI" } = {}) {
-      return { ...checkRun(stateOf(fullName), ref, name).run };
+    startCI(fullName, ref, { name = "CI", app = actionsAppSlug } = {}) {
+      return { ...checkRun(stateOf(fullName), ref, name, app).run };
     },
 
-    finishCI(fullName, ref, { conclusion = "success", name = "CI" } = {}) {
+    finishCI(
+      fullName,
+      ref,
+      {
+        conclusion = "success",
+        name = "CI",
+        app = actionsAppSlug,
+        output = {},
+      } = {},
+    ) {
       const state = stateOf(fullName);
-      const { run, index } = checkRun(state, ref, name);
+      const { run, index } = checkRun(state, ref, name, app);
+      state.checkOutputs.set(run.id, { ...noOutput, ...output });
       const finished: CheckRun = { ...run, status: "completed", conclusion };
       state.checkRuns[index] = finished;
       return { ...finished };
+    },
+
+    rerunCheck(fullName, checkRun) {
+      return rerun(stateOf(fullName), checkRun);
     },
 
     requireChecks(fullName, branch, names) {
@@ -2072,10 +2194,6 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
 
     mergerOf(fullName, pullRequest) {
       return pullOf(stateOf(fullName), pullRequest).pull.mergedBy;
-    },
-
-    mergeCommitOf(fullName, pullRequest) {
-      return pullOf(stateOf(fullName), pullRequest).pull.mergeSha;
     },
 
     log(fullName, sha) {

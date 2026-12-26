@@ -448,6 +448,31 @@ export {
   type MergeFlowOptions,
 } from "./merge/merge.ts";
 export {
+  createJointBatches,
+  JointBatchError,
+  withMergedWork,
+  type JointBatches,
+  type JointBatchesOptions,
+} from "./joint-batches/joint-batches.ts";
+export {
+  databaseJointBatchStore,
+  memoryJointBatchStore,
+  type JointBatchRecord,
+  type JointBatchStore,
+} from "./joint-batches/store.ts";
+export {
+  createMergeWatch,
+  type MergeWatch,
+  type MergeWatchOptions,
+  type SinceMerge,
+} from "./merge-watch/merge-watch.ts";
+export {
+  databaseMergeWatchStore,
+  memoryMergeWatchStore,
+  type BreakRecord,
+  type MergeWatchStore,
+} from "./merge-watch/store.ts";
+export {
   ciHeldBack,
   ciOf,
   heldBack,
@@ -913,10 +938,18 @@ export {
 export {
   databaseSkillStore,
   memorySkillStore,
+  type NewSkill,
   type SkillChanges,
+  type SkillMade,
   type SkillRecord,
+  type SkillSourceCheck,
   type SkillStore,
+  type SkillVersionRecord,
 } from "./skills/store.ts";
+export {
+  createSkillSourceChecker,
+  type SkillSourceChecker,
+} from "./skills/source-checks.ts";
 export {
   describeCommand,
   editDistance,
@@ -1158,6 +1191,22 @@ export {
   type StatusReports,
   type StatusReportsOptions,
 } from "./manager/report.ts";
+export {
+  createDuplicateCheck,
+  type DuplicateCheck,
+  type DuplicateCheckOptions,
+} from "./manager/duplicate-check.ts";
+export {
+  databaseDismissedMatchStore,
+  memoryDismissedMatchStore,
+  type DismissedMatchStore,
+  type IssueMatch,
+  type MatchRef,
+} from "./manager/match-store.ts";
+export {
+  relatedIssues,
+  type RelatedIssuesOptions,
+} from "./manager/related-issues.ts";
 export {
   databaseTriageStore,
   memoryTriageStore,

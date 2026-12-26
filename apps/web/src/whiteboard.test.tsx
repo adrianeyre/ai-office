@@ -46,6 +46,7 @@ const floor = {
   roundCap: 3,
   stallDetection: true,
   proofsRequired: false,
+  mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   previewCommand: "",
@@ -522,6 +523,9 @@ function stubServer(initial: BatchDetail[] = initialBatches()) {
     }
     if (url === "/api/floors/web-shop/wall-board" && board !== undefined) {
       return Response.json(board);
+    }
+    if (url === "/api/floors/web-shop/joint-batches") {
+      return Response.json({ jointBatches: [] });
     }
     if (url === "/api/floors/web-shop/agents") {
       return Response.json({

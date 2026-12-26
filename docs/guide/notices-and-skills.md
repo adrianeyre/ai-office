@@ -511,8 +511,9 @@ its panel (`scene/wall-board-panel.tsx`), kept live by the Floor's events:
 
 - **Health**: "Running smoothly", "Worth watching" or "Needs you", in
   `state-ok`, `state-warning` or `state-critical`, with why. It needs the
-  Owner while the Floor has an action Notice open or an Agent has reached
-  a Token Cap. It is worth watching while an Agent has used 80% of a cap,
+  Owner while the Floor's default branch is broken, naming the checks that
+  fail ([Merge Watch](issue-pipeline.md#merge-watch)), it has an action
+  Notice open, or an Agent has reached a Token Cap. It is worth watching while an Agent has used 80% of a cap,
   an issue has one round of review or QA left, or work waits with no Agent
   to do it (an issue at `needs-human` waits for the Owner, not an Agent).
 - **Notices**: the Floor's open Notices, each with its links (issue, pull
@@ -556,7 +557,8 @@ again at each event, and its tokens once a minute besides.
   waiting work (`waiting`), the issues it handed to review that wait on
   their verdicts (`awaitingReview`, from each issue's latest Handoff to
   `needs-review`), and whether it is paused at a Token Cap (`capped`),
-  which the Office shows (see [Agents' states](web-app.md#agents-states-in-the-office)).
+  which the Office shows; and how its default branch stands
+  (`mergeWatch`; see [Agents' states](web-app.md#agents-states-in-the-office)).
   It reads the work queue, the Review Loop's verdicts, QA reports and
   Handoffs, and the `issue.picked_up` and `pull_request.opened` events for
   each issue's address and pull request (`createWallBoard` in
@@ -603,13 +605,33 @@ and run in the Manager chat with `/skill-name`.
   read it all: enable** enables it. The review names a SHA-256 of the
   contents read, so a Skill that changed meanwhile must be read again. The
   `skills` table itself refuses an enabled Skill that was never reviewed.
+- **History** (Skill history PRD, FR-316 to FR-318). Each edit, update
+  from Git, configuration import or going back keeps the version before
+  it, files included, with when it was made and by whom. **History** on a
+  Skill's row lists them, compares any two file by file, and **Go back to
+  version …** makes an earlier one current again, as a new version, so
+  nothing is lost. A version you had reviewed stays reviewed; one you had
+  not turns the Skill off until you review it. The 20 newest past versions
+  of each Skill are kept (`skill_versions`), and are deleted with it.
+  Turning a Skill on or off makes no version.
+- **Updates from Git** (FR-319 to FR-322). AI Office reads the source of
+  each Skill imported from Git once a day, as warily as an import, and
+  again when you choose **Check for updates**. Nothing updates by itself:
+  a Skill whose source has changed shows **Update available**, and **See
+  the update** shows the difference from what the Skill holds now. **Update**
+  takes exactly what was shown (if the source changed again meanwhile it is
+  refused, and the new difference shown), and turns the Skill off until you
+  review it. If you have edited the Skill since importing it, the difference
+  warns you: updating replaces your copy, which stays in the history. A
+  source that cannot be reached, or no longer holds a valid Skill, leaves
+  the Skill as it is; its row says when the check failed and why.
 - **Imports run nothing.** The clone is shallow, over HTTPS alone (for
   redirects and submodules too), with no hooks, LFS filters or system and
   global Git config, and is deleted once read. Symbolic links and binary
   files are refused rather than read.
 - **Events.** Every add, change and removal is `skill.added`,
-  `skill.changed` (`edited`, `reviewed`, `enabled` or `disabled`) or
-  `skill.removed` in the Activity Feed, naming the Skill but never its
+  `skill.changed` (`edited`, `reviewed`, `enabled`, `disabled`, `updated`,
+  `restored` or `configured`) or `skill.removed` in the Activity Feed, naming the Skill but never its
   contents.
 - **API.** `GET /api/skills` lists them (each file's path and size);
   `GET /api/skills/:id` gives one in full; `POST /api/skills` adds one
@@ -617,7 +639,13 @@ and run in the Manager chat with `/skill-name`.
   `POST /api/skills/import` takes `{"url","ref","path"}`; `PATCH
   /api/skills/:id` takes `files` or `enabled`; `POST
   /api/skills/:id/review` takes `{"digest"}`; `DELETE /api/skills/:id`
-  removes one. Enabling a Skill not yet reviewed is `409
+  removes one. `GET /api/skills/:id/versions` lists its versions, newest
+  first, and `…/versions/:version` gives one with its files; `POST
+  …/versions/:version/restore` goes back to it. `POST
+  /api/skills/check-updates` reads every Git source now; `GET
+  /api/skills/:id/update` gives the update in full, and `POST` there with
+  its `{"digest"}` takes it (`409 skill_update_changed` if it has changed
+  since, `404 no_skill_update` if there is none). Enabling a Skill not yet reviewed is `409
   skill_not_reviewed`, and a review of changed contents `409
   skill_changed`.
 

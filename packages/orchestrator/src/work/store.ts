@@ -76,6 +76,11 @@ export interface WorkItem {
    * before it (FR-176). Absent for the Owner's work.
    */
   readonly scheduled?: boolean;
+  /**
+   * At the front of its Floor's queue (Merge Watch PRD, FR-213): it starts
+   * before the Floor's other work, and stops none. Absent otherwise.
+   */
+  readonly front?: boolean;
   readonly createdAt: Date;
   readonly startedAt: Date | null;
   readonly finishedAt: Date | null;
@@ -91,6 +96,8 @@ export interface NewWork {
   readonly priority: IssuePriority;
   /** Scheduled work (FR-175); absent (or false) for the Owner's. */
   readonly scheduled?: boolean;
+  /** At the front of its Floor's queue (FR-213); absent (or false) if not. */
+  readonly front?: boolean;
 }
 
 /** An issue on a Floor. */
@@ -142,7 +149,8 @@ export interface WorkQueueStore {
    * Floor (FR-22); review work starts whatever the limits. The next is the
    * Owner's work before scheduled work (Steering work in flight PRD,
    * FR-176); within each, the queued work on the highest-priority Floor in
-   * use, of its highest-priority issue, oldest first, whose Agent is not
+   * use, at its front first (FR-213), then of its highest-priority issue,
+   * oldest first, whose Agent is not
    * already running something: an Agent works one task at a time. Work for
    * the Agents in `paused` waits, and so does a review round while any of
    * its Floor's required reviewers is in `paused`. Every piece of work on a Floor in
@@ -291,6 +299,7 @@ export function memoryWorkQueueStore(
         (a, b) =>
           scheduledRank(a) - scheduledRank(b) ||
           (priorities.get(b.floorId) ?? 0) - (priorities.get(a.floorId) ?? 0) ||
+          Number(b.front ?? false) - Number(a.front ?? false) ||
           rankOf(b.priority) - rankOf(a.priority) ||
           byAge(a, b),
       );
@@ -441,6 +450,7 @@ const toItem = (row: WorkRow): WorkItem => ({
   status: row.status as WorkStatus,
   priority: row.priority as IssuePriority,
   ...(row.scheduled ? { scheduled: true } : {}),
+  ...(row.front ? { front: true } : {}),
   createdAt: row.createdAt,
   startedAt: row.startedAt,
   finishedAt: row.finishedAt,
@@ -542,6 +552,7 @@ export function databaseWorkQueueStore(db: Database): WorkQueueStore {
         // The Owner's work before scheduled work (FR-176).
         asc(workQueue.scheduled),
         desc(floors.priority),
+        desc(workQueue.front),
         desc(
           sql`CASE ${workQueue.priority} WHEN 'high' THEN 2 WHEN 'normal' THEN 1 ELSE 0 END`,
         ),

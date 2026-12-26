@@ -4,6 +4,8 @@ import {
   floorRecurringGoalsPath,
   managerRole,
   maxRecurringGoals,
+  asksForJointBatch,
+  noRecurringJointGoal,
   nextRecurringRun,
   recurringGoalErrorCodes,
   recurringGoalFailuresToTurnOff,
@@ -405,6 +407,10 @@ export function createRecurringGoals(
       }
     };
     const message = await options.chat.keep(floor.id, `/goal ${goal.words}`);
+    // One saved before Joint Batches were built (FR-324).
+    if (asksForJointBatch(goal.words)) {
+      throw new RunFailure(noRecurringJointGoal);
+    }
     const say = (kind: "plan" | "progress" | "error", text: string) =>
       options.chat.say(floor.id, kind, text, message.id);
     const model = modelOf(manager, await options.defaultModels?.());

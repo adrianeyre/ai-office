@@ -18,6 +18,7 @@ import { noticesKey, noticesQuery, useLiveNotices } from "./notices.ts";
 import { SendBackToCoder, useAtNeedsHuman } from "./send-back-to-coder.tsx";
 import { sessionQuery } from "./session.ts";
 import { VisualEvidenceView } from "./visual-evidence.tsx";
+import { brokenBranch, wallBoardQuery } from "./wall-board.ts";
 
 // The 2D Notice Board (PRD FR-48, FR-50): every Floor's open Notices, or
 // one Floor's, kept live by the event stream. Each can be dismissed, and
@@ -29,7 +30,9 @@ import { VisualEvidenceView } from "./visual-evidence.tsx";
 // coder", with a note (Steering work in flight PRD, FR-189), and shows the
 // screens the pull request changes, before and after (Seeing the change PRD,
 // FR-255), with Open preview, and a warning beside Approve and merge when
-// the Owner previewed an older commit (FR-265).
+// the Owner previewed an older commit (FR-265). While the Floor's default
+// branch is broken, "Approve and merge" says so beside it, and still merges
+// (Merge Watch PRD, FR-208).
 
 function ExternalAnchor({ href, label }: { href: string; label: string }) {
   return (
@@ -80,6 +83,11 @@ export function NoticeItem({
   const approve = notice.actions.find(
     ({ id }) => id === mergeActions.approveAndMerge,
   );
+  const { data: board } = useQuery({
+    ...wallBoardQuery(notice.floorId ?? ""),
+    enabled: approve !== undefined && notice.floorId !== null,
+  });
+  const broken = approve === undefined ? undefined : brokenBranch(board);
 
   useEffect(() => {
     if (highlighted) {
@@ -215,6 +223,14 @@ export function NoticeItem({
           {notice.details}
         </pre>
       )}
+      {broken !== undefined && (
+        <p
+          id={`${notice.id}-broken`}
+          className="text-sm font-medium text-tone-warning-foreground"
+        >
+          {broken} Merging now adds to it, unless this fixes it.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {notice.actions.map(({ id, label, href }) =>
           href === undefined ? (
@@ -222,6 +238,11 @@ export function NoticeItem({
               key={id}
               size="sm"
               disabled={busy !== false || session === undefined}
+              aria-describedby={
+                broken !== undefined && id === mergeActions.approveAndMerge
+                  ? `${notice.id}-broken`
+                  : undefined
+              }
               pending={busy === id}
               onClick={() => void send("act", { action: id })}
             >

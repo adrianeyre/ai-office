@@ -39,4 +39,25 @@ describe("a line-by-line difference", () => {
       { kind: "same", text: "Same." },
     ]);
   });
+
+  it("sets the ends of a long text aside, and gives up matching what is too long to", () => {
+    const lines = (count: number, prefix = "line") =>
+      Array.from({ length: count }, (_, at) => `${prefix} ${String(at)}`);
+    const long = lines(50_000);
+    const edited = long.with(25_000, "changed");
+    expect(
+      lineDiff(long.join("\n"), edited.join("\n")).filter(
+        ({ kind }) => kind !== "same",
+      ),
+    ).toEqual([
+      { kind: "removed", text: "line 25000" },
+      { kind: "added", text: "changed" },
+    ]);
+    const other = lineDiff(
+      lines(4_000).join("\n"),
+      lines(4_000, "other").join("\n"),
+    );
+    expect(other.filter(({ kind }) => kind === "removed")).toHaveLength(4_000);
+    expect(other.filter(({ kind }) => kind === "added")).toHaveLength(4_000);
+  });
 });

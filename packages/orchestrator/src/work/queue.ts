@@ -164,6 +164,11 @@ export interface WorkQueueOptions {
     issue: number,
   ) => Promise<boolean>;
   /**
+   * Whether an issue's work goes to the front of its Floor's queue (Merge
+   * Watch PRD, FR-213), read as its work is queued: none without it.
+   */
+  readonly frontIssue?: (floorId: string, issue: number) => Promise<boolean>;
+  /**
    * The work Role chosen for an issue by the Manager's triage (FR-23), if
    * any: its work-Stage work goes only to Agents in that Role.
    */
@@ -383,6 +388,8 @@ export function createWorkQueue(options: WorkQueueOptions): WorkQueue {
       defaultIssuePriority;
     const scheduled =
       (await options.scheduledIssue?.(work.floorId, work.issue)) ?? false;
+    const front =
+      (await options.frontIssue?.(work.floorId, work.issue)) ?? false;
     const added = await store.add(
       {
         floorId: work.floorId,
@@ -394,6 +401,7 @@ export function createWorkQueue(options: WorkQueueOptions): WorkQueue {
         ...(roleOfWork(work) === undefined ? {} : { role: work.role }),
         priority,
         ...(scheduled ? { scheduled: true } : {}),
+        ...(front ? { front: true } : {}),
       },
       now(),
     );

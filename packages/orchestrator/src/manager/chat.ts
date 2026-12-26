@@ -27,6 +27,7 @@ import {
   readGrillingAnswers,
   readChatControl,
   readGoalCommand,
+  readJointGoal,
   readGrillingControl,
   readSkillCommand,
   skillAnnouncement,
@@ -114,6 +115,7 @@ import {
   specStanding,
 } from "../grilling/spec.ts";
 import { grillingSkillInstructions } from "../grilling/skill.ts";
+import type { JointBatches } from "../joint-batches/joint-batches.ts";
 import type { Sweeps } from "../sweeps/sweeps.ts";
 import type { VerificationSkillRun } from "../verification/verification-skill.ts";
 import type { GrillingStore } from "../grilling/store.ts";
@@ -543,6 +545,11 @@ export interface ManagerChatOptions {
    * `/shared-code`. Without it, they cannot be run here.
    */
   readonly sweeps?: Pick<Sweeps, "run">;
+  /**
+   * Plans "/goal across <Floor>: <Goal>" across the named Floors (Joint
+   * Batches PRD, FR-323). Without it, such a Goal is refused.
+   */
+  readonly jointBatches?: Pick<JointBatches, "prepare" | "propose">;
   /**
    * Runs `/verification-skill` (FR-149): files the issue "Add a
    * Verification Skill" and starts its Batch. Without it, it cannot run.
@@ -2697,6 +2704,10 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
   }> => {
     let message: ChatMessageRecord;
     let hint: string | undefined;
+    // "/goal across web-shop: …": a Joint Batch, planned across the Floors
+    // plain code reads in the Owner's words (FR-323), or refused here.
+    const joint = readJointGoal(words);
+    let across: readonly FloorRecord[] = [];
     try {
       const running = await options.grilling?.active(floor.id);
       hint =
@@ -2709,6 +2720,16 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
               : running === undefined
                 ? undefined
                 : `A Grilling Session is running, so nothing was started: say "pause the session" first, then set your goal.`;
+      if (joint !== undefined && hint === undefined) {
+        const read = await options.jointBatches?.prepare(floor, joint);
+        if (read?.ok === true) {
+          across = read.floors;
+        } else {
+          hint =
+            read?.hint ??
+            `${manager.name} cannot plan across Floors here, so nothing was started.`;
+        }
+      }
       message = await keepOwner({
         floorId: floor.id,
         kind: "owner",
@@ -2738,6 +2759,31 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
       } finally {
         busy.delete(floor.id);
       }
+    }
+    if (joint !== undefined) {
+      return inTheBackground(message, async (controller) => {
+        try {
+          await options.jointBatches?.propose({
+            floors: across,
+            goal: joint.goal,
+            messageId: message.id,
+            signal: controller.signal,
+            say: async (kind, said) => {
+              await keep({
+                floorId: floor.id,
+                kind,
+                text: said,
+                command: null,
+                replyTo: message.id,
+                agentId: manager.id,
+                model: null,
+              });
+            },
+          });
+        } finally {
+          busy.delete(floor.id);
+        }
+      });
     }
     return inTheBackground(message, (controller) =>
       answer(floor, manager, team, message, controller),

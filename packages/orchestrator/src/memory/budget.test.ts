@@ -23,6 +23,7 @@ describe("the prompt budget for a Model", () => {
       ...defaultPromptBudgetSettings,
       guidelines: 12_000,
       spec: 12_000,
+      mergedWork: 24_000,
     };
     expect(guidelinesBudget).toBe(12_000);
     expect(specBudget).toBe(12_000);
@@ -40,7 +41,7 @@ describe("the prompt budget for a Model", () => {
     );
   });
 
-  it("is lower on a small known window: a twentieth of it for each memory, a tenth for the Skills, the Guidelines and the Spec, at 3.5 characters a token", () => {
+  it("is lower on a small known window: a twentieth of it for each memory, a tenth for the Skills, the Guidelines, the Spec and merged work, at 3.5 characters a token", () => {
     expect(promptBudgetFor(defaultPromptBudgetSettings, 32_768)).toEqual({
       repositoryMemory: 5734,
       officeMemory: 5734,
@@ -48,6 +49,7 @@ describe("the prompt budget for a Model", () => {
       skills: 11_468,
       guidelines: 11_468,
       spec: 11_468,
+      mergedWork: 11_468,
     });
     // Never more than the Owner set.
     expect(
@@ -67,6 +69,7 @@ describe("the prompt budget for a Model", () => {
       ...defaultPromptBudgetSettings,
       guidelines: 12_000,
       spec: 12_000,
+      mergedWork: 24_000,
     });
     expect((await budgetOf("Ollama", "qwen3-coder")).roleMemory).toBe(5734);
   });

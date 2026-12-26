@@ -619,6 +619,9 @@ Floor's plan approval.
   chat's `/` autocomplete lists `/goal` first. `/goal` with nothing after
   it, with "Manager spins off work from chat" off, or while a Grilling
   Session runs, is answered with a hint and starts nothing.
+- **Across Floors.** `/goal across web-shop: <words>` asks for a
+  [Joint Batch](batches-and-memory.md#joint-batches), whose Plan always
+  waits for the Owner on the whiteboard.
 - **Existing issues.** The Model is given the Floor's open issues (at
   most 50, newest first, by number and title, as data) and names, in
   `existingIssues`, those the Owner typed or described, saying in

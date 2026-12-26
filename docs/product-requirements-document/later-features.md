@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Agreed in outline; each gets its own PRD before it is built |
+| **Status** | Agreed in outline; each gets its own PRD before it is built. Built so far: [the duplicate check](./duplicate-check.md), [Skill history](./skill-history.md) and [Joint Batches](./joint-batches.md) |
 | **Label** | `later-feature` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
@@ -60,6 +60,8 @@ Signing in with a fingerprint, face or security key.
 
 ## 8. Duplicate check at triage
 
+> Settled in full in its own PRD, [Duplicate check](./duplicate-check.md).
+
 Flags an issue that repeats an open one, or looks already fixed, before an Agent spends tokens on it.
 
 - **Settled:** it runs at triage and flags; the Owner decides.
@@ -67,12 +69,16 @@ Flags an issue that repeats an open one, or looks already fixed, before an Agent
 
 ## 9. Skill history and updates
 
+> Settled in full in its own PRD, [Skill history and updates](./skill-history.md).
+
 Keeps each Skill's past versions, and shows what has changed at its source before updating.
 
 - **Settled:** the Owner can go back to an earlier version, and sees the difference before updating. An updated Skill waits for review as an imported one does (FR-76).
 - **Open:** how many versions are kept; how often sources are checked; what happens to a Skill the Owner has edited since importing it.
 
 ## 10. Cross-repository Batches
+
+> Settled in full in its own PRD, [Joint Batches](./joint-batches.md), with [ADR 0028](../architectural-decision-record/0028-a-joint-batch-links-one-batch-per-floor.md).
 
 One Goal worked across several Floors, such as an API and the web app that uses it.
 

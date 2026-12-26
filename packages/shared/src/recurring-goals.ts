@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { asksForJointBatch, noRecurringJointGoal } from "./joint-batches.ts";
 import { defaultTimeZone, isTimeZone } from "./people.ts";
 import { addDays, dayIn, weekdayOf } from "./status-update.ts";
 import { sweepSkillNames } from "./built-in-skills.ts";
@@ -107,6 +108,9 @@ export const recurringGoalInputSchema = z.strictObject({
     .min(1, { error: "Say what the Goal is." })
     .max(maxRecurringGoalWords, {
       error: `Use at most ${String(maxRecurringGoalWords)} characters for the Goal.`,
+    })
+    .refine((words) => !asksForJointBatch(words), {
+      error: noRecurringJointGoal,
     }),
   schedule: recurringGoalScheduleSchema,
   /**

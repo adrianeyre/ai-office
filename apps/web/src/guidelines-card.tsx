@@ -22,11 +22,10 @@ import {
   CardTitle,
 } from "@/components/ui/card.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
-import { cn } from "@/lib/utils.ts";
 
 import { useAnchor } from "./anchor.ts";
 import { getJson, readApiError, sendJson } from "./api.ts";
-import { lineDiff } from "./line-diff.ts";
+import { LineDifference } from "./line-difference.tsx";
 import { sessionQuery } from "./session.ts";
 
 // A Floor's Guidelines in its admin (Guidelines, Specs and Hooks PRD,
@@ -104,49 +103,10 @@ function Inclusion({ guideline }: { guideline: FloorGuideline }) {
   }
 }
 
-/** `after` against `before`, line by line. */
-function Lines({
-  label,
-  before,
-  after,
-}: {
-  label: string;
-  before: string;
-  after: string;
-}) {
-  const lines = lineDiff(before, after);
-  return (
-    <pre
-      aria-label={label}
-      className="max-h-96 overflow-auto rounded bg-muted p-3 font-mono text-xs whitespace-pre"
-    >
-      {lines.map(({ kind, text }, index) => {
-        const Line =
-          kind === "added" ? "ins" : kind === "removed" ? "del" : "span";
-        return (
-          <Line
-            key={index}
-            className={cn(
-              "block no-underline",
-              kind === "added" &&
-                "bg-tone-success text-tone-success-foreground",
-              kind === "removed" &&
-                "bg-tone-danger text-tone-danger-foreground",
-            )}
-          >
-            {kind === "added" ? "+ " : kind === "removed" ? "- " : "  "}
-            {text}
-          </Line>
-        );
-      })}
-    </pre>
-  );
-}
-
 /** The version awaiting approval against the approved one, line by line. */
 function Difference({ guideline }: { guideline: FloorGuideline }) {
   return (
-    <Lines
+    <LineDifference
       label={`Changes to ${guideline.name}`}
       before={guideline.approved?.content ?? ""}
       after={guideline.awaiting?.content ?? ""}
@@ -189,7 +149,7 @@ function ProposalItem({
           ? "."
           : ", against the version Agents get:"}
       </p>
-      <Lines
+      <LineDifference
         label={`Proposed ${proposal.name}`}
         before={current?.approved?.content ?? ""}
         after={proposal.content}
