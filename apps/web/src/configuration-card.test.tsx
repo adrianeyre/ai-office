@@ -20,6 +20,7 @@ const configuration: Configuration = {
     gitIdentity: null,
     intake: { ownerLogin: "adrianeyre", intervalSeconds: 60 },
     sandboxes: { concurrencyLimit: 3 },
+    headroom: { headroomCheck: true },
     requestBodies: { store: true },
     loadBalancing: { strategy: "session", sessionWindowMinutes: 300 },
     retries: {

@@ -526,7 +526,11 @@ its panel (`scene/wall-board-panel.tsx`), kept live by the Floor's events:
   Round Cap (and of QA, against QA's, once it has had one). Scheduled
   work, a Recurring Goal's Batch's, is marked **Scheduled**, with "waiting
   behind your work" while the Owner's work starts first
-  ([Your work first](issue-pipeline.md#the-work-queue)). After them come
+  ([Your work first](issue-pipeline.md#the-work-queue)). An issue held for
+  [Work Hours](floors-and-agents.md#work-hours) or
+  [headroom](issue-pipeline.md#the-headroom-check) says so, with **Start
+  anyway**, and the board says until when the Floor is off shift. After
+  them come
   the issues handed to the Owner at `needs-human`, **Needs the Owner**,
   each saying "Waits for you". Each such card with a pull request offers
   **Send back to the coder**, with a note of up to 2,000 characters

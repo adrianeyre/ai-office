@@ -685,6 +685,24 @@ describe("an Agent's state in words", () => {
     ).toBe("Waiting on review · 2 tasks wait");
   });
 
+  it("is off shift, not blocked, while its Floor's Work Hours are closed (FR-239)", () => {
+    expect(
+      agentStateText(
+        { id: "bo", enabled: true },
+        {
+          ...board,
+          issues: [],
+          agents: board.agents.map((agent) => ({
+            ...agent,
+            waiting: 0,
+            awaitingReview: [],
+            offShift: true as const,
+          })),
+        },
+      ),
+    ).toBe("Idle · off shift");
+  });
+
   it("works while paused, finishing its task, but never at a Token Cap", () => {
     expect(agentStateText({ id: "bo", enabled: false }, board)).toBe(
       "Working · paused · 2 tasks wait",

@@ -698,6 +698,10 @@ restart (PRD FR-22).
   an issue to a coder that takes its Size; a [Plan](batches-and-memory.md)
   that gives it to one that does not stands, as the Owner approves it, but
   the whiteboard flags it first ("Ada takes only small issues").
+- **Headroom and Work Hours.** An issue starts only when there is room
+  for it ([the Headroom Check](#the-headroom-check)), and no work starts
+  outside a Floor's [Work Hours](floors-and-agents.md#work-hours). Work
+  held for either stays in the queue, and later work may start.
 - **Restarts and archiving.** Work left running by a server that
   stopped is queued again when it starts. Work on archived Floors does
   not start.
@@ -711,6 +715,55 @@ restart (PRD FR-22).
 The server starts work only once Agents can do it: with the GitHub App
 configured and `SANDBOX_GATEWAY_URL` set. Until then it queues work
 without starting it.
+
+### The Headroom Check
+
+An issue starts only when the Token Caps can probably finish it, so work
+does not stop half done (Capacity and forecasts PRD, FR-230 to FR-235;
+`capacity/` in `@ai-office/orchestrator`).
+
+- **The estimate** for an issue is the tokens that 80% of finished issues
+  of its [Size](#size) stayed within, over the last 90 days: the Floor's
+  issues when at least 10 of that Size were merged there, otherwise the
+  Office's when it has at least 10, otherwise none. It is worked out from
+  the Scorecard, the work queue and the AI Gateway's own records; no Model
+  is asked. An issue handed to the Owner and never merged does not count.
+- **When.** Only before an issue's first work starts. One already under
+  way is never checked, so its reviews, fixes, QA and docs always carry
+  on.
+- **Against what.** The estimate must fit what is left of its Agent's
+  daily and monthly [Token Caps](floors-and-agents.md#token-accounting-and-token-caps)
+  in force, or the issue's own when it has one. The Agents every issue on
+  the Floor goes through (its required reviewers, and the QA or docs
+  Agent when there is only one) need room too, for the part such an Agent
+  usually has in an issue. What the issues already under way may still
+  need, their estimates less what they have used, is set aside first. At
+  least one AI Account must also be able to serve the Agent's Model now.
+  With no estimate, only the account is checked.
+- **Another Agent.** When its Agent has no room but another free one that
+  may do the work has, the issue goes to that Agent and starts.
+- **Waiting.** An issue without room waits in the queue, and later issues
+  that fit start before it. It is checked again when a cap resets or
+  changes, when work finishes, when an account is available again, and every
+  30 seconds besides. The wall board and the Overview
+  page say why: "Waiting for headroom: may need 900,000 tokens, 300,000
+  left". It is not stalled, and the
+  [watchdog](#the-managers-watchdog) leaves it alone.
+- **The Notice.** One info Notice an issue says what it may need, what is
+  left and when that resets, with **Start anyway**. When the estimate is
+  more than the whole cap, waiting cannot help, so it is an action Notice
+  with **Raise cap** (enough for the issue) and **Start anyway**. It goes
+  as the issue starts.
+- **Start anyway**, on the Notice, the wall board or the Overview page,
+  lets that issue past the check once and changes no setting. The Token
+  Caps themselves still hold as it works.
+- **The switch.** AI Settings' **Headroom Check** card turns it off for
+  the whole Office; it is on by default, and part of the
+  [configuration export](running.md#configuration-export-and-import).
+- **API.** `GET` and `PUT /api/office/headroom-check` with
+  `{"headroomCheck": true}`, and `POST
+  /api/floors/:floorId/issues/:issue/start-anyway` (`204`). Waiting issues
+  are kept in `headroom_waits`, so they outlast a restart.
 
 ### From issue to pull request
 

@@ -30,6 +30,7 @@ import { cn, selectClass } from "@/lib/utils.ts";
 import { track } from "./activity.ts";
 import { getJson, postJson, readApiError } from "./api.ts";
 import { useEventStream } from "./event-stream.ts";
+import { HeldNote } from "./held-work.tsx";
 import { ScheduledMark } from "./scheduled-mark.tsx";
 import { StageBadge } from "./scene/wall-board-panel.tsx";
 import { sessionQuery } from "./session.ts";
@@ -499,6 +500,13 @@ function WorkTable({
                       />
                     )}
                   </span>
+                  {item.held !== undefined && (
+                    <HeldNote
+                      floorId={item.floorId}
+                      issue={item.issue}
+                      held={item.held}
+                    />
+                  )}
                 </td>
                 <td className={cn(td, "whitespace-nowrap tabular-nums")}>
                   <time dateTime={since} title={since}>

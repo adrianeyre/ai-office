@@ -5,6 +5,7 @@ import { AutoRefreshCard } from "./auto-refresh-card.tsx";
 import { CombosCard } from "./combos-card.tsx";
 import { DecisionModelCard } from "./decision-model-card.tsx";
 import { GatewayKeysCard } from "./gateway-keys-card.tsx";
+import { HeadroomCheckCard } from "./headroom-check-card.tsx";
 import { KeepAliveCard } from "./keep-alive-card.tsx";
 import { LoadBalancingCard } from "./load-balancing-card.tsx";
 import { ModelMappingsCard } from "./model-mappings-card.tsx";
@@ -55,6 +56,7 @@ export function AiSettingsPage({
       <ModelPricesCard />
       <RequestBodiesCard />
       <TokenCapsCard />
+      <HeadroomCheckCard />
     </section>
   );
 }

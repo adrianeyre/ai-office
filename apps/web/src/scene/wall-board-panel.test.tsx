@@ -476,6 +476,71 @@ describe("a Floor's wall board panel", () => {
     ).toBe("A Recurring Goal's work: the Owner's work starts before it.");
   });
 
+  it("shows work held for headroom and closed Work Hours, neither of them stalled, and starts one anyway (FR-234, FR-239)", async () => {
+    const board = seededBoard();
+    server.board = {
+      ...board,
+      opens: { at: "2100-01-04T19:00:00.000Z", timeZone: "Europe/London" },
+      issues: board.issues.map((entry) =>
+        entry.issue === 9
+          ? {
+              ...entry,
+              held: {
+                by: "headroom" as const,
+                wait: {
+                  lacks: "tokens" as const,
+                  agentId: "bo",
+                  agentName: "Bo",
+                  estimate: 400_000,
+                  level: "agent" as const,
+                  period: "daily" as const,
+                  cap: 1_000_000,
+                  left: 120_000,
+                  resetsAt: "2100-01-05T00:00:00.000Z",
+                },
+              },
+            }
+          : entry,
+      ),
+      agents: board.agents.map((agent) =>
+        agent.agentId === "bo" ? { ...agent, offShift: true as const } : agent,
+      ),
+    };
+    const user = userEvent.setup();
+    renderPanel();
+    await loaded();
+    expect(screen.getByRole("note").textContent).toMatch(
+      /^Off shift until .*19:00/,
+    );
+    expect(
+      screen.getByText(
+        "Waiting for headroom: may need 400,000 tokens, 120,000 left",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("#9 waits with no Agent to work it.")).toBeNull();
+    expect(
+      within(screen.getByRole("list", { name: "Waiting for each Agent" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Bo: 1 task waiting, off shift"]);
+
+    const start = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Start #9 anyway",
+    });
+    await waitFor(() => {
+      expect(start.disabled).toBe(false);
+    });
+    await user.click(start);
+    expect(await screen.findByText("Starting #9.")).toBeTruthy();
+    expect(posted).toEqual([
+      {
+        url: "/api/floors/web-shop/issues/9/start-anyway",
+        body: {},
+        csrf: "csrf-token-1",
+      },
+    ]);
+  });
+
   it("shows the Floor's queues, by stage and by Agent", async () => {
     renderPanel();
     await loaded();

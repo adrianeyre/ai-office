@@ -4,6 +4,13 @@ import {
   batchListSchema,
   amendSpecText,
   batchStatusLabels,
+  durationText,
+  estimateDays,
+  estimateIssues,
+  forecastText,
+  timeRangeText,
+  tokenRangeText,
+  tokensShort,
   maxPlanAnnotationLength,
   maxPlanChangeRequestLength,
   planFindingKindLabels,
@@ -11,6 +18,9 @@ import {
   type Acknowledgement,
   type Batch,
   type BatchDetail,
+  type BatchForecast,
+  type ForecastDelay,
+  type ForecastResult,
   type Floor,
   type IssueSize,
   type Plan,
@@ -45,8 +55,10 @@ import { formatMoney, useMoney } from "./money.ts";
 import { useEventStream } from "./event-stream.ts";
 import { agentsQuery, floorQuery } from "./floors.ts";
 import { GrillingWhiteboard } from "./grilling.tsx";
+import { OffShiftNote, StartAnyway } from "./held-work.tsx";
 import { rolesQuery } from "./role-library.tsx";
 import { sessionQuery } from "./session.ts";
+import { wallBoardQuery } from "./wall-board.ts";
 
 // A Floor's whiteboard (PRD FR-25.3, FR-58): the Plans of its Batches,
 // current and past, each with every version. The latest version of a Plan
@@ -94,6 +106,14 @@ const batchEventTypes: readonly EventType[] = [
   "batch.acknowledged",
   "batch.kickoff_ended",
   "batch.finished",
+  // What a Forecast goes by (Capacity and forecasts PRD, FR-242).
+  "issue.label_changed",
+  "issue.triaged",
+  "pull_request.merged",
+  "notice.raised",
+  "agent.queue_changed",
+  "cap.reached",
+  "config.changed",
 ];
 
 /** The Batch the whiteboard opens on: the newest awaiting approval, or else the newest. */
@@ -502,6 +522,7 @@ function WrapUpView({
   const blocked = wrapUp.issues.filter(
     ({ outcome }) => outcome === "blocked" || outcome === "not_started",
   );
+  const { forecast } = wrapUp;
   return (
     <section aria-label="Wrap-up" className="space-y-2">
       <Heading className="text-sm font-semibold">
@@ -513,6 +534,7 @@ function WrapUpView({
         {cost(totals.estimatedCostUsd)} (estimated).
         {totals.closed > 0 && <> {totals.closed} closed without merging.</>}
       </p>
+      {forecast !== undefined && <ForecastResultView result={forecast} />}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <caption className="sr-only">Each issue&apos;s results</caption>
@@ -600,6 +622,126 @@ function WrapUpView({
         <DesignCheckView key={check.sessionId} check={check} />
       ))}
     </section>
+  );
+}
+
+/** The first Forecast beside the time and tokens the Batch took (FR-242). */
+function ForecastResultView({ result }: { result: ForecastResult }) {
+  const { first, timeMs, ownerMs } = result;
+  return (
+    <table className="w-full text-left text-xs">
+      <caption className="pb-1 text-left text-muted-foreground">
+        {first === null
+          ? "There was too little history for a Forecast when it started."
+          : "The first Forecast, beside what it took."}
+        {ownerMs >= 60_000 &&
+          ` Issues waited ${durationText(ownerMs)} for you, which is not counted.`}
+      </caption>
+      <thead>
+        <tr className="border-b">
+          <td className="py-1 pr-2" />
+          <th scope="col" className="py-1 pr-2 font-medium">
+            Forecast
+          </th>
+          <th scope="col" className="py-1 font-medium">
+            Actual
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr className="border-b">
+          <th scope="row" className="py-1 pr-2 font-medium">
+            Time
+          </th>
+          <td className="py-1 pr-2">
+            {first === null ? "None" : timeRangeText(first.time)}
+          </td>
+          <td className="py-1">{durationText(timeMs)}</td>
+        </tr>
+        <tr>
+          <th scope="row" className="py-1 pr-2 font-medium">
+            Tokens
+          </th>
+          <td className="py-1 pr-2">
+            {first === null ? "None" : tokenRangeText(first.tokens)}
+          </td>
+          <td className="py-1">{tokensShort(result.tokens)} tokens</td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+const delayText: Readonly<Record<ForecastDelay, string>> = {
+  work_hours: "time outside Work Hours",
+  token_cap: "waiting for a Token Cap to reset",
+};
+
+/**
+ * What a Plan may take, or what is left of it as it runs (Capacity and
+ * forecasts PRD, FR-240 to FR-243), and how long it has waited for the
+ * Owner, which is never part of it.
+ */
+function ForecastView({
+  batch,
+  value,
+  Heading,
+}: {
+  batch: Batch;
+  value: BatchForecast;
+  Heading: "h3" | "h4";
+}) {
+  const { forecast, owner } = value;
+  const started = batch.status === "in_progress";
+  return (
+    <section aria-label="Forecast" className="space-y-1">
+      <Heading className="text-sm font-semibold">Forecast</Heading>
+      <p className="text-sm">{forecastText(forecast, started)}</p>
+      <p className="text-xs text-muted-foreground">
+        {forecast.known ? (
+          <>
+            {forecast.delays.length > 0 &&
+              `It includes ${forecast.delays.map((delay) => delayText[delay]).join(" and ")}. `}
+            {forecast.unsized.length > 0 &&
+              `${issueList(forecast.unsized)} ${forecast.unsized.length === 1 ? "has" : "have"} no Size yet, and ${forecast.unsized.length === 1 ? "counts" : "count"} as medium. `}
+            Time waiting for you is not included.
+          </>
+        ) : (
+          forecast.why === "little_history" &&
+          `It needs ${String(estimateIssues)} finished issues of each Size in the Plan, from the last ${String(estimateDays)} days: there are too few ${sizesInWords(forecast.sizes)} ones.`
+        )}
+      </p>
+      {started && (owner.waitedMs >= 60_000 || owner.waiting.length > 0) && (
+        <p className="text-xs">
+          Waited for you:{" "}
+          {owner.waitedMs === 0 ? "just now" : durationText(owner.waitedMs)}
+          {owner.waiting.length > 0 &&
+            ` (${issueList(owner.waiting)} ${owner.waiting.length === 1 ? "waits" : "wait"} for you now)`}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** While Work Hours hold a Batch, "Start anyway" lets all of it through. */
+function BatchOffShift({ floorId, batch }: { floorId: string; batch: Batch }) {
+  const { data: board } = useQuery(wallBoardQuery(floorId));
+  const held = board?.issues.some(
+    ({ issue, held: by }) =>
+      batch.issues.includes(issue) && by?.by === "work_hours",
+  );
+  if (board?.opens === undefined || held !== true) {
+    return null;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <OffShiftNote opens={board.opens} />
+      <StartAnyway
+        floorId={floorId}
+        what={{ batchId: batch.id }}
+        name={`Batch ${String(batch.id)}`}
+      />
+    </div>
   );
 }
 
@@ -1236,6 +1378,16 @@ function BatchPlans({
         </p>
         <ChangesRequested plan={plan} />
       </header>
+      {detail.forecast !== null && (
+        <ForecastView
+          batch={batch}
+          value={detail.forecast}
+          Heading={subheading}
+        />
+      )}
+      {batch.status === "in_progress" && (
+        <BatchOffShift floorId={floorId} batch={batch} />
+      )}
       {batch.wrapUp !== null && batch.finishedAt !== null && (
         <WrapUpView
           floor={floor}
@@ -1340,6 +1492,7 @@ function Plans({
         void queryClient.invalidateQueries({
           queryKey: ["floors", floorId, "batches"],
         });
+        void queryClient.invalidateQueries(wallBoardQuery(floorId));
       },
     },
   );

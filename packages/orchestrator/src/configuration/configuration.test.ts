@@ -113,6 +113,8 @@ async function configure(source: Office): Promise<void> {
   });
   await settings.setSandboxSettings({ concurrencyLimit: 5 });
   await settings.setRequestBodiesSettings({ store: false });
+  // Capacity and forecasts PRD, FR-235.
+  await settings.setHeadroomSettings({ headroomCheck: false });
   await settings.setLoadBalancingSettings({
     strategy: "least_used",
     sessionWindowMinutes: 120,
@@ -219,6 +221,11 @@ async function configure(source: Office): Promise<void> {
     tokenCaps: { daily: 1_000_000, monthly: null },
     concurrencyLimit: 2,
     priority: 3,
+    // Work Hours, one opening past midnight (FR-236).
+    workHours: [
+      { day: 5, from: "19:00", to: "07:00" },
+      { day: 6, from: "09:00", to: "12:00" },
+    ],
     planApproval: false,
     freshStartThreshold: 90,
     gitIdentity: { name: "Web Shop", email: "shop@company.example" },
@@ -631,6 +638,14 @@ const cases: Case[] = [
         "migrations/**",
       ]);
       expect(floor("web-shop")?.changedLinesLimit).toBe(500);
+      // The Headroom Check's switch (FR-235), and Work Hours (FR-236), off
+      // unless set.
+      expect(exported.office.headroom).toEqual({ headroomCheck: false });
+      expect(floor("web-shop")?.workHours).toEqual([
+        { day: 5, from: "19:00", to: "07:00" },
+        { day: 6, from: "09:00", to: "12:00" },
+      ]);
+      expect(floor("blog")?.workHours).toBeNull();
       // Proofs (FR-152): on for it, off for a Floor that never set it.
       expect(floor("web-shop")?.proofsRequired).toBe(true);
       expect(floor("blog")?.proofsRequired).toBe(false);

@@ -319,7 +319,7 @@ export function createCapacityGate(options: CapacityGateOptions): CapacityGate {
             past: "work_hours",
             batchId: event.batchId,
           });
-        } else if (event.issue !== undefined) {
+        } else {
           await store.removeStartAnyway({
             floorId: event.floorId,
             past: "work_hours",

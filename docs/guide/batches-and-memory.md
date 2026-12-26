@@ -442,6 +442,39 @@ panel (`Whiteboard` in `apps/web/src/whiteboard.tsx`).
   may make any of them. Without the GitHub App, all three answer `503
   github_not_configured`.
 
+### The Forecast
+
+The whiteboard shows about how long a Batch's Plan takes and how many
+tokens it uses, before the Owner approves it and as it runs: "3 to 5 hours
+of work, 2M to 4M tokens" (Capacity and forecasts PRD, FR-240 to FR-243;
+`capacity/forecast.ts` and `capacity/timeline.ts`).
+
+- **Where it comes from.** Finished issues of each
+  [Size](issue-pipeline.md#size), chosen as for the
+  [Headroom Check](issue-pipeline.md#the-headroom-check): the low end is
+  what the middle one took, the high end what 80% of them stayed within.
+  No Model is asked for an estimate. The Manager gives each issue of a
+  Plan a Size as it drafts it, which counts until the issue is triaged; a
+  `size:` label, the triage's or its Spec's comes before it. An issue with
+  none counts as medium, and the Forecast names it.
+- **What it allows for.** The issues are played out together: what each
+  runs after, the Agents and sandboxes there are, the Floor's Work Hours,
+  and what is left of the Token Caps. When Work Hours or a cap make it
+  longer, it says so. An issue stays with one work Agent throughout.
+- **Too little history.** With fewer than 10 finished issues of a Size it
+  needs, on the Floor and in the Office, it says "Not enough history yet",
+  and which Sizes, and gives no numbers.
+- **It is live.** An edit, a replan, and each move of an issue change it:
+  a finished issue shortens it ("about 1 hour left"), and a failed review
+  or QA round lengthens it.
+- **Waiting for the Owner** is no part of it. Once the Batch runs, the
+  time its issues have waited for the Owner, at `needs-human` or for the
+  approval to merge, is shown beside it, with which issues wait now.
+- **The first Forecast** is kept as the Batch's work starts
+  (`batches.first_forecast`), for the [Wrap-up](#the-wrap-up).
+- **API.** `forecast` in `GET /api/floors/:floorId/batches/:batchId`; null
+  once the Batch has finished.
+
 ### The Plan Check
 
 Before the Kickoff, a Batch of three or more issues, or one with an issue
@@ -566,7 +599,11 @@ It finishes once: a later check or a restart changes nothing. The
 whiteboard shows a finished Batch's **Wrap-up** above its Plan: "Wrap-up:
 2 of 5 merged", when it finished, its tokens and estimated cost, a table
 of each issue (outcome, pull request, rounds, tokens, estimated cost) and
-what is blocked. The API's Batches carry `acknowledgements`, `finishedAt`
+what is blocked. It also compares the first [Forecast](#the-forecast)
+with what happened: the time at least one issue was with an Agent and the
+tokens used, against the ranges forecast, and, apart from both, the time
+spent waiting for the Owner. A Batch that started with too little history
+says so, and gives only what happened. The API's Batches carry `acknowledgements`, `finishedAt`
 and `wrapUp`.
 
 ### Recurring Goals

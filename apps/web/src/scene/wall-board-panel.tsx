@@ -13,6 +13,7 @@ import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils.ts";
 
 import { agentsQuery } from "../floors.ts";
+import { HeldNote, OffShiftNote } from "../held-work.tsx";
 import { noticesQuery } from "../notices.ts";
 import { SendBackToCoder } from "../send-back-to-coder.tsx";
 import { ScheduledMark } from "../scheduled-mark.tsx";
@@ -206,6 +207,9 @@ function IssueEntry({
           </>
         )}
       </p>
+      {entry.held !== undefined && (
+        <HeldNote floorId={floorId} issue={issue} held={entry.held} />
+      )}
       <p className="text-xs text-muted-foreground">
         Review rounds {entry.reviewRounds} of {roundCap}
         {entry.qaRounds > 0 &&
@@ -378,6 +382,9 @@ export function FloorWallBoardPanel({
             : `In progress (${String(board.data.issues.length)})`
         }
       >
+        {board.data?.opens !== undefined && (
+          <OffShiftNote opens={board.data.opens} />
+        )}
         {board.data?.issues.length === 0 && (
           <p className="text-muted-foreground">No issue is in progress.</p>
         )}
@@ -429,10 +436,11 @@ export function FloorWallBoardPanel({
           <ul aria-label="Waiting for each Agent" className="text-xs">
             {board.data.agents
               .filter(({ waiting }) => waiting > 0)
-              .map(({ agentId, waiting }) => (
+              .map(({ agentId, waiting, offShift }) => (
                 <li key={agentId}>
                   <AgentButton agentId={agentId} team={team} />:{" "}
                   {plural(waiting, "task")} waiting
+                  {offShift === true && ", off shift"}
                 </li>
               ))}
           </ul>

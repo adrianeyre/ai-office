@@ -18,7 +18,7 @@ export interface StageLeft {
   readonly ms: number;
   /** The tokens each Agent there uses; `worker` is the issue's own Agent. */
   readonly tokens: readonly {
-    readonly agentId: string | "worker";
+    readonly agentId: string;
     readonly tokens: number;
   }[];
 }
@@ -141,7 +141,7 @@ export function playOut(
       return undefined;
     }
     const opens = setting.opening(new Date(at));
-    let held = false;
+    let held = false as boolean;
     const mayStart = ({ anyway }: Playing): boolean => {
       if (opens === undefined || anyway) {
         return true;
