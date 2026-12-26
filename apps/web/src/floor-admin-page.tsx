@@ -270,9 +270,7 @@ function SettingsForm({
     enabled: !archived,
   });
   const watchText =
-    board?.mergeWatch?.state === "no_ci"
-      ? notWatchedText
-      : brokenBranch(board);
+    board?.mergeWatch?.state === "no_ci" ? notWatchedText : brokenBranch(board);
   const { data: agents } = useQuery(agentsQuery(floor.id));
   // Its review-Stage Agents, whatever their Role is called (ADR 0003).
   const reviewers = (agents ?? []).filter(

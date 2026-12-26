@@ -317,8 +317,7 @@ export function createScorecardRecorder(
     const qaRoundsFailed = reports.filter(
       ({ result }) => result === "fail",
     ).length;
-    const breaks =
-      (await options.defaultBranchBreaks?.(floorId, issue)) ?? 0;
+    const breaks = (await options.defaultBranchBreaks?.(floorId, issue)) ?? 0;
     const size = (await options.sizeOf?.(floorId, issue)) ?? null;
 
     const entries: ScorecardEntry[] = [];

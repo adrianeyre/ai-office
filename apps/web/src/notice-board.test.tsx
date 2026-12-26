@@ -109,6 +109,8 @@ function stubServer(initial: Notice[]) {
     needsHuman: [] as number[],
     /** What `send-back` refuses with, if anything. */
     refuseSendBack: undefined as string | undefined,
+    /** Whether the web-shop's default branch is broken (Merge Watch). */
+    broken: false,
   };
   const posts: Posted[] = [];
   const gets: string[] = [];
@@ -194,6 +196,16 @@ function stubServer(initial: Notice[]) {
             })),
             queues: [],
             agents: [],
+            mergeWatch: {
+              floorId: "web-shop",
+              state: state.broken ? "broken" : "watched",
+              branch: "main",
+              checks: state.broken
+                ? [{ name: "test", url: "https://github.com/run/1" }]
+                : [],
+              brokenAt: state.broken ? "2026-12-26T10:00:00.000Z" : null,
+              held: [],
+            },
           }),
         );
       }
@@ -489,6 +501,26 @@ describe("the Notice Board", () => {
         body: { action: "approve_and_merge" },
         csrf: "csrf-token-1",
       },
+    ]);
+  });
+
+  it("warns beside Approve and merge while the default branch is broken, and still merges (Merge Watch PRD, FR-208)", async () => {
+    const { state, posts } = stubServer([awaitingApproval]);
+    state.broken = true;
+    renderAt("/notices");
+    const item = await itemTitled("PR #14 awaiting your approval");
+    const warning = await item.findByText(
+      /The default branch, main, is broken: test\./,
+    );
+    const button = item.getByRole("button", { name: "Approve and merge" });
+    expect(button.getAttribute("aria-describedby")).toBe(warning.id);
+    await waitFor(() => {
+      expect((button as HTMLButtonElement).disabled).toBe(false);
+    });
+    await userEvent.click(button);
+    await screen.findByText("No Notices. Nothing needs you right now.");
+    expect(posts.map(({ body }) => body)).toEqual([
+      { action: "approve_and_merge" },
     ]);
   });
 

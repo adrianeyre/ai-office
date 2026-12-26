@@ -300,24 +300,22 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
     return update(record, { revert: { ...revert, status: "closed" } });
   };
 
-  /** Counts the break against its one Suspect's issues (FR-214), once. */
+  /**
+   * Counts the break against its one Suspect (FR-214), once: a Batch's one
+   * pull request on its first issue alone, as its Plan Check is.
+   */
   const blame = async (record: BreakRecord): Promise<BreakRecord> => {
     const suspect = onlySuspect(record.checks);
-    if (
-      suspect === undefined ||
-      suspect.issues.length === 0 ||
-      record.blamedIssues.length > 0
-    ) {
+    const issue = suspect?.issues[0];
+    if (issue === undefined || record.blamedIssues.length > 0) {
       return record;
     }
-    const blamed = await update(record, { blamedIssues: suspect.issues });
-    for (const issue of suspect.issues) {
-      await options.onBlamed?.(
-        record.floorId,
-        issue,
-        await store.blamedFor(record.floorId, issue),
-      );
-    }
+    const blamed = await update(record, { blamedIssues: [issue] });
+    await options.onBlamed?.(
+      record.floorId,
+      issue,
+      await store.blamedFor(record.floorId, issue),
+    );
     return blamed;
   };
 
