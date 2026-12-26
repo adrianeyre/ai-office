@@ -103,9 +103,14 @@ const everydaySenses = new Set([
 /**
  * Words the glossary avoids that a template's domain has a name with, in
  * any case, with a space or a hyphen: a design system's design tokens are
- * its colours, spacing and font sizes, never a credential.
+ * its colours, spacing and font sizes, never a credential; and a package
+ * registry is where packages are published, never the MCP Catalogue.
  */
-const everydayPhrases = ["design token"];
+const everydayPhrases = [
+  "design token",
+  "package registry",
+  "package registries",
+];
 
 /** The live systems a Floor is told it never acts on (PRD §4). */
 interface LiveSystems {

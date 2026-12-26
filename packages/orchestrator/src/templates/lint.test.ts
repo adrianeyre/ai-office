@@ -154,6 +154,19 @@ describe("the lint catches", () => {
     ]);
   });
 
+  it("a registry, but not a package registry, which is an everyday name", async () => {
+    const shop = await builtIn("online-store");
+    const problems = lintFloorTemplate(
+      withRole(shop, "merchandiser", ({ instructions }) => ({
+        instructions: `${instructions}\n- Never act on a package registry, or on package registries. Look in the registry.`,
+      })),
+      parseGlossary("**MCP Catalogue**:\nServices.\n_Avoid_: registry"),
+    );
+    expect(problems).toEqual([
+      'online-store/roles/merchandiser.md: "registry" is a word GLOSSARY.md says to avoid.',
+    ]);
+  });
+
   it("a glossary term without its capitals", async () => {
     const shop = await builtIn("online-store");
     expect(
