@@ -343,11 +343,15 @@ for (const colorScheme of ["light", "dark"] as const) {
     ).toBeVisible();
     await expectAccessible(page, `MCP Catalogue (${colorScheme})`);
     // Found by its category and another word, and kept in the address.
-    await page.getByLabel("Search").fill("monitoring errors");
+    await page
+      .getByRole("searchbox", { name: "Search" })
+      .fill("monitoring errors");
     await expect(page.getByRole("button", { name: "Sentry" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Slack" })).toHaveCount(0);
     await page.reload();
-    await expect(page.getByLabel("Search")).toHaveValue("monitoring errors");
+    await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue(
+      "monitoring errors",
+    );
     await expect(
       page.getByRole("link", { name: "Docs for Sentry, in a new tab" }),
     ).toHaveAttribute("href", /^https:\/\/docs\.sentry\.io\//);
@@ -360,7 +364,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     // One column on a phone, and nothing off its side.
     const wide = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByLabel("Search").fill("");
+    await page.getByRole("searchbox", { name: "Search" }).fill("");
     const cards = page.getByRole("main").getByRole("listitem");
     await expect(cards).toHaveCount(155);
     const lefts = await cards.evaluateAll((all) =>
