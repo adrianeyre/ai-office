@@ -1790,6 +1790,19 @@ export {
   type RecurringGoalUpdate,
 } from "./recurring-goals.ts";
 export {
+  isWorkTime,
+  nextOpening,
+  openingsFrom,
+  openingText,
+  timeIn,
+  workHoursDaySchema,
+  workHoursSchema,
+  workHoursText,
+  type WorkHours,
+  type WorkHoursDay,
+  type WorkOpening,
+} from "./work-hours.ts";
+export {
   isOwnerNoteFromAiOffice,
   maxOwnerCommentEventText,
   maxOwnerNote,

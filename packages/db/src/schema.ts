@@ -510,6 +510,11 @@ export const gatewayRequests = pgTable(
      * the Agent it is attributed to warm (FR-39).
      */
     keepAlive: boolean("keep_alive").notNull().default(false),
+    /**
+     * Whether an AI Account billed by use served it (Capacity and
+     * forecasts PRD, FR-245): its cost counts against Spend Caps.
+     */
+    billedByUse: boolean("billed_by_use").notNull().default(false),
   },
   (table) => [
     index("gateway_requests_started_at_idx").on(table.startedAt),
@@ -867,6 +872,13 @@ export const floors = pgTable(
      */
     spinOffFromChat: boolean("spin_off_from_chat").notNull().default(true),
     /**
+     * The hours in which its Agents may start work (Capacity and forecasts
+     * PRD, FR-236), as `@ai-office/shared`'s `workHoursSchema` has them;
+     * null for any time.
+     */
+    workHours:
+      jsonb("work_hours").$type<{ day: number; from: string; to: string }[]>(),
+    /**
      * Whether it gives a Status update every hour while its Agents work
      * (FR-23a).
      */
@@ -1155,6 +1167,16 @@ export const officeSettings = pgTable(
     // Auto-refresh (FR-39): whether each usage window is started anew once
     // it resets; null for its default, off.
     gatewayAutoRefresh: boolean("gateway_auto_refresh"),
+    /**
+     * Whether an issue waits until its Token Caps can probably finish it
+     * (Capacity and forecasts PRD, FR-235); null for the default, on.
+     */
+    headroomCheck: boolean("headroom_check"),
+    /**
+     * Whether Models with no known price may be used while a Spend Cap
+     * applies (FR-247); null for the default, no.
+     */
+    spendUnpricedModels: boolean("spend_unpriced_models"),
     // Combos (FR-40): whether requests waterfall through the Combos the
     // Owner enabled; null for its default, off.
     gatewayCombos: boolean("gateway_combos"),
@@ -1361,6 +1383,16 @@ export const workQueue = pgTable(
      * before it (FR-176).
      */
     scheduled: boolean("scheduled").notNull().default(false),
+    /**
+     * When it first started, kept when it goes back in the queue (Capacity
+     * and forecasts PRD, FR-231): its issue is under way from then.
+     */
+    firstStartedAt: timestamp("first_started_at", { withTimezone: true }),
+    /**
+     * How long it ran before it last went back in the queue, in
+     * milliseconds: its working time is this and its last run (FR-230).
+     */
+    workedMs: bigint("worked_ms", { mode: "number" }).notNull().default(0),
   },
   (table) => [
     index("work_queue_status_idx").on(table.status, table.createdAt),
@@ -1370,6 +1402,9 @@ export const workQueue = pgTable(
       "work_queue_priority",
       sql`${table.priority} IN ('high', 'normal', 'low')`,
     ),
+    // An issue's work, whose first start and working time are added up.
+    index("work_queue_issue_idx").on(table.floorId, table.issue),
+    check("work_queue_worked_ms", sql`${table.workedMs} >= 0`),
     uniqueIndex("work_queue_one_active_per_stage")
       .on(table.floorId, table.issue, table.stage)
       .where(sql`${table.status} IN ('queued', 'running')`),
@@ -1476,6 +1511,129 @@ export const issueTokenCaps = pgTable(
     check(
       "issue_token_caps_caps",
       sql`(${table.dailyTokenCap} IS NULL OR ${table.dailyTokenCap} > 0) AND (${table.monthlyTokenCap} IS NULL OR ${table.monthlyTokenCap} > 0) AND (${table.dailyTokenCap} IS NOT NULL OR ${table.monthlyTokenCap} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// Issues held by the Headroom Check (Capacity and forecasts PRD, FR-233,
+// FR-234): each waits in the work queue until its Token Caps can probably
+// finish it, with one Notice telling the Owner. A row goes as its issue
+// starts.
+export const headroomWaits = pgTable(
+  "headroom_waits",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    issue: integer("issue").notNull(),
+    since: timestamp("since", { withTimezone: true }).notNull(),
+    /** What it lacks, as `@ai-office/shared`'s `headroomWaitSchema` has it. */
+    wait: jsonb("wait").notNull(),
+    /** The Notice that tells the Owner; null until it is raised. */
+    noticeId: text("notice_id"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.issue] }),
+    check("headroom_waits_issue", sql`${table.issue} > 0`),
+  ],
+);
+
+// The Owner's "Start anyway" (Capacity and forecasts PRD, FR-234, FR-238):
+// past the Headroom Check once, for an issue; past Work Hours, for an issue
+// or a Batch, until it ends.
+export const startAnyway = pgTable(
+  "start_anyway",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    /** `headroom` or `work_hours`. */
+    past: text("past").notNull(),
+    /** The issue it is for, or else the Batch. */
+    issue: integer("issue"),
+    batchId: bigint("batch_id", { mode: "number" }).references(
+      (): AnyPgColumn => batches.id,
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    check(
+      "start_anyway_past",
+      sql`${table.past} IN ('headroom', 'work_hours')`,
+    ),
+    check(
+      "start_anyway_subject",
+      sql`(${table.issue} IS NULL) <> (${table.batchId} IS NULL) AND (${table.issue} IS NULL OR ${table.issue} > 0) AND (${table.past} = 'work_hours' OR ${table.issue} IS NOT NULL)`,
+    ),
+    unique("start_anyway_once")
+      .on(table.floorId, table.past, table.issue, table.batchId)
+      .nullsNotDistinct(),
+  ],
+);
+
+// Spend Caps (Capacity and forecasts PRD, FR-244 to FR-248): limits in
+// money on AI Accounts billed by use, for the Office (`floor_id` null) and
+// per Floor, by day and by month in the Office's time zone. Kept in US
+// dollars at the rate of the day it was set, so a later rate does not move
+// it; the amount and currency the Owner gave are kept to be shown.
+export const spendCaps = pgTable(
+  "spend_caps",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    /** The Floor it is for; null for the Office. */
+    floorId: text("floor_id").references(() => floors.id),
+    /** `daily` or `monthly`. */
+    period: text("period").notNull(),
+    limitUsd: doublePrecision("limit_usd").notNull(),
+    /** As the Owner gave it, and in which currency. */
+    amount: doublePrecision("amount").notNull(),
+    currency: text("currency").notNull(),
+    setAt: timestamp("set_at", { withTimezone: true }).notNull(),
+    /** The period, by its start, the Owner was last warned at 80% in. */
+    warnedPeriod: timestamp("warned_period", { withTimezone: true }),
+    /** The period, by its start, it was last reached in, and its Notice. */
+    reachedPeriod: timestamp("reached_period", { withTimezone: true }),
+    noticeId: text("notice_id"),
+  },
+  (table) => [
+    unique("spend_caps_one").on(table.floorId, table.period).nullsNotDistinct(),
+    check("spend_caps_period", sql`${table.period} IN ('daily', 'monthly')`),
+    check(
+      "spend_caps_amounts",
+      sql`${table.limitUsd} > 0 AND ${table.amount} > 0`,
+    ),
+  ],
+);
+
+// Agents paused at a Spend Cap (FR-246): the AI Gateway refused a call no
+// subscription could serve. No work starts for one until its cap is raised
+// or, once the Owner chose to resume then, its period is over.
+export const spendCapPauses = pgTable(
+  "spend_cap_pauses",
+  {
+    agentId: text("agent_id")
+      .primaryKey()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    /** The Floor whose cap it is; null for the Office's. */
+    capFloorId: text("cap_floor_id").references(() => floors.id),
+    period: text("period").notNull(),
+    issue: integer("issue"),
+    pausedAt: timestamp("paused_at", { withTimezone: true }).notNull(),
+    /** When it resumes by itself; null until the Owner chooses. */
+    resumeAt: timestamp("resume_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "spend_cap_pauses_period",
+      sql`${table.period} IN ('daily', 'monthly')`,
     ),
   ],
 );
@@ -2779,6 +2937,12 @@ export const batches = pgTable(
      * decision on each; null when its Plan had none.
      */
     planCheck: jsonb("plan_check"),
+    /**
+     * Its first Forecast, as its work started (Capacity and forecasts PRD,
+     * FR-242), which its Wrap-up compares with what happened; null when
+     * there was too little history, or it started before Forecasts.
+     */
+    firstForecast: jsonb("first_forecast"),
     /**
      * What it was made for (Steering work in flight PRD, FR-173), as
      * `@ai-office/shared`'s `batchGoalSchema` has it: the Owner's words, the
