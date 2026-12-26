@@ -45,7 +45,8 @@ with `main` merged at `7b74fed` (2.10.0), which holds the MCP Catalogue.
 | --- | --- |
 | `pnpm lint`, `pnpm typecheck`, `pnpm build` | Pass |
 | `pnpm test` | 9,142 passed, 19 failed, 26 skipped: see below |
-| `e2e/tests/mcp-servers.spec.ts` | **Not shown here.** In this machine's browser every test stops at the sign-in page, those of `sign-in.spec.ts` too. Left to CI |
+| `e2e/tests/mcp-servers.spec.ts` | Pass in CI. Not shown here: in this machine's browser every test stops at the sign-in page, those of `sign-in.spec.ts` too |
+| CI, on `f9a6e1b` | Every job passes ([run 52020402726](https://github.com/adrianeyre/ai-office/actions/runs/52020402726)) |
 
 Of the 19, none is in the tests of MCP Servers:
 
@@ -53,11 +54,16 @@ Of the 19, none is in the tests of MCP Servers:
   the same day met. A Skill's past version has a "restore" route, which a
   Backups test took for a Backup's, and the glossary now avoids "registry",
   which two Floor Templates use of packages. The browser test of the MCP
-  Catalogue also fails there: "Search" names three things on its page. All are
-  put right here.
+  Catalogue also fails there: "Search" names three things on its page, and a later
+  step looked for Datadog under a search that rightly leaves it out. All are put
+  right here.
 - **The other fourteen** passed when their files were run again, but for one
   case of `fact-finding-scenario.test.ts`, which passed the time after. Most had
   timed out.
+
+With those put right, a second full run here gave 9,157 passed and 4 failed
+(`design-loop`, `fact-finding-scenario`, `role-review.pen-test` and
+`sandbox/runner`). All four pass in CI.
 
 The MCP Catalogue changed two rules these fixes rest on, and both still hold.
 A server has a service's mark only at an address the catalogue's entry can make
