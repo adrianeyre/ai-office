@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
@@ -81,6 +82,9 @@ import {
   createReviewFlow,
   renameRetiredLabels,
   createFloorSkills,
+  createSkillLibrary,
+  createSkillSourceChecker,
+  gitSkillRepository,
   repositoryVerifySkill,
   floorChatSkills,
   createSandboxFactFinder,
@@ -1052,6 +1056,23 @@ export async function startOffice(
     logger.warn({ err: error }, "Adrian was not given his own look.");
   }
 
+  // The office Skill library (FR-72), and the daily look at the source of
+  // each Skill imported from Git (FR-319), which changes no Skill.
+  const skillLibrary = createSkillLibrary({
+    store: stores.skills,
+    events,
+    repository: gitSkillRepository({ scratchDir: tmpdir() }),
+  });
+  const skillSources = createSkillSourceChecker({
+    library: skillLibrary,
+    onChecked: (checks) => {
+      logger.info(checks, "Imported Skills' sources were checked.");
+    },
+    onError: (error) => {
+      logger.warn({ err: error }, "Imported Skills' sources were not checked.");
+    },
+  });
+
   // Each Floor's Skills (FR-72): the library's and its repository's, read
   // through the GitHub App for the Manager chat and from the run's clone
   // for a sandbox.
@@ -1548,6 +1569,7 @@ export async function startOffice(
     githubConnections,
     floorSecrets,
     github,
+    skills: skillLibrary,
     // Made below; a delivery arrives only once the server listens.
     webhookTargets: {
       intake: {
@@ -2467,6 +2489,7 @@ export async function startOffice(
     stopHooks();
     await scorecard.stop();
     await recurringGoals.stop();
+    await skillSources.stop();
     capEnforcement.stop();
     workingAgents.stop();
     await intake.stop();
@@ -2553,6 +2576,7 @@ export async function startOffice(
   retention.start();
   scorecard.start();
   recurringGoals.start();
+  skillSources.start();
   await communications
     .start()
     .then(async () =>

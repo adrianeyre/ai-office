@@ -1197,6 +1197,36 @@ CREATE TABLE "sign_in_events" (
 	CONSTRAINT "sign_in_events_second_factor" CHECK ("sign_in_events"."second_factor" IN ('totp', 'recovery_code'))
 );
 
+CREATE TABLE "skill_source_checks" (
+	"skill_id" text PRIMARY KEY NOT NULL,
+	"checked_at" timestamp with time zone NOT NULL,
+	"error" text,
+	"git_commit" text,
+	"digest" text,
+	"files" jsonb
+);
+
+CREATE TABLE "skill_versions" (
+	"skill_id" text NOT NULL,
+	"version" integer NOT NULL,
+	"name" text NOT NULL,
+	"description" text NOT NULL,
+	"source" text NOT NULL,
+	"git_url" text,
+	"git_ref" text,
+	"git_commit" text,
+	"git_path" text,
+	"files" jsonb NOT NULL,
+	"digest" text NOT NULL,
+	"imported_digest" text,
+	"reviewed_at" timestamp with time zone,
+	"version_change" text NOT NULL,
+	"version_at" timestamp with time zone NOT NULL,
+	"version_by" jsonb,
+	CONSTRAINT "skill_versions_skill_id_version_pk" PRIMARY KEY("skill_id","version"),
+	CONSTRAINT "skill_versions_change" CHECK ("skill_versions"."version_change" IN ('added', 'edited', 'updated', 'restored', 'configured'))
+);
+
 CREATE TABLE "skills" (
 	"id" text PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
@@ -1212,7 +1242,13 @@ CREATE TABLE "skills" (
 	"reviewed_at" timestamp with time zone,
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"version_change" text DEFAULT 'added' NOT NULL,
+	"version_at" timestamp with time zone NOT NULL,
+	"version_by" jsonb,
+	"imported_digest" text,
 	CONSTRAINT "skills_name_unique" UNIQUE("name"),
+	CONSTRAINT "skills_version_change" CHECK ("skills"."version_change" IN ('added', 'edited', 'updated', 'restored', 'configured')),
 	CONSTRAINT "skills_source" CHECK ("skills"."source" IN ('upload', 'git', 'editor', 'template')),
 	CONSTRAINT "skills_enabled_reviewed" CHECK (NOT "skills"."enabled" OR "skills"."reviewed_at" IS NOT NULL),
 	CONSTRAINT "skills_git_origin" CHECK (("skills"."source" = 'git') = ("skills"."git_url" IS NOT NULL AND "skills"."git_commit" IS NOT NULL AND "skills"."git_path" IS NOT NULL)),
@@ -1312,6 +1348,8 @@ ALTER TABLE "role_memory" ADD CONSTRAINT "role_memory_role_roles_id_fk" FOREIGN 
 ALTER TABLE "roles" ADD CONSTRAINT "roles_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_gateway_key_id_gateway_keys_id_fk" FOREIGN KEY ("gateway_key_id") REFERENCES "public"."gateway_keys"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_password_id_owner_passwords_id_fk" FOREIGN KEY ("password_id") REFERENCES "public"."owner_passwords"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "skill_source_checks" ADD CONSTRAINT "skill_source_checks_skill_id_skills_id_fk" FOREIGN KEY ("skill_id") REFERENCES "public"."skills"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "skill_versions" ADD CONSTRAINT "skill_versions_skill_id_skills_id_fk" FOREIGN KEY ("skill_id") REFERENCES "public"."skills"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "status_updates" ADD CONSTRAINT "status_updates_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "work_queue" ADD CONSTRAINT "work_queue_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "work_queue" ADD CONSTRAINT "work_queue_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE no action ON UPDATE no action;

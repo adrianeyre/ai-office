@@ -482,6 +482,34 @@ export const skillOriginSchema = z.object({
 });
 export type SkillOrigin = z.infer<typeof skillOriginSchema>;
 
+/** How many past versions of each Skill are kept (FR-316). */
+export const maxSkillVersions = 20;
+
+/**
+ * How a version of a Skill was made: added to the library, edited by the
+ * Owner, updated from its Git source, taken back to an earlier version, or
+ * brought by a configuration import.
+ */
+export const skillVersionChanges = [
+  "added",
+  "edited",
+  "updated",
+  "restored",
+  "configured",
+] as const;
+export type SkillVersionChange = (typeof skillVersionChanges)[number];
+
+/** What is known of a Git Skill's source (FR-319, FR-322). */
+export const skillSourceStatusSchema = z.object({
+  /** When it was last checked; null if it never was. */
+  checkedAt: z.iso.datetime({ offset: true }).nullable(),
+  /** Why the last check failed; null when it did not. */
+  error: z.string().nullable(),
+  /** Whether the source has changed since the Skill was imported from it. */
+  updateAvailable: z.boolean(),
+});
+export type SkillSourceStatus = z.infer<typeof skillSourceStatusSchema>;
+
 const skillShape = {
   id: z.string(),
   name: z.string(),
@@ -502,6 +530,10 @@ const skillShape = {
 export const skillSummarySchema = z.object({
   ...skillShape,
   files: z.array(z.object({ path: z.string(), bytes: z.number().int() })),
+  /** The number of the version it holds now, from 1. */
+  version: z.number().int().min(1),
+  /** For a Skill imported from Git; null otherwise. */
+  sourceStatus: skillSourceStatusSchema.nullable(),
 });
 export type SkillSummary = z.infer<typeof skillSummarySchema>;
 
@@ -516,6 +548,36 @@ export type Skill = z.infer<typeof skillSchema>;
 export const skillListSchema = z.object({
   skills: z.array(skillSummarySchema),
 });
+
+/** The available update to a Skill, in full (`GET /api/skills/:id/update`). */
+export const skillSourceUpdateSchema = z.object({
+  /** The commit it was read at. */
+  commit: z.string(),
+  /** The SHA-256 of `files`, which updating names. */
+  digest: z.string(),
+  files: z.array(skillFileSchema),
+  /**
+   * Whether the Owner edited the Skill since importing it, so updating
+   * replaces their changes; null when that is not known.
+   */
+  edited: z.boolean().nullable(),
+});
+export type SkillSourceUpdate = z.infer<typeof skillSourceUpdateSchema>;
+
+/** The body of `POST /api/skills/:id/update`: the update the Owner read. */
+export const updateSkillFromSourceSchema = z.strictObject({
+  digest: skillDigestSchema,
+});
+
+/** What `POST /api/skills/check-updates` answers. */
+export const skillSourceChecksSchema = z.object({
+  checked: z.number().int(),
+  /** How many Skills have an update to take. */
+  available: z.number().int(),
+  /** How many sources could not be read. */
+  failed: z.number().int(),
+});
+export type SkillSourceChecks = z.infer<typeof skillSourceChecksSchema>;
 
 // A Floor's Skills (PRD FR-72, FR-75): the office library's enabled Skills
 // plus the Floor repository's own, where a repository Skill of the same
@@ -675,6 +737,12 @@ export const skillErrorCodes = {
   skillNotReviewed: "skill_not_reviewed",
   /** The Skill changed after the contents the Owner reviewed. */
   skillChanged: "skill_changed",
+  /** The Skill has no such version, or it is no longer kept (FR-316). */
+  skillVersionNotFound: "skill_version_not_found",
+  /** The Skill's source holds nothing new (FR-320). */
+  noSkillUpdate: "no_skill_update",
+  /** The update changed after the difference the Owner read (FR-320). */
+  skillUpdateChanged: "skill_update_changed",
   /** The repository could not be cloned. */
   importFailed: "skill_import_failed",
   /** The repository (or the folder named) holds no Skill. */

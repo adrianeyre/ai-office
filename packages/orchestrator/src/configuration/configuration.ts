@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import {
   configChanged,
+  currentChangedBy,
   settingChange,
   settingChanges,
   type ConfigChange,
@@ -47,7 +48,7 @@ import { createSharedMemory } from "../memory/shared.ts";
 import { createOfficeSettings } from "../office/settings.ts";
 import { stageIn } from "../roles/roles.ts";
 import type { RoleRecord } from "../roles/store.ts";
-import { skillDigest } from "../skills/skills.ts";
+import { skillChanges, skillDigest } from "../skills/skills.ts";
 import {
   FloorTemplateError,
   floorTemplateDigest,
@@ -535,7 +536,10 @@ export function createConfiguration(
       };
       const add = async () => {
         const added = record();
-        await stores.skills.add(added);
+        await stores.skills.add({
+          ...added,
+          addedBy: await currentChangedBy()(),
+        });
         await events.publish({
           type: "skill.added",
           version: 1,
@@ -553,21 +557,45 @@ export function createConfiguration(
         stable(here.origin) !== stable(skill.origin) ||
         here.source !== skill.source
       ) {
-        // New contents need a new review: the Skill is replaced.
+        // New contents need a new review. The version before them is kept
+        // in the Skill's history (FR-316).
         step(
           "skill",
           skill.name,
           "change",
           here.digest === digest ? ["source"] : ["files"],
           async () => {
-            await stores.skills.remove(here.id);
-            await events.publish({
-              type: "skill.removed",
-              version: 1,
-              skillId: here.id,
-              name: here.name,
+            const at = now();
+            const replaced = await stores.skills.update(here.id, {
+              description: skill.description,
+              source: skill.source,
+              origin: skill.origin,
+              files,
+              digest,
+              // What was imported there is not said, so not known here.
+              importedDigest: null,
+              enabled: false,
+              reviewedAt: null,
+              updatedAt: at,
+              made: {
+                change: "configured",
+                at,
+                by: await currentChangedBy()(),
+              },
             });
-            await add();
+            if (typeof replaced !== "object") {
+              // Removed since the preview.
+              await add();
+              return;
+            }
+            await events.publish({
+              type: "skill.changed",
+              version: 1,
+              skillId: replaced.id,
+              name: replaced.name,
+              change: "configured",
+              changes: skillChanges(here, replaced).slice(0, 200),
+            });
           },
           review,
         );

@@ -1442,9 +1442,22 @@ const skillChanged = event("skill.changed", {
   name: skillName,
   /**
    * `edited`: its files changed; `reviewed`: the Owner reviewed its full
-   * contents, which enables it; `enabled` and `disabled`: turned on or off.
+   * contents, which enables it; `enabled` and `disabled`: turned on or off;
+   * `updated`: its files replaced by its Git source's (FR-320); `restored`:
+   * taken back to an earlier version (FR-318); `configured`: replaced by a
+   * configuration import.
    */
-  change: z.enum(["edited", "reviewed", "enabled", "disabled"]),
+  change: z.enum([
+    "edited",
+    "reviewed",
+    "enabled",
+    "disabled",
+    "updated",
+    "restored",
+    "configured",
+  ]),
+  /** The version gone back to; only when `restored`. */
+  restoredFrom: z.number().int().min(1).optional(),
   /**
    * Each field's change (FR-178), as `config.changed` records them: its
    * name, its description, each file's contents by path (`files.SKILL.md`),
