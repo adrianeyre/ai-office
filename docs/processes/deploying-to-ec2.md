@@ -118,8 +118,9 @@ too.
 ## 3. Restrict access
 
 AI Office signs in with any of your Owner passwords (and, once you turn
-it on, TOTP), with a [passkey](../guide/running.md#passkeys) or with an API
-key that has UI access, neither of which asks for TOTP; but it should not be reachable by anyone else in the first place.
+it on, TOTP) or with an API key that has UI access, which asks for no
+TOTP, or with a [passkey](../guide/running.md#passkeys), which needs none.
+But it should not be reachable by anyone else in the first place.
 Choose one way. Whichever you choose, never open ports 3045, 3047 or
 3048.
 
