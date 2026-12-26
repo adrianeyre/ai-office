@@ -14,4 +14,4 @@ The prototype is the real page (`apps/web/src/mcp-servers/`) on a made-up office
 - [x] **AC3:** `e2e/prototype/mcp-map.spec.ts`: "breaks at the place a failure is played, and mends", at the caller, AI Office and the server in turn.
 - [x] **AC4:** `e2e/prototype/mcp-map.spec.ts`: "stays readable at that size", with exactly 50 Agents, 20 API keys and 15 servers. `apps/web/src/mcp-servers/mcp-servers-page.test.tsx`: "finds names, collapses Floors…".
 - [x] **AC5:** `e2e/tests/mcp-servers.spec.ts`: axe in both themes, by keyboard, at 390 px as the table, and under reduced motion.
-- [ ] **AC6:** **The Owner's to do.** What was built is recorded in the art direction with screenshots, marked as awaiting approval. Nobody has approved it yet.
+- [x] **AC6:** The Owner approved it as it is on 2026-12-26, with the prototype running for them to try, and it is said in the issue. The [art direction](../reference/art-direction.md#the-mcp-servers-map) records what was approved, with screenshots.
