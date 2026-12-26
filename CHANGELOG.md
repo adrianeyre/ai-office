@@ -1,3 +1,13 @@
+## [2.6.0](https://github.com/adrianeyre/ai-office/compare/v2.5.1...v2.6.0) (2026-12-26)
+
+### Features
+
+* **review:** show reviewers the Dependent Code of a pull request ([d35aa78](https://github.com/adrianeyre/ai-office/commit/d35aa786295c489602177c313c772c376ad86ff3)), closes [#103](https://github.com/adrianeyre/ai-office/issues/103) [#104](https://github.com/adrianeyre/ai-office/issues/104) [#105](https://github.com/adrianeyre/ai-office/issues/105)
+
+### Bug Fixes
+
+* **review:** always wait for a Dependent Code clone to be deleted ([b0dcfb0](https://github.com/adrianeyre/ai-office/commit/b0dcfb00811f1987db4b275108f6ef6dfe426958))
+
 ## [2.5.1](https://github.com/adrianeyre/ai-office/compare/v2.5.0...v2.5.1) (2026-12-24)
 
 ### Bug Fixes
