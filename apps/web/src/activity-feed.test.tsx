@@ -147,7 +147,7 @@ const floor = (id: string) => ({
   correctionsDay: 1,
   correctionsTime: "09:00",
   correctionsTokenCap: null,
-  alertSeverities: ["critical", "high"],
+  alertSeverities: [],
   gitIdentity: null,
   createdAt: at(0),
   archivedAt: null,

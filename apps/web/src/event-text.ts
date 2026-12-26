@@ -7,6 +7,7 @@ import {
 } from "@ai-office/events/schema";
 import {
   aiAccountLimitReasonLabels,
+  alertKindNames,
   connectionTypeNames,
   contextUsageText,
   dayName,
@@ -100,6 +101,10 @@ export const eventTypeLabels: Record<EventType, string> = {
   "corrections.run_finished": "Corrections read",
   "corrections.run_skipped": "Corrections run skipped",
   "corrections.run_failed": "Corrections run failed",
+  "security_alert.filed": "Security alert filed",
+  "security_alert.added": "Security alert added to its issue",
+  "security_alert.settled": "Security alerts closed",
+  "security_alert.read_failed": "Security alerts not read",
   "sweep.ran": "Sweep ran",
   "sandbox.started": "Sandbox started",
   "sandbox.stopped": "Sandbox stopped",
@@ -254,6 +259,15 @@ export const eventTypeGroups: readonly {
       "corrections.run_finished",
       "corrections.run_skipped",
       "corrections.run_failed",
+    ],
+  },
+  {
+    label: "Security alerts",
+    types: [
+      "security_alert.filed",
+      "security_alert.added",
+      "security_alert.settled",
+      "security_alert.read_failed",
     ],
   },
   {
@@ -942,6 +956,14 @@ export function describeEvent(
       return `The weekly run over Corrections was skipped: ${correctionRunSkipText[event.reason]}.`;
     case "corrections.run_failed":
       return `The weekly run over Corrections failed: ${event.reason}.`;
+    case "security_alert.filed":
+      return `Issue #${String(event.issue)} was filed for ${event.alerts === 1 ? `a ${event.severity} security alert` : `${String(event.alerts)} security alerts, the worst ${event.severity}`}: ${event.subject}. It waits for the Owner.`;
+    case "security_alert.added":
+      return `${event.alerts === 1 ? "Another security alert was" : `${String(event.alerts)} more security alerts were`} added to issue #${String(event.issue)}: ${event.subject}.`;
+    case "security_alert.settled":
+      return `The security alerts of issue #${String(event.issue)} have all closed on GitHub: ${event.subject}.${event.closed ? " AI Office closed the issue." : ""}`;
+    case "security_alert.read_failed":
+      return `${alertKindNames[event.kind].name} could not be read: ${event.reason}.`;
     case "sweep.ran": {
       const by =
         event.by === "owner" ? "the Owner ran" : "a Recurring Goal ran";

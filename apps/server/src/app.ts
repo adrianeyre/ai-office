@@ -44,7 +44,11 @@ import {
   type Pricing,
   type RequestHistory,
 } from "@ai-office/gateway";
-import { GitHubNotConfiguredError, type GitHubApp } from "@ai-office/github";
+import {
+  createLiveGitHub,
+  GitHubNotConfiguredError,
+  type GitHubApp,
+} from "@ai-office/github";
 import {
   createAgents,
   workingAgentStore,
@@ -67,6 +71,7 @@ import {
   createFloorSkills,
   createGuidelineApprovals,
   createGuidelineProposals,
+  createSecurityAlerts,
   createGuidelinesAdmin,
   createHookRunner,
   createRecurringGoals,
@@ -102,6 +107,7 @@ import {
   type ModelClient,
   type GuidelineApprovals,
   type GuidelineProposals,
+  type SecurityAlerts,
   type HookRunner,
   type RecurringGoals,
   type Notices,
@@ -189,6 +195,7 @@ import { directChatUsageOf } from "./direct-chats/usage.ts";
 import { registerGuidelineRoutes } from "./guidelines/routes.ts";
 import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
+import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
 import { registerMemoryRoutes } from "./memory/routes.ts";
@@ -308,6 +315,8 @@ export interface AppOptions {
    * or rejects (Guidelines PRD, FR-110); made here when not given.
    */
   readonly guidelineProposals?: GuidelineProposals;
+  /** Files issues for Security Alerts; made here, not started, when not given. */
+  readonly securityAlerts?: SecurityAlerts;
   /**
    * Runs each Floor's Hooks (Guidelines PRD, FR-118 to FR-120; ADR 0016).
    * The server passes the one it started; made from `stores`, `models`,
@@ -1098,6 +1107,19 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // Each Floor's Recurring Goals (FR-136, ADR 0018): made and changed only
   // by the Owner, in the Floor admin's Recurring Goals card.
   const timeZone = async () => (await officeSettings.ownerProfile()).timeZone;
+  registerSecurityAlertRoutes(app, {
+    floors: stores.floors,
+    securityAlerts:
+      options.securityAlerts ??
+      createSecurityAlerts({
+        store: stores.securityAlerts,
+        floors: stores.floors,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        notices,
+        now,
+      }),
+  });
   registerRecurringGoalRoutes(app, {
     floors: stores.floors,
     timeZone,

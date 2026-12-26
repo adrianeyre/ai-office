@@ -67,6 +67,7 @@ import {
   createScorecardRecorder,
   createRecurringGoals,
   createCorrections,
+  createSecurityAlerts,
   createCorrectionRuns,
   createGuidelineProposals,
   createTaskGuidelines,
@@ -1590,7 +1591,24 @@ export async function startOffice(
       logger.warn({ err: error }, "A weekly run over Corrections went wrong.");
     },
   });
+  // GitHub's Security Alerts on each Floor's repository, as issues that wait
+  // for the Owner (Security alerts PRD, FR-309).
+  const securityAlerts = createSecurityAlerts({
+    store: stores.securityAlerts,
+    floors: stores.floors,
+    github,
+    events,
+    notices,
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Security Alerts were not all dealt with; trying again in an hour.",
+      );
+    },
+  });
   const app = await buildApp({
+    securityAlerts,
     floorStops,
     logger,
     ...(options.versionCheck === undefined
@@ -2581,6 +2599,7 @@ export async function startOffice(
     await scorecard.stop();
     await recurringGoals.stop();
     await correctionRuns.stop();
+    await securityAlerts.stop();
     capEnforcement.stop();
     workingAgents.stop();
     await intake.stop();
@@ -2675,6 +2694,7 @@ export async function startOffice(
   scorecard.start();
   recurringGoals.start();
   correctionRuns.start();
+  securityAlerts.start();
   await communications
     .start()
     .then(async () =>

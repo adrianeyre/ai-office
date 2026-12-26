@@ -1449,3 +1449,14 @@ export {
   type FloorSecretValue,
   type SandboxStage,
 } from "./sandbox/environment.ts";
+export {
+  createSecurityAlerts,
+  maxFiledPerReading,
+  type SecurityAlerts,
+  type SecurityAlertsOptions,
+} from "./security-alerts/security-alerts.ts";
+export {
+  databaseSecurityAlertStore,
+  memorySecurityAlertStore,
+  type SecurityAlertStore,
+} from "./security-alerts/store.ts";

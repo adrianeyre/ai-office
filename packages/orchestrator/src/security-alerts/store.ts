@@ -213,7 +213,9 @@ export function databaseSecurityAlertStore(db: Database): SecurityAlertStore {
       });
     },
     async remove(id) {
-      await db.delete(securityAlertIssues).where(eq(securityAlertIssues.id, id));
+      await db
+        .delete(securityAlertIssues)
+        .where(eq(securityAlertIssues.id, id));
     },
     async addAlerts(floorId, id, alerts) {
       if (alerts.length > 0) {

@@ -40,7 +40,7 @@ const webShop = {
   correctionsDay: 1,
   correctionsTime: "09:00",
   correctionsTokenCap: null,
-  alertSeverities: ["critical", "high"],
+  alertSeverities: [],
   gitIdentity: null,
   template: { id: "development", name: "Development" },
   theme: "office",

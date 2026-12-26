@@ -143,6 +143,11 @@ import {
   type CorrectionStore,
 } from "./corrections/store.ts";
 import {
+  databaseSecurityAlertStore,
+  memorySecurityAlertStore,
+  type SecurityAlertStore,
+} from "./security-alerts/store.ts";
+import {
   databaseHookStore,
   memoryHookStore,
   type HookStore,
@@ -244,6 +249,8 @@ export interface OfficeStores {
    * repeat (Learning from corrections PRD, FR-222, FR-223).
    */
   readonly corrections: CorrectionStore;
+  /** The issues filed for GitHub's Security Alerts (FR-312). */
+  readonly securityAlerts: SecurityAlertStore;
   /** Each Floor's Hooks and their runs (Guidelines PRD, FR-118 to FR-121). */
   readonly hooks: HookStore;
   /** How each piece of work turned out, for the Scorecard (FR-126). */
@@ -309,6 +316,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   guidelines: databaseGuidelineStore(db),
   guidelineProposals: databaseGuidelineProposalStore(db),
   corrections: databaseCorrectionStore(db),
+  securityAlerts: databaseSecurityAlertStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
   recurringGoals: databaseRecurringGoalStore(db),
@@ -393,6 +401,7 @@ export function memoryStores(): OfficeStores & {
     guidelines: memoryGuidelineStore(),
     guidelineProposals: memoryGuidelineProposalStore(),
     corrections: memoryCorrectionStore(),
+    securityAlerts: memorySecurityAlertStore(),
     hooks: memoryHookStore(),
     scorecards: memoryScorecardStore(),
     recurringGoals: memoryRecurringGoalStore(),

@@ -1,5 +1,7 @@
 import {
   aiAccountLimitReasons,
+  alertKinds,
+  alertSeverities,
   connectionTypes,
   floorSecretStages,
   issuePriorities,
@@ -579,6 +581,39 @@ const correctionsRunFailed = event("corrections.run_failed", {
   runId: correctionRunId,
   reason: z.string().min(1).max(500),
   tokens: count,
+});
+// Security Alerts (Security alerts PRD, FR-318): an issue filed for them,
+// more added to one, one whose alerts have all closed on GitHub (and
+// whether AI Office closed it too), and alerts that could not be read.
+// `subject` is the package, or the rule and file: untrusted, redacted.
+const securityAlertSubject = z.string().max(300);
+const securityAlertFiled = event("security_alert.filed", {
+  floorId,
+  issue,
+  url: z.url(),
+  severity: z.enum(alertSeverities),
+  subject: securityAlertSubject,
+  alerts: count,
+});
+const securityAlertAdded = event("security_alert.added", {
+  floorId,
+  issue,
+  url: z.url(),
+  severity: z.enum(alertSeverities),
+  subject: securityAlertSubject,
+  alerts: count,
+});
+const securityAlertSettled = event("security_alert.settled", {
+  floorId,
+  issue,
+  url: z.url(),
+  subject: securityAlertSubject,
+  closed: z.boolean(),
+});
+const securityAlertReadFailed = event("security_alert.read_failed", {
+  floorId,
+  kind: z.enum(alertKinds),
+  reason: z.string().min(1).max(500),
 });
 // A task's Guidelines were longer together than the characters a prompt
 // carries (FR-108): those left out are named, never quoted.
@@ -1664,6 +1699,10 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   correctionsRunFinished,
   correctionsRunSkipped,
   correctionsRunFailed,
+  securityAlertFiled,
+  securityAlertAdded,
+  securityAlertSettled,
+  securityAlertReadFailed,
   sweepRan,
   sandboxStarted,
   sandboxStopped,

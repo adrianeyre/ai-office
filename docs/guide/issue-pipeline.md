@@ -118,6 +118,26 @@ any stage but needs-human → needs-human
   moving on releases it. An issue with two stage labels is refused
   rather than guessed at.
 
+### Security alerts
+
+GitHub raises alerts for vulnerable dependencies and, where code scanning
+runs, for flaws in the code. Once an hour AI Office reads the open ones on
+each Floor's repository and files an issue for them, most severe first
+([PRD](../product-requirements-document/security-alerts.md)).
+
+- **Choose the severities** in Floor Settings, under **Security alerts**.
+  Critical and high are ticked to begin with. Tick none to file nothing.
+- **Alerts for one package share an issue**, as do code-scanning alerts for
+  one rule in one file. A later one is added as a comment.
+- **They wait for you.** An issue is labelled `security-alert` and
+  `severity:<level>`. Label it `ai-office` to have it worked.
+- **When its alerts close on GitHub**, the issue is closed with a comment, or
+  only commented on if work has started.
+
+Reading alerts needs two optional permissions,
+[Dependabot alerts and Code scanning alerts](../processes/setting-up-a-floor.md).
+The same card says which is missing.
+
 ### Triage
 
 Before work starts on one of the Owner's issues, the Floor's Manager
