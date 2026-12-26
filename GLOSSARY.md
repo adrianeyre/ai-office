@@ -84,6 +84,10 @@ _Avoid_: Proxy, load balancer, router
 A credential issued by the AI Gateway to one Agent (or to one of the Owner's own tools) to identify the caller. It is never an AI Account credential.
 _Avoid_: API key, token
 
+**MCP Server**:
+An outside service, such as Slack or Gmail, whose tools the Owner lets chosen Agents and Gateway Keys use through the AI Gateway, all acting as the one account the Owner signed in with. It is hosted elsewhere, never run by AI Office.
+_Avoid_: Connection (the Communications Agent's), MCP connection
+
 **Browser access**:
 Whether one of the Owner's own tools' Gateway Keys may be used from a web page in a browser: off (the default), from the exact origins the Owner lists, or from any origin. Never with cookies (ADR 0013).
 _Avoid_: CORS, allowed origins, browser mode
@@ -229,7 +233,7 @@ The one office-wide Agent, at the lobby reception desk, that tells the Owner out
 _Avoid_: Notifier, messenger, bot
 
 **Connection**:
-An outbound integration the Owner sets up for the Communications Agent. It is either a notification channel (Slack, email, webhook, phone push) or a publishing destination (Confluence, Notion, Google Sheets, Docs, Slides, Drive or Calendar). Connections never act on anything sent back.
+An outbound integration the Owner sets up for the Communications Agent. It is either a notification channel (Slack, email, webhook, phone push) or a publishing destination (Confluence, Notion, Google Sheets, Docs, Slides, Drive or Calendar). Connections never act on anything sent back. A service whose tools Agents use is an MCP Server.
 _Avoid_: Integration, channel, plugin
 
 **Digest**:
