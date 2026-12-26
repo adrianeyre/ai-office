@@ -1,35 +1,48 @@
 import {
   mcpErrorKinds,
   mcpErrorWords,
-  mcpGalleryEntry,
+  mcpCatalogueEntry,
   mcpRefusalNames,
   mcpServerStateNames,
   type McpAccess,
   type McpCall,
   type McpCaller,
+  type McpCategory,
   type McpErrorKind,
   type McpServer,
   type McpServerState,
 } from "@ai-office/shared";
 import {
+  Activity,
   Bot,
   CalendarDays,
   CircleCheck,
   CirclePause,
   CircleX,
+  Cloud,
+  Code,
+  CreditCard,
+  Database,
   FolderOpen,
   GitPullRequest,
+  Globe,
+  Handshake,
   KeyRound,
+  LifeBuoy,
   ListTodo,
   LoaderCircle,
   LogIn,
   Mail,
+  Megaphone,
   MessagesSquare,
   NotebookText,
+  Palette,
   Plug,
+  Sparkles,
   SquareKanban,
   Timer,
   UserRoundCog,
+  Workflow,
   type LucideIcon,
 } from "lucide-react";
 
@@ -80,6 +93,26 @@ const serviceIcons: Readonly<Partial<Record<string, LucideIcon>>> = {
   atlassian: SquareKanban,
 };
 
+/** The rest have their category's. */
+const categoryIcons: Readonly<Record<McpCategory, LucideIcon>> = {
+  communication: MessagesSquare,
+  calendar: CalendarDays,
+  files: FolderOpen,
+  projects: SquareKanban,
+  development: Code,
+  cloud: Cloud,
+  data: Database,
+  monitoring: Activity,
+  design: Palette,
+  sales: Handshake,
+  marketing: Megaphone,
+  support: LifeBuoy,
+  finance: CreditCard,
+  automation: Workflow,
+  search: Globe,
+  media: Sparkles,
+};
+
 export function ServiceIcon({
   service,
   className,
@@ -87,8 +120,11 @@ export function ServiceIcon({
   service: string | null;
   className?: string;
 }) {
-  const known = mcpGalleryEntry(service)?.id;
-  const Icon = (known === undefined ? undefined : serviceIcons[known]) ?? Plug;
+  const entry = mcpCatalogueEntry(service);
+  const Icon =
+    entry === undefined
+      ? Plug
+      : (serviceIcons[entry.id] ?? categoryIcons[entry.category]);
   return (
     <span
       aria-hidden

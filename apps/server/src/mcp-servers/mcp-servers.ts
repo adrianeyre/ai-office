@@ -20,7 +20,7 @@ import {
   aiProviderAgentTools,
   managerRole,
   mcpCallerKey,
-  mcpGalleryEntry,
+  mcpCatalogueEntry,
   noticeErrorCodes,
   sandboxStages,
   visibleText,
@@ -222,7 +222,7 @@ export function createOfficeMcp(options: OfficeMcpOptions): OfficeMcp {
         }
       },
     },
-    scopesFor: (service) => mcpGalleryEntry(service)?.scopes,
+    scopesFor: (service) => mcpCatalogueEntry(service)?.scopes,
     ...(options.checkIntervalMs === undefined
       ? {}
       : { checkIntervalMs: options.checkIntervalMs }),

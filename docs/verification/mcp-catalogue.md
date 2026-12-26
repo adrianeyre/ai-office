@@ -1,0 +1,49 @@
+# The MCP Catalogue (#184): the checks
+
+For issues #185 to #190. The services are in
+`packages/shared/src/mcp-catalogue.ts`, each with its documentation.
+
+## The real services
+
+On 2026-12-26, `pnpm mcp:check-catalogue` asked all 155 with AI Office's own
+client and sign-in discovery, with no account and registering nothing:
+
+- **153 answered as their entries say:** they listed tools to anyone, or
+  refused and said where to sign in, and whether they register AI Office
+  themselves.
+- **2 could not be asked:** Snowflake and n8n Cloud are at an address of each
+  customer's own. Theirs are from the services' documentation.
+- **No link was gone.** The documentation of Otter.ai, Coda and Apollo.io
+  turns scripts away (403), so open those in a browser.
+
+This does not show that a service lets AI Office sign in. Some check who is
+asking only when it registers or signs in, which was not tried.
+
+## Left out, and why
+
+| Service | Why |
+| --- | --- |
+| Square, Intercom, Figma, Gamma, Vercel, Guru, Ramp | They admit only clients, or callback addresses, they have approved |
+| Canva, Krisp, Contentful, Semgrep, Grafana Cloud, Algolia, Egnyte, Help Scout, Shortcut, Pipedrive, Teamwork, SurveyMonkey, Xero, CircleCI, PandaDoc, Outreach, Convex | No page of their own documentation was found that gives the address |
+| Wise, Chargebee, Checkly, SonarQube, Dovetail, Kagi, ElevenLabs, Wrike | They do not register AI Office by themselves, and no documented way to make an app for it was found |
+| Browserbase, Linkup | They take a key in a header or address of their own, or could not be asked in a version AI Office speaks |
+| WordPress.com | Its address, 192.0.78.0/24, is refused as an internal one: the guard refuses all of 192.0.0.0/16, though only 192.0.0.0/24 is meant |
+| Gong, Glean, Databricks, Shopify | They need an integration, tenant address or profile AI Office cannot yet describe |
+
+Any of them can still be tried with **Another server**.
+
+## Trying a service with a real account
+
+1. **Add it** from the MCP Catalogue, by its steps, and sign in. It should
+   say **Working** and list its tools, all off.
+2. **Allow** one tool that only reads, and one Agent or API key. Have it use
+   the tool: a pulse goes along its line.
+3. **Remove it**, and withdraw the sign-in at the service where the page
+   says to.
+
+Where it works, give its entry `tried` with the date, and the page marks it.
+Where it does not, take it out and add it to the table above.
+
+| Service | Tried | Result |
+| --- | --- | --- |
+| None yet | | |

@@ -22,6 +22,7 @@
     "sandbox:ensure": "node docker/sandbox-build.ts --missing",
     "redeploy": "node docker/deploy.ts",
     "restore": "node --env-file-if-exists=.env apps/server/src/backups/restore-cli.ts",
+    "mcp:check-catalogue": "node packages/gateway/src/mcp/check-catalogue-cli.ts",
     "screenshots": "pnpm build && pnpm --filter @ai-office/e2e screenshots",
     "scenes": "pnpm --filter @ai-office/e2e scenes",
     "site:build": "node site/build.ts",

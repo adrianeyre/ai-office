@@ -4,8 +4,12 @@ import {
   gatewayEndpoints,
   googleRedirectPath,
   mcpCallbackPath,
+  mcpCategories,
+  mcpSignInTypes,
   scorecardDimensions,
   skillNamePattern,
+  type McpCategory,
+  type McpSignInType,
 } from "@ai-office/shared";
 import {
   createRootRoute,
@@ -59,6 +63,7 @@ import {
   McpCallbackPage,
   type McpCallback,
 } from "./mcp-servers/mcp-callback-page.tsx";
+import { McpCataloguePage } from "./mcp-servers/mcp-catalogue-page.tsx";
 import { McpServersPage } from "./mcp-servers/mcp-servers-page.tsx";
 import { SetupPage } from "./setup-page.tsx";
 import { PreviewPage } from "./preview-page.tsx";
@@ -510,6 +515,7 @@ const mcpServersSearchSchema = z.object({
   server: z.string().min(1).optional().catch(undefined),
   caller: z.string().min(1).optional().catch(undefined),
   view: z.enum(["map", "table"]).optional().catch(undefined),
+  added: z.literal(true).optional().catch(undefined),
 });
 
 const mcpServersRoute = createRoute({
@@ -525,6 +531,45 @@ const mcpServersRoute = createRoute({
         search={mcpServersSearchSchema.parse(search)}
         onSearchChange={(next) => {
           void navigate({ search: next, replace: true });
+        }}
+      />
+    );
+  },
+});
+
+const mcpCategoryKeys = Object.keys(mcpCategories) as McpCategory[];
+const mcpSignInTypeKeys = Object.keys(mcpSignInTypes) as McpSignInType[];
+
+/** The MCP Catalogue's search and filters (FR-310). */
+const mcpCatalogueSearchSchema = z.object({
+  // The router reads digits alone as a number.
+  q: z
+    .union([z.string(), z.number().transform(String)])
+    .optional()
+    .catch(undefined),
+  category: z.enum(mcpCategoryKeys).optional().catch(undefined),
+  type: z.enum(mcpSignInTypeKeys).optional().catch(undefined),
+});
+
+const mcpCatalogueRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/mcp-servers/catalogue",
+  staticData: { title: "MCP Catalogue" },
+  validateSearch: (search) => mcpCatalogueSearchSchema.parse(search),
+  component: function McpCatalogueRoute() {
+    const search: unknown = mcpCatalogueRoute.useSearch();
+    const navigate = mcpCatalogueRoute.useNavigate();
+    return (
+      <McpCataloguePage
+        search={mcpCatalogueSearchSchema.parse(search)}
+        onSearchChange={(next) => {
+          void navigate({ search: next, replace: true });
+        }}
+        onAdded={({ id }) => {
+          void navigate({
+            to: "/mcp-servers",
+            search: { server: id, added: true },
+          });
         }}
       />
     );
@@ -862,6 +907,7 @@ const routeTree = rootRoute.addChildren([
     connectionsRoute,
     googleRedirectRoute,
     mcpServersRoute,
+    mcpCatalogueRoute,
     mcpCallbackRoute,
     floorSettingsRoute,
     floorAdminRoute,

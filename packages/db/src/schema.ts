@@ -3815,7 +3815,7 @@ export const mcpServers = pgTable(
     name: text("name").notNull(),
     /** Its name as its tools carry it: `slack` in `slack__send_message`. */
     slug: text("slug").notNull().unique(),
-    /** The gallery entry it was added from; null for any other address. */
+    /** The MCP Catalogue entry it was added from; null for any other address. */
     service: text("service"),
     url: text("url").notNull(),
     /** `none`, `token` or `oauth`. */

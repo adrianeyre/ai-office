@@ -654,11 +654,21 @@ Choose an Agent, a key or a server to light its lines and open its panel.
 
 #### Adding one
 
-**Add an MCP Server** offers a gallery (Slack, Gmail, Google Drive, Google
-Calendar, GitHub, Notion, Linear and Atlassian), with what to do at each
-service first, and **Another server** for any address. Adding one needs
-your password, or whatever else you sign in with, again. AI Office
-connects, lists the server's tools, or says why it could not.
+**Add an MCP Server** opens the **MCP Catalogue** (`/mcp-servers/catalogue`):
+155 services, from Slack and Stripe to Sentry and Supabase, by category.
+Search by name, category, type or task, or filter by category and by type,
+which is how AI Office signs in. **Docs** on each opens the service's own
+documentation of its MCP server. Choose one to see what to do there first,
+or choose **Another server** for any address. Adding one needs your
+password, or whatever else you sign in with, again. AI Office connects,
+lists the server's tools, or says why it could not.
+
+- **What is in the catalogue** answered AI Office, and is in the service's
+  own documentation. That does not show that the service will let AI Office
+  sign in: some admit only clients they know. **Tried** marks those used
+  with a real account.
+- **Regions and accounts.** Where a service has an address for each region
+  or customer, choose or fill in yours, and AI Office makes the address.
 
 - **Signing in.** **Sign in at the service** uses OAuth with PKCE. Where
   the service registers apps by itself, there is nothing to fill in.

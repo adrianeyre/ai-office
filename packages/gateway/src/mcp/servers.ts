@@ -14,7 +14,8 @@ import {
   mcpCheckIntervalMs,
   mcpErrorWords,
   mcpFaultShownMs,
-  mcpGalleryEntry,
+  mcpCatalogueCovers,
+  mcpCatalogueEntry,
   mcpServerErrorCodes,
   mcpServerSlug,
   mcpSlowMs,
@@ -168,7 +169,7 @@ export interface McpServersOptions {
   readonly notices: McpNotices;
   /** Every Agent and API key, able or not, in the order to show them. */
   readonly callers: () => Promise<readonly McpCaller[]>;
-  /** The scopes a gallery entry signs in with; undefined for the server's own. */
+  /** The scopes a catalogue entry signs in with; undefined for the server's own. */
   readonly scopesFor?: (
     service: string | null,
   ) => readonly string[] | undefined;
@@ -222,13 +223,12 @@ const callKinds: ReadonlySet<McpErrorKind> = new Set([
 const maxNoticesAnHour = 4;
 
 /**
- * The gallery entry a server is of: none, unless it is at that service. Its
- * name and mark would otherwise vouch for another's address.
+ * The catalogue entry a server is of: none, unless it is at that service.
+ * Its name and mark would otherwise vouch for another's address.
  */
 const serviceAt = (service: string | null, url: string): string | null => {
-  const entry = mcpGalleryEntry(service);
-  return entry !== undefined &&
-    new URL(entry.url).origin === new URL(url).origin
+  const entry = mcpCatalogueEntry(service);
+  return entry !== undefined && mcpCatalogueCovers(entry, url)
     ? entry.id
     : null;
 };
