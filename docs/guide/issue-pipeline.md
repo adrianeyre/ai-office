@@ -1987,6 +1987,46 @@ in the meeting room, which is also given every hour while the Floor's
 Agents are working (work running on the queue, not at `ready-to-merge`),
 saying what each did in the last hour.
 
+### Bottleneck Reports
+
+Each Monday, AI Office writes a report on the week before for each Floor in
+use: where its finished issues waited, and what rework cost. It is in Floor
+Settings, under **Bottleneck Reports**, and raises an info Notice. If AI
+Office was not running on Monday, it writes the report when it next starts.
+
+**What it shows:**
+
+- **Time in each Stage:** how long issues waited and were worked, in all and
+  for the middle issue of those that spent time there. Waiting to be merged
+  and waiting for you have their own rows.
+- **Rework:** issues sent back, the rounds after the first, and their tokens
+  and estimated cost.
+- **Unknown:** time that no recorded event explains.
+
+Every figure comes from recorded events and Gateway requests. No Model is
+asked.
+
+**What it suggests:** at most one change, for where issues waited longest, if
+that was at least a quarter of all their time. It needs 5 finished issues.
+
+| Issues waited | It may suggest |
+|---|---|
+| For work, QA or docs, with the Floor at its concurrency limit | A higher limit |
+| For work, QA or docs, mostly issues of a Size an idle Agent does not take | Letting that Agent take the Size |
+| For work, QA or docs, otherwise | One more Agent in the Role |
+| For you, mostly at the Round Cap | A higher Round Cap |
+| For review, to be merged, or for your answer | Nothing: no setting would change it |
+
+**Applying it:** select **Apply**, then confirm. It is refused if the setting
+has changed since, or if a newer report is out. **Put back** undoes it.
+
+**Whether it helped:** it takes two full weeks, 10 issues finished before the
+change, and 10 that began and finished after it. A report then compares that
+wait. A fall of a fifth or more helped, and a rise of a fifth or more made it
+worse. After six weeks without enough issues, or if you put it back or changed
+it again, the report says that it cannot tell. Nothing new is suggested until
+then.
+
 ### Progress comments
 
 While an Agent works an issue, AI Office keeps the issue told with one
