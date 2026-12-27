@@ -140,6 +140,16 @@ const breaksOf = (issues: readonly ScorecardEntry[]): number =>
     0,
   );
 
+/**
+ * How many Production Errors the Owner said the issues' work caused
+ * (Production Watch PRD, FR-459): counted once an issue, as breaks are.
+ */
+const errorsOf = (issues: readonly ScorecardEntry[]): number =>
+  issues.reduce(
+    (total, { productionErrors }) => total + (productionErrors ?? 0),
+    0,
+  );
+
 const mean = (values: readonly number[]): number | null =>
   values.length === 0
     ? null
@@ -193,6 +203,7 @@ export function workItemOf(
     ownerRounds: sum(rows, "ownerRounds"),
     defaultBranchBreaks: breaksOf(issues),
     meanTestStrength: testStrengthOf(rows),
+    productionErrors: errorsOf(issues),
     tokens,
     estimatedCostUsd: cost,
     tokensPerMergedIssue: merged === 0 ? null : Math.round(tokens / merged),
@@ -229,6 +240,7 @@ export function reviewItemOf(
     planFindingsRaised: sum(rows, "planFindingsRaised"),
     planFindingsAccepted: sum(rows, "planFindingsAccepted"),
     defaultBranchBreaks: breaksOf(issuesOf(rows)),
+    productionErrors: errorsOf(issuesOf(rows)),
     tokens: tokensOf(rows),
     estimatedCostUsd: costOf(rows),
   };

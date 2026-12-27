@@ -8,7 +8,7 @@ import {
 import type { QaFailure } from "../qa/report.ts";
 
 // The Regression Budgets in words: in QA's comment, and in the coder's
-// Handoff when one is over (their PRD, FR-506, FR-509).
+// Handoff when one is over (their PRD, FR-533, FR-536).
 
 const verdicts: Record<BudgetFinding["verdict"], string> = {
   within: "Within",
@@ -17,7 +17,7 @@ const verdicts: Record<BudgetFinding["verdict"], string> = {
   not_measured: "Not measured",
 };
 
-/** Their part of QA's comment on the pull request (FR-509). */
+/** Their part of QA's comment on the pull request (FR-536). */
 export const budgetsComment = ({
   baseSha,
   findings,
@@ -33,7 +33,7 @@ export const budgetsComment = ({
   ]),
 ];
 
-/** What fails the round (FR-506): each budget it is over, with its causes. */
+/** What fails the round (FR-533): each budget it is over, with its causes. */
 export const budgetFailures = (result: BudgetResult): QaFailure[] =>
   blockedBudgets(result).map(({ kind, text, causes }) => ({
     what: `${budgetKindNames[kind]} is over this Floor's Regression Budget. ${text}`,

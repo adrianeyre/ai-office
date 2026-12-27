@@ -288,7 +288,7 @@ function withDraft(
 ): GrillingSpec {
   const { phase } = spec;
   if (phase === "requirements" && given.requirements !== undefined) {
-    const { introduction, requirements } = given.requirements;
+    const { introduction, requirements, outcome } = given.requirements;
     return {
       ...spec,
       drafts: {
@@ -300,6 +300,8 @@ function withDraft(
             story,
             criteria: [...criteria],
           })),
+          // Whole each time, so one the Owner dropped is gone (FR-518).
+          ...(outcome == null ? {} : { outcome: { ...outcome } }),
         },
       },
     };

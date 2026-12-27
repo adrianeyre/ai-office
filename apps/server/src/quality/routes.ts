@@ -28,8 +28,8 @@ import {
 } from "../evidence/routes.ts";
 
 // What AI Office measured of each pull request (Test Strength PRD, FR-424;
-// Risk Score PRD, FR-434; Regression Budgets PRD, FR-509; Exploratory QA
-// PRD, FR-530), and what a Floor's settings show beside them. Only the
+// Risk Score PRD, FR-434; Regression Budgets PRD, FR-536; Exploratory QA
+// PRD, FR-557), and what a Floor's settings show beside them. Only the
 // Owner, signed in, is given any of it.
 
 export interface QualityRouteOptions {
@@ -52,13 +52,13 @@ export interface QualityRouteOptions {
   readonly lookBack?: LookBack | undefined;
 }
 
-/** What the Owner, and nobody else, decides of a flaky test (FR-515). */
+/** What the Owner, and nobody else, decides of a flaky test (FR-542). */
 export type QuarantineChoices = Pick<
   Quarantine,
   "tests" | "quarantine" | "keepBlocking" | "end"
 >;
 
-/** What the Owner decides of what Exploratory QA found (its PRD, FR-530). */
+/** What the Owner decides of what Exploratory QA found (its PRD, FR-557). */
 export type FindingChoices = Pick<ExploratoryQa, "accept" | "dismiss">;
 
 /** The Owner's choices, by the last part of their address. */

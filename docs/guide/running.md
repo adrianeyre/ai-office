@@ -699,6 +699,7 @@ back to a number of days, once the Owner confirms (`POST
 | Connection deliveries | Each Connection's log of what it sent (`connection_deliveries`); one still waiting to go stays | 1 day | 90 days | Connection deliveries |
 | Scorecard records | How each piece of work turned out, for the [Scorecard](ai-gateway.md#the-scorecard) (`scorecard_records`), by when it ended | 90 days | 365 days | Scorecard records |
 | Visual Evidence | Pull requests' [screenshots](issue-pipeline.md#visual-evidence) (`visual_evidence`, `visual_evidence_images`), by when they were taken | 1 day | 30 days | Visual Evidence |
+| Exploratory QA's findings | Those the Owner [decided](quality-gates.md#exploratory-qa), with their screenshots (`exploratory_findings`, `exploratory_recordings`), by when they were decided. One that still waits is always kept | 1 day | 30 days | Exploratory QA's findings |
 
 The kinds, what each always keeps and what is suggested are
 [retention](#retention)'s (`historyKindRetention` and
@@ -755,6 +756,7 @@ the Owner changes a period:
 | Connection deliveries | Connections' finished deliveries (`connection_deliveries`); those still waiting to go stay | 90 days | 1 day |
 | Scorecard records | The Scorecard's records (`scorecard_records`), by when their work ended (Scorecards PRD, FR-127): they outlive the events and requests they were built from | 365 days | 90 days |
 | Visual Evidence | Pull requests' screenshots (`visual_evidence`, `visual_evidence_images`), by when they were taken | 30 days | 1 day |
+| Exploratory QA's findings | Those the Owner decided, with their screenshots, by when they were decided | 30 days | 1 day |
 
 - **Manager chat attachments never sent** (`manager_chat_attachments`
   with no message) are deleted a day after they were uploaded, on the same
@@ -774,9 +776,9 @@ the Owner changes a period:
   switch in AI Settings' **Request history** card (see
   [Request history](ai-gateway.md#request-history-and-live-streams)).
 - **API.** `GET` and `PUT /api/office/retention` with
-  `{"requestBodiesDays","requestMetadataDays","activityDays","connectionDeliveriesDays","scorecardDays","visualEvidenceDays"}`
-  (a request without `scorecardDays` or `visualEvidenceDays` keeps its
-  default). Each change
+  `{"requestBodiesDays","requestMetadataDays","activityDays","connectionDeliveriesDays","scorecardDays","visualEvidenceDays","explorationsDays"}`
+  (a request without `scorecardDays`, `visualEvidenceDays` or
+  `explorationsDays` keeps its default). Each change
   is a `config.changed` event (`retention.requestBodiesDays`, …). The
   periods live in `office_settings`. What each run deleted is logged.
 

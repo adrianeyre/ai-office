@@ -388,6 +388,10 @@ what was asked:
   is longer than GitHub gives, the comment is ignored. It is never read
   as it stands.
 
+On a [Production Error](after-the-release.md#production-watch)'s issue,
+`@ai-office caused by #31` and `@ai-office cause unknown` keep your word on
+what caused it, and steer nothing.
+
 **What is ignored.** Anything else, and these in particular:
 
 - comments by anyone but the Owner login, collaborators included, even
@@ -1408,6 +1412,14 @@ twice.)
 A QA Agent paused at a Token Cap stops at its run's end, keeps the tests it
 committed, and its work waits, as the coder's does.
 
+#### What QA measures
+
+A Floor can have AI Office measure more of each pull request around QA's
+round, all off by default: [Test Strength](quality-gates.md#test-strength)
+and [Regression Budgets](quality-gates.md#regression-budgets) before QA
+reports, and [Exploratory QA](quality-gates.md#exploratory-qa) once it
+passes.
+
 ### Visual Evidence
 
 So the Owner can judge a visual change without running anything, QA also
@@ -1660,6 +1672,15 @@ Floor's **Merge Policy** is in its settings (`mergePolicy` in `PATCH
   Owner as with "send to me", the Notice saying why: "PR #2 awaiting your
   approval: not merged automatically, as CI check "test" failed.", linking
   the failed run.
+- **Merge automatically up to a Risk Score I choose**
+  (`auto_merge_up_to`, with `mergeUpTo` `low` or `medium`): as **Merge
+  automatically**, with every check and hold below, and one condition more:
+  the pull request's [Risk Score](quality-gates.md#risk-score) is no higher
+  than the one chosen, Low by default. A higher one goes to the Owner with
+  its reasons. On every other Floor the score is shown and decides nothing.
+- **A failure of only quarantined tests** does not count as failed CI, here
+  or for Merge Watch, once the Owner put them in
+  [Quarantine](quality-gates.md#flaky-tests).
 - **Commits after the approval.** QA's tests, the designer's fixes and
   the docs Agent's changes are pushed after the reviewers approved, and
   an approval counts only for the head it was given for. So when all that
@@ -1878,6 +1899,9 @@ Every step is in the Activity Feed (`merge_watch.broken`, `.check_rerun`,
 `.rerun_finished`, `.merge_held`, `.revert_opened`, `.chosen` and
 `.green`). The [Scorecard](ai-gateway.md#the-scorecard) counts a break
 only when it is certain.
+
+A green default branch can go on to staging by itself, and to production when
+you approve it: see [Deployments](deployments.md).
 
 ### The Manager's watchdog
 

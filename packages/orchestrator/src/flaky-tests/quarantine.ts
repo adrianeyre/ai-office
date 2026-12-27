@@ -5,7 +5,7 @@ import {
   type CheckRun,
   type GitHubApp,
   type RepositoryClient,
-  type WorkflowRun,
+  type ActionsRun,
 } from "@ai-office/github";
 import {
   createRedactor,
@@ -33,7 +33,7 @@ import { createAttemptReader, flakesOf, onlyTestsFailed } from "./attempts.ts";
 import type { FlakyTestRecord, FlakyTestStore } from "./store.ts";
 import { flakyIssue, flakyMarker, proposalNotice } from "./words.ts";
 
-// Flaky Test Quarantine (its PRD, FR-510 to FR-521; ADR 0035). On a Floor
+// Flaky Test Quarantine (its PRD, FR-537 to FR-548; ADR 0037). On a Floor
 // whose Owner named its test checks, AI Office reads the reports GitHub
 // Actions' runs uploaded, and keeps each test that both failed and passed
 // on one commit. Two such commits in 14 days propose a Quarantine to the
@@ -42,11 +42,11 @@ import { flakyIssue, flakyMarker, proposalNotice } from "./words.ts";
 // Only the Owner puts one in Quarantine or ends it: `quarantine`,
 // `keepBlocking` and `end` are called by the Owner's signed-in requests
 // alone, and no Agent, chat, label, comment, commit or report reaches them
-// (FR-515). A report only ever adds evidence. A Quarantine also ends by
+// (FR-542). A report only ever adds evidence. A Quarantine also ends by
 // itself, after 14 days or once its issue is closed.
 //
 // `allow` is what the Merge Policy and Merge Watch ask of a commit's
-// checks: which failures are only of tests in Quarantine (FR-517). The
+// checks: which failures are only of tests in Quarantine (FR-544). The
 // repository is as it was: the tests still run, and GitHub still shows the
 // check as failed.
 
@@ -83,11 +83,11 @@ export interface Quarantine {
   look(floorId: string): Promise<void>;
   /** The Floor's flaky tests, and how reading its reports last went. */
   tests(floorId: string): Promise<FlakyTests>;
-  /** The Owner approves a Quarantine (FR-516). */
+  /** The Owner approves a Quarantine (FR-543). */
   quarantine(floorId: string, id: string): Promise<void>;
-  /** The Owner keeps it blocking (FR-514). */
+  /** The Owner keeps it blocking (FR-541). */
   keepBlocking(floorId: string, id: string): Promise<void>;
-  /** The Owner ends a Quarantine (FR-516). */
+  /** The Owner ends a Quarantine (FR-543). */
   end(floorId: string, id: string): Promise<void>;
   /**
    * The check runs of a commit, without the failures that are only of
@@ -132,7 +132,7 @@ const maxRunsRead = 30;
 const maxProposals = 10;
 const maxTold = 1000;
 
-/** What the Owner may put in Quarantine: again, once it has ended (FR-516). */
+/** What the Owner may put in Quarantine: again, once it has ended (FR-543). */
 const mayQuarantine = ["proposed", "declined", "ended"] as const;
 
 export function createQuarantine(options: QuarantineOptions): Quarantine {
@@ -203,7 +203,7 @@ export function createQuarantine(options: QuarantineOptions): Quarantine {
   };
 
   /**
-   * Whether a test is in Quarantine at this moment (FR-516): its days are
+   * Whether a test is in Quarantine at this moment (FR-543): its days are
    * not over, and its issue is open.
    */
   const inForce = async (
@@ -233,14 +233,14 @@ export function createQuarantine(options: QuarantineOptions): Quarantine {
     return true;
   };
 
-  /** The evidence of the last 14 days (FR-512). */
+  /** The evidence of the last 14 days (FR-539). */
   const recent = (test: FlakyTestRecord): FlakyEvidence[] =>
     test.evidence.filter(
       ({ seenAt }) => Date.parse(seenAt) > now().getTime() - flakyDays * dayMs,
     );
 
   /**
-   * Proposes each test with enough evidence (FR-512, FR-514): one the Owner
+   * Proposes each test with enough evidence (FR-539, FR-541): one the Owner
    * decided on already, only on evidence that is new since.
    */
   const propose = async (floorId: string): Promise<void> => {
@@ -297,7 +297,7 @@ export function createQuarantine(options: QuarantineOptions): Quarantine {
   const readRun = async (
     floor: FloorRecord,
     client: RepositoryClient,
-    run: WorkflowRun,
+    run: ActionsRun,
   ): Promise<{ readonly tests: boolean; readonly report: boolean }> => {
     const jobs = await client.listWorkflowJobs(run.id);
     if (!jobs.some(({ name }) => floor.flakyChecks.includes(name))) {
@@ -334,7 +334,7 @@ export function createQuarantine(options: QuarantineOptions): Quarantine {
       const runs = await client.listWorkflowRuns(
         new Date(time - (deep ? flakyDays * dayMs : recentMs)),
       );
-      const key = (run: WorkflowRun) =>
+      const key = (run: ActionsRun) =>
         `${floor.id}/${String(run.id)}/${String(run.attempt)}`;
       const unread = runs.filter((run) => run.completed && !read.has(key(run)));
       let missing = false;

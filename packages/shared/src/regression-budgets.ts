@@ -4,7 +4,7 @@ import { z } from "zod";
 // accessibility and speed of the product, against the default branch it was
 // made from. The server and the web app share these.
 
-/** The most pages measured (FR-500). */
+/** The most pages measured (FR-527). */
 export const maxBudgetPages = 10;
 export const defaultBudgetPages = ["/"] as const;
 export const defaultBundlePercent = 5;
@@ -56,11 +56,11 @@ export const bundleKbSchema = z
   .min(0, { error: "The bundle limit is at least 0 kB." })
   .max(100_000, { error: "The bundle limit is at most 100,000 kB." });
 
-/** How many pull requests are measured before page speed may block (FR-505). */
+/** How many pull requests are measured before page speed may block (FR-532). */
 export const speedBlocksAfter = 20;
-/** How often each page is loaded on each side (FR-504). */
+/** How often each page is loaded on each side (FR-531). */
 export const speedLoads = 5;
-/** A page is slower past both of these (FR-504). */
+/** A page is slower past both of these (FR-531). */
 export const speedPercent = 20;
 export const speedMs = 200;
 

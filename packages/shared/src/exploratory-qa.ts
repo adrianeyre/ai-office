@@ -84,7 +84,7 @@ export const exploratoryErrorCodes = {
   decided: "exploratory_finding_decided",
 } as const;
 
-// What the Agent may do (FR-525; ADR 0036): one step from this list, and
+// What the Agent may do (FR-552; ADR 0036): one step from this list, and
 // nothing else, which AI Office performs in the browser.
 
 /** The keys it may press. */
@@ -139,7 +139,7 @@ export const explorerElementSchema = z.object({
 });
 export type ExplorerElement = z.infer<typeof explorerElementSchema>;
 
-/** What plain code counts as a fault (FR-527). */
+/** What plain code counts as a fault (FR-554). */
 export const explorerFaultKinds = [
   "page_error",
   "server_error",

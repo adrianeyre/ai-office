@@ -19,7 +19,7 @@ import {
 } from "./steps.ts";
 import type { NewFinding, RecordedShot } from "./store.ts";
 
-// Exploring an app (Exploratory QA PRD, FR-525 to FR-529; ADR 0036). The
+// Exploring an app (Exploratory QA PRD, FR-552 to FR-556; ADR 0036). The
 // Model is shown the page as text and names its next step; this performs
 // it, and plain code says whether something broke. What did is repeated
 // twice from the start, each time in a new browser session, and only what
@@ -119,7 +119,7 @@ export async function explore(options: ExploreOptions): Promise<Explored> {
     return act(opening);
   };
 
-  /** Repeats the steps twice; keeps what broke both times (FR-528). */
+  /** Repeats the steps twice; keeps what broke both times (FR-555). */
   const reproduce = async (faults: readonly ExplorerFault[]): Promise<void> => {
     const taken = [...steps];
     let left = [...faults];
@@ -213,7 +213,7 @@ export async function explore(options: ExploreOptions): Promise<Explored> {
       try {
         reply = await options.ask(prompt, signal);
       } catch (error) {
-        // Refused, perhaps, as its Agent reached a Token Cap (FR-526).
+        // Refused, perhaps, as its Agent reached a Token Cap (FR-553).
         const why = signal.aborted ? undefined : await options.halt();
         if (why === undefined) {
           throw error;
@@ -231,7 +231,7 @@ export async function explore(options: ExploreOptions): Promise<Explored> {
           ? stepOf(answer.value, page)
           : undefined;
       if (step === undefined) {
-        // Nothing outside the list is performed (FR-525).
+        // Nothing outside the list is performed (FR-552).
         useless += 1;
         note = answer.ok
           ? "Your last answer named an element that is not on the page."

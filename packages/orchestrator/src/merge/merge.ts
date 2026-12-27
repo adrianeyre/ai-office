@@ -132,10 +132,10 @@ import {
 //   as it waives the Floor's policy, and nothing else.
 //
 // A failed check blocks a merge, unless every test that failed in it is one
-// the Owner put in Quarantine (Flaky Test Quarantine PRD, FR-517, FR-518):
+// the Owner put in Quarantine (Flaky Test Quarantine PRD, FR-544, FR-545):
 // then it counts as if it had passed, and the Notice says which were
 // ignored. GitHub's branch protection is as it was: a merge it refuses goes
-// to the Owner (FR-519).
+// to the Owner (FR-546).
 //
 // On every Floor, whatever its policy, the pull request's Risk Score is
 // worked out for the Owner to see (FR-434). It is worked out alongside:
@@ -228,7 +228,7 @@ export interface MergeFlowOptions {
   readonly sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   /**
    * Which failed checks are only of tests the Owner put in Quarantine
-   * (Flaky Test Quarantine PRD, FR-517, FR-518): they block nothing.
+   * (Flaky Test Quarantine PRD, FR-544, FR-545): they block nothing.
    * Without it every failure blocks.
    */
   readonly quarantine?: Pick<Quarantine, "allow">;
@@ -532,7 +532,7 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
     };
   };
 
-  /** What a Notice says of the failures ignored (FR-518). */
+  /** What a Notice says of the failures ignored (FR-545). */
   const quarantined = (ignored: readonly IgnoredCheck[]) =>
     ignored.length === 0
       ? {}

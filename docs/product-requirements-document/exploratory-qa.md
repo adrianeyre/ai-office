@@ -44,16 +44,16 @@ Settled on 2026-12-27:
 
 ## 6. Functional requirements
 
-- **FR-522 (the setting):** off on every Floor until its Owner turns it on, with its time limit (5 to 60 minutes, 15 by default) and token limit (200,000 by default). It needs a QA Agent and the Start command and Port that Previews use. Floor Settings says which is missing.
-- **FR-523 (when):** once QA passes, once for each head commit, one at a time in the Office. The pull request moves on meanwhile, and nothing waits for it.
-- **FR-524 (only the Preview):** the head runs in a container of its own, as a Preview does ([ADR 0025](../architectural-decision-record/0025-previews-are-served-from-a-domain-of-their-own.md)): no Gateway Key, no GitHub token, only the Floor Secrets ticked for **Preview**, and the same network rules. The browser runs in that container and refuses every address but the app's.
-- **FR-525 (what the Agent does):** its Model reads the page as text and chooses the next step from a fixed list: open a path, click, double-click, type, press a key, go back or reload. AI Office performs it. The Agent runs no command and no code of its own ([ADR 0036](../architectural-decision-record/0036-exploratory-qa-chooses-actions-and-ai-office-performs-them.md)).
-- **FR-526 (limits):** it stops at its time limit or its token limit, whichever comes first, and when its Agent is paused at a Token Cap. What it found by then is kept.
-- **FR-527 (what counts):** something plain code can see: an uncaught error in the page, a server error (HTTP 500 to 599), a page that crashes or stops answering, or a page left blank.
-- **FR-528 (twice):** plain code repeats the steps twice, each time in a new browser session. Only a finding seen both times is reported.
-- **FR-529 (the recording):** a screenshot after each step of the second repeat. It is kept behind the Owner's sign-in until the finding is decided, and then for 30 days by default, in the **Retention** and **Storage** cards.
-- **FR-530 (the Owner decides):** a Notice says how many findings wait, and the pull request's page lists them. **File an issue** makes one an issue with its steps, and **Dismiss** closes it. An issue is worked only once the Owner hands it over, as any other.
-- **FR-531 (recorded):** starting, ending and each decision are events in the Activity Feed.
+- **FR-549 (the setting):** off on every Floor until its Owner turns it on, with its time limit (5 to 60 minutes, 15 by default) and token limit (200,000 by default). It needs a QA Agent and the Start command and Port that Previews use. Floor Settings says which is missing.
+- **FR-550 (when):** once QA passes, once for each head commit, one at a time in the Office. The pull request moves on meanwhile, and nothing waits for it.
+- **FR-551 (only the Preview):** the head runs in a container of its own, as a Preview does ([ADR 0025](../architectural-decision-record/0025-previews-are-served-from-a-domain-of-their-own.md)): no Gateway Key, no GitHub token, only the Floor Secrets ticked for **Preview**, and the same network rules. The browser runs in that container and refuses every address but the app's.
+- **FR-552 (what the Agent does):** its Model reads the page as text and chooses the next step from a fixed list: open a path, click, double-click, type, press a key, go back or reload. AI Office performs it. The Agent runs no command and no code of its own ([ADR 0036](../architectural-decision-record/0036-exploratory-qa-chooses-actions-and-ai-office-performs-them.md)).
+- **FR-553 (limits):** it stops at its time limit or its token limit, whichever comes first, and when its Agent is paused at a Token Cap. What it found by then is kept.
+- **FR-554 (what counts):** something plain code can see: an uncaught error in the page, a server error (HTTP 500 to 599), a page that crashes or stops answering, or a page left blank.
+- **FR-555 (twice):** plain code repeats the steps twice, each time in a new browser session. Only a finding seen both times is reported.
+- **FR-556 (the recording):** a screenshot after each step of the second repeat. It is kept behind the Owner's sign-in until the finding is decided, and then for 30 days by default, in the **Retention** and **Storage** cards.
+- **FR-557 (the Owner decides):** a Notice says how many findings wait, and the pull request's page lists them. **File an issue** makes one an issue with its steps, and **Dismiss** closes it. An issue is worked only once the Owner hands it over, as any other.
+- **FR-558 (recorded):** starting, ending and each decision are events in the Activity Feed.
 
 ## 7. Verification
 
@@ -63,8 +63,8 @@ Settled on 2026-12-27:
 
 ## 8. Split into issues
 
-1. The settings, the container and its browser, and the limits (FR-522 to FR-526).
-2. Reproducing faults and keeping their recordings (FR-527 to FR-529).
-3. The Owner's decisions (FR-530, FR-531).
+1. The settings, the container and its browser, and the limits (FR-549 to FR-553).
+2. Reproducing faults and keeping their recordings (FR-554 to FR-556).
+3. The Owner's decisions (FR-557, FR-558).
 
 All three were built together in #244.

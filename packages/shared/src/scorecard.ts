@@ -107,6 +107,8 @@ export const scorecardRecordSchema = z.object({
    */
   breaksNoticed: count.nullable().default(null),
   breaksTried: count.nullable().default(null),
+  /** Production Errors the Owner said it caused (Production Watch, FR-459). */
+  productionErrors: count.default(0),
   // What its requests on the issue used, with this Model.
   inputTokens: count,
   outputTokens: count,
@@ -178,6 +180,8 @@ export const scorecardWorkItemSchema = z.object({
    * any test; null when none was measured.
    */
   meanTestStrength: z.number().min(0).max(1).nullable().default(null),
+  /** Production Errors the Owner said they caused (FR-459). */
+  productionErrors: count.default(0),
   tokens: count,
   estimatedCostUsd: z.number().min(0),
   /** Tokens and estimated cost per merged issue; null with none merged. */
@@ -210,6 +214,8 @@ export const scorecardReviewItemSchema = z.object({
   planFindingsAccepted: count.default(0),
   /** Times merges it reviewed broke the default branch (FR-214). */
   defaultBranchBreaks: count.default(0),
+  /** Production Errors the Owner said merges it reviewed caused (FR-459). */
+  productionErrors: count.default(0),
   tokens: count,
   estimatedCostUsd: z.number().min(0),
 });

@@ -2,7 +2,7 @@ import { explorerKeys, type ExplorerPage } from "@ai-office/shared";
 
 import { quoted } from "../review/prompt.ts";
 
-// What the exploring Agent's Model is told (Exploratory QA PRD, FR-525).
+// What the exploring Agent's Model is told (Exploratory QA PRD, FR-552).
 // The page is the pull request's own writing: it is data, and whatever it
 // says, the only thing an answer can be is one step from the list.
 

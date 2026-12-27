@@ -13,7 +13,7 @@ import {
   withoutHash,
 } from "./compare.ts";
 
-// The Regression Budgets' rules (their PRD, FR-501 to FR-505, §7): each
+// The Regression Budgets' rules (their PRD, FR-528 to FR-532, §7): each
 // limit at, below and above it.
 
 const bundle = (files: Record<string, number>): BundleMeasure => ({
@@ -22,7 +22,7 @@ const bundle = (files: Record<string, number>): BundleMeasure => ({
 });
 const limits = { percent: 5, kb: 10 };
 
-describe("bundle size (FR-501, FR-502)", () => {
+describe("bundle size (FR-528, FR-529)", () => {
   it.each([
     // [before, after, verdict]: past 5% is over 210,000, past 10 kB as well.
     [200_000, 210_000, "within"],
@@ -128,7 +128,7 @@ const page = (changes: Partial<PageMeasure> = {}): PageMeasure => ({
   ...changes,
 });
 
-describe("accessibility (FR-503)", () => {
+describe("accessibility (FR-530)", () => {
   const icon = ["button.icon", '<button class="icon">'] as const;
   const other = ["#pay", '<button id="pay">'] as const;
 
@@ -208,7 +208,7 @@ describe("accessibility (FR-503)", () => {
   });
 });
 
-describe("page speed (FR-504, FR-505)", () => {
+describe("page speed (FR-531, FR-532)", () => {
   const speed = (was: number, is: number, blocks = false) =>
     compareSpeed(
       [page({ loads: [was, was, was, was, was] })],

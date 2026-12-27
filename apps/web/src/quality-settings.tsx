@@ -34,7 +34,7 @@ import { sessionQuery } from "./session.ts";
 
 // A Floor's checks on its pull requests' quality, each off until the Owner
 // turns it on: Test Strength (its PRD, FR-423), Regression Budgets (their
-// PRD, FR-498 to FR-505) and Exploratory QA (its PRD, FR-522). Each card
+// PRD, FR-525 to FR-532) and Exploratory QA (its PRD, FR-549). Each card
 // says what the Floor still lacks for it, as the server would refuse it.
 
 /** Saves some of a Floor's settings; resolves with why it did not. */

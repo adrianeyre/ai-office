@@ -57,7 +57,7 @@ const missingApp = (floor: QualitySettings): string[] => [
 /**
  * What a Floor lacks for each of these to be turned on, in words; empty
  * when it has everything (Test Strength PRD, FR-423; Regression Budgets
- * PRD, FR-498; Exploratory QA PRD, FR-522). Floor Settings says it, and
+ * PRD, FR-525; Exploratory QA PRD, FR-549). Floor Settings says it, and
  * the server refuses to turn one on without it.
  */
 export const missingForQuality = {
@@ -94,7 +94,7 @@ export const missingForQuality = {
  * Why a change to a Floor's settings is refused, or undefined: turning one
  * of these on without what it needs, Test Strength straight to Required
  * (it starts at Report only), or page speed blocking before enough pull
- * requests were measured (FR-505).
+ * requests were measured (FR-532).
  */
 export function qualityRefusal(
   before: QualitySettings,

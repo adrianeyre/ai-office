@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Proposed |
+| **Status** | Built: issues #218 to #220 (2026-12-27) |
 | **Label** | `prd:risk-score` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

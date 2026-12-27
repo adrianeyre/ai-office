@@ -13,6 +13,7 @@ import {
 } from "@ai-office/gateway";
 import {
   outboundProxyPasswordContext,
+  serviceTokenContext,
   webhookSecretContext,
 } from "@ai-office/orchestrator";
 import {
@@ -147,6 +148,12 @@ export const sealedColumns: readonly SealedColumn[] = [
     key: "id",
     column: "value",
     context: floorSecretValueContext,
+  },
+  {
+    table: "service_tokens",
+    key: "id",
+    column: "value",
+    context: serviceTokenContext,
   },
   {
     table: "google_sign_in",

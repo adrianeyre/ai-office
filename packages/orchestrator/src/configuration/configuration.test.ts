@@ -38,6 +38,27 @@ import {
 // Templates (FR-101), which wait for review once imported.
 
 /** An AI Account's key, as the server registers it with the redactor. */
+/** A Floor's own workflow and services; their tokens are never in a file. */
+const services = {
+  deployments: {
+    workflow: "deploy.yml",
+    production: "live",
+    staging: "staging",
+  },
+  productionWatch: {
+    address: "https://sentry.io",
+    organization: "acme",
+    project: "web-shop",
+    environment: "production",
+    dailyLimit: 7,
+  },
+  stagedRollouts: {
+    address: "https://unleash.example.com",
+    project: "default",
+    environment: "production",
+  },
+};
+
 const aiAccountKey = "sk-ant-api03-configuration-export-test-0123456789abcdef";
 
 function memoryPrices(): ModelPriceOverrides {
@@ -254,6 +275,9 @@ async function configure(source: Office): Promise<void> {
     ],
     planApproval: false,
     freshStartThreshold: 90,
+    // Deployments, Production Watch and Staged Rollouts (FR-435, FR-449,
+    // FR-506).
+    ...services,
     gitIdentity: { name: "Web Shop", email: "shop@company.example" },
     requiredReviewerAgentIds: [reviewer.id],
   });
@@ -678,6 +702,12 @@ const cases: Case[] = [
         { period: "daily", amount: 5, currency: "GBP", limitUsd: 6.5 },
       ]);
       expect(floor("blog")?.spendCaps).toEqual([]);
+      expect(floor("web-shop")).toMatchObject(services);
+      expect(floor("blog")).toMatchObject({
+        deployments: null,
+        productionWatch: null,
+        stagedRollouts: null,
+      });
       expect(floor("web-shop")?.agents).toHaveLength(5);
       // Fresh Start thresholds (FR-86): the Floor's, and an Agent's own.
       expect(floor("web-shop")?.freshStartThreshold).toBe(90);

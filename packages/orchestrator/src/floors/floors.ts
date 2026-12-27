@@ -147,7 +147,7 @@ export interface FloorsOptions {
   readonly aiAccountProviders?: () => Promise<ReadonlySet<string>>;
   /**
    * How many of a Floor's pull requests had their page speed measured,
-   * which letting it block needs (Regression Budgets PRD, FR-505).
+   * which letting it block needs (Regression Budgets PRD, FR-532).
    */
   readonly speedMeasured?: (floorId: string) => Promise<number>;
   readonly now?: () => Date;

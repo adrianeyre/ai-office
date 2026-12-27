@@ -26,7 +26,7 @@ import { useEventStream } from "./event-stream.ts";
 import { useSaveFloor } from "./quality-settings.tsx";
 import { sessionQuery } from "./session.ts";
 
-// A Floor's flaky tests (Flaky Test Quarantine PRD, FR-510 to FR-520): the
+// A Floor's flaky tests (Flaky Test Quarantine PRD, FR-537 to FR-547): the
 // CI checks that run its tests, whether their reports can be read, the
 // tests waiting for the Owner, those in Quarantine and those that were.
 

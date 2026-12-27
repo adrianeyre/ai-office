@@ -455,7 +455,7 @@ describe("a Low score lifts no check and no hold (FR-432)", () => {
   });
 });
 
-describe("a failure of only quarantined tests (Quarantine PRD, FR-517 to FR-519)", () => {
+describe("a failure of only quarantined tests (Quarantine PRD, FR-544 to FR-546)", () => {
   const flaky = "cart.test.ts > adds an item";
   /** Quarantine, as it answers when every failure of "test" is flaky. */
   const quarantine: Options["quarantine"] = {
@@ -490,7 +490,7 @@ describe("a failure of only quarantined tests (Quarantine PRD, FR-517 to FR-519)
     expect((await setup.titles())[0]).toContain('CI check "test" failed');
   });
 
-  it("goes to the Owner when branch protection refuses it, and nothing gets round it (FR-519)", async () => {
+  it("goes to the Owner when branch protection refuses it, and nothing gets round it (FR-546)", async () => {
     const setup = await setUp({
       ci: "failure",
       quarantine,

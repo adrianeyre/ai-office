@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { flakesOf, onlyTestsFailed, type Attempt } from "./attempts.ts";
 
-// What a run's attempts show (Flaky Test Quarantine PRD, FR-512), and each
-// condition on ignoring a failed check (FR-517, §7).
+// What a run's attempts show (Flaky Test Quarantine PRD, FR-539), and each
+// condition on ignoring a failed check (FR-544, §7).
 
 const at = (second: number) =>
   new Date(Date.UTC(2026, 11, 27, 9, 0, second)).toISOString();
@@ -39,7 +39,7 @@ const attempt = (
   jobs: readonly WorkflowJob[] = [job({ attempt: number })],
 ): Attempt => ({ number, jobs, reports });
 
-describe("a flaky test (FR-512)", () => {
+describe("a flaky test (FR-539)", () => {
   it("failed in one attempt and passed in another, either way round", () => {
     const failing = report({ cart: "failed", pay: "passed" });
     const passing = report({ cart: "passed", pay: "passed" });
@@ -111,7 +111,7 @@ describe("a flaky test (FR-512)", () => {
   });
 });
 
-describe("a check that only tests failed (FR-517)", () => {
+describe("a check that only tests failed (FR-544)", () => {
   const failing = report({ cart: "failed", pay: "passed" });
 
   it("names them", () => {

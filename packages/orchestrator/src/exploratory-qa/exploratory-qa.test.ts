@@ -13,7 +13,7 @@ import {
 import { brokenShop, finish, minusOne, tinyJpeg } from "./fake-explorer.ts";
 import { findingMarker } from "./words.ts";
 
-// Exploratory QA on a Floor (its PRD, §5 and FR-522 to FR-531): when it
+// Exploratory QA on a Floor (its PRD, §5 and FR-549 to FR-558): when it
 // runs, what it is given, how it ends, and what the Owner decides.
 
 let floor: ExploredFloor | undefined;
@@ -52,7 +52,7 @@ const found = async (stores?: OfficeStores) => {
   return { on, finding: findings[0] ?? expect.fail("There is a finding.") };
 };
 
-describe("when it explores (FR-522, FR-523)", () => {
+describe("when it explores (FR-549, FR-550)", () => {
   it.each([
     ["it is off, as on every new Floor", { exploratoryQa: false }],
     ["the Floor has no Start command", { previewCommand: "" }],
@@ -100,7 +100,7 @@ describe("when it explores (FR-522, FR-523)", () => {
   });
 });
 
-describe("how it ends (FR-526)", () => {
+describe("how it ends (FR-553)", () => {
   it("at the Floor's token limit, with the tokens its Model says it used", async () => {
     const on = await explored({ settings: { exploratoryTokens: 10_000 } });
     on.model.answer(
@@ -213,7 +213,7 @@ describe("how it ends (FR-526)", () => {
   });
 });
 
-describe("what the Owner decides (FR-530, FR-531)", () => {
+describe("what the Owner decides (FR-557, FR-558)", () => {
   it("is told by a Notice how many wait, and nothing of the pull request changes", async () => {
     const { on, finding } = await found();
     expect(finding).toMatchObject({
@@ -230,7 +230,7 @@ describe("what the Owner decides (FR-530, FR-531)", () => {
       details: "- The server failed: 500 POST /cart",
       links: [{ url: "http://localhost:3045/floors/web-shop/pull-requests/2" }],
     });
-    // Its recording, a screenshot for each step (FR-529).
+    // Its recording, a screenshot for each step (FR-556).
     expect(finding.recording).toHaveLength(finding.steps.length);
     const [shot = ""] = finding.recording;
     expect(await on.stores.explorations.recording(floorId, shot)).toEqual({

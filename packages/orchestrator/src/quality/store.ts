@@ -16,7 +16,7 @@ import { and, asc, count, desc, eq } from "drizzle-orm";
 
 // What AI Office measured of each pull request: its Test Strength (its PRD,
 // FR-420 to FR-424), what it does to the Regression Budgets (their PRD,
-// FR-507) and its Risk Score (its PRD, FR-425 to FR-430). In the database,
+// FR-534) and its Risk Score (its PRD, FR-425 to FR-430). In the database,
 // or in memory for tests.
 
 export interface NewTestStrength extends Omit<TestStrengthRecord, "createdAt"> {
@@ -24,7 +24,7 @@ export interface NewTestStrength extends Omit<TestStrengthRecord, "createdAt"> {
   readonly createdAt: Date;
 }
 
-/** What identifies a measurement of the Regression Budgets (FR-507). */
+/** What identifies a measurement of the Regression Budgets (FR-534). */
 export interface BudgetKey {
   readonly floorId: string;
   readonly issue: number;
@@ -36,7 +36,7 @@ export interface BudgetKey {
 
 export interface NewBudgetResult
   extends BudgetKey, Pick<BudgetRecord, "findings" | "pullRequest"> {
-  /** Whether its page speed was measured (FR-505). */
+  /** Whether its page speed was measured (FR-532). */
   readonly speedMeasured: boolean;
   readonly createdAt: Date;
 }
@@ -61,7 +61,7 @@ export interface QualityStore {
     pullRequest: number,
   ): Promise<TestStrengthRecord[]>;
 
-  /** Keeps a result, unless the same was measured already (FR-507). */
+  /** Keeps a result, unless the same was measured already (FR-534). */
   recordBudgets(result: NewBudgetResult): Promise<void>;
   /** The result measured for exactly this, if there is one. */
   budgets(key: BudgetKey): Promise<BudgetRecord | undefined>;

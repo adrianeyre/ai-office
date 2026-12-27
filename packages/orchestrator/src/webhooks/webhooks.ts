@@ -26,6 +26,7 @@ import type { Batches } from "../batches/batches.ts";
 import type { FloorStore } from "../floors/store.ts";
 import type { Intake } from "../intake/intake.ts";
 import type { MergeFlow } from "../merge/merge.ts";
+import type { Deployments } from "../deployments/deployments.ts";
 import type { MergeWatch } from "../merge-watch/merge-watch.ts";
 import type { OfficeSettingsStore } from "../office/settings.ts";
 import type { OwnerComments } from "../owner-comments/owner-comments.ts";
@@ -99,6 +100,8 @@ export interface WebhookTargets {
   readonly batches?: Pick<Batches, "trigger">;
   readonly merge?: Pick<MergeFlow, "ciChanged">;
   readonly mergeWatch?: Pick<MergeWatch, "changed">;
+  /** Looked at with Merge Watch, whose result it waits for. */
+  readonly deployments?: Pick<Deployments, "changed">;
   readonly ownerComments?: Pick<OwnerComments, "received">;
 }
 
@@ -330,6 +333,7 @@ export function createGitHubWebhooks(options: {
           }
         } else if (action === "merge-watch") {
           targets.mergeWatch?.changed(floor.id);
+          targets.deployments?.changed(floor.id);
         } else {
           targets.merge?.ciChanged(floor.id);
         }

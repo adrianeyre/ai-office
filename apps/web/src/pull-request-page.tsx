@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header.tsx";
 
 import { floorQuery } from "./floors.ts";
+import { ReachedEnvironments, useLiveDeployments } from "./deployments.tsx";
 import { OpenPreview } from "./preview.tsx";
 import { PullRequestQualityView } from "./pull-request-quality.tsx";
 import { evidenceQuery, VisualEvidenceView } from "./visual-evidence.tsx";
@@ -23,6 +24,7 @@ export function PullRequestPage({
   const { data: floor } = useQuery(floorQuery(floorId));
   const { data } = useQuery(evidenceQuery(floorId, pullRequest));
   const known = data?.pullRequest;
+  useLiveDeployments(floorId);
   return (
     <section className="space-y-6">
       <PageHeader
@@ -51,6 +53,7 @@ export function PullRequestPage({
         <OpenPreview floorId={floorId} pullRequest={pullRequest} />
       )}
       <PullRequestQualityView floorId={floorId} pullRequest={pullRequest} />
+      <ReachedEnvironments floorId={floorId} pullRequest={pullRequest} />
       <VisualEvidenceView
         floorId={floorId}
         pullRequest={pullRequest}

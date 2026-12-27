@@ -23,8 +23,8 @@ import { RiskLookBack } from "./risk-look-back.tsx";
 import { sessionQuery } from "./session.ts";
 
 // A Floor's quality checks in its settings: Test Strength (its PRD, FR-423),
-// Regression Budgets (FR-498, FR-505), Exploratory QA (FR-522), flaky tests
-// (FR-510 to FR-520) and the look back beside the Merge Policy (Risk Score
+// Regression Budgets (FR-525, FR-532), Exploratory QA (FR-549), flaky tests
+// (FR-537 to FR-547) and the look back beside the Merge Policy (Risk Score
 // PRD, FR-434), against a stubbed server.
 
 const at = "2026-12-26T09:00:00.000Z";
@@ -227,7 +227,7 @@ describe("the Regression Budgets card", () => {
     ]);
   });
 
-  it("lets page speed block only once 20 pull requests were measured (FR-505)", async () => {
+  it("lets page speed block only once 20 pull requests were measured (FR-532)", async () => {
     const floor = floorOf();
     show(floor, { speedMeasured: 7 }, <RegressionBudgetsCard floor={floor} />);
     expect(
@@ -248,7 +248,7 @@ describe("the Regression Budgets card", () => {
 });
 
 describe("the Exploratory QA card", () => {
-  it("says which of the QA Agent, Start command and Port is missing (FR-522)", async () => {
+  it("says which of the QA Agent, Start command and Port is missing (FR-549)", async () => {
     const floor = floorOf({ previewCommand: "pnpm start" });
     show(floor, {}, <ExploratoryQaCard floor={floor} />);
     expect(await screen.findByText("It needs a Port first.")).toBeDefined();
@@ -307,7 +307,7 @@ describe("the Flaky tests card", () => {
     expect(sent).toEqual([[patched, { flakyChecks: ["test", "e2e"] }]]);
   });
 
-  it("says when the permission is missing or no run has a report (FR-511)", async () => {
+  it("says when the permission is missing or no run has a report (FR-538)", async () => {
     const floor = floorOf({ flakyChecks: ["test"] });
     show(
       floor,
@@ -324,7 +324,7 @@ describe("the Flaky tests card", () => {
     expect(await screen.findByText(/has uploaded a report/)).toBeDefined();
   });
 
-  it("lists each with its evidence, and takes the Owner's choice (FR-514, FR-520)", async () => {
+  it("lists each with its evidence, and takes the Owner's choice (FR-541, FR-547)", async () => {
     const floor = floorOf({ flakyChecks: ["test"] });
     const sent = show(
       floor,

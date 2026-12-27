@@ -16,7 +16,7 @@ import {
   type ScenarioOptions,
 } from "../work/scenario.ts";
 
-// Regression Budgets end to end (their PRD, §5 and FR-498 to FR-509): both
+// Regression Budgets end to end (their PRD, §5 and FR-525 to FR-536): both
 // sides are really built and served, in throwaway copies of the scenario's
 // repository; only the browser is a stand-in (`fake-browser.ts`).
 
@@ -210,7 +210,7 @@ describe("Regression Budgets", () => {
     expect(await labelsOf(current, 1)).toContain("ready-to-merge");
   });
 
-  it("fail the round of a slower page once the Owner lets speed block (FR-505)", async () => {
+  it("fail the round of a slower page once the Owner lets speed block (FR-532)", async () => {
     const current = await run(
       {
         coderFiles: {
@@ -255,7 +255,7 @@ describe("Regression Budgets", () => {
     expect(await labelsOf(current, 1)).toContain("ready-to-merge");
   });
 
-  it("are never measured twice for the same commit, base and settings (FR-507)", async () => {
+  it("are never measured twice for the same commit, base and settings (FR-534)", async () => {
     const current = await run();
     expect(builds(current)).toBe(2);
     const floor = await current.stores.floors.get("web-shop");
@@ -282,7 +282,7 @@ describe("Regression Budgets", () => {
     expect(builds(current)).toBe(4);
   });
 
-  it("change no branch, and leave QA's copy as it was (FR-509)", async () => {
+  it("change no branch, and leave QA's copy as it was (FR-536)", async () => {
     const current = await run();
     expect(
       await gitIn(

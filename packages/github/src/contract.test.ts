@@ -1177,6 +1177,103 @@ for (const target of [inMemory, overHttp, realApp]) {
         },
       );
 
+      it.runIf(target.scenario === true)(
+        "starts a workflow, finds its run by its title and follows it, only where it may",
+        async () => {
+          const { fake } = harness;
+          if (fake === undefined) {
+            throw new Error("The target has no scenario API.");
+          }
+          const { defaultBranch } = await repo.get();
+          const file = `deploy-${run}.yml`;
+          fake.pushCommit(harness.repository, defaultBranch, {
+            files: {
+              [`.github/workflows/${file}`]: [
+                "name: Deploy",
+                "run-name: Deploy ${{ inputs.deployment_id }}",
+                "on:",
+                "  workflow_dispatch:",
+                "    inputs:",
+                "      deployment_id:",
+                "        required: true",
+              ].join("\n"),
+            },
+          });
+          const since = new Date();
+          const options = {
+            ref: defaultBranch,
+            inputs: { deployment_id: "d-1" },
+          };
+          fake.grantPermissions(harness.repository, { actions: "read" });
+          const reader = harness.reconnect?.() ?? repo;
+          expect(await reader.mayRunWorkflows()).toBe(false);
+          await rejectsWith(reader.runWorkflow(file, options), 403);
+
+          fake.grantPermissions(harness.repository, { actions: "write" });
+          const granted = harness.reconnect?.() ?? repo;
+          expect(await granted.mayRunWorkflows()).toBe(true);
+          await granted.runWorkflow(file, options);
+          await rejectsWith(granted.runWorkflow("none.yml", options), 404);
+          await rejectsWith(
+            granted.runWorkflow(file, { ...options, inputs: { other: "x" } }),
+            422,
+          );
+          const runs = await granted.workflowRuns(file, since);
+          expect(runs).toEqual([
+            expect.objectContaining({
+              title: "Deploy d-1",
+              status: "queued",
+              conclusion: null,
+            }),
+          ]);
+          const id = runs[0]?.id ?? 0;
+          fake.moveWorkflowRun(harness.repository, id, { status: "waiting" });
+          expect((await granted.workflowRun(id)).status).toBe("waiting");
+          fake.moveWorkflowRun(harness.repository, id, {
+            conclusion: "success",
+          });
+          expect(await granted.workflowRun(id)).toMatchObject({
+            status: "completed",
+            conclusion: "success",
+          });
+          await rejectsWith(granted.workflowRun(999_999_999), 404);
+        },
+      );
+
+      it.runIf(target.scenario === true)(
+        "lists the pull requests merged since a time, with when and as what",
+        async () => {
+          const { fake } = harness;
+          if (fake === undefined) {
+            throw new Error("The target has no scenario API.");
+          }
+          const { defaultBranch } = await repo.get();
+          const mergeOne = async (title: string) => {
+            const branch = `merged-${title}-${run}`;
+            fake.pushCommit(harness.repository, branch);
+            const { number } = await repo.createPullRequest({
+              title,
+              body: "",
+              head: branch,
+              base: defaultBranch,
+            });
+            return {
+              number,
+              mergeSha: fake.mergePullRequest(harness.repository, number),
+            };
+          };
+          await mergeOne("before");
+          const earlier = await repo.pullRequestsMergedSince(new Date(0));
+          const since = new Date(
+            Date.parse(earlier.at(-1)?.mergedAt ?? "") + 1,
+          );
+          const after = await mergeOne("after");
+          expect(await repo.pullRequestsMergedSince(since)).toEqual([
+            expect.objectContaining({ ...after, title: "after" }),
+          ]);
+        },
+      );
+
       it("fails with GitHub's status for what does not exist", async () => {
         await rejectsWith(repo.getIssue(999_999_999), 404);
         await rejectsWith(repo.getPullRequest(999_999_999), 404);

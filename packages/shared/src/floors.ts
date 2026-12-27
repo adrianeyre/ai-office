@@ -16,6 +16,7 @@ import {
   defaultCorrectionsDay,
   defaultCorrectionsTime,
 } from "./corrections-schedule.ts";
+import { deploymentSettingsSchema } from "./deployments.ts";
 import { gitIdentitySchema } from "./git-identity.ts";
 import { previewCommandSchema, previewPortSchema } from "./previews.ts";
 import {
@@ -45,6 +46,14 @@ import {
   testStrengthMinutesSchema,
   testStrengthSettingSchema,
 } from "./test-strength.ts";
+import {
+  productionWatchChoiceSchema,
+  productionWatchSettingsSchema,
+} from "./production-watch.ts";
+import {
+  stagedRolloutChoiceSchema,
+  stagedRolloutSettingsSchema,
+} from "./staged-rollouts.ts";
 import { tokenCapSchema } from "./token-caps.ts";
 
 // Floors and their settings (PRD §6.2), as the API sends and takes them.
@@ -200,24 +209,24 @@ export const floorSettingsSchema = z.object({
   testStrength: testStrengthSettingSchema,
   /** How long measuring it may take, in minutes (FR-419). */
   testStrengthMinutes: testStrengthMinutesSchema,
-  /** Whether Regression Budgets are measured (their PRD, FR-498). */
+  /** Whether Regression Budgets are measured (their PRD, FR-525). */
   regressionBudgets: z.boolean(),
-  /** Builds its bundle, and where to (FR-498, FR-501); empty for none. */
+  /** Builds its bundle, and where to (FR-525, FR-528); empty for none. */
   budgetBuildCommand: budgetBuildCommandSchema,
   budgetBuildOutput: budgetBuildOutputSchema,
-  /** The pages measured (FR-500). */
+  /** The pages measured (FR-527). */
   budgetPages: budgetPagesSchema,
-  /** The bundle blocks once it grows past both (FR-501). */
+  /** The bundle blocks once it grows past both (FR-528). */
   budgetBundlePercent: bundlePercentSchema,
   budgetBundleKb: bundleKbSchema,
-  /** Whether a slower page blocks rather than warns (FR-505). */
+  /** Whether a slower page blocks rather than warns (FR-532). */
   budgetSpeedBlocks: z.boolean(),
   /**
-   * The CI checks that run its tests (Flaky Test Quarantine PRD, FR-510);
+   * The CI checks that run its tests (Flaky Test Quarantine PRD, FR-537);
    * none reads no reports and ignores no failure.
    */
   flakyChecks: flakyChecksSchema,
-  /** Whether its QA Agent explores Previews (Exploratory QA PRD, FR-522). */
+  /** Whether its QA Agent explores Previews (Exploratory QA PRD, FR-549). */
   exploratoryQa: z.boolean(),
   exploratoryMinutes: exploratoryMinutesSchema,
   exploratoryTokens: exploratoryTokensSchema,
@@ -319,6 +328,15 @@ export const floorSettingsSchema = z.object({
   correctionsTokenCap: tokenCap,
   /** The Security Alerts issues are filed for (Security alerts PRD, FR-344). */
   alertSeverities: alertSeveritiesSchema,
+  /**
+   * The workflow and Environments it deploys with (Deployments PRD,
+   * FR-435); null deploys nothing.
+   */
+  deployments: deploymentSettingsSchema,
+  /** The Sentry project watched (Production Watch PRD, FR-449), or null. */
+  productionWatch: productionWatchSettingsSchema,
+  /** The Unleash it rolls out with (Staged Rollouts PRD, FR-506), or null. */
+  stagedRollouts: stagedRolloutSettingsSchema,
   /** Who this Floor's commits are by (FR-68); null uses the office's. */
   gitIdentity: gitIdentitySchema.nullable(),
 });
@@ -392,6 +410,9 @@ export const defaultFloorSettings = {
   correctionsTime: defaultCorrectionsTime,
   correctionsTokenCap: null,
   alertSeverities: [...defaultAlertSeverities],
+  deployments: null,
+  productionWatch: null,
+  stagedRollouts: null,
   gitIdentity: null,
 } as const satisfies Omit<FloorSettings, "name" | "defaultBranch">;
 
@@ -522,6 +543,8 @@ export const floorSettingsUpdateSchema = floorSettingsSchema
   .extend({
     /** A new name (a rename), checked as the Owner chooses one. */
     name: floorNameSchema,
+    productionWatch: productionWatchChoiceSchema,
+    stagedRollouts: stagedRolloutChoiceSchema,
     /** Reviewer Agents on the Floor, at least one, each once (FR-27). */
     requiredReviewerAgentIds: z
       .array(z.string().min(1).max(100))

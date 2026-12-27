@@ -40,7 +40,7 @@ export interface RetentionTargets {
   visualEvidence?(before: Date): Promise<number>;
   /**
    * Exploratory QA's findings the Owner decided before `before`, with
-   * their recordings (its PRD, FR-529); none deleted when absent.
+   * their recordings (its PRD, FR-556); none deleted when absent.
    */
   explorations?(before: Date): Promise<number>;
   /**

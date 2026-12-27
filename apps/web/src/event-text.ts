@@ -137,6 +137,21 @@ export const eventTypeLabels: Record<EventType, string> = {
   "owner.comment": "Owner Comment",
   "pull_request.merged": "Pull request merged",
   "release.published": "Release published",
+  "deployment.approved": "Deployment approved",
+  "deployment.started": "Deployment started",
+  "deployment.ended": "Deployment ended",
+  "production_error.filed": "Production Error filed",
+  "production_error.settled": "Production Error resolved",
+  "production_error.cause_confirmed": "Cause of a Production Error confirmed",
+  "production_watch.limit_reached": "Production Errors over the limit",
+  "production_watch.read_failed": "Production Errors not read",
+  "rollout.started": "Staged Rollout started",
+  "rollout.suggested": "Staged Rollout suggestion",
+  "rollout.changed": "Flag changed",
+  "rollout.finished": "Staged Rollout finished",
+  "outcome.counting": "Outcome Check counting",
+  "outcome.asked": "Outcome Check due",
+  "outcome.result": "Outcome Check result",
   "pull_request.held_back": "Pull request held back",
   "merge_watch.broken": "Default branch broken",
   "merge_watch.check_rerun": "Check re-run",
@@ -394,6 +409,33 @@ export const eventTypeGroups: readonly {
     ],
   },
   { label: "Releases", types: ["release.published"] },
+  {
+    label: "Deployments",
+    types: ["deployment.approved", "deployment.started", "deployment.ended"],
+  },
+  {
+    label: "Production Watch",
+    types: [
+      "production_error.filed",
+      "production_error.settled",
+      "production_error.cause_confirmed",
+      "production_watch.limit_reached",
+      "production_watch.read_failed",
+    ],
+  },
+  {
+    label: "Staged Rollouts",
+    types: [
+      "rollout.started",
+      "rollout.suggested",
+      "rollout.changed",
+      "rollout.finished",
+    ],
+  },
+  {
+    label: "Outcome Checks",
+    types: ["outcome.counting", "outcome.asked", "outcome.result"],
+  },
   {
     label: "Merge Watch",
     types: [
@@ -1238,6 +1280,38 @@ export function describeEvent(
       return `Pull request #${String(event.pullRequest)} for #${String(event.issue)} merged by the GitHub App, ${event.by === "owner" ? "as the Owner approved it" : "as the Merge Policy allowed"}.`;
     case "release.published":
       return `${event.tag} released, as the Owner approved it, with ${String(event.pullRequests)} pull request${event.pullRequests === 1 ? "" : "s"}${event.anyway ? ", though a check on its commit had not passed" : ""}.`;
+    case "deployment.approved":
+      return `The Owner approved ${event.rollback ? "rolling" : "deploying"} ${event.name} ${event.rollback ? "back " : ""}to ${event.sha.slice(0, 7)}.`;
+    case "deployment.started":
+      return `${event.rollback ? "Rolling" : "Deploying"} ${event.name} ${event.rollback ? "back " : ""}to ${event.sha.slice(0, 7)}, ${event.rollback ? "without" : "with"} ${String(event.pullRequests)} pull request${event.pullRequests === 1 ? "" : "s"}.`;
+    case "deployment.ended":
+      return `The ${event.rollback ? "rollback" : "Deployment"} of ${event.sha.slice(0, 7)} to ${event.name} ${{ succeeded: "succeeded", failed: "failed", cancelled: "was cancelled", unknown: "has no known end" }[event.state]}.`;
+    case "production_error.filed":
+      return `Issue #${String(event.issue)} was filed for a Production Error seen ${event.occurrences === 1 ? "once" : `${String(event.occurrences)} times`}${event.returned ? ", which came back after its fix" : ""}. It waits for the Owner.`;
+    case "production_error.settled":
+      return `The Production Error of issue #${String(event.issue)} is resolved in Sentry.${event.closed ? " AI Office closed the issue." : ""}`;
+    case "production_error.cause_confirmed":
+      return event.pullRequest === null
+        ? `The Owner took back the cause of issue #${String(event.issue)}'s Production Error.`
+        : `The Owner confirmed that pull request #${String(event.pullRequest)} caused issue #${String(event.issue)}'s Production Error.`;
+    case "production_watch.limit_reached":
+      return `${String(event.limit)} Production Error${event.limit === 1 ? " was" : "s were"} filed today, the Floor's limit. ${String(event.waiting)} more wait${event.waiting === 1 ? "s" : ""}.`;
+    case "production_watch.read_failed":
+      return `Production Errors could not be read: ${event.reason}.`;
+    case "rollout.started":
+      return `The Owner started a Staged Rollout of ${event.flag}${event.issue === undefined ? "" : ` for issue #${String(event.issue)}`}.`;
+    case "rollout.suggested":
+      return `${{ widen: `Widening ${event.flag} to ${String(event.percent)}% is suggested`, turn_off: `Turning ${event.flag} off is suggested`, too_few: `Too few errors to tell how ${event.flag} is doing` }[event.verdict]}: ${String(event.before)} errors before the last step, ${String(event.since)} since.`;
+    case "rollout.changed":
+      return `${event.flag} went from ${String(event.from)}% to ${String(event.to)}% in production, as the Owner approved it.`;
+    case "rollout.finished":
+      return `${event.flag} is fully rolled out. Issue #${String(event.issue)} takes it out of the code.`;
+    case "outcome.counting":
+      return `The work of the Spec ${event.spec} is live. Its outcome is looked at on ${event.dueAt.slice(0, 10)}.`;
+    case "outcome.asked":
+      return `The Owner was asked for the figures of the Spec ${event.spec}'s outcome.`;
+    case "outcome.result":
+      return `The outcome of the Spec ${event.spec} ${{ met: "was met", missed: "was missed", cant_tell: "can't be told" }[event.result]}: ${event.figures}. The figure does not show what caused it.`;
     case "pull_request.held_back": {
       const why = [
         ...(event.path === undefined || event.pattern === undefined

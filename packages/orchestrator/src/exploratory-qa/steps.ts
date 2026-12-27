@@ -6,7 +6,7 @@ import type {
 } from "@ai-office/shared";
 
 // The steps Exploratory QA takes and the faults it finds, in words (its
-// PRD, FR-525, FR-527). A page's own words come from the pull request, so
+// PRD, FR-552, FR-554). A page's own words come from the pull request, so
 // they are always between quotes.
 
 /** One step, as the browser performs it and repeats it. */

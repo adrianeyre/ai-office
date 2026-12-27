@@ -2,7 +2,7 @@ import type { NewNotice } from "@ai-office/shared";
 
 import { codeSpan } from "../test-strength/report.ts";
 
-// What Exploratory QA writes to the Owner and to GitHub (its PRD, FR-530).
+// What Exploratory QA writes to the Owner and to GitHub (its PRD, FR-557).
 // A page's own words are the pull request's, so in Markdown they are
 // always code.
 

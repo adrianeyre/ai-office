@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { deploymentSettingsSchema } from "./deployments.ts";
+import { productionWatchChoiceSchema } from "./production-watch.ts";
+import { stagedRolloutChoiceSchema } from "./staged-rollouts.ts";
 import {
   alertSeveritiesSchema,
   defaultAlertSeverities,
@@ -216,6 +219,9 @@ export const configurationFloorSchema = floorSettingsSchema
     correctionsTime: correctionsTimeSchema.default(defaultCorrectionsTime),
     correctionsTokenCap: tokenCapSchema.default(null),
     alertSeverities: alertSeveritiesSchema.default([...defaultAlertSeverities]),
+    deployments: deploymentSettingsSchema.default(null),
+    productionWatch: productionWatchChoiceSchema.default(null),
+    stagedRollouts: stagedRolloutChoiceSchema.default(null),
     previewCommand: previewCommandSchema.default(""),
     previewPort: previewPortSchema.default(null),
     id: z

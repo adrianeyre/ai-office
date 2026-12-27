@@ -1,3 +1,9 @@
+## [2.14.1](https://github.com/adrianeyre/ai-office/compare/v2.14.0...v2.14.1) (2026-12-27)
+
+### Bug Fixes
+
+* **glossary:** allow everyday words the Floor Templates use ([0f7b661](https://github.com/adrianeyre/ai-office/commit/0f7b66167fa5622c1135c4fa322ea6324285cac7)), references [#201](https://github.com/adrianeyre/ai-office/issues/201)
+
 ## [2.14.0](https://github.com/adrianeyre/ai-office/compare/v2.13.0...v2.14.0) (2026-12-27)
 
 ### Features

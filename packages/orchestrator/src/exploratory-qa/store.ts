@@ -16,7 +16,7 @@ import {
 } from "@ai-office/shared";
 import { and, asc, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 
-// Where Exploratory QA is kept (its PRD, FR-523 to FR-530): each
+// Where Exploratory QA is kept (its PRD, FR-550 to FR-557): each
 // exploration of a head commit, what it found, and the screenshots of each
 // finding. In the database, or in memory for tests. A finding waits until
 // the Owner decides, and goes with its recording a while after.
@@ -42,7 +42,7 @@ export interface ExplorationRecord extends Exploration {
 export interface ExplorationStore {
   /**
    * Begins one for a head commit; undefined when that commit was explored
-   * already (FR-523).
+   * already (FR-550).
    */
   begin(input: {
     readonly floorId: string;

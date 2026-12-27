@@ -218,6 +218,9 @@ const settingsOf = (floor: FloorSettings): FloorSettings => ({
   correctionsTime: floor.correctionsTime,
   correctionsTokenCap: floor.correctionsTokenCap,
   alertSeverities: [...floor.alertSeverities],
+  deployments: floor.deployments,
+  productionWatch: floor.productionWatch,
+  stagedRollouts: floor.stagedRollouts,
   gitIdentity: floor.gitIdentity,
 });
 

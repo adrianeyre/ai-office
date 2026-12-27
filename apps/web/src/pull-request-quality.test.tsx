@@ -12,7 +12,7 @@ import {
 
 // What was measured of a pull request, where the Owner decides: its Risk
 // Score (its PRD, FR-434), Test Strength (FR-424), Regression Budgets
-// (FR-509) and what Exploratory QA found (FR-530).
+// (FR-536) and what Exploratory QA found (FR-557).
 
 const at = "2026-12-26T09:00:00.000Z";
 const head = "c0ffee1c0ffee1";

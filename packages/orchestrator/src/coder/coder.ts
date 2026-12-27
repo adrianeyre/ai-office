@@ -206,6 +206,11 @@ export interface CoderFlowOptions {
    * notes on it, told in the prompt. None without it, or outside a Batch.
    */
   readonly whyOf?: WhyThisWorkOf;
+  /** The flag an issue's work goes behind (Staged Rollouts PRD, FR-508). */
+  readonly flagFor?: (
+    floorId: string,
+    issue: number,
+  ) => Promise<string | undefined>;
   /**
    * The office Role library (FR-98): each task reads its Agent's Role
    * from it as the task starts. The built-in Roles when absent.
@@ -1057,6 +1062,8 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
     const spec = await options.specs?.(floor.id, issue.number);
     // Why it exists, when it is worked in a Batch (FR-173).
     const why = await options.whyOf?.(floor.id, issue.number);
+    // The flag it goes behind, in a Staged Rollout (FR-508).
+    const flag = await options.flagFor?.(floor.id, issue.number);
     let run: SandboxRun | undefined;
     try {
       run = await options.runner.run({
@@ -1098,6 +1105,7 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
           ...(guidelines === undefined ? {} : { guidelines }),
           ...(spec === undefined ? {} : { spec }),
           ...(why === undefined ? {} : { why }),
+          ...(flag === undefined ? {} : { flag }),
           ...(memory === undefined ? {} : { memory }),
           ...(agentMemory === undefined ? {} : { agentMemory }),
           ...(budget === undefined ? {} : { budget }),

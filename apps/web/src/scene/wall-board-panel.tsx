@@ -15,6 +15,7 @@ import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils.ts";
 
 import { AppLink } from "../app-link.tsx";
+import { DeploymentsPanel } from "../deployments.tsx";
 import { agentsQuery } from "../floors.ts";
 import { HeldNote, OffShiftNote } from "../held-work.tsx";
 import { noticesQuery } from "../notices.ts";
@@ -397,6 +398,8 @@ export function FloorWallBoardPanel({
           Open this Floor&apos;s Notices
         </PageLink>
       </Part>
+
+      <DeploymentsPanel floorId={floorId} />
 
       <Part
         title={

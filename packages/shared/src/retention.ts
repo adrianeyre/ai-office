@@ -142,7 +142,7 @@ export const retentionSettingsSchema = z
     ).default(30),
     /**
      * Exploratory QA's findings with their recordings, once the Owner has
-     * decided them (its PRD, FR-529): 30 days. A document or request from
+     * decided them (its PRD, FR-556): 30 days. A document or request from
      * before it takes the default.
      */
     explorationsDays: days(

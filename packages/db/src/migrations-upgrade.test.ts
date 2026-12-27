@@ -91,7 +91,8 @@ describe("upgrading a database from the previous release", () => {
           "0016_passkeys.sql",
           "0017_mcp_access_requests_and_advanced.sql",
           "0018_agents_deletable.sql",
-          "0019_test_strength_risk_score_and_quality.sql",
+          "0019_deployments_and_production_watch.sql",
+          "0020_test_strength_risk_score_and_quality.sql",
         ],
       });
 
@@ -475,6 +476,34 @@ describe("upgrading a database from the previous release", () => {
       await expect(
         db.execute(sql`UPDATE floors SET merge_up_to = 'high'`),
       ).rejects.toThrow();
+    },
+  );
+
+  postgresTest(
+    "leaves every Floor without Deployments, Production Watch and Staged Rollouts, and its Scorecard as it was",
+    async ({ database }) => {
+      const { db } = database;
+      await madeByThePreviousRelease(db);
+      await addFloor(db, "web-shop", 1, 3);
+      await db.execute(sql`
+        INSERT INTO scorecard_records (floor_id, issue, agent_id, agent_name,
+          role, stage, contractor, model, outcome, qa_rounds_failed, stalls,
+          failures, rounds_reviewed, blocking_comments, ended_at)
+        VALUES ('web-shop', 4, 'ada', 'Ada', 'coder', 'work', false, 'model',
+          'merged', 0, 0, 0, 1, 0, now())`);
+
+      await applySchema(db);
+
+      const floors = await db.execute(
+        sql`SELECT deployments, production_watch, staged_rollouts FROM floors`,
+      );
+      expect(floors.rows).toEqual([
+        { deployments: null, production_watch: null, staged_rollouts: null },
+      ]);
+      const records = await db.execute(
+        sql`SELECT issue, production_errors FROM scorecard_records`,
+      );
+      expect(records.rows).toEqual([{ issue: 4, production_errors: 0 }]);
     },
   );
 });

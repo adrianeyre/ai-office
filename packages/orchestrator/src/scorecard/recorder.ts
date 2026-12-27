@@ -116,6 +116,14 @@ export interface ScorecardRecorderOptions {
     floorId: string,
     issue: number,
   ) => Promise<readonly Pick<TestStrengthRecord, "result">[]>;
+  /**
+   * How many Production Errors the Owner said the issue's work caused
+   * (Production Watch PRD, FR-459); none when absent.
+   */
+  readonly productionErrors?: (
+    floorId: string,
+    issue: number,
+  ) => Promise<number>;
   /** For the sweep for issues closed without being merged. */
   readonly github?: GitHubApp;
   readonly now?: () => Date;
@@ -334,6 +342,7 @@ export function createScorecardRecorder(
     const strength = (await options.testStrengths?.(floorId, issue))?.find(
       ({ result }) => result.outcome === "measured" && result.tried > 0,
     )?.result;
+    const errors = (await options.productionErrors?.(floorId, issue)) ?? 0;
     const size = (await options.sizeOf?.(floorId, issue)) ?? null;
 
     const entries: ScorecardEntry[] = [];
@@ -440,6 +449,7 @@ export function createScorecardRecorder(
             agent.stage === "work" ? (strength?.noticed ?? null) : null,
           breaksTried:
             agent.stage === "work" ? (strength?.tried ?? null) : null,
+          productionErrors: errors,
           inputTokens: sums.inputTokens,
           outputTokens: sums.outputTokens,
           estimatedCostUsd: Math.round(sums.estimatedCostUsd * 1e6) / 1e6,

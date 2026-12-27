@@ -1,16 +1,16 @@
 import { z } from "zod";
 
-// Flaky Test Quarantine (its own PRD; ADR 0035): tests that both passed and
+// Flaky Test Quarantine (its own PRD; ADR 0037): tests that both passed and
 // failed on one commit, and those the Owner let stop blocking merges for a
 // while. The server and the web app share these.
 
-/** The evidence a quarantine is proposed on (FR-512). */
+/** The evidence a quarantine is proposed on (FR-539). */
 export const flakyCommits = 2;
 export const flakyDays = 14;
-/** How long one lasts unless its fix merges first (FR-516). */
+/** How long one lasts unless its fix merges first (FR-543). */
 export const quarantineDays = 14;
 
-/** The most CI checks a Floor names as its tests (FR-510). */
+/** The most CI checks a Floor names as its tests (FR-537). */
 export const maxFlakyChecks = 20;
 export const flakyChecksSchema = z
   .array(
@@ -75,7 +75,7 @@ export const flakyTestSchema = z.object({
 });
 export type FlakyTest = z.infer<typeof flakyTestSchema>;
 
-/** How reading the Floor's test reports last went (FR-511). */
+/** How reading the Floor's test reports last went (FR-538). */
 export const flakyReadStatuses = [
   "not_read",
   "working",
@@ -98,7 +98,7 @@ export const flakyTestErrorCodes = {
   wrongState: "flaky_test_wrong_state",
 } as const;
 
-/** The Owner's choices on a flaky test's Notice (FR-514). */
+/** The Owner's choices on a flaky test's Notice (FR-541). */
 export const flakyTestActions = {
   quarantine: "quarantine_flaky_test",
   keepBlocking: "keep_flaky_test_blocking",

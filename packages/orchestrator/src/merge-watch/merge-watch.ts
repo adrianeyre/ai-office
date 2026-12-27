@@ -104,7 +104,7 @@ export interface MergeWatchOptions {
   ) => Promise<void>;
   /**
    * Which failed checks are only of tests the Owner put in Quarantine
-   * (Flaky Test Quarantine PRD, FR-518): they break nothing.
+   * (Flaky Test Quarantine PRD, FR-545): they break nothing.
    */
   readonly quarantine?: Pick<Quarantine, "allow">;
   readonly redactor?: Redactor;
@@ -157,6 +157,16 @@ export interface MergeWatch {
   isFix(floorId: string, issue: number): Promise<boolean>;
   /** How the default branch stands since `sha` merged into it. */
   since(floorId: string, sha: string): Promise<SinceMerge>;
+  /**
+   * How the default branch stands at its head, and the commit that is so
+   * (Deployments PRD, FR-438). A head without a check is still waited for,
+   * unless it has `settled`: then it is one that starts none, such as a
+   * `[skip ci]` commit, and the newest before it with a check counts.
+   */
+  atHead(
+    floorId: string,
+    settled: boolean,
+  ): Promise<{ readonly state: SinceMerge; readonly sha: string } | undefined>;
 }
 
 /** How long a re-run may take to show on GitHub before it is given up. */
@@ -1224,6 +1234,45 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
           }
         }
         return "waiting";
+      });
+    },
+    async atHead(floorId, settled) {
+      const floor = await inUse(floorId);
+      if (floor === undefined) {
+        return undefined;
+      }
+      const client = github.repository(floor.repository);
+      if (floor.mergeWatch) {
+        await look(floorId);
+      }
+      return alone(floorId, async () => {
+        const sha = (await client.getBranch(floor.defaultBranch))?.sha;
+        if (sha === undefined) {
+          return undefined;
+        }
+        const watch = await store.watch(floorId);
+        if (!floor.mergeWatch || watch?.hasCi === false) {
+          return { state: "unwatched", sha };
+        }
+        if ((await store.openBreak(floorId)) !== undefined) {
+          return { state: "broken", sha };
+        }
+        const commits = branchCommits(await client.listCommits(sha), sha);
+        const results = reader(floor, client, sha, () => watch?.reruns ?? []);
+        for (const commit of commits.slice(0, maxEarlierCommits)) {
+          const states = [...(await results.of(commit.sha)).values()].map(
+            ({ state }) => state,
+          );
+          if (states.length > 0) {
+            return states.includes("running")
+              ? { state: "waiting", sha }
+              : { state: "green", sha: commit.sha };
+          }
+          if (!settled) {
+            break;
+          }
+        }
+        return { state: "waiting", sha };
       });
     },
   };

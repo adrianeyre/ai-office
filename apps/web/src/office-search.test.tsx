@@ -256,8 +256,15 @@ describe("the settings it finds (FR-364)", () => {
         eager: true,
       }),
     ).join("\n");
-    // Those named by a constant, checked by their own cards' tests.
-    const named = ["guidelines", "hooks", "recurring-goals"];
+    // Those named by a constant, checked by their own cards' tests, or in
+    // the browser (`after-merge.spec.ts`).
+    const named = [
+      "guidelines",
+      "hooks",
+      "recurring-goals",
+      "production-watch",
+      "outcome-checks",
+    ];
     const missing = [...floorSettingsCatalogue, ...officeSettingsCatalogue]
       .flatMap(({ anchor }) => anchor ?? [])
       .filter(

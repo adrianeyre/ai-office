@@ -10,12 +10,12 @@ import {
 
 import { codeSpan } from "../test-strength/report.ts";
 
-// What a pull request does to the Regression Budgets (their PRD, FR-501 to
-// FR-506), from what was measured on each side: fixed rules, no Model. The
+// What a pull request does to the Regression Budgets (their PRD, FR-528 to
+// FR-533), from what was measured on each side: fixed rules, no Model. The
 // paths, selectors and rules named are what the repository's own code
 // printed, so they are quoted.
 
-/** The two limits a bundle must both pass to block (FR-501). */
+/** The two limits a bundle must both pass to block (FR-528). */
 export interface BundleLimits {
   readonly percent: number;
   readonly kb: number;
@@ -63,7 +63,7 @@ const isHash = (part: string): boolean =>
   /\d/.test(part) || (/[a-z]/.test(part) && /[A-Z]/.test(part));
 
 /**
- * A built file's path without the hash in its name (FR-502), so the same
+ * A built file's path without the hash in its name (FR-529), so the same
  * file is found on both sides: `assets/index-B3kd9_Ls.js` is
  * `assets/index.js`.
  */
@@ -93,7 +93,7 @@ const sizes = (bundle: BundleMeasure): Map<string, number> => {
 const total = (bundle: BundleMeasure): number =>
   bundle.files.reduce((sum, { bytes }) => sum + bytes, 0);
 
-/** Bundle size (FR-501, FR-502). */
+/** Bundle size (FR-528, FR-529). */
 export function compareBundles(
   before: BundleMeasure,
   after: BundleMeasure,
@@ -188,7 +188,7 @@ const paired = (
     old: before.find(({ path }) => path === page.path),
   }));
 
-/** Accessibility (FR-503). */
+/** Accessibility (FR-530). */
 export function compareAccessibility(
   before: readonly PageMeasure[],
   after: readonly PageMeasure[],
@@ -277,7 +277,7 @@ export const median = (values: readonly number[]): number | undefined => {
 const ms = (time: number): string =>
   `${Math.round(time).toLocaleString("en-GB")} ms`;
 
-/** Page speed (FR-504, FR-505), and whether any page could be compared. */
+/** Page speed (FR-531, FR-532), and whether any page could be compared. */
 export function compareSpeed(
   before: readonly PageMeasure[],
   after: readonly PageMeasure[],

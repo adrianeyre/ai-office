@@ -200,7 +200,7 @@ export interface QaFlowOptions {
   };
   /**
    * Measures the Regression Budgets, on the Floors that turned them on
-   * (their PRD, FR-498 to FR-509). Without it, none are.
+   * (their PRD, FR-525 to FR-536). Without it, none are.
    */
   readonly regressionBudgets?: BudgetMeter;
   /** Where the next stage's work, or the coder's fix, is queued. */
