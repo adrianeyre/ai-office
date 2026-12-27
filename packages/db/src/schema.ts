@@ -5108,3 +5108,73 @@ export const mcpCalls = pgTable(
     ),
   ],
 );
+
+// The Code Map (its PRD, FR-527 to FR-531; ADR 0035): the commits mapped,
+// each with its files. Each Floor's default branch's latest is kept, and
+// others for 30 days.
+export const codeMapCommits = pgTable(
+  "code_map_commits",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    commit: text("commit").notNull(),
+    /** Whether it is the latest of the default branch that was mapped. */
+    isDefault: boolean("is_default").notNull(),
+    /** The files mapped, as `[path, blob, dialect]`. */
+    files: jsonb("files").notNull(),
+    /** How many files its size limits left out. */
+    leftOut: integer("left_out").notNull(),
+    mappedAt: timestamp("mapped_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.commit] }),
+    uniqueIndex("code_map_commits_default")
+      .on(table.floorId)
+      .where(sql`${table.isDefault}`),
+    check("code_map_commits_left_out", sql`${table.leftOut} >= 0`),
+  ],
+);
+
+// What the Code Map read of each file, by its content (its Git blob) and
+// how it was parsed, so that a file is parsed once however many commits it
+// is in. Deleted once no mapped commit has it.
+export const codeMapFiles = pgTable(
+  "code_map_files",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    blob: text("blob").notNull(),
+    dialect: text("dialect").notNull(),
+    /** `factsVersion` when it was parsed: another's is parsed again. */
+    version: integer("version").notNull(),
+    /** What ties it to other files, read for every file of a commit. */
+    ties: jsonb("ties").notNull(),
+    /** The names it uses and where, read only for files that may matter. */
+    uses: jsonb("uses").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.floorId, table.blob, table.dialect, table.version],
+    }),
+  ],
+);
+
+// Which mapped commit of the default branch last changed a symbol's
+// declaration (Code Map PRD, FR-531). One that has not changed since the
+// Floor's first map has no row.
+export const codeMapChanges = pgTable(
+  "code_map_changes",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    name: text("name").notNull(),
+    commit: text("commit").notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.floorId, table.path, table.name] })],
+);

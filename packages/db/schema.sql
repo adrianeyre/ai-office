@@ -208,6 +208,37 @@ CREATE TABLE "batches" (
 	CONSTRAINT "batches_finished" CHECK (("batches"."status" = 'finished') = ("batches"."finished_at" IS NOT NULL AND "batches"."wrap_up" IS NOT NULL))
 );
 
+CREATE TABLE "code_map_changes" (
+	"floor_id" text NOT NULL,
+	"path" text NOT NULL,
+	"name" text NOT NULL,
+	"commit" text NOT NULL,
+	"changed_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "code_map_changes_floor_id_path_name_pk" PRIMARY KEY("floor_id","path","name")
+);
+
+CREATE TABLE "code_map_commits" (
+	"floor_id" text NOT NULL,
+	"commit" text NOT NULL,
+	"is_default" boolean NOT NULL,
+	"files" jsonb NOT NULL,
+	"left_out" integer NOT NULL,
+	"mapped_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "code_map_commits_floor_id_commit_pk" PRIMARY KEY("floor_id","commit"),
+	CONSTRAINT "code_map_commits_left_out" CHECK ("code_map_commits"."left_out" >= 0)
+);
+
+CREATE TABLE "code_map_files" (
+	"floor_id" text NOT NULL,
+	"blob" text NOT NULL,
+	"dialect" text NOT NULL,
+	"version" integer NOT NULL,
+	"ties" jsonb NOT NULL,
+	"uses" jsonb NOT NULL,
+	"added_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "code_map_files_floor_id_blob_dialect_version_pk" PRIMARY KEY("floor_id","blob","dialect","version")
+);
+
 CREATE TABLE "communications_agent" (
 	"id" integer PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
@@ -1864,6 +1895,9 @@ ALTER TABLE "batch_acknowledgements" ADD CONSTRAINT "batch_acknowledgements_batc
 ALTER TABLE "batch_issues" ADD CONSTRAINT "batch_issues_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_chat_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("chat_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "code_map_changes" ADD CONSTRAINT "code_map_changes_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "code_map_commits" ADD CONSTRAINT "code_map_commits_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "code_map_files" ADD CONSTRAINT "code_map_files_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "connection_deliveries" ADD CONSTRAINT "connection_deliveries_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "correction_runs" ADD CONSTRAINT "correction_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "correction_schedules" ADD CONSTRAINT "correction_schedules_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
@@ -1972,6 +2006,7 @@ CREATE INDEX "ai_accounts_order_idx" ON "ai_accounts" USING btree ("priority","c
 CREATE INDEX "backups_started_at_index" ON "backups" USING btree ("started_at");
 CREATE INDEX "batches_floor_idx" ON "batches" USING btree ("floor_id","id");
 CREATE INDEX "batches_finished_idx" ON "batches" USING btree ("finished_at");
+CREATE UNIQUE INDEX "code_map_commits_default" ON "code_map_commits" USING btree ("floor_id") WHERE "code_map_commits"."is_default";
 CREATE UNIQUE INDEX "connection_deliveries_event_unique" ON "connection_deliveries" USING btree ("connection_id","event_id");
 CREATE INDEX "connection_deliveries_log_idx" ON "connection_deliveries" USING btree ("connection_id","created_at");
 CREATE INDEX "connection_deliveries_due_idx" ON "connection_deliveries" USING btree ("next_attempt_at") WHERE "connection_deliveries"."status" = 'pending';
