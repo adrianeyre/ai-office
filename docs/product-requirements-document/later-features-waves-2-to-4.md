@@ -42,7 +42,7 @@ Tracks tests that pass and fail on the same commit.
 Suggests the cheapest Model that does the job, by Role and Size.
 
 - **Settled:** it recommends, and the Owner approves. Each needs at least 20 finished issues of that Size behind it.
-- **Open:** how much worse a result may be for how much saved; when to suggest a Coder Trial first.
+- **Open points:** settled in its own PRD, [Model recommendations](./model-recommendations.md).
 - **Relies on:** the Scorecard and Coder Trials.
 
 ### 4. Bottleneck Report
@@ -50,7 +50,7 @@ Suggests the cheapest Model that does the job, by Role and Size.
 Shows each week where issues wait and what rework costs.
 
 - **Settled:** worked out from recorded events. It makes one suggestion, applied with a button and able to be Put back, and later says whether it helped.
-- **Open:** which settings it may suggest; how long to wait before judging.
+- **Open points:** settled in its own PRD, [Bottleneck Report](./bottleneck-report.md).
 
 ### 5. Decisions on the phone
 
@@ -67,14 +67,14 @@ Makes the phone view a quick way to answer what is waiting.
 An index of a repository's symbols, what uses them and how they changed.
 
 - **Settled:** built by parsing the code, with no Model and no outside service. TypeScript and JavaScript come first; other languages keep today's text matching.
-- **Open:** where it is kept and when it is refreshed; which Agents get it, and how much of a prompt it may take.
+- **Open points:** settled in its own PRD, [Code Map](./code-map.md).
 
 ### 7. Competing Attempts
 
 Several Models try the same hard issue, and the best result goes on.
 
 - **Settled:** for large issues or ones the Owner picks. Two attempts by default and three at most. Tests rule out failures, then a reviewer chooses without knowing which Model wrote which. Only the winner becomes a pull request.
-- **Open:** what happens when every attempt fails; how the losers count on the Scorecard.
+- **Open points:** settled in its own PRD, [Competing Attempts](./competing-attempts.md).
 
 ### 8. Exploratory QA
 
@@ -89,14 +89,14 @@ An Agent uses a pull request's Preview as a careless or hostile person would.
 Groups upgrades, reads their changelogs and fixes what they break.
 
 - **Settled:** one weekly pull request for each Floor. **The Owner merges every one**, because changes to `package.json` and lock files are never merged automatically.
-- **Open:** whether major versions get a pull request of their own; how new a version may be; how it shares work with Security Alerts.
+- **Open points:** settled in its own PRD, [Dependency Upkeep](./dependency-upkeep.md).
 
 ### 10. Migration Campaigns
 
 Makes one large change as many small pull requests.
 
 - **Settled:** the Owner approves one sample pull request before the rest begin. The rest follow it in small groups, and stop when two in a row fail.
-- **Open:** how places to change are found and counted; how a Campaign differs from a Batch on the whiteboard.
+- **Open points:** settled in its own PRD, [Migration Campaigns](./migration-campaigns.md).
 - **Relies on:** Code Map helps, but is not needed.
 
 ## Wave 4: wider reach
@@ -130,4 +130,4 @@ From a description to a working repository and Floor.
 Runs sandboxes on several machines.
 
 - **Settled:** only on machines the Owner has, each connecting outwards to AI Office. Linux first, then Macs for iOS work. Today's sandbox network limits hold there too ([ADR 0006](../architectural-decision-record/0006-each-sandbox-has-a-network-of-its-own.md), [ADR 0008](../architectural-decision-record/0008-sandboxes-reach-only-the-gateway-and-allowed-hosts.md)).
-- **Open:** how a machine is enrolled and removed; what a lost machine means for its work; how a Mac is isolated. It needs an ADR.
+- **Open points:** settled in its own PRD, [Remote sandbox runners](./remote-runners.md).
