@@ -633,6 +633,44 @@ relay, never the app's address that the Owner's tools use. Compose sets
 itself, whatever `.env` says; `.env.example` sets the same for
 `pnpm dev`.
 
+### Runners
+
+A **Runner** is another machine of yours that runs sandboxes too
+([ADR 0037](../architectural-decision-record/0037-remote-runners-connect-outwards-and-hold-work-on-a-lease.md)).
+[Adding a Runner](../processes/adding-a-runner.md) sets one up. With none,
+everything runs on AI Office's own machine, as it always did.
+
+- **Which work.** The sandboxes of the work, QA and docs Stages. AI Office
+  fills its own machine first, up to its sandbox limit, then the Runner with
+  the most room. Each Runner adds the number of sandboxes it may run to the
+  limit while it is connected and ready. Everything else, such as Manager
+  chats and Previews, stays on AI Office's own machine.
+- **How it connects.** The Runner opens one connection to AI Office, and
+  opens no port. The clone, the commands, the changed files and the
+  sandboxes' calls to the AI Gateway all go through it.
+- **The same limits.** A Runner starts a sandbox with the same code: the same
+  flags, a network of its own, and its machine's own sandbox relay as the
+  only way out. A machine that cannot hold these limits is given no work,
+  and the page says why.
+- **What comes back.** After each command, what changed in the clone is
+  copied back to AI Office, which alone pushes. A `node_modules` the sandbox
+  made is not copied.
+- **A lost Runner.** Work on a Runner is held on a lease with a number that
+  only goes up. After 2 minutes of silence the lease ends, the Agent's
+  Gateway Key is replaced, the sandbox's GitHub token is revoked, and the
+  work goes back in the queue and starts again from the last pushed commit.
+  A Notice tells you. Whatever comes later under that lease is refused, so
+  no work is done twice. The Runner removes its sandboxes itself after 2
+  minutes without AI Office. A shorter break loses nothing.
+- **Removing one** ends all of this at once, before the page says it is done.
+- **When AI Office restarts,** the work its Runners had starts again, as its
+  own does.
+
+The page is at `/general-settings/runners`, linked from the Sandboxes card.
+Making a code asks for your password again, as a Runner is sent your
+repositories. Enrolling, connecting, losing and removing a machine are
+events in the Activity Feed.
+
 ### Sandbox images
 
 Each agent tool has a sandbox image (PRD FR-16):
