@@ -13,7 +13,7 @@ import {
 } from "../support/office.ts";
 
 // The Manager Screen (its PRD, FR-477 to FR-505) and decisions on a phone
-// (FR-506 to FR-511), in a real browser against the built app, Postgres and
+// (FR-525 to FR-530), in a real browser against the built app, Postgres and
 // a fake GitHub: work started from a guided form in each layout, the
 // screen at 360 px and with a keyboard, axe in light and dark, and a
 // decision opened from its link after signing in.

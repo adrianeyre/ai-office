@@ -834,6 +834,51 @@ export {
   type RecurringGoalStore,
 } from "./recurring-goals/store.ts";
 export {
+  createDeployments,
+  DeploymentError,
+  type Deployments,
+  type DeploymentsOptions,
+} from "./deployments/deployments.ts";
+export {
+  databaseDeploymentStore,
+  memoryDeploymentStore,
+  type DeploymentRecord,
+  type DeploymentStore,
+} from "./deployments/store.ts";
+export {
+  causeComments,
+  createProductionWatch,
+  ProductionWatchError,
+  type ProductionWatch,
+  type ProductionWatchOptions,
+} from "./production-watch/production-watch.ts";
+export {
+  databaseProductionWatchStore,
+  memoryProductionWatchStore,
+  type ProductionWatchStore,
+} from "./production-watch/store.ts";
+export {
+  createOutcomeChecks,
+  OutcomeError,
+  type OutcomeChecks,
+  type OutcomeChecksOptions,
+} from "./outcome-checks/outcome-checks.ts";
+export {
+  createStagedRollouts,
+  RolloutError,
+  type StagedRollouts,
+  type StagedRolloutsOptions,
+} from "./staged-rollouts/staged-rollouts.ts";
+export {
+  createServiceTokens,
+  databaseServiceTokenStore,
+  memoryServiceTokenStore,
+  serviceTokenContext,
+  ServiceTokenError,
+  type ServiceTokens,
+  type ServiceTokenStore,
+} from "./service-tokens/service-tokens.ts";
+export {
   createReleases,
   ReleaseError,
   type Releases,

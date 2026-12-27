@@ -390,6 +390,14 @@ _Avoid_: Stage (one of the four steps), deploy target
 A fault people met in a Floor's live product, read from its error tracker. AI Office files an issue for it, which waits for the Owner.
 _Avoid_: Incident, Notice, Security Alert
 
+**Staged Rollout**:
+Widening a change behind a flag step by step, in a flag service the Owner already uses. AI Office suggests each step with the errors since the last, and the Owner approves it.
+_Avoid_: Canary, experiment, Deployment
+
+**Outcome Check**:
+Looking, on a set date after a Spec's work is live, at whether the one measure it named reached its target: met, missed or can't tell. It never says what caused it.
+_Avoid_: KPI, goal, success metric
+
 **Known Bug**:
 A bug a past pull request is known to have had when it was reviewed, kept with its file and line so that reviewer Models can be tried on it.
 _Avoid_: Seeded bug, benchmark, golden bug

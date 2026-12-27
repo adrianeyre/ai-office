@@ -44,17 +44,17 @@ From the [outline](./later-features-waves-2-to-4.md): it covers decisions, the M
 
 ## 6. Functional requirements
 
-- **FR-506 (its own address):** every Open Decision has an address, `/floors/<floor>/manager?decision=<id>`, that opens it alone on the Manager Screen, with its line, what it is about and its buttons.
-- **FR-507 (Notices link to it):** the browser notification of an action Notice about a Floor, and its link in what Connections send, open that address. A Notice about the whole Office opens on the Notice Board, as today.
-- **FR-508 (signing in):** an Owner who is signed out signs in first, then lands on the Open Decision and not on a home page. Only a path within AI Office is ever followed.
-- **FR-509 (gone):** an address whose Open Decision is no longer waiting says so, and shows what is waiting on that Floor.
-- **FR-510 (every Floor):** **Decisions**, at `/decisions`, lists what is waiting on every Floor in use, by the same rules as the Manager Screen (FR-481), each with its Floor's name and a link to it. The phone's view of the Office links to it with a count.
-- **FR-511 (a larger screen):** on a phone, merging a pull request that is over the Floor's changed-lines limit or changes an Owner-only Path is not offered. The page says that it needs a larger screen, and which rule says so. When the pull request's files cannot be read, it says that too, and merging is not offered.
-- **FR-512 (everything else):** approving a Plan, answering, sending back and every other merge work at 360 px wide without sideways scrolling, with targets of at least 44 px.
-- **FR-513 (progress):** the Manager Screen's **Check on progress** and what is under way work on the phone as they do elsewhere.
-- **FR-514 (only here):** deciding is done only by a signed-in Owner in AI Office. No link decides anything by being opened, and Connections take nothing in.
+- **FR-525 (its own address):** every Open Decision has an address, `/floors/<floor>/manager?decision=<id>`, that opens it alone on the Manager Screen, with its line, what it is about and its buttons.
+- **FR-526 (Notices link to it):** the browser notification of an action Notice about a Floor, and its link in what Connections send, open that address. A Notice about the whole Office opens on the Notice Board, as today.
+- **FR-527 (signing in):** an Owner who is signed out signs in first, then lands on the Open Decision and not on a home page. Only a path within AI Office is ever followed.
+- **FR-528 (gone):** an address whose Open Decision is no longer waiting says so, and shows what is waiting on that Floor.
+- **FR-529 (every Floor):** **Decisions**, at `/decisions`, lists what is waiting on every Floor in use, by the same rules as the Manager Screen (FR-481), each with its Floor's name and a link to it. The phone's view of the Office links to it with a count.
+- **FR-530 (a larger screen):** on a phone, merging a pull request that is over the Floor's changed-lines limit or changes an Owner-only Path is not offered. The page says that it needs a larger screen, and which rule says so. When the pull request's files cannot be read, it says that too, and merging is not offered.
+- **FR-531 (everything else):** approving a Plan, answering, sending back and every other merge work at 360 px wide without sideways scrolling, with targets of at least 44 px.
+- **FR-532 (progress):** the Manager Screen's **Check on progress** and what is under way work on the phone as they do elsewhere.
+- **FR-533 (only here):** deciding is done only by a signed-in Owner in AI Office. No link decides anything by being opened, and Connections take nothing in.
 
-FR-511 is about what fits on a screen, not about who may merge. The merge itself is held by the same rules on every screen.
+FR-530 is about what fits on a screen, not about who may merge. The merge itself is held by the same rules on every screen.
 
 ## 7. Verification
 
@@ -64,9 +64,9 @@ FR-511 is about what fits on a screen, not about who may merge. The merge itself
 
 ## 8. Split into issues
 
-1. An address for each Open Decision, and Notices that link to it, signing in first when needed (FR-506 to FR-509, FR-514).
-2. **Decisions**, across every Floor (FR-510).
-3. Merges that need a larger screen (FR-511).
-4. The phone layout of all of it (FR-512, FR-513).
+1. An address for each Open Decision, and Notices that link to it, signing in first when needed (FR-525 to FR-528, FR-533).
+2. **Decisions**, across every Floor (FR-529).
+3. Merges that need a larger screen (FR-530).
+4. The phone layout of all of it (FR-531, FR-532).
 
 All four are built together, in the pull request for #241.

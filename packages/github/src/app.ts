@@ -28,6 +28,8 @@ import type {
   SecurityAlert,
   SecurityAlertKind,
   SecurityAlertSeverity,
+  RecentlyMerged,
+  WorkflowRun,
   TokenPermissions,
 } from "./types.ts";
 import {
@@ -680,6 +682,27 @@ const toRelease = (release: {
   htmlUrl: release.html_url,
 });
 
+const toWorkflowRun = (run: {
+  id: number;
+  display_title: string;
+  status: string | null;
+  conclusion: string | null;
+  created_at: string;
+  html_url: string;
+}): WorkflowRun => ({
+  id: run.id,
+  title: run.display_title,
+  status:
+    run.status === "completed" ||
+    run.status === "in_progress" ||
+    run.status === "waiting"
+      ? run.status
+      : "queued",
+  conclusion: run.conclusion,
+  createdAt: run.created_at,
+  htmlUrl: run.html_url,
+});
+
 const statusStates: readonly CommitStatus["state"][] = [
   "success",
   "pending",
@@ -755,6 +778,8 @@ interface Credentials {
     fullName: string,
     kind: SecurityAlertKind,
   ) => Promise<InstallationToken | undefined>;
+  /** Whether it may start workflows; undefined when it does not say. */
+  readonly mayRunWorkflows: (fullName: string) => Promise<boolean | undefined>;
   /** Who AI Office files issues as, to know its own. */
   readonly filesAs: () => Promise<(issue: RestIssue) => boolean>;
   readonly installations: () => Promise<Installation[]>;
@@ -1761,6 +1786,92 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
         ].sort((a, b) => a.number - b.number);
       },
 
+      pullRequestsMergedSince: async (since) => {
+        const { default_branch: defaultBranch } = (
+          await call(() => rest.repos.get({ owner, repo }))
+        ).data;
+        const merged = new Map<number, RecentlyMerged>();
+        // A merge updates its pull request, so once a page's last was
+        // updated before `since` no later page has one merged after it.
+        await call(() =>
+          client.paginate(
+            rest.pulls.list,
+            {
+              owner,
+              repo,
+              state: "closed",
+              base: defaultBranch,
+              sort: "updated",
+              direction: "desc",
+              per_page: perPage,
+            },
+            ({ data }, done) => {
+              for (const pull of data) {
+                if (
+                  pull.merged_at !== null &&
+                  pull.merge_commit_sha !== null &&
+                  Date.parse(pull.merged_at) >= since.getTime()
+                ) {
+                  merged.set(pull.number, {
+                    number: pull.number,
+                    title: pull.title,
+                    body: pull.body ?? "",
+                    htmlUrl: pull.html_url,
+                    mergedAt: pull.merged_at,
+                    mergeSha: pull.merge_commit_sha,
+                  });
+                }
+              }
+              const last = data.at(-1);
+              if (
+                last !== undefined &&
+                Date.parse(last.updated_at) < since.getTime()
+              ) {
+                done();
+              }
+              return [];
+            },
+          ),
+        );
+        return [...merged.values()].sort((a, b) =>
+          a.mergedAt.localeCompare(b.mergedAt),
+        );
+      },
+
+      mayRunWorkflows: () => credentials.mayRunWorkflows(fullName),
+      runWorkflow: async (file, { ref, inputs }) => {
+        await call(() =>
+          rest.actions.createWorkflowDispatch({
+            owner,
+            repo,
+            workflow_id: file,
+            ref,
+            inputs: { ...inputs },
+          }),
+        );
+      },
+      workflowRuns: async (file, since) =>
+        (
+          await call(() =>
+            rest.actions.listWorkflowRuns({
+              owner,
+              repo,
+              workflow_id: file,
+              event: "workflow_dispatch",
+              created: `>=${since.toISOString().slice(0, 19)}Z`,
+              per_page: perPage,
+            }),
+          )
+        ).data.workflow_runs.map(toWorkflowRun),
+      workflowRun: async (id) =>
+        toWorkflowRun(
+          (
+            await call(() =>
+              rest.actions.getWorkflowRun({ owner, repo, run_id: id }),
+            )
+          ).data,
+        ),
+
       securityAlerts: async (kind) => {
         const token = await credentials.alertsToken(fullName, kind);
         if (token === undefined) {
@@ -1947,6 +2058,13 @@ export function createGitHubApp(options: GitHubAppOptions): GitHubApp {
     readOnlyToken,
     revokeToken,
     alertsToken,
+    // Read afresh, so that one the Owner grants later is noticed.
+    mayRunWorkflows: async (fullName) => {
+      const { data } = await call(() =>
+        asApp.rest.apps.getRepoInstallation(splitFullName(fullName)),
+      );
+      return (data.permissions as TokenPermissions)["actions"] === "write";
+    },
     // A user acting through the App is not the App: only a bot is.
     filesAs: () =>
       Promise.resolve(
@@ -2030,6 +2148,7 @@ export function createGitHubTokenConnection(
     revokeToken: () => Promise.resolve(),
     alertsToken: () =>
       Promise.resolve({ token: options.token, expiresAt: neverExpires }),
+    mayRunWorkflows: () => Promise.resolve(undefined),
     filesAs: async () => {
       const own = await ownLogin().catch(() => undefined);
       return (issue) => own !== undefined && login(issue.user) === own;

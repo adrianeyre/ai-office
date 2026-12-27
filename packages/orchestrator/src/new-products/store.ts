@@ -7,7 +7,7 @@ import {
 } from "@ai-office/shared";
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
 
-// Where New Products are kept (their PRD, FR-524), each step as it is
+// Where New Products are kept (their PRD, FR-543), each step as it is
 // reached, so one can be stopped and carried on: the `new_products` table,
 // or memory for tests. One repository has one New Product at a time.
 

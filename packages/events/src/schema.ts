@@ -3,6 +3,9 @@ import {
   aiAccountLimitReasons,
   alertKinds,
   alertSeverities,
+  endedDeploymentStates,
+  environmentKinds,
+  outcomeResults,
   backupTriggers,
   connectionTypes,
   floorSecretStages,
@@ -143,7 +146,7 @@ const floorCreated = event("floor.created", {
 });
 const floorArchived = event("floor.archived", { floorId });
 /**
- * A New Product (its PRD, FR-526): started on this Floor; one of its steps
+ * A New Product (its PRD, FR-545): started on this Floor; one of its steps
  * reached, `ready` the last; or removed before it was ready.
  */
 const newProduct = {
@@ -1173,6 +1176,108 @@ const pullRequestMerged = event("pull_request.merged", {
   sha: z.string().regex(/^[0-9a-f]{40,64}$/),
   by: z.enum(["app", "owner"]),
 });
+// Deployments (their PRD, FR-448): the Owner approved one for production, or
+// a rollback; one started; and how one ended. The run's logs are linked,
+// never copied.
+const deployment = {
+  floorId,
+  deploymentId: z.string().min(1).max(100),
+  environment: z.enum(environmentKinds),
+  /** What the Owner calls the Environment. */
+  name: z.string().min(1).max(100),
+  sha: z.string().regex(/^[0-9a-f]{40}$/),
+  rollback: z.boolean(),
+};
+const deploymentApproved = event("deployment.approved", deployment);
+const deploymentStarted = event("deployment.started", {
+  ...deployment,
+  pullRequests: count,
+});
+const deploymentEnded = event("deployment.ended", {
+  ...deployment,
+  state: z.enum(endedDeploymentStates),
+  pullRequests: count,
+  /** Its run on GitHub; absent when none was found. */
+  url: z.url().optional(),
+});
+// Production Watch (its PRD, FR-462): an error filed as an issue, its issue
+// closed or told that Sentry has it resolved, the day's limit reached, a
+// reading that failed three times in a row, and the Owner's word on the
+// pull request that caused one. The error's own message is in none.
+const productionError = {
+  floorId,
+  issue,
+  url: z.url(),
+};
+const productionErrorFiled = event("production_error.filed", {
+  ...productionError,
+  occurrences: count,
+  /** Whether it came back after its last issue was closed. */
+  returned: z.boolean(),
+});
+const productionErrorSettled = event("production_error.settled", {
+  ...productionError,
+  closed: z.boolean(),
+});
+const productionErrorCause = event("production_error.cause_confirmed", {
+  ...productionError,
+  /** Null when the Owner took it back. */
+  pullRequest: issue.nullable(),
+});
+const productionWatchLimit = event("production_watch.limit_reached", {
+  floorId,
+  limit: count,
+  waiting: count,
+});
+const productionWatchFailed = event("production_watch.read_failed", {
+  floorId,
+  reason: z.string().min(1).max(500),
+});
+// Staged Rollouts (their PRD, FR-517): one started, a suggestion with its
+// figures, a flag changed as the Owner chose, and one finished with the
+// issue that takes the flag out of the code.
+const rolloutFlag = z.string().min(1).max(100);
+const rolloutStarted = event("rollout.started", {
+  floorId,
+  flag: rolloutFlag,
+  issue: issue.optional(),
+});
+const rolloutSuggested = event("rollout.suggested", {
+  floorId,
+  flag: rolloutFlag,
+  verdict: z.enum(["widen", "turn_off", "too_few"]),
+  percent: count,
+  before: count,
+  since: count,
+});
+const rolloutChanged = event("rollout.changed", {
+  floorId,
+  flag: rolloutFlag,
+  from: count,
+  to: count,
+});
+const rolloutFinished = event("rollout.finished", {
+  floorId,
+  flag: rolloutFlag,
+  issue,
+  url: z.url(),
+});
+// Outcome Checks (their PRD, FR-524): the days began to count, the Owner was
+// asked for the figures, and the result, which says nothing of the cause.
+const outcomeSpec = z.string().min(1).max(200);
+const outcomeCounting = event("outcome.counting", {
+  floorId,
+  spec: outcomeSpec,
+  dueAt: z.iso.datetime({ offset: true }),
+});
+const outcomeAsked = event("outcome.asked", { floorId, spec: outcomeSpec });
+const outcomeResult = event("outcome.result", {
+  floorId,
+  spec: outcomeSpec,
+  result: z.enum(outcomeResults),
+  /** The figures, in words. */
+  figures: z.string().max(300),
+});
 /**
  * The Owner approved a release, and it is on GitHub (Releases PRD, FR-393):
  * its tag, the commit tagged, and how many pull requests it covers.
@@ -1990,6 +2095,21 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   ownerComment,
   pullRequestMerged,
   releasePublished,
+  deploymentApproved,
+  deploymentStarted,
+  deploymentEnded,
+  productionErrorFiled,
+  productionErrorSettled,
+  productionErrorCause,
+  productionWatchLimit,
+  productionWatchFailed,
+  rolloutStarted,
+  rolloutSuggested,
+  rolloutChanged,
+  rolloutFinished,
+  outcomeCounting,
+  outcomeAsked,
+  outcomeResult,
   pullRequestHeldBack,
   mergeWatchBroken,
   mergeWatchCheckRerun,

@@ -23,6 +23,7 @@ import type {
   Review,
   ReviewComment,
   SecurityAlert,
+  WorkflowRun,
   TokenPermissions,
 } from "./types.ts";
 import { appPermissions, securityAlertPermissions } from "./types.ts";
@@ -119,19 +120,29 @@ const restCodeScanningAlert = (alert: SecurityAlert) => ({
   },
 });
 
-const restPullRequest = (pull: PullRequest) => ({
+const restPullRequest = (pull: PullRequest, mergedAt?: string) => ({
   number: pull.number,
   title: pull.title,
   body: pull.body,
   state: pull.state,
   merged: pull.merged,
-  merged_at: pull.merged ? new Date(0).toISOString() : null,
+  merged_at: pull.merged ? (mergedAt ?? new Date(0).toISOString()) : null,
+  updated_at: mergedAt ?? new Date(0).toISOString(),
   merge_commit_sha: pull.mergeSha ?? null,
   draft: pull.draft,
   user: user(pull.author),
   head: { ref: pull.head.name, sha: pull.head.sha },
   base: { ref: pull.base, sha: pull.baseSha },
   html_url: pull.htmlUrl,
+});
+
+const restWorkflowRun = (run: WorkflowRun) => ({
+  id: run.id,
+  display_title: run.title,
+  status: run.status,
+  conclusion: run.conclusion,
+  created_at: run.createdAt,
+  html_url: run.htmlUrl,
 });
 
 const restComment = (comment: IssueComment) => ({
@@ -1002,10 +1013,22 @@ export async function serveFakeGitHub(
       if (query.get("direction") === "asc") {
         pulls.reverse();
       }
+      const mergedAt = new Map(
+        (await repo.pullRequestsMergedSince(new Date(0))).map((pull) => [
+          pull.number,
+          pull.mergedAt,
+        ]),
+      );
+      if (query.get("sort") === "updated") {
+        const updated = ({ number: at }: PullRequest) => mergedAt.get(at) ?? "";
+        pulls.sort((a, b) => updated(b).localeCompare(updated(a)));
+      }
       const { items, headers } = page(request, query, pulls);
       return {
         headers,
-        body: items.map((pull) => restPullRequest(pull)),
+        body: items.map((pull) =>
+          restPullRequest(pull, mergedAt.get(pull.number)),
+        ),
       };
     },
   );
@@ -1443,6 +1466,43 @@ export async function serveFakeGitHub(
           message,
         }),
       ),
+    }),
+  );
+  repoRoute(
+    "POST",
+    "/actions/workflows/:file/dispatches",
+    "actions",
+    async ({ repo, params, body }) => {
+      await repo.runWorkflow(params[0] ?? "", {
+        ref: text(body, "ref") ?? "",
+        inputs: (body["inputs"] ?? {}) as Record<string, string>,
+      });
+      return { status: 204 };
+    },
+  );
+  repoRoute(
+    "GET",
+    "/actions/workflows/:file/runs",
+    "actions",
+    async ({ repo, params, query }) => {
+      const runs = await repo.workflowRuns(
+        params[0] ?? "",
+        new Date(query.get("created")?.replace(/^>=/, "") ?? 0),
+      );
+      return {
+        body: {
+          total_count: runs.length,
+          workflow_runs: runs.map(restWorkflowRun),
+        },
+      };
+    },
+  );
+  repoRoute(
+    "GET",
+    "/actions/runs/:id",
+    "actions",
+    async ({ repo, params }) => ({
+      body: restWorkflowRun(await repo.workflowRun(number(params[0]))),
     }),
   );
   // Each fake Actions check is one job of a workflow run of its own.

@@ -3273,7 +3273,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
       );
     }
     // Filing a Spec's issues starts work, which may have to wait (a New
-    // Product's setup, FR-523).
+    // Product's setup, FR-542).
     const held =
       session.spec === null
         ? undefined

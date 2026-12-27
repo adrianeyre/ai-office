@@ -209,8 +209,9 @@ Not asked for, on purpose:
   uses it to re-run a failed GitHub Actions check on the default branch
   once, before it tells you the branch is broken. Without it the first
   failure counts, and the Notice says "not re-run, so this may be a flaky
-  test". Give the App **Actions: Read and write** if your tests are
-  sometimes flaky.
+  test". [Deployments](../guide/deployments.md) use it to start your
+  deployment workflow. Give the App **Actions: Read and write** if your
+  tests are sometimes flaky, or if AI Office is to deploy.
 - **Administration.** AI Office never changes a repository's settings
   or its branch protection, so the protection you set below is yours to
   change, not an Agent's. The Manager may never change repository
@@ -270,7 +271,7 @@ first App that is installed on it
 for the repositories: one with **Contents**, **Issues** and **Pull
 requests** read and write and **Commit statuses** and **Checks** read
 (**Workflows** too, to let Agents change CI, and **Actions**, to have
-Merge Watch re-run a failed check), and one with the same
+Merge Watch re-run a failed check or AI Office deploy), and one with the same
 read-only. Sandboxes are given only the read-only one, as a token cannot
 make narrower ones the way an App does. Add both in the **GitHub** card,
 under **Add an access token**.

@@ -31,8 +31,8 @@ import { noticeBody } from "../notices/body.ts";
 import type { Notices } from "../notices/notices.ts";
 import type { NoticeRecord } from "../notices/store.ts";
 
-// Open Decisions (Manager Screen PRD, FR-481 to FR-483; Phone PRD, FR-506
-// to FR-511): what waits for the Owner on a Floor, each once. Its open
+// Open Decisions (Manager Screen PRD, FR-481 to FR-483; Phone PRD, FR-525
+// to FR-530): what waits for the Owner on a Floor, each once. Its open
 // action Notices, Plans awaiting approval, a Grilling round awaiting
 // answers, and issues at `needs-human` that no Notice asks about. Each has
 // an address of its own, and says when it stops other work: a Plan holds its

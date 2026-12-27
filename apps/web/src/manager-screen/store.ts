@@ -238,7 +238,7 @@ export const clearForm = (
   }));
 };
 
-/** What the screen's address may ask for (FR-478, FR-506). */
+/** What the screen's address may ask for (FR-478, FR-525). */
 export interface ScreenSearch {
   readonly decision?: string | undefined;
   readonly start?: StartingChoice | undefined;

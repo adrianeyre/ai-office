@@ -20,7 +20,7 @@ import { noticesKey } from "../notices.ts";
 import { sessionQuery } from "../session.ts";
 
 // The Manager Screen's queries and what it sends (its PRD, FR-477 to
-// FR-511). What waits for the Owner, the work under way and the Next Steps
+// FR-530). What waits for the Owner, the work under way and the Next Steps
 // are read together, and again whenever an event may have changed them.
 
 const floorUrl = (floorId: string) =>

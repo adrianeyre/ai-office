@@ -10,7 +10,7 @@ import { z } from "zod";
 import { sendInvalidRequest } from "../auth/responses.ts";
 import { sendChatError } from "../manager-chat/routes.ts";
 
-// New Products' API (their PRD, FR-515 to FR-525): starting one, looking
+// New Products' API (their PRD, FR-534 to FR-544): starting one, looking
 // again at where it is, and removing one that is not finished. The ones
 // still under way are listed with the Manager Screen. Looking again may do
 // the next step, so it is a POST. Every route needs a signed-in session.

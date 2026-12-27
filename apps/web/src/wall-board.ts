@@ -16,6 +16,7 @@ import {
 import { useEffect } from "react";
 
 import { getJson } from "./api.ts";
+import { deploymentEventTypes, deploymentsQuery } from "./deployments.tsx";
 import { useEventStream, type EventStreamOptions } from "./event-stream.ts";
 import { refreshFloorsOn } from "./floors.ts";
 import { noticeEventTypes, noticesQuery } from "./notices.ts";
@@ -73,6 +74,7 @@ export const wallBoardEventTypes: readonly EventType[] = [
   "merge_watch.broken",
   "merge_watch.merge_held",
   "merge_watch.green",
+  ...deploymentEventTypes,
   "config.changed",
 ];
 
@@ -118,6 +120,9 @@ function refreshWallBoard(client: QueryClient, floorId: string): void {
   void client.invalidateQueries(wallBoardQuery(floorId));
   void client.invalidateQueries(noticesQuery(floorId));
   void client.invalidateQueries(floorTokenUsageQuery(floorId));
+  void client.invalidateQueries({
+    queryKey: deploymentsQuery(floorId).queryKey,
+  });
 }
 
 /** How a Floor is doing: fine, worth watching, or needing the Owner. */

@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/ui/page-header.tsx";
 import { floorsQuery } from "../floors.ts";
 import { openDecisionsQuery, useLiveScreen } from "./api.ts";
 
-// **Decisions** (Phone PRD, FR-510): what waits for the Owner on every
+// **Decisions** (Phone PRD, FR-529): what waits for the Owner on every
 // Floor in use, by the same rules as each Manager Screen's list, what stops
 // other work first. Each opens alone on its Floor's Manager Screen.
 

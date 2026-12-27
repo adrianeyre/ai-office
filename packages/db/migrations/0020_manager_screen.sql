@@ -1,9 +1,9 @@
--- from: 88eaabcbc7e5cbf477cba7c4bbb32a04687301071f36783e8ed81d4d39b36ea5
--- to: a79ab2918d294d6d7ef2fa834b766b8d52b12f6cc9391305da3405cd1fad1e7d
+-- from: ca41b8304ffc257786d22857c5f6fe0aa2898e083c6a94db818a70fd559b9c25
+-- to: ea2b4491db978c29868c4762ff96b7ab6e1c8a3a67b4a0e6d67ca4561bf9d333
 -- The Manager Screen (its PRD): what was started there, once each; the Next
 -- Step chosen on a message; what a message is about; the start that made a
 -- Batch of ticked issues (ADR 0034); and what triage asks the Owner. New
--- Products and their steps (their PRD, FR-523). Rows from before have none.
+-- Products and their steps (their PRD, FR-542). Rows from before have none.
 
 ALTER TABLE "batches" ADD COLUMN "start" jsonb;
 ALTER TABLE "manager_chat_messages" ADD COLUMN "about" jsonb;

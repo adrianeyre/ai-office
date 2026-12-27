@@ -40,7 +40,7 @@ type FormValues = z.infer<typeof loginRequestSchema>;
 export function LoginPage({
   next: wanted,
 }: {
-  /** The page opened while signed out, to land on (Phone PRD, FR-508). */
+  /** The page opened while signed out, to land on (Phone PRD, FR-527). */
   next?: string | undefined;
 } = {}) {
   const next = safeReturnPath(wanted);

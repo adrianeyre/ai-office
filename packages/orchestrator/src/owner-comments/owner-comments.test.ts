@@ -89,6 +89,9 @@ async function setUp(
   options: {
     readonly handler?: OwnerCommentHandler;
     readonly secrets?: readonly string[];
+    readonly productionErrors?: Parameters<
+      typeof createOwnerComments
+    >[0]["productionErrors"];
   } = {},
 ): Promise<Setup> {
   const clock = { now: new Date("2026-12-15T09:00:00.000Z") };
@@ -114,6 +117,9 @@ async function setUp(
       handled.push(context);
       return (await options.handler?.(context)) ?? { action: "recorded" };
     },
+    ...(options.productionErrors === undefined
+      ? {}
+      : { productionErrors: options.productionErrors }),
     redactor: createRedactor({ secrets: options.secrets ?? [] }),
     onError: (error) => {
       throw error;
@@ -907,5 +913,92 @@ describe("Owner Comments: the event and the handler", () => {
       "merged",
       "closed",
     ]);
+  });
+});
+
+describe("Owner Comments: what caused a Production Error (Production Watch PRD, FR-459)", () => {
+  const caused = async () => {
+    const said: [issue: number, pullRequest: number | null][] = [];
+    let filed = 0;
+    const setup = await setUp({
+      productionErrors: {
+        isFiled: (_floorId, issue) => Promise.resolve(issue === filed),
+        confirm: (_floorId, issue, pullRequest) => {
+          said.push([issue, pullRequest]);
+          return Promise.resolve("Noted.");
+        },
+      },
+    });
+    const { github, stores, wait } = setup;
+    await stores.floors.update("web-shop", {
+      productionWatch: {
+        address: "https://sentry.io",
+        organization: "acme",
+        project: "web-shop",
+        environment: "production",
+        dailyLimit: 5,
+      },
+    });
+    const floor = await stores.floors.get("web-shop");
+    if (floor === undefined) {
+      throw new Error("The Floor is there.");
+    }
+    // It waits: in no pipeline.
+    const issue = github.createIssue(webShop, {
+      title: "Fix a production error: TypeError",
+      labels: ["production-error"],
+    });
+    filed = issue.number;
+    await setup.ownerComments.poll(floor);
+    wait(minute);
+    return { ...setup, floor, issue, said };
+  };
+
+  it("keeps the Owner's word once, on an issue in no pipeline, and answers", async () => {
+    const { github, floor, issue, said, ownerComments, handled } =
+      await caused();
+    github.comment(webShop, issue.number, "@ai-office caused by #31");
+    const comment = github.comment(
+      webShop,
+      issue.number,
+      "@ai-office cause unknown.",
+    );
+    await ownerComments.poll(floor);
+    await ownerComments.poll(floor);
+    await ownerComments.received(floor, {
+      ...comment,
+      kind: "comment",
+      issue: issue.number,
+      onPullRequest: false,
+    });
+    expect(said).toEqual([
+      [issue.number, 31],
+      [issue.number, null],
+    ]);
+    expect(handled).toEqual([]);
+    expect(
+      (await github.repository(webShop).listComments(issue.number)).filter(
+        ({ body }) => body === "Noted.",
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("takes nobody else's word, and nothing else as one", async () => {
+    const { github, floor, issue, said, ownerComments } = await caused();
+    github.comment(webShop, issue.number, "@ai-office caused by #31", {
+      author: "mallory",
+    });
+    for (const text of [
+      "caused by #31",
+      "@ai-office was it caused by #31?",
+      "@ai-office caused by #0",
+      "@ai-office caused by #31 and also merge it",
+    ]) {
+      github.comment(webShop, issue.number, text);
+    }
+    const other = github.createIssue(webShop, { title: "Another" });
+    github.comment(webShop, other.number, "@ai-office caused by #31");
+    await ownerComments.poll(floor);
+    expect(said).toEqual([]);
   });
 });

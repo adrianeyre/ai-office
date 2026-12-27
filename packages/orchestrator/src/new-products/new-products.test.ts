@@ -15,7 +15,7 @@ import {
   scaffoldBranch,
 } from "./new-products.ts";
 
-// New Products (their PRD, FR-515 to FR-526; ADR 0035), over the fake
+// New Products (their PRD, FR-534 to FR-545; ADR 0036), over the fake
 // GitHub and a local Git remote: each step from an idea to a Floor that can
 // take its first issue, repeated, stopped, refused and removed.
 

@@ -87,7 +87,7 @@ const reasonOf = (error: unknown): string =>
     .slice(0, 500) || "GitHub gave no reason";
 
 /** Whether the Owner has handed it over: its label, or a Stage's, is on it. */
-const handedOver = (issue: Issue): boolean =>
+export const handedOver = (issue: Issue): boolean =>
   issue.labels.some(
     (label) => label.toLowerCase() === intakeLabel || isPipelineStage(label),
   );

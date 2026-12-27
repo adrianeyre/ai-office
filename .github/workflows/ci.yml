@@ -276,7 +276,7 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # The Scaffolds of New Products (FR-521): each kind's own checks pass, on
+  # The Scaffolds of New Products (FR-540): each kind's own checks pass, on
   # the packages its lockfile pins, as they will in a New Product's CI.
   scaffolds:
     name: Scaffold (${{ matrix.kind }})

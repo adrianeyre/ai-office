@@ -8,7 +8,7 @@
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
 | **Issue** | [#249](https://github.com/adrianeyre/ai-office/issues/249) |
-| **ADR** | [0035](../architectural-decision-record/0035-a-new-products-scaffold-is-fixed-files-the-owner-merges.md) |
+| **ADR** | [0036](../architectural-decision-record/0036-a-new-products-scaffold-is-fixed-files-the-owner-merges.md) |
 | **Glossary** | [`GLOSSARY.md`](../../GLOSSARY.md): New Product, Scaffold, Starting Choice |
 
 ## 1. Summary
@@ -45,18 +45,18 @@ From the [outline](./later-features-waves-2-to-4.md): the Owner creates the empt
 
 ## 6. Functional requirements
 
-- **FR-515 (the choice):** **Start a new product** is a Starting Choice on every Floor's Manager Screen. It asks for a name, the idea and the kind of product, then shows a summary.
-- **FR-516 (the repository):** AI Office shows a link to GitHub's new repository page with the owner, name, description and private already filled in, and says to leave it empty. The Owner creates it. AI Office asks for no permission to create one.
-- **FR-517 (access):** AI Office looks for the repository, and again while the step is open. When it was created but cannot be seen, the step links to the App's page on GitHub to add it.
-- **FR-518 (empty only):** a repository that has any commit is left alone, and AI Office says why.
-- **FR-519 (the Floor):** AI Office makes the repository's first commit, a README with the product's name, so that it has a default branch, then adds it as a Floor.
-- **FR-520 (the Spec first):** the first Spec is a `/spec` Grilling Session on the new Floor, started with the idea. No Scaffold is made until the Owner has confirmed the Spec's tasks.
-- **FR-521 (the Scaffold):** AI Office writes the Scaffold's fixed files for the chosen kind on a branch and opens one pull request. It holds a first page or endpoint with a test, a linter, and a GitHub Actions workflow that runs both. Only the Owner merges it.
-- **FR-522 (its checks):** the step shows the pull request's checks, and calls the product ready only once it is merged with its checks passed. When GitHub refuses the workflow file for want of the App's **Workflows** permission, the step says so, links to where it is given, and tries again when asked.
-- **FR-523 (ready):** at the end the screen links to the new Floor's Manager Screen, where **Work on existing issues** and the Spec's issues can be started. The Spec's issues are not started before the Scaffold is merged.
-- **FR-524 (carry on):** every step is kept as it is reached. The choice offers to carry on with each unfinished New Product. A step repeated does nothing twice: one repository, one Floor, one Spec and one Scaffold.
-- **FR-525 (remove):** an unfinished New Product can be removed after a confirmation. AI Office closes the Scaffold's pull request, removes the Floor and forgets the New Product. What is on GitHub stays, and the screen links to where the Owner can delete it.
-- **FR-526 (recorded):** starting, each step reached, finishing and removing are in the Activity Feed.
+- **FR-534 (the choice):** **Start a new product** is a Starting Choice on every Floor's Manager Screen. It asks for a name, the idea and the kind of product, then shows a summary.
+- **FR-535 (the repository):** AI Office shows a link to GitHub's new repository page with the owner, name, description and private already filled in, and says to leave it empty. The Owner creates it. AI Office asks for no permission to create one.
+- **FR-536 (access):** AI Office looks for the repository, and again while the step is open. When it was created but cannot be seen, the step links to the App's page on GitHub to add it.
+- **FR-537 (empty only):** a repository that has any commit is left alone, and AI Office says why.
+- **FR-538 (the Floor):** AI Office makes the repository's first commit, a README with the product's name, so that it has a default branch, then adds it as a Floor.
+- **FR-539 (the Spec first):** the first Spec is a `/spec` Grilling Session on the new Floor, started with the idea. No Scaffold is made until the Owner has confirmed the Spec's tasks.
+- **FR-540 (the Scaffold):** AI Office writes the Scaffold's fixed files for the chosen kind on a branch and opens one pull request. It holds a first page or endpoint with a test, a linter, and a GitHub Actions workflow that runs both. Only the Owner merges it.
+- **FR-541 (its checks):** the step shows the pull request's checks, and calls the product ready only once it is merged with its checks passed. When GitHub refuses the workflow file for want of the App's **Workflows** permission, the step says so, links to where it is given, and tries again when asked.
+- **FR-542 (ready):** at the end the screen links to the new Floor's Manager Screen, where **Work on existing issues** and the Spec's issues can be started. The Spec's issues are not started before the Scaffold is merged.
+- **FR-543 (carry on):** every step is kept as it is reached. The choice offers to carry on with each unfinished New Product. A step repeated does nothing twice: one repository, one Floor, one Spec and one Scaffold.
+- **FR-544 (remove):** an unfinished New Product can be removed after a confirmation. AI Office closes the Scaffold's pull request, removes the Floor and forgets the New Product. What is on GitHub stays, and the screen links to where the Owner can delete it.
+- **FR-545 (recorded):** starting, each step reached, finishing and removing are in the Activity Feed.
 
 ## 7. Verification
 
@@ -67,9 +67,9 @@ From the [outline](./later-features-waves-2-to-4.md): the Owner creates the empt
 
 ## 8. Split into issues
 
-1. The choice, the prepared link and finding the repository (FR-515 to FR-518).
-2. The Floor and the first Spec (FR-519, FR-520).
-3. The Scaffolds and their pull request (FR-521 to FR-523).
-4. Carrying on, removing and the Activity Feed (FR-524 to FR-526).
+1. The choice, the prepared link and finding the repository (FR-534 to FR-537).
+2. The Floor and the first Spec (FR-538, FR-539).
+3. The Scaffolds and their pull request (FR-540 to FR-542).
+4. Carrying on, removing and the Activity Feed (FR-543 to FR-545).
 
 All four are built together, in the pull request for #249.

@@ -10,7 +10,7 @@ import {
 import { exampleEvents } from "./test-support.ts";
 
 describe("officeEventSchema", () => {
-  it("covers Floor, Agent, Contractor, Correction run, issue, Manager decision, Batch, Joint Batch, Merge Watch, Plan Check, Sweep, Status update, memory, Guideline, sandbox, Grilling Session fact-finding, documents and issues, Security Alert, Request Inbox, Reviewer Trial, repository, branch, pull request, review, QA, design review, Visual Evidence, Preview, Handoff, model call, New Product, Notice, Owner Comment, refused push, cap, AI Account, config, Connection, Google sign-in, Backup, MCP Server, Skill, Role, Floor Template, sign-in and Gateway Key events", () => {
+  it("covers Floor, Agent, Contractor, Correction run, issue, Manager decision, Batch, Joint Batch, Merge Watch, Deployment, Staged Rollout, Outcome Check, Production Watch, Production Error, Plan Check, Sweep, Status update, memory, Guideline, sandbox, Grilling Session fact-finding, documents and issues, Security Alert, Request Inbox, Reviewer Trial, repository, branch, pull request, review, QA, design review, Visual Evidence, Preview, Handoff, model call, New Product, Notice, Owner Comment, refused push, cap, AI Account, config, Connection, Google sign-in, Backup, MCP Server, Skill, Role, Floor Template, sign-in and Gateway Key events", () => {
     const families = new Set(eventTypes.map((type) => type.split(".")[0]));
     expect([...families].sort()).toEqual(
       [
@@ -24,6 +24,7 @@ describe("officeEventSchema", () => {
         "connection",
         "contractor",
         "corrections",
+        "deployment",
         "design",
         "floor",
         "floor_template",
@@ -42,9 +43,12 @@ describe("officeEventSchema", () => {
         "model_call",
         "new_product",
         "notice",
+        "outcome",
         "owner",
         "plan",
         "preview",
+        "production_error",
+        "production_watch",
         "pull_request",
         "push",
         "qa",
@@ -54,6 +58,7 @@ describe("officeEventSchema", () => {
         "request",
         "review",
         "role",
+        "rollout",
         "sandbox",
         "reviewer_trial",
         "security_alert",

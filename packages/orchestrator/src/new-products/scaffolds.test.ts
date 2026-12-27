@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { scaffoldFiles } from "./scaffolds.ts";
 
-// The Scaffolds (New Products PRD, FR-521). That each one's own install,
+// The Scaffolds (New Products PRD, FR-540). That each one's own install,
 // lint, tests and build pass is checked by CI's `scaffolds` job.
 
 describe.each(newProductKinds)("the %s Scaffold", (kind) => {

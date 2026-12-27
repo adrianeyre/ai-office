@@ -144,7 +144,7 @@ function ServerStatus({ collapsed = false }: { collapsed?: boolean }) {
   );
 }
 
-/** The page open now, to come back to after signing in (FR-508). */
+/** The page open now, to come back to after signing in (FR-527). */
 const currentPath = (): string =>
   `${window.location.pathname}${window.location.search}`;
 

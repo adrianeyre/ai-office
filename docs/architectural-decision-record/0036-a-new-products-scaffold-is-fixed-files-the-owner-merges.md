@@ -1,6 +1,6 @@
 # A New Product's Scaffold is fixed files that the Owner merges, on a repository the Owner creates
 
-Starting a product needs a repository, a first commit and CI before any Agent can work there. AI Office could do all of it alone, but that needs permission to create repositories and lets a Model write the CI that later checks its work. So **the Owner creates the empty repository through a prepared link. AI Office makes one first commit, a README, because an empty repository has no branch to open a pull request against. The Scaffold and its CI are fixed files that ship with AI Office, proposed in a pull request that only the Owner merges.** ([PRD](../product-requirements-document/new-product.md), FR-515 to FR-526.)
+Starting a product needs a repository, a first commit and CI before any Agent can work there. AI Office could do all of it alone, but that needs permission to create repositories and lets a Model write the CI that later checks its work. So **the Owner creates the empty repository through a prepared link. AI Office makes one first commit, a README, because an empty repository has no branch to open a pull request against. The Scaffold and its CI are fixed files that ship with AI Office, proposed in a pull request that only the Owner merges.** ([PRD](../product-requirements-document/new-product.md), FR-534 to FR-545.)
 
 ## Considered Options
 

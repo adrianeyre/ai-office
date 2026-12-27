@@ -92,7 +92,7 @@ export interface ManagerScreenOptions {
   readonly defaultModels?: () => Promise<DefaultModels>;
   /** Why no Agent can work here at all, such as no sandbox runner. */
   readonly cannotRun?: () => string | undefined;
-  /** The New Products not finished (their PRD, FR-523). */
+  /** The New Products not finished (their PRD, FR-542). */
   readonly products?: () => Promise<NewProduct[]>;
   /** Why a Floor's Spec's issues may not be started yet, if they may not. */
   readonly holdsSpecIssues?: (floorId: string) => Promise<string | undefined>;

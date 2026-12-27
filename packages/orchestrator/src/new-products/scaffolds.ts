@@ -6,7 +6,7 @@ import type { NewProductKind } from "@ai-office/shared";
 
 import type { FileToCommit } from "../git/commit-file.ts";
 
-// The Scaffolds (New Products PRD, FR-521; ADR 0035): the fixed files each
+// The Scaffolds (New Products PRD, FR-540; ADR 0036): the fixed files each
 // kind of product starts with, under `scaffolds/<kind>/`. A first page or
 // endpoint with a test, a linter, a lockfile, and a GitHub Actions workflow
 // that runs them. They work as they are, which CI checks; the product's own

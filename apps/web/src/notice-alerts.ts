@@ -117,7 +117,7 @@ export type NoticeAlert =
       readonly notify: true;
       readonly sound: boolean;
       readonly noticeId: string;
-      /** Where clicking it goes (Phone PRD, FR-507). */
+      /** Where clicking it goes (Phone PRD, FR-526). */
       readonly href: string;
       readonly title: string;
       readonly body: string;

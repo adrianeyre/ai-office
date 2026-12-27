@@ -28,6 +28,7 @@ import { ActivityEntry, useAllAgents } from "./activity-feed.tsx";
 import { agentStateText, IssueSummary } from "./agent-status.tsx";
 import { getJson } from "./api.ts";
 import { useEventStream } from "./event-stream.ts";
+import { DeploymentsPanel } from "./deployments.tsx";
 import type { EventNames } from "./event-text.ts";
 import { agentsQuery, floorsQuery } from "./floors.ts";
 import { openDecisionsQuery, useLiveScreen } from "./manager-screen/api.ts";
@@ -248,7 +249,7 @@ function useLiveOffice() {
   }, [status, queryClient]);
 }
 
-/** How many Open Decisions wait on every Floor, and the way to them (FR-510). */
+/** How many Open Decisions wait on every Floor, and the way to them (FR-529). */
 function DecisionsLink() {
   useLiveScreen();
   const { data } = useQuery(openDecisionsQuery);
@@ -616,6 +617,7 @@ function FloorSection({
           </Link>
         </PageButton>
       </div>
+      <DeploymentsPanel floorId={floor.id} heading="h4" />
       {(agents.isError || board.isError) && (
         <p role="alert" className="text-sm text-destructive">
           Some of this Floor could not be loaded.

@@ -16,8 +16,17 @@ import {
   defaultCorrectionsDay,
   defaultCorrectionsTime,
 } from "./corrections-schedule.ts";
+import { deploymentSettingsSchema } from "./deployments.ts";
 import { gitIdentitySchema } from "./git-identity.ts";
 import { previewCommandSchema, previewPortSchema } from "./previews.ts";
+import {
+  productionWatchChoiceSchema,
+  productionWatchSettingsSchema,
+} from "./production-watch.ts";
+import {
+  stagedRolloutChoiceSchema,
+  stagedRolloutSettingsSchema,
+} from "./staged-rollouts.ts";
 import { tokenCapSchema } from "./token-caps.ts";
 
 // Floors and their settings (PRD §6.2), as the API sends and takes them.
@@ -251,6 +260,15 @@ export const floorSettingsSchema = z.object({
   correctionsTokenCap: tokenCap,
   /** The Security Alerts issues are filed for (Security alerts PRD, FR-344). */
   alertSeverities: alertSeveritiesSchema,
+  /**
+   * The workflow and Environments it deploys with (Deployments PRD,
+   * FR-435); null deploys nothing.
+   */
+  deployments: deploymentSettingsSchema,
+  /** The Sentry project watched (Production Watch PRD, FR-449), or null. */
+  productionWatch: productionWatchSettingsSchema,
+  /** The Unleash it rolls out with (Staged Rollouts PRD, FR-506), or null. */
+  stagedRollouts: stagedRolloutSettingsSchema,
   /** Who this Floor's commits are by (FR-68); null uses the office's. */
   gitIdentity: gitIdentitySchema.nullable(),
 });
@@ -284,6 +302,9 @@ export const defaultFloorSettings = {
   correctionsTime: defaultCorrectionsTime,
   correctionsTokenCap: null,
   alertSeverities: [...defaultAlertSeverities],
+  deployments: null,
+  productionWatch: null,
+  stagedRollouts: null,
   gitIdentity: null,
 } as const satisfies Omit<FloorSettings, "name" | "defaultBranch">;
 
@@ -414,6 +435,8 @@ export const floorSettingsUpdateSchema = floorSettingsSchema
   .extend({
     /** A new name (a rename), checked as the Owner chooses one. */
     name: floorNameSchema,
+    productionWatch: productionWatchChoiceSchema,
+    stagedRollouts: stagedRolloutChoiceSchema,
     /** Reviewer Agents on the Floor, at least one, each once (FR-27). */
     requiredReviewerAgentIds: z
       .array(z.string().min(1).max(100))

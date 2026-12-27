@@ -100,6 +100,9 @@ const floor = (id: string, name: string) => ({
   correctionsTime: "09:00",
   correctionsTokenCap: null,
   alertSeverities: [],
+  deployments: null,
+  productionWatch: null,
+  stagedRollouts: null,
   gitIdentity: null,
   createdAt: "2026-10-08T12:00:00.000Z",
   archivedAt: null,
@@ -532,7 +535,7 @@ describe("the Notice Board", () => {
     ]);
   });
 
-  it("merges from a phone on the decision's own page, which says when a larger screen is needed (Phone PRD, FR-511)", async () => {
+  it("merges from a phone on the decision's own page, which says when a larger screen is needed (Phone PRD, FR-530)", async () => {
     const { posts } = stubServer([awaitingApproval]);
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === phoneQuery,

@@ -366,7 +366,7 @@ describe("pages", () => {
         webDistDir: web.dir,
         auth,
       });
-      // Naming the page opened, to land on it once signed in (FR-508).
+      // Naming the page opened, to land on it once signed in (FR-527).
       for (const [url, login] of [
         ["/", "/login"],
         ["/notices", "/login?next=%2Fnotices"],

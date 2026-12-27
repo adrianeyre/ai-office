@@ -298,6 +298,47 @@ CREATE TABLE "corrections" (
 	CONSTRAINT "corrections_text" CHECK (length("corrections"."text") BETWEEN 1 AND 4000)
 );
 
+CREATE TABLE "deployment_watches" (
+	"floor_id" text PRIMARY KEY NOT NULL,
+	"repository" text NOT NULL,
+	"branch" text NOT NULL,
+	"baseline_sha" text NOT NULL,
+	"considered_sha" text NOT NULL,
+	"head_sha" text NOT NULL,
+	"head_at" timestamp with time zone NOT NULL,
+	"ready_sha" text,
+	"notice_id" text
+);
+
+CREATE TABLE "deployments" (
+	"id" text PRIMARY KEY NOT NULL,
+	"floor_id" text NOT NULL,
+	"environment" text NOT NULL,
+	"environment_name" text NOT NULL,
+	"repository" text NOT NULL,
+	"branch" text NOT NULL,
+	"workflow" text NOT NULL,
+	"commit_sha" text NOT NULL,
+	"state" text NOT NULL,
+	"pull_requests" jsonb NOT NULL,
+	"rolls_back" text,
+	"reason" text DEFAULT '' NOT NULL,
+	"run_id" bigint,
+	"run_url" text,
+	"created_at" timestamp with time zone NOT NULL,
+	"started_at" timestamp with time zone,
+	"requested_at" timestamp with time zone,
+	"accepted_at" timestamp with time zone,
+	"ended_at" timestamp with time zone,
+	"told_at" timestamp with time zone,
+	"notice_id" text,
+	"seen_at" timestamp with time zone,
+	CONSTRAINT "deployments_environment" CHECK ("deployments"."environment" IN ('staging', 'production')),
+	CONSTRAINT "deployments_state" CHECK ("deployments"."state" IN ('waiting', 'starting', 'running', 'waiting_for_github', 'succeeded', 'failed', 'cancelled', 'unknown')),
+	CONSTRAINT "deployments_commit" CHECK ("deployments"."commit_sha" ~ '^[0-9a-f]{40}$'),
+	CONSTRAINT "deployments_ended" CHECK (("deployments"."ended_at" IS NOT NULL) = ("deployments"."state" IN ('succeeded', 'failed', 'cancelled', 'unknown')))
+);
+
 CREATE TABLE "design_reviews" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "design_reviews_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"floor_id" text NOT NULL,
@@ -434,6 +475,9 @@ CREATE TABLE "floors" (
 	"corrections_time" text DEFAULT '09:00' NOT NULL,
 	"corrections_token_cap" bigint,
 	"alert_severities" text[] DEFAULT '{critical,high}' NOT NULL,
+	"deployments" jsonb,
+	"production_watch" jsonb,
+	"staged_rollouts" jsonb,
 	"git_name" text,
 	"git_email" text,
 	"template_id" text DEFAULT 'development' NOT NULL,
@@ -1292,6 +1336,28 @@ CREATE TABLE "office_settings" (
 	CONSTRAINT "office_settings_gateway_circuit_breaker" CHECK (("office_settings"."gateway_circuit_breaker_threshold" IS NULL OR "office_settings"."gateway_circuit_breaker_threshold" BETWEEN 1 AND 100) AND ("office_settings"."gateway_circuit_breaker_cooldown_seconds" IS NULL OR "office_settings"."gateway_circuit_breaker_cooldown_seconds" BETWEEN 1 AND 3600))
 );
 
+CREATE TABLE "outcome_checks" (
+	"id" text PRIMARY KEY NOT NULL,
+	"floor_id" text NOT NULL,
+	"session_id" bigint NOT NULL,
+	"slug" text NOT NULL,
+	"title" text NOT NULL,
+	"outcome" jsonb NOT NULL,
+	"issues" integer[] NOT NULL,
+	"state" text NOT NULL,
+	"owner_says" boolean NOT NULL,
+	"live_at" timestamp with time zone,
+	"due_at" timestamp with time zone,
+	"asked_at" timestamp with time zone,
+	"before" double precision,
+	"after" double precision,
+	"result" text,
+	"notice_id" text,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "outcome_checks_state" CHECK ("outcome_checks"."state" IN ('being_built', 'not_live', 'counting', 'asked', 'done', 'dropped')),
+	CONSTRAINT "outcome_checks_result" CHECK (("outcome_checks"."state" = 'done') = ("outcome_checks"."result" IS NOT NULL) AND ("outcome_checks"."result" IS NULL OR "outcome_checks"."result" IN ('met', 'missed', 'cant_tell')))
+);
+
 CREATE TABLE "owner" (
 	"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
 	"password_hash" text NOT NULL,
@@ -1406,6 +1472,63 @@ CREATE TABLE "previews" (
 	CONSTRAINT "previews_id_unique" UNIQUE("id"),
 	CONSTRAINT "previews_state" CHECK ("previews"."state" IN ('starting', 'running', 'failed', 'stopped')),
 	CONSTRAINT "previews_pull_request" CHECK ("previews"."pull_request" > 0)
+);
+
+CREATE TABLE "production_error_counts" (
+	"floor_id" text NOT NULL,
+	"at" timestamp with time zone NOT NULL,
+	"occurrences" integer NOT NULL,
+	"new_errors" integer NOT NULL,
+	CONSTRAINT "production_error_counts_floor_id_at_pk" PRIMARY KEY("floor_id","at")
+);
+
+CREATE TABLE "production_error_issues" (
+	"id" text PRIMARY KEY NOT NULL,
+	"floor_id" text NOT NULL,
+	"error_id" text NOT NULL,
+	"issue" integer,
+	"url" text,
+	"frames" jsonb NOT NULL,
+	"suspects" jsonb NOT NULL,
+	"certain" boolean NOT NULL,
+	"previous_issue" integer,
+	"comment_id" bigint,
+	"counted" bigint NOT NULL,
+	"counted_at" timestamp with time zone NOT NULL,
+	"settled_at" timestamp with time zone,
+	"closed_at" timestamp with time zone,
+	"confirmed_pull_request" integer,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "production_error_issues_filed" CHECK (("production_error_issues"."issue" IS NULL) = ("production_error_issues"."url" IS NULL))
+);
+
+CREATE TABLE "production_errors" (
+	"id" text PRIMARY KEY NOT NULL,
+	"floor_id" text NOT NULL,
+	"connection" text NOT NULL,
+	"error_id" text NOT NULL,
+	"baseline" boolean NOT NULL,
+	"type" text NOT NULL,
+	"message" text NOT NULL,
+	"sentry_url" text NOT NULL,
+	"occurrences" bigint NOT NULL,
+	"people" bigint NOT NULL,
+	"first_seen" timestamp with time zone NOT NULL,
+	"last_seen" timestamp with time zone NOT NULL,
+	"resolved" boolean DEFAULT false NOT NULL,
+	"created_at" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "production_watches" (
+	"floor_id" text PRIMARY KEY NOT NULL,
+	"connection" text NOT NULL,
+	"baseline_at" timestamp with time zone,
+	"read_at" timestamp with time zone,
+	"failures" integer DEFAULT 0 NOT NULL,
+	"reason" text DEFAULT '' NOT NULL,
+	"notice_id" text,
+	"limit_day" text,
+	"waiting" integer DEFAULT 0 NOT NULL
 );
 
 CREATE TABLE "qa_reports" (
@@ -1604,6 +1727,28 @@ CREATE TABLE "roles" (
 	CONSTRAINT "roles_model" CHECK ("roles"."model" IS NULL OR "roles"."ai_provider" IS NOT NULL)
 );
 
+CREATE TABLE "rollouts" (
+	"id" text PRIMARY KEY NOT NULL,
+	"floor_id" text NOT NULL,
+	"connection" text NOT NULL,
+	"flag" text NOT NULL,
+	"issue" integer,
+	"steps" integer[] NOT NULL,
+	"hours" integer NOT NULL,
+	"state" text NOT NULL,
+	"percent" integer NOT NULL,
+	"step_at" timestamp with time zone,
+	"pending" jsonb,
+	"suggestion" jsonb,
+	"notice_id" text,
+	"told" text,
+	"removal_issue" integer,
+	"removal_url" text,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "rollouts_state" CHECK ("rollouts"."state" IN ('off', 'rolling_out', 'finished', 'ended')),
+	CONSTRAINT "rollouts_percent" CHECK ("rollouts"."percent" BETWEEN 0 AND 100)
+);
+
 CREATE TABLE "schema_meta" (
 	"key" text PRIMARY KEY NOT NULL,
 	"value" text NOT NULL,
@@ -1635,6 +1780,7 @@ CREATE TABLE "scorecard_records" (
 	"premise_rounds_resolved" integer DEFAULT 0 NOT NULL,
 	"owner_rounds" integer DEFAULT 0 NOT NULL,
 	"default_branch_breaks" integer DEFAULT 0 NOT NULL,
+	"production_errors" integer DEFAULT 0 NOT NULL,
 	"input_tokens" bigint DEFAULT 0 NOT NULL,
 	"output_tokens" bigint DEFAULT 0 NOT NULL,
 	"estimated_cost_usd" double precision DEFAULT 0 NOT NULL,
@@ -1643,7 +1789,7 @@ CREATE TABLE "scorecard_records" (
 	CONSTRAINT "scorecard_records_outcome" CHECK ("scorecard_records"."outcome" IN ('merged', 'closed', 'handed_to_owner')),
 	CONSTRAINT "scorecard_records_stage" CHECK ("scorecard_records"."stage" IN ('work', 'review', 'qa', 'docs')),
 	CONSTRAINT "scorecard_records_size" CHECK ("scorecard_records"."size" IS NULL OR "scorecard_records"."size" IN ('small', 'medium', 'large')),
-	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."owner_rounds" >= 0 AND "scorecard_records"."default_branch_breaks" >= 0 AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
+	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."owner_rounds" >= 0 AND "scorecard_records"."default_branch_breaks" >= 0 AND "scorecard_records"."production_errors" >= 0 AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
 );
 
 CREATE TABLE "search_entries" (
@@ -1704,6 +1850,16 @@ CREATE TABLE "security_alerts" (
 	"open" boolean NOT NULL,
 	CONSTRAINT "security_alerts_floor_id_kind_number_pk" PRIMARY KEY("floor_id","kind","number"),
 	CONSTRAINT "security_alerts_kind" CHECK ("security_alerts"."kind" IN ('dependency', 'code_scanning'))
+);
+
+CREATE TABLE "service_tokens" (
+	"id" text PRIMARY KEY NOT NULL,
+	"floor_id" text NOT NULL,
+	"service" text NOT NULL,
+	"address" text NOT NULL,
+	"value" text NOT NULL,
+	"updated_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "service_tokens_service" CHECK ("service_tokens"."service" IN ('sentry', 'unleash'))
 );
 
 CREATE TABLE "sessions" (
@@ -1906,6 +2062,8 @@ ALTER TABLE "connection_deliveries" ADD CONSTRAINT "connection_deliveries_connec
 ALTER TABLE "correction_runs" ADD CONSTRAINT "correction_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "correction_schedules" ADD CONSTRAINT "correction_schedules_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "corrections" ADD CONSTRAINT "corrections_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "deployment_watches" ADD CONSTRAINT "deployment_watches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "deployments" ADD CONSTRAINT "deployments_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "design_reviews" ADD CONSTRAINT "design_reviews_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "direct_chat_messages" ADD CONSTRAINT "direct_chat_messages_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "direct_chat_messages" ADD CONSTRAINT "direct_chat_messages_reply_to_direct_chat_messages_id_fk" FOREIGN KEY ("reply_to") REFERENCES "public"."direct_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
@@ -1965,12 +2123,18 @@ ALTER TABLE "new_products" ADD CONSTRAINT "new_products_started_on_floors_id_fk"
 ALTER TABLE "new_products" ADD CONSTRAINT "new_products_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "new_products" ADD CONSTRAINT "new_products_session_id_grilling_sessions_id_fk" FOREIGN KEY ("session_id") REFERENCES "public"."grilling_sessions"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "notices" ADD CONSTRAINT "notices_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "outcome_checks" ADD CONSTRAINT "outcome_checks_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "owner_comment_polls" ADD CONSTRAINT "owner_comment_polls_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "owner_comments" ADD CONSTRAINT "owner_comments_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "owner_send_backs" ADD CONSTRAINT "owner_send_backs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "passkeys" ADD CONSTRAINT "passkeys_password_id_owner_passwords_id_fk" FOREIGN KEY ("password_id") REFERENCES "public"."owner_passwords"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "plans" ADD CONSTRAINT "plans_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "previews" ADD CONSTRAINT "previews_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "production_error_counts" ADD CONSTRAINT "production_error_counts_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "production_error_issues" ADD CONSTRAINT "production_error_issues_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "production_error_issues" ADD CONSTRAINT "production_error_issues_error_id_production_errors_id_fk" FOREIGN KEY ("error_id") REFERENCES "public"."production_errors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "production_errors" ADD CONSTRAINT "production_errors_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "production_watches" ADD CONSTRAINT "production_watches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "qa_reports" ADD CONSTRAINT "qa_reports_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "recurring_goal_runs" ADD CONSTRAINT "recurring_goal_runs_goal_id_recurring_goals_id_fk" FOREIGN KEY ("goal_id") REFERENCES "public"."recurring_goals"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "recurring_goal_runs" ADD CONSTRAINT "recurring_goal_runs_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
@@ -1984,6 +2148,7 @@ ALTER TABLE "reviewer_trials" ADD CONSTRAINT "reviewer_trials_floor_id_floors_id
 ALTER TABLE "role_memory" ADD CONSTRAINT "role_memory_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "role_memory" ADD CONSTRAINT "role_memory_role_roles_id_fk" FOREIGN KEY ("role") REFERENCES "public"."roles"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "roles" ADD CONSTRAINT "roles_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "rollouts" ADD CONSTRAINT "rollouts_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_manager_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("manager_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_direct_message_id_direct_chat_messages_id_fk" FOREIGN KEY ("direct_message_id") REFERENCES "public"."direct_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
@@ -1994,6 +2159,7 @@ ALTER TABLE "security_alert_issues" ADD CONSTRAINT "security_alert_issues_floor_
 ALTER TABLE "security_alert_reads" ADD CONSTRAINT "security_alert_reads_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "security_alerts" ADD CONSTRAINT "security_alerts_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "security_alerts" ADD CONSTRAINT "security_alerts_issue_id_security_alert_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."security_alert_issues"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "service_tokens" ADD CONSTRAINT "service_tokens_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_gateway_key_id_gateway_keys_id_fk" FOREIGN KEY ("gateway_key_id") REFERENCES "public"."gateway_keys"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_password_id_owner_passwords_id_fk" FOREIGN KEY ("password_id") REFERENCES "public"."owner_passwords"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_passkey_id_passkeys_id_fk" FOREIGN KEY ("passkey_id") REFERENCES "public"."passkeys"("id") ON DELETE cascade ON UPDATE no action;
@@ -2024,6 +2190,9 @@ CREATE INDEX "correction_runs_floor" ON "correction_runs" USING btree ("floor_id
 CREATE UNIQUE INDEX "corrections_source_unique" ON "corrections" USING btree ("floor_id","source_key");
 CREATE INDEX "corrections_floor" ON "corrections" USING btree ("floor_id","id");
 CREATE INDEX "corrections_created" ON "corrections" USING btree ("created_at");
+CREATE INDEX "deployments_floor_idx" ON "deployments" USING btree ("floor_id","created_at");
+CREATE UNIQUE INDEX "deployments_active_unique" ON "deployments" USING btree ("floor_id","environment") WHERE "deployments"."state" IN ('starting', 'running', 'waiting_for_github');
+CREATE UNIQUE INDEX "deployments_waiting_unique" ON "deployments" USING btree ("floor_id","environment") WHERE "deployments"."state" = 'waiting';
 CREATE UNIQUE INDEX "design_reviews_one_per_round" ON "design_reviews" USING btree ("floor_id","issue","round");
 CREATE INDEX "direct_chat_messages_chat_idx" ON "direct_chat_messages" USING btree ("chat","id");
 CREATE INDEX "direct_chat_messages_floor_idx" ON "direct_chat_messages" USING btree ("floor_id");
@@ -2077,7 +2246,12 @@ CREATE INDEX "merge_breaks_fix_idx" ON "merge_breaks" USING btree ("floor_id","f
 CREATE UNIQUE INDEX "new_products_repository_unique" ON "new_products" USING btree (lower("repository")) WHERE "new_products"."removed_at" IS NULL;
 CREATE INDEX "notices_open_idx" ON "notices" USING btree ("created_at") WHERE "notices"."dismissed_at" IS NULL AND "notices"."acted_at" IS NULL;
 CREATE INDEX "notices_floor_id_idx" ON "notices" USING btree ("floor_id","created_at");
+CREATE INDEX "outcome_checks_floor_idx" ON "outcome_checks" USING btree ("floor_id");
+CREATE UNIQUE INDEX "outcome_checks_session_unique" ON "outcome_checks" USING btree ("floor_id","session_id");
 CREATE INDEX "owner_send_backs_issue_idx" ON "owner_send_backs" USING btree ("floor_id","issue");
+CREATE INDEX "production_error_issues_floor_idx" ON "production_error_issues" USING btree ("floor_id");
+CREATE UNIQUE INDEX "production_error_issues_open_unique" ON "production_error_issues" USING btree ("error_id") WHERE "production_error_issues"."closed_at" IS NULL;
+CREATE UNIQUE INDEX "production_errors_unique" ON "production_errors" USING btree ("floor_id","connection","error_id");
 CREATE UNIQUE INDEX "qa_reports_one_per_round" ON "qa_reports" USING btree ("floor_id","issue","round");
 CREATE INDEX "recurring_goal_runs_goal_idx" ON "recurring_goal_runs" USING btree ("goal_id","id");
 CREATE UNIQUE INDEX "recurring_goals_name_unique" ON "recurring_goals" USING btree ("floor_id",lower("name"));
@@ -2087,6 +2261,8 @@ CREATE INDEX "reviewer_trials_floor" ON "reviewer_trials" USING btree ("floor_id
 CREATE UNIQUE INDEX "reviewer_trials_one_running" ON "reviewer_trials" USING btree ("floor_id") WHERE "reviewer_trials"."status" = 'running';
 CREATE INDEX "role_memory_floor_idx" ON "role_memory" USING btree ("floor_id","role","id");
 CREATE UNIQUE INDEX "roles_name_unique" ON "roles" USING btree ("name") WHERE "roles"."floor_id" IS NULL;
+CREATE INDEX "rollouts_floor_idx" ON "rollouts" USING btree ("floor_id");
+CREATE UNIQUE INDEX "rollouts_flag_unique" ON "rollouts" USING btree ("floor_id","flag") WHERE "rollouts"."state" IN ('off', 'rolling_out');
 CREATE INDEX "scorecard_records_ended_at" ON "scorecard_records" USING btree ("ended_at");
 CREATE UNIQUE INDEX "search_entries_ref_unique" ON "search_entries" USING btree ("ref");
 CREATE INDEX "search_entries_words_idx" ON "search_entries" USING gin ("words");
@@ -2101,6 +2277,7 @@ CREATE INDEX "search_entries_newest_rest_idx" ON "search_entries" USING btree ("
 CREATE INDEX "search_entries_title_idx" ON "search_entries" USING hash (lower("title"));
 CREATE INDEX "security_alert_issues_floor_idx" ON "security_alert_issues" USING btree ("floor_id","key");
 CREATE INDEX "security_alerts_issue_idx" ON "security_alerts" USING btree ("issue_id");
+CREATE UNIQUE INDEX "service_tokens_unique" ON "service_tokens" USING btree ("floor_id","service");
 CREATE INDEX "sessions_expires_at_idx" ON "sessions" USING btree ("expires_at");
 CREATE INDEX "sign_in_events_occurred_at_idx" ON "sign_in_events" USING btree ("occurred_at");
 CREATE UNIQUE INDEX "visual_evidence_one_per_issue" ON "visual_evidence" USING btree ("floor_id","issue");

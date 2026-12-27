@@ -36,7 +36,7 @@ import { createRounds } from "../rounds.ts";
 import { scaffoldCommands, scaffoldFiles } from "./scaffolds.ts";
 import type { NewProductRecord, NewProductStore } from "./store.ts";
 
-// New Products (their PRD, FR-515 to FR-526; ADR 0035): from a described
+// New Products (their PRD, FR-534 to FR-545; ADR 0036): from a described
 // idea to a Floor that can take its first issue, one step at a time:
 //
 // - `repository`: the Owner creates it, empty, through a prepared link. Once
@@ -91,7 +91,7 @@ export interface NewProductsOptions {
 }
 
 export interface NewProducts {
-  /** Starts one on `floorId`; the same id starts one only (FR-524). */
+  /** Starts one on `floorId`; the same id starts one only (FR-543). */
   start(floorId: string, request: NewProductRequest): Promise<NewProduct>;
   /**
    * Looks again at where one is, and does what can be done now. `retry`,
@@ -101,7 +101,7 @@ export interface NewProducts {
     id: string,
     options?: { readonly retry?: boolean },
   ): Promise<NewProduct>;
-  /** Removes an unfinished one; what is on GitHub stays (FR-525). */
+  /** Removes an unfinished one; what is on GitHub stays (FR-544). */
   remove(
     id: string,
   ): Promise<{ readonly repositorySettingsUrl: string | null }>;
@@ -109,7 +109,7 @@ export interface NewProducts {
   unfinished(): Promise<NewProduct[]>;
   /**
    * Why a Floor's Spec's issues are not started yet: its Scaffold is not
-   * merged (FR-523). Undefined when nothing holds them.
+   * merged (FR-542). Undefined when nothing holds them.
    */
   holdsIssues(floorId: string): Promise<string | undefined>;
   /** Looks at each unfinished one every minute, until stopped. */
@@ -170,7 +170,7 @@ export function createNewProducts(options: NewProductsOptions): NewProducts {
     return options.github;
   };
 
-  /** Each account's installation page (FR-517), read again after a minute. */
+  /** Each account's installation page (FR-536), read again after a minute. */
   const accessPagesNow = (): Promise<Map<string, string>> => {
     const at = now().getTime();
     if (accessPages === undefined || at - accessPages.at > roundMs) {
@@ -452,7 +452,7 @@ export function createNewProducts(options: NewProductsOptions): NewProducts {
     return reach(record, "merge", { pullRequest: pullRequest.number });
   };
 
-  /** `merge`: the Owner's, on GitHub, with its checks passed (FR-522). */
+  /** `merge`: the Owner's, on GitHub, with its checks passed (FR-541). */
   const mergeStep = async (
     record: NewProductRecord,
     retry: boolean,

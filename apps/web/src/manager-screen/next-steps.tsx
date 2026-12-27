@@ -111,7 +111,7 @@ export function MessageSteps({
     );
   }
   // A phone decides a merge on its own page, which says what it changes
-  // and when a larger screen is needed (Phone PRD, FR-511).
+  // and when a larger screen is needed (Phone PRD, FR-530).
   const sendBack = about.steps.find(({ id }) => id === "send_back")?.href;
   const hrefOf = (step: NextStep): string | null =>
     phone && step.id === "merge" && sendBack != null ? sendBack : step.href;

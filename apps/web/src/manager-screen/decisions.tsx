@@ -30,8 +30,8 @@ import { RoundJob } from "./round.tsx";
 import { openJob } from "./store.ts";
 
 // What needs the Owner (Manager Screen PRD, FR-481 to FR-483) and one Open
-// Decision alone, as a Notice's link opens it (Phone PRD, FR-506 to
-// FR-511). Every button does what it does elsewhere: a Notice's calls the
+// Decision alone, as a Notice's link opens it (Phone PRD, FR-525 to
+// FR-530). Every button does what it does elsewhere: a Notice's calls the
 // Notice's own action, a Plan's approves the version shown.
 
 /** How many are listed before **Show all** (FR-482). */
@@ -291,7 +291,7 @@ export function NeedsYou({
   );
 }
 
-/** Answering a blocked issue, or its questions, where it is read (FR-508). */
+/** Answering a blocked issue, or its questions, where it is read (FR-527). */
 function AnswerIssue({
   decision,
   onDone,
@@ -428,7 +428,7 @@ export function DecisionJob({
   }
   const { plan, notice, issue } = decision;
   const changes = data.changes;
-  // On a phone, a risky merge waits for a larger screen (FR-511).
+  // On a phone, a risky merge waits for a larger screen (FR-530).
   const heldMerge = phone ? (data.largerScreen?.reason ?? null) : null;
   // The Notice has its own box for sending an issue back.
   const boxElsewhere =

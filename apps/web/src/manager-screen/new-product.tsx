@@ -40,7 +40,7 @@ import {
   useFloorScreen,
 } from "./store.ts";
 
-// **Start a new product** (New product PRD, FR-515 to FR-525): three
+// **Start a new product** (New product PRD, FR-534 to FR-544): three
 // questions, then five steps, each saying what is done and what the Owner
 // does next. The Owner creates the repository and merges its setup on
 // GitHub; AI Office looks for both by itself while the page is open. It can

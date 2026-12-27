@@ -253,7 +253,7 @@ export function registerAccess(
           ? { serve: false, redirect: safeReturnPath(next) }
           : { serve: true };
       }
-      // Signed in, the Owner lands on the page they opened (FR-508).
+      // Signed in, the Owner lands on the page they opened (FR-527).
       return signedIn
         ? { serve: true }
         : { serve: false, redirect: signInPath(request.url) };

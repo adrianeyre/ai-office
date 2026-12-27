@@ -23,7 +23,7 @@ import { newProductSchema } from "./new-products.ts";
 // and do the same thing. Nothing a Model or an issue's author writes ever
 // becomes a button, a Next Step or a line of a summary.
 
-/** The Starting Choices, in the order they are offered (FR-484, FR-515). */
+/** The Starting Choices, in the order they are offered (FR-484, FR-534). */
 export const startingChoices = [
   "build",
   "existing",
@@ -442,12 +442,12 @@ export const managerScreenPath = (
   return query === "" ? path : `${path}?${query}`;
 };
 
-/** The address that opens one Open Decision alone (Phone PRD, FR-506). */
+/** The address that opens one Open Decision alone (Phone PRD, FR-525). */
 export const openDecisionPath = (floorId: string, id: string): string =>
   managerScreenPath(floorId, { decision: id });
 
 /**
- * Where a Notice opens (FR-507): an action Notice about a Floor as the Open
+ * Where a Notice opens (FR-526): an action Notice about a Floor as the Open
  * Decision it is, on that Floor's Manager Screen; any other on the Notice
  * Board.
  */
@@ -625,9 +625,9 @@ export const nextStepResponseSchema = z.object({
   href: z.string().nullable(),
 });
 
-// Open Decisions (FR-481 to FR-483; Phone PRD, FR-506 to FR-511).
+// Open Decisions (FR-481 to FR-483; Phone PRD, FR-525 to FR-530).
 
-/** The rules that ask for a larger screen before a merge (FR-511). */
+/** The rules that ask for a larger screen before a merge (FR-530). */
 export const largerScreenSchema = z.object({
   reason: z.string(),
 });

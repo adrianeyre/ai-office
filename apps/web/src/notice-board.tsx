@@ -153,7 +153,7 @@ export function NoticeItem({
   highlighted: boolean;
   /**
    * An action not offered here, and why, such as a risky merge on a phone
-   * (Phone PRD, FR-511); null on the decision's own page when it offers all.
+   * (Phone PRD, FR-530); null on the decision's own page when it offers all.
    * Left out elsewhere: a phone then merges on that page, which says whether
    * a larger screen is needed.
    */

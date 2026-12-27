@@ -177,6 +177,12 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
   getRelease: (tag) => client.getRelease(tag),
   createRelease: refuse("release"),
   pullRequestsLanded: (since, head) => client.pullRequestsLanded(since, head),
+  pullRequestsMergedSince: (since) => client.pullRequestsMergedSince(since),
+  // No Model starts a Deployment (Deployments PRD, FR-443; ADR 0031).
+  mayRunWorkflows: () => client.mayRunWorkflows(),
+  runWorkflow: refuse("deploy"),
+  workflowRuns: (file, since) => client.workflowRuns(file, since),
+  workflowRun: (id) => client.workflowRun(id),
   // Their text is untrusted, and only filing issues needs it.
   securityAlerts: refuse("read_security_alerts"),
   checkOutput: (id) => client.checkOutput(id),

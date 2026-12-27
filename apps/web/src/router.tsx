@@ -287,7 +287,7 @@ const previewRoute = createRoute({
 /**
  * The Manager Screen's search: a Skill to put in its box, as running one
  * elsewhere asks; a message to show, as Office Search opens it; an Open
- * Decision to open alone, as a Notice links it (FR-506); a Starting Choice
+ * Decision to open alone, as a Notice links it (FR-525); a Starting Choice
  * to open, with issues ticked; and an ended Grilling Session to review.
  */
 const managerChatSearchSchema = z.object({

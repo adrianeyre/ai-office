@@ -82,6 +82,9 @@ const floor = (id: string): Floor => ({
   correctionsTime: "09:00",
   correctionsTokenCap: null,
   alertSeverities: [],
+  deployments: null,
+  productionWatch: null,
+  stagedRollouts: null,
   gitIdentity: null,
   createdAt: at(0),
   archivedAt: null,
@@ -438,7 +441,7 @@ describe("the Office on a phone", () => {
     expect(
       await notices.findByText("PR #12 awaiting your approval"),
     ).toBeTruthy();
-    // A phone merges on the decision's own page (Phone PRD, FR-511).
+    // A phone merges on the decision's own page (Phone PRD, FR-530).
     expect(
       notices
         .getByRole("link", { name: "Read and merge" })

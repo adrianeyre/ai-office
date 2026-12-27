@@ -13,7 +13,7 @@ import {
 // Shows a browser notification, with a sound, for each new action Notice
 // (PRD FR-51), on every page of the app. Clicking one brings AI Office
 // forward on what it asks: a Floor's alone, on its Manager Screen (Phone
-// PRD, FR-507), and the whole Office's on the Notice Board.
+// PRD, FR-526), and the whole Office's on the Notice Board.
 
 function NotifyingStream() {
   const router = useRouter();

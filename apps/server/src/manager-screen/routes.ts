@@ -19,8 +19,8 @@ import { z } from "zod";
 import { sendInvalidRequest } from "../auth/responses.ts";
 import { sendChatError } from "../manager-chat/routes.ts";
 
-// The Manager Screen's API (its PRD, FR-477 to FR-505; Phone PRD, FR-506 to
-// FR-511): what waits for the Owner, the Starting Choices and what they
+// The Manager Screen's API (its PRD, FR-477 to FR-505; Phone PRD, FR-525 to
+// FR-530): what waits for the Owner, the Starting Choices and what they
 // would do, starting one, the Next Steps on the Manager's messages, and one
 // Open Decision alone. The conversation itself is the Manager chat's API,
 // and a Notice's or a Plan's buttons call what they do elsewhere. Every

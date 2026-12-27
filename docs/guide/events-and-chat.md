@@ -462,7 +462,7 @@ the Manager**, the Manager and the meeting table in the 3D Office, its
 An action Notice's link, in a message from a
 [Connection](notices-and-skills.md) or a browser notification, opens that
 decision alone ([its PRD](../product-requirements-document/phone-decisions.md),
-FR-506 to FR-511). Signed out, the Owner signs in first and lands on it
+FR-525 to FR-530). Signed out, the Owner signs in first and lands on it
 (`/login?next=…`, which only ever leads to a page of AI Office). There they
 approve, send back with a note, or answer. `/decisions` lists every Floor's,
 linked from the phone's Office.
@@ -476,8 +476,8 @@ there is nothing to set up.
 ### A new product
 
 **Start a new product** goes from an idea to a repository with its own Floor
-([its PRD](../product-requirements-document/new-product.md), FR-515 to
-FR-525; [ADR 0035](../architectural-decision-record/0035-a-new-products-scaffold-is-fixed-files-the-owner-merges.md)):
+([its PRD](../product-requirements-document/new-product.md), FR-534 to
+FR-544; [ADR 0036](../architectural-decision-record/0036-a-new-products-scaffold-is-fixed-files-the-owner-merges.md)):
 
 1. **Create the repository.** GitHub's own page opens, filled in; the Owner
    creates it, empty. AI Office has no permission to create one. If its

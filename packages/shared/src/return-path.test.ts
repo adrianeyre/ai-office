@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { safeReturnPath, signInPath } from "./return-path.ts";
 
-// After signing in, only a page of AI Office is opened (Phone PRD, FR-508).
+// After signing in, only a page of AI Office is opened (Phone PRD, FR-527).
 
 describe("safeReturnPath", () => {
   it.each([

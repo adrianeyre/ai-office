@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// New Products (their PRD, FR-515 to FR-526; ADR 0035): from a described
+// New Products (their PRD, FR-534 to FR-545; ADR 0036): from a described
 // idea to a Floor that can take its first issue. The Owner creates the
 // empty repository through a prepared GitHub link; AI Office then adds the
 // Floor, runs its first Spec and proposes the Scaffold, fixed files that
@@ -88,7 +88,7 @@ export const newProductStepWords: Readonly<Record<NewProductStep, string>> = {
   ready: "Ready for its first issue",
 };
 
-/** The checks on the Scaffold's pull request (FR-522). */
+/** The checks on the Scaffold's pull request (FR-541). */
 export const newProductChecks = [
   "none",
   "running",
@@ -107,9 +107,9 @@ export const newProductSchema = z.object({
   /** `owner/name` on GitHub. */
   repository: z.string(),
   step: z.enum(newProductSteps),
-  /** GitHub's new repository page, filled in (FR-516). */
+  /** GitHub's new repository page, filled in (FR-535). */
   createUrl: z.string(),
-  /** The App's page on GitHub, to give it access (FR-517); null for none. */
+  /** The App's page on GitHub, to give it access (FR-536); null for none. */
   accessUrl: z.string().nullable(),
   /** Its own Floor, once there is one. */
   floorId: z.string().nullable(),
@@ -156,7 +156,7 @@ const maxDescription = 300;
 
 /**
  * GitHub's new repository page with the owner, name, description and
- * private filled in (FR-516). Every part is encoded, so nothing the Owner
+ * private filled in (FR-535). Every part is encoded, so nothing the Owner
  * writes adds a field to it.
  */
 export function newRepositoryUrl(input: {
