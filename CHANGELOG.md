@@ -1,3 +1,30 @@
+## [2.11.0](https://github.com/adrianeyre/ai-office/compare/v2.10.0...v2.11.0) (2026-12-27)
+
+### Features
+
+* **corrections:** propose Guidelines each week from Corrections that repeat, with their evidence ([#118](https://github.com/adrianeyre/ai-office/issues/118), [#119](https://github.com/adrianeyre/ai-office/issues/119)) ([f181097](https://github.com/adrianeyre/ai-office/commit/f181097005c6a5003de864ee9b72561590afb686))
+* **corrections:** record what the Owner and reviewers put right, for 90 days ([#117](https://github.com/adrianeyre/ai-office/issues/117)) ([75ab7dc](https://github.com/adrianeyre/ai-office/commit/75ab7dc2896cdb05a81ca73fb16b14ac95f6925e))
+* **mcp:** add 100 more services to the MCP Catalogue ([09ecbe7](https://github.com/adrianeyre/ai-office/commit/09ecbe724fe52d89bd0b724dc1c538cf9a54ddcd)), references [#193](https://github.com/adrianeyre/ai-office/issues/193)
+* **mcp:** add 73 more services to the MCP Catalogue, most for video and audio ([7346345](https://github.com/adrianeyre/ai-office/commit/7346345fa4f9f009f6a8987a365fdee6e6c1e6d9)), references [#193](https://github.com/adrianeyre/ai-office/issues/193)
+* **office-search:** find anything on any Floor with Ctrl+K ([#146](https://github.com/adrianeyre/ai-office/issues/146)) ([ed1fb98](https://github.com/adrianeyre/ai-office/commit/ed1fb9877129f402c9263585e37821adbbcadebf))
+* **request-inbox:** adopt other people's issues in the Owner's own words, or dismiss them ([#145](https://github.com/adrianeyre/ai-office/issues/145)) ([b323628](https://github.com/adrianeyre/ai-office/commit/b3236282f1f13c46442667a532c553594c56763b))
+* **reviewer-trials:** compare reviewer Models over past pull requests with Known Bugs ([#147](https://github.com/adrianeyre/ai-office/issues/147)) ([e88b77c](https://github.com/adrianeyre/ai-office/commit/e88b77ce5305b4b0803f99e7ff708334203cd742))
+* **reviewer-trials:** use Merge Watch's confirmed breaks as Known Bugs ([#147](https://github.com/adrianeyre/ai-office/issues/147)) ([33fba56](https://github.com/adrianeyre/ai-office/commit/33fba564927cc4de587722bd55d72b461d2d60d7))
+* **security-alerts:** file GitHub's alerts as issues that wait for the Owner, most severe first ([#144](https://github.com/adrianeyre/ai-office/issues/144)) ([8824851](https://github.com/adrianeyre/ai-office/commit/8824851601820adec6f1207be4942dbead7ec55f))
+* **security-alerts:** read GitHub's alerts, with each Floor's severities and the tables they need ([#144](https://github.com/adrianeyre/ai-office/issues/144)) ([b0d1afb](https://github.com/adrianeyre/ai-office/commit/b0d1afb39a1e129f5cc77da0fe4456746a394926))
+* **settings:** put back a settings change from the Activity Feed ([#115](https://github.com/adrianeyre/ai-office/issues/115), [#116](https://github.com/adrianeyre/ai-office/issues/116)) ([7ddc5ee](https://github.com/adrianeyre/ai-office/commit/7ddc5eed14f0016abcea2a12d8d2b4875acff329))
+
+### Bug Fixes
+
+* **glossary:** allow "registry", which the Floor Templates use ([76de62c](https://github.com/adrianeyre/ai-office/commit/76de62c6e6696537a6e4bc68e2362af39aad0f3d))
+* **office-search:** keep the keyboard on a setting opened with Enter ([f798137](https://github.com/adrianeyre/ai-office/commit/f798137aa90cb8df63efab6ac276f314f87100d7))
+* **office-search:** name the menu's Search button by its visible words ([a62def7](https://github.com/adrianeyre/ai-office/commit/a62def779819ad364849e1bd945667cdbec22557))
+* **undo:** send the Owner to an MCP Server's own page to change it back ([#115](https://github.com/adrianeyre/ai-office/issues/115)) ([6aec672](https://github.com/adrianeyre/ai-office/commit/6aec672a14192e451346d1518579eb6429686b93))
+
+### Performance Improvements
+
+* **office-search:** keep searches for common words within half a second ([0fd3359](https://github.com/adrianeyre/ai-office/commit/0fd33595cfed154ebf75ab8989d6921f23cbff4e))
+
 ## [2.10.0](https://github.com/adrianeyre/ai-office/compare/v2.9.0...v2.10.0) (2026-12-26)
 
 ### Features
