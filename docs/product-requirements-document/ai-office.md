@@ -44,7 +44,7 @@ AI Office makes the whole system visible, bounded and controllable, and makes it
 - **The 3D office on phones.** Phones get a 2D view (§7).
 - **Acting on Notices from outside AI Office.** Connections are outbound only (§6.17). A Slack message or an email links back to AI Office; nothing can be approved, merged or resumed from it.
 - **Agents touching repositories that are not Floors.**
-- **Agents operating live business systems.** An Online store Floor works on its store's repository (theme, product data, copy), not in the store's admin, ad platforms or customer email.
+- **Agents operating live business systems.** An Online store Floor works on its store's repository (theme, product data, copy), not in the store's admin, ad platforms or customer email. AI Office itself may start a repository's own deployment workflow, with the Owner approving production ([Deployments](./deployments.md), [ADR 0031](../architectural-decision-record/0031-ai-office-starts-the-repositorys-own-deployment-workflow.md)).
 - **Acting on issues from anyone but the Owner.** Issue text is untrusted input. An issue by another author is never picked up unless the Owner applies the `ai-office` label personally.
 - **A public or multi-tenant hosted service.**
 
@@ -741,7 +741,9 @@ Each phase is useful on its own and complete when its exit criteria pass.
 | **17. Backups** | Its own PRD, [Backups](./backups.md): daily, encrypted ([ADR 0026](../architectural-decision-record/0026-backups-are-encrypted-with-a-passphrase-of-their-own.md)) and test-restored | §5 scenarios of that PRD pass. Needs no other phase, so it may be built at any point |
 | **18. MCP Servers** | Its own PRD, [MCP Servers](./mcp-servers.md): outside services' tools for the Agents and API keys the Owner allows, through the AI Gateway ([ADR 0027](../architectural-decision-record/0027-mcp-calls-go-through-the-gateway-to-hosted-servers.md)), with a live map of what is connected and working | §5 scenarios of that PRD pass |
 | **19. Later features** | [Later features](./later-features.md), each with its own PRD before it is built. Releases and passkeys are not built. Seven are, each with its own PRD: [security alerts](./security-alerts.md), the [request inbox](./request-inbox.md) ([ADR 0029](../architectural-decision-record/0029-the-owner-adopts-other-peoples-issues-in-their-own-words.md)), [Office search](./office-search.md), [Reviewer trials](./reviewer-trials.md), the [duplicate check at triage](./duplicate-check.md), [Skill history and updates](./skill-history.md), and [Joint Batches](./joint-batches.md) across repositories ([ADR 0028](../architectural-decision-record/0028-a-joint-batch-links-one-batch-per-floor.md)) | Set in each PRD |
-| **20. Future** | Agents operating live business systems (store admin, ads, customer email), creating repositories from a template, two-way Connections (acting on Notices from Slack or email), multiple users, signed commits, 3D on phones | — |
+| **20. Safer merges and production** | Wave 1, each with its own PRD: the [Manager Screen](./manager-screen.md), [Test Strength](./test-strength.md), [Risk Score](./risk-score.md), [Deployments](./deployments.md), [Production Watch](./production-watch.md) and [Coder Trials](./coder-trials.md) | §5 scenarios of each PRD pass |
+| **21. Waves 2 to 4** | [Fourteen later features](./later-features-waves-2-to-4.md), agreed in outline, each with its own PRD before it is built | §5 scenarios of each PRD pass |
+| **22. Future** | Agents operating live business systems (store admin, ads, customer email), creating repositories from a template, two-way Connections (acting on Notices from Slack or email), multiple users, signed commits, 3D on phones | — |
 
 ## 11. Risks
 
