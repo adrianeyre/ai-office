@@ -1,6 +1,6 @@
 # Competing Attempts are judged without their Models' names
 
-When several Models try one issue, something has to pick one. Tests are the fairest judge but often cannot separate attempts that all pass. A reviewer can, but a Model may favour its own family's work, or a name it expects more of. So **tests rule out first, and then one reviewer picks from what is left, given the diffs as A, B and C in random order, with nothing saying which Model, Agent, cost or time is behind each. Only the winner is pushed.** ([PRD](../product-requirements-document/competing-attempts.md), FR-537 to FR-548.)
+When several Models try one issue, something has to pick one. Tests are the fairest judge but often cannot separate attempts that all pass. A reviewer can, but a Model may favour its own family's work, or a name it expects more of. So **tests rule out first, and then one reviewer picks from what is left, given the diffs as A, B and C in random order, with nothing saying which Model, Agent, cost or time is behind each. Only the winner is pushed.** ([PRD](../product-requirements-document/competing-attempts.md), FR-637 to FR-648.)
 
 ## Considered Options
 

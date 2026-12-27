@@ -44,7 +44,7 @@ const check = async (
   return { ...found, removed };
 };
 
-describe("whether a machine can hold a sandbox within the limits (FR-578)", () => {
+describe("whether a machine can hold a sandbox within the limits (FR-678)", () => {
   it("is ready with Docker's limits, an image and the relay, and says which images it has", async () => {
     const found = await check();
     expect(found.problem).toBeNull();

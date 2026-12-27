@@ -105,7 +105,7 @@ const issuesOf = (rows: readonly ScorecardEntry[]): ScorecardEntry[] => [
 
 /**
  * Whether a row is of work that went on, not of a Competing Attempt that
- * lost (Competing attempts PRD, FR-546): what a loser used counts, but the
+ * lost (Competing attempts PRD, FR-646): what a loser used counts, but the
  * issue's outcome is not its own.
  */
 const carriedOn = (row: ScorecardEntry): boolean =>

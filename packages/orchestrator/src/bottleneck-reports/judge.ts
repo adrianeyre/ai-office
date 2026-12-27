@@ -6,7 +6,7 @@ import {
 
 import { medianOf } from "./week.ts";
 
-// Whether an applied suggestion helped (Bottleneck Report PRD, FR-524): the
+// Whether an applied suggestion helped (Bottleneck Report PRD, FR-624): the
 // middle wait it aimed at, over the issues that finished before it and
 // those after.
 

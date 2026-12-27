@@ -11,7 +11,7 @@ import {
 
 import type { Course, Stretch } from "./course.ts";
 
-// A week's figures (Bottleneck Report PRD, FR-517 to FR-520): sums over the
+// A week's figures (Bottleneck Report PRD, FR-617 to FR-620): sums over the
 // courses of the issues that finished in it.
 
 /** A finished issue: its course, and what its rework used. */

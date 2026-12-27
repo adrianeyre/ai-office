@@ -17,7 +17,7 @@ import {
 import { checksStartMs, countAgain, sampleMergeReason } from "./campaigns.ts";
 import type { CampaignPlaceRecord } from "./store.ts";
 
-// Migration Campaigns end to end (its PRD, §5 and FR-561 to FR-573): each
+// Migration Campaigns end to end (its PRD, §5 and FR-661 to FR-673): each
 // scenario, with a restart at each point of a group.
 
 const running = async (floor: CampaignFloor, id: number) =>
@@ -365,7 +365,7 @@ describe("the default branch's checks (scenario 6)", () => {
   });
 });
 
-describe("counting again (FR-570)", () => {
+describe("counting again (FR-670)", () => {
   const place = (
     path: string,
     state: CampaignPlaceRecord["state"],

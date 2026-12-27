@@ -9,7 +9,7 @@ import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
 
-// The Runners page (Remote sandbox runners PRD, FR-585), against a stubbed
+// The Runners page (Remote sandbox runners PRD, FR-685), against a stubbed
 // server that behaves as the API does.
 
 const loft: Runner = {

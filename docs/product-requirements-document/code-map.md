@@ -7,7 +7,7 @@
 | **Label** | `prd:code-map` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
-| **ADR** | [0035](../architectural-decision-record/0035-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md) |
+| **ADR** | [0036](../architectural-decision-record/0036-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md) |
 | **Glossary** | [`GLOSSARY.md`](../../GLOSSARY.md): Code Map, Dependent Code |
 
 ## 1. Summary
@@ -42,16 +42,16 @@ An index of a repository's symbols and what uses them, built by parsing the code
 
 ## 6. Functional requirements
 
-- **FR-527 (what it holds):** for each TypeScript and JavaScript file: the symbols it declares and exports, with lines; what it imports, and from where; and each use, with its line. Import paths are followed through relative paths, `tsconfig` paths, workspace packages and re-exports.
-- **FR-528 (how it is built):** AI Office parses the files itself, from a bare clone. Nothing in the repository is run and nothing is sent anywhere.
-- **FR-529 (where it is kept):** in the database, by the file's content, so that a file that has not changed is not parsed twice. Each commit mapped lists its files. The default branch's latest commit is kept, and others for 30 days.
-- **FR-530 (when it is refreshed):** after each merge to the default branch, and for a pull request's head commit when its review starts. Only files that changed are parsed.
-- **FR-531 (how they changed):** for a symbol, the map says which mapped commit last changed its declaration.
-- **FR-532 (Dependent Code):** for names from TypeScript and JavaScript files, reviewers get the uses the map finds, within the same limits as today. Names from other files are searched for as text.
-- **FR-533 (falling back):** a failure, a limit reached or running out of time falls back to text matching for that round, with the reason in the prompt and the log. It takes at most half of Dependent Code's time, so a review is never held up.
-- **FR-534 (limits):** files over 1 MB, minified files, `node_modules` and over 20,000 files are left out, and the search says so.
-- **FR-535 (better than text):** on a kept set of known cases the map finds more true uses and fewer false ones than text matching, checked by a test.
-- **FR-536 (untrusted):** paths and names from the repository are data. They are redacted and put on one line before they reach a prompt.
+- **FR-627 (what it holds):** for each TypeScript and JavaScript file: the symbols it declares and exports, with lines; what it imports, and from where; and each use, with its line. Import paths are followed through relative paths, `tsconfig` paths, workspace packages and re-exports.
+- **FR-628 (how it is built):** AI Office parses the files itself, from a bare clone. Nothing in the repository is run and nothing is sent anywhere.
+- **FR-629 (where it is kept):** in the database, by the file's content, so that a file that has not changed is not parsed twice. Each commit mapped lists its files. The default branch's latest commit is kept, and others for 30 days.
+- **FR-630 (when it is refreshed):** after each merge to the default branch, and for a pull request's head commit when its review starts. Only files that changed are parsed.
+- **FR-631 (how they changed):** for a symbol, the map says which mapped commit last changed its declaration.
+- **FR-632 (Dependent Code):** for names from TypeScript and JavaScript files, reviewers get the uses the map finds, within the same limits as today. Names from other files are searched for as text.
+- **FR-633 (falling back):** a failure, a limit reached or running out of time falls back to text matching for that round, with the reason in the prompt and the log. It takes at most half of Dependent Code's time, so a review is never held up.
+- **FR-634 (limits):** files over 1 MB, minified files, `node_modules` and over 20,000 files are left out, and the search says so.
+- **FR-635 (better than text):** on a kept set of known cases the map finds more true uses and fewer false ones than text matching, checked by a test.
+- **FR-636 (untrusted):** paths and names from the repository are data. They are redacted and put on one line before they reach a prompt.
 
 ## 7. Verification
 
@@ -62,5 +62,5 @@ An index of a repository's symbols and what uses them, built by parsing the code
 
 ## 8. Split into issues
 
-1. Parse files and keep the map (FR-527 to FR-531, FR-534).
-2. Use it for Dependent Code, with the known cases (FR-532, FR-533, FR-535, FR-536).
+1. Parse files and keep the map (FR-627 to FR-631, FR-634).
+2. Use it for Dependent Code, with the known cases (FR-632, FR-633, FR-635, FR-636).

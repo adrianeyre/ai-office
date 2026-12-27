@@ -10,7 +10,7 @@ import { knownCases, type KnownCase } from "./known-cases.testing.ts";
 import { memoryCodeMapStore } from "./store.ts";
 
 // The Code Map against text matching, on the known cases (Code Map PRD,
-// FR-535): more of the true uses, and fewer false ones.
+// FR-635): more of the true uses, and fewer false ones.
 
 let setup: SearchedRepository | undefined;
 afterEach(async () => {

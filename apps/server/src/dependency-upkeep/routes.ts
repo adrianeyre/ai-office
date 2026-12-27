@@ -13,7 +13,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { sendInvalidRequest } from "../auth/responses.ts";
 import { sendFloorError } from "../floors/routes.ts";
 
-// A Floor's Dependency Upkeep (its PRD, FR-549 to FR-559), a thin adapter
+// A Floor's Dependency Upkeep (its PRD, FR-649 to FR-659), a thin adapter
 // over the orchestrator's. Only the Owner reaches these.
 
 const sendError = (reply: FastifyReply, error: unknown): FastifyReply => {

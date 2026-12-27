@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { timeOfDaySchema } from "./recurring-goals.ts";
 
-// Dependency Upkeep (Dependency Upkeep PRD, FR-549 to FR-560): one pull
+// Dependency Upkeep (Dependency Upkeep PRD, FR-649 to FR-660): one pull
 // request of tested upgrades a week for each Floor that turns it on, which
 // only the Owner merges. The server, the web app and the orchestrator
 // share these.
@@ -14,12 +14,12 @@ export const dependencyUpkeepLabel = {
   description: "Filed by AI Office: this week's dependency upgrades",
 } as const;
 
-/** How many days ago a version must have been published (FR-551). */
+/** How many days ago a version must have been published (FR-651). */
 export const upkeepVersionAgeDays = 7;
 /** The most upgrades one week's pull request makes; the rest wait. */
 export const maxWeeklyUpgrades = 40;
 
-/** When it runs (FR-549), in the Office's time zone. */
+/** When it runs (FR-649), in the Office's time zone. */
 export const dependencyUpkeepSettingsSchema = z.strictObject({
   enabled: z.boolean(),
   /** The day of the week: 0 is Sunday. */
@@ -55,7 +55,7 @@ export const upkeepRunStatuses = [
 ] as const;
 export type UpkeepRunStatus = (typeof upkeepRunStatuses)[number];
 
-/** One upgrade of a run (FR-557). */
+/** One upgrade of a run (FR-657). */
 export const upkeepUpgradeSchema = z.object({
   name: z.string(),
   from: z.string(),
@@ -64,7 +64,7 @@ export const upkeepUpgradeSchema = z.object({
   manifests: z.array(z.string()),
   /** Release notes: untrusted, redacted and cut; empty when none were read. */
   notes: z.string(),
-  /** The Security Alert issue it fixes, when it fixes one (FR-553). */
+  /** The Security Alert issue it fixes, when it fixes one (FR-653). */
   alert: z.object({ issue: z.number().int().positive().nullable() }).nullable(),
   /** Whether the pull request makes it; null until the coder has finished. */
   made: z.boolean().nullable(),
@@ -76,7 +76,7 @@ export const upkeepUpgradeSchema = z.object({
 });
 export type UpkeepUpgrade = z.infer<typeof upkeepUpgradeSchema>;
 
-/** A newer major version, listed and not made (FR-552). */
+/** A newer major version, listed and not made (FR-652). */
 export const upkeepMajorSchema = z.object({
   name: z.string(),
   from: z.string(),
@@ -125,7 +125,7 @@ export const fileMajorSchema = z.strictObject({
   name: z.string().min(1).max(214),
 });
 
-/** What the coder says of each upgrade, in its closing message (FR-557). */
+/** What the coder says of each upgrade, in its closing message (FR-657). */
 export const upkeepReportSchema = z.object({
   upgrades: z
     .array(
@@ -144,7 +144,7 @@ export type UpkeepReport = z.infer<typeof upkeepReportSchema>["upgrades"];
 export const dependencyUpkeepErrorCodes = {
   /** The repository has no `package.json`. */
   noManifest: "dependency_upkeep_no_manifest",
-  /** This week's was made, or an earlier one is still open (FR-550). */
+  /** This week's was made, or an earlier one is still open (FR-650). */
   notNow: "dependency_upkeep_not_now",
   notFound: "dependency_upkeep_not_found",
 } as const;

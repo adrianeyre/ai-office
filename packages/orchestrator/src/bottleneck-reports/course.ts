@@ -7,7 +7,7 @@ import {
   type WaitingPlace,
 } from "@ai-office/shared";
 
-// An issue's course (Bottleneck Report PRD, FR-517 to FR-519): where it was
+// An issue's course (Bottleneck Report PRD, FR-617 to FR-619): where it was
 // from being picked up until it finished, worked out from its recorded
 // events alone. An Agent works it while it holds the issue; otherwise it
 // waits, at its Stage or for the Owner. The Owner may move an issue on

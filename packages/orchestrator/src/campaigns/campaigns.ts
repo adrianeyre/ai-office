@@ -57,7 +57,7 @@ import {
   proposalPrompt,
 } from "./words.ts";
 
-// Migration Campaigns (its PRD, FR-561 to FR-573): one large change, made
+// Migration Campaigns (its PRD, FR-661 to FR-673): one large change, made
 // as many small pull requests, one after another. The Owner confirms the
 // files, then merges a sample; every other group follows it through the
 // pipeline as an ordinary issue, and the next begins once the last has
@@ -82,7 +82,7 @@ const recentCommits = 5;
 const maxReason = 300;
 const maxProposalAsks = 2;
 
-/** Why the Merge Policy sends a sample to the Owner (FR-564). */
+/** Why the Merge Policy sends a sample to the Owner (FR-664). */
 export const sampleMergeReason =
   "it is a Campaign's sample, which only you approve";
 
@@ -129,11 +129,11 @@ export interface CampaignsOptions {
 
 export interface Campaigns {
   list(floorId: string): Promise<CampaignSummary[]>;
-  /** Its board (FR-571). */
+  /** Its board (FR-671). */
   get(floorId: string, id: number): Promise<Campaign>;
-  /** The Manager proposes a pattern from the Owner's words (FR-563). */
+  /** The Manager proposes a pattern from the Owner's words (FR-663). */
   propose(floorId: string, words: string): Promise<CampaignProposal>;
-  /** Finds its Places, for the Owner to confirm (FR-562). */
+  /** Finds its Places, for the Owner to confirm (FR-662). */
   create(floorId: string, input: CampaignInput): Promise<Campaign>;
   /** The Owner confirms the Places but those left out, and it begins. */
   confirm(
@@ -164,7 +164,7 @@ const cut = (text: string, limit = maxReason): string => {
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/** The Places once the pattern has been searched for again (FR-570). */
+/** The Places once the pattern has been searched for again (FR-670). */
 export function countAgain(
   places: readonly CampaignPlaceRecord[],
   matching: readonly string[],
@@ -324,7 +324,7 @@ export function createCampaigns(options: CampaignsOptions): Campaigns {
     }
   };
 
-  /** Files a group's issue, or finds it filed before a restart (FR-569). */
+  /** Files a group's issue, or finds it filed before a restart (FR-669). */
   const file = async (
     floor: FloorRecord,
     client: RepositoryClient,
@@ -390,7 +390,7 @@ export function createCampaigns(options: CampaignsOptions): Campaigns {
     });
   };
 
-  /** A group failed: its files go to the back of what is left (FR-567). */
+  /** A group failed: its files go to the back of what is left (FR-667). */
   const fail = async (
     campaign: CampaignRecord,
     group: CampaignGroupRecord,
@@ -547,7 +547,7 @@ export function createCampaigns(options: CampaignsOptions): Campaigns {
     await fail(campaign, group, reason);
   };
 
-  /** What the default branch's checks say after a merge (FR-566). */
+  /** What the default branch's checks say after a merge (FR-666). */
   const afterMerge = async (
     floor: FloorRecord,
     client: RepositoryClient,
@@ -630,7 +630,7 @@ export function createCampaigns(options: CampaignsOptions): Campaigns {
     return true;
   };
 
-  /** Begins the next group, or finishes with nothing left (FR-572). */
+  /** Begins the next group, or finishes with nothing left (FR-672). */
   const next = async (
     campaign: CampaignRecord,
     groups: readonly CampaignGroupRecord[],
@@ -659,7 +659,7 @@ export function createCampaigns(options: CampaignsOptions): Campaigns {
       });
       return false;
     }
-    // Until a sample has merged, the next group is one (FR-564).
+    // Until a sample has merged, the next group is one (FR-664).
     const sample = campaign.samplePullRequest === null;
     const taken = left.slice(
       0,
@@ -961,7 +961,7 @@ export function createCampaigns(options: CampaignsOptions): Campaigns {
           campaign: {
             status: "running",
             waiting: "",
-            // Two more in a row stop it again (FR-567).
+            // Two more in a row stop it again (FR-667).
             ...(campaign.status === "stopped" ? { failures: 0 } : {}),
           },
         });

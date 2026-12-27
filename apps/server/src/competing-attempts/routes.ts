@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 
 import { sendFloorError } from "../floors/routes.ts";
 
-// A Floor's Competing Attempts, as the Owner reads them (its PRD, FR-545).
+// A Floor's Competing Attempts, as the Owner reads them (its PRD, FR-645).
 // Only the Owner reaches these. The setting is the Floor's own, saved as
 // its others are.
 

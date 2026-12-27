@@ -402,7 +402,7 @@ export interface AppOptions {
   readonly dependencyUpkeep?: DependencyUpkeep;
   /** Migration Campaigns; made here, not started, when not given. */
   readonly campaigns?: Campaigns;
-  /** The Owner's Runners (ADR 0037); made here, taking no connection, when not given. */
+  /** The Owner's Runners (ADR 0038); made here, taking no connection, when not given. */
   readonly runners?: Runners;
   /** Office Search; when absent, one over the stores that is never updated. */
   readonly officeSearch?: OfficeSearch;

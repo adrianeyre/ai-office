@@ -1,8 +1,8 @@
 # Issue #243: Competing Attempts
 
 Built to the [PRD](../product-requirements-document/competing-attempts.md)
-(FR-537 to FR-548) and
-[ADR 0036](../architectural-decision-record/0036-competing-attempts-are-judged-without-their-models-names.md).
+(FR-637 to FR-648) and
+[ADR 0037](../architectural-decision-record/0037-competing-attempts-are-judged-without-their-models-names.md).
 Checked on 2026-12-27 with unit, scenario, database (Postgres 18), route and
 component tests. In the scenarios Git is real, and the sandbox, the Models and
 GitHub are fakes.
@@ -11,7 +11,7 @@ GitHub are fakes.
 
 | | Criterion | Code | Tests |
 |---|---|---|---|
-| 1 | Points settled with the Owner in a PRD before code | The PRD and ADR 0036 (`08bda4f`) | None needed |
+| 1 | Points settled with the Owner in a PRD before code | The PRD and ADR 0037 (`08bda4f`) | None needed |
 | 2 | Off by default; only large issues, or ones the Owner picks | `competes` in `competing-attempts/choose.ts`; `pickedByOwner` in `competing-attempts/competing-attempts.ts`; the `compete` label in `intake/intake.ts` | `choose.test.ts`; `scenario.test.ts`, "works an issue once: …" (off, small, not picked, labelled by someone else) and "has the issue the Owner labelled compete"; `intake.test.ts` |
 | 3 | Two attempts by default, never more than three, within the caps | `competingAttemptsSettingsSchema` in `shared/src/competing-attempts.ts`; `shortOf` and `expected` in `competing-attempts.ts` | `shared/src/competing-attempts.test.ts`; `scenario.test.ts`, scenario 4 (Token Cap) and the Spend Cap; `competing-attempts/routes.test.ts` refuses 4 |
 | 4 | Attempts that fail the tests are ruled out first | `tests.ts` (a fresh sandbox), `leftStanding` in `choose.ts` | `tests.test.ts`; `choose.test.ts`; `scenario.test.ts`, scenarios 2 and 3 |
@@ -28,12 +28,12 @@ worked again.
 
 ## Other requirements
 
-- **All fail, or no answer (FR-542, FR-543):** `scenario.test.ts`.
-- **The Scorecard (FR-546):** `scorecard.test.ts`, "counts a Competing Attempt
+- **All fail, or no answer (FR-642, FR-643):** `scenario.test.ts`.
+- **The Scorecard (FR-646):** `scorecard.test.ts`, "counts a Competing Attempt
   that lost as lost, never as a failure"; its columns in
   `analytics-page.test.tsx`.
-- **Events (FR-547):** `scenario.test.ts`; the events package's own tests.
-- **Kept for 90 days (FR-545):** `retention.test.ts`; `store.test.ts`.
+- **Events (FR-647):** `scenario.test.ts`; the events package's own tests.
+- **Kept for 90 days (FR-645):** `retention.test.ts`; `store.test.ts`.
 - **The setting** is exported and imported (`configuration.test.ts`) and can be
   put back (`put-back/routes.test.ts`).
 - **The migration** `0022_competing_attempts.sql`: `migrations.test.ts` and
@@ -43,7 +43,7 @@ worked again.
 
 - **Real Models and a real Docker sandbox.** No attempt was made or tested with
   either.
-- **Whether a Model recognises its own style.** ADR 0036 accepts that it may.
+- **Whether a Model recognises its own style.** ADR 0037 accepts that it may.
 - **Failing-test counts from every test runner.** Vitest, Jest, pytest, Mocha,
   Playwright, Node, Cargo and Go are read, from sample output. Any other counts
   as "does not say", which ranks after those that do.

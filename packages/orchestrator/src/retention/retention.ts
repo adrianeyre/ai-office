@@ -50,7 +50,7 @@ export interface RetentionTargets {
    */
   corrections?(before: Date): Promise<number>;
   /**
-   * Competing Attempts begun before `before` (its PRD, FR-545), with their
+   * Competing Attempts begun before `before` (its PRD, FR-645), with their
    * diffs and test output. Run 90 days back, always.
    */
   competingAttempts?(before: Date): Promise<number>;

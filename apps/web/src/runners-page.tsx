@@ -30,7 +30,7 @@ import { CopyText } from "./mcp-servers/copy-text.tsx";
 import { OwnerProofFields, useOwnerProof } from "./owner-proof.tsx";
 import { sessionQuery } from "./session.ts";
 
-// The Owner's Runners (Remote sandbox runners PRD, FR-585): each of the
+// The Owner's Runners (Remote sandbox runners PRD, FR-685): each of the
 // other machines that run sandboxes, whether it is connected, what it runs
 // and when it was last seen; a code to add one; and how many sandboxes each
 // runs at once.

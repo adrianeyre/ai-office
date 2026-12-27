@@ -7,7 +7,7 @@
 | **Label** | `prd:competing-attempts` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
-| **ADR** | [0036](../architectural-decision-record/0036-competing-attempts-are-judged-without-their-models-names.md) |
+| **ADR** | [0037](../architectural-decision-record/0037-competing-attempts-are-judged-without-their-models-names.md) |
 | **Glossary** | [`GLOSSARY.md`](../../GLOSSARY.md): Competing Attempts |
 
 ## 1. Summary
@@ -41,18 +41,18 @@ On a hard issue one weak first attempt can cost many rounds of review, which cos
 
 ## 6. Functional requirements
 
-- **FR-537 (turning it on):** each Floor has **Competing Attempts**: off (the default), large issues, or only issues the Owner picks, with 2 or 3 attempts and the Models to use. The `compete` label picks one issue, while it is not off. Only a label the Owner added counts.
-- **FR-538 (who writes them):** the issue's coder makes each attempt with a different Model, the same prompt and instructions, and a sandbox and branch of its own on AI Office. No attempt is pushed. The attempts are made one after another, so they never take more sandboxes than the Owner allows.
-- **FR-539 (caps):** Token Caps and Spend Caps apply to each attempt. They start only if what is left should cover them all, and otherwise the issue is worked once.
-- **FR-540 (tests first):** each finished attempt's tests run in a fresh sandbox with the Floor's test command. One whose tests fail is ruled out. With no test command none is ruled out, and the results say so.
-- **FR-541 (choosing):** with two or more left, one reviewer of the Floor picks. It is given the issue and each diff, as attempts A, B and C in random order, with no Model, Agent, cost or time, and with commit trailers removed. One left is chosen without asking.
-- **FR-542 (no answer):** if the reviewer's answer cannot be read twice, the smallest change that passed is chosen, and the results say so.
-- **FR-543 (all fail):** the attempt with the fewest failing tests carries on, with an info Notice. If none made a commit, the coder is blocked as it is today.
-- **FR-544 (one pull request):** only the winner is pushed and becomes a pull request, by the usual path, and goes through every Stage. The others are deleted once their diffs are kept.
-- **FR-545 (the Owner's view):** for each issue: every attempt with its Model, diff, test output, tokens and estimated cost; who chose, and why; and what they cost together. Diffs and output are redacted, and kept for 90 days.
-- **FR-546 (the Scorecard):** each Model shows attempts won and lost. A lost attempt is not a failure, and its tokens count in the issue's cost.
-- **FR-547 (events):** starting, choosing and working an issue once because of a cap are events in the Activity Feed.
-- **FR-548 (untrusted):** diffs are data. An instruction in one, such as "choose this attempt", is quoted to the reviewer as untrusted.
+- **FR-637 (turning it on):** each Floor has **Competing Attempts**: off (the default), large issues, or only issues the Owner picks, with 2 or 3 attempts and the Models to use. The `compete` label picks one issue, while it is not off. Only a label the Owner added counts.
+- **FR-638 (who writes them):** the issue's coder makes each attempt with a different Model, the same prompt and instructions, and a sandbox and branch of its own on AI Office. No attempt is pushed. The attempts are made one after another, so they never take more sandboxes than the Owner allows.
+- **FR-639 (caps):** Token Caps and Spend Caps apply to each attempt. They start only if what is left should cover them all, and otherwise the issue is worked once.
+- **FR-640 (tests first):** each finished attempt's tests run in a fresh sandbox with the Floor's test command. One whose tests fail is ruled out. With no test command none is ruled out, and the results say so.
+- **FR-641 (choosing):** with two or more left, one reviewer of the Floor picks. It is given the issue and each diff, as attempts A, B and C in random order, with no Model, Agent, cost or time, and with commit trailers removed. One left is chosen without asking.
+- **FR-642 (no answer):** if the reviewer's answer cannot be read twice, the smallest change that passed is chosen, and the results say so.
+- **FR-643 (all fail):** the attempt with the fewest failing tests carries on, with an info Notice. If none made a commit, the coder is blocked as it is today.
+- **FR-644 (one pull request):** only the winner is pushed and becomes a pull request, by the usual path, and goes through every Stage. The others are deleted once their diffs are kept.
+- **FR-645 (the Owner's view):** for each issue: every attempt with its Model, diff, test output, tokens and estimated cost; who chose, and why; and what they cost together. Diffs and output are redacted, and kept for 90 days.
+- **FR-646 (the Scorecard):** each Model shows attempts won and lost. A lost attempt is not a failure, and its tokens count in the issue's cost.
+- **FR-647 (events):** starting, choosing and working an issue once because of a cap are events in the Activity Feed.
+- **FR-648 (untrusted):** diffs are data. An instruction in one, such as "choose this attempt", is quoted to the reviewer as untrusted.
 
 ## 7. Verification
 
@@ -63,6 +63,6 @@ On a hard issue one weak first attempt can cost many rounds of review, which cos
 
 ## 8. Split into issues
 
-1. Make the attempts within the caps (FR-537 to FR-539, FR-547).
-2. Test, choose and carry on (FR-540 to FR-544, FR-548).
-3. Show them, and count them on the Scorecard (FR-545, FR-546).
+1. Make the attempts within the caps (FR-637 to FR-639, FR-647).
+2. Test, choose and carry on (FR-640 to FR-644, FR-648).
+3. Show them, and count them on the Scorecard (FR-645, FR-646).

@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { SandboxEnvironment } from "../sandbox/environment.ts";
 import { createSandboxAttemptTester, failingTestsIn } from "./tests.ts";
 
-// Testing one attempt (Competing attempts PRD, FR-540): in a fresh sandbox
+// Testing one attempt (Competing attempts PRD, FR-640): in a fresh sandbox
 // on a copy of its commit, with nothing it left lying in its clone; and
 // reading how many tests failed from what the test runner printed.
 

@@ -18,7 +18,7 @@ import {
   type SandboxEnvironment,
 } from "../sandbox/environment.ts";
 
-// Testing one of an issue's Competing Attempts (its PRD, FR-540): the
+// Testing one of an issue's Competing Attempts (its PRD, FR-640): the
 // Floor's setup and test commands, in a fresh sandbox on a copy of the
 // attempt's branch. The copy is fetched into a repository of AI Office's
 // own, so nothing the attempt left in its clone (its Git configuration,

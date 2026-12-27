@@ -972,7 +972,7 @@ export const floors = pgTable(
       .default(sql`'{critical,high}'`),
     /**
      * Which issues several Models each try first (Competing attempts PRD,
-     * FR-537), as `@ai-office/shared`'s `competingAttemptsSettingsSchema`
+     * FR-637), as `@ai-office/shared`'s `competingAttemptsSettingsSchema`
      * has it.
      */
     competingAttempts: jsonb("competing_attempts")
@@ -4516,7 +4516,7 @@ export const scorecardRecords = pgTable(
      * or asked for the fix.
      */
     defaultBranchBreaks: integer("default_branch_breaks").notNull().default(0),
-    /** Its Competing Attempts chosen, and not (its PRD, FR-546). */
+    /** Its Competing Attempts chosen, and not (its PRD, FR-646). */
     attemptsWon: integer("attempts_won").notNull().default(0),
     attemptsLost: integer("attempts_lost").notNull().default(0),
     inputTokens: bigint("input_tokens", { mode: "number" })
@@ -5244,7 +5244,7 @@ export const mcpCalls = pgTable(
   ],
 );
 
-// Each Floor's weekly Bottleneck Reports (its own PRD, FR-516 to FR-526),
+// Each Floor's weekly Bottleneck Reports (its own PRD, FR-616 to FR-626),
 // one a week, kept until their Floor is deleted. What was suggested, what
 // the Owner applied, and which later report judged it.
 export const bottleneckReports = pgTable(
@@ -5282,7 +5282,7 @@ export const bottleneckReports = pgTable(
   ],
 );
 
-// The Code Map (its PRD, FR-527 to FR-531; ADR 0035): the commits mapped,
+// The Code Map (its PRD, FR-627 to FR-631; ADR 0036): the commits mapped,
 // each with its files. Each Floor's default branch's latest is kept, and
 // others for 30 days.
 export const codeMapCommits = pgTable(
@@ -5336,7 +5336,7 @@ export const codeMapFiles = pgTable(
 );
 
 // Which mapped commit of the default branch last changed a symbol's
-// declaration (Code Map PRD, FR-531). One that has not changed since the
+// declaration (Code Map PRD, FR-631). One that has not changed since the
 // Floor's first map has no row.
 export const codeMapChanges = pgTable(
   "code_map_changes",
@@ -5352,7 +5352,7 @@ export const codeMapChanges = pgTable(
   (table) => [primaryKey({ columns: [table.floorId, table.path, table.name] })],
 );
 
-// Competing Attempts (its PRD, FR-537 to FR-548; ADR 0036): each issue that
+// Competing Attempts (its PRD, FR-637 to FR-648; ADR 0037): each issue that
 // two or three Models tried first, and which attempt carried on. Kept for 90
 // days.
 export const competitions = pgTable(
@@ -5441,7 +5441,7 @@ export const competingAttempts = pgTable(
   ],
 );
 
-// Dependency Upkeep (Dependency Upkeep PRD, FR-549): each Floor's setting,
+// Dependency Upkeep (Dependency Upkeep PRD, FR-649): each Floor's setting,
 // off without a row, and when it next runs.
 export const dependencyUpkeepSettings = pgTable(
   "dependency_upkeep_settings",
@@ -5464,7 +5464,7 @@ export const dependencyUpkeepSettings = pgTable(
   ],
 );
 
-// Its runs (FR-550 to FR-560). One a week makes a pull request, and one at
+// Its runs (FR-650 to FR-660). One a week makes a pull request, and one at
 // a time on a Floor: the two partial unique indexes.
 export const dependencyUpkeepRuns = pgTable(
   "dependency_upkeep_runs",
@@ -5503,7 +5503,7 @@ export const dependencyUpkeepRuns = pgTable(
   ],
 );
 
-// Migration Campaigns (Migration Campaigns PRD, FR-561 to FR-573): each
+// Migration Campaigns (Migration Campaigns PRD, FR-661 to FR-673): each
 // one, its groups, and its Places. One at a time is under way on a Floor.
 export const campaigns = pgTable(
   "campaigns",
@@ -5522,7 +5522,7 @@ export const campaigns = pgTable(
     status: text("status").notNull(),
     /** What it waits for, or why it stopped. */
     waiting: text("waiting").notNull().default(""),
-    /** The groups that failed in a row (FR-567). */
+    /** The groups that failed in a row (FR-667). */
     failures: integer("failures").notNull().default(0),
     /** The pull request of the sample the Owner merged; null until then. */
     samplePullRequest: integer("sample_pull_request"),
@@ -5601,7 +5601,7 @@ export const campaignPlaces = pgTable(
   ],
 );
 
-// Runners (Remote sandbox runners PRD, FR-574 to FR-587; ADR 0037): the
+// Runners (Remote sandbox runners PRD, FR-674 to FR-687; ADR 0038): the
 // Owner's other machines that run sandboxes. A Runner's key is kept only as
 // its hash, and so is the code it was enrolled with, which works once.
 // Removing a Runner deletes its row, and so its key.
@@ -5623,7 +5623,7 @@ export const runnerCodes = pgTable("runner_codes", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
-// Each piece of work a Runner holds, on a lease (FR-580, FR-581). Its
+// Each piece of work a Runner holds, on a lease (FR-680, FR-681). Its
 // number is the row's id, so it only ever goes up, whichever Runner has it.
 export const runnerLeases = pgTable(
   "runner_leases",

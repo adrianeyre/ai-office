@@ -85,7 +85,7 @@ describe("retention's job", () => {
     });
   });
 
-  it("deletes Competing Attempts, with their diffs and test output, after 90 days (Competing attempts PRD, FR-545)", async () => {
+  it("deletes Competing Attempts, with their diffs and test output, after 90 days (Competing attempts PRD, FR-645)", async () => {
     const before: Date[] = [];
     const retention = createRetention({
       settings: () => Promise.resolve(defaultRetentionSettings),

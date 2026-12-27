@@ -16,14 +16,14 @@ import {
   type MappedFile,
 } from "./store.ts";
 
-// The Code Map (its PRD, FR-527 to FR-534; ADR 0035): which file uses which
+// The Code Map (its PRD, FR-627 to FR-634; ADR 0036): which file uses which
 // symbol, for each commit mapped. A commit is mapped from a bare clone of
 // it: its files are listed, those not parsed before are parsed in a thread
 // that can be stopped, and what they hold is kept by their content. What
 // uses a symbol is then worked out from what is kept, with no Model, no
 // outside service and nothing of the repository's run.
 
-/** A larger file is left out (FR-534). */
+/** A larger file is left out (FR-634). */
 export const maxFileBytes = 1024 * 1024;
 /** The most files of a commit that are mapped. */
 export const maxMappedFiles = 20_000;
@@ -41,7 +41,7 @@ export interface MapRequest {
 /** What uses a symbol at a commit. */
 export interface SymbolUses extends SymbolAt {
   readonly uses: readonly UseAt[];
-  /** The default branch's mapped commit that last changed it (FR-531). */
+  /** The default branch's mapped commit that last changed it (FR-631). */
   readonly lastChanged?: string;
 }
 
@@ -59,7 +59,7 @@ export interface CodeMap {
     request: MapRequest & { readonly symbols: readonly SymbolAt[] },
   ): Promise<{
     readonly symbols: readonly SymbolUses[];
-    /** How many files the limits left out (FR-534). */
+    /** How many files the limits left out (FR-634). */
     readonly leftOut: number;
     /** The blob of each file that has a use. */
     readonly blobs: ReadonlyMap<string, string>;
@@ -184,7 +184,7 @@ export function createCodeMap(options: CodeMapOptions): CodeMap {
     }
   };
 
-  /** Notes what the default branch's new commit changed (FR-531). */
+  /** Notes what the default branch's new commit changed (FR-631). */
   const noteChanges = async (
     floorId: string,
     before: MappedCommit,

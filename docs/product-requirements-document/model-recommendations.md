@@ -40,16 +40,16 @@ The [Scorecard](./scorecards.md) shows how each Model does. Turning that into a 
 
 ## 6. Functional requirements
 
-- **FR-506 (what is compared):** for each Floor, each Agent that works a Stage and each Size it takes, the Models that finished issues of that Size in that Role on that Floor, from the Scorecard's own records. A finished issue was merged, closed or handed to the Owner.
-- **FR-507 (enough evidence):** today's Model and the recommended one each need at least 20 finished issues of that Size. The card shows how many each has, and how many merged.
-- **FR-508 (good enough):** the merged rate is at most 5 percentage points below today's, and the estimated cost of a merged issue is at least 30% below. Of those that qualify, the cheapest is recommended. A Model without a price is never recommended.
-- **FR-509 (expected change):** each gives the expected change in cost for a merged issue, in percent and money, and in merged rate, in points.
-- **FR-510 (a trial first):** when none qualifies and a cheaper Model for a coder has fewer than 20 finished issues of that Size there, the card suggests a [Coder Trial](./coder-trials.md) with it instead, and offers no change.
-- **FR-511 (nothing to say):** with too little evidence it recommends nothing, and says how many more issues are needed.
-- **FR-512 (approving):** nothing changes until the Owner approves. Approving changes the Model for that Size alone, and works again only if the figures still hold when the Owner approves.
-- **FR-513 (Put back):** an approved change can be Put back, as any setting.
-- **FR-514 (no Model asked):** figures come from the Scorecard, and no Model is called.
-- **FR-515 (events):** approving a recommendation is an event in the Activity Feed.
+- **FR-606 (what is compared):** for each Floor, each Agent that works a Stage and each Size it takes, the Models that finished issues of that Size in that Role on that Floor, from the Scorecard's own records. A finished issue was merged, closed or handed to the Owner.
+- **FR-607 (enough evidence):** today's Model and the recommended one each need at least 20 finished issues of that Size. The card shows how many each has, and how many merged.
+- **FR-608 (good enough):** the merged rate is at most 5 percentage points below today's, and the estimated cost of a merged issue is at least 30% below. Of those that qualify, the cheapest is recommended. A Model without a price is never recommended.
+- **FR-609 (expected change):** each gives the expected change in cost for a merged issue, in percent and money, and in merged rate, in points.
+- **FR-610 (a trial first):** when none qualifies and a cheaper Model for a coder has fewer than 20 finished issues of that Size there, the card suggests a [Coder Trial](./coder-trials.md) with it instead, and offers no change.
+- **FR-611 (nothing to say):** with too little evidence it recommends nothing, and says how many more issues are needed.
+- **FR-612 (approving):** nothing changes until the Owner approves. Approving changes the Model for that Size alone, and works again only if the figures still hold when the Owner approves.
+- **FR-613 (Put back):** an approved change can be Put back, as any setting.
+- **FR-614 (no Model asked):** figures come from the Scorecard, and no Model is called.
+- **FR-615 (events):** approving a recommendation is an event in the Activity Feed.
 
 ## 7. Verification
 
@@ -59,5 +59,5 @@ The [Scorecard](./scorecards.md) shows how each Model does. Turning that into a 
 
 ## 8. Split into issues
 
-1. Work the recommendations out (FR-506 to FR-511, FR-514).
-2. Show, approve and Put back (FR-509, FR-512, FR-513, FR-515).
+1. Work the recommendations out (FR-606 to FR-611, FR-614).
+2. Show, approve and Put back (FR-609, FR-612, FR-613, FR-615).

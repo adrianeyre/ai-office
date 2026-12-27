@@ -1989,7 +1989,7 @@ export async function startOffice(
         }),
   });
   // Where each Floor's issues waited, once a week (Bottleneck Report PRD,
-  // FR-516): from the event log and the request history alone.
+  // FR-616): from the event log and the request history alone.
   const bottleneckReports = createBottleneckReports({
     store: stores.bottleneckReports,
     floors: stores.floors,
@@ -2015,7 +2015,7 @@ export async function startOffice(
     },
   });
   // A pull request of tested upgrades a week for each Floor that turns it
-  // on (Dependency Upkeep PRD, FR-549), which only the Owner merges.
+  // on (Dependency Upkeep PRD, FR-649), which only the Owner merges.
   const dependencyUpkeep = createDependencyUpkeep({
     store: stores.dependencyUpkeep,
     floors: stores.floors,
@@ -2035,7 +2035,7 @@ export async function startOffice(
     },
   });
   // Large changes made as many small pull requests (Migration Campaigns
-  // PRD, FR-561), one after another, following a sample the Owner merges.
+  // PRD, FR-661), one after another, following a sample the Owner merges.
   const campaigns = createCampaigns({
     store: stores.campaigns,
     floors: stores.floors,
@@ -2083,7 +2083,7 @@ export async function startOffice(
       logger.warn({ err: error }, what);
     },
   });
-  // The Owner's other machines (Remote sandbox runners PRD, ADR 0037),
+  // The Owner's other machines (Remote sandbox runners PRD, ADR 0038),
   // which run sandboxes too, each over the one connection it opened. Work
   // on one that is lost, removed or stopped is stopped as the watchdog
   // stops it, and goes back in the queue.
@@ -2374,7 +2374,7 @@ export async function startOffice(
       );
     },
   });
-  // The Code Map (its PRD; ADR 0035): what uses what in each Floor's
+  // The Code Map (its PRD; ADR 0036): what uses what in each Floor's
   // repository, mapped again after each merge to its default branch.
   const codeMap = createCodeMap({ store: stores.codeMap });
   const codeMapRefresh = createCodeMapRefresh({
@@ -2462,7 +2462,7 @@ export async function startOffice(
     jointBatches,
   );
   // Several Models' attempts at a hard issue (Competing attempts PRD, ADR
-  // 0036), of which one becomes its pull request. Each is tested in a
+  // 0037), of which one becomes its pull request. Each is tested in a
   // sandbox without a Gateway Key or a GitHub token.
   const competing =
     gatewayUrl === undefined

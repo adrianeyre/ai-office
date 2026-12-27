@@ -1,6 +1,6 @@
 # Issue #246: Migration Campaigns — verification
 
-Built to its [PRD](../product-requirements-document/migration-campaigns.md), FR-561 to FR-573.
+Built to its [PRD](../product-requirements-document/migration-campaigns.md), FR-661 to FR-673.
 
 ## What was built
 

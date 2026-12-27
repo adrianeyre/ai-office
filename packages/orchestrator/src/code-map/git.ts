@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 
 import { gitEnvironment, runGit } from "../git/command.ts";
 
-// What the Code Map reads of a commit (ADR 0035): its objects, straight
+// What the Code Map reads of a commit (ADR 0036): its objects, straight
 // from a bare clone. No file is checked out, so no link is followed, and
 // nothing the repository names is run (`gitEnvironment`).
 

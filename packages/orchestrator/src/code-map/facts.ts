@@ -1,4 +1,4 @@
-// What the Code Map (Code Map PRD, FR-527; ADR 0035) holds of one file, as
+// What the Code Map (Code Map PRD, FR-627; ADR 0036) holds of one file, as
 // `parse.ts` reads it from the file's text alone, before anything is known
 // of the others. It is kept by the file's content, so nothing in it may
 // depend on where the file is, but for its dialect.
@@ -21,7 +21,7 @@ export interface Declared {
    * a namespace, reached through a value whose type the map does not know.
    */
   readonly kind: "top" | "member";
-  /** A hash of its text, which tells when it changed (FR-531). */
+  /** A hash of its text, which tells when it changed (FR-631). */
   readonly hash: string;
 }
 
@@ -96,7 +96,7 @@ export interface FileFacts {
   readonly uses: FileUses;
   readonly tsconfig?: TsconfigFacts;
   readonly package?: PackageFacts;
-  /** Left out, as it is minified (FR-534): its links and uses are empty. */
+  /** Left out, as it is minified (FR-634): its links and uses are empty. */
   readonly minified?: true;
 }
 

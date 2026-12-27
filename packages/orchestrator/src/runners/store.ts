@@ -7,7 +7,7 @@ import {
 import type { RunnerStage } from "@ai-office/shared";
 import { and, asc, count, eq, gt, isNull, lte } from "drizzle-orm";
 
-// Where Runners are kept (Remote sandbox runners PRD, FR-574 to FR-585):
+// Where Runners are kept (Remote sandbox runners PRD, FR-674 to FR-685):
 // `runners`, `runner_codes` and `runner_leases`, or memory for tests. Keys
 // and codes are kept only as hashes.
 

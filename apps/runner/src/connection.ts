@@ -24,8 +24,8 @@ import {
 } from "@ai-office/shared";
 import { WebSocket, type RawData } from "ws";
 
-// A Runner's connection to AI Office (Remote sandbox runners PRD, FR-575,
-// FR-579 to FR-582; ADR 0037): one WebSocket, opened by this machine and
+// A Runner's connection to AI Office (Remote sandbox runners PRD, FR-675,
+// FR-679 to FR-682; ADR 0038): one WebSocket, opened by this machine and
 // opened again whenever it drops. Everything AI Office asks for, and every
 // call this machine's sandboxes make to the AI Gateway, goes through it.
 //
@@ -48,7 +48,7 @@ const sameMachine = new Set([
   "host.docker.internal",
 ]);
 
-/** AI Office's address, over TLS unless it is on this machine (FR-575). */
+/** AI Office's address, over TLS unless it is on this machine (FR-675). */
 export function officeAddress(url: string): URL {
   const address = new URL(url);
   if (
@@ -62,7 +62,7 @@ export function officeAddress(url: string): URL {
   return address;
 }
 
-/** Swaps the Owner's code for this machine's key (FR-574). */
+/** Swaps the Owner's code for this machine's key (FR-674). */
 export async function enrol(options: {
   readonly url: string;
   readonly code: string;

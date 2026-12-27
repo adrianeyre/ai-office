@@ -327,7 +327,7 @@ const cases: Case[] = [
   ],
 
   [
-    "counts a Competing Attempt that lost as lost, never as a failure, whatever its Model used (Competing attempts PRD, FR-546)",
+    "counts a Competing Attempt that lost as lost, never as a failure, whatever its Model used (Competing attempts PRD, FR-646)",
     async (stores, bus) => {
       current = await setUp(stores, bus);
       const { coder } = current;

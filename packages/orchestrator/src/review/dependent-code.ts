@@ -37,7 +37,7 @@ import { changedNames, type ChangedName } from "./dependent-names.ts";
 // time it is given the names a few at a time, as Git looks for every name
 // again after each match, so many at once take it far longer.
 //
-// Given the Code Map (its PRD, FR-532, FR-533), what uses a name from a
+// Given the Code Map (its PRD, FR-632, FR-633), what uses a name from a
 // TypeScript or JavaScript file is what the map finds instead, over the
 // same clone and within the same limits. Names from other files, and what
 // the map cannot read (`embedding`), are still matched by text. If the map
@@ -506,7 +506,7 @@ export function createDependentCodeFinder(
 ): DependentCodeFinder {
   const timeoutMs = options.timeoutMs ?? dependentCodeTimeoutMs;
   const redactor = options.redactor ?? createRedactor();
-  /** What was found, with no credential in it (FR-536). */
+  /** What was found, with no credential in it (FR-636). */
   const shown = (found: DependentName): DependentName => ({
     ...found,
     name: redactor.redactText(found.name),

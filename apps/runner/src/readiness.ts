@@ -7,7 +7,7 @@ import {
 import type { RunnerReadiness } from "@ai-office/shared";
 
 // Whether this machine can hold a sandbox within AI Office's limits (Remote
-// sandbox runners PRD, FR-578): Docker on Linux that enforces the memory
+// sandbox runners PRD, FR-678): Docker on Linux that enforces the memory
 // and process limits, the sandbox relay, and a network with no route out.
 // AI Office gives no work to a machine that says it cannot.
 

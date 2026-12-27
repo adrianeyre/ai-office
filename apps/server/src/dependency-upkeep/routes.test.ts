@@ -87,7 +87,7 @@ it("keeps its settings, files a major version and refuses a run too soon, for th
   expect((await send("PUT", `${url}/settings`, settings)).statusCode).toBe(200);
   expect((await overview()).nextRunAt).not.toBeNull();
 
-  // One of its runs is open: no other is made (FR-550).
+  // One of its runs is open: no other is made (FR-650).
   await stores.dependencyUpkeep.start({
     id: "one",
     floorId: "web-shop",

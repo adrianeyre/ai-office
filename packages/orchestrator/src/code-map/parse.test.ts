@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dialectOf } from "./facts.ts";
 import { parseFile } from "./parse.ts";
 
-// What the Code Map reads of one file (Code Map PRD, FR-527).
+// What the Code Map reads of one file (Code Map PRD, FR-627).
 
 const script = (text: string, dialect: "ts" | "tsx" | "js" | "dts" = "ts") =>
   parseFile(text, dialect);

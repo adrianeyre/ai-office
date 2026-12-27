@@ -25,8 +25,8 @@ import { selectClass } from "@/lib/utils.ts";
 import { getJson, readApiError, sendJson } from "./api.ts";
 import { sessionQuery } from "./session.ts";
 
-// A Floor's Dependency Upkeep in its settings (its PRD, FR-549, FR-552,
-// FR-557, FR-559): when it runs, running it now, and what each week came
+// A Floor's Dependency Upkeep in its settings (its PRD, FR-649, FR-652,
+// FR-657, FR-659): when it runs, running it now, and what each week came
 // to: the upgrades made, those left out with why, and the major versions,
 // each with a button that files an issue for it.
 

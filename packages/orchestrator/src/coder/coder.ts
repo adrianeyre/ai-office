@@ -224,14 +224,14 @@ export interface CoderFlowOptions {
   readonly batchBranches?: BatchBranches;
   /**
    * Has several Models try an issue first, when it is one that competes
-   * (Competing attempts PRD, FR-537 to FR-544), and gives the attempt that
+   * (Competing attempts PRD, FR-637 to FR-644), and gives the attempt that
    * carries on. Every issue is worked once without it.
    */
   readonly competing?: Pick<CompetingAttemptsService, "compete">;
   /**
    * Told of each issue's work as it is pushed, before its review, with the
    * Agent's closing message, which is untrusted: how Dependency Upkeep says
-   * on its pull request what became of each upgrade (its PRD, FR-557).
+   * on its pull request what became of each upgrade (its PRD, FR-657).
    */
   readonly delivered?: (work: {
     readonly floorId: string;

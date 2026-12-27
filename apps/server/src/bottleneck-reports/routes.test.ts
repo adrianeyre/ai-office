@@ -12,7 +12,7 @@ import { buildApp } from "../app.ts";
 import { createLogger } from "../logger.ts";
 import { signIn, testAuth } from "../test-support.ts";
 
-// Bottleneck Reports through the API (its own PRD, FR-523): applied and put
+// Bottleneck Reports through the API (its own PRD, FR-623): applied and put
 // back by a signed-in Owner with their CSRF token, and nobody else. A setting
 // goes back through the Activity Feed's own route.
 

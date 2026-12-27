@@ -824,7 +824,7 @@ const cases: Case[] = [
         },
       ];
       expect(await usage()).toEqual(expected);
-      // A stretch of time alone (Bottleneck Report PRD, FR-518).
+      // A stretch of time alone (Bottleneck Report PRD, FR-618).
       const all = await store.issueUsageBetween(
         "web-shop",
         4,

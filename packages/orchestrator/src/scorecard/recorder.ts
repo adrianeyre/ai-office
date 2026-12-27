@@ -105,7 +105,7 @@ export interface ScorecardRecorderOptions {
     issue: number,
   ) => Promise<number>;
   /**
-   * Who won and lost the issue's Competing Attempts (its PRD, FR-546), by
+   * Who won and lost the issue's Competing Attempts (its PRD, FR-646), by
    * Model; none when absent.
    */
   readonly attemptsAt?: (
@@ -376,7 +376,7 @@ export function createScorecardRecorder(
           b.inputTokens + b.outputTokens - (a.inputTokens + a.outputTokens),
       );
       // A Model whose attempt lost comes last, so nothing that happened to
-      // the Agent's work since counts against it (FR-546); one the Gateway
+      // the Agent's work since counts against it (FR-646); one the Gateway
       // recorded nothing of still has its attempt.
       const attempts = competed.filter((each) => each.agentId === agentId);
       const lost = (model: string): boolean =>

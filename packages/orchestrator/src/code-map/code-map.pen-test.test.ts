@@ -20,8 +20,8 @@ import { createCodeMap } from "./code-map.ts";
 import { createFileParser, ParseError } from "./parser.ts";
 import { memoryCodeMapStore } from "./store.ts";
 
-// The Code Map reads files the work Agent wrote (Code Map PRD, FR-533,
-// FR-536; §7). Whatever they hold, AI Office neither stops nor waits, and
+// The Code Map reads files the work Agent wrote (Code Map PRD, FR-633,
+// FR-636; §7). Whatever they hold, AI Office neither stops nor waits, and
 // what reaches a prompt stays in its quote.
 
 let setup: SearchedRepository | undefined;

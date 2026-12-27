@@ -1,6 +1,6 @@
 # The Code Map is parsed in AI Office and kept per commit
 
-Finding what uses a symbol needs more than matching text. Full answers come from a type checker or a language server, but both load a repository's own configuration, plugins and dependencies, and so run what an untrusted repository names. So **AI Office parses each file on its own with the TypeScript parser, never its type checker, and follows imports itself. What it finds is kept in the database by file content, with the files of each commit mapped.** ([PRD](../product-requirements-document/code-map.md), FR-527 to FR-536.)
+Finding what uses a symbol needs more than matching text. Full answers come from a type checker or a language server, but both load a repository's own configuration, plugins and dependencies, and so run what an untrusted repository names. So **AI Office parses each file on its own with the TypeScript parser, never its type checker, and follows imports itself. What it finds is kept in the database by file content, with the files of each commit mapped.** ([PRD](../product-requirements-document/code-map.md), FR-627 to FR-636.)
 
 ## Considered Options
 

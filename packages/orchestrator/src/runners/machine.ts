@@ -14,8 +14,8 @@ import { readTree, sendTree, takeEntry, type Tree } from "./files.ts";
 import type { LinkStream, StreamHeader } from "./link.ts";
 import { recordReader, writeAll, writeRecord } from "./records.ts";
 
-// The sandboxes on a Runner (Remote sandbox runners PRD, FR-577 to FR-582;
-// ADR 0037), started and stopped as AI Office asks over the Runner's
+// The sandboxes on a Runner (Remote sandbox runners PRD, FR-677 to FR-682;
+// ADR 0038), started and stopped as AI Office asks over the Runner's
 // connection. Each is started by the code that starts one on AI Office's
 // own machine (`dockerSandbox`), so it has the same hardening and a network
 // of its own that only the sandbox relay joins (ADR 0006, ADR 0008).

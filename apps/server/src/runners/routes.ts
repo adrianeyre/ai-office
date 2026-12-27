@@ -15,7 +15,7 @@ import { clientKey, type LoginLimiter } from "../auth/login-limiter.ts";
 import type { ProveOwner } from "../auth/owner-proof.ts";
 import { sendInvalidRequest, sendTooManyAttempts } from "../auth/responses.ts";
 
-// The Owner's Runners (Remote sandbox runners PRD, FR-574, FR-583, FR-585),
+// The Owner's Runners (Remote sandbox runners PRD, FR-674, FR-683, FR-685),
 // and where a machine swaps its code for a key. A Runner is sent a Floor's
 // repository, so making a code needs a fresh proof of the Owner: a stolen
 // session cannot enrol a machine of its own. Guesses at a code are limited

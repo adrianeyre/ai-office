@@ -13,7 +13,7 @@ import { buildApp } from "../app.ts";
 import { createLogger } from "../logger.ts";
 import { signIn, testAuth } from "../test-support.ts";
 
-// A Floor's Competing Attempts through the API (its PRD, FR-537, FR-545):
+// A Floor's Competing Attempts through the API (its PRD, FR-637, FR-645):
 // the setting and the results, for a signed-in Owner and nobody else.
 
 const repository = "adrianeyre/web-shop";

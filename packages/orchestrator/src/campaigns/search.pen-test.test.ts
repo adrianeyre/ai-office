@@ -20,8 +20,8 @@ import {
   type PlaceSearch,
 } from "./search.ts";
 
-// A Campaign's search with Git itself (Migration Campaigns PRD, FR-562,
-// FR-563): which files it finds; and, as a pen test, a pattern written to
+// A Campaign's search with Git itself (Migration Campaigns PRD, FR-662,
+// FR-663): which files it finds; and, as a pen test, a pattern written to
 // run for ever, to take all the memory or to be read as an option, a glob
 // written as an option or as Git's magic, and a repository that names
 // programs to run.

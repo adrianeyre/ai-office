@@ -9,7 +9,7 @@ import {
 import type { ScorecardEntry } from "../scorecard/store.ts";
 
 // What the Scorecard's records say of the Models that did a Role's issues of
-// one Size (Model recommendations PRD, FR-506 to FR-511): pure sums, and no
+// one Size (Model recommendations PRD, FR-606 to FR-611): pure sums, and no
 // Model is asked.
 
 /** A Model's record, with what its sums need. */
@@ -121,7 +121,7 @@ export interface Choice {
   readonly model: string;
 }
 
-/** What to say of `today`'s Model, beside the others' records (FR-508). */
+/** What to say of `today`'s Model, beside the others' records (FR-608). */
 export function advise(options: {
   readonly today: Tally;
   readonly others: readonly Tally[];
@@ -129,7 +129,7 @@ export function advise(options: {
   readonly choices: readonly Choice[];
   /** Today's Model's AI Provider. */
   readonly aiProvider: string;
-  /** Whether a Coder Trial can try a Model for it (FR-510). */
+  /** Whether a Coder Trial can try a Model for it (FR-610). */
   readonly canTry: boolean;
   readonly estimate: Estimate;
 }): RecommendationAdvice {

@@ -315,7 +315,7 @@ export function createConfiguration(
     };
   };
 
-  /** Its Dependency Upkeep setting, once the Owner has set it (FR-549). */
+  /** Its Dependency Upkeep setting, once the Owner has set it (FR-649). */
   const upkeepOf = async (
     floorId: string,
   ): Promise<Pick<ConfigurationFloor, "dependencyUpkeep">> => {
@@ -1521,7 +1521,7 @@ export function createConfiguration(
         }
       }
 
-      // Its Dependency Upkeep setting (its PRD, FR-549), coming round next
+      // Its Dependency Upkeep setting (its PRD, FR-649), coming round next
       // from now.
       if (floor.dependencyUpkeep !== undefined) {
         const wanted = floor.dependencyUpkeep;

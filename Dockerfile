@@ -56,7 +56,7 @@ COPY . .
 RUN pnpm build
 
 # A Runner (docker/runner/compose.yml builds this target alone): another of
-# the Owner's machines, which runs sandboxes for AI Office (ADR 0037). Only
+# the Owner's machines, which runs sandboxes for AI Office (ADR 0038). Only
 # its production dependencies and the sources Node runs directly.
 FROM manifests AS runner
 ENV NODE_ENV=production

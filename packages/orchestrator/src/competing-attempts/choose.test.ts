@@ -12,7 +12,7 @@ import {
 } from "./choose.ts";
 
 // Which issues compete, what tests rule out, and what the reviewer who
-// picks is asked (Competing attempts PRD, FR-537, FR-540 to FR-543).
+// picks is asked (Competing attempts PRD, FR-637, FR-640 to FR-643).
 
 const attempt = (
   letter: Standing["letter"],

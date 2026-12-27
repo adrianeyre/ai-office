@@ -21,7 +21,7 @@ import { recordReader, writeAll } from "./records.ts";
 import type { RemotePlace, Runners } from "./runners.ts";
 
 // The sandboxes of AI Office's Agents, wherever they run (Remote sandbox
-// runners PRD, FR-576, FR-577): a Sandcastle provider that starts each one
+// runners PRD, FR-676, FR-677): a Sandcastle provider that starts each one
 // on AI Office's own machine, with the provider it always used, or on a
 // Runner. There it is started by the same code (`machine.ts`), with the
 // same environment and copies of the same mounts, and what it changes is
@@ -43,7 +43,7 @@ async function* answersIn(place: RemotePlace, stream: LinkStream) {
   try {
     for (;;) {
       const next = await reader.next();
-      // Nothing is taken once the lease has ended (FR-581).
+      // Nothing is taken once the lease has ended (FR-681).
       place.check();
       if (next === undefined) {
         throw new Error("The Runner's answer was cut short.");
@@ -223,7 +223,7 @@ export type StartSandbox = (
 /**
  * Sandboxes on AI Office's own machine, by `own`, and on its Runners, as
  * `runners` places each. With no Runner connected every one is `own`'s, as
- * it was before there were any (FR-584).
+ * it was before there were any (FR-684).
  */
 export const placedSandbox =
   (options: {

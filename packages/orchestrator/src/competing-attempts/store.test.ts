@@ -8,8 +8,8 @@ import { databaseStores, memoryStores, type OfficeStores } from "../stores.ts";
 import type { AttemptRecord } from "./store.ts";
 import { createCompetitionViews } from "./views.ts";
 
-// Where Competing Attempts are kept (its PRD, FR-545), in memory and in the
-// database alike; and the Floor's own setting (FR-537).
+// Where Competing Attempts are kept (its PRD, FR-645), in memory and in the
+// database alike; and the Floor's own setting (FR-637).
 
 const webShop = "adrianeyre/web-shop";
 const at = new Date("2026-12-27T09:00:00.000Z");

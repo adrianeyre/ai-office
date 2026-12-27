@@ -221,7 +221,7 @@ export const configurationFloorSchema = floorSettingsSchema
      */
     recurringGoals: z.array(recurringGoalInputSchema).default([]),
     /**
-     * The Floor's Dependency Upkeep setting (its PRD, FR-549), when the
+     * The Floor's Dependency Upkeep setting (its PRD, FR-649), when the
      * Owner has set it; absent otherwise. Its runs are no part of it.
      */
     dependencyUpkeep: dependencyUpkeepSettingsSchema.optional(),

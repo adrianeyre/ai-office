@@ -11,8 +11,8 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { DependencyUpkeepCard } from "./dependency-upkeep-card.tsx";
 
-// A Floor's Dependency Upkeep card (its PRD, FR-549, FR-552, FR-557,
-// FR-559): turning it on, and what each week came to.
+// A Floor's Dependency Upkeep card (its PRD, FR-649, FR-652, FR-657,
+// FR-659): turning it on, and what each week came to.
 
 const at = "2026-12-28T09:00:00.000Z";
 const api = "/api/floors/web-shop/dependency-upkeep";

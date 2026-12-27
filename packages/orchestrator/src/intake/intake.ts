@@ -299,7 +299,7 @@ export function createIntake(options: IntakeOptions): Intake {
       labelled.add(floor.id);
     }
     // The label that picks an issue for Competing Attempts, once the Floor
-    // has them on (its PRD, FR-537).
+    // has them on (its PRD, FR-637).
     const competeKey = `${floor.id}\n${competeLabel.name}`;
     if (
       (floor.competingAttempts?.mode ?? "off") !== "off" &&

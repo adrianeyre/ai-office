@@ -33,7 +33,7 @@ export interface RetentionStores {
   readonly scorecards?: Pick<ScorecardStore, "deleteBefore">;
   /** Corrections, kept 90 days (Learning from corrections PRD, FR-222). */
   readonly corrections?: Pick<CorrectionStore, "deleteBefore">;
-  /** Competing Attempts, kept 90 days (its PRD, FR-545). */
+  /** Competing Attempts, kept 90 days (its PRD, FR-645). */
   readonly competitions?: Pick<CompetitionStore, "deleteBefore">;
   /** Visual Evidence (Seeing the change PRD, FR-256). */
   readonly visualEvidence?: Pick<VisualEvidenceStore, "deleteBefore">;

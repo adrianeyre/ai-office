@@ -7,7 +7,7 @@ import { WebSocket, type RawData } from "ws";
 
 import { testOffice, type TestOffice } from "./runners-test-support.ts";
 
-// Remote sandbox runners (PRD §7; ADR 0037), from outside and from a Runner
+// Remote sandbox runners (PRD §7; ADR 0038), from outside and from a Runner
 // in other hands: a used, old or guessed code; a removed Runner's key; and a
 // Runner that asks about, or for, what is not its own. Codes that expire are
 // tested with a clock in packages/orchestrator/src/runners/runners.test.ts,
@@ -118,7 +118,7 @@ const frame = (seq: number, type: number, stream: number, body: string) => {
 };
 const typeOf = (sent: Buffer): number => sent.readUInt8(6);
 
-describe("a code (FR-574)", () => {
+describe("a code (FR-674)", () => {
   it("works once: used again it is refused, and says nothing of why", async () => {
     office = await testOffice();
     const code = await office.code({ name: "loft", capacity: 1 });

@@ -11,7 +11,7 @@ import { databaseStores, type OfficeStores } from "../stores.ts";
 import { upkeepMergeReason } from "./dependency-upkeep.ts";
 import { shop, upkeepFloor, type UpkeepFloor } from "./upkeep-floor.ts";
 
-// Dependency Upkeep end to end (its PRD, §5 and FR-549 to FR-560): each
+// Dependency Upkeep end to end (its PRD, §5 and FR-649 to FR-660): each
 // scenario, and a restart at each point of a run.
 
 const weekly = { enabled: true, day: 1, time: "09:00" };
@@ -53,7 +53,7 @@ async function normalWeek(stores?: OfficeStores, bus?: EventBus) {
   if (issue === undefined) {
     throw new Error("Nothing was filed.");
   }
-  // One issue of the App's, in the pipeline, its work queued (FR-555).
+  // One issue of the App's, in the pipeline, its work queued (FR-655).
   expect(issue).toMatchObject({
     title: "Upgrade dependencies: week of 2026-12-28",
     byApp: true,
@@ -395,7 +395,7 @@ describe("a restart", () => {
   });
 });
 
-describe("a week with nothing to do, or that fails (FR-559, FR-560)", () => {
+describe("a week with nothing to do, or that fails (FR-659, FR-660)", () => {
   it("makes no issue, and lists the majors", async () => {
     const floor = await upkeepFloor();
     floor.publish("lodash", { "4.17.1": 90, "5.0.0": 30 });
@@ -429,7 +429,7 @@ describe("a week with nothing to do, or that fails (FR-559, FR-560)", () => {
   });
 });
 
-describe("a major version (FR-552)", () => {
+describe("a major version (FR-652)", () => {
   it("is filed once, when the Owner asks, and waits for them", async () => {
     const floor = await upkeepFloor();
     floor.publish("lodash", { "5.0.0": 30 });
@@ -455,7 +455,7 @@ describe("a major version (FR-552)", () => {
   });
 });
 
-describe("its settings (FR-549)", () => {
+describe("its settings (FR-649)", () => {
   it("are off at first, kept, and tell the Activity Feed what changed", async () => {
     const floor = await upkeepFloor();
     expect(await floor.upkeep.overview("web-shop")).toMatchObject({

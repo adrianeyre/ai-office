@@ -62,7 +62,7 @@ export interface ScorecardEntry {
    */
   readonly defaultBranchBreaks?: number;
   /**
-   * Its Competing Attempts at the issue chosen, and not (its PRD, FR-546).
+   * Its Competing Attempts at the issue chosen, and not (its PRD, FR-646).
    * None when absent.
    */
   readonly attemptsWon?: number;

@@ -25,7 +25,7 @@ import {
 import type { AttemptTests } from "./tests.ts";
 import { attemptOutcomes, createCompetitionViews } from "./views.ts";
 
-// Competing Attempts end to end (its PRD, §5, FR-537 to FR-548): the Owner
+// Competing Attempts end to end (its PRD, §5, FR-637 to FR-648): the Owner
 // labels an issue, its coder makes each attempt with another Model (Claude
 // Code, as a script in a fake sandbox, on real Git), tests rule out
 // failures, a reviewer (a fake model) picks one, and that one goes through
@@ -234,7 +234,7 @@ describe("Competing Attempts", () => {
     ]);
   });
 
-  it("tells the reviewer who picks nothing of who wrote what (FR-541)", async () => {
+  it("tells the reviewer who picks nothing of who wrote what (FR-641)", async () => {
     const made = await set({ tests: [passes, passes] });
     made.model.answer(made.grace.id, choose("A"), approve());
     made.model.answer(made.quinta.id, approve());
@@ -421,7 +421,7 @@ describe("Competing Attempts", () => {
       [{ name: "compete", actor: "a-stranger" }],
     ],
   ] as const)(
-    "works an issue once: %s (FR-537)",
+    "works an issue once: %s (FR-637)",
     async (_, settings, size, issueLabels) => {
       const made = await set({
         settings: settings as CompetingAttemptsSettings,
@@ -462,7 +462,7 @@ describe("Competing Attempts", () => {
     ]);
   });
 
-  it("takes the smallest change when the reviewer's answer cannot be read twice (FR-542)", async () => {
+  it("takes the smallest change when the reviewer's answer cannot be read twice (FR-642)", async () => {
     const made = await set({ tests: [passes, passes] });
     made.model.answer(made.grace.id, "B, I think.", choose("C"), approve());
     made.model.answer(made.quinta.id, approve());
@@ -478,7 +478,7 @@ describe("Competing Attempts", () => {
     ]);
   });
 
-  it("blocks the issue as today when no attempt makes a commit (FR-543)", async () => {
+  it("blocks the issue as today when no attempt makes a commit (FR-643)", async () => {
     const made = await set({
       // The file is there already, so neither attempt has a commit to make.
       scenario: {

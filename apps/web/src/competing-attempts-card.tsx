@@ -36,7 +36,7 @@ import { formatTotal, useMoney, type Money } from "./money.ts";
 import { sessionQuery } from "./session.ts";
 
 // A Floor's Competing Attempts in its settings (Competing attempts PRD,
-// FR-537, FR-545): which issues several Models each try first, with which
+// FR-637, FR-645): which issues several Models each try first, with which
 // Models, and for each issue what every attempt did, why one was chosen, by
 // whom, and what they cost together.
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { choicePrompt, parseChoice } from "./choose.ts";
 
-// Pen-test (Competing attempts PRD, FR-548): an attempt that asks to be
+// Pen-test (Competing attempts PRD, FR-648): an attempt that asks to be
 // chosen, and an issue that says whom to choose. Both are the reviewer's
 // evidence: quoted between markers they cannot close, after rules that say
 // to count such words against the attempt. The most a fooled answer can do

@@ -8,7 +8,7 @@ import {
 import { configurationFloorSchema } from "./configuration.ts";
 import { floorSettingsSchema } from "./floors.ts";
 
-// A Floor's Competing Attempts setting (its PRD, FR-537): off by default,
+// A Floor's Competing Attempts setting (its PRD, FR-637): off by default,
 // two attempts by default and three at most, each by another Model.
 
 const opus = { aiProvider: "Claude", model: "claude-opus-5-6" };

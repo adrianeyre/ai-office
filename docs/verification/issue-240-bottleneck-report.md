@@ -1,7 +1,7 @@
 # Issue #240: Bottleneck Report — verification
 
 Built from [its PRD](../product-requirements-document/bottleneck-report.md)
-(FR-516 to FR-526), whose points the Owner settled before any code.
+(FR-616 to FR-626), whose points the Owner settled before any code.
 
 ## Acceptance criteria
 

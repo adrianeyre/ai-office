@@ -9,8 +9,8 @@ import { App } from "./app.tsx";
 import { CampaignBoard } from "./campaigns-page.tsx";
 import { createAppRouter } from "./router.tsx";
 
-// A Campaign's board (Migration Campaigns PRD, FR-562, FR-567, FR-568,
-// FR-571): confirming its files, what is done, under way and left, and
+// A Campaign's board (Migration Campaigns PRD, FR-662, FR-667, FR-668,
+// FR-671): confirming its files, what is done, under way and left, and
 // pausing, changing, resuming and ending it.
 
 const at = "2026-12-28T09:00:00.000Z";

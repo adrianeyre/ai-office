@@ -9,7 +9,7 @@ import { runGit } from "../git/command.ts";
 import { createRounds } from "../rounds.ts";
 import type { CodeMap } from "./code-map.ts";
 
-// Keeps each Floor's Code Map up to date (Code Map PRD, FR-529, FR-530):
+// Keeps each Floor's Code Map up to date (Code Map PRD, FR-629, FR-630):
 // after each merge to its default branch, whoever made it, the branch's
 // new commit is mapped, parsing only the files that changed. AI Office is
 // told of a merge by its own events and by webhooks; as those are optional,

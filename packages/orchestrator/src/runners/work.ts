@@ -3,7 +3,7 @@ import type { WorkQueueStore } from "../work/store.ts";
 import type { Lease } from "./runners.ts";
 
 /**
- * Stops the work a lease was for and puts it back in the queue (FR-580), as
+ * Stops the work a lease was for and puts it back in the queue (FR-680), as
  * the watchdog does. Resolves once the work is told to stop, from when it
  * can only end by going back; not once it has, as that waits for its sandbox
  * to end, which waits for this.

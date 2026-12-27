@@ -23,8 +23,8 @@ import { getJson, postJson, readApiError } from "./api.ts";
 import { formatTotal, useMoney } from "./money.ts";
 import { sessionQuery } from "./session.ts";
 
-// A Floor's Model Recommendations in its settings (their own PRD, FR-506 to
-// FR-513): for each Agent and Size, today's Model with its record, and a
+// A Floor's Model Recommendations in its settings (their own PRD, FR-606 to
+// FR-613): for each Agent and Size, today's Model with its record, and a
 // cheaper one that does the work well enough, a Coder Trial to run first, or
 // that there is too little evidence. The Owner approves each change.
 

@@ -3,7 +3,7 @@ import { Worker } from "node:worker_threads";
 import type { Dialect, FileFacts } from "./facts.ts";
 import type { ParseAnswer, ParseRequest } from "./worker.ts";
 
-// Parses files for the Code Map in a thread of its own (ADR 0035). A
+// Parses files for the Code Map in a thread of its own (ADR 0036). A
 // repository's file may be written to never finish, or to use all the
 // memory there is: its thread is stopped, and AI Office carries on.
 

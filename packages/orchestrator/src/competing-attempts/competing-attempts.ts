@@ -51,7 +51,7 @@ import type {
 import { failingTestsIn, type AttemptTester } from "./tests.ts";
 import { sumCosts } from "./views.ts";
 
-// Competing Attempts (its PRD, FR-537 to FR-548; ADR 0036). The coder flow
+// Competing Attempts (its PRD, FR-637 to FR-648; ADR 0037). The coder flow
 // asks, before an issue's first attempt, whether it should compete. If so
 // the issue's coder makes two or three attempts at it, each with another
 // Model: the same prompt, in a sandbox and a clone of its own, one after
@@ -254,7 +254,7 @@ export function createCompetingAttempts(
     };
   };
 
-  /** The cap that what is left of would not cover every attempt (FR-539). */
+  /** The cap that what is left of would not cover every attempt (FR-639). */
   const shortOf = async (
     floor: FloorRecord,
     agent: AgentRecord,
@@ -389,7 +389,7 @@ export function createCompetingAttempts(
     readonly choosingCost: number | null;
   }
 
-  /** Asks a reviewer to pick, twice at most (FR-541, FR-542). */
+  /** Asks a reviewer to pick, twice at most (FR-641, FR-642). */
   const chosenFrom = async (
     { floor, issue, signal }: CompeteInput,
     size: IssueSize | null,
@@ -472,7 +472,7 @@ export function createCompetingAttempts(
     return fallback("The reviewer's answer could not be read twice");
   };
 
-  /** Which attempt carries on, and why (FR-540 to FR-543). */
+  /** Which attempt carries on, and why (FR-640 to FR-643). */
   const decide = async (
     input: CompeteInput,
     size: IssueSize | null,
@@ -695,7 +695,7 @@ export function createCompetingAttempts(
           choosingCost: 0,
           endedAt: now(),
         });
-        // The coder is blocked as one attempt's would be (FR-543): by a run
+        // The coder is blocked as one attempt's would be (FR-643): by a run
         // without a commit, or by why the last failed.
         const [empty] = attempts.filter(({ letter }) => runs.has(letter));
         const run = empty === undefined ? undefined : runs.get(empty.letter);

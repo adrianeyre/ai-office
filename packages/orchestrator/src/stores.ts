@@ -360,11 +360,11 @@ export interface OfficeStores {
   readonly requestInbox: RequestInboxStore;
   readonly reviewerTrials: ReviewerTrialStore;
   readonly coderTrials: CoderTrialStore;
-  /** Each Floor's weekly Bottleneck Reports (FR-526). */
+  /** Each Floor's weekly Bottleneck Reports (FR-626). */
   readonly bottleneckReports: BottleneckReportStore;
-  /** The Code Map of each Floor's repository (Code Map PRD, FR-529). */
+  /** The Code Map of each Floor's repository (Code Map PRD, FR-629). */
   readonly codeMap: CodeMapStore;
-  /** Competing Attempts and what each did (its PRD, FR-545). */
+  /** Competing Attempts and what each did (its PRD, FR-645). */
   readonly competitions: CompetitionStore;
   /** Each Floor's Dependency Upkeep and its runs. */
   readonly dependencyUpkeep: DependencyUpkeepStore;

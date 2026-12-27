@@ -11,8 +11,8 @@ import { parseAnswer, type ParsedAnswer } from "../review/verdict.ts";
 import type { AttemptRecord } from "./store.ts";
 
 // Which issues compete, which attempts are ruled out, and what the reviewer
-// who picks from the rest is asked (Competing attempts PRD, FR-537, FR-540
-// to FR-543, FR-548; ADR 0036). It is given the issue and each diff, named
+// who picks from the rest is asked (Competing attempts PRD, FR-637, FR-640
+// to FR-643, FR-648; ADR 0037). It is given the issue and each diff, named
 // by letter, and nothing that says who wrote which. The issue's text and
 // the diffs are untrusted: quoted between markers they cannot close, as
 // what to judge.
@@ -36,7 +36,7 @@ const smallestFirst = (a: Standing, b: Standing): number =>
   a.changedLines - b.changedLines || a.letter.localeCompare(b.letter);
 
 /**
- * The attempts left once tests have ruled out failures (FR-540): those that
+ * The attempts left once tests have ruled out failures (FR-640): those that
  * passed; or, when no attempt's tests could tell, every one that finished.
  */
 export function leftStanding<Attempt extends Standing>(
@@ -49,13 +49,13 @@ export function leftStanding<Attempt extends Standing>(
     : finished.filter(({ tests }) => tests !== "failed");
 }
 
-/** The attempt with the smallest change (FR-542). */
+/** The attempt with the smallest change (FR-642). */
 export const smallest = <Attempt extends Standing>(
   attempts: readonly Attempt[],
 ): Attempt | undefined => attempts.toSorted(smallestFirst)[0];
 
 /**
- * The best of attempts that all failed (FR-543): one that finished before
+ * The best of attempts that all failed (FR-643): one that finished before
  * one that did not, then the fewest failing tests (one that does not say
  * how many comes after those that do), then the smallest change.
  */
@@ -75,7 +75,7 @@ export const bestFailure = <Attempt extends Standing>(
 
 /**
  * Lines that sign a change, as commit trailers do: they can name the Agent
- * or Model behind it, so the reviewer is not shown them (FR-541).
+ * or Model behind it, so the reviewer is not shown them (FR-641).
  */
 const signature =
   /^[+\- ]?\s*(?:[#*/;-]+\s*)*(?:agent: .+\(.+\)\s*|(?:co-authored-by|signed-off-by|authored-by|assisted-by|generated-by|written-by)\s*:.*|.*\bgenerated (?:with|by) \[?(?:claude|codex|chatgpt|gemini|copilot|opencode)\b.*)$/i;
@@ -98,7 +98,7 @@ export interface ChoicePromptInput {
   readonly diffCharacters: number;
 }
 
-/** What the reviewer who chooses is asked (FR-541). */
+/** What the reviewer who chooses is asked (FR-641). */
 export function choicePrompt(input: ChoicePromptInput): {
   readonly system: string;
   readonly user: string;

@@ -254,7 +254,7 @@ describe("issue intake", () => {
     expect(github.labels(blog)).toEqual([]);
   });
 
-  it("makes the compete label once the Floor has Competing Attempts on (Competing attempts PRD, FR-537)", async () => {
+  it("makes the compete label once the Floor has Competing Attempts on (Competing attempts PRD, FR-637)", async () => {
     const { github, floors, intake } = await setUp();
     const competes = () =>
       github.labels(webShop).some(({ name }) => name === "compete");

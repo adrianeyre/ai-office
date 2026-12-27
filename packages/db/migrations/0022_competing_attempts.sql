@@ -1,7 +1,7 @@
 -- from: d55fc7e6cb4548efe1e822bc0bdb480777ae4b9bc262d6d380b28870be3580ad
 -- to: a1a9b17ee51b92bdb9a8d6b9fcfc8f7eb287189af8724ef2486ed8081a2c5699
 -- Competing Attempts (PRD "Competing Attempts", #243): off on every Floor
--- until the Owner turns it on (FR-537), so nothing changes by itself. Work
+-- until the Owner turns it on (FR-637), so nothing changes by itself. Work
 -- recorded on the Scorecard before this competed with nothing.
 
 ALTER TABLE "floors"

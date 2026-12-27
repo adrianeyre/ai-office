@@ -10,7 +10,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { ModelRecommendationsCard } from "./model-recommendations-card.tsx";
 
-// A Floor's Model Recommendations card (their own PRD, FR-507 to FR-513): a
+// A Floor's Model Recommendations card (their own PRD, FR-607 to FR-613): a
 // change with its figures, approved once confirmed; a Coder Trial to run
 // first; and too little evidence.
 

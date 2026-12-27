@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { issueSizes } from "./triage.ts";
 
-// Competing Attempts (Competing attempts PRD, FR-537 to FR-548; ADR 0036):
+// Competing Attempts (Competing attempts PRD, FR-637 to FR-648; ADR 0037):
 // two or three Models each make a first attempt at the same issue, tests
 // rule out failures, and a reviewer who is not told which Model wrote which
 // picks the one that becomes the pull request.
@@ -28,7 +28,7 @@ export const competingModelSchema = z.strictObject({
 });
 export type CompetingModel = z.infer<typeof competingModelSchema>;
 
-/** A Floor's **Competing Attempts** setting (FR-537). */
+/** A Floor's **Competing Attempts** setting (FR-637). */
 export const competingAttemptsSettingsSchema = z
   .strictObject({
     mode: z.enum(competingModes, {
@@ -68,7 +68,7 @@ export const competitionStatuses = [
   "running",
   /** One was chosen, and carries on. */
   "chosen",
-  /** Every attempt failed: the best of them carries on (FR-543). */
+  /** Every attempt failed: the best of them carries on (FR-643). */
   "all_failed",
   /** None could carry on, as none made a commit. */
   "nothing",
@@ -79,17 +79,17 @@ export type CompetitionStatus = (typeof competitionStatuses)[number];
 
 /** Who or what chose the attempt that carries on. */
 export const chosenByKinds = [
-  /** The tests: it was the only one left (FR-541). */
+  /** The tests: it was the only one left (FR-641). */
   "tests",
   "reviewer",
-  /** No reviewer answered: the smallest change (FR-542). */
+  /** No reviewer answered: the smallest change (FR-642). */
   "smallest",
-  /** Every one failed: the fewest failing tests (FR-543). */
+  /** Every one failed: the fewest failing tests (FR-643). */
   "fewest_failures",
 ] as const;
 export type ChosenBy = (typeof chosenByKinds)[number];
 
-/** Why an issue is worked once, though it was to compete (FR-539). */
+/** Why an issue is worked once, though it was to compete (FR-639). */
 export const workedOnceReasons = ["token_cap", "spend_cap"] as const;
 export type WorkedOnceReason = (typeof workedOnceReasons)[number];
 
@@ -109,7 +109,7 @@ export const attemptTestResults = [
   "passed",
   "failed",
   "could_not_run",
-  /** The Floor has no test command, so nothing was ruled out (FR-540). */
+  /** The Floor has no test command, so nothing was ruled out (FR-640). */
   "no_command",
 ] as const;
 export type AttemptTestResult = (typeof attemptTestResults)[number];
@@ -118,7 +118,7 @@ export type AttemptTestResult = (typeof attemptTestResults)[number];
 export const attemptLetters = ["A", "B", "C"] as const;
 export type AttemptLetter = (typeof attemptLetters)[number];
 
-/** The answer of the reviewer who chooses (FR-541). */
+/** The answer of the reviewer who chooses (FR-641). */
 export const attemptChoiceSchema = z.object({
   choice: z.enum(attemptLetters, {
     error: "Choose one of the attempts, by its letter.",
@@ -196,7 +196,7 @@ export const competitionDetailSchema = competitionSchema.extend({
 });
 export type CompetitionDetail = z.infer<typeof competitionDetailSchema>;
 
-/** Diffs, output and all else about them are kept this long (FR-545). */
+/** Diffs, output and all else about them are kept this long (FR-645). */
 export const competingAttemptsDays = 90;
 
 export const competitionNotFound = "competition_not_found";

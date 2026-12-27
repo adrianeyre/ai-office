@@ -3,7 +3,7 @@ import { parentPort } from "node:worker_threads";
 import type { Dialect, FileFacts } from "./facts.ts";
 import { parseFile } from "./parse.ts";
 
-// The thread the Code Map parses in (ADR 0035): a file at a time, each
+// The thread the Code Map parses in (ADR 0036): a file at a time, each
 // answered before the next is sent, so that a file which never finishes is
 // known and its thread stopped (`parser.ts`).
 

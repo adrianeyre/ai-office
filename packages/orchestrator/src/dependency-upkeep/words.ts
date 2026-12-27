@@ -8,7 +8,7 @@ import {
 import { plainLine } from "../security-alerts/group.ts";
 import type { UpkeepRunRecord } from "./store.ts";
 
-// What Dependency Upkeep writes (its PRD, FR-554 to FR-557): the issue the
+// What Dependency Upkeep writes (its PRD, FR-654 to FR-657): the issue the
 // coder works, what the coder's report says of each upgrade, and the part
 // of the pull request that says it. Release notes are written by whoever
 // publishes a package, so they are untrusted: redacted, cut, and quoted as
@@ -52,7 +52,7 @@ const plural = (count: number, one: string): string =>
 export const upkeepTitle = (week: string): string =>
   `Upgrade dependencies: week of ${week}`;
 
-/** The issue's text (FR-555). */
+/** The issue's text (FR-655). */
 export function upkeepIssueBody(run: UpkeepRunRecord): string {
   let room = maxAllNotes;
   return [
@@ -144,7 +144,7 @@ export function withReport(
 const sectionStart = "<!-- ai-office:dependency-upkeep:start -->";
 const sectionEnd = "<!-- ai-office:dependency-upkeep:end -->";
 
-/** What the pull request says of the week (FR-557). */
+/** What the pull request says of the week (FR-657). */
 export function upkeepSection(run: UpkeepRunRecord): string {
   const made = run.upgrades.filter((upgrade) => upgrade.made === true);
   const left = [

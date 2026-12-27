@@ -16,7 +16,7 @@ import {
 } from "@ai-office/shared";
 import { and, desc, eq, inArray, lte } from "drizzle-orm";
 
-// Each Floor's Dependency Upkeep and its runs (its PRD, FR-549, FR-550):
+// Each Floor's Dependency Upkeep and its runs (its PRD, FR-649, FR-650):
 // the `dependency_upkeep_settings` and `dependency_upkeep_runs` tables, or
 // memory for tests.
 
@@ -57,7 +57,7 @@ export interface DependencyUpkeepStore {
   due(at: Date): Promise<UpkeepSettingsRecord[]>;
   /**
    * Starts a week's run; undefined when that week has had one that made a
-   * pull request, or one is under way on the Floor (FR-550).
+   * pull request, or one is under way on the Floor (FR-650).
    */
   start(
     run: Pick<UpkeepRunRecord, "id" | "floorId" | "week" | "startedAt">,

@@ -15,7 +15,7 @@ import {
 } from "@ai-office/shared";
 import { and, asc, desc, eq, inArray, lt } from "drizzle-orm";
 
-// Where Competing Attempts are kept (its PRD, FR-545): `competitions` and
+// Where Competing Attempts are kept (its PRD, FR-645): `competitions` and
 // `competing_attempts`, or memory for tests. What is written here is already
 // redacted.
 

@@ -2,7 +2,7 @@
 
 A Runner is another machine of yours that runs Agents' sandboxes for AI
 Office, so more of them work at once ([PRD](../product-requirements-document/remote-runners.md),
-[ADR 0037](../architectural-decision-record/0037-remote-runners-connect-outwards-and-hold-work-on-a-lease.md)).
+[ADR 0038](../architectural-decision-record/0038-remote-runners-connect-outwards-and-hold-work-on-a-lease.md)).
 What a Runner does, and what happens when one is lost, is in the
 [guide](../guide/issue-pipeline.md#runners).
 

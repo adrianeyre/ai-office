@@ -10,7 +10,7 @@ import {
   type TsconfigFacts,
 } from "./facts.ts";
 
-// How a commit's files are tied together (Code Map PRD, FR-527): which
+// How a commit's files are tied together (Code Map PRD, FR-627): which
 // file each import means, followed through relative paths, `tsconfig`
 // paths, workspace packages and re-exports, and so what uses a symbol. It
 // works on facts alone and reads nothing.

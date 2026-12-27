@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { IssueSize } from "./triage.ts";
 
 // Set-ups (Coder Trials PRD, FR-463, FR-474; Model recommendations PRD,
-// FR-512): the Model, instructions and Skills an Agent works with. An Agent
+// FR-612): the Model, instructions and Skills an Agent works with. An Agent
 // has its own, and may have others for issues of some Sizes.
 
 export const maxSetupInstructions = 20_000;

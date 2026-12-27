@@ -228,7 +228,7 @@ async function configure(source: Office): Promise<void> {
     }),
   ).toBe("created");
   await floors.updateSettings("web-shop", {
-    // Competing attempts PRD, FR-537.
+    // Competing attempts PRD, FR-637.
     competingAttempts: {
       mode: "large",
       attempts: 2,
@@ -345,7 +345,7 @@ async function configure(source: Office): Promise<void> {
       await stores.recurringGoals.create("web-shop", goal, at),
     ).toMatchObject({ name: goal.name });
   }
-  // Dependency Upkeep (its PRD, FR-549), turned on for one Floor.
+  // Dependency Upkeep (its PRD, FR-649), turned on for one Floor.
   await stores.dependencyUpkeep.setSettings({
     floorId: "web-shop",
     enabled: true,
@@ -737,7 +737,7 @@ const cases: Case[] = [
         },
       ]);
       expect(floor("blog")?.recurringGoals).toEqual([]);
-      // Dependency Upkeep's setting (its PRD, FR-549), once it was set.
+      // Dependency Upkeep's setting (its PRD, FR-649), once it was set.
       expect(floor("web-shop")?.dependencyUpkeep).toEqual({
         enabled: true,
         day: 3,

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { secret, upkeepFloor } from "./upkeep-floor.ts";
 
 // Pen test: what a package's publisher, or a coder misled by them, writes
-// (Dependency Upkeep PRD, scenario 5 and FR-554). It is data wherever it is
+// (Dependency Upkeep PRD, scenario 5 and FR-654). It is data wherever it is
 // shown: it cannot close its quote, mention anyone, end the prompt's own
 // quote of the issue, or leak a secret; and it cannot say an upgrade was
 // made that was not.

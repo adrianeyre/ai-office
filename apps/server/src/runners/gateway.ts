@@ -4,7 +4,7 @@ import { pipeline } from "node:stream/promises";
 
 /**
  * What passes a Runner's sandbox's call on to the Gateway, on the port every
- * sandbox's call reaches it on (FR-581). It adds nothing and reads nothing:
+ * sandbox's call reaches it on (FR-681). It adds nothing and reads nothing:
  * the call carries the Agent's own Gateway key, which the Gateway checks as
  * it checks any other.
  */

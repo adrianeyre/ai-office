@@ -39,17 +39,17 @@ The Owner sees that issues are slow, but not whether they wait for a coder, a re
 
 ## 6. Functional requirements
 
-- **FR-516 (the week):** each Monday, in the Office's time zone, AI Office writes a report for each Floor in use on the week before. One is written once, even after a restart.
-- **FR-517 (time in each Stage):** for issues finished that week, the median and total time spent working and waiting in each Stage, and waiting for the Owner. Working is while an Agent holds the issue. Finished is merged or closed. Waiting to be merged is shown on its own.
-- **FR-518 (rework):** the rounds after the first, in review, QA and design, with their tokens and estimated cost.
-- **FR-519 (from events):** figures come only from recorded events and Gateway requests. No Model is asked. Time that no event explains is shown as unknown.
-- **FR-520 (too little work):** with fewer than 5 finished issues the report says that there was too little work, and makes no suggestion.
-- **FR-521 (one suggestion):** at most one a week, for where issues waited longest, and only when that is at least a quarter of all their time. It is one of: raise a work in progress limit, add an Agent to a Role, let an Agent take another Size, or change the Round Cap. It gives the figures behind it. Waiting for review, to be merged, or for the Owner's answer gets no suggestion. A review starts whatever the limits and needs every required reviewer, so a second reviewer would not shorten it. Only issues waiting at the Round Cap have a setting that would.
-- **FR-522 (one at a time):** no new suggestion is made while an applied one is waiting to be judged.
-- **FR-523 (applying):** a button applies it after the Owner confirms. It is refused if the setting has changed since. It can be Put back.
-- **FR-524 (judging):** once two full weeks have passed with at least 10 finished issues before and 10 after, the next report compares the median waiting it aimed at, or the mean when most issues did not wait there. Before is the two weeks before it was applied, or up to six when those have too few. After is only issues that began since. A fall of at least 20% helped, a rise of at least 20% made it worse, and anything between made no clear difference. After six weeks without enough issues, or if it was Put back or changed again, it says that it cannot tell.
-- **FR-525 (events and Notices):** a report raises an info Notice. Writing one and applying a suggestion are events in the Activity Feed.
-- **FR-526 (kept):** reports are kept until their Floor is deleted.
+- **FR-616 (the week):** each Monday, in the Office's time zone, AI Office writes a report for each Floor in use on the week before. One is written once, even after a restart.
+- **FR-617 (time in each Stage):** for issues finished that week, the median and total time spent working and waiting in each Stage, and waiting for the Owner. Working is while an Agent holds the issue. Finished is merged or closed. Waiting to be merged is shown on its own.
+- **FR-618 (rework):** the rounds after the first, in review, QA and design, with their tokens and estimated cost.
+- **FR-619 (from events):** figures come only from recorded events and Gateway requests. No Model is asked. Time that no event explains is shown as unknown.
+- **FR-620 (too little work):** with fewer than 5 finished issues the report says that there was too little work, and makes no suggestion.
+- **FR-621 (one suggestion):** at most one a week, for where issues waited longest, and only when that is at least a quarter of all their time. It is one of: raise a work in progress limit, add an Agent to a Role, let an Agent take another Size, or change the Round Cap. It gives the figures behind it. Waiting for review, to be merged, or for the Owner's answer gets no suggestion. A review starts whatever the limits and needs every required reviewer, so a second reviewer would not shorten it. Only issues waiting at the Round Cap have a setting that would.
+- **FR-622 (one at a time):** no new suggestion is made while an applied one is waiting to be judged.
+- **FR-623 (applying):** a button applies it after the Owner confirms. It is refused if the setting has changed since. It can be Put back.
+- **FR-624 (judging):** once two full weeks have passed with at least 10 finished issues before and 10 after, the next report compares the median waiting it aimed at, or the mean when most issues did not wait there. Before is the two weeks before it was applied, or up to six when those have too few. After is only issues that began since. A fall of at least 20% helped, a rise of at least 20% made it worse, and anything between made no clear difference. After six weeks without enough issues, or if it was Put back or changed again, it says that it cannot tell.
+- **FR-625 (events and Notices):** a report raises an info Notice. Writing one and applying a suggestion are events in the Activity Feed.
+- **FR-626 (kept):** reports are kept until their Floor is deleted.
 
 ## 7. Verification
 
@@ -59,5 +59,5 @@ The Owner sees that issues are slow, but not whether they wait for a coder, a re
 
 ## 8. Split into issues
 
-1. Work out a week from events (FR-516 to FR-520, FR-526).
-2. Suggest, apply and judge (FR-521 to FR-525).
+1. Work out a week from events (FR-616 to FR-620, FR-626).
+2. Suggest, apply and judge (FR-621 to FR-625).

@@ -1,8 +1,8 @@
 # Issue #242: Code Map: know what uses what in a repository — verification
 
-PRD: [Code Map](../product-requirements-document/code-map.md), FR-527 to
-FR-536, with
-[ADR 0035](../architectural-decision-record/0035-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md).
+PRD: [Code Map](../product-requirements-document/code-map.md), FR-627 to
+FR-636, with
+[ADR 0036](../architectural-decision-record/0036-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md).
 The code is in `packages/orchestrator/src/code-map/`; tests named below are
 there too, unless a folder is given.
 
@@ -10,7 +10,7 @@ there too, unless a folder is given.
 
 | Criterion | Code | Shown by |
 | --------- | ---- | -------- |
-| **AC1** Settled in a PRD, with an ADR, before any code | The PRD and ADR 0035, committed before the code | The commits' order |
+| **AC1** Settled in a PRD, with an ADR, before any code | The PRD and ADR 0036, committed before the code | The commits' order |
 | **AC2** Built without a Model, or sending code out | `parse.ts` (the TypeScript parser alone) in a thread of its own (`worker.ts`, `parser.ts`), from a bare clone (`git.ts`) | None of `code-map/` takes a Model client or makes a request. "does not run: not itself, nor what the repository configures" (`code-map.pen-test.test.ts`) |
 | **AC3** TypeScript and JavaScript; other languages keep text matching | `dialectOf` in `facts.ts`; `searchAll` in `review/dependent-code.ts` | `parse.test.ts`; scenario 4 in `review/code-map-loop.test.ts` |
 | **AC4** More true uses and fewer false ones than text on known cases | `known-cases.testing.ts`: nine small repositories, their true uses written by hand | `known-cases.test.ts`, whose totals are below |
@@ -29,10 +29,10 @@ is better, not how often either is right in a real repository.
 
 ## The rest of the PRD
 
-- **FR-529 to FR-531, FR-534** (kept by content, refreshed, how symbols
+- **FR-629 to FR-631, FR-634** (kept by content, refreshed, how symbols
   changed, limits): `code-map.test.ts`, in memory and in Postgres, and
   `refresh.test.ts`.
-- **FR-536** (untrusted): "keeps paths and lines on one line, inside their
+- **FR-636** (untrusted): "keeps paths and lines on one line, inside their
   quote, with no credential" and "keeps names Postgres would refuse, or a
   query might run".
 - **Production image:** the parser ran, in its thread, from an install made

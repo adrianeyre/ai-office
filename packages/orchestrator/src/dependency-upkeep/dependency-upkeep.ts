@@ -73,7 +73,7 @@ import {
   withSection,
 } from "./words.ts";
 
-// Dependency Upkeep (its PRD, FR-549 to FR-560): once a week, each Floor
+// Dependency Upkeep (its PRD, FR-649 to FR-660): once a week, each Floor
 // that turned it on has the upgrades of its npm dependencies chosen by
 // plain rules, filed as one issue and handed to its coder, whose pull
 // request goes through every Stage and waits for the Owner.
@@ -98,7 +98,7 @@ const askedAtOnce = 6;
 /** The runs the card shows. */
 const shownRuns = 8;
 
-/** Why the Merge Policy sends its pull request to the Owner (FR-558). */
+/** Why the Merge Policy sends its pull request to the Owner (FR-658). */
 export const upkeepMergeReason =
   "it is Dependency Upkeep's, which only you merge";
 
@@ -139,7 +139,7 @@ export interface DependencyUpkeepOptions {
   readonly events: EventBus;
   readonly pipeline: Pipeline;
   readonly queue: IntakeQueue;
-  /** The Security Alerts AI Office filed issues for (FR-553). */
+  /** The Security Alerts AI Office filed issues for (FR-653). */
   readonly alerts: Pick<SecurityAlertStore, "issues">;
   readonly registry: PackageRegistry;
   /** The Office's time zone. */
@@ -166,11 +166,11 @@ export interface DependencyUpkeep {
   ): Promise<void>;
   /** The Owner runs it now: refused when this week has had its one. */
   runNow(floorId: string): Promise<void>;
-  /** Files an issue for a major version, which waits for the Owner (FR-552). */
+  /** Files an issue for a major version, which waits for the Owner (FR-652). */
   fileMajor(floorId: string, runId: string, name: string): Promise<void>;
-  /** The coder pushed an issue's work: writes what it came to (FR-557). */
+  /** The coder pushed an issue's work: writes what it came to (FR-657). */
   delivered(work: DeliveredWork): Promise<void>;
-  /** Why only the Owner merges this; undefined when it is not its (FR-558). */
+  /** Why only the Owner merges this; undefined when it is not its (FR-658). */
   readonly ownerOnly: OwnerOnlyRule;
   /** Looks once: runs what is due, and carries on what was cut short. */
   look(): Promise<void>;
@@ -316,7 +316,7 @@ export function createDependencyUpkeep(
     return found;
   };
 
-  /** The week's upgrades, by the rules (FR-551 to FR-554). */
+  /** The week's upgrades, by the rules (FR-651 to FR-654). */
   const choose = async (floor: FloorRecord): Promise<Chosen> => {
     const signal = AbortSignal.any([
       stopping.signal,
@@ -430,7 +430,7 @@ export function createDependencyUpkeep(
     );
     const byName = (a: { name: string }, b: { name: string }) =>
       a.name < b.name ? -1 : 1;
-    // A Security Alert's fix comes first (FR-553).
+    // A Security Alert's fix comes first (FR-653).
     chosen.upgrades.sort(
       (a, b) =>
         Number(b.alert !== null) - Number(a.alert !== null) || byName(a, b),
@@ -449,7 +449,7 @@ export function createDependencyUpkeep(
     };
   };
 
-  /** The run's issue on GitHub, filed before a restart or now (FR-555). */
+  /** The run's issue on GitHub, filed before a restart or now (FR-655). */
   const fileIssue = async (
     client: RepositoryClient,
     run: UpkeepRunRecord,
@@ -814,7 +814,7 @@ export function createDependencyUpkeep(
           ).find(
             ({ byApp, body }) => byApp === true && body.includes(marker),
           ) ??
-          // Without the intake label: it waits for the Owner (FR-552).
+          // Without the intake label: it waits for the Owner (FR-652).
           (await client.createIssue({
             title: `Upgrade ${name} from ${major.from} to ${major.to}`,
             body: [

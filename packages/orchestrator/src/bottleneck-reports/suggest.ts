@@ -18,7 +18,7 @@ import type { FloorRecord } from "../floors/store.ts";
 import type { Course, Stretch } from "./course.ts";
 import { lengthOf, tooFewIssues, type FinishedIssue } from "./week.ts";
 
-// The one change a report suggests (Bottleneck Report PRD, FR-521), by fixed
+// The one change a report suggests (Bottleneck Report PRD, FR-621), by fixed
 // rules, for where issues waited longest:
 //
 // - for a sandbox Stage, while the Floor worked as many issues at once as

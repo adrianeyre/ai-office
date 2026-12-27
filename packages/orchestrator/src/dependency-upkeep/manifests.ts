@@ -1,7 +1,7 @@
 import { rangeStart, compareVersions, versionText } from "./versions.ts";
 
 // The direct dependencies of a repository's `package.json` files
-// (Dependency Upkeep PRD, FR-551), as data: nothing in them is run, and no
+// (Dependency Upkeep PRD, FR-651), as data: nothing in them is run, and no
 // name or range in them is trusted until it is checked here.
 
 /** The most `package.json` files read. */

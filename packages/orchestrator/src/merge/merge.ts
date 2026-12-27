@@ -179,8 +179,8 @@ export interface MergeFlowOptions {
   readonly mergeWatch?: Pick<MergeWatch, "hold" | "ownerOnly">;
   /**
    * What else only the Owner merges, as AI Office's own records have it:
-   * Dependency Upkeep's pull requests (its PRD, FR-558) and a Campaign's
-   * sample (its PRD, FR-564). Each is asked before any Merge Policy or
+   * Dependency Upkeep's pull requests (its PRD, FR-658) and a Campaign's
+   * sample (its PRD, FR-664). Each is asked before any Merge Policy or
    * label, and says why.
    */
   readonly ownerOnly?: readonly OwnerOnlyRule[];

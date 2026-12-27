@@ -671,7 +671,7 @@ const coderTrialEnded = event("coder_trial.ended", {
   tokens: count,
   reason: z.string().max(300),
 });
-// The Bottleneck Report (its own PRD, FR-525): a week's written, with what it
+// The Bottleneck Report (its own PRD, FR-625): a week's written, with what it
 // suggests and how an earlier suggestion turned out, and one applied.
 const reportId = z.number().int().positive();
 const bottleneckReportWritten = event("bottleneck_report.written", {
@@ -685,7 +685,7 @@ const bottleneckReportWritten = event("bottleneck_report.written", {
   /** How an applied suggestion turned out, when this report judged one. */
   judged: z.enum(bottleneckOutcomes).nullable(),
 });
-// Model Recommendations (their own PRD, FR-515): one the Owner approved.
+// Model Recommendations (their own PRD, FR-615): one the Owner approved.
 const modelRecommendationApproved = event("model_recommendation.approved", {
   floorId,
   agentId: z.string(),
@@ -703,7 +703,7 @@ const bottleneckReportApplied = event("bottleneck_report.applied", {
   /** What was changed, as a sentence. */
   change: z.string().min(1).max(500),
 });
-// Competing Attempts (its PRD, FR-547): an issue several Models began to
+// Competing Attempts (its PRD, FR-647): an issue several Models began to
 // try, the attempt that carries on, and an issue worked once because a cap
 // left too little for them all. `reason` is a Model's words, redacted.
 const competingAttemptsStarted = event("competing_attempts.started", {
@@ -764,7 +764,7 @@ const securityAlertReadFailed = event("security_alert.read_failed", {
   kind: z.enum(alertKinds),
   reason: z.string().min(1).max(500),
 });
-// Dependency Upkeep (Dependency Upkeep PRD, FR-560): a week's upgrades
+// Dependency Upkeep (Dependency Upkeep PRD, FR-660): a week's upgrades
 // filed as an issue, a week with none, one not run as an earlier one is
 // still open, and one that failed.
 const dependencyUpkeepFiled = event("dependency_upkeep.filed", {
@@ -789,7 +789,7 @@ const dependencyUpkeepFailed = event("dependency_upkeep.failed", {
   floorId,
   reason: z.string().min(1).max(500),
 });
-// Migration Campaigns (Migration Campaigns PRD, FR-573): each one started,
+// Migration Campaigns (Migration Campaigns PRD, FR-673): each one started,
 // its sample merged by the Owner, each group begun and ended, and it
 // paused, resumed, stopped as two groups in a row failed, or ended.
 const campaignId = z.number().int().positive();
@@ -1899,7 +1899,7 @@ const backupFailed = event("backup.failed", {
   reason: z.string().min(1),
 });
 
-// Runners (Remote sandbox runners PRD, FR-586): machines enrolled and
+// Runners (Remote sandbox runners PRD, FR-686): machines enrolled and
 // removed, connected and lost. `leases` is how much work went back.
 const runnerSubject = { runnerId: z.string().min(1), name: z.string().min(1) };
 const runnerEnrolled = event("runner.enrolled", runnerSubject);

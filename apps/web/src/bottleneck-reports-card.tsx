@@ -30,7 +30,7 @@ import { formatTotal, useMoney } from "./money.ts";
 import { sessionQuery } from "./session.ts";
 
 // A Floor's Bottleneck Reports in its settings (Bottleneck Report PRD,
-// FR-517 to FR-524): where last week's issues waited, what rework cost, the
+// FR-617 to FR-624): where last week's issues waited, what rework cost, the
 // one change suggested, which the Owner applies and can put back, and
 // whether an earlier one helped.
 

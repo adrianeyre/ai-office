@@ -22,7 +22,7 @@ import {
   type Version,
 } from "./versions.ts";
 
-// Choosing a week's upgrades (Dependency Upkeep PRD, FR-551 to FR-554):
+// Choosing a week's upgrades (Dependency Upkeep PRD, FR-651 to FR-654):
 // the version, by its age, major, pre-release and deprecation; the
 // packages of a repository; and what npm and GitHub are asked.
 

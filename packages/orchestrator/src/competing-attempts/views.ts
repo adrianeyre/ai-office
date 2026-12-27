@@ -11,7 +11,7 @@ import type { FloorStore } from "../floors/store.ts";
 import type { CompetitionRecord, CompetitionStore } from "./store.ts";
 
 // What the Owner and the Scorecard see of Competing Attempts (its PRD,
-// FR-545, FR-546).
+// FR-645, FR-646).
 
 /** How many of a Floor's latest are listed. */
 const listed = 50;
@@ -106,7 +106,7 @@ export interface AttemptOutcome {
   readonly won: boolean;
 }
 
-/** Who won and lost an issue's attempts (FR-546); none when it had none. */
+/** Who won and lost an issue's attempts (FR-646); none when it had none. */
 export const attemptOutcomes =
   (store: Pick<CompetitionStore, "decided">) =>
   async (

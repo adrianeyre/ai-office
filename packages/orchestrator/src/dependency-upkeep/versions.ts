@@ -1,7 +1,7 @@
 import { upkeepVersionAgeDays } from "@ai-office/shared";
 
-// Which version a dependency is upgraded to (Dependency Upkeep PRD, FR-551
-// to FR-553): the newest of the same major version that has been out for a
+// Which version a dependency is upgraded to (Dependency Upkeep PRD, FR-651
+// to FR-653): the newest of the same major version that has been out for a
 // week, that nobody has deprecated and that is no pre-release. Plain rules
 // on the version numbers, as Semantic Versioning has them.
 
@@ -79,7 +79,7 @@ export const rangeStart = (range: string): Version | undefined =>
 
 /**
  * Whether `to` is a minor or patch upgrade of `from`. Below 1.0 a change
- * of minor version may break anything, so it counts as major (FR-551).
+ * of minor version may break anything, so it counts as major (FR-651).
  */
 export const sameLine = (from: Version, to: Version): boolean =>
   from.major === to.major && (from.major > 0 || from.minor === to.minor);

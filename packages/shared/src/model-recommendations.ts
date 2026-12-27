@@ -3,16 +3,16 @@ import { z } from "zod";
 import { stages } from "./roles.ts";
 import { issueSizes } from "./triage.ts";
 
-// Model Recommendations (their own PRD, FR-506 to FR-515): for each Agent and
+// Model Recommendations (their own PRD, FR-606 to FR-615): for each Agent and
 // each Size it takes, whether the Scorecard shows a cheaper Model doing the
 // work well enough. Sums alone: no Model is asked, and nothing changes until
 // the Owner approves.
 
-/** The finished issues of a Size behind each Model compared (FR-507). */
+/** The finished issues of a Size behind each Model compared (FR-607). */
 export const minRecommendationIssues = 20;
-/** How far below today's merged rate, in percentage points (FR-508). */
+/** How far below today's merged rate, in percentage points (FR-608). */
 export const maxPointsWorse = 5;
-/** How much less a merged issue must cost, in percent (FR-508). */
+/** How much less a merged issue must cost, in percent (FR-608). */
 export const minPercentCheaper = 30;
 
 const count = z.number().int().min(0);
@@ -29,7 +29,7 @@ export const modelRecordSchema = z.object({
 export type ModelRecord = z.infer<typeof modelRecordSchema>;
 
 export const recommendationAdviceSchema = z.discriminatedUnion("kind", [
-  /** A Model to change to, with what to expect (FR-509). */
+  /** A Model to change to, with what to expect (FR-609). */
   z.object({
     kind: z.literal("change"),
     aiProvider: z.string(),
@@ -40,13 +40,13 @@ export const recommendationAdviceSchema = z.discriminatedUnion("kind", [
     percentCheaper: z.number(),
     saving: z.number(),
   }),
-  /** A cheaper Model with too little of a record: try it first (FR-510). */
+  /** A cheaper Model with too little of a record: try it first (FR-610). */
   z.object({
     kind: z.literal("trial"),
     aiProvider: z.string(),
     record: modelRecordSchema,
   }),
-  /** Too little evidence, and how many more issues it needs (FR-511). */
+  /** Too little evidence, and how many more issues it needs (FR-611). */
   z.object({
     kind: z.literal("too_few"),
     /** The Model that needs them. */
@@ -91,6 +91,6 @@ export const approveRecommendationSchema = z.strictObject({
 export type ApproveRecommendation = z.infer<typeof approveRecommendationSchema>;
 
 export const modelRecommendationErrorCodes = {
-  /** The figures no longer support it (FR-512). */
+  /** The figures no longer support it (FR-612). */
   noLongerHolds: "model_recommendation_no_longer_holds",
 } as const;

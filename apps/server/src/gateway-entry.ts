@@ -42,7 +42,7 @@ export const fromPreviewBody = {
  * either (ADR 0025), whatever its path: neither the app nor the Gateway
  * answers there. Its page's calls to the Gateway are refused.
  *
- * A Runner's connection (ADR 0037) is taken by the `runners` door.
+ * A Runner's connection (ADR 0038) is taken by the `runners` door.
  */
 export function gatewayEntry(
   gateway: Pick<FastifyInstance, "routing"> | undefined,

@@ -134,7 +134,7 @@ export interface RequestHistoryStore {
   issueUsage(floorId: string, issue: number): Promise<IssueUsageRow[]>;
   /**
    * What Agents' requests naming an issue, started in [`from`, `to`), used
-   * together (Bottleneck Report PRD, FR-518). Only of requests still kept:
+   * together (Bottleneck Report PRD, FR-618). Only of requests still kept:
    * those retention deleted are held a day at a time, too coarse for this.
    */
   issueUsageBetween(

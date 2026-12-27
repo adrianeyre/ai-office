@@ -41,19 +41,19 @@ A change that touches hundreds of files is too large to review as one pull reque
 
 ## 6. Functional requirements
 
-- **FR-561 (what one is):** a Campaign has a name, instructions, a search pattern with optional file globs, and a group size of 1 to 25 files, 10 by default.
-- **FR-562 (finding places):** AI Office searches the default branch's latest commit for the pattern, without checking anything out or running anything from it. A **Place** is a file with a match. The Owner sees every one, and can leave some out, before confirming.
-- **FR-563 (the pattern):** the Manager can propose one from the Owner's words. It is only ever used as a search pattern, with a time limit.
-- **FR-564 (the sample):** the first group has at most 5 files. Its pull request always waits for the Owner, whatever the Merge Policy. No other group begins until the Owner has merged it.
-- **FR-565 (the rest):** each group is one ordinary issue and one pull request, with the instructions, its files and the sample's diff to follow. It goes through every Stage and the Floor's Merge Policy.
-- **FR-566 (one at a time):** the next begins once the last has merged and the default branch's checks passed on that commit. While they fail, it waits and says so. A Floor without checks goes on after the merge, and a check that usually runs is waited for 15 minutes to start. One Campaign is under way on a Floor at a time.
-- **FR-567 (stopping):** a group fails when its issue is closed without being merged or handed to the Owner as blocked. When two in a row fail, the Campaign stops with an action Notice.
-- **FR-568 (pausing):** the Owner can pause, resume and end it. Pausing lets the group under way finish. A failed group's issue and pull request are closed, and its files go back to what is left.
-- **FR-569 (a restart):** everything is kept in the database, and a group is filed at most once.
-- **FR-570 (counting again):** after each merge the pattern runs again. A new match is added to what is left, a file no longer matching is done, and one that still matches after its group merged is shown as such and is not tried again by itself.
-- **FR-571 (the board):** shows done, under way and left, by group and by file, with links to each issue and pull request.
-- **FR-572 (finishing):** with nothing left, it ends with an info Notice.
-- **FR-573 (events):** starting, approving the sample, each group, pausing, stopping and ending are events in the Activity Feed.
+- **FR-661 (what one is):** a Campaign has a name, instructions, a search pattern with optional file globs, and a group size of 1 to 25 files, 10 by default.
+- **FR-662 (finding places):** AI Office searches the default branch's latest commit for the pattern, without checking anything out or running anything from it. A **Place** is a file with a match. The Owner sees every one, and can leave some out, before confirming.
+- **FR-663 (the pattern):** the Manager can propose one from the Owner's words. It is only ever used as a search pattern, with a time limit.
+- **FR-664 (the sample):** the first group has at most 5 files. Its pull request always waits for the Owner, whatever the Merge Policy. No other group begins until the Owner has merged it.
+- **FR-665 (the rest):** each group is one ordinary issue and one pull request, with the instructions, its files and the sample's diff to follow. It goes through every Stage and the Floor's Merge Policy.
+- **FR-666 (one at a time):** the next begins once the last has merged and the default branch's checks passed on that commit. While they fail, it waits and says so. A Floor without checks goes on after the merge, and a check that usually runs is waited for 15 minutes to start. One Campaign is under way on a Floor at a time.
+- **FR-667 (stopping):** a group fails when its issue is closed without being merged or handed to the Owner as blocked. When two in a row fail, the Campaign stops with an action Notice.
+- **FR-668 (pausing):** the Owner can pause, resume and end it. Pausing lets the group under way finish. A failed group's issue and pull request are closed, and its files go back to what is left.
+- **FR-669 (a restart):** everything is kept in the database, and a group is filed at most once.
+- **FR-670 (counting again):** after each merge the pattern runs again. A new match is added to what is left, a file no longer matching is done, and one that still matches after its group merged is shown as such and is not tried again by itself.
+- **FR-671 (the board):** shows done, under way and left, by group and by file, with links to each issue and pull request.
+- **FR-672 (finishing):** with nothing left, it ends with an info Notice.
+- **FR-673 (events):** starting, approving the sample, each group, pausing, stopping and ending are events in the Activity Feed.
 
 ## 7. Verification
 
@@ -64,6 +64,6 @@ A change that touches hundreds of files is too large to review as one pull reque
 
 ## 8. Split into issues
 
-1. Find and confirm the places (FR-561 to FR-563).
-2. The sample, then the rest (FR-564 to FR-570, FR-572, FR-573).
-3. The board (FR-571).
+1. Find and confirm the places (FR-661 to FR-663).
+2. The sample, then the rest (FR-664 to FR-670, FR-672, FR-673).
+3. The board (FR-671).

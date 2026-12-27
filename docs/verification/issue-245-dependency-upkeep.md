@@ -1,6 +1,6 @@
 # Issue #245: Dependency Upkeep — verification
 
-Built to its [PRD](../product-requirements-document/dependency-upkeep.md), FR-549 to FR-560.
+Built to its [PRD](../product-requirements-document/dependency-upkeep.md), FR-649 to FR-660.
 
 ## What was built
 

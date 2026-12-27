@@ -16,7 +16,7 @@ import { createCodeMap } from "./code-map.ts";
 import { createCodeMapRefresh } from "./refresh.ts";
 import { memoryCodeMapStore } from "./store.ts";
 
-// Keeping each Floor's Code Map up to date (Code Map PRD, FR-530).
+// Keeping each Floor's Code Map up to date (Code Map PRD, FR-630).
 
 let setup: SearchedRepository | undefined;
 afterEach(async () => {

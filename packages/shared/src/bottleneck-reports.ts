@@ -2,15 +2,15 @@ import { z } from "zod";
 
 import { issueSizes } from "./triage.ts";
 
-// The Bottleneck Report (its own PRD, FR-516 to FR-526): each week, where a
+// The Bottleneck Report (its own PRD, FR-616 to FR-626): each week, where a
 // Floor's finished issues waited and what rework cost, with at most one
 // suggested change to a setting, and later whether it helped.
 
-/** Fewer finished issues than this are too few to compare (FR-520). */
+/** Fewer finished issues than this are too few to compare (FR-620). */
 export const minReportIssues = 5;
-/** A suggestion is made for at least this share of all their time (FR-521). */
+/** A suggestion is made for at least this share of all their time (FR-621). */
 export const minWaitingShare = 0.25;
-/** The finished issues a change is judged by, before and after (FR-524). */
+/** The finished issues a change is judged by, before and after (FR-624). */
 export const minJudgedIssues = 10;
 /** The full weeks before a change is judged, and when it is given up. */
 export const judgeAfterWeeks = 2;
@@ -30,7 +30,7 @@ const count = z.number().int().min(0);
 const time = z.object({ medianMs: count, totalMs: count });
 export type ReportTime = z.infer<typeof time>;
 
-/** What a week came to, from recorded events alone (FR-517 to FR-519). */
+/** What a week came to, from recorded events alone (FR-617 to FR-619). */
 export const bottleneckFiguresSchema = z.object({
   /** Issues finished: merged, or closed. */
   issues: count,
@@ -74,7 +74,7 @@ const suggested = {
   /** The figures behind it, in words. */
   why: z.string(),
 };
-/** A change to one setting (FR-521): from what it is, to what. */
+/** A change to one setting (FR-621): from what it is, to what. */
 export const bottleneckSuggestionSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("concurrency_limit"),
@@ -114,7 +114,7 @@ export const bottleneckSuggestionKinds = [
   "add_agent",
 ] as const satisfies readonly BottleneckSuggestion["kind"][];
 
-/** How an applied suggestion turned out (FR-524). */
+/** How an applied suggestion turned out (FR-624). */
 export const bottleneckOutcomes = [
   "helped",
   "worse",

@@ -30,7 +30,7 @@ import { getJson, readApiError, sendJson } from "./api.ts";
 import { floorQuery } from "./floors.ts";
 import { sessionQuery } from "./session.ts";
 
-// A Floor's Campaigns (Migration Campaigns PRD, FR-561 to FR-571): starting
+// A Floor's Campaigns (Migration Campaigns PRD, FR-661 to FR-671): starting
 // one, with a pattern the Manager may propose; confirming the files it
 // finds; and its board, which shows what is done, under way and left, by
 // group and by file, with each issue and pull request.

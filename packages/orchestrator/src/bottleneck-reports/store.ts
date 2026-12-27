@@ -9,7 +9,7 @@ import {
 } from "@ai-office/shared";
 import { and, desc, eq, isNull } from "drizzle-orm";
 
-// Where Bottleneck Reports are kept (its own PRD, FR-516, FR-526): the
+// Where Bottleneck Reports are kept (its own PRD, FR-616, FR-626): the
 // `bottleneck_reports` table, or memory for tests.
 
 export interface NewReport {

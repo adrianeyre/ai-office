@@ -33,7 +33,7 @@ import {
 } from "./link.ts";
 import type { LeaseOutcome, RunnerRecord, RunnerStore } from "./store.ts";
 
-// Runners (Remote sandbox runners PRD, FR-574 to FR-587; ADR 0037): the
+// Runners (Remote sandbox runners PRD, FR-674 to FR-687; ADR 0038): the
 // Owner's other machines, AI Office's side. A machine is enrolled with a
 // code that works once, and then keeps one connection open to AI Office,
 // which gives it sandboxes to run (`provider.ts`).
@@ -116,7 +116,7 @@ export interface Runners {
   enrol(request: EnrolRunner): Promise<EnrolledRunner>;
   list(): Promise<Runner[]>;
   change(id: string, changes: { readonly capacity: number }): Promise<Runner>;
-  /** Removes a machine: once done, it can do nothing more (FR-583). */
+  /** Removes a machine: once done, it can do nothing more (FR-683). */
   remove(id: string): Promise<void>;
   /** The Runner whose key it is, if any's. */
   authenticate(key: string): Promise<RunnerRecord | undefined>;
@@ -124,7 +124,7 @@ export interface Runners {
   connect(runner: RunnerRecord, socket: RunnerSocket): RunnerConnection;
   /** How many more sandboxes may run than on AI Office's own machine. */
   extraCapacity(): number;
-  /** Chooses where a sandbox runs (FR-576), and takes its place there. */
+  /** Chooses where a sandbox runs (FR-676), and takes its place there. */
   place(
     task: Pick<SandboxTask, "floor" | "agent" | "issue" | "stage">,
   ): Promise<Place>;
@@ -511,7 +511,7 @@ export function createRunners(options: RunnersOptions): Runners {
         throw new RunnerError(
           runnerErrorCodes.notLinux,
           platform === "darwin"
-            ? "Macs cannot be enrolled yet: a sandbox on a Mac needs a virtual machine of its own, which is not built (ADR 0037). Use a Linux machine."
+            ? "Macs cannot be enrolled yet: a sandbox on a Mac needs a virtual machine of its own, which is not built (ADR 0038). Use a Linux machine."
             : `Only Linux machines can be enrolled, and this one says it is ${platform}.`,
         );
       }

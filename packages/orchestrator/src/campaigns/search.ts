@@ -10,7 +10,7 @@ import { maxCampaignPlaces } from "@ai-office/shared";
 
 import { runGit } from "../git/command.ts";
 
-// Finding a Campaign's Places (Migration Campaigns PRD, FR-562, FR-563):
+// Finding a Campaign's Places (Migration Campaigns PRD, FR-662, FR-663):
 // the files with a match for its pattern at the default branch's latest
 // commit. It is `git grep` over a temporary, bare, shallow clone, made with
 // a read-only token of its own that is revoked afterwards, as Dependent

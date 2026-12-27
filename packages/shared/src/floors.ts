@@ -257,7 +257,7 @@ export const floorSettingsSchema = z.object({
   /** The Security Alerts issues are filed for (Security alerts PRD, FR-344). */
   alertSeverities: alertSeveritiesSchema,
   /**
-   * Competing Attempts (its PRD, FR-537): which issues several Models each
+   * Competing Attempts (its PRD, FR-637): which issues several Models each
    * try first. Every Floor has it; absent reads as off.
    */
   competingAttempts: competingAttemptsSettingsSchema.optional(),

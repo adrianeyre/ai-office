@@ -1,6 +1,6 @@
 # Remote Runners connect outwards and hold work on a lease
 
-Sandboxes on other machines need work, files and the AI Gateway, and a machine can vanish while holding all three. Opening a port on each, or giving each a login to the other, would undo the limits of [ADR 0006](./0006-each-sandbox-has-a-network-of-its-own.md) and [ADR 0008](./0008-sandboxes-reach-only-the-gateway-and-allowed-hosts.md). So **a Runner opens one connection outwards to AI Office, with a key it got for a code that worked once. Everything goes through it, including its sandboxes' calls to the Gateway. It holds each piece of work on a numbered lease, which ends after 2 minutes of silence, and a result with an older number is refused.** ([PRD](../product-requirements-document/remote-runners.md), FR-574 to FR-587.)
+Sandboxes on other machines need work, files and the AI Gateway, and a machine can vanish while holding all three. Opening a port on each, or giving each a login to the other, would undo the limits of [ADR 0006](./0006-each-sandbox-has-a-network-of-its-own.md) and [ADR 0008](./0008-sandboxes-reach-only-the-gateway-and-allowed-hosts.md). So **a Runner opens one connection outwards to AI Office, with a key it got for a code that worked once. Everything goes through it, including its sandboxes' calls to the Gateway. It holds each piece of work on a numbered lease, which ends after 2 minutes of silence, and a result with an older number is refused.** ([PRD](../product-requirements-document/remote-runners.md), FR-674 to FR-687.)
 
 ## Considered Options
 

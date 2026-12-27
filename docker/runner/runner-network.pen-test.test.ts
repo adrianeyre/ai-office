@@ -51,8 +51,8 @@ import {
 } from "../../packages/orchestrator/src/sandbox/docker.ts";
 import type { SandboxTask } from "../../packages/orchestrator/src/sandbox/runner.ts";
 
-// A Runner's sandboxes, for real (Remote sandbox runners PRD §7, FR-578,
-// FR-579; ADR 0006, ADR 0008, ADR 0037): AI Office's server, a Runner joined
+// A Runner's sandboxes, for real (Remote sandbox runners PRD §7, FR-678,
+// FR-679; ADR 0006, ADR 0008, ADR 0038): AI Office's server, a Runner joined
 // to it over a real connection, a real sandbox relay as
 // docker/runner/compose.yml runs it, and two sandboxes in real containers,
 // started by the code that starts AI Office's own. What code in one can

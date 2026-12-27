@@ -540,7 +540,7 @@ describe("the Dockerfile", async () => {
     for (const folder of used) {
       expect(dockerfile).toContain(`COPY ${folder}/src ${folder}/src\n`);
     }
-    // And the Runner's own stage (ADR 0037), all that it uses.
+    // And the Runner's own stage (ADR 0038), all that it uses.
     used.clear();
     await visit("apps/runner");
     const [, stage = ""] =

@@ -263,7 +263,7 @@ describe("Runners", () => {
     expect((await shown(office))[0]?.running).toEqual([]);
   });
 
-  it("removes its own sandboxes when it cannot reach AI Office (FR-582)", async () => {
+  it("removes its own sandboxes when it cannot reach AI Office (FR-682)", async () => {
     office = await testOffice({ ownCapacity: 0, shell: heldOnRunner });
     approved(office);
     const runner = await office.add({ name: "loft", capacity: 1 });

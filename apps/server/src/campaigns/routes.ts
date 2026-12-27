@@ -12,7 +12,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { sendInvalidRequest } from "../auth/responses.ts";
 import { sendFloorError } from "../floors/routes.ts";
 
-// A Floor's Campaigns (Migration Campaigns PRD, FR-561 to FR-571), a thin
+// A Floor's Campaigns (Migration Campaigns PRD, FR-661 to FR-671), a thin
 // adapter over the orchestrator's. Only the Owner reaches these.
 
 const statuses = {

@@ -11,8 +11,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CompetingAttemptsCard } from "./competing-attempts-card.tsx";
 
-// A Floor's Competing Attempts card (Competing attempts PRD, FR-537,
-// FR-545): the setting, and each issue's attempts with why one was chosen,
+// A Floor's Competing Attempts card (Competing attempts PRD, FR-637,
+// FR-645): the setting, and each issue's attempts with why one was chosen,
 // by whom, and what they cost together.
 
 const at = "2026-12-27T09:00:00.000Z";

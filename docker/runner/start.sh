@@ -13,7 +13,7 @@ if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
   exit 2
 fi
 if [ "$(uname -s)" != Linux ]; then
-  echo "Only a Linux machine can be a Runner: a Mac's sandboxes need a virtual machine each, which is not built yet (ADR 0037)." >&2
+  echo "Only a Linux machine can be a Runner: a Mac's sandboxes need a virtual machine each, which is not built yet (ADR 0038)." >&2
   exit 1
 fi
 

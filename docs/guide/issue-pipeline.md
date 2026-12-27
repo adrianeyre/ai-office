@@ -672,7 +672,7 @@ itself, whatever `.env` says; `.env.example` sets the same for
 ### Runners
 
 A **Runner** is another machine of yours that runs sandboxes too
-([ADR 0037](../architectural-decision-record/0037-remote-runners-connect-outwards-and-hold-work-on-a-lease.md)).
+([ADR 0038](../architectural-decision-record/0038-remote-runners-connect-outwards-and-hold-work-on-a-lease.md)).
 [Adding a Runner](../processes/adding-a-runner.md) sets one up. With none,
 everything runs on AI Office's own machine, as it always did.
 
@@ -1076,7 +1076,7 @@ holds the issue while they review, all at once:
      another language gives no names. On a Batch's shared branch, only this
      issue's changes give names.
    - **The Code Map** ([its PRD](../product-requirements-document/code-map.md),
-     [ADR 0035](../architectural-decision-record/0035-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md))
+     [ADR 0036](../architectural-decision-record/0036-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md))
      finds what uses a name from a TypeScript or JavaScript file. AI Office
      parses the code itself, with no Model and no outside service, and runs
      nothing of the repository's. It follows imports through relative paths,

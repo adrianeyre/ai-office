@@ -16,8 +16,8 @@ import { createCodeMap, type CodeMapOptions } from "./code-map.ts";
 import { createFileParser, type FileParser } from "./parser.ts";
 import { memoryCodeMapStore, type CodeMapStore } from "./store.ts";
 
-// The Code Map over a real repository (Code Map PRD, FR-527 to FR-531,
-// FR-534): what it parses, keeps, notes and deletes, in memory and in
+// The Code Map over a real repository (Code Map PRD, FR-627 to FR-631,
+// FR-634): what it parses, keeps, notes and deletes, in memory and in
 // Postgres.
 
 const floorId = "web-shop";

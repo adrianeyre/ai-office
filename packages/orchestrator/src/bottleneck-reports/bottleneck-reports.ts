@@ -42,7 +42,7 @@ import {
   type FinishedIssue,
 } from "./week.ts";
 
-// The Bottleneck Report (its own PRD, FR-516 to FR-526): once a week, for
+// The Bottleneck Report (its own PRD, FR-616 to FR-626): once a week, for
 // each Floor in use, where the issues finished in the week before waited
 // and what their rework cost. Every figure is a sum over recorded events
 // and Gateway requests, and no Model is asked (`course.ts`, `week.ts`).
@@ -108,7 +108,7 @@ export interface BottleneckReportsOptions {
 
 export interface BottleneckReportsService {
   list(floorId: string): Promise<BottleneckReports>;
-  /** The Owner applies the newest report's suggestion (FR-523). */
+  /** The Owner applies the newest report's suggestion (FR-623). */
   apply(floorId: string, reportId: number): Promise<BottleneckReport>;
   /** Removes the Agent applying a suggestion added. */
   removeAdded(floorId: string, reportId: number): Promise<BottleneckReport>;

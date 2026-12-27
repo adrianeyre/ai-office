@@ -3,7 +3,7 @@ import { createRedactor, type Redactor } from "@ai-office/shared";
 import { quoted } from "../review/prompt.ts";
 import type { CampaignGroupRecord, CampaignRecord } from "./store.ts";
 
-// What a Campaign writes (Migration Campaigns PRD, FR-563 to FR-565): each
+// What a Campaign writes (Migration Campaigns PRD, FR-663 to FR-665): each
 // group's issue, and what its Manager is asked for a pattern.
 
 /** The most of the sample's diff an issue has, and of its whole text. */
@@ -52,7 +52,7 @@ export const diffText = (
     : `${text.slice(0, maxDiff)}\n(cut here)`;
 };
 
-/** A group's issue (FR-565). */
+/** A group's issue (FR-665). */
 export function groupBody(
   campaign: CampaignRecord,
   group: Pick<CampaignGroupRecord, "number" | "sample" | "files" | "marker">,
@@ -103,7 +103,7 @@ export function groupBody(
   );
 }
 
-/** What the Manager is asked (FR-563): it may propose, never choose files. */
+/** What the Manager is asked (FR-663): it may propose, never choose files. */
 export const proposalPrompt = (words: string, repository: string): string =>
   [
     `The Owner of ${repository} wants to make one change across many of its files. Propose the search pattern that finds the files to change.`,

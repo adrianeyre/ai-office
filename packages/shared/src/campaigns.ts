@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Migration Campaigns (Migration Campaigns PRD, FR-561 to FR-573): one
+// Migration Campaigns (Migration Campaigns PRD, FR-661 to FR-673): one
 // large change made as many small pull requests, one after another,
 // following a sample the Owner merged. The server, the web app and the
 // orchestrator share these.
@@ -14,11 +14,11 @@ export const campaignLabel = {
 
 export const defaultCampaignGroupSize = 10;
 export const maxCampaignGroupSize = 25;
-/** The most files the sample changes (FR-564). */
+/** The most files the sample changes (FR-664). */
 export const maxSampleFiles = 5;
 /** The most Places one Campaign has. */
 export const maxCampaignPlaces = 5000;
-/** How many groups failing in a row stop a Campaign (FR-567). */
+/** How many groups failing in a row stop a Campaign (FR-667). */
 export const campaignFailuresToStop = 2;
 
 /** A Floor's Campaigns page; with an id, that Campaign's board. */
@@ -28,7 +28,7 @@ export const floorCampaignsPath = (floorId: string, id?: number): string =>
 // eslint-disable-next-line no-control-regex -- control characters are refused
 const oneLine = /^[^\u0000-\u001f\u007f]*$/;
 
-/** What is searched for (FR-562): an extended regular expression. */
+/** What is searched for (FR-662): an extended regular expression. */
 export const campaignPatternSchema = z
   .string({ error: "Give a search pattern." })
   .min(1, { error: "Give a search pattern." })
@@ -64,7 +64,7 @@ const groupSize = z
     error: `A group has at most ${String(maxCampaignGroupSize)} files.`,
   });
 
-/** `POST /api/floors/:floorId/campaigns` (FR-561). */
+/** `POST /api/floors/:floorId/campaigns` (FR-661). */
 export const campaignInputSchema = z.strictObject({
   name: z
     .string({ error: "Give the Campaign a name." })
@@ -93,7 +93,7 @@ export const confirmCampaignSchema = z.strictObject({
   leaveOut: z.array(z.string().min(1)).max(maxCampaignPlaces).default([]),
 });
 
-/** `POST …/campaigns/propose`: the Manager proposes a pattern (FR-563). */
+/** `POST …/campaigns/propose`: the Manager proposes a pattern (FR-663). */
 export const proposeCampaignSchema = z.strictObject({ words: instructions });
 export const campaignProposalSchema = z.object({
   pattern: campaignPatternSchema,
@@ -118,7 +118,7 @@ export type CampaignStatus = (typeof campaignStatuses)[number];
 
 /**
  * Where a Place is: `left`; `under_way` in a group; `done`; `left_out` by
- * the Owner; or `still_matches` after its group merged (FR-570).
+ * the Owner; or `still_matches` after its group merged (FR-670).
  */
 export const placeStates = [
   "left",
@@ -177,7 +177,7 @@ export const campaignSummarySchema = z.object({
 });
 export type CampaignSummary = z.infer<typeof campaignSummarySchema>;
 
-/** `GET …/campaigns/:id`: its board (FR-571). */
+/** `GET …/campaigns/:id`: its board (FR-671). */
 export const campaignSchema = campaignSummarySchema.extend({
   instructions: z.string(),
   pattern: z.string(),

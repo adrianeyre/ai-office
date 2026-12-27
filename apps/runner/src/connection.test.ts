@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { officeAddress } from "./connection.ts";
 
 describe("AI Office's address", () => {
-  it("is over TLS, unless it is on the Runner's own machine (FR-575)", () => {
+  it("is over TLS, unless it is on the Runner's own machine (FR-675)", () => {
     expect(officeAddress("https://ai-office.example.com").host).toBe(
       "ai-office.example.com",
     );

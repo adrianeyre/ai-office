@@ -7,7 +7,7 @@ import {
 import { isPackageName } from "./manifests.ts";
 
 // What npm's public registry and GitHub say of a package (Dependency
-// Upkeep PRD, FR-551, FR-554). Only three hosts are ever asked, each
+// Upkeep PRD, FR-651, FR-654). Only three hosts are ever asked, each
 // written here: a package's own metadata chooses a repository's name on
 // GitHub, checked first, and never an address. A redirect is not followed.
 // Nothing of the Owner's goes with a request but the package's name.

@@ -17,7 +17,7 @@ import type { Writable } from "node:stream";
 
 import { writeAll, writeRecord, type RecordReader } from "./records.ts";
 
-// A sandbox's mounts on a Runner (Remote sandbox runners PRD, FR-577): sent
+// A sandbox's mounts on a Runner (Remote sandbox runners PRD, FR-677): sent
 // there whole before it starts, and what changed fetched back as each
 // command ends and as it stops. So the clone on AI Office's own machine is
 // as a sandbox there would have left it, and everything after (reading the

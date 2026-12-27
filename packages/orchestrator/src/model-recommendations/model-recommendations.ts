@@ -30,7 +30,7 @@ import {
 
 // Model Recommendations (their own PRD): worked out from the Scorecard each
 // time they are read, so nothing is stored, and what the Owner approves is
-// what the figures say at that moment (FR-512). Approving gives the Agent
+// what the figures say at that moment (FR-612). Approving gives the Agent
 // that Model for one Size, as a settings change that can be Put back.
 
 export class ModelRecommendationError extends Error {

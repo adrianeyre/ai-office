@@ -16,7 +16,7 @@ import {
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 
 // The Campaigns, their Places and their groups (Migration Campaigns PRD,
-// FR-569): the `campaigns`, `campaign_places` and `campaign_groups` tables,
+// FR-669): the `campaigns`, `campaign_places` and `campaign_groups` tables,
 // or memory for tests.
 
 export interface CampaignRecord extends CampaignInput {
