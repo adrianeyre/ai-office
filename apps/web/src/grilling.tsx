@@ -1,5 +1,6 @@
 import {
   composeGrillingAnswers,
+  confirmSpecPhaseText,
   draftGrillingIssuesText,
   dropIssueDraft,
   fileGrillingIssuesText,
@@ -19,10 +20,10 @@ import {
   endGrillingText,
   pauseGrillingText,
   resumeGrillingText,
+  skipSpecDesignText,
   specDocument,
   specDocumentPath,
   specPhases,
-  type GrillingAnswer,
   type GrillingIssueDraftEdit,
   type GrillingIssues,
   type GrillingQuestion,
@@ -56,6 +57,11 @@ import { cn, selectClass } from "@/lib/utils.ts";
 
 import { getJson, readApiError, sendJson } from "./api.ts";
 import { useEventStream } from "./event-stream.ts";
+import {
+  answersOf,
+  useRoundDraft,
+  type AnswerDraft,
+} from "./grilling-drafts.ts";
 import { sessionQuery } from "./session.ts";
 
 // Grilling Sessions in the Manager chat (PRD FR-77, FR-78, FR-82). `/grilling`
@@ -137,12 +143,6 @@ export const sessionTitle = (
 ) =>
   `Grilling Session ${String(session.id)}${session.topic === "" ? "" : `: ${session.topic}`}`;
 
-/** What the Owner has written or accepted for a question, not yet sent. */
-interface Draft {
-  readonly text: string;
-  readonly accepted: boolean;
-}
-
 function QuestionCard({
   question,
   draft,
@@ -150,8 +150,8 @@ function QuestionCard({
   interactive,
 }: {
   question: GrillingQuestion;
-  draft: Draft | undefined;
-  onDraft: (draft: Draft) => void;
+  draft: AnswerDraft | undefined;
+  onDraft: (draft: AnswerDraft) => void;
   interactive: boolean;
 }) {
   const titleId = useId();
@@ -228,20 +228,6 @@ function QuestionCard({
   );
 }
 
-/** The drafts worth sending, as answers. */
-const answersOf = (
-  drafts: ReadonlyMap<number, Draft>,
-  open: readonly GrillingQuestion[],
-): GrillingAnswer[] =>
-  open.flatMap(({ number }): GrillingAnswer[] => {
-    const draft = drafts.get(number);
-    if (draft?.accepted === true) {
-      return [{ number, answer: null }];
-    }
-    const text = draft?.text.trim() ?? "";
-    return text === "" ? [] : [{ number, answer: text }];
-  });
-
 /**
  * A round's questions as cards. While it is the running session's latest
  * round (`interactive`), each open question has an answer box and an
@@ -265,7 +251,8 @@ export function GrillingRound({
   onSend: (text: string) => Promise<boolean>;
 }) {
   const { data, isError } = useQuery(grillingSessionQuery(floorId, sessionId));
-  const [drafts, setDrafts] = useState<ReadonlyMap<number, Draft>>(new Map());
+  const { draft, answer, forget } = useRoundDraft(floorId, sessionId, round);
+  const drafts = draft.answers;
   if (isError) {
     return (
       <p role="alert" className="text-sm text-destructive">
@@ -287,7 +274,7 @@ export function GrillingRound({
   const answers = answersOf(drafts, open);
   const submit = async (restRecommended: boolean) => {
     if (await onSend(composeGrillingAnswers(answers, restRecommended))) {
-      setDrafts(new Map());
+      forget();
     }
   };
   return (
@@ -299,10 +286,8 @@ export function GrillingRound({
             question={question}
             draft={drafts.get(question.number)}
             interactive={live}
-            onDraft={(draft) => {
-              setDrafts((current) =>
-                new Map(current).set(question.number, draft),
-              );
+            onDraft={(next) => {
+              answer(question.number, next);
             }}
           />
         ))}
@@ -335,6 +320,67 @@ export function GrillingRound({
         </div>
       )}
     </div>
+  );
+}
+
+/** Confirming the phase a Spec is on, or skipping its design (FR-113). */
+function ConfirmSpecPhase({
+  floorId,
+  sessionId,
+  disabled,
+  onSend,
+}: {
+  floorId: string;
+  sessionId: number;
+  disabled: boolean;
+  onSend: (text: string) => Promise<boolean>;
+}) {
+  const { data } = useQuery(grillingSessionQuery(floorId, sessionId));
+  const phase = data?.session.spec?.phase;
+  return phase === undefined ? null : (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        disabled={disabled}
+        onClick={() => {
+          void onSend(confirmSpecPhaseText(phase));
+        }}
+      >
+        Confirm the {phase}
+      </Button>
+      {phase === "design" && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => {
+            void onSend(skipSpecDesignText);
+          }}
+        >
+          Skip the design
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** The draft of the phase a `/spec` session is on, to read before confirming it. */
+export function SpecDraft({ session }: { session: GrillingSession }) {
+  const { spec } = session;
+  const draft =
+    spec === null
+      ? undefined
+      : specDocument(session.topic, spec, spec.phase, spec.drafts);
+  return spec === null || draft === undefined ? null : (
+    <pre
+      tabIndex={0}
+      aria-label={`The draft ${spec.phase}`}
+      className="max-h-96 overflow-auto rounded-lg border bg-muted/40 p-3 font-sans text-sm break-words whitespace-pre-wrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      {draft}
+    </pre>
   );
 }
 
@@ -416,19 +462,27 @@ export function GrillingBar({
         {session.openQuestions} open · {session.decisionCount}{" "}
         {session.decisionCount === 1 ? "decision" : "decisions"}
       </p>
-      <div className="ml-auto flex gap-2">
-        {session.awaitingConfirmation && (
-          <Button
-            type="button"
-            size="sm"
-            disabled={disabled}
-            onClick={() => {
-              void onSend("confirm");
-            }}
-          >
-            Confirm and end
-          </Button>
-        )}
+      <div className="ml-auto flex flex-wrap gap-2">
+        {session.awaitingConfirmation &&
+          (grillingWritesSpec(session.skill) ? (
+            <ConfirmSpecPhase
+              floorId={floorId}
+              sessionId={session.id}
+              disabled={disabled}
+              onSend={onSend}
+            />
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              disabled={disabled}
+              onClick={() => {
+                void onSend("confirm");
+              }}
+            >
+              Confirm and end
+            </Button>
+          ))}
         <Button
           type="button"
           size="sm"
@@ -1182,7 +1236,7 @@ function GrillingIssuesPart({
  * repository (FR-79), its documents (FR-80), its issues (FR-81), its
  * questions and every message.
  */
-function GrillingSessionDialog({
+export function GrillingSessionDialog({
   floorId,
   sessionId,
   disabled,

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Runners (Remote sandbox runners PRD, FR-674 to FR-687; ADR 0038): the
+// Runners (Remote sandbox runners PRD, FR-674 to FR-687; ADR 0039): the
 // Owner's other machines, which run sandboxes for AI Office and connect
 // outwards to it. Shared by the server's routes, its end of a Runner's
 // connection, the Runner's own program and the web page.

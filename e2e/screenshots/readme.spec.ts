@@ -269,4 +269,23 @@ test("the README's screenshots", async ({ office, page }) => {
   await page.goto(`/floors/web-shop/agents/${coder.id}`);
   await expect(page.getByText("Adding the basket page.").first()).toBeVisible();
   await shoot(page, "agent-live-view");
+
+  // The Manager Screen, with a Plan to approve; then one decision on a phone.
+  await page.goto("/floors/web-shop/manager");
+  const box = page.getByLabel(/^Message /);
+  await box.fill("complete issues 1 and 2");
+  await box.press("Enter");
+  await expect(page.getByRole("list", { name: "Next Steps" })).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.setViewportSize({ width: 1280, height: 1700 });
+  await page.waitForTimeout(6_000);
+  await shoot(page, "manager-screen");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByTestId("needs-you")
+    .getByRole("button", { name: /PR #14/ })
+    .click();
+  await expect(page.getByTestId("screen-job")).toContainText("PR #14");
+  await shoot(page, "manager-screen-phone");
 });

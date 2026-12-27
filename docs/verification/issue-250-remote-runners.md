@@ -3,7 +3,7 @@
 [Issue #250](https://github.com/adrianeyre/ai-office/issues/250), built for
 Linux from its [PRD](../product-requirements-document/remote-runners.md)
 (FR-674 to FR-687) and
-[ADR 0038](../architectural-decision-record/0038-remote-runners-connect-outwards-and-hold-work-on-a-lease.md).
+[ADR 0039](../architectural-decision-record/0039-remote-runners-connect-outwards-and-hold-work-on-a-lease.md).
 
 ## What was built
 
@@ -23,7 +23,7 @@ Linux from its [PRD](../product-requirements-document/remote-runners.md)
 
 ## Acceptance criteria
 
-- [x] **AC1, settled before code:** the PRD's §3 and ADR 0038, committed in
+- [x] **AC1, settled before code:** the PRD's §3 and ADR 0039, committed in
       `08bda4f` before any of this.
 - [x] **AC2, each machine connects outwards and opens no port:**
       `docker/runner/compose.yml` publishes none, and

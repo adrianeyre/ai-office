@@ -7,7 +7,7 @@
 | **Label** | `prd:competing-attempts` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
-| **ADR** | [0037](../architectural-decision-record/0037-competing-attempts-are-judged-without-their-models-names.md) |
+| **ADR** | [0038](../architectural-decision-record/0038-competing-attempts-are-judged-without-their-models-names.md) |
 | **Glossary** | [`GLOSSARY.md`](../../GLOSSARY.md): Competing Attempts |
 
 ## 1. Summary

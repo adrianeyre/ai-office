@@ -33,7 +33,7 @@ import {
 } from "./link.ts";
 import type { LeaseOutcome, RunnerRecord, RunnerStore } from "./store.ts";
 
-// Runners (Remote sandbox runners PRD, FR-674 to FR-687; ADR 0038): the
+// Runners (Remote sandbox runners PRD, FR-674 to FR-687; ADR 0039): the
 // Owner's other machines, AI Office's side. A machine is enrolled with a
 // code that works once, and then keeps one connection open to AI Office,
 // which gives it sandboxes to run (`provider.ts`).
@@ -511,7 +511,7 @@ export function createRunners(options: RunnersOptions): Runners {
         throw new RunnerError(
           runnerErrorCodes.notLinux,
           platform === "darwin"
-            ? "Macs cannot be enrolled yet: a sandbox on a Mac needs a virtual machine of its own, which is not built (ADR 0038). Use a Linux machine."
+            ? "Macs cannot be enrolled yet: a sandbox on a Mac needs a virtual machine of its own, which is not built (ADR 0039). Use a Linux machine."
             : `Only Linux machines can be enrolled, and this one says it is ${platform}.`,
         );
       }

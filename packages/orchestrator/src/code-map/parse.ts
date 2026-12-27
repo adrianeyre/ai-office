@@ -14,7 +14,7 @@ import {
 } from "./facts.ts";
 
 // Parses one file for the Code Map (Code Map PRD, FR-627, FR-628; ADR
-// 0036), with the TypeScript parser alone: no type checker, no other file
+// 0037), with the TypeScript parser alone: no type checker, no other file
 // and nothing the repository configures. Which declaration a name means is
 // told from the scopes of the file itself. What it reads may be hostile, so
 // it is only ever run in the worker (`worker.ts`), which can be stopped.

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { issueSizes } from "./triage.ts";
 
-// Competing Attempts (Competing attempts PRD, FR-637 to FR-648; ADR 0037):
+// Competing Attempts (Competing attempts PRD, FR-637 to FR-648; ADR 0038):
 // two or three Models each make a first attempt at the same issue, tests
 // rule out failures, and a reviewer who is not told which Model wrote which
 // picks the one that becomes the pull request.

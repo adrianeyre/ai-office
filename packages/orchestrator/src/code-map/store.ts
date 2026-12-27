@@ -15,7 +15,7 @@ import {
 } from "./facts.ts";
 import type { FileTies, SymbolAt } from "./graph.ts";
 
-// Where the Code Map is kept (Code Map PRD, FR-629, FR-631; ADR 0036):
+// Where the Code Map is kept (Code Map PRD, FR-629, FR-631; ADR 0037):
 // `code_map_commits`, `code_map_files` and `code_map_changes`, or memory
 // for tests. What it holds comes from `parse.ts`, whose version is part of
 // what a file is kept under, so what is read back is as it was written.

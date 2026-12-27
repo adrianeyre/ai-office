@@ -441,9 +441,12 @@ describe("the Office on a phone", () => {
     expect(
       await notices.findByText("PR #12 awaiting your approval"),
     ).toBeTruthy();
+    // A phone merges on the decision's own page (Phone PRD, FR-530).
     expect(
-      notices.getByRole("button", { name: "Approve and merge" }),
-    ).toBeTruthy();
+      notices
+        .getByRole("link", { name: "Read and merge" })
+        .getAttribute("href"),
+    ).toBe("/floors/web-shop/manager?decision=notice%3An-1");
     expect(notices.getByRole("button", { name: "Dismiss" })).toBeTruthy();
     expect(
       notices

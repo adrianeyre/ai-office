@@ -1,4 +1,4 @@
-import type { OfficeSearch } from "@ai-office/orchestrator";
+import { noticeBody, type OfficeSearch } from "@ai-office/orchestrator";
 import {
   foundChats,
   officeSearchRequestSchema,
@@ -8,7 +8,6 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 
 import { sendInvalidRequest } from "../auth/responses.ts";
-import { noticeBody } from "../notices/routes.ts";
 
 // Office Search's API (Office search PRD, FR-361 to FR-364): searching, and
 // opening a message or a Notice that was found, wherever its conversation

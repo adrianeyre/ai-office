@@ -56,7 +56,7 @@ COPY . .
 RUN pnpm build
 
 # A Runner (docker/runner/compose.yml builds this target alone): another of
-# the Owner's machines, which runs sandboxes for AI Office (ADR 0038). Only
+# the Owner's machines, which runs sandboxes for AI Office (ADR 0039). Only
 # its production dependencies and the sources Node runs directly.
 FROM manifests AS runner
 ENV NODE_ENV=production
@@ -99,6 +99,8 @@ COPY packages/db/src packages/db/src
 COPY packages/db/schema.sql packages/db/schema.sql
 COPY packages/db/migrations packages/db/migrations
 COPY templates templates
+# The Scaffolds of New Products: files to propose, never run here.
+COPY scaffolds scaffolds
 COPY packages/events/src packages/events/src
 COPY packages/gateway/src packages/gateway/src
 # The pricing table the AI Gateway estimates costs from.

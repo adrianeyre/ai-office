@@ -7,7 +7,7 @@
 | **Label** | `prd:remote-runners` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
-| **ADR** | [0038](../architectural-decision-record/0038-remote-runners-connect-outwards-and-hold-work-on-a-lease.md) |
+| **ADR** | [0039](../architectural-decision-record/0039-remote-runners-connect-outwards-and-hold-work-on-a-lease.md) |
 | **Glossary** | [`GLOSSARY.md`](../../GLOSSARY.md): Runner |
 
 ## 1. Summary

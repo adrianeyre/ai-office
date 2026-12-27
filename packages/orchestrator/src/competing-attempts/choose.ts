@@ -12,7 +12,7 @@ import type { AttemptRecord } from "./store.ts";
 
 // Which issues compete, which attempts are ruled out, and what the reviewer
 // who picks from the rest is asked (Competing attempts PRD, FR-637, FR-640
-// to FR-643, FR-648; ADR 0037). It is given the issue and each diff, named
+// to FR-643, FR-648; ADR 0038). It is given the issue and each diff, named
 // by letter, and nothing that says who wrote which. The issue's text and
 // the diffs are untrusted: quoted between markers they cannot close, as
 // what to judge.

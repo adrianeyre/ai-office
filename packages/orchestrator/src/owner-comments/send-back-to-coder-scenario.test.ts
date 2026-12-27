@@ -85,7 +85,7 @@ describe("Send back to the coder from AI Office (§5 scenario 7)", () => {
         issue: conflict?.issue?.number ?? 0,
         instruction: { text: note },
         source: "ai-office",
-        onlyFrom: "needs-human",
+        onlyFrom: ["needs-human"],
       }),
     ).toEqual({ status: "sent_back", from: "needs-human", when: "now" });
 

@@ -7,7 +7,7 @@
 | **Label** | `prd:code-map` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
-| **ADR** | [0036](../architectural-decision-record/0036-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md) |
+| **ADR** | [0037](../architectural-decision-record/0037-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md) |
 | **Glossary** | [`GLOSSARY.md`](../../GLOSSARY.md): Code Map, Dependent Code |
 
 ## 1. Summary

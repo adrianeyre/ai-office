@@ -16,7 +16,7 @@ import {
   type MappedFile,
 } from "./store.ts";
 
-// The Code Map (its PRD, FR-627 to FR-634; ADR 0036): which file uses which
+// The Code Map (its PRD, FR-627 to FR-634; ADR 0037): which file uses which
 // symbol, for each commit mapped. A commit is mapped from a bare clone of
 // it: its files are listed, those not parsed before are parsed in a thread
 // that can be stopped, and what they hold is kept by their content. What

@@ -1,4 +1,4 @@
-// What the Code Map (Code Map PRD, FR-627; ADR 0036) holds of one file, as
+// What the Code Map (Code Map PRD, FR-627; ADR 0037) holds of one file, as
 // `parse.ts` reads it from the file's text alone, before anything is known
 // of the others. It is kept by the file's content, so nothing in it may
 // depend on where the file is, but for its dialect.

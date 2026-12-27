@@ -1,4 +1,4 @@
-import { signedOutEverywhereSchema } from "@ai-office/shared";
+import { signedOutEverywhereSchema, signInPath } from "@ai-office/shared";
 import { useQuery } from "@tanstack/react-query";
 import {
   useEffect,
@@ -144,6 +144,10 @@ function ServerStatus({ collapsed = false }: { collapsed?: boolean }) {
   );
 }
 
+/** The page open now, to come back to after signing in (FR-527). */
+const currentPath = (): string =>
+  `${window.location.pathname}${window.location.search}`;
+
 /**
  * Sign out here or everywhere. Also sends the browser to the login page
  * when the session has ended (expired, or signed out elsewhere). Signed
@@ -156,7 +160,9 @@ function SessionControls({ collapsed = false }: { collapsed?: boolean }) {
 
   useEffect(() => {
     if (error instanceof SignedOutError) {
-      browser.load(error.page);
+      browser.load(
+        error.page === "/login" ? signInPath(currentPath()) : error.page,
+      );
     }
   }, [error]);
 
@@ -544,7 +550,9 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   const signedOut = error instanceof SignedOutError;
   useEffect(() => {
     if (error instanceof SignedOutError) {
-      browser.load(error.page);
+      browser.load(
+        error.page === "/login" ? signInPath(currentPath()) : error.page,
+      );
     }
   }, [error]);
   if (session === undefined || signedOut) {

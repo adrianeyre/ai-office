@@ -1,4 +1,4 @@
--- from: ca41b8304ffc257786d22857c5f6fe0aa2898e083c6a94db818a70fd559b9c25
+-- from: ea2b4491db978c29868c4762ff96b7ab6e1c8a3a67b4a0e6d67ca4561bf9d333
 -- to: ce481ed2be129c2a68fcace1851705816969cc5eb69245947cd4635370219962
 -- Coder Trials: whether each finished issue qualifies, the trials and their
 -- attempts. An Agent may have a Set-up for issues of some Sizes, and only

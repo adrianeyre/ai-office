@@ -137,6 +137,8 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
   createBranch: refuse("github_create_branch"),
   deleteBranch: refuse("github_delete_branch"),
   listBranches: (prefix) => client.listBranches(prefix),
+  isEmpty: () => client.isEmpty(),
+  createFirstFile: refuse("github_create_first_file"),
   compareBranches: (base, head) => client.compareBranches(base, head),
   listCommits: (ref, limit) => client.listCommits(ref, limit),
   lastCommitChanging: (path, ref) => client.lastCommitChanging(path, ref),

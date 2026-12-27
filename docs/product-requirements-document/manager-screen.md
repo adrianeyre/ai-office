@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Proposed |
+| **Status** | Built: issues #202 to #212 (2026-12-27). The Owner tries scenarios 1 to 4 on the pull request before it is merged |
 | **Label** | `prd:manager-screen` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
@@ -77,6 +77,8 @@ One screen for working with a Floor's Manager. It says what needs the Owner, off
   | **Fix a bug** | what happens, or the error; what should happen, if known | a request, as `/goal` does |
   | **Check on progress** | nothing | the status report, with what is running, blocked and finished |
   | **Look after the code** | which Sweep, or a Release | that Sweep, or a Release to approve |
+
+  [New product from an idea](./new-product.md) adds a seventh, **Start a new product**.
 
 - **FR-485 (questions):** at most three each, with a default wherever one is sensible. Only what cannot be guessed is required.
 - **FR-486 (the summary):** it says in plain words what will happen, the Forecast when there is one, whether the pull requests will wait for the Owner, and anything left out with the reason. **Start** does exactly what it says.

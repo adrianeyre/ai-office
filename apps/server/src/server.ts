@@ -46,7 +46,11 @@ import {
   createOwnerSendBacks,
   routeOwnerComments,
   withApprovedIssues,
+  createFloors,
   createManagerChat,
+  createManagerScreen,
+  createNewProducts,
+  loadFloorTemplates,
   createManagerChatSessions,
   dockerSessionTool,
   createChatReports,
@@ -78,7 +82,6 @@ import {
   createOfficeSearch,
   createCoderTrials,
   createBottleneckReports,
-  createFloors,
   attemptOutcomes,
   createCompetingAttempts,
   createCampaigns,
@@ -1623,6 +1626,7 @@ export async function startOffice(
     // …then drafts its issues, and files them once approved (FR-81). A
     // Spec's, once filed, start their Batch in its tasks' order (FR-115).
     issues: grillingIssues,
+    holdsSpecIssues: (floorId) => newProducts.holdsIssues(floorId),
     specBatch: async (floorId, spec, { onePullRequest }) =>
       batches.describe(
         floorId,
@@ -1652,7 +1656,7 @@ export async function startOffice(
     jointBatches,
     verification: verificationSkill,
     report: (floorId, replyTo) => statusReports.write(floorId, { replyTo }),
-    carryOut: (floorId, command, messageId) => {
+    carryOut: async (floorId, command, messageId) => {
       if (command.kind === "release") {
         return releases.propose(floorId, messageId);
       }
@@ -1665,14 +1669,21 @@ export async function startOffice(
         command.kind !== "skip" &&
         command.kind !== "move"
       ) {
-        return Promise.resolve(undefined);
+        return undefined;
       }
       // "skip 4" and "move 5 up" change the open Batch holding the issue (FR-25.4).
-      return command.kind === "complete"
-        ? batches.command(floorId, command.issues, {
-            onePullRequest: command.onePullRequest === true,
-          })
-        : batches.changeCommand(floorId, command);
+      if (command.kind !== "complete") {
+        return batches.changeCommand(floorId, command);
+      }
+      const outcome = await batches.create(floorId, command.issues, undefined, {
+        onePullRequest: command.onePullRequest === true,
+      });
+      return {
+        text: await batches.describe(floorId, outcome),
+        ...(outcome.batch === undefined
+          ? {}
+          : { about: { kind: "batch" as const, batchId: outcome.batch.id } }),
+      };
     },
     onError: (error) => {
       logger.error({ err: error }, "The Manager chat failed.");
@@ -2093,7 +2104,7 @@ export async function startOffice(
       logger.warn({ err: error }, what);
     },
   });
-  // The Owner's other machines (Remote sandbox runners PRD, ADR 0038),
+  // The Owner's other machines (Remote sandbox runners PRD, ADR 0039),
   // which run sandboxes too, each over the one connection it opened. Work
   // on one that is lost, removed or stopped is stopped as the watchdog
   // stops it, and goes back in the queue.
@@ -2289,6 +2300,29 @@ export async function startOffice(
     // Made below, once the pipeline is: Plans are edited and approved there.
     // Made below, once the pipeline is: "Send back to the coder" (FR-189).
     sendBacks: { sendBack: (input) => sendBacks.sendBack(input) },
+    // Made below too: it starts Batches and answers triage.
+    managerScreen: {
+      get decisions() {
+        return managerScreen.decisions;
+      },
+      state: (...args) => managerScreen.state(...args),
+      startable: (...args) => managerScreen.startable(...args),
+      summary: (...args) => managerScreen.summary(...args),
+      start: (...args) => managerScreen.start(...args),
+      chooseNextStep: (...args) => managerScreen.chooseNextStep(...args),
+      progress: (...args) => managerScreen.progress(...args),
+      openDecisions: () => managerScreen.openDecisions(),
+      openDecision: (...args) => managerScreen.openDecision(...args),
+      answerIssue: (...args) => managerScreen.answerIssue(...args),
+      stop: () => {
+        managerScreen.stop();
+      },
+    },
+    newProducts: {
+      start: (...args) => newProducts.start(...args),
+      check: (...args) => newProducts.check(...args),
+      remove: (...args) => newProducts.remove(...args),
+    },
     plans: {
       edit: (...args) => batches.edit(...args),
       requestChanges: (...args) => batches.requestChanges(...args),
@@ -2488,7 +2522,7 @@ export async function startOffice(
       );
     },
   });
-  // The Code Map (its PRD; ADR 0036): what uses what in each Floor's
+  // The Code Map (its PRD; ADR 0037): what uses what in each Floor's
   // repository, mapped again after each merge to its default branch.
   const codeMap = createCodeMap({ store: stores.codeMap });
   const codeMapRefresh = createCodeMapRefresh({
@@ -2576,7 +2610,7 @@ export async function startOffice(
     jointBatches,
   );
   // Several Models' attempts at a hard issue (Competing attempts PRD, ADR
-  // 0037), of which one becomes its pull request. Each is tested in a
+  // 0038), of which one becomes its pull request. Each is tested in a
   // sandbox without a Gateway Key or a GitHub token.
   const competing =
     gatewayUrl === undefined
@@ -3096,9 +3130,74 @@ export async function startOffice(
     events,
     batches: stores.batches,
     chat: managerChat,
+    notice: (noticeId) => notices.get(noticeId).catch(() => undefined),
     publicUrl: config.publicUrl,
     onError: (error) => {
       logger.warn({ err: error }, "A chat request's progress was not posted.");
+    },
+  });
+  // New Products (their PRD, FR-534 to FR-545): a repository the Owner made,
+  // its Floor, its first Spec and its Scaffold, looked at every minute.
+  const newProducts = createNewProducts({
+    store: stores.newProducts,
+    floors: createFloors({
+      store: stores.floors,
+      github,
+      events,
+      repositories: stores.githubRepositories,
+      agents: stores.agents,
+      defaultModels: () => aiProviders.defaultModels(),
+      roles: stores.roles,
+      skills: stores.skills,
+      templates: () => loadFloorTemplates(),
+      aiAccountProviders: async () =>
+        new Set((await aiAccounts.list()).map(({ aiProvider }) => aiProvider)),
+    }),
+    floorStore: stores.floors,
+    agents: workingAgents,
+    chat: managerChat,
+    grilling: stores.grilling,
+    events,
+    github,
+    gitIdentity: (floorId) => officeSettings.floorGitIdentity(floorId),
+    defaultModels: () => aiProviders.defaultModels(),
+    scratchDir: workDir,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A new product's step could not be done.");
+    },
+  });
+  // The Manager Screen (its PRD, FR-477 to FR-505): what waits for the Owner,
+  // and the choices that start work, over the services above.
+  const managerScreen = createManagerScreen({
+    floors: stores.floors,
+    agents: workingAgents,
+    store: stores.managerScreen,
+    chat: managerChat,
+    messages: stores.managerChat,
+    batches,
+    batchStore: stores.batches,
+    forecasts: capacity.forecasts,
+    grilling: stores.grilling,
+    notices,
+    triage,
+    triageStore: stores.triage,
+    sendBacks,
+    reports: statusReports,
+    work: workQueueStore,
+    github,
+    settings: () => officeSettings.intakeSettings(),
+    events,
+    defaultModels: () => aiProviders.defaultModels(),
+    cannotRun: () =>
+      runner === undefined ? "No sandbox runner is set up." : undefined,
+    products: () => newProducts.unfinished(),
+    holdsSpecIssues: (floorId) => newProducts.holdsIssues(floorId),
+    onError: (error) => {
+      logger.warn(
+        { err: error },
+        "The Manager Screen could not read everything it shows.",
+      );
     },
   });
   // The chat's live task list (FR-24): each chat request's issues,
@@ -3469,6 +3568,8 @@ export async function startOffice(
     await jointBatches.stop();
     await batches.stop();
     chatReports.stop();
+    managerScreen.stop();
+    await newProducts.stop();
     chatTasks.stop();
     contractorDepartures.stop();
     await memoryCuration.stop();
@@ -3583,6 +3684,7 @@ export async function startOffice(
     logger.warn({ err: error }, "The Joint Batches could not be read.");
   });
   chatReports.start();
+  newProducts.watch();
   chatTasks.start();
   contractorDepartures.start();
   memoryCuration.start();

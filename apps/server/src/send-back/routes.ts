@@ -77,7 +77,7 @@ export function registerSendBackRoutes(
         issue,
         instruction: { text: body.data.note },
         source: "ai-office",
-        onlyFrom: "needs-human",
+        onlyFrom: ["needs-human"],
       });
       switch (result.status) {
         case "sent_back": {

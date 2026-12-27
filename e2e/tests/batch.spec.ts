@@ -2,6 +2,7 @@ import { agentListSchema, batchListSchema } from "@ai-office/shared";
 
 import {
   expect,
+  openConversation,
   signIn,
   startWithoutAiAccounts,
   test,
@@ -53,6 +54,7 @@ test('"complete issues 1 and 2" with plan approval off: the Plan is kept, shown 
   await expect(page.getByRole("status", { name: "Connection" })).toHaveText(
     "Live",
   );
+  await openConversation(page);
   const box = page.getByLabel(/^Message /);
   await box.fill("complete issues 1 and 2");
   await box.press("Enter");

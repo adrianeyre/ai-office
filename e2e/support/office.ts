@@ -98,6 +98,12 @@ export async function signIn(
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
+/** On the Manager Screen, opens the whole conversation from its start. */
+export async function openConversation(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Whole conversation" }).click();
+  await page.getByRole("heading", { name: "The whole conversation" }).waitFor();
+}
+
 /**
  * Makes a Gateway Key for one of the Owner's tools in AI Settings' Gateway Keys
  * card, as the Owner would, and resolves with the key it shows once.

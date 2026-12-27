@@ -2827,6 +2827,11 @@ export const managerChatMessages = pgTable(
      * `ManagerChatToolUse`s (FR-24): files read, searches, fetches.
      */
     tools: jsonb("tools").notNull().default([]),
+    /**
+     * What it is about, as `MessageAbout`, as the plain code that wrote it
+     * says, for its Next Steps (Manager Screen PRD, FR-492).
+     */
+    about: jsonb("about"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -3121,6 +3126,11 @@ export const issueTriage = pgTable(
      * PRD, FR-312): `{ kind, ref, title, url, reason }`.
      */
     match: jsonb("match"),
+    /**
+     * What it asks the Owner while `waiting`, redacted, so they can answer
+     * in AI Office (Manager Screen PRD, FR-482); null otherwise.
+     */
+    questions: jsonb("questions"),
   },
   (table) => [
     primaryKey({ columns: [table.floorId, table.issue] }),
@@ -3908,6 +3918,12 @@ export const batches = pgTable(
      * Plan.
      */
     scheduled: boolean("scheduled").notNull().default(false),
+    /**
+     * The start on the Manager Screen that made it (ADR 0034), as
+     * `@ai-office/shared`'s `batchStartSchema` has it: the issues the Owner
+     * ticked, the pull requests promised, the summary and its message.
+     */
+    start: jsonb("start"),
   },
   (table) => [
     index("batches_floor_idx").on(table.floorId, table.id),
@@ -5310,7 +5326,7 @@ export const bottleneckReports = pgTable(
   ],
 );
 
-// The Code Map (its PRD, FR-627 to FR-631; ADR 0036): the commits mapped,
+// The Code Map (its PRD, FR-627 to FR-631; ADR 0037): the commits mapped,
 // each with its files. Each Floor's default branch's latest is kept, and
 // others for 30 days.
 export const codeMapCommits = pgTable(
@@ -5380,7 +5396,7 @@ export const codeMapChanges = pgTable(
   (table) => [primaryKey({ columns: [table.floorId, table.path, table.name] })],
 );
 
-// Competing Attempts (its PRD, FR-637 to FR-648; ADR 0037): each issue that
+// Competing Attempts (its PRD, FR-637 to FR-648; ADR 0038): each issue that
 // two or three Models tried first, and which attempt carried on. Kept for 90
 // days.
 export const competitions = pgTable(
@@ -5629,7 +5645,7 @@ export const campaignPlaces = pgTable(
   ],
 );
 
-// Runners (Remote sandbox runners PRD, FR-674 to FR-687; ADR 0038): the
+// Runners (Remote sandbox runners PRD, FR-674 to FR-687; ADR 0039): the
 // Owner's other machines that run sandboxes. A Runner's key is kept only as
 // its hash, and so is the code it was enrolled with, which works once.
 // Removing a Runner deletes its row, and so its key.
@@ -5678,6 +5694,89 @@ export const runnerLeases = pgTable(
     check(
       "runner_leases_outcome",
       sql`(${table.endedAt} IS NULL) = (${table.outcome} IS NULL) AND (${table.outcome} IS NULL OR ${table.outcome} IN ('finished', 'lost', 'removed', 'stopped'))`,
+    ),
+  ],
+);
+
+// What the Owner started on the Manager Screen (its PRD, FR-490), by the id
+// made as its summary was shown: pressed twice, or again after a lost
+// connection, it starts one piece of work. The id is claimed before
+// anything starts, and given back when nothing did.
+export const managerStarts = pgTable(
+  "manager_starts",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    /** Its Starting Choice. */
+    choice: text("choice").notNull(),
+    /** The typed command that does exactly the same; null for none. */
+    command: text("command"),
+    /** The Owner's message it is kept as; null until then. */
+    messageId: bigint("message_id", { mode: "number" }).references(
+      () => managerChatMessages.id,
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("manager_starts_message_idx").on(table.messageId)],
+);
+
+// The Next Step the Owner chose on one of the Manager's messages (Manager
+// Screen PRD, FR-494), which it shows from then on.
+export const managerNextSteps = pgTable("manager_next_steps", {
+  messageId: bigint("message_id", { mode: "number" })
+    .primaryKey()
+    .references(() => managerChatMessages.id),
+  /** The Next Step, by its id. */
+  step: text("step").notNull(),
+  label: text("label").notNull(),
+  /** The typed command that does exactly the same; null for none. */
+  command: text("command"),
+  chosenAt: timestamp("chosen_at", { withTimezone: true }).notNull(),
+});
+
+// New Products (their PRD, FR-542): each one's step, kept as it changes, so
+// it carries on after a restart, and can be stopped and picked up again. The
+// repository is claimed by the one New Product that is not removed.
+export const newProducts = pgTable(
+  "new_products",
+  {
+    id: text("id").primaryKey(),
+    /** The Floor it was started on. */
+    startedOn: text("started_on")
+      .notNull()
+      .references(() => floors.id),
+    name: text("name").notNull(),
+    idea: text("idea").notNull(),
+    kind: text("kind").notNull(),
+    /** `owner/name` on GitHub. */
+    repository: text("repository").notNull(),
+    /** `repository`, `spec`, `scaffold`, `merge` or `ready`. */
+    step: text("step").notNull(),
+    /** Its own Floor, once its repository is ready. */
+    floorId: text("floor_id").references(() => floors.id),
+    /** Its first Spec's Grilling Session. */
+    sessionId: bigint("session_id", { mode: "number" }).references(
+      () => grillingSessions.id,
+    ),
+    /** Its Scaffold's pull request. */
+    pullRequest: integer("pull_request"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    readyAt: timestamp("ready_at", { withTimezone: true }),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("new_products_repository_unique")
+      .on(sql`lower(${table.repository})`)
+      .where(sql`${table.removedAt} IS NULL`),
+    check(
+      "new_products_step",
+      sql`${table.step} IN ('repository', 'spec', 'scaffold', 'merge', 'ready')`,
+    ),
+    check(
+      "new_products_kind",
+      sql`${table.kind} IN ('web-app', 'api-service', 'library', 'static-site')`,
     ),
   ],
 );

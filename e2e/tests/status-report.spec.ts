@@ -3,6 +3,7 @@ import { agentListSchema } from "@ai-office/shared";
 import { standInFailure } from "../support/control.ts";
 import {
   expect,
+  openConversation,
   signIn,
   startWithoutAiAccounts,
   test,
@@ -51,6 +52,7 @@ test('"status" in the Manager chat: the report lists the blocked issue and those
 
   // Asked in the chat.
   await page.goto("/floors/web-shop/manager");
+  await openConversation(page);
   const chat = page.getByRole("log", { name: "Manager chat" });
   await expect(page.getByRole("status", { name: "Connection" })).toHaveText(
     "Live",
@@ -77,6 +79,7 @@ test('"status" in the Manager chat: the report lists the blocked issue and those
   );
   // Kept in the chat.
   await page.reload();
+  await openConversation(page);
   await expect(report).toContainText("Needing you (2):");
 
   // And on the Notice Board, as an info Notice: no actions, its links.

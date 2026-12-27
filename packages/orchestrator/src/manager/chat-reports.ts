@@ -1,13 +1,20 @@
 import type { EventBus, OfficeEvent } from "@ai-office/events";
 import {
   amendSpecText,
+  mergeActions,
+  type MessageAbout,
   whiteboardPath,
   wrapUpOutcomeLabels,
 } from "@ai-office/shared";
 
-import type { BatchRecord, BatchStore } from "../batches/store.ts";
+import {
+  messageOfBatch,
+  type BatchRecord,
+  type BatchStore,
+} from "../batches/store.ts";
 import { designCheckLines } from "../batches/design-check.ts";
 import { wrapUpLine } from "../batches/wrap-up.ts";
+import type { NoticeRecord } from "../notices/store.ts";
 import type { ManagerChat } from "./chat.ts";
 
 // The Manager reporting back on the Owner's chat requests (PRD FR-24, ADR
@@ -19,12 +26,20 @@ import type { ManagerChat } from "./chat.ts";
 // as ever), when one of its Contractors leaves, and its Wrap-up's summary
 // once it finishes, with where its merged work departs from the design of
 // the Spec its issues were filed from (FR-117). A Contractor's arrival is
-// said as it is added. This is plain code: no model is asked.
+// said as it is added. This is plain code: no model is asked. A Batch of
+// issues ticked on the Manager Screen (ADR 0034) is followed the same way.
+// Each message names what it is about, so the screen can offer what the
+// Owner can do about it (Manager Screen PRD, FR-492).
 
 export interface ChatReportsOptions {
   readonly events: EventBus;
   readonly batches: Pick<BatchStore, "get" | "list" | "latestPlan">;
   readonly chat: Pick<ManagerChat, "postProgress">;
+  /**
+   * Reads a Notice as it is raised: one asking for the Owner's "Approve and
+   * merge" is said in the chat too. Without it, only the Notice Board says so.
+   */
+  readonly notice?: (id: string) => Promise<NoticeRecord | undefined>;
   /** Where AI Office is reached, for the Wrap-up's link to the whiteboard. */
   readonly publicUrl?: string;
   /** Told of a report that could not be posted. */
@@ -59,7 +74,7 @@ export function createChatReports(options: ChatReportsOptions): ChatReports {
     issue: number,
   ): Promise<{ batch: BatchRecord; title: string } | undefined> => {
     for (const batch of await batches.list(floorId, recentBatches)) {
-      if (batch.chatMessageId === null) {
+      if (messageOfBatch(batch) === null) {
         continue;
       }
       const item = (await batches.latestPlan(batch.id))?.items.find(
@@ -75,11 +90,18 @@ export function createChatReports(options: ChatReportsOptions): ChatReports {
   const post = async (
     batch: BatchRecord | undefined,
     text: string,
+    about?: MessageAbout,
   ): Promise<void> => {
-    if (batch?.chatMessageId == null) {
+    const messageId = batch === undefined ? null : messageOfBatch(batch);
+    if (batch === undefined || messageId === null) {
       return;
     }
-    await chat.postProgress(batch.floorId, text, batch.chatMessageId);
+    await chat.postProgress(
+      batch.floorId,
+      text,
+      messageId,
+      ...(about === undefined ? [] : [about]),
+    );
   };
 
   const handle = async (event: OfficeEvent): Promise<void> => {
@@ -100,6 +122,26 @@ export function createChatReports(options: ChatReportsOptions): ChatReports {
         await post(
           found?.batch,
           `${named(event.issue, found?.title)} is blocked and waits for you: its Notice is on the Notice Board.`,
+          { kind: "issue", issue: event.issue },
+        );
+        return;
+      }
+      case "notice.raised": {
+        if (event.floorId === undefined || event.issue === undefined) {
+          return;
+        }
+        const notice = await options.notice?.(event.noticeId);
+        if (
+          notice?.pullRequest == null ||
+          !notice.actions.some(({ id }) => id === mergeActions.approveAndMerge)
+        ) {
+          return;
+        }
+        const found = await batchOfIssue(event.floorId, event.issue);
+        await post(
+          found?.batch,
+          `Pull request #${String(notice.pullRequest.number)}, for ${named(event.issue, found?.title)}, is ready and waits for you to merge it (${notice.pullRequest.url}).`,
+          { kind: "issue", issue: event.issue },
         );
         return;
       }
@@ -137,6 +179,7 @@ export function createChatReports(options: ChatReportsOptions): ChatReports {
                   `The Wrap-up is on the whiteboard: ${base}${whiteboardPath(batch.floorId, batch.id)}`,
                 ]),
           ].join("\n"),
+          { kind: "batch", batchId: batch.id },
         );
         return;
       }
@@ -163,6 +206,7 @@ export function createChatReports(options: ChatReportsOptions): ChatReports {
             "issue.label_changed",
             "contractor.left",
             "batch.finished",
+            "notice.raised",
           ],
         },
       );

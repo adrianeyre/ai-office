@@ -2,7 +2,7 @@
 
 PRD: [Code Map](../product-requirements-document/code-map.md), FR-627 to
 FR-636, with
-[ADR 0036](../architectural-decision-record/0036-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md).
+[ADR 0037](../architectural-decision-record/0037-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md).
 The code is in `packages/orchestrator/src/code-map/`; tests named below are
 there too, unless a folder is given.
 
@@ -10,7 +10,7 @@ there too, unless a folder is given.
 
 | Criterion | Code | Shown by |
 | --------- | ---- | -------- |
-| **AC1** Settled in a PRD, with an ADR, before any code | The PRD and ADR 0036, committed before the code | The commits' order |
+| **AC1** Settled in a PRD, with an ADR, before any code | The PRD and ADR 0037, committed before the code | The commits' order |
 | **AC2** Built without a Model, or sending code out | `parse.ts` (the TypeScript parser alone) in a thread of its own (`worker.ts`, `parser.ts`), from a bare clone (`git.ts`) | None of `code-map/` takes a Model client or makes a request. "does not run: not itself, nor what the repository configures" (`code-map.pen-test.test.ts`) |
 | **AC3** TypeScript and JavaScript; other languages keep text matching | `dialectOf` in `facts.ts`; `searchAll` in `review/dependent-code.ts` | `parse.test.ts`; scenario 4 in `review/code-map-loop.test.ts` |
 | **AC4** More true uses and fewer false ones than text on known cases | `known-cases.testing.ts`: nine small repositories, their true uses written by hand | `known-cases.test.ts`, whose totals are below |

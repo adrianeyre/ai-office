@@ -676,7 +676,7 @@ itself, whatever `.env` says; `.env.example` sets the same for
 ### Runners
 
 A **Runner** is another machine of yours that runs sandboxes too
-([ADR 0038](../architectural-decision-record/0038-remote-runners-connect-outwards-and-hold-work-on-a-lease.md)).
+([ADR 0039](../architectural-decision-record/0039-remote-runners-connect-outwards-and-hold-work-on-a-lease.md)).
 [Adding a Runner](../processes/adding-a-runner.md) sets one up. With none,
 everything runs on AI Office's own machine, as it always did.
 
@@ -1080,7 +1080,7 @@ holds the issue while they review, all at once:
      another language gives no names. On a Batch's shared branch, only this
      issue's changes give names.
    - **The Code Map** ([its PRD](../product-requirements-document/code-map.md),
-     [ADR 0036](../architectural-decision-record/0036-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md))
+     [ADR 0037](../architectural-decision-record/0037-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md))
      finds what uses a name from a TypeScript or JavaScript file. AI Office
      parses the code itself, with no Model and no outside service, and runs
      nothing of the repository's. It follows imports through relative paths,
@@ -2207,7 +2207,9 @@ the Notices alone, and says so. Issue titles are redacted before they are
 shortened.
 
 - **On request:** type `status` (or `report`, `status report`) in the
-  Manager chat. The report is the Manager's answer in the chat.
+  Manager chat. The report is the Manager's answer in the chat. **Check on
+  progress** on the [Manager Screen](events-and-chat.md#the-manager-screen)
+  shows the same, live, without a message.
 - **Daily:** at 09:00 UTC, each Floor's report is posted in its Manager
   chat, answering no message. It is written once a day, across restarts (the
   latest one is read from `manager_chat_messages`), and not at all for a

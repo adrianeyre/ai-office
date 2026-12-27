@@ -51,7 +51,7 @@ import type {
 import { failingTestsIn, type AttemptTester } from "./tests.ts";
 import { sumCosts } from "./views.ts";
 
-// Competing Attempts (its PRD, FR-637 to FR-648; ADR 0037). The coder flow
+// Competing Attempts (its PRD, FR-637 to FR-648; ADR 0038). The coder flow
 // asks, before an issue's first attempt, whether it should compete. If so
 // the issue's coder makes two or three attempts at it, each with another
 // Model: the same prompt, in a sandbox and a clone of its own, one after

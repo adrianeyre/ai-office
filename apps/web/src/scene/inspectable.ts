@@ -22,8 +22,9 @@ import type { SelectableKind, Selection } from "./selection-store.ts";
 // whiteboard, the Notice Boards (the lobby's, and each Floor's wall board),
 // the bookshelf, and the Manager's bookshelf of Skills (FR-73); the
 // Agents themselves, whose panel is the Agent's card (FR-63), with its Avatar Editor (FR-13);
-// and, while a Grilling Session runs, its table, whose panel is the
-// session chat (FR-83). Clicking the Manager or the whiteboard then opens
+// and the meeting room's table, which opens the Manager Screen (Manager
+// Screen PRD, FR-477), as the Manager does: while a Grilling Session runs
+// it is the session's (FR-83). Clicking the Manager or the whiteboard then opens
 // the session chat too. Each one is an object type
 // and an id, with where it stands, the box the pointer picks it by and that
 // is highlighted, and a camera view close in on it. One mechanism serves them all: the scene's
@@ -39,6 +40,7 @@ export const inspectableKinds = [
   "skills-bookshelf",
   "agent",
   "grilling-session",
+  "meeting-table",
 ] as const satisfies readonly SelectableKind[];
 
 export type InspectableKind = (typeof inspectableKinds)[number];
@@ -393,8 +395,8 @@ export const grillingTableBox: Pick<InspectableObject, "box" | "view"> = {
 /**
  * A Floor's inspectable objects: its whiteboard, wall board, bookshelf and
  * the bookshelf in the Manager's office, then each Agent's monitor, then
- * each Agent, in the order the Agents came; and, while a Grilling Session
- * runs, its table last. The Manager is then at the table, and clicking it,
+ * each Agent, in the order the Agents came; and last the meeting room's
+ * table, a Grilling Session's while one runs. The Manager is then at the table, and clicking it,
  * or the whiteboard, opens the session chat (FR-83).
  */
 export function floorInspectables(
@@ -555,6 +557,18 @@ export function floorInspectables(
         ...(manager ? { opens: session } : {}),
       };
     }),
-    ...(grilling ? [sessionObject] : []),
+    ...(grilling
+      ? [sessionObject]
+      : managerId === undefined
+        ? []
+        : [
+            {
+              kind: "meeting-table" as const,
+              id: floorId,
+              label: "The meeting table",
+              location,
+              ...grillingTableBox,
+            },
+          ]),
   ];
 }

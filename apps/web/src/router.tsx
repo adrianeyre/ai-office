@@ -8,6 +8,7 @@ import {
   mcpSignInTypes,
   scorecardDimensions,
   skillNamePattern,
+  startingChoices,
   type McpCategory,
   type McpSignInType,
 } from "@ai-office/shared";
@@ -47,7 +48,8 @@ import {
 } from "./gateway-requests.tsx";
 import { AppLayout } from "./layout.tsx";
 import { LoginPage } from "./login-page.tsx";
-import { ManagerChatPage } from "./manager-chat.tsx";
+import { DecisionsPage } from "./manager-screen/decisions-page.tsx";
+import { ManagerChatPage } from "./manager-screen/page.tsx";
 import { NoticeBoardPage } from "./notice-board.tsx";
 import {
   AdminPage,
@@ -98,11 +100,20 @@ const setupRoute = createRoute({
   component: SetupPage,
 });
 
+/** The login page's search: the page to land on once signed in. */
+const loginSearchSchema = z.object({
+  next: z.string().optional().catch(undefined),
+});
+
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
   staticData: { title: "Sign in" },
-  component: LoginPage,
+  validateSearch: (search) => loginSearchSchema.parse(search),
+  component: function LoginRoute() {
+    const search: unknown = loginRoute.useSearch();
+    return <LoginPage next={loginSearchSchema.parse(search).next} />;
+  },
 });
 
 const appRoute = createRoute({
@@ -276,34 +287,44 @@ const previewRoute = createRoute({
 });
 
 /**
- * The Manager chat's search: a Skill to put in its box, as running one
- * elsewhere asks, and a message to show, as Office Search opens it.
+ * The Manager Screen's search: a Skill to put in its box, as running one
+ * elsewhere asks; a message to show, as Office Search opens it; an Open
+ * Decision to open alone, as a Notice links it (FR-525); a Starting Choice
+ * to open, with issues ticked; and an ended Grilling Session to review.
  */
 const managerChatSearchSchema = z.object({
   skill: z.string().regex(skillNamePattern).optional().catch(undefined),
   message: messageSearch,
+  decision: z.string().min(1).max(200).optional().catch(undefined),
+  start: z.enum(startingChoices).optional().catch(undefined),
+  // One number alone is read from the address as a number.
+  issues: z
+    .union([z.string().max(1000), z.number().transform(String)])
+    .optional()
+    .catch(undefined),
+  session: z.coerce.number().int().positive().optional().catch(undefined),
 });
 
 const managerChatRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/floors/$floorId/manager",
-  staticData: { title: "Manager chat" },
+  staticData: { title: "Manager" },
   validateSearch: (search) => managerChatSearchSchema.parse(search),
   component: function ManagerChatRoute() {
     const params: unknown = managerChatRoute.useParams();
     const { floorId } = floorParamsSchema.parse(params);
     const search: unknown = managerChatRoute.useSearch();
-    const { skill, message } = managerChatSearchSchema.parse(search);
+    const { message, ...asked } = managerChatSearchSchema.parse(search);
     const navigate = managerChatRoute.useNavigate();
-    const onSkillTaken = useCallback(() => {
+    const onSearchTaken = useCallback(() => {
       void navigate({ search: {}, replace: true });
     }, [navigate]);
     return (
       <ManagerChatPage
         key={floorId}
         floorId={floorId}
-        skill={skill}
-        onSkillTaken={onSkillTaken}
+        search={asked}
+        onSearchTaken={onSearchTaken}
         message={message}
         onBack={() => {
           void navigate({ search: {} });
@@ -763,6 +784,13 @@ const noticesRoute = createRoute({
   },
 });
 
+const decisionsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/decisions",
+  staticData: { title: "Decisions" },
+  component: DecisionsPage,
+});
+
 /** The Activity Feed's search: its filters. */
 const activitySearchSchema = z.object({
   floorId: z.string().min(1).optional().catch(undefined),
@@ -977,6 +1005,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     officeRoute,
     noticesRoute,
+    decisionsRoute,
     activityRoute,
     workingNowRoute,
     terminalRoute,

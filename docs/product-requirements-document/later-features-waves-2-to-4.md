@@ -54,6 +54,8 @@ Shows each week where issues wait and what rework costs.
 
 ### 5. Decisions on the phone
 
+**Settled:** see [its PRD](./phone-decisions.md).
+
 Makes the phone view a quick way to answer what is waiting.
 
 - **Settled:** it covers decisions, the Manager Screen and progress, not settings. Notices link straight to the decision. The Owner signs in as usual, and Connections stay outbound only.
@@ -118,6 +120,8 @@ A Spec says what it should change for people, and AI Office looks later.
 - **Relies on:** Deployments.
 
 ### 13. New product from an idea
+
+**Settled:** see [its PRD](./new-product.md).
 
 From a description to a working repository and Floor.
 

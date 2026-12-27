@@ -1,7 +1,7 @@
 import { Duplex } from "node:stream";
 
 // The connection between a Runner and AI Office (Remote sandbox runners
-// PRD, FR-675, FR-679 to FR-681; ADR 0038): many streams over the one
+// PRD, FR-675, FR-679 to FR-681; ADR 0039): many streams over the one
 // connection the Runner opened, which outlive it for as long as the lease
 // does.
 //

@@ -7,6 +7,8 @@ import {
   defaultRulesFor,
   noTokens,
   randomAvatar,
+  startingChoiceLabels,
+  startingChoices,
   type Agent,
   type AgentContextUsage,
   type CommunicationsAgent,
@@ -32,6 +34,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { eventSources, type EventSourceLike } from "../event-stream.ts";
+import { resetManagerScreen } from "../manager-screen/store.ts";
 import type { AboveHead, FreshStartSignal } from "./above-head.ts";
 import { destination } from "./camera-rig.ts";
 import {
@@ -430,6 +433,7 @@ beforeEach(() => {
   resetSelection();
   resetDeskReturn();
   resetMeetingRoomCall();
+  resetManagerScreen();
   useFpsStore.setState({ reading: undefined });
   server.floors = [floor("web-shop", "Web shop"), floor("blog", "Blog")];
   server.roles = undefined;
@@ -1583,8 +1587,11 @@ describe("inspectable objects", () => {
 
   const lobbyObjects = "notice-board:office agent:communications";
 
-  const floorObjects =
+  const furnishedFloor =
     "whiteboard:web-shop wall-board:web-shop bookshelf:web-shop skills-bookshelf:web-shop monitor:ada monitor:bo agent:ada agent:bo";
+  const floorObjects = `${furnishedFloor} meeting-table:web-shop`;
+  /** While a Grilling Session runs, the table is the session's. */
+  const sessionObjects = `${furnishedFloor} grilling-session:web-shop`;
 
   /** The keyboard list of the objects, opened with its button. */
   const openList = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -1603,7 +1610,8 @@ describe("inspectable objects", () => {
     return {
       kind: dialog.dataset["kind"],
       // Its own heading; a panel's body may have headings of its own.
-      name: within(dialog).getByRole("heading", { level: 2 }).textContent,
+      name: within(dialog).getAllByRole("heading", { level: 2 })[0]
+        ?.textContent,
       text: dialog.textContent,
       links: within(dialog)
         .queryAllByRole("link")
@@ -1638,6 +1646,7 @@ describe("inspectable objects", () => {
       "bo's monitor",
       "ada",
       "bo",
+      "The meeting table",
     ]);
   });
 
@@ -1705,10 +1714,15 @@ describe("inspectable objects", () => {
       "agent:ada": {
         kind: "agent",
         name: "ada",
-        says: "Current issue",
-        links: [
-          ["Open ada's config", "/agent-settings?floor=web-shop&agent=ada"],
-        ],
+        // The Manager opens on the Manager Screen, its card a click away.
+        says: "What would you like to do?",
+        links: [["Open it on its own page", "/floors/web-shop/manager"]],
+      },
+      "meeting-table:web-shop": {
+        kind: "meeting-table",
+        name: "The meeting table",
+        says: "What would you like to do?",
+        links: [["Open it on its own page", "/floors/web-shop/manager"]],
       },
       "agent:bo": {
         kind: "agent",
@@ -1736,6 +1750,12 @@ describe("inspectable objects", () => {
     }
 
     // Its links open their 2D pages without a reload.
+    act(() => {
+      openInspectable(
+        webShop().find(({ kind, id }) => kind === "agent" && id === "bo") ??
+          fail(),
+      );
+    });
     await userEvent
       .setup()
       .click(screen.getByRole("link", { name: "Open bo's config" }));
@@ -1764,7 +1784,7 @@ describe("inspectable objects", () => {
     expect(shown.name).toBe("ada");
     expect(shown.text).toContain("Back to ada's card");
     expect(shown.links).toEqual([
-      ["Open the Manager chat", "/floors/web-shop/manager"],
+      ["Open it on its own page", "/floors/web-shop/manager"],
     ]);
     expect(headingTo()).toBe("inspect:agent:ada");
     // Not over the chat it opened.
@@ -1819,6 +1839,18 @@ describe("inspectable objects", () => {
           Response.json({
             csrfToken: "csrf",
             expiresAt: "2026-10-15T12:00:00.000Z",
+          }),
+        );
+      }
+      if (url === "/api/floors/web-shop/manager-screen") {
+        return Promise.resolve(
+          Response.json({
+            choices: startingChoices.map((id) => ({ id, blocked: null })),
+            decisions: [],
+            underWay: [],
+            products: [],
+            nextSteps: [],
+            starts: [],
           }),
         );
       }
@@ -1950,8 +1982,23 @@ describe("inspectable objects", () => {
 
   const meetingRoom = () =>
     screen.findByRole("button", { name: /^Meeting Room/ });
-  const meetingPanel = () =>
-    screen.findByRole("region", { name: "Meeting Room" });
+  /** The Manager Screen, in the meeting table's panel. */
+  const meetingPanel = async () => {
+    await waitFor(() => {
+      expect(panel()).toMatchObject({
+        kind: "meeting-table",
+        name: "The meeting table",
+      });
+    });
+    return screen.getByRole("dialog");
+  };
+  const ready = async (find: () => Promise<HTMLElement>) => {
+    const button = await find();
+    await waitFor(() => {
+      expect((button as HTMLButtonElement).disabled).toBe(false);
+    });
+    return button;
+  };
 
   it("has a Meeting Room button beside the Manager chat's on a Floor, never in the lobby", async () => {
     planningServer([]);
@@ -1973,7 +2020,7 @@ describe("inspectable objects", () => {
     expect(room.className).toBe(chat.className);
   });
 
-  it("Meeting Room calls the whole Floor to the table and opens the day's work, sending nothing; Return to desks ends it", async () => {
+  it("Meeting Room calls the whole Floor to the table and opens the Manager Screen, sending nothing; Return to desks ends it", async () => {
     const user = userEvent.setup();
     const { posts } = planningServer([]);
     atWebShop();
@@ -1982,27 +2029,22 @@ describe("inspectable objects", () => {
     await user.click(await meetingRoom());
     expect(useMeetingRoomCall.getState().floorId).toBe("web-shop");
     const room = await meetingPanel();
-    for (const card of [
-      "Write a PRD",
-      "File GitHub issues",
-      "Complete issues",
-      "Status update",
-      "Stop everything",
-      "Something else",
-    ]) {
+    expect(
+      await within(room).findByRole("heading", {
+        name: "What would you like to do?",
+      }),
+    ).toBeTruthy();
+    for (const choice of startingChoices) {
+      const { title } = startingChoiceLabels[choice];
       expect(
-        within(room).getByRole("heading", { name: card }),
-        card,
+        within(room).getByRole("button", { name: new RegExp(`^${title}`) }),
+        title,
       ).toBeTruthy();
     }
-    expect(room.textContent).toContain("docs/product-requirements-document");
-    expect(room.textContent).toContain("docs/architectural-decision-record");
     expect(posts).toEqual([]);
     // Closed, the Floor stays at the table.
-    await user.click(
-      within(room).getByRole("button", { name: "Close the Meeting Room" }),
-    );
-    expect(screen.queryByRole("region", { name: "Meeting Room" })).toBeNull();
+    await user.click(within(room).getByRole("button", { name: /^Close/ }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(useMeetingRoomCall.getState().floorId).toBe("web-shop");
     await user.click(
       await screen.findByRole("button", { name: "Return to desks" }),
@@ -2011,7 +2053,7 @@ describe("inspectable objects", () => {
     expect(posts).toEqual([]);
   });
 
-  it("Write a PRD starts a Grilling Session with grill-with-docs or wayfinder, and opens its chat once it runs", async () => {
+  it("a Grilling Session started there stays on the same screen, with its questions", async () => {
     const user = userEvent.setup();
     const { posts } = planningServer([{ id: 2, status: "ended" }]);
     atWebShop();
@@ -2019,43 +2061,19 @@ describe("inspectable objects", () => {
     await sceneWithObjects(floorObjects);
     await user.click(await meetingRoom());
     const room = await meetingPanel();
-    await user.click(within(room).getByRole("radio", { name: /large effort/ }));
-    await user.type(within(room).getByLabelText("What is it?"), "CSV exports");
-    const start = within(room).getByRole("button", { name: "Start grilling" });
+    await user.type(
+      await within(room).findByLabelText(/^Message /, { selector: "textarea" }),
+      "/wayfinder CSV exports{Enter}",
+    );
     await waitFor(() => {
-      expect((start as HTMLButtonElement).disabled).toBe(false);
+      expect(posts).toEqual([{ text: "/wayfinder CSV exports", csrf: "csrf" }]);
     });
-    await user.click(start);
-    expect(posts).toEqual([{ text: "/wayfinder CSV exports", csrf: "csrf" }]);
-    await sceneWithObjects(`${floorObjects} grilling-session:web-shop`);
-    await waitFor(() => {
-      expect(panel().kind).toBe("grilling-session");
-    });
-    expect(headingTo()).toBe("inspect:grilling-session:web-shop");
-  });
-
-  it("Complete issues sends the Batch, in one pull request unless the Owner says otherwise, and opens the Manager's chat", async () => {
-    const user = userEvent.setup();
-    const { posts } = planningServer([]);
-    atWebShop();
-    renderView();
-    await sceneWithObjects(floorObjects);
-    await user.click(await meetingRoom());
-    const room = await meetingPanel();
-    await user.type(within(room).getByLabelText("Issues"), "1 to 10");
-    const start = within(room).getByRole("button", { name: "Start work" });
-    await waitFor(() => {
-      expect((start as HTMLButtonElement).disabled).toBe(false);
-    });
-    await user.click(start);
-    await waitFor(() => {
-      expect(posts).toEqual([
-        { text: "complete issues 1 to 10 in one PR", csrf: "csrf" },
-      ]);
-    });
-    await waitFor(() => {
-      expect(panel()).toMatchObject({ kind: "agent", name: "ada" });
-    });
+    await sceneWithObjects(sessionObjects);
+    expect(
+      await within(screen.getByRole("dialog")).findByRole("button", {
+        name: "Open the questions",
+      }),
+    ).toBeTruthy();
   });
 
   it("Stop everything stops the whole Floor, and Continue working lets the Agents carry on", async () => {
@@ -2067,7 +2085,12 @@ describe("inspectable objects", () => {
     await user.click(await meetingRoom());
     const room = await meetingPanel();
     await user.click(
-      await within(room).findByRole("button", { name: "Stop everything" }),
+      await within(room).findByRole("button", { name: "Tools" }),
+    );
+    await user.click(
+      await ready(() =>
+        within(room).findByRole("button", { name: "Stop everything" }),
+      ),
     );
     const carryOn = await within(room).findByRole("button", {
       name: "Continue working",
@@ -2085,49 +2108,14 @@ describe("inspectable objects", () => {
     ]);
   });
 
-  it("File GitHub issues breaks a PRD on the default branch into issues with to-tickets", async () => {
-    const user = userEvent.setup();
-    const { posts } = planningServer([]);
-    atWebShop();
-    renderView();
-    await sceneWithObjects(floorObjects);
-    await user.click(await meetingRoom());
-    const room = await meetingPanel();
-    // Only the file name shows, cut short with an ellipsis when narrow; the
-    // whole path is in its tooltip.
-    const exports = await within(room).findByRole("checkbox", {
-      name: "exports.md",
-    });
-    expect(exports.closest("label")?.title).toBe(
-      "docs/product-requirements-document/exports.md",
-    );
-    await user.click(exports);
-    const go = within(room).getByRole("button", { name: "Break into issues" });
-    await waitFor(() => {
-      expect((go as HTMLButtonElement).disabled).toBe(false);
-    });
-    await user.click(go);
-    expect(posts).toEqual([
-      {
-        text: "/to-tickets docs/product-requirements-document/exports.md",
-        csrf: "csrf",
-      },
-    ]);
-  });
-
-  it("while a session runs, Meeting Room says so and carries it on, sending nothing", async () => {
+  it("while a session runs, Meeting Room says so and opens its table, sending nothing", async () => {
     const user = userEvent.setup();
     const { posts } = planningServer([{ id: 4, status: "active" }]);
     atWebShop();
     renderView();
-    await sceneWithObjects(`${floorObjects} grilling-session:web-shop`);
+    await sceneWithObjects(sessionObjects);
     await user.click(
       await screen.findByRole("button", { name: "Meeting Room (in session)" }),
-    );
-    await user.click(
-      within(await meetingPanel()).getByRole("button", {
-        name: "Carry on with the running session",
-      }),
     );
     expect(panel().kind).toBe("grilling-session");
     expect(posts).toEqual([]);
@@ -2179,7 +2167,7 @@ describe("inspectable objects", () => {
     const { posts } = planningServer([{ id: 4, status: "active" }]);
     atWebShop();
     renderView();
-    await sceneWithObjects(`${floorObjects} grilling-session:web-shop`);
+    await sceneWithObjects(sessionObjects);
     const back = await screen.findByRole("button", { name: "Return to desks" });
     await waitFor(() => {
       expect((back as HTMLButtonElement).disabled).toBe(false);
@@ -2194,12 +2182,13 @@ describe("inspectable objects", () => {
       screen.queryByRole("button", { name: "Return to desks" }),
     ).toBeNull();
     await user.click(screen.getByRole("button", { name: "Meeting Room" }));
-    const resume = within(await meetingPanel()).getByRole("button", {
-      name: "Resume session 4",
-    });
-    await waitFor(() => {
-      expect((resume as HTMLButtonElement).disabled).toBe(false);
-    });
+    const room = await meetingPanel();
+    await user.click(
+      await within(room).findByRole("button", { name: "Carry on" }),
+    );
+    const resume = await ready(() =>
+      within(room).findByRole("button", { name: "Carry on with it" }),
+    );
     await user.click(resume);
     expect(posts.at(-1)).toEqual({ text: "resume session 4", csrf: "csrf" });
   });
@@ -2286,7 +2275,7 @@ describe("inspectable objects", () => {
     });
     atWebShop();
     renderView();
-    await sceneWithObjects(`${floorObjects} grilling-session:web-shop`);
+    await sceneWithObjects(sessionObjects);
     const scene = screen.getByTestId("scene");
     await waitFor(() => {
       expect(scene.dataset["grilling"]).toBe(
@@ -2316,14 +2305,22 @@ describe("inspectable objects", () => {
       "ada is at the meeting room's table for the session",
     );
     expect(shown.links).toEqual([
-      ["Open the Manager chat", "/floors/web-shop/manager"],
+      ["Open it on its own page", "/floors/web-shop/manager"],
     ]);
     expect(headingTo()).toBe("inspect:grilling-session:web-shop");
-    // Its round's question cards, to answer there.
+    // Its round's questions, to answer there.
+    await userEvent
+      .setup()
+      .click(
+        await screen.findByRole("button", { name: /^Answer \d question/ }),
+      );
     expect(
-      await screen.findByLabelText("Your answer to question 2"),
+      await screen.findByLabelText(/^Or write your own answer to question/),
     ).toBeTruthy();
-    // The Manager's status line, compact, over the session's chat.
+    // The Manager's status line, compact, with the screen's Tools.
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Tools" }));
     expect(await screen.findByLabelText("The Manager's usage")).toBeTruthy();
     expect(
       within(screen.getByLabelText("The Manager's usage")).getByText(
@@ -2508,7 +2505,7 @@ describe("inspectable objects", () => {
 
     // The list wraps round, and Home and End go to its ends.
     await user.keyboard("{End}");
-    expect(document.activeElement?.textContent).toBe("bo");
+    expect(document.activeElement?.textContent).toBe("The meeting table");
     await user.keyboard("{ArrowDown}");
     expect(document.activeElement?.textContent).toBe("The whiteboard");
     await user.keyboard("{ArrowUp}{Home}");

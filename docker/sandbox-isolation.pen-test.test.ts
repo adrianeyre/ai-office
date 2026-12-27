@@ -62,7 +62,7 @@ const devCompose = parse(await read("docker-compose.dev.yml")) as ComposeFile;
 const penTestCompose = parse(
   await read("docker/pen-test/compose.yml"),
 ) as ComposeFile;
-/** Another of the Owner's machines, which runs sandboxes too (ADR 0038). */
+/** Another of the Owner's machines, which runs sandboxes too (ADR 0039). */
 const runnerCompose = parse(
   await read("docker/runner/compose.yml"),
 ) as ComposeFile;
@@ -715,11 +715,11 @@ describe("ADR 0025 · the preview relay, in every compose file", () => {
   });
 });
 
-// Remote sandbox runners (ADR 0038, FR-675, FR-678): the tests above hold a
+// Remote sandbox runners (ADR 0039, FR-675, FR-678): the tests above hold a
 // Runner's compose file to the same limits as AI Office's own. These are
 // what it adds. The sandboxes a Runner really starts are probed with Docker
 // in docker/runner/runner-network.pen-test.test.ts.
-describe("ADR 0038 · a Runner's machine", () => {
+describe("ADR 0039 · a Runner's machine", () => {
   it("opens no port, to the internet or to the machine", () => {
     for (const [name, service] of Object.entries(runnerCompose.services)) {
       expect(service.ports, name).toBeUndefined();

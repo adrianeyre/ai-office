@@ -1,5 +1,5 @@
 # A Runner: another of your machines, running sandboxes for AI Office
-# (Remote sandbox runners PRD, ADR 0038; docs/processes/adding-a-runner.md).
+# (Remote sandbox runners PRD, ADR 0039; docs/processes/adding-a-runner.md).
 # docker/runner/start.sh builds the sandbox images and starts this:
 #
 #   docker/runner/start.sh https://ai-office.example.com THE-CODE

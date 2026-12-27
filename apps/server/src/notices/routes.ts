@@ -1,14 +1,9 @@
-import {
-  NoticeError,
-  type NoticeRecord,
-  type Notices,
-} from "@ai-office/orchestrator";
+import { noticeBody, NoticeError, type Notices } from "@ai-office/orchestrator";
 import {
   actOnNoticeRequestSchema,
   noticeErrorCodes,
   noticeListQuerySchema,
   type ApiError,
-  type Notice,
   type NoticeErrorCode,
 } from "@ai-office/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -30,17 +25,6 @@ const statusFor: Record<NoticeErrorCode, number> = {
   [noticeErrorCodes.actionFailed]: 502,
   [noticeErrorCodes.actionInProgress]: 409,
 };
-
-/** A Notice as the API sends it. */
-export const noticeBody = (notice: NoticeRecord): Notice => ({
-  ...notice,
-  links: notice.links.map((link) => ({ ...link })),
-  positions: notice.positions.map((position) => ({ ...position })),
-  actions: [...notice.actions],
-  createdAt: notice.createdAt.toISOString(),
-  dismissedAt: notice.dismissedAt?.toISOString() ?? null,
-  actedAt: notice.actedAt?.toISOString() ?? null,
-});
 
 const sendNoticeError = (reply: FastifyReply, error: unknown): FastifyReply => {
   if (!(error instanceof NoticeError)) {

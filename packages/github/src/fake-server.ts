@@ -497,6 +497,7 @@ export async function serveFakeGitHub(
         id: installation.id,
         account: user(installation.account),
         repository_selection: installation.repositorySelection,
+        html_url: installation.htmlUrl,
       })),
     };
   });
@@ -1208,6 +1209,9 @@ export async function serveFakeGitHub(
       if (!ref.startsWith("heads/")) {
         throw new HttpError(422, "The fake only lists branches");
       }
+      if (await repo.isEmpty()) {
+        throw new HttpError(409, "Git Repository is empty.");
+      }
       return {
         body: (await repo.listBranches(ref.slice("heads/".length))).map(
           (branch) => ({
@@ -1232,6 +1236,19 @@ export async function serveFakeGitHub(
         ),
       },
     }),
+  );
+  repoRoute(
+    "PUT",
+    "/contents/(.*)",
+    "contents",
+    async ({ repo, params, body }) => {
+      await repo.createFirstFile({
+        path: params[0] ?? "",
+        content: Buffer.from(String(body["content"]), "base64").toString(),
+        message: String(body["message"]),
+      });
+      return { status: 201, body: { content: null, commit: {} } };
+    },
   );
   // The repository's top is `/contents/`, with no path.
   repoRoute(

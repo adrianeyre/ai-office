@@ -7,6 +7,7 @@ import { testAction } from "../support/control.ts";
 import {
   expect,
   ownerPassword,
+  openConversation,
   signIn,
   test,
   type Office,
@@ -204,6 +205,7 @@ async function putToUse(office: Office, page: Page): Promise<Named> {
   await expect(page.getByRole("status", { name: "Connection" })).toHaveText(
     "Live",
   );
+  await openConversation(page);
   const box = page.getByLabel(/^Message /);
   await box.fill("complete issues 1 to 2");
   await box.press("Enter");
@@ -355,13 +357,17 @@ const pages = (
     ready: (page) => page.getByText("Adding the basket page."),
   },
   {
-    name: "the Manager chat",
+    name: "the Manager Screen",
     url: "/floors/web-shop/manager",
     heading: /^Chat with /,
     ready: (page) =>
-      page
-        .getByRole("log", { name: "Manager chat" })
-        .locator('[data-kind="command"]'),
+      page.getByRole("button", { name: /^Work on existing issues/ }),
+  },
+  {
+    name: "Decisions",
+    url: "/decisions",
+    heading: "Decisions",
+    ready: (page) => page.getByText("PR #14 awaiting your approval").first(),
   },
   {
     name: "the whiteboard",

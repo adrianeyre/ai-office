@@ -11,7 +11,7 @@ import { WebSocketServer, type RawData, type WebSocket } from "ws";
 
 import { clientKey, type LoginLimiter } from "../auth/login-limiter.ts";
 
-// Where Runners connect (Remote sandbox runners PRD, FR-675; ADR 0038): one
+// Where Runners connect (Remote sandbox runners PRD, FR-675; ADR 0039): one
 // path, for a WebSocket and nothing else, taken before AI Office's own
 // server sees it. A Runner shows its key as it asks, so nothing is upgraded
 // for anyone without one, and guesses are limited per client.

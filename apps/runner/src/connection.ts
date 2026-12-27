@@ -25,7 +25,7 @@ import {
 import { WebSocket, type RawData } from "ws";
 
 // A Runner's connection to AI Office (Remote sandbox runners PRD, FR-675,
-// FR-679 to FR-682; ADR 0038): one WebSocket, opened by this machine and
+// FR-679 to FR-682; ADR 0039): one WebSocket, opened by this machine and
 // opened again whenever it drops. Everything AI Office asks for, and every
 // call this machine's sandboxes make to the AI Gateway, goes through it.
 //
