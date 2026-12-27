@@ -1,3 +1,9 @@
+## [2.11.1](https://github.com/adrianeyre/ai-office/compare/v2.11.0...v2.11.1) (2026-12-27)
+
+### Bug Fixes
+
+* **mcp:** what the retest of M1-1 to M1-14 found short ([a765fb7](https://github.com/adrianeyre/ai-office/commit/a765fb76cae854707efb3f7da4affa959a060a8e))
+
 ## [2.11.0](https://github.com/adrianeyre/ai-office/compare/v2.10.0...v2.11.0) (2026-12-27)
 
 ### Features
