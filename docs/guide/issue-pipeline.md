@@ -1970,7 +1970,9 @@ the Notices alone, and says so. Issue titles are redacted before they are
 shortened.
 
 - **On request:** type `status` (or `report`, `status report`) in the
-  Manager chat. The report is the Manager's answer in the chat.
+  Manager chat. The report is the Manager's answer in the chat. **Check on
+  progress** on the [Manager Screen](events-and-chat.md#the-manager-screen)
+  shows the same, live, without a message.
 - **Daily:** at 09:00 UTC, each Floor's report is posted in its Manager
   chat, answering no message. It is written once a day, across restarts (the
   latest one is read from `manager_chat_messages`), and not at all for a

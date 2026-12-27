@@ -34,7 +34,7 @@ The web app is built to meet WCAG 2.2 at Level AA: a "Skip to main content" link
 
 `pnpm e2e` checks it with [axe-core](https://github.com/dequelabs/axe-core) (`@axe-core/playwright`), in `e2e/tests/accessibility.spec.ts`. A serious or critical violation fails the test; every violation, of any impact, is attached to its report.
 
-- **Pages, in use.** The Office is first given a Floor, Notices, an Agent's work, Gateway requests and a Batch. Then every page is checked in light and in dark mode: setup, sign-in, the Office, Notices, Activity, Gateway requests and a request, Analytics, Agent Settings (a Floor and the lobby), AI Settings, Admin, a Floor's admin, an Agent's live view, the Manager chat, the whiteboard, and the not-found page.
+- **Pages, in use.** The Office is first given a Floor, Notices, an Agent's work, Gateway requests and a Batch. Then every page is checked in light and in dark mode: setup, sign-in, the Office, Notices, Activity, Gateway requests and a request, Analytics, Agent Settings (a Floor and the lobby), AI Settings, Admin, a Floor's admin, an Agent's live view, the Manager Screen (each of its layouts in `manager-screen.spec.ts`), the whiteboard, and the not-found page.
 - **What opens on them.** The footer's policy dialogs, and the navigation menu on a narrow screen. The Agent editor, archiving a Floor, and the forms in AI Settings and Admin part way through. The 3D Office's panels: the lift, **Inspect**, **Scene settings**, and each inspectable object's panel.
 - **Themes.** Admin in every theme, in both modes. The Office's message for a browser without WebGL 2.
 - **The keyboard.** The skip link, a dialog's focus trap and focus return, and **Inspect** into an object's panel and back.
@@ -830,9 +830,8 @@ reusing the meetings' waypoints, walkways and timing, and
 - **The door**: a lamp over the meeting room's door is lit while a session
   runs, with **In session** in HTML over the canvas.
 - **Clicking** the Manager, the table or the whiteboard opens **The
-  Grilling Session**: the Manager chat, with the session's bar and its
-  round's question cards, and buttons to the whiteboard and the Manager's
-  card. The table is in the **Inspect** list while a session runs; there
+  Grilling Session**: the Manager Screen, with the session's questions a
+  click away, and buttons to the whiteboard and the Manager's card. The table is always in the **Inspect** list; there
   the whiteboard and the Manager still open their own panels.
 - **Work never waits** (FR-59). A walk to the table waits while its Agent
   is on a Handoff walk, gathered for a Kickoff or Wrap-up, or walking in
@@ -853,41 +852,22 @@ side by side (`scene/office-view.tsx`):
   work in their sandboxes too, walk to the table and sit round it as for
   a Grilling Session, and stay there until the Owner presses **Return to
   desks** or the lift leaves the Floor; nothing is sent or kept, and work
-  never waits for it. The **Meeting Room** panel opens with the day's
-  work, each a card that sends what the Owner would type in the Manager
-  chat and opens the chat on its answer (`meeting-room.tsx`):
-  - **Write a PRD**: **One feature** sends `/grill-with-docs <what it
-    is>`, **A large effort** `/wayfinder <what it is>`; each starts a
-    Grilling Session (its panel opens once it runs), whose PRD goes in
-    `docs/product-requirements-document` and ADRs in
-    `docs/architectural-decision-record`, in one pull request. A paused
-    session can be resumed from here, and a running one carried on.
-  - **File GitHub issues** (PRDs and ADRs are listed by file name alone,
-    cut short with an ellipsis when the panel is narrow; the whole path
-    is the tooltip): the three latest ended sessions, each with
-    **Draft issues** (`draft the issues of session 3`), or **Review and
-    file** and **Read** once drafted or filed, in the Manager chat; or
-    PRDs and ADRs on the default branch (read with the chat's `@` file
-    search) to break into issues with `/to-tickets <paths>`.
-  - **Complete issues**: a range or list (`1 to 10`, `3, 5 and 8`) and
-    **In one pull request** (on by default) send `complete issues 1 to 10
-    in one PR`. Issues a session filed are offered here once filed.
-  - **Status update**: **Status update** now, and the Floor's **Hourly
-    Status updates while Agents work** switch.
-  - **Stop everything** stops every Agent on the Floor at once
-    (`floor-stop.tsx`; `POST /api/floors/:floorId/stop`): its running
-    work is interrupted and goes back in the queue for the same Agent, and
-    no work starts on the Floor, even after a restart, until the Owner
-    presses **Continue working** (`POST /api/floors/:floorId/continue`),
-    when each piece starts again from its issue's label and branch. Both
-    are events (`floor.stopped`, `floor.continued`), so every open browser
-    follows.
-  - **Something else**: **Chat with the Manager**.
+  never waits for it. It opens the
+  [Manager Screen](events-and-chat.md#the-manager-screen) at the table, as
+  clicking the table does, to think an idea through, file or complete
+  issues, or give a Status update. **Stop everything** is under **Tools**:
+  it stops every Agent on the Floor at once (`floor-stop.tsx`; `POST
+  /api/floors/:floorId/stop`): its running work is interrupted and goes
+  back in the queue for the same Agent, and no work starts on the Floor,
+  even after a restart, until the Owner presses **Continue working** (`POST
+  /api/floors/:floorId/continue`), when each piece starts again from its
+  issue's label and branch. Both are events (`floor.stopped`,
+  `floor.continued`), so every open browser follows.
 
   Closing the panel leaves the Floor at the table; **Meeting Room** opens
   it again. While a session runs the button reads **Meeting Room (in
   session)**.
-- **Chat with the Manager**, as before.
+- **Chat with the Manager** opens the same screen at the Manager.
 - **Fast forward** (the ⏩ button) shows to the right of **Status update**
   or **Meeting Room** once the Owner presses it, while the Floor walks to the
   meeting room. Pressing it puts the Manager and every Agent on the way

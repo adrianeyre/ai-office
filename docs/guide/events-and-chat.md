@@ -379,10 +379,128 @@ Agents all have it.
   again, with a fresh count. As with any Agent paused in its editor,
   another Agent of its Role may take the work meanwhile.
 
+## The Manager Screen
+
+`/floors/<floor>/manager` is where the Owner works with a Floor's Manager
+([its PRD](../product-requirements-document/manager-screen.md), FR-477 to
+FR-505): what needs them, what to start, and the
+[conversation](#the-manager-chat), so nothing has to be typed. **Chat with
+the Manager**, the Manager and the meeting table in the 3D Office, its
+**Meeting Room** button and the phone's Office all open it. It is in
+`apps/web/src/manager-screen/`, over
+`packages/orchestrator/src/manager-screen/`.
+
+[![The Manager Screen](../images/manager-screen.png)](../images/manager-screen.png)
+
+- **What needs you**, at the top, hidden while nothing does: this Floor's
+  action Notices, Plans to approve, questions of a Grilling Session, and
+  blocked issues that wait for a reply, each once, with what stops other
+  work first, then the oldest. Three show, then **Show all**. Each has the
+  buttons it has elsewhere. While a job is open it is a count ("2 need
+  you"), which opens the list beside the job.
+- **What would you like to do?** Seven Starting Choices. Each asks at most
+  three questions, with sensible answers chosen, then says **What will
+  happen**: the issues, how many pull requests, the Forecast, whether they
+  wait for the Owner, and what is left out and why. **Start** starts it.
+  - **Build something new** and **Fix a bug** send the Manager the `/goal`
+    the Owner would type. Their pull requests always wait for the Owner.
+  - **Work on existing issues** lists every open issue to search and tick.
+    Another person's issue without the `ai-office` label shows why it
+    cannot be ticked. Start makes a Batch of exactly the ticked issues,
+    approved by the summary the Owner read (`batch.approved` keeps it), so
+    no Plan waits on the whiteboard; a Plan that adds an issue, or needs
+    more pull requests than it said, does wait. Merging follows the
+    Floor's Merge Policy and every hold.
+  - **Think an idea through** starts the Grilling Session that fits the
+    result chosen: a PRD (`grill-with-docs`, or `wayfinder` for a large
+    effort), a Spec, issues from documents, or only a clearer idea.
+  - **Check on progress** asks nothing: what is running, what is blocked
+    and on what, and what finished in the last 7 days.
+  - **Look after the code** runs a Sweep, or proposes a Release.
+  - **Start a new product**: [below](#a-new-product).
+  - One that is not possible now says why, with a link to what fixes it.
+- **Start is safe to press twice.** Each summary has an id: the same id
+  starts one piece of work, also after a lost connection. If anything it
+  said has changed since, such as an issue's text, nothing starts and the
+  new summary shows.
+- **Next Steps** are at most three buttons under a message of the Manager's
+  about a Plan, a blocked issue, a merge, a finished Batch, an ended
+  session or a failure, the recommended one first. AI Office's plain code
+  chooses them from the state of what the message is about: nothing a
+  Model writes can add one. The state is read again as one is pressed: if
+  it changed, nothing is done and the message says what is true. One that
+  cannot be undone asks first. An older message shows what was chosen, and
+  the command that does the same, where one does exactly the same.
+- **Questions** of a Grilling Session: **Use this answer** takes the
+  recommended one, or the Owner writes their own; **Accept the rest**
+  takes the others' recommended answers. All are shown, to change, before
+  they are sent. Leaving and coming back keeps them until the page is
+  closed.
+- **View** changes the layout at once, keeping the open job, its answers
+  and the message being written; this browser remembers it
+  (`ai-office:manager-screen-view`). **Step by step**, the first, shows one
+  thing at a time, with **Whole conversation** a click away. **Chat** puts
+  it all in the conversation. **Side by side** has three columns, or three
+  tabs where it is narrow. All three show the same parts.
+- **More**, beside the box, lists every command and each of the Floor's
+  Skills with a line on what it does; choosing one puts it in the box.
+  **Tools** has the Manager's Model (on a phone; the header has it
+  otherwise), clearing and shortening the conversation, the **Status
+  update**, **Stop everything** and past Grilling Sessions.
+- **Address.** `?skill=<name>` puts a Skill in the box, `?message=<id>`
+  shows a message, `?decision=<id>` opens one Open Decision,
+  `?start=existing&issues=3,5` opens a form and `?session=<id>` an ended
+  session. Each is taken once and cleared.
+- **API.** `GET /api/floors/:floorId/manager-screen` (choices, decisions,
+  Next Steps, work under way), `/startable-issues` and `/progress`; `POST
+  /starts/summary`, `/starts` (`{ id, digest, answers }`) and
+  `/manager-screen/messages/:messageId/next-step`. A refusal is a 409 that
+  says what is true now.
+
+### Decisions on a phone
+
+An action Notice's link, in a message from a
+[Connection](notices-and-skills.md) or a browser notification, opens that
+decision alone ([its PRD](../product-requirements-document/phone-decisions.md),
+FR-506 to FR-511). Signed out, the Owner signs in first and lands on it
+(`/login?next=…`, which only ever leads to a page of AI Office). There they
+approve, send back with a note, or answer. `/decisions` lists every Floor's,
+linked from the phone's Office.
+
+On a phone, a merge over the Floor's changed-lines limit, or that touches an
+Owner-only Path, is not offered: the page says why it needs a larger screen.
+Everything is decided inside AI Office, signed in; Connections only send, and
+there is nothing to set up.
+
+### A new product
+
+**Start a new product** goes from an idea to a repository with its own Floor
+([its PRD](../product-requirements-document/new-product.md), FR-515 to
+FR-525; [ADR 0035](../architectural-decision-record/0035-a-new-products-scaffold-is-fixed-files-the-owner-merges.md)):
+
+1. **Create the repository.** GitHub's own page opens, filled in; the Owner
+   creates it, empty. AI Office has no permission to create one. If its
+   GitHub App has no access to it yet, a link opens the App's page.
+2. **Agree the first version.** The new Floor's Manager asks about it in a
+   `/spec` session. Nothing is built before the Owner confirms the Spec.
+3. **The setup** is one of four Scaffolds (`scaffolds/`): a web app, an API
+   service, a library or command-line tool, or a static website, each in
+   TypeScript with a test, a linter and a GitHub Actions workflow. It comes
+   as a pull request.
+4. **The Owner merges it** once its checks pass.
+5. **Ready**: the Floor takes the Spec's first issue.
+
+It can be left at any step and carried on from **Under way**, or removed:
+its Floor is archived and its open pull request closed; the repository stays
+the Owner's to delete. CI installs, lints, builds and tests every Scaffold.
+Its events are `new_product.started`, `new_product.step_reached` and
+`new_product.removed`.
+
 ## The Manager chat
 
-Each Floor's Manager has a chat at `/floors/<floor>/manager` (PRD FR-24),
-linked from Floor Settings as **Chat with the Manager**. The repository
+Each Floor's Manager has a chat, on its
+[Manager Screen](#the-manager-screen) at `/floors/<floor>/manager` (PRD
+FR-24), linked from Floor Settings as **Chat with the Manager**. The repository
 is implied by the Floor. The conversation is kept per Floor, in
 `manager_chat_messages`, and read when the chat opens.
 
@@ -483,12 +601,14 @@ is implied by the Floor. The conversation is kept per Floor, in
   `tasks` when the [task list](#the-task-list) changed, resuming after
   `Last-Event-ID` (or `?lastEventId=`). The attachments, `@` files and
   task list have endpoints of their own ([below](#a-read-only-session-as-claude-code-is)).
-- **Available Skills.** Beside the chat, the Floor's
+- **Available Skills.** Beside the whole conversation, the Floor's
   [Available Skills](notices-and-skills.md#available-skills): opening one
   shows it, and **Run** puts `/name ` in the box. `?skill=<name>` in the
   address puts it there as the page opens.
-- **Reuse:** `ManagerChatPanel` (`apps/web/src/manager-chat.tsx`) is the
-  chat itself, for the glass office in the 3D office to open too.
+- **Reuse:** `ManagerLog` and `ManagerComposer`
+  (`apps/web/src/manager-chat.tsx`) are the conversation and its box, over
+  `useManagerConversation`: every layout of the Manager Screen arranges
+  them.
 
 ### A read-only session, as Claude Code is
 
@@ -1011,7 +1131,7 @@ with the built-in Skill: `/grilling <what to grill>`.
   (`grillWithDocsSkillName`, `wayfinderSkillName`, `toTicketsSkillName`,
   `toSpecSkillName`, `guidelinesSkillName`, `specSkillName`, and
   `grillingSkillNames` for all seven), for anything that sends them, such
-  as a Meeting Room.
+  as the Manager Screen.
 
   `/guidelines` (Guidelines, Specs and Hooks PRD, FR-109), AI Office's
   own, starts one too, and writes none of those: only the Floor's
@@ -1319,7 +1439,8 @@ streams in as the Manager's does.
   Agent is, its Role's description and instructions, and the Owner's extra
   instructions for it, and that it cannot run tools or change the
   repository from the chat. A paused Agent, or one with no Model, is
-  answered with why. The Manager's own card opens the Manager chat.
+  answered with why. The Manager opens on
+  the Manager Screen, its card a click away.
 - **The Terminal** is in the navigation (`/terminal`): the Owner asks any
   AI Provider's default Model (Claude's to start with), chosen beside the
   box. Its calls present the Terminal's own Gateway Key, made the first

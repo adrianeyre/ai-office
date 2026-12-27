@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Proposed |
+| **Status** | Built: issues #202 to #212 (2026-12-27). The Owner tries scenarios 1 to 4 on the pull request before it is merged |
 | **Label** | `prd:manager-screen` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
