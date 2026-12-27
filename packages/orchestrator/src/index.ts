@@ -1716,6 +1716,10 @@ export {
   type TestStrengthMeter,
   type TestStrengthMeterOptions,
 } from "./test-strength/measure.ts";
+export {
+  createBudgetMeter,
+  type BudgetMeter,
+} from "./regression-budgets/measure.ts";
 export { createRiskScorer, type RiskScorer } from "./merge/risk-scorer.ts";
 export { riskOf, type RiskInputs } from "./merge/risk.ts";
 export { createLookBack, type LookBack } from "./merge/past-risks.ts";

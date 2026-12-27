@@ -116,6 +116,11 @@ import { createSandboxRunner } from "../sandbox/runner.ts";
 import type { SandboxMount } from "../sandbox/skills.ts";
 import { createThrowawayCopies } from "../sandbox/throwaway.ts";
 import { memoryStores, type OfficeStores } from "../stores.ts";
+import { fakeBrowser } from "../regression-budgets/fake-browser.ts";
+import {
+  createBudgetMeter,
+  type BudgetMeter,
+} from "../regression-budgets/measure.ts";
 import { createTestStrengthMeter } from "../test-strength/measure.ts";
 import { createWorkQueue, executeByStage, type WorkQueue } from "./queue.ts";
 import { memoryWorkQueueStore, type WorkItem } from "./store.ts";
@@ -380,6 +385,10 @@ export interface Scenario {
   readonly designer: AgentRecord | undefined;
   /** What the coder was asked, run by run. */
   readonly prompts: string[];
+  /** Every command run in a throwaway copy, in turn. */
+  readonly copyCommands: readonly string[];
+  /** Measures the Regression Budgets, with a stand-in browser. */
+  readonly budgetMeter: BudgetMeter;
   /** What QA was asked, run by run. */
   readonly qaPrompts: string[];
   /** What the docs Agent was asked, run by run. */
@@ -937,11 +946,18 @@ export async function scenario(
     pushUrl: () => remote,
   });
   // Throwaway copies of the scenario's repository, run on the host.
+  const host = hostSandbox();
   const copies = createThrowawayCopies({
     github,
-    ...hostSandbox(),
+    ...host,
     workDir: join(root, "copies"),
     cloneUrl: () => remote,
+  });
+  const budgetMeter = createBudgetMeter({
+    github,
+    copies,
+    store: stores.quality,
+    browser: await fakeBrowser(root),
   });
   const paused = new Set<string>();
   const capPaused = (agentId: string): boolean => paused.has(agentId);
@@ -972,6 +988,7 @@ export async function scenario(
       meter: createTestStrengthMeter({ github, copies }),
       store: stores.quality,
     },
+    regressionBudgets: budgetMeter,
     ...(options.visualEvidence === true
       ? {
           evidence: createVisualEvidence({
@@ -1164,6 +1181,8 @@ export async function scenario(
     docs,
     designer,
     prompts,
+    copyCommands: host.commands,
+    budgetMeter,
     qaPrompts,
     docsPrompts,
     designPrompts,

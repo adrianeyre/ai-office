@@ -119,3 +119,62 @@ export const budgetOverviewSchema = z.object({
   speedMeasured: z.number().int().min(0),
 });
 export type BudgetOverview = z.infer<typeof budgetOverviewSchema>;
+
+// What the measuring scripts print from inside a sandbox, where a pull
+// request's own code runs: it is believed only in this shape and size.
+
+/** The files of a build, by path from its folder. */
+export const bundleMeasureSchema = z.object({
+  /** Whether the build left its folder at all. */
+  found: z.boolean(),
+  files: z
+    .array(
+      z.object({
+        path: z.string().min(1).max(4096),
+        /** Its size gzipped, in bytes. */
+        bytes: z.number().int().min(0),
+      }),
+    )
+    .max(20_000),
+});
+export type BundleMeasure = z.infer<typeof bundleMeasureSchema>;
+
+export const pageViolationSchema = z.object({
+  /** axe-core's name for the rule, such as `button-name`. */
+  rule: z.string().min(1).max(100),
+  impact: z.enum(["serious", "critical"]),
+  help: z.string().max(300),
+  elements: z
+    .array(
+      z.object({
+        /** The selector that finds it, and how it begins. */
+        target: z.string().max(1000),
+        html: z.string().max(1000),
+      }),
+    )
+    .max(1000),
+});
+export type PageViolation = z.infer<typeof pageViolationSchema>;
+
+export const pageMeasureSchema = z.object({
+  path: z.string().min(1).max(255),
+  /** The HTTP status it answered with; null when it never loaded. */
+  status: z.number().int().nullable(),
+  violations: z.array(pageViolationSchema).max(200),
+  /** How long each load took, in milliseconds. */
+  loads: z.array(z.number().min(0)).max(speedLoads),
+});
+export type PageMeasure = z.infer<typeof pageMeasureSchema>;
+
+export const pagesMeasureSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("measured"),
+    pages: z.array(pageMeasureSchema).max(maxBudgetPages),
+  }),
+  z.object({
+    status: z.literal("not_started"),
+    /** Why the app never answered. */
+    reason: z.string().max(500),
+  }),
+]);
+export type PagesMeasure = z.infer<typeof pagesMeasureSchema>;

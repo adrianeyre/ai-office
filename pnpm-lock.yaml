@@ -447,6 +447,9 @@ importers:
       '@ai-office/mcp-testing':
         specifier: workspace:*
         version: link:../packages/mcp-testing
+      '@ai-office/orchestrator':
+        specifier: workspace:*
+        version: link:../packages/orchestrator
       '@ai-office/server':
         specifier: workspace:*
         version: link:../apps/server

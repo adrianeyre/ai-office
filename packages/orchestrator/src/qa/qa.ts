@@ -77,6 +77,11 @@ import {
   settled,
   testStrengthComment,
 } from "../test-strength/report.ts";
+import type { BudgetMeter } from "../regression-budgets/measure.ts";
+import {
+  budgetFailures,
+  budgetsComment,
+} from "../regression-budgets/report.ts";
 import type { ExecuteWork } from "../work/queue.ts";
 import type { WorkItem } from "../work/store.ts";
 import {
@@ -141,6 +146,10 @@ import {
 // pushed, plain code runs them on the real code and on each break. What is
 // left is in QA's comment. Where the Floor requires it, a gap neither
 // filled nor excused fails the round, as QA failing does.
+//
+// On a Floor with Regression Budgets (their own PRD), the head as the coder
+// left it is also built and served beside the commit it was made from. One
+// over its budget fails the round in the same way, naming the cause.
 
 export interface QaFlowOptions {
   /**
@@ -189,6 +198,11 @@ export interface QaFlowOptions {
     readonly meter: TestStrengthMeter;
     readonly store: Pick<QualityStore, "recordTestStrength">;
   };
+  /**
+   * Measures the Regression Budgets, on the Floors that turned them on
+   * (their PRD, FR-498 to FR-509). Without it, none are.
+   */
+  readonly regressionBudgets?: BudgetMeter;
   /** Where the next stage's work, or the coder's fix, is queued. */
   readonly queue?: IntakeQueue;
   /** Keeps the issue told of the Agent's progress (FR-21), if given. */
@@ -711,6 +725,20 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
       const measured = await tested?.meter.measure(tested.work);
       const unnoticed = measured?.unnoticed ?? [];
       breakIds = new Set(unnoticed.map(({ id }) => id));
+      const measuredBudgets = floor.regressionBudgets
+        ? await options.regressionBudgets?.measure({
+            floor,
+            issue: issue.number,
+            pullRequest,
+            branch,
+            headSha: pullRequest.head.sha,
+            signal,
+          })
+        : undefined;
+      const budgets =
+        measuredBudgets === undefined
+          ? undefined
+          : redactor.redact(measuredBudgets);
       run = await options.runner.run({
         floor: {
           id: floor.id,
@@ -838,6 +866,9 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
           });
         }
       }
+      if (budgets !== undefined) {
+        failures.push(...budgetFailures(budgets));
+      }
       const found = withFailures(reported, failures);
       // The screens it captured, which never decide the round (FR-252).
       const screenshots =
@@ -863,6 +894,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
               added,
             ),
             ...(strength === undefined ? [] : testStrengthComment(strength)),
+            ...(budgets === undefined ? [] : budgetsComment(budgets)),
             ...screenshots,
           ].join("\n"),
         ),
@@ -918,6 +950,22 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
           filled: gapsIn("filled"),
           excused: gapsIn("excused"),
           left: gapsIn("unnoticed"),
+        });
+      }
+      if (budgets !== undefined) {
+        await events.publish({
+          type: "regression_budgets.measured",
+          version: 1,
+          floorId: floor.id,
+          agentId: agent.id,
+          issue: issue.number,
+          pullRequest: pullRequest.number,
+          headSha: budgets.headSha,
+          findings: budgets.findings.map(({ kind, verdict, text }) => ({
+            kind,
+            verdict,
+            text,
+          })),
         });
       }
       await keepProposals(

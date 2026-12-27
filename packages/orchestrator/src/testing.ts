@@ -6,3 +6,8 @@ export {
   type FakePreviewHost,
 } from "./previews/fake-host.ts";
 export { gitBackedGitHub, gitIn } from "./sandbox/git-backed-github.ts";
+export {
+  pagesOf,
+  pagesScript,
+  scriptCommand,
+} from "./regression-budgets/scripts.ts";

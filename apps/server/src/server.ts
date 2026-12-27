@@ -53,6 +53,7 @@ import {
   createChatRepositoryFiles,
   createChatRequests,
   createSandboxProofRunner,
+  createBudgetMeter,
   createTestStrengthMeter,
   createThrowawayCopies,
   createSweeps,
@@ -2378,6 +2379,11 @@ export async function startOffice(
                         meter: createTestStrengthMeter({ github, copies }),
                         store: stores.quality,
                       },
+                      regressionBudgets: createBudgetMeter({
+                        github,
+                        copies,
+                        store: stores.quality,
+                      }),
                     }),
                 // QA follows the repository's own verify Skill (FR-151):
                 // one the Owner reviewed, never an office Skill of its name.
