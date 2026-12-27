@@ -72,9 +72,16 @@ export const budgetKindNames: Record<BudgetKind, string> = {
   speed: "Page speed",
 };
 
+export const budgetVerdicts = [
+  "within",
+  "warning",
+  "blocked",
+  "not_measured",
+] as const;
+
 export const budgetFindingSchema = z.object({
   kind: z.enum(budgetKinds),
-  verdict: z.enum(["within", "warning", "blocked", "not_measured"]),
+  verdict: z.enum(budgetVerdicts),
   /** What was measured on each side, in words. */
   text: z.string().min(1).max(1000),
   /** What caused it: files, or pages and elements. */

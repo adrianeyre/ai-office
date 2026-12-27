@@ -24,6 +24,8 @@ import type { PromptBudget } from "../memory/budget.ts";
 import type { HandoffSummary } from "../review/store.ts";
 import { repositoryAgentFilesNote } from "../sandbox/agent-tools.ts";
 import { sharedBranchLines, type SharedBranch } from "../sandbox/branch.ts";
+import type { PlantedBreak } from "../test-strength/planted-breaks.ts";
+import { breaksForm, unnoticedBreaksSection } from "../test-strength/report.ts";
 
 // The QA Stage's prompt (PRD FR-19, FR-28), which a QA Agent and every
 // other Role in the QA Stage are given: it checks a pull request that its
@@ -108,6 +110,11 @@ export interface QaPromptInput {
    * it was.
    */
   readonly takesScreenshots?: boolean;
+  /**
+   * The Planted Breaks no test noticed (Test Strength PRD, FR-421), each to
+   * be given a test that does. Without any, the prompt is as it was.
+   */
+  readonly unnoticedBreaks?: readonly PlantedBreak[];
   /** The repository's memory, redacted, if it has any (FR-53). */
   readonly memory?: string;
   /** The office-wide and Role memory mounted in its sandbox (FR-54, FR-55). */
@@ -136,15 +143,17 @@ export const qaVerificationForm: readonly string[] = [
 /**
  * The form of QA's report on an issue: with each Acceptance Criterion's
  * result, for an issue filed from a Spec (FR-116), and with whether it
- * followed the repository's `verify` Skill, when there is one (FR-151);
- * as it was otherwise.
+ * followed the repository's `verify` Skill, when there is one (FR-151),
+ * and what became of the breaks no test noticed, when there are any (Test
+ * Strength PRD, FR-422); as it was otherwise.
  */
 export function qaReportFormFor(
   spec: IssueSpec | undefined,
   verifySkill = false,
+  breaks = false,
 ): readonly string[] {
   const [open = "", result = "", summary = "", ...rest] = qaReportForm;
-  if (spec === undefined && !verifySkill) {
+  if (spec === undefined && !verifySkill && !breaks) {
     return qaReportForm;
   }
   return [
@@ -159,6 +168,7 @@ export function qaReportFormFor(
           "R1.2 fail",
         ]),
     ...(verifySkill ? qaVerificationForm : []),
+    ...(breaks ? breaksForm : []),
     ...rest,
   ];
 }
@@ -179,6 +189,7 @@ export function qaPrompt(input: QaPromptInput): string {
   const setup = floor.setupCommand.trim();
   const test = floor.testCommand.trim();
   const extra = agent.extraInstructions.trim();
+  const breaks = input.unnoticedBreaks ?? [];
 
   return [
     `You are ${agent.name}, a ${role.name} Agent in AI Office, checking pull request #${String(input.pullRequest)} for GitHub issue #${number} on the repository ${floor.repository} (the Floor "${floor.name}"). Its reviewers have approved it. This is QA round ${String(round.number)} of at most ${String(round.cap)}.`,
@@ -230,6 +241,7 @@ export function qaPrompt(input: QaPromptInput): string {
           since: input.shared?.since ?? null,
         })
       : []),
+    ...unnoticedBreaksSection(breaks),
     "",
     "## How to work",
     "",
@@ -250,9 +262,11 @@ export function qaPrompt(input: QaPromptInput): string {
       ? "Pass only when every test passes and the change does what the issue asks. End your last message with your report, in this form:"
       : "Pass only when every test passes, every Acceptance Criterion passes its own test, and the change does what the issue asks. End your last message with your report, in this form:",
     "",
-    ...qaReportFormFor(input.spec, input.verifySkill === true).map(
-      (line) => `    ${line}`,
-    ),
+    ...qaReportFormFor(
+      input.spec,
+      input.verifySkill === true,
+      breaks.length > 0,
+    ).map((line) => `    ${line}`),
     "",
     ...proposingMemory("report"),
     ...withRoleProposals(input.agentMemory, "report"),

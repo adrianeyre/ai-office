@@ -1703,3 +1703,16 @@ export {
   type BackupSettingsRecord,
   type BackupStore,
 } from "./backups/store.ts";
+export {
+  createThrowawayCopies,
+  NoCopyError,
+  type CopyRun,
+  type ThrowawayCopies,
+  type ThrowawayCopiesOptions,
+  type ThrowawayCopy,
+} from "./sandbox/throwaway.ts";
+export {
+  createTestStrengthMeter,
+  type TestStrengthMeter,
+  type TestStrengthMeterOptions,
+} from "./test-strength/measure.ts";

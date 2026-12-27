@@ -28,6 +28,9 @@ import {
   type TriageJudge,
   type WatchdogTrigger,
   visibleText,
+  explorationOutcomeTexts,
+  quarantineEndTexts,
+  riskScoreLabels,
 } from "@ai-office/shared";
 
 import { formatBytes } from "./bytes.ts";
@@ -152,6 +155,17 @@ export const eventTypeLabels: Record<EventType, string> = {
   "qa.reported": "QA result",
   "design.reported": "Design review",
   "visual_evidence.captured": "Visual Evidence",
+  "test_strength.measured": "Test Strength",
+  "pull_request.risk_scored": "Risk Score",
+  "regression_budgets.measured": "Regression Budgets",
+  "flaky_test.proposed": "Flaky test found",
+  "flaky_test.quarantined": "Test quarantined",
+  "flaky_test.declined": "Quarantine declined",
+  "flaky_test.quarantine_ended": "Quarantine ended",
+  "flaky_test.failure_ignored": "Flaky failure ignored",
+  "exploration.started": "Exploratory QA started",
+  "exploration.ended": "Exploratory QA ended",
+  "exploration.finding_decided": "Exploratory QA finding decided",
   "preview.starting": "Preview starting",
   "preview.running": "Preview running",
   "preview.stopped": "Preview stopped",
@@ -360,6 +374,17 @@ export const eventTypeGroups: readonly {
       "qa.reported",
       "design.reported",
       "visual_evidence.captured",
+      "test_strength.measured",
+      "pull_request.risk_scored",
+      "regression_budgets.measured",
+      "flaky_test.proposed",
+      "flaky_test.quarantined",
+      "flaky_test.declined",
+      "flaky_test.quarantine_ended",
+      "flaky_test.failure_ignored",
+      "exploration.started",
+      "exploration.ended",
+      "exploration.finding_decided",
       "preview.starting",
       "preview.running",
       "preview.stopped",
@@ -1316,6 +1341,44 @@ export function describeEvent(
           ? `${agent(event.agentId)} took no screenshots of ${what}: it changes no screens.`
           : `${agent(event.agentId)} could take no screenshots of ${what}.`;
     }
+    case "test_strength.measured": {
+      const what = `pull request #${String(event.pullRequest)} for #${String(event.issue)}`;
+      if (event.outcome !== "measured") {
+        return event.outcome === "nothing_to_measure"
+          ? `Test Strength of ${what}: nothing to measure.`
+          : `Test Strength of ${what} was not measured: ${event.reason}.`;
+      }
+      const gaps = [
+        ...(event.filled === 0 ? [] : [`${String(event.filled)} filled by QA`]),
+        ...(event.excused === 0
+          ? []
+          : [`${String(event.excused)} excused by QA`]),
+        ...(event.left === 0 ? [] : [`${String(event.left)} left`]),
+      ];
+      return `The tests of ${what} noticed ${String(event.noticed)} of ${String(event.tried)} Planted Breaks${gaps.length === 0 ? "" : ` (${gaps.join(", ")})`}.`;
+    }
+    case "pull_request.risk_scored":
+      return `Pull request #${String(event.pullRequest)} for #${String(event.issue)} is ${riskScoreLabels[event.score]} risk at ${shortSha(event.headSha)}: ${event.reasons.join(" ")}`;
+    case "regression_budgets.measured":
+      return `Regression Budgets of pull request #${String(event.pullRequest)} for #${String(event.issue)}: ${event.findings.map(({ text }) => text).join(" ")}`;
+    case "flaky_test.proposed":
+      return `\`${event.test}\` both failed and passed on ${String(event.commits)} commits: a Quarantine waits for you.`;
+    case "flaky_test.quarantined":
+      return `You put \`${event.test}\` in Quarantine until ${event.endsAt.slice(0, 10)}: #${String(event.issue)} is to fix it.`;
+    case "flaky_test.declined":
+      return `You kept \`${event.test}\` blocking.`;
+    case "flaky_test.quarantine_ended":
+      return `The Quarantine of \`${event.test}\` ended: ${quarantineEndTexts[event.reason]}.`;
+    case "flaky_test.failure_ignored":
+      return `The failed check ${event.check} was ignored at ${shortSha(event.sha)}${event.pullRequest === undefined ? "" : ` on pull request #${String(event.pullRequest)}`}: only quarantined tests failed (${event.tests.map((test) => `\`${test}\``).join(", ")}).`;
+    case "exploration.started":
+      return `${agent(event.agentId)} began exploring the Preview of pull request #${String(event.pullRequest)} for #${String(event.issue)}.`;
+    case "exploration.ended":
+      return `${agent(event.agentId)} explored pull request #${String(event.pullRequest)} for #${String(event.issue)} and found ${event.findings === 0 ? "nothing" : `${String(event.findings)} ${event.findings === 1 ? "fault" : "faults"}`}. ${explorationOutcomeTexts[event.outcome]}`;
+    case "exploration.finding_decided":
+      return event.issue === undefined
+        ? `You dismissed what Exploratory QA found on pull request #${String(event.pullRequest)}: ${event.title}.`
+        : `You made what Exploratory QA found on pull request #${String(event.pullRequest)} issue #${String(event.issue)}: ${event.title}.`;
     case "preview.starting":
       return `A Preview of pull request #${String(event.pullRequest)} is starting, at ${shortSha(event.headSha)}.`;
     case "preview.running":

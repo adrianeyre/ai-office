@@ -53,6 +53,8 @@ import {
   createChatRepositoryFiles,
   createChatRequests,
   createSandboxProofRunner,
+  createTestStrengthMeter,
+  createThrowawayCopies,
   createSweeps,
   createVerificationSkill,
   createChatTasks,
@@ -1345,6 +1347,9 @@ export async function startOffice(
     // A break of the default branch counts, once (Merge Watch PRD, FR-214).
     defaultBranchBreaks: (floorId, issue) =>
       stores.mergeWatch.blamedFor(floorId, issue),
+    // What the coder's own tests noticed (Test Strength PRD, FR-424).
+    testStrengths: (floorId, issue) =>
+      stores.quality.testStrengths(floorId, issue),
     github,
     onError: (error) => {
       logger.warn(
@@ -2205,6 +2210,18 @@ export async function startOffice(
     whyThisWorkOf(stores.batches, redactor, sendBacks.sentBackSince),
     jointBatches,
   );
+  // Throwaway copies of a pull request's commits, for plain code to run the
+  // Floor's tests in (Test Strength PRD, FR-417): the coder's image, with
+  // no GitHub token, Git remote or Floor Secret, deleted afterwards.
+  const copies =
+    gatewayUrl === undefined
+      ? undefined
+      : createThrowawayCopies({
+          github,
+          sandbox: (environment) =>
+            dockerSandbox({ network })(environment, "Claude Code"),
+          workDir: join(workDir, "copies"),
+        });
   const execute: ExecuteWork | undefined =
     runner === undefined
       ? undefined
@@ -2316,6 +2333,16 @@ export async function startOffice(
               }),
               // QA (PRD FR-28) checks what the reviewers approved, in a sandbox.
               "needs-qa": createQaFlow({
+                // Test Strength (its PRD, FR-417), where a Floor turned it
+                // on: on a throwaway copy, as a Proof runs.
+                ...(copies === undefined
+                  ? {}
+                  : {
+                      testStrength: {
+                        meter: createTestStrengthMeter({ github, copies }),
+                        store: stores.quality,
+                      },
+                    }),
                 // QA follows the repository's own verify Skill (FR-151):
                 // one the Owner reviewed, never an office Skill of its name.
                 verifySkill: repositoryVerifySkill(floorSkills),

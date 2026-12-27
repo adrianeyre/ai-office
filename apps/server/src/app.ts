@@ -951,6 +951,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       skills: stores.skills,
       templates: () => floorTemplates.enabled(),
       aiAccountProviders,
+      speedMeasured: (floorId) => stores.quality.speedMeasured(floorId),
       now,
     }),
   });

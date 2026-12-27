@@ -32,6 +32,7 @@ import {
   sandboxMemoryDirectory,
   type DecisionModelSettings,
   type DesignResult,
+  type FloorSettings,
   type GitIdentity,
   type MergePolicy,
   type QaResult,
@@ -110,9 +111,12 @@ import {
 } from "../sandbox/fake-sandbox.ts";
 import { gitBackedGitHub, gitIn } from "../sandbox/git-backed-github.ts";
 import type { FloorSecretValue } from "../sandbox/environment.ts";
+import { hostSandbox } from "../sandbox/host-sandbox.ts";
 import { createSandboxRunner } from "../sandbox/runner.ts";
 import type { SandboxMount } from "../sandbox/skills.ts";
+import { createThrowawayCopies } from "../sandbox/throwaway.ts";
 import { memoryStores, type OfficeStores } from "../stores.ts";
+import { createTestStrengthMeter } from "../test-strength/measure.ts";
 import { createWorkQueue, executeByStage, type WorkQueue } from "./queue.ts";
 import { memoryWorkQueueStore, type WorkItem } from "./store.ts";
 
@@ -170,6 +174,10 @@ export interface QaRun {
    * as "R1.1 pass" (FR-116); none by default.
    */
   readonly criteria?: readonly string[];
+  /** Files it writes and commits first, by path. */
+  readonly files?: Readonly<Record<string, string>>;
+  /** The report's `Breaks:` lines (Test Strength PRD, FR-422). */
+  readonly breaks?: readonly string[];
 }
 
 /**
@@ -310,6 +318,8 @@ export interface ScenarioOptions {
    * it commits, such as writing a fixture from its environment.
    */
   readonly shell?: { readonly coder?: string; readonly qa?: string };
+  /** More of the Floor's settings, over those above. */
+  readonly floor?: Partial<FloorSettings>;
 }
 
 /** The Guidelines a sandbox had mounted, by file name, run by run. */
@@ -530,7 +540,15 @@ const coding = async (
 const checking = async (
   { print, sh }: FakeAgentContext,
   run: number,
-  { result: found, addsTest = false, silent = false, finding, criteria }: QaRun,
+  {
+    result: found,
+    addsTest = false,
+    silent = false,
+    finding,
+    criteria,
+    files = {},
+    breaks,
+  }: QaRun,
   proposed?: Proposing,
 ): Promise<void> => {
   if (addsTest) {
@@ -541,6 +559,14 @@ const checking = async (
     );
     await sh(
       `git add -A && git commit --quiet -m "test: the basket, QA round ${String(run)}"`,
+    );
+  }
+  for (const [path, text] of Object.entries(files)) {
+    await writeFileIn(sh, path, text);
+  }
+  if (Object.keys(files).length > 0) {
+    await sh(
+      `git add -A && git commit --quiet -m "test: what was missed, QA round ${String(run)}"`,
     );
   }
   if (silent) {
@@ -558,6 +584,7 @@ const checking = async (
           ? `Summary: pnpm test passes, QA round ${String(run)}.`
           : `Summary: ${finding?.summary ?? "Adding the same sku twice fails"}, QA round ${String(run)}.`,
         ...(criteria === undefined ? [] : ["Criteria:", ...criteria]),
+        ...(breaks === undefined ? [] : ["Breaks:", ...breaks]),
         found === "pass"
           ? "Steps: none"
           : `Steps:\n${finding?.steps ?? "1. add('a')\n2. add('a')\n3. The basket has two"}`,
@@ -731,6 +758,7 @@ export async function scenario(
     proofsRequired: options.proofsRequired ?? false,
     testCommand: "pnpm test",
     requiredReviewerAgentIds: [grace.id, quinta.id],
+    ...options.floor,
   });
 
   const office = createOfficeSettings({
@@ -908,6 +936,13 @@ export async function scenario(
     scratchDir: root,
     pushUrl: () => remote,
   });
+  // Throwaway copies of the scenario's repository, run on the host.
+  const copies = createThrowawayCopies({
+    github,
+    ...hostSandbox(),
+    workDir: join(root, "copies"),
+    cloneUrl: () => remote,
+  });
   const paused = new Set<string>();
   const capPaused = (agentId: string): boolean => paused.has(agentId);
   const sandboxFlow = {
@@ -933,6 +968,10 @@ export async function scenario(
     specs,
     whyOf,
     ...floorSecrets,
+    testStrength: {
+      meter: createTestStrengthMeter({ github, copies }),
+      store: stores.quality,
+    },
     ...(options.visualEvidence === true
       ? {
           evidence: createVisualEvidence({

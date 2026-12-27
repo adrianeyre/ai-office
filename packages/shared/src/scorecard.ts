@@ -100,6 +100,13 @@ export const scorecardRecordSchema = z.object({
   ownerRounds: count.default(0),
   /** How often its merge broke the default branch (Merge Watch, FR-214). */
   defaultBranchBreaks: count.default(0),
+  /**
+   * As a work Agent (Test Strength PRD, FR-424): of the Planted Breaks
+   * tried in its work, those its tests noticed before QA added any. Null
+   * when they were not measured.
+   */
+  breaksNoticed: count.nullable().default(null),
+  breaksTried: count.nullable().default(null),
   // What its requests on the issue used, with this Model.
   inputTokens: count,
   outputTokens: count,
@@ -166,6 +173,11 @@ export const scorecardWorkItemSchema = z.object({
   ownerRounds: count.default(0),
   /** Times its merges broke the default branch (Merge Watch, FR-214). */
   defaultBranchBreaks: count.default(0),
+  /**
+   * Its work's mean Test Strength (FR-424), from 0 to 1, before QA added
+   * any test; null when none was measured.
+   */
+  meanTestStrength: z.number().min(0).max(1).nullable().default(null),
   tokens: count,
   estimatedCostUsd: z.number().min(0),
   /** Tokens and estimated cost per merged issue; null with none merged. */

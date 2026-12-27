@@ -65,6 +65,12 @@ import {
   sweepOutcomes,
   sweepRunners,
   sweepSkillNames,
+  testStrengthOutcomes,
+  riskScores,
+  budgetKinds,
+  budgetVerdicts,
+  quarantineEndReasons,
+  explorationOutcomes,
 } from "@ai-office/shared";
 import { z } from "zod";
 
@@ -1389,6 +1395,106 @@ const visualEvidenceCaptured = event("visual_evidence.captured", {
   screens: z.number().int().min(0),
 });
 
+// Test Strength (its own PRD, FR-424): what a round of QA measured of the
+// tests, before the QA Agent added any, and what became of each gap.
+const testStrengthMeasured = event("test_strength.measured", {
+  floorId,
+  agentId,
+  issue,
+  pullRequest: issue,
+  round: z.number().int().positive(),
+  outcome: z.enum(testStrengthOutcomes),
+  /** Why it was not measured; empty when it was. */
+  reason: z.string(),
+  noticed: z.number().int().min(0),
+  tried: z.number().int().min(0),
+  /** The breaks unnoticed at first: filled, excused and left. */
+  filled: z.number().int().min(0),
+  excused: z.number().int().min(0),
+  left: z.number().int().min(0),
+});
+
+// The Risk Score of a pull request's head (its own PRD, FR-425 to FR-434).
+const pullRequestRiskScored = event("pull_request.risk_scored", {
+  floorId,
+  issue,
+  pullRequest: issue,
+  headSha: z.string().min(1),
+  score: z.enum(riskScores),
+  /** Every rule that decided it, in words. */
+  reasons: z.array(z.string()),
+});
+
+// Regression Budgets (their own PRD, FR-509): what a round of QA measured
+// of the product, against the default branch.
+const regressionBudgetsMeasured = event("regression_budgets.measured", {
+  floorId,
+  agentId,
+  issue,
+  pullRequest: issue,
+  headSha: z.string().min(1),
+  findings: z.array(
+    z.strictObject({
+      kind: z.enum(budgetKinds),
+      verdict: z.enum(budgetVerdicts),
+      text: z.string(),
+    }),
+  ),
+});
+
+// Flaky tests and their Quarantines (Flaky Test Quarantine PRD, FR-521).
+const flakyTestShape = { floorId, test: z.string().min(1) };
+const flakyTestProposed = event("flaky_test.proposed", {
+  ...flakyTestShape,
+  /** On how many commits it both failed and passed. */
+  commits: z.number().int().positive(),
+});
+/** The Owner approved it, and its issue was filed. */
+const flakyTestQuarantined = event("flaky_test.quarantined", {
+  ...flakyTestShape,
+  issue,
+  endsAt: z.iso.datetime({ offset: true }),
+});
+/** The Owner keeps it blocking. */
+const flakyTestDeclined = event("flaky_test.declined", flakyTestShape);
+const flakyTestQuarantineEnded = event("flaky_test.quarantine_ended", {
+  ...flakyTestShape,
+  reason: z.enum(quarantineEndReasons),
+});
+/** A failed check was ignored: only tests in Quarantine failed in it. */
+const flakyTestFailureIgnored = event("flaky_test.failure_ignored", {
+  floorId,
+  check: z.string().min(1),
+  sha: z.string().min(1),
+  tests: z.array(z.string().min(1)).min(1),
+  /** The pull request it is on; absent on the default branch. */
+  pullRequest: issue.optional(),
+});
+
+// Exploratory QA (its own PRD, FR-531).
+const explorationShape = {
+  floorId,
+  agentId,
+  issue,
+  pullRequest: issue,
+  headSha: z.string().min(1),
+};
+const explorationStarted = event("exploration.started", explorationShape);
+const explorationEnded = event("exploration.ended", {
+  ...explorationShape,
+  outcome: z.enum(explorationOutcomes),
+  findings: z.number().int().min(0),
+  tokens: z.number().int().min(0),
+});
+/** The Owner made a finding an issue, or dismissed it. */
+const explorationFindingDecided = event("exploration.finding_decided", {
+  floorId,
+  pullRequest: issue,
+  title: z.string().min(1),
+  /** The issue it became; absent when it was dismissed. */
+  issue: issue.optional(),
+});
+
 // Previews (Seeing the change PRD, FR-257 to FR-266): a pull request's
 // branch, run for the Owner to use. What went wrong is redacted.
 const previewShape = {
@@ -1973,6 +2079,17 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   qaReported,
   designReported,
   visualEvidenceCaptured,
+  testStrengthMeasured,
+  pullRequestRiskScored,
+  regressionBudgetsMeasured,
+  flakyTestProposed,
+  flakyTestQuarantined,
+  flakyTestDeclined,
+  flakyTestQuarantineEnded,
+  flakyTestFailureIgnored,
+  explorationStarted,
+  explorationEnded,
+  explorationFindingDecided,
   previewStarting,
   previewRunning,
   previewStopped,

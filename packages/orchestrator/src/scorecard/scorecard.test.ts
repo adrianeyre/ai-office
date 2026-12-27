@@ -90,6 +90,8 @@ async function setUp(
     planCheckOf: (_floorId, issue) => Promise.resolve(planChecks.get(issue)),
     defaultBranchBreaks: (floorId, issue) =>
       stores.mergeWatch.blamedFor(floorId, issue),
+    testStrengths: (floorId, issue) =>
+      stores.quality.testStrengths(floorId, issue),
     github: fake,
     now: () => clock.now,
   });
@@ -270,6 +272,8 @@ const cases: Case[] = [
         premiseRoundsResolved: 0,
         ownerRounds: 0,
         defaultBranchBreaks: 0,
+        breaksNoticed: null,
+        breaksTried: null,
         endedAt: current.clock.now,
       };
       expect(recorded).toEqual([
@@ -724,6 +728,57 @@ const cases: Case[] = [
   ],
 
   [
+    "records the first round's Test Strength on the coder's rows alone, before QA added any test (Test Strength PRD, FR-424)",
+    async (stores, bus) => {
+      current = await setUp(stores, bus);
+      for (const event of worked(current, 4)) {
+        await current.publish(event);
+      }
+      const measured = {
+        floorId: "web-shop",
+        issue: 4,
+        pullRequest: 5,
+        headSha: "a".repeat(40),
+        checkedSha: "a".repeat(40),
+        createdAt: current.clock.now,
+      };
+      const result = {
+        reason: "",
+        notCompiled: 0,
+        notTried: 0,
+        gaps: [],
+        languages: [],
+        rulesVersion: 1,
+      };
+      // Not measured, then 6 of 10, then 10 of 10 with QA's own tests.
+      for (const [round, outcome, noticed, tried] of [
+        [1, "not_measured", 0, 0],
+        [2, "measured", 6, 10],
+        [3, "measured", 10, 10],
+      ] as const) {
+        await stores.quality.recordTestStrength({
+          ...measured,
+          round,
+          result: { ...result, outcome, noticed, tried },
+        });
+      }
+      await current.publish(merged(4));
+      expect(
+        (await current.recorded()).map(
+          ({ stage, breaksNoticed, breaksTried }) => [
+            stage,
+            breaksNoticed,
+            breaksTried,
+          ],
+        ),
+      ).toEqual([
+        ["work", 6, 10],
+        ["review", null, null],
+      ]);
+    },
+  ],
+
+  [
     "finds an issue closed without being merged, once an hour",
     async (stores, bus) => {
       current = await setUp(stores, bus);
@@ -952,6 +1007,7 @@ describe("adding the records up", () => {
         premiseRoundsResolved: 1,
         ownerRounds: 0,
         defaultBranchBreaks: 0,
+        meanTestStrength: null,
         tokens: 4000,
         estimatedCostUsd: 1.8,
         tokensPerMergedIssue: 2000,
@@ -1003,6 +1059,30 @@ describe("adding the records up", () => {
       ["medium", 1],
       ["large", 0],
     ]);
+  });
+
+  it("means the Test Strength of each issue measured, once whatever its rows (Test Strength PRD, FR-424)", () => {
+    // Issue 1 noticed 9 of 10, and issue 2 half of 30; issue 3 was not
+    // measured, so counts for nothing.
+    const measured = rows.map((each) =>
+      each.stage !== "work" || each.issue > 2
+        ? each
+        : {
+            ...each,
+            breaksNoticed: each.issue === 1 ? 9 : 15,
+            breaksTried: each.issue === 1 ? 10 : 30,
+          },
+    );
+    expect(
+      scorecardOf(measured, "floor", names).work.map(
+        ({ meanTestStrength }) => meanTestStrength,
+      ),
+    ).toEqual([0.7]);
+    expect(
+      scorecardOf(rows, "floor", names).work.map(
+        ({ meanTestStrength }) => meanTestStrength,
+      ),
+    ).toEqual([null]);
   });
 
   it("counts a break of the default branch once for each it is broken down by, for its work Agents and its reviewers (Merge Watch PRD, FR-214)", () => {

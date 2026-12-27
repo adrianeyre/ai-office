@@ -1,12 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 
-import type {
-  GitHubApp,
-  InstallationToken,
-  Repository,
-} from "@ai-office/github";
 import {
   createRedactor,
   maxProofOutput,
@@ -20,18 +14,12 @@ import {
   type UnprovenReason,
   type VerdictComment,
 } from "@ai-office/shared";
-import {
-  createSandbox as sandcastleCreateSandbox,
-  type SandboxProvider,
-} from "@ai-hero/sandcastle";
 
-import { runGit } from "../git/command.ts";
-import { cloneRepository } from "../sandbox/clone.ts";
 import {
-  allowListed,
-  sandboxEnvironment,
-  type SandboxEnvironment,
-} from "../sandbox/environment.ts";
+  createThrowawayCopies,
+  type ThrowawayCopiesOptions,
+  type ThrowawayCopy,
+} from "../sandbox/throwaway.ts";
 
 // Proofs (Proofs, Plan Checks and Sweeps PRD, FR-152 to FR-159; ADR 0021):
 // on a Floor with "Proofs required" on, each blocking comment a reviewer
@@ -354,17 +342,7 @@ export async function checkProofs(input: {
   return checked;
 }
 
-export interface SandboxProofRunnerOptions {
-  readonly github: GitHubApp;
-  /** The Sandcastle provider: Docker, with the coder's image, in production. */
-  readonly sandbox: (environment: SandboxEnvironment) => SandboxProvider;
-  /** Where the throwaway copies are made, one directory per Proof. */
-  readonly workDir: string;
-  /** Where to clone a repository from; its GitHub page plus `.git`. */
-  readonly cloneUrl?: (repository: Repository) => string;
-  /** Sandcastle's `createSandbox`, or a test's. */
-  readonly createSandbox?: typeof sandcastleCreateSandbox;
-}
+export type SandboxProofRunnerOptions = ThrowawayCopiesOptions;
 
 /** Whether `path` stays inside `root`. */
 const inside = (root: string, path: string): boolean =>
@@ -379,99 +357,48 @@ const inside = (root: string, path: string): boolean =>
 export function createSandboxProofRunner(
   options: SandboxProofRunnerOptions,
 ): ProofRunner {
-  const create = options.createSandbox ?? sandcastleCreateSandbox;
+  const copies = createThrowawayCopies(options);
   return {
     async run({ floor, pullRequest, proof, timeoutMs, signal }) {
-      const id = `proof-${randomUUID()}`;
-      const copy = join(options.workDir, id);
-      const client = options.github.repository(floor.repository);
-      let token: InstallationToken | undefined;
+      let copy: ThrowawayCopy;
       try {
-        try {
-          const [repository, minted] = await Promise.all([
-            client.get(),
-            client.readOnlyToken(),
-          ]);
-          token = minted;
-          await mkdir(options.workDir, { recursive: true });
-          await cloneRepository({
-            url: options.cloneUrl?.(repository) ?? `${repository.htmlUrl}.git`,
-            token: minted.token,
-            branch: pullRequest.branch,
-            into: copy,
-            signal,
-          });
-          await runGit(
-            "check out the pull request's head",
-            ["checkout", "--quiet", "--detach", pullRequest.headSha],
-            { cwd: copy, signal },
-          );
-          // The copy has no way back to GitHub: nothing can be pushed.
-          await runGit("forget the remote", ["remote", "remove", "origin"], {
-            cwd: copy,
-            signal,
-          });
-          await rm(join(copy, ".sandcastle", ".env"), { force: true });
-        } catch (error) {
-          return {
-            status: "could_not_run",
-            reason: "no_copy",
-            output: `No copy could be made: ${error instanceof Error ? error.message : String(error)}`,
-          };
-        }
-        const sandbox = await create({
-          branch: `ai-office/${id}`,
-          baseBranch: pullRequest.headSha,
-          sandbox: allowListed(
-            options.sandbox(sandboxEnvironment({ githubToken: "", model: {} })),
-          ),
-          cwd: copy,
+        copy = await copies.open({
+          repository: floor.repository,
+          branch: pullRequest.branch,
+          sha: pullRequest.headSha,
+          purpose: "proof",
+          signal,
         });
-        try {
-          if (proof.kind === "test") {
-            if (!inside(sandbox.worktreePath, proof.path)) {
-              return {
-                status: "could_not_run",
-                reason: "no_copy",
-                output: `The test's path, ${proof.path}, is outside the repository.`,
-              };
-            }
-            const file = join(sandbox.worktreePath, proof.path);
-            await mkdir(dirname(file), { recursive: true });
-            await writeFile(file, proof.content);
+      } catch (error) {
+        return {
+          status: "could_not_run",
+          reason: "no_copy",
+          output: error instanceof Error ? error.message : String(error),
+        };
+      }
+      try {
+        if (proof.kind === "test") {
+          if (!inside(copy.path, proof.path)) {
+            return {
+              status: "could_not_run",
+              reason: "no_copy",
+              output: `The test's path, ${proof.path}, is outside the repository.`,
+            };
           }
-          let timer: ReturnType<typeof setTimeout> | undefined;
-          const timedOut = new Promise<ProofRun>((done) => {
-            timer = setTimeout(() => {
-              done({
-                status: "could_not_run",
-                reason: "timed_out",
-                output: `It ran for longer than ${String(Math.round(timeoutMs / 1000))} seconds.`,
-              });
-            }, timeoutMs);
-          });
-          try {
-            return await Promise.race([
-              sandbox
-                .exec(`${proof.command} 2>&1`)
-                .then(({ stdout, stderr, exitCode }): ProofRun => ({
-                  status: "ran",
-                  exitCode,
-                  output: `${stdout}${stderr}`,
-                })),
-              timedOut,
-            ]);
-          } finally {
-            clearTimeout(timer);
-          }
-        } finally {
-          await sandbox.close().catch(() => undefined);
+          const file = join(copy.path, proof.path);
+          await mkdir(dirname(file), { recursive: true });
+          await writeFile(file, proof.content);
         }
+        const ran = await copy.run(proof.command, { timeoutMs });
+        return ran.status === "ran"
+          ? ran
+          : {
+              status: "could_not_run",
+              reason: "timed_out",
+              output: `It ran for longer than ${String(Math.round(timeoutMs / 1000))} seconds.`,
+            };
       } finally {
-        await rm(copy, { recursive: true, force: true }).catch(() => undefined);
-        if (token !== undefined) {
-          await client.revokeToken(token.token).catch(() => undefined);
-        }
+        await copy.close();
       }
     },
   };

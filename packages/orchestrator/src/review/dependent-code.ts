@@ -9,6 +9,7 @@ import type {
 } from "@ai-office/github";
 
 import { runGit } from "../git/command.ts";
+import { testPath } from "../test-strength/paths.ts";
 import { changedNames, type ChangedName } from "./dependent-names.ts";
 
 // Dependent Code (PRD FR-196 to FR-201): lines elsewhere in the repository
@@ -148,8 +149,6 @@ const cutAt = (text: string, limit: number): string =>
 const onOneLine = (text: string): string =>
   text.replaceAll(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
 
-const testPath =
-  /(?:^|\/)(?:tests?|__tests__|__mocks__|specs?|e2e|testdata|fixtures)\/|[._-](?:test|spec)s?\.[^/]+$|(?:^|\/)test_[^/]*\.py$|(?:^|\/)conftest\.py$|Tests?\.java$/;
 const proseFile = /\.(?:md|mdx|markdown|rst|adoc|txt)$/i;
 const importLine =
   /^(?:import\b|from\s+\S+\s+import\b|export\s+(?:type\s+)?[{*].*\bfrom\b|(?:pub(?:\([^)]*\))?\s+)?use\s|(?:const|let|var)\s.*=\s*require\()/;

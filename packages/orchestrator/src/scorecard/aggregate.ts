@@ -26,6 +26,8 @@ import type { ScorecardEntry } from "./store.ts";
 //   Plan Check findings raised and accepted.
 // - **Premise Rounds** (FR-171): for work Agents, those given, and those
 //   that ended without a second stall.
+// - **Test Strength** (its PRD, FR-424): for work Agents, the mean share of
+//   the Planted Breaks in each issue that its own tests noticed.
 //
 // Work counts toward the Model that actually served it: each row is one
 // Model's share of an Agent's requests.
@@ -146,6 +148,18 @@ const mean = (values: readonly number[]): number | null =>
           100,
       ) / 100;
 
+/**
+ * The mean Test Strength of the issues measured (FR-424): each issue's own
+ * share, counted once, however many breaks it had.
+ */
+const testStrengthOf = (rows: readonly ScorecardEntry[]): number | null =>
+  mean(
+    issuesOf(rows.filter(({ breaksTried }) => (breaksTried ?? 0) > 0)).map(
+      ({ breaksNoticed, breaksTried }) =>
+        (breaksNoticed ?? 0) / (breaksTried ?? 1),
+    ),
+  );
+
 /** A group's Scorecard for work, QA and docs (FR-128). */
 export function workItemOf(
   group: Omit<Group, "rows">,
@@ -178,6 +192,7 @@ export function workItemOf(
     premiseRoundsResolved: sum(rows, "premiseRoundsResolved"),
     ownerRounds: sum(rows, "ownerRounds"),
     defaultBranchBreaks: breaksOf(issues),
+    meanTestStrength: testStrengthOf(rows),
     tokens,
     estimatedCostUsd: cost,
     tokensPerMergedIssue: merged === 0 ? null : Math.round(tokens / merged),
