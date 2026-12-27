@@ -516,6 +516,96 @@ describe("the MCP Servers page", () => {
     expect(office.servers).toHaveLength(6);
   });
 
+  it("sets a server's headers, query parameters and body under Advanced Configuration (§6.7)", async () => {
+    const { office, ids } = smallMcpOffice();
+    const { user } = show(office, `/mcp-servers?server=${ids.wiki}`);
+    const open = await panel();
+    await user.click(within(open).getByRole("tab", { name: "Settings" }));
+    const toggle = within(open).getByRole("button", {
+      name: "Advanced Configuration",
+    });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(within(open).queryByLabelText("Body")).toBeNull();
+    await user.click(toggle);
+    const form = within(
+      await within(open).findByRole("form", {
+        name: "Team wiki's Advanced Configuration",
+      }),
+    );
+    const press = (name: string) =>
+      user.click(form.getByRole("button", { name }));
+    await press("Add a header");
+    await user.type(form.getByLabelText("Name of header 1"), "X-Api-Key");
+    const value = form.getByLabelText("Value of header 1");
+    expect(value).toHaveProperty("type", "password");
+    await user.type(value, "hush");
+    await press("Add a query parameter");
+    await press("Add a query parameter");
+    await user.type(form.getByLabelText("Name of query parameter 1"), "team");
+    await user.type(form.getByLabelText("Value of query parameter 1"), "web");
+    await user.click(form.getByLabelText("query parameter 1 is secret"));
+    await press("Remove query parameter 2");
+    const format = form.getByLabelText("Body");
+    expect(within(format).getAllByRole("option")).toHaveLength(11);
+    await user.selectOptions(format, "XML");
+    const body = form.getByLabelText("XML body");
+    expect(body).toHaveProperty("value", "<request>{{message}}</request>");
+    await user.clear(body);
+    await user.type(body, "<a/>");
+    await press("Save Advanced Configuration");
+    expect((await form.findByRole("alert")).textContent).toContain(
+      "{{message}}",
+    );
+    await user.selectOptions(format, "JSON");
+    const json = form.getByLabelText("JSON body");
+    await user.clear(json);
+    await user.click(json);
+    await user.paste('{"tenant":"office"}');
+    // Nothing is saved without a proof.
+    await press("Save Advanced Configuration");
+    expect(form.getByText("Enter your current password.")).toBeDefined();
+    await user.type(
+      form.getByLabelText("Your current password"),
+      "correct horse",
+    );
+    await press("Save Advanced Configuration");
+    expect(await form.findByText(/^Saved\./)).toBeDefined();
+    expect(office.requests.at(-1)?.body).toEqual({
+      currentPassword: "correct horse",
+      advanced: {
+        headers: [{ name: "X-Api-Key", value: "hush", secret: true }],
+        query: [{ name: "team", value: "web", secret: false }],
+        body: { format: "json", text: '{"tenant":"office"}' },
+      },
+    });
+    // The secret is kept, not shown; what is not secret is.
+    expect(form.getByLabelText("Value of header 1")).toMatchObject({
+      value: "",
+      placeholder: "Saved, not shown",
+    });
+    expect(form.getByLabelText("Value of query parameter 1")).toHaveProperty(
+      "value",
+      "web",
+    );
+    expect(
+      within(open).getByText("1 header, 1 query parameter, JSON body"),
+    ).toBeDefined();
+    // Renaming the header keeps its value.
+    await user.type(form.getByLabelText("Name of header 1"), "-2");
+    await user.type(
+      form.getByLabelText("Your current password"),
+      "correct horse",
+    );
+    await press("Save Advanced Configuration");
+    await form.findByText(/^Saved\./);
+    const { advanced } = office.requests.at(-1)?.body as {
+      advanced: { headers: object[] };
+    };
+    expect(advanced.headers).toEqual([
+      { id: expect.any(String) as string, name: "X-Api-Key-2", secret: true },
+    ]);
+  });
+
   it("adds from the MCP Catalogue, showing the steps, the scopes and the callback address", async () => {
     const { office } = smallMcpOffice();
     const { user } = show(office);

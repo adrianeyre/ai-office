@@ -392,7 +392,7 @@ export function dockerSessionTool(
         run.signal,
         // A turn may wait for the Owner to allow an MCP Server's tool.
         AbortSignal.timeout(
-          timeoutMs + (access.mcp === true ? mcpToolTimeoutMs : 0),
+          timeoutMs + (access.mcp === "use" ? mcpToolTimeoutMs : 0),
         ),
       ]);
       // Its calls name the conversation as their session (FR-37, FR-84),
@@ -449,7 +449,7 @@ export function dockerSessionTool(
           effort: run.effort,
           system: run.system,
           session: run.session,
-          ...(access.mcp === true ? { mcpGatewayUrl: access.url } : {}),
+          ...(access.mcp !== undefined ? { mcpGatewayUrl: access.url } : {}),
         };
         const lines = options.run({
           tool: run.tool,

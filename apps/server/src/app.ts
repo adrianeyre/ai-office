@@ -974,7 +974,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
   const notices =
     options.notices ?? createNotices({ store: stores.notices, events, now });
-  registerNoticeRoutes(app, { notices });
+  registerNoticeRoutes(app, { notices, proveOwner });
   // "Send back to the coder" from a Notice or the wall board (FR-189).
   registerSendBackRoutes(app, {
     floors: stores.floors,

@@ -2,6 +2,9 @@ import {
   defaultMcpCallsPerMinute,
   defaultMcpMaxResultBytes,
   loosensMcpTool,
+  mergedMcpAdvanced,
+  noMcpAdvanced,
+  shownMcpAdvanced,
   mcpCallerKey,
   mcpCatalogueEntry,
   mcpCatalogueUrl,
@@ -10,6 +13,8 @@ import {
   mcpToolReads,
   suggestedMcpSetting,
   type AddMcpServerRequest,
+  type McpAdvanced,
+  type McpAdvancedInput,
   type McpCall,
   type McpCaller,
   type McpErrorKind,
@@ -46,6 +51,7 @@ export interface FakeTool {
 interface Kept {
   server: McpServer;
   tools: McpTool[];
+  advanced: McpAdvanced;
 }
 
 const iso = (at: number = Date.now()): string => new Date(at).toISOString();
@@ -185,6 +191,7 @@ export function createFakeMcpOffice() {
       const serverId = id("server");
       const entry = mcpCatalogueEntry(given.service ?? null);
       const found: Kept = {
+        advanced: noMcpAdvanced,
         server: {
           id: serverId,
           name,
@@ -467,6 +474,10 @@ export function createFakeMcpOffice() {
         ? refused(422, "wrong_password", "That is not your current password.")
         : undefined;
 
+  const detailOf = (found: Kept) => ({
+    ...found,
+    advanced: shownMcpAdvanced(found.advanced),
+  });
   const answer = (
     method: string,
     url: URL,
@@ -628,7 +639,7 @@ export function createFakeMcpOffice() {
       });
       count(found);
       changed(found.server.id);
-      return json(found);
+      return json(detailOf(found));
     }
     if (method === "DELETE") {
       servers.splice(servers.indexOf(found), 1);
@@ -643,22 +654,38 @@ export function createFakeMcpOffice() {
       });
     }
     if (method === "PATCH") {
-      const { paused, name, callsPerMinute, maxResultBytes, token } = body as {
-        paused?: boolean;
-        name?: string;
-        callsPerMinute?: number;
-        maxResultBytes?: number;
-        token?: string;
-      };
+      const { paused, name, callsPerMinute, maxResultBytes, token, advanced } =
+        body as {
+          advanced?: McpAdvancedInput;
+          paused?: boolean;
+          name?: string;
+          callsPerMinute?: number;
+          maxResultBytes?: number;
+          token?: string;
+        };
       const { server } = found;
       const loosens =
         token !== undefined ||
+        advanced !== undefined ||
         (paused === false && server.state === "paused") ||
         (callsPerMinute ?? 0) > server.callsPerMinute ||
         (maxResultBytes ?? 0) > server.maxResultBytes;
       const no = loosens ? proved(body) : undefined;
       if (no !== undefined) {
         return no;
+      }
+      if (advanced !== undefined) {
+        const merged = mergedMcpAdvanced(advanced, found.advanced, () =>
+          id("row"),
+        );
+        if ("missing" in merged) {
+          return refused(
+            422,
+            "mcp_advanced_invalid",
+            `Give ${merged.missing} a value: none is saved for it.`,
+          );
+        }
+        found.advanced = merged.advanced;
       }
       change(found.server.id, {
         ...(name === undefined ? {} : { name, slug: mcpServerSlug(name) }),
@@ -673,7 +700,7 @@ export function createFakeMcpOffice() {
       }
       return json(kept(found.server.id)?.server);
     }
-    return json(found);
+    return json(detailOf(found));
   };
   return office;
 }

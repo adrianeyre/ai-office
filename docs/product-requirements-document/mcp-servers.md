@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Built: all three releases, issues #155 to #166 (2026-12-26). The Owner approved the map (FR-307), and accepted the gallery before any entry was tried with a real account (FR-278); they will [test each](../verification/issue-165.md#the-owners-test) themselves. The MCP Catalogue (§6.6) replaces the gallery: built, issues #184 to #190, and 173 more services in #193 |
+| **Status** | Built: all three releases, issues #155 to #166 (2026-12-26). The Owner approved the map (FR-307), and accepted the gallery before any entry was tried with a real account (FR-278); they will [test each](../verification/issue-165.md#the-owners-test) themselves. The MCP Catalogue (§6.6) replaces the gallery: built, issues #184 to #190, and 173 more services in #193. Advanced Configuration (§6.7) and asking for access (§6.8) are built |
 | **Label** | `prd:mcp-servers` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
@@ -65,14 +65,14 @@ Agents and the Owner's own tools can use outside services, such as Slack and Gma
 - **FR-287 (tool settings):** each tool is **allow**, **ask** or **off**, for every caller with access. An off tool is not listed to callers. Every tool starts off.
 - **FR-288 (suggestions):** AI Office suggests allow for tools the server says only read, and ask for the rest. Nothing applies until the Owner confirms.
 - **FR-289 (changed tools):** a tool added later starts off, with a Notice. One whose description or inputs change goes off until the Owner reviews what changed.
-- **FR-290 (proof of the Owner):** adding a server, giving access, changing a tool from off to ask or allow, or from ask to allow, resuming a paused server, raising a limit, and importing a configuration that does any of these need a fresh proof of the Owner. A session begun with an API key cannot give it. Tightening never needs one.
+- **FR-290 (proof of the Owner):** adding a server, changing its Advanced Configuration, giving access, accepting a request for it, changing a tool from off to ask or allow, or from ask to allow, resuming a paused server, raising a limit, and importing a configuration that does any of these need a fresh proof of the Owner. A session begun with an API key cannot give it. Tightening never needs one.
 - **FR-291 (warning):** the page warns when one Agent can both read outside content and use, without asking, a tool not marked as only reading.
 
 ### 6.3 Calls
 
 - **FR-292 (one address):** the AI Gateway serves MCP at one address, with a Gateway Key. It lists only the tools that caller may use, each named with its server.
 - **FR-293 (checked every call):** the key, access, server state and tool setting are checked on each call, so a change applies to the next.
-- **FR-294 (Agents):** an allowed Agent's sandbox, and an allowed Manager's chat session, are given the Gateway's address and nothing else new. An Agent whose agent tool cannot use it is shown as unable to use tools, with the reason.
+- **FR-294 (Agents):** an allowed Agent's sandbox, and an allowed Manager's chat session, are given the Gateway's address and nothing else new. One allowed no server is given it too, while there is a server to ask for, and finds there only the way to ask (FR-385). An Agent whose agent tool cannot use it is shown as unable to use tools, with the reason.
 - **FR-295 (ask):** the call waits while an action Notice shows the caller, the tool and its exact inputs, with **Allow once** and **Refuse**. Inputs that hold what looks like a credential are refused unasked, since the Notice could not show them whole. After 10 minutes, or if AI Office restarts, the caller is told it was not answered. An approval covers that one call, and one given after the caller has gone does nothing.
 - **FR-296 (untrusted results):** results reach Agents marked as untrusted data. An Agent's call goes through the tool-call screen (FR-17), when it is on, before it is forwarded.
 - **FR-297 (limits):** 60 calls a minute for each caller on each server by default, set by the Owner, and a size limit on results. Inputs over 4 MB, or nested more than 64 deep, are refused. A caller over a limit is told which.
@@ -92,7 +92,7 @@ Agents and the Owner's own tools can use outside services, such as Slack and Gma
 - **FR-305 (readable when busy):** clear with 50 Agents, 20 API keys and 15 servers, at 60 frames a second on an integrated GPU. Floors collapse, and names can be searched.
 - **FR-306 (for everyone):** a table has the same information and switches, and is what phones get. Everything works by keyboard and screen reader, in light and dark themes, and nothing moves under reduced motion.
 - **FR-307 (prototype first):** the Owner approves a clickable prototype, showing every state, before the page is built.
-- **FR-308 (export):** configuration export holds servers and tool settings, never credentials or access. An imported server is paused, with every tool off, its exported settings shown as suggestions, until the Owner signs in and confirms.
+- **FR-308 (export):** configuration export holds servers and tool settings, never credentials, access or Advanced Configuration. An imported server is paused, with every tool off, its exported settings shown as suggestions, until the Owner signs in and confirms.
 
 ### 6.6 The MCP Catalogue
 
@@ -101,6 +101,20 @@ Agents and the Owner's own tools can use outside services, such as Slack and Gma
 - **FR-339 (documentation):** each service links to its own MCP documentation on the page, in its steps, and on the panel of a server added from it.
 - **FR-340 (addresses that differ):** where a service has regions, or an address for each customer, the Owner chooses or fills in that part, which can never lead outside the service's own domain. A server counts as a service's only at an address its entry can make. Where the customer gives part of the host, a sign-in elsewhere is still asked about (FR-280).
 - **FR-341 (keeping it true):** `pnpm mcp:check-catalogue` asks every address, without an account, whether it still answers and signs in as its entry says, and whether its links open. It is run by hand, not in CI. Corrections ship with AI Office.
+
+### 6.7 Advanced Configuration
+
+- **FR-380 (what it is):** a server's settings, and the form that adds one, have an **Advanced Configuration** button that opens more: no, one or several headers and query parameters, and a body. All are sent with every request to that server, and only there: not to its sign-in, nor on a redirect out of its origin. A server without any is sent what MCP says and no more. It lets **Another server** be one that takes its key in a header of its own or in its address.
+- **FR-381 (the body):** none, or JSON, form data, form URL-encoded, text, XML, HTML, JavaScript, YAML, GraphQL or another content type. `{{message}}` in it is where the MCP message goes, escaped for the format, so nothing an Agent writes can end the text around it. A JSON object without it has its fields added to the message, whose own fields win. A body with nowhere for the message is refused, saying so.
+- **FR-382 (secrets):** each header, query parameter and form field can be secret, and a new one is. A secret is never shown again, and is redacted from all a server says. It can be kept, renamed, replaced or removed, but not shown by calling it no secret. The rest, and a body's text, are shown again, and the form says so. All of it is sealed.
+- **FR-383 (what it cannot do):** set a header that AI Office, MCP or HTTP sets, or `Authorization` on a server AI Office signs in to.
+- **FR-384 (changing it):** needs a proof of the Owner (FR-290), is checked against the server at once, and applies from the next call. It is never exported.
+
+### 6.8 Asking for access
+
+- **FR-385 (asking):** an Agent that can use tools, while there is a server it may not use, is offered one tool of AI Office's own, `request_mcp_access`, which names the server and says why. It asks the Floor's Manager. A Manager may ask for itself or any Agent on its Floor. Asking gives nothing and does not wait: the Agent carries on without the server.
+- **FR-386 (the Notice):** the Manager puts it to the Owner in an action Notice that says who asks, for which server and why, in the Agent's own words with credentials redacted and hidden characters written out, with FR-291's warning where it would apply. It has **Accept** and **Decline**. Accept needs a proof of the Owner (FR-290), given on the Notice, and turns on the same switch as anywhere else. Decline, and dismissing it, give nothing. The server's tools are there the next time the Agent's work starts.
+- **FR-387 (not a nuisance):** one open request for each Agent and server, and five for each Agent. One declined cannot be made again for a day. A request goes, with its Notice, when access is given another way, or the server or Agent is removed.
 
 ## 7. Verification
 

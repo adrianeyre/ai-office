@@ -121,11 +121,12 @@ test("Agents and a Manager's chat use an allowed server, seen live, asked about,
 
   await addServer(page, "Slack", fake.url, "Paste a token");
   await expect(panel(page)).toBeVisible();
-  // Nobody may use it yet, and no sandbox is told of the address.
+  // Nobody may use it yet: those able to use tools may ask, and no more.
   await expect(page.locator("[data-line]")).toHaveCount(0);
-  for (const { id } of [...callers, reviewer]) {
-    expect((await office.agentGatewayAccess(id)).mcp).toBe(false);
+  for (const { id } of callers) {
+    expect((await office.agentGatewayAccess(id)).mcp).toBe("ask");
   }
+  expect((await office.agentGatewayAccess(reviewer.id)).mcp).toBeNull();
   await confirmTools(page);
   await expect(
     panel(page).getByRole("group", { name: "send_message" }),
@@ -158,7 +159,7 @@ test("Agents and a Manager's chat use an allowed server, seen live, asked about,
   // Each, with what its sandbox or chat session is given, reads a channel,
   // and its line pulses within 2 seconds.
   for (const agent of callers) {
-    expect((await office.agentGatewayAccess(agent.id)).mcp).toBe(true);
+    expect((await office.agentGatewayAccess(agent.id)).mcp).toBe("use");
     const pulse = page.waitForSelector(
       `[data-pulse][data-pulse-line^="agent:${agent.id}>"]`,
       { state: "attached", timeout: 2_000 },

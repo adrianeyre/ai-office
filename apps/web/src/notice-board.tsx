@@ -1,8 +1,14 @@
-import { mergeActions, type Floor, type Notice } from "@ai-office/shared";
+import {
+  mcpAccessActions,
+  mergeActions,
+  type Floor,
+  type Notice,
+  type NoticeAction,
+} from "@ai-office/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
@@ -17,6 +23,7 @@ import { floorQuery, floorsQuery } from "./floors.ts";
 import { OpenPreview, PreviewApprovalWarning } from "./preview.tsx";
 import { noticesKey, noticesQuery, useLiveNotices } from "./notices.ts";
 import { SendBackToCoder, useAtNeedsHuman } from "./send-back-to-coder.tsx";
+import { OwnerProofFields, useOwnerProof } from "./owner-proof.tsx";
 import { sessionQuery } from "./session.ts";
 import { VisualEvidenceView } from "./visual-evidence.tsx";
 import { brokenBranch, wallBoardQuery } from "./wall-board.ts";
@@ -25,7 +32,8 @@ import { brokenBranch, wallBoardQuery } from "./wall-board.ts";
 // one Floor's, kept live by the event stream. Each can be dismissed, and
 // an action Notice's actions taken, in one click. An action taken on a
 // page of AI Office (its `href`), such as signing in to an AI Account
-// again, links there instead. A conflict between Roles (FR-30) shows its
+// again, links there instead. One that gives an Agent more than it has asks
+// for a fresh proof of the Owner first (A1-3). A conflict between Roles (FR-30) shows its
 // two positions side by side, wherever the Notice has the room. The action
 // Notice for a pull request at `needs-human` also offers "Send back to the
 // coder", with a note (Steering work in flight PRD, FR-189), and shows the
@@ -49,6 +57,87 @@ function ExternalAnchor({ href, label }: { href: string; label: string }) {
   );
 }
 
+/** The proof an action asks for before it is taken, such as Accept. */
+function ProveAction({
+  notice,
+  action,
+  onDone,
+  onCancel,
+}: {
+  notice: Notice;
+  action: NoticeAction;
+  onDone: () => Promise<void>;
+  onCancel: () => void;
+}) {
+  const id = useId();
+  const { data: session } = useQuery(sessionQuery);
+  const proof = useOwnerProof();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const take = async () => {
+    setProblem(undefined);
+    if (!proof.ready()) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await postJson(
+        `/api/notices/${encodeURIComponent(notice.id)}/act`,
+        { action: action.id, ...proof.proof },
+        session?.csrfToken,
+      );
+      if (!response.ok) {
+        const error = await readApiError(response);
+        if (!proof.refused(error)) {
+          setProblem(error.message ?? "That did not work.");
+        }
+      }
+      await onDone();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      noValidate
+      aria-label={`${action.label}: ${notice.title}`}
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void take();
+      }}
+    >
+      <OwnerProofFields
+        id={`${id}-proof`}
+        reason={
+          action.id === mcpAccessActions.accept
+            ? "It may then use every tool of the server that is on, as you, so confirm it with the password you sign in with."
+            : "Confirm it with the password you sign in with."
+        }
+        state={proof}
+      />
+      {problem !== undefined && (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="submit"
+          size="sm"
+          pending={busy}
+          disabled={session === undefined || !proof.canProve}
+        >
+          Confirm
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** One Notice, with its links, its actions and Dismiss. */
 export function NoticeItem({
   notice,
@@ -65,6 +154,8 @@ export function NoticeItem({
   // What is being sent (an action's id, or "dismiss"), so its button shows it.
   const [busy, setBusy] = useState<string | false>(false);
   const [problem, setProblem] = useState<string>();
+  /** The action waiting for the Owner's proof. */
+  const [proving, setProving] = useState<NoticeAction>();
   const item = useRef<HTMLLIElement>(null);
   const titleId = `${notice.id}-title`;
   // Its issue's stage, from the Floor's wall board.
@@ -218,7 +309,11 @@ export function NoticeItem({
       {notice.details !== null && (
         <pre
           tabIndex={0}
-          aria-label="Exact inputs"
+          aria-label={
+            notice.actions.some(({ id }) => id === mcpAccessActions.accept)
+              ? "Why it asks"
+              : "Exact inputs"
+          }
           className="max-h-96 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs break-words whitespace-pre-wrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           {notice.details}
@@ -233,11 +328,15 @@ export function NoticeItem({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {notice.actions.map(({ id, label, href }) =>
+        {notice.actions.map(({ id, label, href, needsProof }, at) =>
           href === undefined ? (
             <Button
               key={id}
               size="sm"
+              variant={id === mcpAccessActions.decline ? "outline" : "default"}
+              aria-expanded={
+                needsProof === true ? proving?.id === id : undefined
+              }
               disabled={busy !== false || session === undefined}
               aria-describedby={
                 broken !== undefined && id === mergeActions.approveAndMerge
@@ -245,7 +344,13 @@ export function NoticeItem({
                   : undefined
               }
               pending={busy === id}
-              onClick={() => void send("act", { action: id })}
+              onClick={() => {
+                if (needsProof === true) {
+                  setProving(notice.actions[at]);
+                } else {
+                  void send("act", { action: id });
+                }
+              }}
             >
               {label}
             </Button>
@@ -279,6 +384,16 @@ export function NoticeItem({
           />
         )}
       </div>
+      {proving !== undefined && (
+        <ProveAction
+          notice={notice}
+          action={proving}
+          onDone={() => queryClient.invalidateQueries({ queryKey: noticesKey })}
+          onCancel={() => {
+            setProving(undefined);
+          }}
+        />
+      )}
       {problem !== undefined && (
         <p role="alert" className="text-sm text-destructive">
           {problem}

@@ -814,13 +814,13 @@ export async function startOffice(
     url: string,
     agentId: string,
   ): Promise<GatewayAccess | undefined> => {
-    const [key, usesMcp] = await Promise.all([
+    const [key, serves] = await Promise.all([
       gatewayKeys.agentKey(agentId),
       mcp.serves(agentId),
     ]);
     return key === undefined
       ? undefined
-      : { url, key, ...(usesMcp ? { mcp: true } : {}) };
+      : { url, key, ...(serves === null ? {} : { mcp: serves }) };
   };
   // AI Office's tool-call screen, which Agents' sandboxes ask through the
   // Gateway before each call runs (FR-17, P1-8): each sandbox session,

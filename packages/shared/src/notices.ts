@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { ownerProofShape } from "./auth.ts";
+
 // Notices (PRD §6.9, FR-48): what the Owner should see or act on, on the
 // Notice Board until they dismiss it or take its action. The server, the
 // orchestrator and the web app share these.
@@ -49,6 +51,11 @@ export const noticeActionSchema = z.strictObject({
     .string()
     .regex(/^[0-9a-f]{40}$/, { error: "A commit is 40 hex digits." })
     .optional(),
+  /**
+   * Set when it needs a fresh proof of the Owner (A1-3), such as giving an
+   * Agent an MCP Server: the Notice Board asks for their password first.
+   */
+  needsProof: z.literal(true).optional(),
 });
 export type NoticeAction = z.infer<typeof noticeActionSchema>;
 
@@ -145,6 +152,8 @@ export const noticeListQuerySchema = z.strictObject({
 
 /** The body of `POST /api/notices/:noticeId/act`. */
 export const actOnNoticeRequestSchema = z.strictObject({
+  /** For an action that `needsProof`. */
+  ...ownerProofShape,
   action: noticeActionSchema.shape.id,
 });
 export type ActOnNoticeRequest = z.infer<typeof actOnNoticeRequestSchema>;

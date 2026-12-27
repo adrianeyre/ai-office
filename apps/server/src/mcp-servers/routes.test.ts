@@ -33,8 +33,10 @@ import {
   mcpCallListSchema,
   mcpOverviewSchema,
   mcpServerAddedSchema,
+  mcpAccessActions,
   mcpServerDetailSchema,
   noticeListSchema,
+  requestMcpAccessTool,
   type McpCallerRef,
   type McpToolSetting,
   type Notice,
@@ -303,9 +305,9 @@ describe("the MCP Servers API", () => {
         })),
       });
       expect(both.statusCode).toBe(409);
-      expect(await at.mcp.serves(coder.id)).toBe(false);
+      expect(await at.mcp.serves(coder.id)).toBe("ask");
       expect((await at.allow(id, coder)).statusCode).toBe(200);
-      expect(await at.mcp.serves(coder.id)).toBe(true);
+      expect(await at.mcp.serves(coder.id)).toBe("use");
 
       const key = await at.apiKey("laptop");
       const laptop = await at.caller("laptop");
@@ -395,7 +397,7 @@ describe("the MCP Servers API", () => {
         signIn: "withdraw_there",
       });
       expect((await at.overview()).servers).toEqual([]);
-      expect(await at.mcp.serves(coder.id)).toBe(false);
+      expect(await at.mcp.serves(coder.id)).toBeNull();
 
       // Nowhere on the way is the token.
       const everything = JSON.stringify([
@@ -725,6 +727,219 @@ describe("the MCP Servers API", () => {
     await to.ok("POST", importing, limited(10));
     expect((await to.overview()).servers[0]?.callsPerMinute).toBe(10);
   });
+
+  it("lets no new key or Agent use any server until the Owner gives it (FR-284)", async () => {
+    const at = await office();
+    const fake = await at.fake();
+    const one = await at.add(fake.url);
+    const key = await at.apiKey("laptop");
+    const { callers, servers } = await at.overview();
+    expect(callers.length).toBeGreaterThan(3);
+    expect(servers[0]?.access).toEqual([]);
+    const client = await at.client(key);
+    expect(await client.listTools()).toEqual([]);
+    // Several can be given to one key, and each taken away again.
+    const laptop = await at.caller("laptop");
+    const { server: two } = mcpServerAddedSchema.parse(
+      await at.ok("POST", "/api/mcp-servers", {
+        ...proof,
+        name: "Wiki",
+        url: fake.url,
+        auth: { kind: "none" },
+      }),
+    );
+    for (const { id } of [one, two]) {
+      await at.setTool(id, "read_messages", "allow");
+      await at.allow(id, laptop);
+    }
+    expect((await client.listTools()).map(({ name }) => name)).toEqual([
+      "slack__read_messages",
+      "wiki__read_messages",
+    ]);
+    await at.allow(one.id, laptop, false);
+    await at.allow(two.id, laptop, false);
+    expect(await client.listTools()).toEqual([]);
+  });
+
+  postgresTest(
+    "puts an Agent's request to the Owner through its Manager, to accept or decline (§6.8)",
+    async ({ database }) => {
+      const at = await office({
+        stores: databaseStores(database.db),
+        events: createEventBus({ store: databaseEventStore(database.db) }),
+        store: databaseMcpServerStore(database.db),
+      });
+      const fake = await at.fake();
+      const coder = await at.caller("Coder");
+      expect(await at.mcp.serves(coder.id)).toBeNull();
+      const { id } = await at.add(fake.url);
+      await at.setTool(id, "read_messages", "allow");
+      expect(await at.mcp.serves(coder.id)).toBe("ask");
+      const client = await at.client((await at.agentKey(coder.id)) ?? "");
+      const names = async () =>
+        (await client.listTools()).map(({ name }) => name);
+      expect(await names()).toEqual([requestMcpAccessTool]);
+
+      const ask = (reason: string) =>
+        client.callTool(requestMcpAccessTool, { server: "Slack", reason });
+      expect((await ask("To read the build channel.")).isError).toBe(false);
+      const notice = await at.notice("use Slack?");
+      const manager = (await at.overview()).callers[0];
+      expect(notice).toMatchObject({
+        kind: "action",
+        title: `${manager?.name ?? ""} asks: may ${coder.name} use Slack?`,
+        floorId: coder.floorId,
+        actions: [
+          { id: mcpAccessActions.accept, label: "Accept", needsProof: true },
+          { id: mcpAccessActions.decline, label: "Decline" },
+        ],
+      });
+      expect(notice.details).toContain("To read the build channel.");
+      expect(await names()).toEqual([requestMcpAccessTool]);
+
+      const act = (
+        action: string,
+        more: object = {},
+        noticeId = notice.id,
+        headers?: Record<string, string>,
+      ) =>
+        at.send(
+          "POST",
+          `/api/notices/${noticeId}/act`,
+          { action, ...more },
+          headers,
+        );
+      // Giving access needs the Owner's password, and no key's session has it.
+      expect((await act(mcpAccessActions.accept)).statusCode).toBe(403);
+      expect(
+        (await act(mcpAccessActions.accept, { currentPassword: "wrong" }))
+          .statusCode,
+      ).toBe(422);
+      const session = await keySession(
+        at.server,
+        await at.apiKey("laptop", "proxy_and_ui"),
+      );
+      expect(
+        (await act(mcpAccessActions.accept, proof, notice.id, session))
+          .statusCode,
+      ).toBe(403);
+      expect(await at.mcp.serves(coder.id)).toBe("ask");
+
+      expect((await act(mcpAccessActions.accept, proof)).statusCode).toBe(200);
+      expect(await at.mcp.serves(coder.id)).toBe("use");
+      expect(await names()).toEqual(["slack__read_messages"]);
+      const [server] = (await at.overview()).servers;
+      expect(server?.access.map(({ caller }) => caller)).toEqual([
+        { kind: "agent", id: coder.id },
+      ]);
+
+      // Declined, or taken off the board, nothing is given.
+      await at.allow(id, coder, false);
+      await ask("Again.");
+      const second = await at.notice("use Slack?");
+      expect(
+        (await act(mcpAccessActions.decline, {}, second.id)).statusCode,
+      ).toBe(200);
+      expect(await at.mcp.serves(coder.id)).toBe("ask");
+      expect((await ask("Please.")).isError).toBe(true);
+      const boss = await at.client(
+        (await at.agentKey(manager?.id ?? "")) ?? "",
+      );
+      await boss.callTool(requestMcpAccessTool, {
+        server: "Slack",
+        reason: "To tell the team.",
+      });
+      const own = await at.notice("may I use Slack?");
+      await at.ok("POST", `/api/notices/${own.id}/dismiss`, {});
+      expect(await at.mcp.serves(manager?.id ?? "")).toBe("ask");
+      // Its server gone, a request's Notice goes too.
+      const { server: wiki } = mcpServerAddedSchema.parse(
+        await at.ok("POST", "/api/mcp-servers", {
+          ...proof,
+          name: "Wiki",
+          url: fake.url,
+          auth: { kind: "none" },
+        }),
+      );
+      await client.callTool(requestMcpAccessTool, {
+        server: "Wiki",
+        reason: "To read it.",
+      });
+      await at.notice("use Wiki?");
+      await at.ok("DELETE", `/api/mcp-servers/${wiki.id}`);
+      expect(
+        noticeListSchema.parse(await at.ok("GET", "/api/notices")).notices,
+      ).toEqual([]);
+      expect(at.problems).toEqual([]);
+    },
+  );
+
+  postgresTest(
+    "saves a server's Advanced Configuration with a proof, sealed, and never shows a secret (§6.7)",
+    async ({ database }) => {
+      const store = databaseMcpServerStore(database.db);
+      const at = await office({ stores: databaseStores(database.db), store });
+      const fake = await at.fake();
+      const { id } = await at.add(fake.url);
+      expect((await at.detail(id)).advanced).toEqual({
+        headers: [],
+        query: [],
+        body: null,
+      });
+      const secret = "adv-secret-0123456789";
+      const advanced = {
+        headers: [
+          { name: "X-Api-Key", value: secret, secret: true },
+          { name: "X-Team", value: "web", secret: false },
+        ],
+        query: [{ name: "region", value: "eu", secret: false }],
+        body: { format: "json", text: '{"tenant":"office"}' },
+      };
+      const path = `/api/mcp-servers/${id}`;
+      expect((await at.send("PATCH", path, { advanced })).statusCode).toBe(403);
+      await at.ok("PATCH", path, { ...proof, advanced });
+      const last = fake.requests.at(-1);
+      expect(last?.headers).toMatchObject({
+        "x-api-key": secret,
+        "x-team": "web",
+      });
+      expect(last?.query).toBe("?region=eu");
+      expect(JSON.parse(last?.body ?? "")).toMatchObject({
+        tenant: "office",
+        method: "tools/list",
+      });
+      const shown = await at.detail(id);
+      expect(shown.advanced?.headers.map(({ value }) => value)).toEqual([
+        null,
+        "web",
+      ]);
+      const [kept] = await store.list();
+      expect(kept?.advanced).toMatch(/^aio1:/);
+      expect(
+        JSON.stringify([shown, await at.overview(), at.logged, kept]),
+      ).not.toContain(secret);
+
+      for (const [bad, status] of [
+        [
+          { ...advanced, headers: [{ ...advanced.headers[1], name: "Host" }] },
+          400,
+        ],
+        [{ ...advanced, headers: [{ name: "X-New", secret: true }] }, 422],
+      ] as const) {
+        const response = await at.send("PATCH", path, {
+          ...proof,
+          advanced: bad,
+        });
+        expect(response.statusCode, response.body).toBe(status);
+      }
+      // None again.
+      await at.ok("PATCH", path, {
+        ...proof,
+        advanced: { headers: [], query: [], body: null },
+      });
+      expect(fake.requests.at(-1)?.headers).not.toHaveProperty("x-api-key");
+    },
+  );
 
   it("raises one Notice for a server that stops working, and closes it", async () => {
     const at = await office();

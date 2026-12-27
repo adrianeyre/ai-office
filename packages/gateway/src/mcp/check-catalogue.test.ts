@@ -169,7 +169,13 @@ describe("a sign-in on another host (FR-280)", () => {
       fetch: fetchTo,
       publicUrl: "https://office.example",
     }).prepare(
-      { id: "one", service: id, url, oauth: null } as McpServerRecord,
+      {
+        id: "one",
+        service: id,
+        url,
+        oauth: null,
+        advanced: null,
+      } as McpServerRecord,
       { clientId: "own" },
       undefined,
     );

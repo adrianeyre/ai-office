@@ -1,6 +1,7 @@
-import type { McpToolDefinition } from "@ai-office/shared";
+import type { McpAdvanced, McpToolDefinition } from "@ai-office/shared";
 import { z } from "zod";
 
+import { requestAs } from "./advanced.ts";
 import { McpError, fetchError } from "./errors.ts";
 import { readDetails, readEvents, readText, send } from "./http.ts";
 import { headerText, paramHeaders, paramHeadersOf } from "./param-headers.ts";
@@ -33,6 +34,8 @@ export interface McpTarget {
   readonly token: string | undefined;
   /** The version it last answered in; null when not known. */
   readonly protocolVersion: string | null;
+  /** What the Owner has sent with every request; none, if absent. */
+  readonly advanced?: McpAdvanced;
 }
 
 /** A tool as a server lists it. */
@@ -263,23 +266,26 @@ export function createMcpClient(options: McpClientOptions): McpClient {
   ): Promise<{ result: Record<string, unknown>; response: Response }> => {
     lastId += 1;
     const id = lastId;
-    const response = await send(options.fetch, target.url, {
+    const sent = await requestAs(target.url, target.advanced, {
+      jsonrpc: "2.0",
+      ...(message.notification === true ? {} : { id }),
+      method: message.method,
+      ...(message.params === undefined ? {} : { params: message.params }),
+    });
+    const response = await send(options.fetch, sent.url, {
       method: "POST",
       headers: {
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
         "user-agent": `ai-office/${clientInfo.version}`,
+        // The Owner's own come before what MCP and the sign-in need.
+        ...sent.headers,
+        "content-type": sent.contentType,
+        accept: "application/json, text/event-stream",
         ...headers,
         ...(target.token === undefined
           ? {}
           : { authorization: `Bearer ${target.token}` }),
       },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        ...(message.notification === true ? {} : { id }),
-        method: message.method,
-        ...(message.params === undefined ? {} : { params: message.params }),
-      }),
+      body: sent.body,
       signal,
     });
     const { status } = response;

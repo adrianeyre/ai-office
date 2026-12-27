@@ -67,12 +67,16 @@ export interface FakeMcpServerOptions {
   readonly oauth?: FakeOAuth;
   /** Whether it answers in a stream. */
   readonly stream?: boolean;
+  /** Finds the MCP message in a body that is more than the message. */
+  readonly unwrap?: (request: FakeRequest) => string;
   readonly port?: number;
 }
 
 export interface FakeRequest {
   readonly method: string;
   readonly path: string;
+  /** The query of its address, from its `?`; empty without one. */
+  readonly query: string;
   readonly headers: IncomingMessage["headers"];
   readonly body: string;
 }
@@ -540,14 +544,18 @@ export async function startFakeMcpServer(
     request.on("end", () => {
       const body = Buffer.concat(chunks).toString("utf8");
       const url = new URL(request.url ?? "/", origin);
-      requests.push({
+      const had: FakeRequest = {
         method: request.method ?? "",
         path: url.pathname,
+        query: url.search,
         headers: request.headers,
         body,
-      });
+      };
+      requests.push(had);
       if (url.pathname === "/mcp") {
-        mcp(request, response, body).catch(() => response.destroy());
+        const message =
+          request.method === "POST" ? (options.unwrap?.(had) ?? body) : body;
+        mcp(request, response, message).catch(() => response.destroy());
       } else if (!signIn(request, response, url, body)) {
         response.writeHead(404).end();
       }

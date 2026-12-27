@@ -280,6 +280,14 @@ export {
   type McpCallsOptions,
 } from "./mcp/calls.ts";
 export {
+  createMcpAccessRequests,
+  withAccessRequests,
+  type McpAccessQuestion,
+  type McpAccessRequests,
+  type McpAccessRequestsOptions,
+  type McpAskingAgent,
+} from "./mcp/access-requests.ts";
+export {
   databaseMcpServerStore,
   memoryMcpServerStore,
   type McpServerStore,

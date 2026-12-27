@@ -139,10 +139,11 @@ export interface GatewayAccess {
   /** The Agent's own Gateway Key. */
   readonly key: string;
   /**
-   * Whether the Agent may use any MCP Server, and so is told of the
-   * Gateway's MCP address (MCP Servers PRD, FR-294); not, if absent.
+   * What the Agent is told of the Gateway's MCP address for (MCP Servers
+   * PRD, FR-294): to `use` an MCP Server it is allowed, or only to `ask` for
+   * one, which waits for nobody. Not told, if absent.
    */
-  readonly mcp?: boolean;
+  readonly mcp?: "use" | "ask";
 }
 
 /** What a sandbox's model calls are for (FR-42), and their session. */
@@ -226,7 +227,7 @@ export function gatewayModelEnvironment(
     ANTHROPIC_BASE_URL: access.url,
     ANTHROPIC_AUTH_TOKEN: access.key,
     // The same key, by the name its MCP server's headers read it by.
-    ...(access.mcp === true ? { AI_OFFICE_GATEWAY_KEY: access.key } : {}),
+    ...(access.mcp !== undefined ? { AI_OFFICE_GATEWAY_KEY: access.key } : {}),
     // Claude Code's `Name: Value` lines, one per header.
     ANTHROPIC_CUSTOM_HEADERS: Object.entries(attributionHeaders(attribution))
       .map(([name, value]) => `${name}: ${value}`)
@@ -304,7 +305,7 @@ export function opencodeModelEnvironment(
           models: { [model]: { name: model } },
         },
       },
-      ...(access.mcp === true ? { mcp: opencodeOfficeMcp(access) } : {}),
+      ...(access.mcp !== undefined ? { mcp: opencodeOfficeMcp(access) } : {}),
     }),
   };
 }
