@@ -794,6 +794,23 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     tokens: 1_912_400,
     reason: "",
   },
+  "bottleneck_report.written": {
+    type: "bottleneck_report.written",
+    version: 1,
+    floorId: "web-shop",
+    reportId: 4,
+    week: "2026-12-14",
+    issues: 12,
+    suggestion: "add_agent",
+    judged: null,
+  },
+  "bottleneck_report.applied": {
+    type: "bottleneck_report.applied",
+    version: 1,
+    floorId: "web-shop",
+    reportId: 4,
+    change: "Add an Agent to the QA Role, making 2.",
+  },
   "security_alert.filed": {
     type: "security_alert.filed",
     version: 1,

@@ -5223,3 +5223,41 @@ export const mcpCalls = pgTable(
     ),
   ],
 );
+
+// Each Floor's weekly Bottleneck Reports (its own PRD, FR-516 to FR-526),
+// one a week, kept until their Floor is deleted. What was suggested, what
+// the Owner applied, and which later report judged it.
+export const bottleneckReports = pgTable(
+  "bottleneck_reports",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    /** The Monday the week began on. */
+    week: text("week").notNull(),
+    writtenAt: timestamp("written_at", { withTimezone: true }).notNull(),
+    figures: jsonb("figures").notNull(),
+    /** Null when it suggests nothing, and why in `noSuggestion`. */
+    suggestion: jsonb("suggestion"),
+    noSuggestion: text("no_suggestion").notNull(),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    /** The `config.changed` event applying it made. */
+    appliedEventId: bigint("applied_event_id", { mode: "number" }),
+    /** The Agent applying it added. */
+    appliedAgentId: text("applied_agent_id"),
+    /** When a later report judged it. */
+    judgedAt: timestamp("judged_at", { withTimezone: true }),
+    /** What this report says of an earlier one's suggestion. */
+    verdict: jsonb("verdict"),
+  },
+  (table) => [
+    uniqueIndex("bottleneck_reports_week").on(table.floorId, table.week),
+    check(
+      "bottleneck_reports_applied",
+      sql`(${table.appliedAt} IS NULL OR ${table.suggestion} IS NOT NULL) AND (${table.judgedAt} IS NULL OR ${table.appliedAt} IS NOT NULL)`,
+    ),
+  ],
+);

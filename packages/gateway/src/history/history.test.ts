@@ -824,6 +824,25 @@ const cases: Case[] = [
         },
       ];
       expect(await usage()).toEqual(expected);
+      // A stretch of time alone (Bottleneck Report PRD, FR-518).
+      const all = await store.issueUsageBetween(
+        "web-shop",
+        4,
+        new Date(0),
+        new Date("2100-01-01T00:00:00Z"),
+      );
+      expect(all).toEqual({ tokens: 219, estimatedCostUsd: 0.885 });
+      expect(
+        await store.issueUsageBetween(
+          "web-shop",
+          4,
+          new Date(0),
+          at("02T00:00:00.000"),
+        ),
+      ).not.toEqual(all);
+      expect(
+        await store.issueUsageBetween("web-shop", 4, new Date(0), new Date(1)),
+      ).toEqual({ tokens: 0, estimatedCostUsd: 0 });
       // The 1st's request is deleted: what it used is still counted.
       expect(await store.deleteBefore(at("02T00:00:00.000"))).toBe(1);
       expect(await usage()).toEqual(expected);

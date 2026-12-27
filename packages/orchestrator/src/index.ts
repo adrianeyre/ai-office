@@ -1698,3 +1698,14 @@ export {
   type BackupSettingsRecord,
   type BackupStore,
 } from "./backups/store.ts";
+export {
+  BottleneckReportError,
+  createBottleneckReports,
+  type BottleneckReportsOptions,
+  type BottleneckReportsService,
+} from "./bottleneck-reports/bottleneck-reports.ts";
+export {
+  databaseBottleneckReportStore,
+  memoryBottleneckReportStore,
+  type BottleneckReportStore,
+} from "./bottleneck-reports/store.ts";

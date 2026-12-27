@@ -189,6 +189,11 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "Trying another Model, instructions or Skills for a coder on finished issues.",
   ),
   onFloor(
+    "bottleneck-reports",
+    "Bottleneck Reports",
+    "Where issues wait each week, and one suggested change.",
+  ),
+  onFloor(
     "floor-skills",
     "Skills",
     "Which Skills this Floor's Agents may use.",

@@ -188,6 +188,11 @@ import {
   type CoderTrialStore,
 } from "./coder-trials/store.ts";
 import {
+  databaseBottleneckReportStore,
+  memoryBottleneckReportStore,
+  type BottleneckReportStore,
+} from "./bottleneck-reports/store.ts";
+import {
   databaseReviewerTrialStore,
   memoryReviewerTrialStore,
   type ReviewerTrialStore,
@@ -330,6 +335,8 @@ export interface OfficeStores {
   readonly requestInbox: RequestInboxStore;
   readonly reviewerTrials: ReviewerTrialStore;
   readonly coderTrials: CoderTrialStore;
+  /** Each Floor's weekly Bottleneck Reports (FR-526). */
+  readonly bottleneckReports: BottleneckReportStore;
   /** Office Search's index (Office search PRD, FR-360). */
   readonly search: OfficeSearchStore;
   /** Each Floor's Hooks and their runs (Guidelines PRD, FR-118 to FR-121). */
@@ -417,6 +424,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   requestInbox: databaseRequestInboxStore(db),
   reviewerTrials: databaseReviewerTrialStore(db),
   coderTrials: databaseCoderTrialStore(db),
+  bottleneckReports: databaseBottleneckReportStore(db),
   search: databaseOfficeSearchStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
@@ -523,6 +531,7 @@ export function memoryStores(): OfficeStores & {
     requestInbox: memoryRequestInboxStore(),
     reviewerTrials: memoryReviewerTrialStore(),
     coderTrials: memoryCoderTrialStore(),
+    bottleneckReports: memoryBottleneckReportStore(),
     search: memoryOfficeSearchStore({
       floors,
       managerChat,

@@ -77,6 +77,8 @@ import {
   createCorrections,
   createOfficeSearch,
   createCoderTrials,
+  createBottleneckReports,
+  createFloors,
   createReviewerTrials,
   createSealedAttempts,
   createTestRunner,
@@ -1970,6 +1972,32 @@ export async function startOffice(
           },
         }),
   });
+  // Where each Floor's issues waited, once a week (Bottleneck Report PRD,
+  // FR-516): from the event log and the request history alone.
+  const bottleneckReports = createBottleneckReports({
+    store: stores.bottleneckReports,
+    floors: stores.floors,
+    agents: stores.agents,
+    roles: stores.roles,
+    scorecards: stores.scorecards,
+    events,
+    notices,
+    usage: (floorId, issue, from, to) =>
+      requestStore.issueUsageBetween(floorId, issue, from, to),
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    settings: {
+      floors: createFloors({
+        store: stores.floors,
+        github,
+        events,
+        agents: stores.agents,
+      }),
+      agents,
+    },
+    onError: (error) => {
+      logger.warn({ err: error }, "A Bottleneck Report went wrong.");
+    },
+  });
   // Pull requests' Previews (Seeing the change PRD, ADR 0025): their own
   // containers, beside the Agents' sandboxes and not counted with them.
   const previews = createPreviews({
@@ -1998,6 +2026,7 @@ export async function startOffice(
     securityAlerts,
     reviewerTrials,
     coderTrials,
+    bottleneckReports,
     officeSearch,
     previews,
     previewSuggestions: createPreviewSuggestions({
@@ -3134,6 +3163,7 @@ export async function startOffice(
     await officeSearch.stop();
     await reviewerTrials.stop();
     await coderTrials.stop();
+    await bottleneckReports.stop();
     await skillSources.stop();
     capEnforcement.stop();
     spendCaps.stop();
@@ -3250,6 +3280,7 @@ export async function startOffice(
   correctionRuns.start();
   securityAlerts.start();
   officeSearch.start();
+  bottleneckReports.start();
   // One the last stop cut short reports what it finished.
   await reviewerTrials.recover().catch((error: unknown) => {
     logger.warn({ err: error }, "A Reviewer Trial cut short was not ended.");

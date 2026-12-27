@@ -132,6 +132,17 @@ export interface RequestHistoryStore {
    * FR-126). Requests made by no Agent are left out.
    */
   issueUsage(floorId: string, issue: number): Promise<IssueUsageRow[]>;
+  /**
+   * What Agents' requests naming an issue, started in [`from`, `to`), used
+   * together (Bottleneck Report PRD, FR-518). Only of requests still kept:
+   * those retention deleted are held a day at a time, too coarse for this.
+   */
+  issueUsageBetween(
+    floorId: string,
+    issue: number,
+    from: Date,
+    to: Date,
+  ): Promise<{ readonly tokens: number; readonly estimatedCostUsd: number }>;
 }
 
 /** What an issue's requests used, by one Agent with one Model. */
@@ -569,6 +580,22 @@ export function memoryRequestHistoryStore(): RequestHistoryStore & {
         }
       }
       return Promise.resolve([...rows.values()]);
+    },
+    issueUsageBetween(floorId, issue, from, to) {
+      const used = { tokens: 0, estimatedCostUsd: 0 };
+      for (const request of requests) {
+        if (
+          request.floorId === floorId &&
+          request.issue === issue &&
+          request.agentId !== null &&
+          request.startedAt >= from &&
+          request.startedAt < to
+        ) {
+          used.tokens += tokensOf(request);
+          used.estimatedCostUsd += request.estimatedCostUsd ?? 0;
+        }
+      }
+      return Promise.resolve(used);
     },
     issueUsage(floorId, issue) {
       const rows = new Map<string, IssueUsageRow>();
@@ -1019,6 +1046,31 @@ export function databaseRequestHistoryStore(db: Database): RequestHistoryStore {
         addAnalytics(all, row);
       }
       return [...all.values()];
+    },
+
+    async issueUsageBetween(floorId, issue, from, to) {
+      const [used] = await db
+        .select({
+          tokens:
+            sql<string>`coalesce(sum(coalesce(${gatewayRequests.inputTokens}, 0) + coalesce(${gatewayRequests.outputTokens}, 0)), 0)`.mapWith(
+              Number,
+            ),
+          estimatedCostUsd:
+            sql<string>`coalesce(sum(${gatewayRequests.estimatedCostUsd}), 0)`.mapWith(
+              Number,
+            ),
+        })
+        .from(gatewayRequests)
+        .where(
+          and(
+            eq(gatewayRequests.floorId, floorId),
+            eq(gatewayRequests.issue, issue),
+            isNotNull(gatewayRequests.agentId),
+            gte(gatewayRequests.startedAt, from),
+            lt(gatewayRequests.startedAt, to),
+          ),
+        );
+      return used ?? { tokens: 0, estimatedCostUsd: 0 };
     },
 
     async issueUsage(floorId, issue) {

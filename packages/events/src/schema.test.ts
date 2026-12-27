@@ -56,6 +56,7 @@ describe("officeEventSchema", () => {
         "sandbox",
         "coder_trial",
         "reviewer_trial",
+        "bottleneck_report",
         "security_alert",
         "sign_in",
         "signed_out",
