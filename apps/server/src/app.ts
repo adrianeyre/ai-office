@@ -122,6 +122,7 @@ import {
   type ChatRepositoryFiles,
   type ChatTasks,
   type ManagerChat,
+  type ManagerScreen,
   type StatusUpdates,
   type ModelClient,
   type GuidelineApprovals,
@@ -249,6 +250,11 @@ import { registerProductionWatchRoutes } from "./production-watch/routes.ts";
 import { registerOutcomeRoutes } from "./outcome-checks/routes.ts";
 import { registerStagedRolloutRoutes } from "./staged-rollouts/routes.ts";
 import { registerReleaseRoutes } from "./releases/routes.ts";
+import { registerManagerScreenRoutes } from "./manager-screen/routes.ts";
+import {
+  registerNewProductRoutes,
+  type ProductSteps,
+} from "./new-products/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
 import { registerMemoryRoutes } from "./memory/routes.ts";
 import {
@@ -563,6 +569,10 @@ export interface AppOptions {
    * without it, the route answers 503.
    */
   readonly sendBacks?: Pick<OwnerSendBacks, "sendBack">;
+  /** The Manager Screen (its PRD); without it, its routes answer 503. */
+  readonly managerScreen?: ManagerScreen;
+  /** Products set up from an idea; without it, their routes answer 503. */
+  readonly newProducts?: ProductSteps;
   /**
    * The office-wide and Role memory (FR-54, FR-55). Made from `stores` and
    * `redactor` when not given.
@@ -1555,6 +1565,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         now,
       }),
   });
+  registerManagerScreenRoutes(app, { screen: options.managerScreen });
+  registerNewProductRoutes(app, { products: options.newProducts });
   registerManagerChatRoutes(app, {
     chat: managerChat,
     heartbeatMs: options.heartbeatMs ?? 15_000,

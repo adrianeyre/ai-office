@@ -7,7 +7,11 @@ import {
 } from "@ai-office/shared";
 
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
-import type { BatchRecord, BatchStore } from "../batches/store.ts";
+import {
+  messageOfBatch,
+  type BatchRecord,
+  type BatchStore,
+} from "../batches/store.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import type { WorkItem, WorkQueueStore } from "../work/store.ts";
 import type { ResearchRun } from "./requests.ts";
@@ -197,7 +201,7 @@ export function createChatTasks(options: ChatTasksOptions): ChatTasks {
       const since = now().getTime() - finishedTaskMs;
       const chatBatches = (await batches.list(floorId, recentBatches)).filter(
         (batch) =>
-          batch.chatMessageId !== null &&
+          messageOfBatch(batch) !== null &&
           (batch.finishedAt === null || batch.finishedAt.getTime() >= since),
       );
       const runs = (options.research?.researchRuns(floorId) ?? []).filter(
@@ -248,7 +252,7 @@ export function createChatTasks(options: ChatTasksOptions): ChatTasks {
 
       const tasks: ManagerChatTask[] = [];
       for (const batch of chatBatches) {
-        const messageId = batch.chatMessageId ?? 0;
+        const messageId = messageOfBatch(batch) ?? 0;
         tasks.push(
           ...(await issueTasks(floor, batch, messageId, active, named)),
         );

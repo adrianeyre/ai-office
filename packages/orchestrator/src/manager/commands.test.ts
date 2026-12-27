@@ -1,3 +1,4 @@
+import { startMessage } from "@ai-office/shared";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -413,11 +414,22 @@ describe("a request's own words (ADR 0012)", () => {
       "the login issues, as one pull request",
       "Do them in a single PR.",
       "/goal complete issues 1 to 5 in one PR",
+      // What the Manager Screen's form sends for each answer.
+      startMessage({
+        choice: "build",
+        what: "A basket",
+        onePullRequest: true,
+      }) ?? "",
     ]) {
       expect(asksForOnePullRequest(text), text).toBe(true);
     }
     for (const text of [
       "get issues 1 to 10 done",
+      startMessage({
+        choice: "build",
+        what: "A basket",
+        onePullRequest: false,
+      }) ?? "",
       "one PR per issue",
       "in two PRs",
       "what is a PR?",

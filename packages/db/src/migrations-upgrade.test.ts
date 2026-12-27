@@ -92,6 +92,7 @@ describe("upgrading a database from the previous release", () => {
           "0017_mcp_access_requests_and_advanced.sql",
           "0018_agents_deletable.sql",
           "0019_deployments_and_production_watch.sql",
+          "0020_manager_screen.sql",
         ],
       });
 

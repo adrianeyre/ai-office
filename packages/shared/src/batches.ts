@@ -685,3 +685,24 @@ export const batchErrorCodes = {
 } as const;
 export type BatchErrorCode =
   (typeof batchErrorCodes)[keyof typeof batchErrorCodes];
+
+/**
+ * The start on the Manager Screen that made a Batch of the issues the Owner
+ * ticked (ADR 0034): what they approved, by the summary they read.
+ */
+export const batchStartSchema = z.object({
+  /** The start's id, which starts one piece of work. */
+  id: z.string(),
+  /** The Owner's message in the conversation it is kept as. */
+  messageId: z.number().int().positive(),
+  /** The issues the Owner ticked that the summary said would be worked. */
+  issues: z
+    .array(z.number().int().positive().max(maxIssueNumber))
+    .min(1)
+    .max(maxCommandIssues),
+  /** The most pull requests the summary promised. */
+  pullRequests: z.number().int().positive(),
+  /** The summary's words, as the Owner read them. */
+  summary: z.string().max(1000),
+});
+export type BatchStart = z.infer<typeof batchStartSchema>;

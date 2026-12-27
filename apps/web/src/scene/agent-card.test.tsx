@@ -12,6 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -21,6 +22,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { eventSources, type EventSourceLike } from "../event-stream.ts";
+import { resetManagerScreen } from "../manager-screen/store.ts";
 import { destination } from "./camera-rig.ts";
 import { resetCamera, useCameraStore } from "./camera-store.ts";
 import { floorInspectables } from "./inspectable.ts";
@@ -267,6 +269,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetManagerScreen();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -301,6 +304,13 @@ const facts = () =>
 
 /** Waits until the card has read the Agent, its issue and its tokens. */
 const loaded = async () => {
+  // The Manager opens on the Manager Screen, its card a click away.
+  const [first] = await card().findAllByRole("button", {
+    name: /monitor$|^Back to Ada's card$/,
+  });
+  if (first?.textContent.startsWith("Back") === true) {
+    fireEvent.click(first);
+  }
   await card().findByRole("button", { name: /monitor$/ });
   await waitFor(() => {
     expect(card().queryByText("Reading…")).toBeNull();
@@ -395,14 +405,23 @@ describe("an Agent's card", () => {
     ).toBeTruthy();
   });
 
-  it("opens the Manager chat for the Manager", async () => {
+  it("opens the Manager Screen for the Manager, with its card and the whole conversation a click away", async () => {
     const user = userEvent.setup();
     renderCard("ada");
+    expect(
+      await card().findByRole("heading", {
+        name: "What would you like to do?",
+      }),
+    ).toBeTruthy();
     await loaded();
     await user.click(card().getByRole("button", { name: "Chat with Ada" }));
+    await user.click(
+      await card().findByRole("button", { name: "Whole conversation" }),
+    );
     expect(
       await card().findByRole("log", { name: "Manager chat" }),
     ).toBeTruthy();
+    await user.click(card().getByRole("button", { name: "Tools" }));
     // The Manager's status line, compact, over its chat (a Grilling
     // Session's panel shows the same chat).
     const line = await card().findByLabelText("The Manager's usage");
@@ -417,7 +436,7 @@ describe("an Agent's card", () => {
       expect(line.textContent).toContain("Today 10%");
     });
     expect(
-      card().getByRole("link", { name: "Open the Manager chat" }),
+      card().getByRole("link", { name: "Open it on its own page" }),
     ).toBeTruthy();
     // What can be typed folds away, so the narrow card keeps its box.
     const hint = card().getByText("What you can type");

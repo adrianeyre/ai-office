@@ -1261,6 +1261,9 @@ export function createTriage(options: TriageOptions): Triage {
       noticeId: notice.id,
       role: null,
       candidates: [],
+      questions: judgement.questions.map((question) =>
+        redactor.redactText(question.replaceAll(/\s+/g, " ")),
+      ),
     };
     await store.put(record);
     await publish(record, "unclear");

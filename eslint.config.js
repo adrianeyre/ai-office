@@ -16,6 +16,7 @@ export default defineConfig(
     "**/playwright-report/",
     ".sandcastle/",
     "docs/",
+    "scaffolds/",
     "site/stageshow/",
   ]),
   eslint.configs.recommended,

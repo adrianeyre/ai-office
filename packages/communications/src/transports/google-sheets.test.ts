@@ -608,7 +608,9 @@ describe("the work log", () => {
       ["Action Notice", "Web shop", "", "PR #15 awaiting your approval"],
       ["Info Notice", "Web shop", "", "PR #15 merged"],
     ]);
-    expect(rows[0]?.[10]).toBe(`${publicUrl}/notices?notice=notice-9`);
+    expect(rows[0]?.[10]).toBe(
+      `${publicUrl}/floors/web-shop/manager?decision=notice%3Anotice-9`,
+    );
 
     const test = await setup.agent.sendTest(quiet.id);
     expect(test).toMatchObject({ delivered: true, error: null });

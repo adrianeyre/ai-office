@@ -29,7 +29,7 @@ test("a key with UI access signs in and is greeted by its nickname; disabled, it
 
   // Signed in with the key, the receptionist greets it by its nickname.
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await page.waitForURL("**/login");
+  await page.waitForURL(/\/login(\?|$)/);
   await page.getByRole("button", { name: "Use an API key instead" }).click();
   await page.getByLabel("API key", { exact: true }).fill(key);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -41,7 +41,7 @@ test("a key with UI access signs in and is greeted by its nickname; disabled, it
   // Disabled, it cannot sign in again.
   await page.getByRole("link", { name: "API Key Management" }).click();
   await page.getByRole("button", { name: "Disable My laptop" }).click();
-  await page.waitForURL("**/login");
+  await page.waitForURL(/\/login(\?|$)/);
   await page.getByRole("button", { name: "Use an API key instead" }).click();
   await page.getByLabel("API key", { exact: true }).fill(key);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -75,7 +75,7 @@ test("a second Owner password signs someone else in, greeted by their nickname",
   await expect(sam.getByRole("status")).toHaveText("Saved.");
 
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await page.waitForURL("**/login");
+  await page.waitForURL(/\/login(\?|$)/);
   await page.getByLabel("Password").fill("Correct-Horse-Battery-9");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL((url) => url.pathname === "/");

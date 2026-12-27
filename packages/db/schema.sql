@@ -202,6 +202,7 @@ CREATE TABLE "batches" (
 	"first_forecast" jsonb,
 	"goal" jsonb,
 	"scheduled" boolean DEFAULT false NOT NULL,
+	"start" jsonb,
 	CONSTRAINT "batches_status" CHECK ("batches"."status" IN ('awaiting_approval', 'in_progress', 'finished')),
 	CONSTRAINT "batches_issues" CHECK (cardinality("batches"."issues") BETWEEN 1 AND 50),
 	CONSTRAINT "batches_started" CHECK (("batches"."status" = 'awaiting_approval') = ("batches"."started_at" IS NULL)),
@@ -855,6 +856,7 @@ CREATE TABLE "issue_triage" (
 	"triaged_at" timestamp with time zone NOT NULL,
 	"answers" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"match" jsonb,
+	"questions" jsonb,
 	CONSTRAINT "issue_triage_floor_id_issue_pk" PRIMARY KEY("floor_id","issue"),
 	CONSTRAINT "issue_triage_issue" CHECK ("issue_triage"."issue" > 0),
 	CONSTRAINT "issue_triage_size" CHECK ("issue_triage"."size" IS NULL OR "issue_triage"."size" IN ('small', 'medium', 'large')),
@@ -961,6 +963,7 @@ CREATE TABLE "manager_chat_messages" (
 	"grilling_round" integer,
 	"compaction" jsonb,
 	"tools" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"about" jsonb,
 	"created_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "manager_chat_messages_kind" CHECK ("manager_chat_messages"."kind" IN ('owner', 'command', 'hint', 'reply', 'error', 'report', 'grilling', 'clear', 'summary', 'plan', 'progress')),
 	CONSTRAINT "manager_chat_messages_grilling_round" CHECK ("manager_chat_messages"."grilling_round" IS NULL OR ("manager_chat_messages"."grilling_session_id" IS NOT NULL AND "manager_chat_messages"."grilling_round" > 0)),
@@ -999,6 +1002,23 @@ CREATE TABLE "manager_decisions" (
 	CONSTRAINT "manager_decisions_issue" CHECK ("manager_decisions"."issue" > 0),
 	CONSTRAINT "manager_decisions_action" CHECK ("manager_decisions"."action" IN ('retry', 'reassign', 'relabel', 'pause', 'escalate')),
 	CONSTRAINT "manager_decisions_trigger" CHECK ("manager_decisions"."trigger" IN ('stalled', 'failing', 'near_cap'))
+);
+
+CREATE TABLE "manager_next_steps" (
+	"message_id" bigint PRIMARY KEY NOT NULL,
+	"step" text NOT NULL,
+	"label" text NOT NULL,
+	"command" text,
+	"chosen_at" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "manager_starts" (
+	"id" text PRIMARY KEY NOT NULL,
+	"floor_id" text NOT NULL,
+	"choice" text NOT NULL,
+	"command" text,
+	"message_id" bigint,
+	"created_at" timestamp with time zone NOT NULL
 );
 
 CREATE TABLE "mcp_access_requests" (
@@ -1189,6 +1209,24 @@ CREATE TABLE "model_prices" (
 	CONSTRAINT "model_prices_model_source_pk" PRIMARY KEY("model","source"),
 	CONSTRAINT "model_prices_source" CHECK ("model_prices"."source" IN ('published', 'override')),
 	CONSTRAINT "model_prices_not_negative" CHECK ("model_prices"."input" >= 0 AND "model_prices"."output" >= 0 AND "model_prices"."cache_write" >= 0 AND "model_prices"."cache_read" >= 0)
+);
+
+CREATE TABLE "new_products" (
+	"id" text PRIMARY KEY NOT NULL,
+	"started_on" text NOT NULL,
+	"name" text NOT NULL,
+	"idea" text NOT NULL,
+	"kind" text NOT NULL,
+	"repository" text NOT NULL,
+	"step" text NOT NULL,
+	"floor_id" text,
+	"session_id" bigint,
+	"pull_request" integer,
+	"created_at" timestamp with time zone NOT NULL,
+	"ready_at" timestamp with time zone,
+	"removed_at" timestamp with time zone,
+	CONSTRAINT "new_products_step" CHECK ("new_products"."step" IN ('repository', 'spec', 'scaffold', 'merge', 'ready')),
+	CONSTRAINT "new_products_kind" CHECK ("new_products"."kind" IN ('web-app', 'api-service', 'library', 'static-site'))
 );
 
 CREATE TABLE "notices" (
@@ -2069,6 +2107,9 @@ ALTER TABLE "manager_chat_messages" ADD CONSTRAINT "manager_chat_messages_reply_
 ALTER TABLE "manager_chat_messages" ADD CONSTRAINT "manager_chat_messages_grilling_session_id_grilling_sessions_id_fk" FOREIGN KEY ("grilling_session_id") REFERENCES "public"."grilling_sessions"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "manager_chat_sessions" ADD CONSTRAINT "manager_chat_sessions_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "manager_decisions" ADD CONSTRAINT "manager_decisions_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "manager_next_steps" ADD CONSTRAINT "manager_next_steps_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "manager_starts" ADD CONSTRAINT "manager_starts_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "manager_starts" ADD CONSTRAINT "manager_starts_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "mcp_access_requests" ADD CONSTRAINT "mcp_access_requests_server_id_mcp_servers_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."mcp_servers"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "mcp_server_access" ADD CONSTRAINT "mcp_server_access_server_id_mcp_servers_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."mcp_servers"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "mcp_server_tools" ADD CONSTRAINT "mcp_server_tools_server_id_mcp_servers_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."mcp_servers"("id") ON DELETE cascade ON UPDATE no action;
@@ -2078,6 +2119,9 @@ ALTER TABLE "memory_proposals" ADD CONSTRAINT "memory_proposals_floor_id_floors_
 ALTER TABLE "memory_proposals" ADD CONSTRAINT "memory_proposals_curation_id_memory_curations_id_fk" FOREIGN KEY ("curation_id") REFERENCES "public"."memory_curations"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "merge_breaks" ADD CONSTRAINT "merge_breaks_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "merge_watches" ADD CONSTRAINT "merge_watches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "new_products" ADD CONSTRAINT "new_products_started_on_floors_id_fk" FOREIGN KEY ("started_on") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "new_products" ADD CONSTRAINT "new_products_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "new_products" ADD CONSTRAINT "new_products_session_id_grilling_sessions_id_fk" FOREIGN KEY ("session_id") REFERENCES "public"."grilling_sessions"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "notices" ADD CONSTRAINT "notices_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "outcome_checks" ADD CONSTRAINT "outcome_checks_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "owner_comment_polls" ADD CONSTRAINT "owner_comment_polls_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
@@ -2187,6 +2231,7 @@ CREATE INDEX "manager_chat_messages_floor_idx" ON "manager_chat_messages" USING 
 CREATE INDEX "manager_chat_messages_grilling_idx" ON "manager_chat_messages" USING btree ("grilling_session_id","id");
 CREATE UNIQUE INDEX "manager_decisions_once" ON "manager_decisions" USING btree ("floor_id","key");
 CREATE INDEX "manager_decisions_issue_idx" ON "manager_decisions" USING btree ("floor_id","issue");
+CREATE INDEX "manager_starts_message_idx" ON "manager_starts" USING btree ("message_id");
 CREATE UNIQUE INDEX "mcp_access_requests_one_waiting" ON "mcp_access_requests" USING btree ("server_id","agent_id") WHERE "mcp_access_requests"."status" = 'waiting';
 CREATE INDEX "mcp_access_requests_agent_idx" ON "mcp_access_requests" USING btree ("agent_id","created_at");
 CREATE INDEX "mcp_calls_server_idx" ON "mcp_calls" USING btree ("server_id","started_at");
@@ -2198,6 +2243,7 @@ CREATE INDEX "memory_curations_floor_idx" ON "memory_curations" USING btree ("fl
 CREATE INDEX "memory_proposals_pending_idx" ON "memory_proposals" USING btree ("floor_id","id") WHERE "memory_proposals"."curation_id" IS NULL;
 CREATE UNIQUE INDEX "merge_breaks_one_open" ON "merge_breaks" USING btree ("floor_id") WHERE "merge_breaks"."ended_at" IS NULL;
 CREATE INDEX "merge_breaks_fix_idx" ON "merge_breaks" USING btree ("floor_id","fix_issue");
+CREATE UNIQUE INDEX "new_products_repository_unique" ON "new_products" USING btree (lower("repository")) WHERE "new_products"."removed_at" IS NULL;
 CREATE INDEX "notices_open_idx" ON "notices" USING btree ("created_at") WHERE "notices"."dismissed_at" IS NULL AND "notices"."acted_at" IS NULL;
 CREATE INDEX "notices_floor_id_idx" ON "notices" USING btree ("floor_id","created_at");
 CREATE INDEX "outcome_checks_floor_idx" ON "outcome_checks" USING btree ("floor_id");

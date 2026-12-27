@@ -269,6 +269,30 @@ export {
   type Notices,
   type NoticesOptions,
 } from "./notices/notices.ts";
+export { noticeBody } from "./notices/body.ts";
+export {
+  createManagerScreen,
+  type ManagerScreen,
+  type ManagerScreenOptions,
+} from "./manager-screen/manager-screen.ts";
+export { ManagerScreenError } from "./manager-screen/errors.ts";
+export {
+  databaseManagerScreenStore,
+  memoryManagerScreenStore,
+  type ManagerScreenStore,
+} from "./manager-screen/store.ts";
+export {
+  createNewProducts,
+  NewProductError,
+  type NewProducts,
+  type NewProductsOptions,
+} from "./new-products/new-products.ts";
+export {
+  databaseNewProductStore,
+  memoryNewProductStore,
+  type NewProductStore,
+} from "./new-products/store.ts";
+export { scaffoldFiles, scaffoldsDir } from "./new-products/scaffolds.ts";
 export {
   databaseNoticeStore,
   memoryNoticeStore,

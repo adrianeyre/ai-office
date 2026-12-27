@@ -104,7 +104,12 @@ export interface FakeGitHub extends GitHubApp {
    */
   installRepository(
     fullName: string,
-    options?: { readonly defaultBranch?: string; readonly private?: boolean },
+    options?: {
+      readonly defaultBranch?: string;
+      readonly private?: boolean;
+      /** With no commit and so no branch, as a new one on GitHub. */
+      readonly empty?: boolean;
+    },
   ): Repository;
   /** Removes the repository from the App's installation. */
   uninstallRepository(fullName: string): void;
@@ -1521,6 +1526,42 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
             .map(([name, sha]): Branch => ({ name, sha }))
             .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
         ),
+      isEmpty: () => run(() => state().branches.size === 0),
+      createFirstFile: ({ path, content, message }) =>
+        run(() => {
+          const repo = state();
+          const branch = repo.repository.defaultBranch;
+          if (
+            repo.branches.has(branch) &&
+            treeOf(repo, branch).get(path) !== undefined
+          ) {
+            throw unprocessable('Invalid request. "sha" wasn\'t supplied.');
+          }
+          const parent = repo.branches.get(branch);
+          const sha = newSha();
+          addCommit(
+            repo,
+            sha,
+            {
+              parents: parent === undefined ? [] : [parent],
+              message,
+              author: botLogin,
+              authoredAt: stamp(),
+            },
+            new Map([
+              ...(parent === undefined ? [] : treeOf(repo, parent)),
+              [path, content],
+            ]),
+          );
+          repo.branches.set(branch, sha);
+          recordActivity(repo, {
+            branch,
+            before: parent ?? noCommit,
+            after: sha,
+            actor: botLogin,
+            type: "push",
+          });
+        }),
       compareBranches: (base, head) =>
         run((): BranchComparison => {
           const comparison = compare(state(), base, head);
@@ -2044,7 +2085,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
 
     installRepository(
       fullName,
-      { defaultBranch = "main", private: isPrivate = true } = {},
+      { defaultBranch = "main", private: isPrivate = true, empty = false } = {},
     ) {
       const [owner = "", name = ""] = fullName.split("/");
       if (repositories.has(fullName.toLowerCase())) {
@@ -2056,6 +2097,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
           id: id(),
           account: owner,
           repositorySelection: "selected",
+          htmlUrl: `https://github.com/settings/installations/${owner}`,
         };
         installations.set(owner.toLowerCase(), installation);
       }
@@ -2072,7 +2114,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       const state: RepositoryState = {
         repository,
         installationId: installation.id,
-        branches: new Map([[defaultBranch, initial]]),
+        branches: new Map(empty ? [] : [[defaultBranch, initial]]),
         commits: new Set(),
         history: new Map(),
         trees: new Map(),
@@ -2090,17 +2132,19 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         activity: [],
         nextNumber: 1,
       };
-      addCommit(
-        state,
-        initial,
-        {
-          parents: [],
-          message: "Initial commit",
-          author: owner,
-          authoredAt: stamp(),
-        },
-        new Map(),
-      );
+      if (!empty) {
+        addCommit(
+          state,
+          initial,
+          {
+            parents: [],
+            message: "Initial commit",
+            author: owner,
+            authoredAt: stamp(),
+          },
+          new Map(),
+        );
+      }
       repositories.set(fullName.toLowerCase(), state);
       return { ...repository };
     },

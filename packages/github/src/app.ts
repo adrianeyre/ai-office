@@ -1066,6 +1066,34 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
             sha: object.sha,
           }))
           .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
+      isEmpty: async () => {
+        try {
+          const { data } = await rest.git.listMatchingRefs({
+            owner,
+            repo,
+            ref: "heads/",
+          });
+          return data.length === 0;
+        } catch (error) {
+          const failure = toGitHubError(error);
+          // "Git Repository is empty."
+          if (failure.status === 409) {
+            return true;
+          }
+          throw failure;
+        }
+      },
+      createFirstFile: async ({ path, content, message }) => {
+        await call(() =>
+          rest.repos.createOrUpdateFileContents({
+            owner,
+            repo,
+            path,
+            message,
+            content: Buffer.from(content).toString("base64"),
+          }),
+        );
+      },
       listCommits: async (ref, limit = maxListedCommits) =>
         (
           await call(() =>
@@ -2021,6 +2049,7 @@ export function createGitHubApp(options: GitHubAppOptions): GitHubApp {
       id: installation.id,
       account: installation.account?.login ?? "",
       repositorySelection: installation.repository_selection,
+      htmlUrl: installation.html_url,
     }));
   };
 

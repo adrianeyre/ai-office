@@ -29,6 +29,8 @@ import { eventSources, type EventSourceLike } from "./event-stream.ts";
 import { attachmentProblem, mediaTypeOf } from "./chat-attachments.tsx";
 import { mentionAt, withMention } from "./file-mention-autocomplete.tsx";
 import { withFrame, withToolFrame } from "./manager-chat.tsx";
+import { changeScreen, resetManagerScreen } from "./manager-screen/store.ts";
+import { resetRoundDrafts } from "./grilling-drafts.ts";
 import { createAppRouter } from "./router.tsx";
 
 // The Manager chat (PRD FR-24): the conversation so far, commands answered
@@ -317,6 +319,10 @@ const chatStream = (): FakeStream => {
 
 describe("the Manager chat", () => {
   beforeEach(() => {
+    // On the Manager Screen, the whole conversation: a click from its start.
+    resetManagerScreen();
+    resetRoundDrafts();
+    changeScreen("web-shop", { job: { kind: "conversation" } });
     vi.stubGlobal("scrollTo", vi.fn());
     streams = [];
     vi.spyOn(eventSources, "open").mockImplementation((url) => {
@@ -1052,6 +1058,10 @@ describe("Grilling Sessions in the Manager chat", () => {
   });
 
   beforeEach(() => {
+    // On the Manager Screen, the whole conversation: a click from its start.
+    resetManagerScreen();
+    resetRoundDrafts();
+    changeScreen("web-shop", { job: { kind: "conversation" } });
     vi.stubGlobal("scrollTo", vi.fn());
     streams = [];
     vi.spyOn(eventSources, "open").mockImplementation((url) => {
@@ -1763,6 +1773,10 @@ describe("Grilling Sessions in the Manager chat", () => {
 
 describe("the Manager chat as an agent session (FR-24, ADR 0004)", () => {
   beforeEach(() => {
+    // On the Manager Screen, the whole conversation: a click from its start.
+    resetManagerScreen();
+    resetRoundDrafts();
+    changeScreen("web-shop", { job: { kind: "conversation" } });
     vi.stubGlobal("scrollTo", vi.fn());
     streams = [];
     vi.spyOn(eventSources, "open").mockImplementation((url) => {
@@ -2331,6 +2345,10 @@ describe("the Manager chat as an agent session (FR-24, ADR 0004)", () => {
 
 describe("the Manager's status line (FR-24, FR-32, FR-36, FR-85)", () => {
   beforeEach(() => {
+    // On the Manager Screen, the whole conversation: a click from its start.
+    resetManagerScreen();
+    resetRoundDrafts();
+    changeScreen("web-shop", { job: { kind: "conversation" } });
     vi.stubGlobal("scrollTo", vi.fn());
     streams = [];
     vi.spyOn(eventSources, "open").mockImplementation((url) => {

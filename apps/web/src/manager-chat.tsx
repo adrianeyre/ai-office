@@ -11,7 +11,6 @@ import {
   type ManagerChatToolUse,
 } from "@ai-office/shared";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Paperclip, Send } from "lucide-react";
 import {
   useEffect,
@@ -27,14 +26,11 @@ import {
 
 import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { PageHeader } from "@/components/ui/page-header.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { cn } from "@/lib/utils.ts";
 
-import { FoundMessage } from "./found-in-search.tsx";
-import { AgentLink } from "./agent-link.tsx";
 import { getJson, postJson, readApiError } from "./api.ts";
-import { AvailableSkillList, withSkillCommand } from "./available-skills.tsx";
+import { withSkillCommand } from "./available-skills.tsx";
 import {
   DraftAttachments,
   MessageAttachments,
@@ -45,24 +41,15 @@ import {
   WaitingNote,
   WaitingSweep,
 } from "./chat-pending-reply.tsx";
-import { ChatTaskList, managerChatTasksQuery } from "./chat-task-list.tsx";
+import { managerChatTasksQuery } from "./chat-task-list.tsx";
 import { ToolUses } from "./chat-tool-use.tsx";
-import { useContextUsage } from "./context-usage.tsx";
 import {
   eventSources,
   type EventSourceLike,
   type EventStreamStatus,
 } from "./event-stream.ts";
 import { useFileMentions } from "./file-mention-autocomplete.tsx";
-import { floorQuery } from "./floors.ts";
-import {
-  GrillingBar,
-  GrillingRound,
-  GrillingSessionList,
-  grillingQueryKey,
-} from "./grilling.tsx";
-import { ManagerModelPicker } from "./manager-model-picker.tsx";
-import { ManagerStatusLine } from "./manager-status-line.tsx";
+import { GrillingRound, grillingQueryKey } from "./grilling.tsx";
 import { ReleaseCard, releaseQuery } from "./release-card.tsx";
 import { sessionQuery } from "./session.ts";
 import { useSkillAutocomplete } from "./skill-autocomplete.tsx";
@@ -76,19 +63,17 @@ import { useSkillAutocomplete } from "./skill-autocomplete.tsx";
 // Grilling Session (FR-77), whose rounds are shown as question cards
 // (`grilling.tsx`). `/clear` and `/compact` clear the conversation the
 // Manager's Model is given or replace it with a summary (FR-87), shown as
-// dividers, and the header shows the Manager's status line: its Context
-// Usage, its tokens against its Token Caps and its subscription's plan
-// usage (`manager-status-line.tsx`). This 2D page
-// holds the panel; the Manager's glass office in the 3D office will open
-// the same one.
+// dividers. The Manager Screen (`manager-screen/`) lays out what is here:
+// the conversation (`ManagerLog`) and the box (`ManagerComposer`), read and
+// sent through one `useManagerConversation`.
 //
 // The chat is a read-only agent session, as Claude Code is (FR-24, ADR
 // 0004): each reply shows the tools it used, collapsed; the Owner may
 // attach files and images, mention the repository's files with `@`, and
 // send while the Manager is still writing, which interrupts it; a live
 // task list shows the work each request spun off, each task opening its
-// Agent's or Contractor's live view; and the header chooses the Manager's
-// Model and effort. "release" has a release proposed, whose card, under the
+// Agent's or Contractor's live view; and the screen's Tools choose the
+// Manager's Model and effort. "release" has a release proposed, whose card, under the
 // conversation, the Owner edits and approves (`release-card.tsx`).
 
 /** What the file picker offers: the types an attachment may be. */
@@ -327,29 +312,13 @@ function useManagerChatStream(
   return { status, liveTools };
 }
 
-/**
- * What can be typed in the box: shown under it, or, compact, folded under
- * a summary so a narrow panel keeps its room for the conversation.
- */
-function HintText({
-  id,
-  compact,
-  children,
-}: {
-  id: string;
-  compact: boolean;
-  children: ReactNode;
-}) {
-  if (!compact) {
-    return (
-      <p id={id} className="text-xs text-muted-foreground">
-        {children}
-      </p>
-    );
-  }
+/** What can be typed in the box, folded under a summary: **More** lists it. */
+function HintText({ id, children }: { id: string; children: ReactNode }) {
   return (
     <details className="text-xs text-muted-foreground">
-      <summary className="cursor-pointer">What you can type</summary>
+      <summary className="cursor-pointer pointer-coarse:min-h-11 pointer-coarse:content-center">
+        What you can type
+      </summary>
       <p id={id} className="mt-1 break-words">
         {children}
       </p>
@@ -361,7 +330,7 @@ function HintText({
 export const roundPreamble = (text: string): string =>
   text.split(/(?:^|\n)Round \d+: \d+ questions?\./)[0]?.trim() ?? "";
 
-function Message({
+export function Message({
   floorId,
   message,
   managerName,
@@ -568,88 +537,64 @@ export function useChatSender(floorId: string) {
 }
 
 /**
- * The chat itself: the conversation, the reply being written, and a box to
- * write in. The 3D office's glass office reuses it.
+ * A Floor's conversation with its Manager, live: read once for a screen,
+ * and shared by what shows it (`ManagerLog`) and what adds to it
+ * (`ManagerComposer`), wherever a layout puts them.
  */
-/**
- * The Manager's status line, compact, over its chat in a narrow panel (the
- * 3D Office's, a Grilling Session's included).
- */
-function CompactManagerStatus({
-  floorId,
-  manager,
-}: {
-  floorId: string;
-  manager: { readonly id: string; readonly aiProvider: string };
-}) {
-  const { usageOf } = useContextUsage(floorId);
-  return (
-    <ManagerStatusLine
-      floorId={floorId}
-      manager={manager}
-      contextUsage={usageOf(manager.id)}
-      compact
-    />
-  );
-}
-
-export function ManagerChatPanel({
-  floorId,
-  className,
-  insert,
-  compact = false,
-}: {
-  floorId: string;
-  className?: string;
-  /**
-   * For a narrow panel, such as an Agent's card in the Office: what can be
-   * typed folds away under a summary, and the conversation gives up room
-   * first, so the box always fits.
-   */
-  compact?: boolean;
-  /**
-   * A Skill to put in the box as `/name ` (FR-73): each new `seq` puts it
-   * there, in place of a Skill's command already written, and moves focus
-   * to the box.
-   */
-  insert?: { readonly skill: string; readonly seq: number } | undefined;
-}) {
+export function useManagerConversation(floorId: string) {
   const chat = useQuery(managerChatQuery(floorId));
-  const { data: session } = useQuery(sessionQuery);
   const { status, liveTools } = useManagerChatStream(floorId, chat.isSuccess);
   const sender = useChatSender(floorId);
-  const { sending, problem } = sender;
-  const attached = useChatAttachments(floorId);
-  const [text, setText] = useState("");
-  const [caret, setCaret] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const inputId = useId();
-  const hintId = useId();
+  const answering = (chat.data?.pending.length ?? 0) > 0;
+  return {
+    floorId,
+    chat,
+    status,
+    liveTools,
+    sender,
+    answering,
+    name: chat.data?.manager.name ?? "The Manager",
+    /** Sends for a button: never while the Manager is writing. */
+    sendFromCards: async (message: string): Promise<boolean> =>
+      !answering && (await sender.send(message)),
+    /** Whether a button that sends must wait. */
+    held: sender.sending || answering || !sender.ready,
+  };
+}
+export type ManagerConversation = ReturnType<typeof useManagerConversation>;
+
+/** What is being written to the Manager: its text, and the files with it. */
+export interface MessageDraft {
+  readonly text: string;
+  readonly setText: (text: string) => void;
+  readonly attached: ReturnType<typeof useChatAttachments>;
+}
+
+/**
+ * The conversation so far, and the replies being written. `after` is shown
+ * under a message, such as its Next Steps; `children` at its end.
+ */
+export function ManagerLog({
+  conversation,
+  compact = false,
+  className,
+  roundCards = true,
+  after,
+  children,
+}: {
+  conversation: ManagerConversation;
+  compact?: boolean;
+  className?: string;
+  /** Whether a round is answered on its cards here, or beside the log. */
+  roundCards?: boolean;
+  after?: (message: ManagerChatMessage) => ReactNode;
+  children?: ReactNode;
+}) {
+  const { floorId, chat, liveTools, name, answering, held, sendFromCards } =
+    conversation;
   const scroller = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLTextAreaElement>(null);
-  const picker = useRef<HTMLInputElement>(null);
-
-  const inserted = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    if (insert === undefined || inserted.current === insert.seq) {
-      return;
-    }
-    inserted.current = insert.seq;
-    const next = withSkillCommand(input.current?.value ?? "", insert.skill);
-    setText(next);
-    const box = input.current;
-    // Once React has put the text in, and once the Skill's modal that asked
-    // has closed and handed focus back to what opened it.
-    setTimeout(() => {
-      box?.focus();
-      box?.setSelectionRange(next.length, next.length);
-    }, 0);
-  }, [insert]);
-
   const messages = chat.data?.messages ?? [];
   const pending = chat.data?.pending ?? [];
-  const name = chat.data?.manager.name ?? "The Manager";
-  const answering = pending.length > 0;
   const release = useQuery(releaseQuery(floorId)).data?.proposal?.id;
   const content = `${String(release)}:${String(messages.length)}:${pending.map((reply) => reply.text).join("")}:${String(Object.values(liveTools).flat().length)}`;
 
@@ -660,6 +605,145 @@ export function ManagerChatPanel({
       element.scrollTop = element.scrollHeight;
     }
   }, [content]);
+
+  // The latest message asking each round: its cards take the answers.
+  const latestOfRound = new Map<string, number>();
+  for (const message of messages) {
+    if (message.grilling?.round != null) {
+      latestOfRound.set(
+        `${String(message.grilling.sessionId)}:${String(message.grilling.round)}`,
+        message.id,
+      );
+    }
+  }
+  return (
+    <div
+      ref={scroller}
+      role="log"
+      aria-label="Manager chat"
+      tabIndex={0}
+      className={cn(
+        "flex-1 overflow-y-auto rounded-xl border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        compact ? "min-h-24 p-3" : "min-h-48 p-4",
+        className,
+      )}
+    >
+      {chat.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          The chat could not be loaded.
+        </p>
+      )}
+      {chat.isSuccess && messages.length === 0 && !answering && (
+        <p className="text-sm text-muted-foreground">
+          Nothing yet. Write to {name} below.
+        </p>
+      )}
+      <ol className="space-y-4">
+        {messages.map((message) => (
+          <li
+            key={message.id}
+            data-kind={message.kind}
+            className="flex flex-col"
+          >
+            <Message
+              floorId={floorId}
+              message={message}
+              managerName={name}
+              round={
+                message.grilling?.round == null ? undefined : (
+                  <GrillingRound
+                    floorId={floorId}
+                    sessionId={message.grilling.sessionId}
+                    round={message.grilling.round}
+                    interactive={
+                      roundCards &&
+                      latestOfRound.get(
+                        `${String(message.grilling.sessionId)}:${String(message.grilling.round)}`,
+                      ) === message.id
+                    }
+                    disabled={held}
+                    onSend={sendFromCards}
+                  />
+                )
+              }
+            />
+            {after?.(message)}
+          </li>
+        ))}
+        {pending.map((reply) => (
+          <li
+            key={`pending-${String(reply.replyTo)}`}
+            data-kind="pending"
+            aria-busy="true"
+            className="flex flex-col"
+          >
+            <PendingReply name={name} text={reply.text}>
+              <ToolUses tools={liveTools[reply.replyTo] ?? []} live />
+            </PendingReply>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 empty:hidden">
+        <ReleaseCard floorId={floorId} />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** What to put in the box: a Skill's command, or a whole message to finish. */
+export type ComposerInsert = { readonly seq: number } & (
+  { readonly skill: string } | { readonly text: string }
+);
+
+/** The box the Owner writes in, with commands, Skills, `@` files and attachments. */
+export function ManagerComposer({
+  conversation,
+  draft,
+  insert,
+  more,
+}: {
+  conversation: ManagerConversation;
+  draft: MessageDraft;
+  /**
+   * A Skill to put in the box as `/name ` (FR-73): each new `seq` puts it
+   * there, in place of a Skill's command already written, and moves focus
+   * to the box.
+   */
+  insert?: ComposerInsert | undefined;
+  /** A button beside the clip, such as **More**. */
+  more?: ReactNode;
+}) {
+  const { floorId, chat, status, sender, answering, name } = conversation;
+  const { data: session } = useQuery(sessionQuery);
+  const { sending, problem } = sender;
+  const { text, setText, attached } = draft;
+  const [caret, setCaret] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const inputId = useId();
+  const hintId = useId();
+  const input = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+
+  const inserted = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (insert === undefined || inserted.current === insert.seq) {
+      return;
+    }
+    inserted.current = insert.seq;
+    const next =
+      "skill" in insert
+        ? withSkillCommand(input.current?.value ?? "", insert.skill)
+        : insert.text;
+    setText(next);
+    const box = input.current;
+    // Once React has put the text in, and once the Skill's modal that asked
+    // has closed and handed focus back to what opened it.
+    setTimeout(() => {
+      box?.focus();
+      box?.setSelectionRange(next.length, next.length);
+    }, 0);
+  }, [insert, setText]);
 
   const canSend =
     !sending &&
@@ -722,403 +806,137 @@ export function ManagerChatPanel({
     }
   };
 
-  // The latest message asking each round: its cards take the answers.
-  const latestOfRound = new Map<string, number>();
-  for (const message of messages) {
-    if (message.grilling?.round != null) {
-      latestOfRound.set(
-        `${String(message.grilling.sessionId)}:${String(message.grilling.round)}`,
-        message.id,
-      );
-    }
-  }
-  const sendFromCards = async (message: string) =>
-    !answering && (await sender.send(message));
-
   return (
-    <div
+    <form
+      aria-label={`Write to ${name}`}
       className={cn(
-        "flex flex-col gap-3",
-        // Whatever still does not fit scrolls, rather than spilling out.
-        compact && "min-w-0 overflow-y-auto",
-        className,
+        "@container space-y-2 rounded-md",
+        dragging && "outline-2 outline-offset-4 outline-ring outline-dashed",
       )}
+      onSubmit={(event) => {
+        void send(event);
+      }}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes("Files")) {
+          event.preventDefault();
+          setDragging(true);
+        }
+      }}
+      onDragLeave={() => {
+        setDragging(false);
+      }}
+      onDrop={onDrop}
     >
-      {compact && chat.data !== undefined && (
-        <CompactManagerStatus floorId={floorId} manager={chat.data.manager} />
-      )}
-      <GrillingBar
-        floorId={floorId}
-        disabled={sending || answering || !sender.ready}
-        onSend={sendFromCards}
-      />
-      <ChatTaskList floorId={floorId} defaultOpen={!compact} />
-      <div
-        ref={scroller}
-        role="log"
-        aria-label="Manager chat"
-        tabIndex={0}
-        className={cn(
-          "flex-1 overflow-y-auto rounded-xl border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-          compact ? "min-h-24 p-3" : "min-h-48 p-4",
-        )}
-      >
-        {chat.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            The chat could not be loaded.
-          </p>
-        )}
-        {chat.isSuccess && messages.length === 0 && !answering && (
-          <p className="text-sm text-muted-foreground">
-            Nothing yet. Write to {name} below.
-          </p>
-        )}
-        <ol className="space-y-4">
-          {messages.map((message) => (
-            <li
-              key={message.id}
-              data-kind={message.kind}
-              className="flex flex-col"
-            >
-              <Message
-                floorId={floorId}
-                message={message}
-                managerName={name}
-                round={
-                  message.grilling?.round == null ? undefined : (
-                    <GrillingRound
-                      floorId={floorId}
-                      sessionId={message.grilling.sessionId}
-                      round={message.grilling.round}
-                      interactive={
-                        latestOfRound.get(
-                          `${String(message.grilling.sessionId)}:${String(message.grilling.round)}`,
-                        ) === message.id
-                      }
-                      disabled={sending || answering || !sender.ready}
-                      onSend={sendFromCards}
-                    />
-                  )
-                }
-              />
-            </li>
-          ))}
-          {pending.map((reply) => (
-            <li
-              key={`pending-${String(reply.replyTo)}`}
-              data-kind="pending"
-              aria-busy="true"
-              className="flex flex-col"
-            >
-              <PendingReply name={name} text={reply.text}>
-                <ToolUses tools={liveTools[reply.replyTo] ?? []} live />
-              </PendingReply>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-4 empty:hidden">
-          <ReleaseCard floorId={floorId} />
-        </div>
-      </div>
-      <form
-        aria-label={`Write to ${name}`}
-        className={cn(
-          "space-y-2 rounded-md",
-          dragging && "outline-2 outline-offset-4 outline-ring outline-dashed",
-        )}
-        onSubmit={(event) => {
-          void send(event);
-        }}
-        onDragOver={(event) => {
-          if (event.dataTransfer.types.includes("Files")) {
-            event.preventDefault();
-            setDragging(true);
-          }
-        }}
-        onDragLeave={() => {
-          setDragging(false);
-        }}
-        onDrop={onDrop}
-      >
-        <Label htmlFor={inputId}>Message {name}</Label>
-        {compact ? (
-          // Shorter, so the box stays in the panel.
-          <div className="[&_[role=listbox]]:max-h-32">
-            {autocomplete.list}
-            {mentions.list}
-          </div>
-        ) : (
-          <>
-            {autocomplete.list}
-            {mentions.list}
-          </>
-        )}
-        <DraftAttachments drafts={attached.drafts} onRemove={attached.remove} />
-        <div className="flex items-end gap-2">
-          <input
-            ref={picker}
-            type="file"
-            multiple
-            hidden
-            aria-label="Files to attach"
-            accept={chatAttachmentAccept}
-            onChange={(event) => {
-              attached.add([...(event.target.files ?? [])]);
-              event.target.value = "";
-            }}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label="Attach files"
-            title="Attach files or images (or paste or drop them on the box)"
-            disabled={session === undefined || !chat.isSuccess}
-            onClick={() => {
-              picker.current?.click();
-            }}
-          >
-            <Paperclip aria-hidden />
-          </Button>
-          <div className="relative w-full">
-            <WaitingSweep active={answering} />
-            <textarea
-              ref={input}
-              id={inputId}
-              rows={2}
-              value={text}
-              maxLength={maxManagerChatMessageLength}
-              aria-describedby={hintId}
-              {...(answering && {
-                placeholder: `${name} is thinking… Sending now interrupts ${name}.`,
-              })}
-              {...autocomplete.inputProps}
-              {...mentions.inputProps}
-              onChange={(event) => {
-                setText(event.target.value);
-                setCaret(event.target.selectionStart);
-              }}
-              onSelect={(event) => {
-                setCaret(event.currentTarget.selectionStart);
-              }}
-              onPaste={(event) => {
-                const files = [...event.clipboardData.files];
-                if (files.length > 0) {
-                  event.preventDefault();
-                  attached.add(files);
-                }
-              }}
-              onKeyDown={onKeyDown}
-              className="block w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            />
-          </div>
-          <Button type="submit" disabled={!canSend} pending={sending}>
-            <Send aria-hidden />
-            {answering ? "Interrupt and send" : "Send"}
-          </Button>
-        </div>
-        <HintText id={hintId} compact={compact}>
-          AI Office reads these commands itself:{" "}
-          {managerCommandExamples.map((example, index) => (
-            <span key={example}>
-              {index === 0 ? "" : ", "}
-              <code>{example}</code>
-            </span>
-          ))}
-          . <code>/goal</code>, or a request in your own words, has {name}{" "}
-          assign the work to the Agents and start it at once; say{" "}
-          <code>stop</code> to call it off. <code>/skill-name</code> runs one of
-          the Floor&apos;s Skills; type <code>/</code> to choose one.{" "}
-          <code>/grilling</code> starts a Grilling Session. <code>/clear</code>{" "}
-          clears the conversation and <code>/compact</code> replaces it with a
-          summary; decisions, Plans and Batches are kept. Anything else goes to{" "}
-          {name}&apos;s Model, which may choose a Skill itself. Type{" "}
-          <code>@</code> to mention one of the repository&apos;s files; attach
-          images or text files with the clip, or paste or drop them. Enter
-          sends; Shift+Enter starts a new line. Sending while {name} is writing
-          interrupts {name}.
-        </HintText>
-        {attached.problems.length > 0 && (
-          <ul role="alert" className="space-y-0.5 text-sm text-destructive">
-            {attached.problems.map((each) => (
-              <li key={each}>{each}</li>
-            ))}
-          </ul>
-        )}
-        {problem !== undefined && (
-          <p role="alert" className="text-sm text-destructive">
-            {problem}
-          </p>
-        )}
-        <WaitingNote answering={answering} live={status === "open"}>
-          {answering
-            ? `${name} is answering…`
-            : status === "open"
-              ? "Live"
-              : status === "reconnecting"
-                ? "Reconnecting…"
-                : "Connecting…"}
-        </WaitingNote>
-      </form>
-    </div>
-  );
-}
-
-/**
- * The Manager chat's page: who the Manager is, then the chat, with the
- * Floor's Available Skills beside it (FR-73). `skill`, from the address,
- * is put in the box as the page opens, as running a Skill from Admin or
- * the Manager's bookshelf asks; `onSkillTaken` then clears it.
- */
-export function ManagerChatPage({
-  floorId,
-  skill,
-  onSkillTaken,
-  message,
-  onBack,
-}: {
-  floorId: string;
-  skill?: string | undefined;
-  onSkillTaken?: () => void;
-  /** A message to show, as Office Search opens it. */
-  message?: number | undefined;
-  onBack?: () => void;
-}) {
-  const { data: chat, isError } = useQuery(managerChatQuery(floorId));
-  const { data: floor } = useQuery(floorQuery(floorId));
-  const { usageOf } = useContextUsage(floorId);
-  const [insert, setInsert] = useState<
-    { skill: string; seq: number } | undefined
-  >();
-  // The address's Skill, put in the box once each time it names one.
-  const [named, setNamed] = useState<string | undefined>();
-  if (skill !== named) {
-    setNamed(skill);
-    if (skill !== undefined) {
-      setInsert({ skill, seq: (insert?.seq ?? 0) + 1 });
-    }
-  }
-  useEffect(() => {
-    if (skill !== undefined) {
-      onSkillTaken?.();
-    }
-  }, [skill, onSkillTaken]);
-  const skillsId = useId();
-  const sessionsId = useId();
-  const sessions = useChatSender(floorId);
-  // A removed Floor's Manager is deleted with it: only its words are left.
-  const removed = floor?.archivedAt != null;
-  return (
-    <section className="flex h-full flex-col gap-4">
-      <PageHeader
-        title={
-          <>
-            {chat === undefined ? (
-              "Manager chat"
-            ) : (
-              <>
-                Chat with{" "}
-                {removed ? (
-                  chat.manager.name
-                ) : (
-                  <AgentLink floorId={floorId} agentId={chat.manager.id}>
-                    {() => chat.manager.name}
-                  </AgentLink>
-                )}
-              </>
-            )}
-          </>
-        }
-        eyebrow={
-          <Link to="/floor-settings/$floorId" params={{ floorId }}>
-            {floor?.name ?? floorId}
-          </Link>
-        }
-      >
-        {chat !== undefined && !removed && (
-          <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-            The Manager of {floor?.name ?? floorId} · {chat.manager.aiProvider}{" "}
-            {chat.manager.model}
-          </p>
-        )}
-        {chat !== undefined && !removed && (
-          <ManagerStatusLine
-            floorId={floorId}
-            manager={chat.manager}
-            contextUsage={usageOf(chat.manager.id)}
-          >
-            <ManagerModelPicker
-              floorId={floorId}
-              managerId={chat.manager.id}
-              chatQueryKey={managerChatQuery(floorId).queryKey}
-            />
-          </ManagerStatusLine>
-        )}
-        {isError && (
-          <p role="alert" className="text-sm text-destructive">
-            There is no such Floor, or it has no Manager.
-          </p>
-        )}
-        {removed && (
-          <p role="note" className="rounded-md border p-3 text-sm">
-            This Floor is archived: its chat can be read, but not added to.
-          </p>
-        )}
-      </PageHeader>
-      <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        {message === undefined ? (
-          <ManagerChatPanel
-            floorId={floorId}
-            className="h-[70vh]"
-            insert={insert}
-          />
-        ) : (
-          <FoundMessage
-            chat="manager"
-            id={message}
-            name={chat?.manager.name ?? "The Manager"}
-            floorId={floorId}
-            onBack={() => onBack?.()}
-          />
-        )}
-        <aside
-          aria-labelledby={skillsId}
-          className="space-y-2 lg:max-h-[70vh] lg:overflow-y-auto"
+      <Label htmlFor={inputId}>Message {name}</Label>
+      {autocomplete.list}
+      {mentions.list}
+      <DraftAttachments drafts={attached.drafts} onRemove={attached.remove} />
+      {/* Where it is narrow, the box has a row of its own. */}
+      <div className="flex items-end gap-2 @max-md:flex-wrap @max-md:justify-end">
+        <input
+          ref={picker}
+          type="file"
+          multiple
+          hidden
+          aria-label="Files to attach"
+          accept={chatAttachmentAccept}
+          onChange={(event) => {
+            attached.add([...(event.target.files ?? [])]);
+            event.target.value = "";
+          }}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label="Attach files"
+          title="Attach files or images (or paste or drop them on the box)"
+          disabled={session === undefined || !chat.isSuccess}
+          onClick={() => {
+            picker.current?.click();
+          }}
         >
-          <h2 id={skillsId} className="font-semibold">
-            Available Skills
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Open one to read it; run it to put its command in the box.
-          </p>
-          <AvailableSkillList
-            floorId={floorId}
-            onRun={(name) => {
-              setInsert((current) => ({
-                skill: name,
-                seq: (current?.seq ?? 0) + 1,
-              }));
+          <Paperclip aria-hidden />
+        </Button>
+        {more}
+        <div className="relative w-full @max-md:basis-full">
+          <WaitingSweep active={answering} />
+          <textarea
+            ref={input}
+            id={inputId}
+            rows={2}
+            value={text}
+            maxLength={maxManagerChatMessageLength}
+            aria-describedby={hintId}
+            {...(answering && {
+              placeholder: `${name} is thinking… Sending now interrupts ${name}.`,
+            })}
+            {...autocomplete.inputProps}
+            {...mentions.inputProps}
+            onChange={(event) => {
+              setText(event.target.value);
+              setCaret(event.target.selectionStart);
             }}
+            onSelect={(event) => {
+              setCaret(event.currentTarget.selectionStart);
+            }}
+            onPaste={(event) => {
+              const files = [...event.clipboardData.files];
+              if (files.length > 0) {
+                event.preventDefault();
+                attached.add(files);
+              }
+            }}
+            onKeyDown={onKeyDown}
+            className="block w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
           />
-          <h2 id={sessionsId} className="pt-4 font-semibold">
-            Grilling Sessions
-          </h2>
-          <GrillingSessionList
-            floorId={floorId}
-            disabled={
-              sessions.sending ||
-              !sessions.ready ||
-              (chat?.pending.length ?? 0) > 0
-            }
-            onSend={sessions.send}
-          />
-          {sessions.problem !== undefined && (
-            <p role="alert" className="text-sm text-destructive">
-              {sessions.problem}
-            </p>
-          )}
-        </aside>
+        </div>
+        <Button type="submit" disabled={!canSend} pending={sending}>
+          <Send aria-hidden />
+          {answering ? "Interrupt and send" : "Send"}
+        </Button>
       </div>
-    </section>
+      <HintText id={hintId}>
+        AI Office reads these commands itself:{" "}
+        {managerCommandExamples.map((example, index) => (
+          <span key={example}>
+            {index === 0 ? "" : ", "}
+            <code>{example}</code>
+          </span>
+        ))}
+        . <code>/goal</code>, or a request in your own words, has {name} assign
+        the work to the Agents and start it at once; say <code>stop</code> to
+        call it off. <code>/skill-name</code> runs one of the Floor&apos;s
+        Skills; type <code>/</code> to choose one. <code>/grilling</code> starts
+        a Grilling Session. <code>/clear</code> clears the conversation and{" "}
+        <code>/compact</code> replaces it with a summary; decisions, Plans and
+        Batches are kept. Anything else goes to {name}&apos;s Model, which may
+        choose a Skill itself. Type <code>@</code> to mention one of the
+        repository&apos;s files; attach images or text files with the clip, or
+        paste or drop them. Enter sends; Shift+Enter starts a new line. Sending
+        while {name} is writing interrupts {name}.
+      </HintText>
+      {attached.problems.length > 0 && (
+        <ul role="alert" className="space-y-0.5 text-sm text-destructive">
+          {attached.problems.map((each) => (
+            <li key={each}>{each}</li>
+          ))}
+        </ul>
+      )}
+      {problem !== undefined && (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      )}
+      <WaitingNote answering={answering} live={status === "open"}>
+        {answering
+          ? `${name} is answering…`
+          : status === "open"
+            ? "Live"
+            : status === "reconnecting"
+              ? "Reconnecting…"
+              : "Connecting…"}
+      </WaitingNote>
+    </form>
   );
 }
