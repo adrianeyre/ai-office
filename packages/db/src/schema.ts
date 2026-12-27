@@ -5108,3 +5108,56 @@ export const mcpCalls = pgTable(
     ),
   ],
 );
+
+// Runners (Remote sandbox runners PRD, FR-574 to FR-587; ADR 0037): the
+// Owner's other machines that run sandboxes. A Runner's key is kept only as
+// its hash, and so is the code it was enrolled with, which works once.
+// Removing a Runner deletes its row, and so its key.
+export const runners = pgTable("runners", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull().unique("runners_name"),
+  keyHash: text("key_hash").notNull().unique("runners_key_hash"),
+  capacity: integer("capacity").notNull(),
+  enrolledAt: timestamp("enrolled_at", { withTimezone: true }).notNull(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  /** Whether it should be connected: until it is lost or says it stops. */
+  online: boolean("online").notNull().default(false),
+});
+
+export const runnerCodes = pgTable("runner_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  name: text("name").notNull(),
+  capacity: integer("capacity").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+// Each piece of work a Runner holds, on a lease (FR-580, FR-581). Its
+// number is the row's id, so it only ever goes up, whichever Runner has it.
+export const runnerLeases = pgTable(
+  "runner_leases",
+  {
+    number: bigint("number", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    runnerId: text("runner_id")
+      .notNull()
+      .references(() => runners.id, { onDelete: "cascade" }),
+    floorId: text("floor_id").notNull(),
+    issue: integer("issue").notNull(),
+    agentId: text("agent_id").notNull(),
+    stage: text("stage").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** How it ended: null while it runs. */
+    outcome: text("outcome"),
+  },
+  (table) => [
+    index("runner_leases_running")
+      .on(table.runnerId)
+      .where(sql`${table.endedAt} IS NULL`),
+    check(
+      "runner_leases_outcome",
+      sql`(${table.endedAt} IS NULL) = (${table.outcome} IS NULL) AND (${table.outcome} IS NULL OR ${table.outcome} IN ('finished', 'lost', 'removed', 'stopped'))`,
+    ),
+  ],
+);

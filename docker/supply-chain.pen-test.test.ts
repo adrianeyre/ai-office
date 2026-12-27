@@ -117,7 +117,11 @@ describe("I1-4 (H15): images are pinned by tag, not digest", () => {
 });
 
 describe("I1-4 siblings: the development and pen-test stacks, and the images the tests run", () => {
-  const otherStacks = ["docker-compose.dev.yml", "docker/pen-test/compose.yml"];
+  const otherStacks = [
+    "docker-compose.dev.yml",
+    "docker/pen-test/compose.yml",
+    "docker/runner/compose.yml",
+  ];
 
   /** Each `export const …Image = "…"` the test harnesses pull. */
   const testImages = async (): Promise<string[]> => {

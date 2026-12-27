@@ -1,0 +1,135 @@
+# A Runner: another of your machines, running sandboxes for AI Office
+# (Remote sandbox runners PRD, ADR 0037; docs/processes/adding-a-runner.md).
+# docker/runner/start.sh builds the sandbox images and starts this:
+#
+#   docker/runner/start.sh https://ai-office.example.com THE-CODE
+#
+# Nothing here publishes a port. The Runner opens one connection outwards,
+# to AI_OFFICE_URL, and all goes through it, its sandboxes' calls to the AI
+# Gateway included. Everything about a sandbox's network is as in
+# docker-compose.yml: the same relay, the same closed network, and a network
+# of its own for each sandbox, made by the same code.
+name: ai-office-runner
+
+services:
+  # Makes the sandboxes' work directory for the Runner's user (UID 1000):
+  # docker-compose.yml's own service, which says why it refuses what it does.
+  sandbox-dir:
+    image: alpine:3.22.6@sha256:5291449c3df73caf6ed85e649dec1b9e818b39a5d8c871e97afc13e9cd5e8fa8
+    user: root
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        dir=$$SANDBOX_WORK_DIR
+        refuse() {
+          echo "sandbox-dir: $$dir $$1, so it is not taken for the sandboxes' clones. Remove it, or set AI_OFFICE_SANDBOX_DIR to a directory of the app's own." >&2
+          exit 1
+        }
+        if test -h "$$dir"; then
+          refuse "is a symbolic link"
+        elif [ ! -e "$$dir" ]; then
+          mkdir "$$dir"
+        elif [ ! -d "$$dir" ]; then
+          refuse "is not a directory"
+        else
+          owner=$$(stat -c %u "$$dir")
+          if [ "$$owner" = 0 ] && [ -n "$$(ls -A "$$dir")" ]; then
+            refuse "is root's and not empty"
+          elif [ "$$owner" != 0 ] && [ "$$owner" != "$$APP_UID" ]; then
+            refuse "belongs to UID $$owner"
+          fi
+        fi
+        chown -h "$$APP_UID:$$APP_GID" "$$dir"
+        chmod 0700 "$$dir"
+    environment:
+      SANDBOX_WORK_DIR: ${AI_OFFICE_SANDBOX_DIR:-${HOME}/.ai-office/sandboxes}
+      # The app's `node` user and group.
+      APP_UID: "1000"
+      APP_GID: "1000"
+    volumes:
+      - ${AI_OFFICE_SANDBOX_DIR:-${HOME}/.ai-office/sandboxes}:${AI_OFFICE_SANDBOX_DIR:-${HOME}/.ai-office/sandboxes}
+    network_mode: none
+    restart: "no"
+
+  runner:
+    build:
+      context: ../..
+      target: runner
+    image: ai-office-runner:local
+    init: true
+    depends_on:
+      sandbox-dir:
+        condition: service_completed_successfully
+      sandbox-relay:
+        condition: service_started
+    environment:
+      AI_OFFICE_URL: ${AI_OFFICE_URL:?set AI_OFFICE_URL to the address of AI Office}
+      # The Owner's code, needed the first time only.
+      RUNNER_CODE: ${RUNNER_CODE:-}
+      # Once AI Office refuses it, such as when it is removed, it waits, doing
+      # nothing, rather than being started again and again.
+      RUNNER_WAIT_WHEN_REFUSED: "true"
+      # Where the sandbox relay hands on calls to the AI Gateway: on this
+      # stack's own network, and published nowhere.
+      RUNNER_GATEWAY_HOST: 0.0.0.0
+      RUNNER_GATEWAY_PORT: "3047"
+      SANDBOX_NETWORK: ai-office-runner-sandboxes
+      # The same path here as on the machine, whose Docker mounts it.
+      SANDBOX_WORK_DIR: ${AI_OFFICE_SANDBOX_DIR:-${HOME}/.ai-office/sandboxes}
+    # For AI Office on this same machine, such as to try a Runner out.
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    networks:
+      - default
+    # This machine's Docker, which starts the sandboxes: as good as root
+    # here, and the reason a Runner is only for a machine of your own. Set
+    # DOCKER_GID to the group that owns the socket (start.sh does).
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${AI_OFFICE_SANDBOX_DIR:-${HOME}/.ai-office/sandboxes}:${AI_OFFICE_SANDBOX_DIR:-${HOME}/.ai-office/sandboxes}
+      # Its key: keep it, or the machine must be enrolled again.
+      - state:/state
+    group_add:
+      - ${DOCKER_GID:-0}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Longer than it takes to remove its sandboxes.
+    stop_grace_period: 1m
+    restart: unless-stopped
+
+  # As AI Office's own (docker-compose.yml), but handing calls to the AI
+  # Gateway to the Runner, which carries them over its connection.
+  sandbox-relay:
+    image: node:26.10.0-slim@sha256:930557a230abacbc3f4fd9b8648abf8f4bee1e17cb72195dcdfb2f709bc85b33
+    user: node
+    command: ["node", "/relay/relay.ts"]
+    environment:
+      RELAY_GATEWAY: runner:3047
+      SANDBOX_EGRESS_HOSTS: ${SANDBOX_EGRESS_HOSTS:-}
+    volumes:
+      - ../sandbox-relay/relay.ts:/relay/relay.ts:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - default
+      - sandboxes
+    restart: unless-stopped
+
+volumes:
+  state:
+
+networks:
+  # As ai-office-sandboxes, under another name, so that a Runner can share a
+  # machine with AI Office and neither takes the other's networks.
+  sandboxes:
+    name: ai-office-runner-sandboxes
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"

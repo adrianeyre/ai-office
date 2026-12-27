@@ -245,12 +245,14 @@ export interface SandboxRunnerOptions {
    * `tool`, with `mounts` (the Agent's Skills and memory, read-only, and
    * where its screenshots go): Docker with the
    * agent tool's image in production. Whatever else it or Sandcastle adds
-   * to the environment is dropped.
+   * to the environment is dropped. The task says where it may run: some
+   * Stages' sandboxes run on the Owner's Runners too (`placedSandbox`).
    */
   readonly sandbox: (
     environment: SandboxEnvironment,
     tool: AgentTool,
     mounts: readonly SandboxMount[],
+    task: SandboxTask,
   ) => SandboxProvider;
   /**
    * The Skills the task's Agent is given (FR-75), its Floor's repository
@@ -342,6 +344,7 @@ export const dockerSandbox =
     options: {
       images?: Partial<Record<AgentTool, string>>;
       network?: string | undefined;
+      label?: string | undefined;
     } = {},
   ) =>
   (
@@ -362,6 +365,7 @@ export const dockerSandbox =
             })),
           }),
       ...(options.network === undefined ? {} : { network: options.network }),
+      ...(options.label === undefined ? {} : { label: options.label }),
     });
 
 const cut = (text: string): string =>
@@ -901,7 +905,7 @@ export function createSandboxRunner(
             result = await runSandcastle({
               agent: agentTool.provider,
               sandbox: allowListed(
-                options.sandbox(environment, agentTool.tool, mounts),
+                options.sandbox(environment, agentTool.tool, mounts, task),
                 Object.keys(floorSecrets),
               ),
               cwd: workspace,

@@ -1725,6 +1725,22 @@ const backupFailed = event("backup.failed", {
   reason: z.string().min(1),
 });
 
+// Runners (Remote sandbox runners PRD, FR-586): machines enrolled and
+// removed, connected and lost. `leases` is how much work went back.
+const runnerSubject = { runnerId: z.string().min(1), name: z.string().min(1) };
+const runnerEnrolled = event("runner.enrolled", runnerSubject);
+const runnerRemoved = event("runner.removed", {
+  ...runnerSubject,
+  leases: count,
+});
+const runnerConnected = event("runner.connected", runnerSubject);
+const runnerLost = event("runner.lost", {
+  ...runnerSubject,
+  /** Silent for too long, or it stopped or started again itself. */
+  reason: z.enum(["silent", "stopped"]),
+  leases: count,
+});
+
 // The office Skill library (PRD FR-72, FR-76): every add, change and
 // removal. A Skill is named; its contents stay in the library.
 const skillId = z.string().min(1);
@@ -2000,6 +2016,10 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   backupStarted,
   backupPassed,
   backupFailed,
+  runnerEnrolled,
+  runnerRemoved,
+  runnerConnected,
+  runnerLost,
   mcpServerAdded,
   mcpServerRemoved,
   mcpServerCalled,

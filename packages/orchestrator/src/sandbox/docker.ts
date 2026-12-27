@@ -298,6 +298,8 @@ export function dockerProvider(options: {
     readonly readonly?: boolean;
   }[];
   readonly network?: string;
+  /** What to label each container with, to find it by, as `key=value`. */
+  readonly label?: string | undefined;
 }): SandboxProvider {
   return createBindMountSandboxProvider({
     name: "docker",
@@ -360,6 +362,7 @@ export function dockerProvider(options: {
           "--user",
           `${String(uid)}:${String(gid)}`,
           ...(own === undefined ? [] : ["--network", own.name]),
+          ...(options.label === undefined ? [] : ["--label", options.label]),
           ...sandboxHardening,
           options.imageName,
         ]);
