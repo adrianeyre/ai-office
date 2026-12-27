@@ -97,6 +97,7 @@ describe("upgrading a database from the previous release", () => {
           "0022_competing_attempts.sql",
           "0023_dependency_upkeep.sql",
           "0024_migration_campaigns.sql",
+          "0025_runners.sql",
         ],
       });
 

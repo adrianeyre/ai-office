@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Settled with the Owner: issue #250 (2026-12-27) |
+| **Status** | Built (Linux): issue #250 (2026-12-27) |
 | **Label** | `prd:remote-runners` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

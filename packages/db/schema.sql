@@ -1783,6 +1783,38 @@ CREATE TABLE "roles" (
 	CONSTRAINT "roles_model" CHECK ("roles"."model" IS NULL OR "roles"."ai_provider" IS NOT NULL)
 );
 
+CREATE TABLE "runner_codes" (
+	"code_hash" text PRIMARY KEY NOT NULL,
+	"name" text NOT NULL,
+	"capacity" integer NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "runner_leases" (
+	"number" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "runner_leases_number_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"runner_id" text NOT NULL,
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"agent_id" text NOT NULL,
+	"stage" text NOT NULL,
+	"started_at" timestamp with time zone NOT NULL,
+	"ended_at" timestamp with time zone,
+	"outcome" text,
+	CONSTRAINT "runner_leases_outcome" CHECK (("runner_leases"."ended_at" IS NULL) = ("runner_leases"."outcome" IS NULL) AND ("runner_leases"."outcome" IS NULL OR "runner_leases"."outcome" IN ('finished', 'lost', 'removed', 'stopped')))
+);
+
+CREATE TABLE "runners" (
+	"id" text PRIMARY KEY NOT NULL,
+	"name" text NOT NULL,
+	"key_hash" text NOT NULL,
+	"capacity" integer NOT NULL,
+	"enrolled_at" timestamp with time zone NOT NULL,
+	"last_seen_at" timestamp with time zone,
+	"online" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "runners_name" UNIQUE("name"),
+	CONSTRAINT "runners_key_hash" UNIQUE("key_hash")
+);
+
 CREATE TABLE "schema_meta" (
 	"key" text PRIMARY KEY NOT NULL,
 	"value" text NOT NULL,
@@ -2174,6 +2206,7 @@ ALTER TABLE "reviewer_trials" ADD CONSTRAINT "reviewer_trials_floor_id_floors_id
 ALTER TABLE "role_memory" ADD CONSTRAINT "role_memory_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "role_memory" ADD CONSTRAINT "role_memory_role_roles_id_fk" FOREIGN KEY ("role") REFERENCES "public"."roles"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "roles" ADD CONSTRAINT "roles_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "runner_leases" ADD CONSTRAINT "runner_leases_runner_id_runners_id_fk" FOREIGN KEY ("runner_id") REFERENCES "public"."runners"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_manager_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("manager_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_direct_message_id_direct_chat_messages_id_fk" FOREIGN KEY ("direct_message_id") REFERENCES "public"."direct_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
@@ -2289,6 +2322,7 @@ CREATE INDEX "reviewer_trials_floor" ON "reviewer_trials" USING btree ("floor_id
 CREATE UNIQUE INDEX "reviewer_trials_one_running" ON "reviewer_trials" USING btree ("floor_id") WHERE "reviewer_trials"."status" = 'running';
 CREATE INDEX "role_memory_floor_idx" ON "role_memory" USING btree ("floor_id","role","id");
 CREATE UNIQUE INDEX "roles_name_unique" ON "roles" USING btree ("name") WHERE "roles"."floor_id" IS NULL;
+CREATE INDEX "runner_leases_running" ON "runner_leases" USING btree ("runner_id") WHERE "runner_leases"."ended_at" IS NULL;
 CREATE INDEX "scorecard_records_ended_at" ON "scorecard_records" USING btree ("ended_at");
 CREATE UNIQUE INDEX "search_entries_ref_unique" ON "search_entries" USING btree ("ref");
 CREATE INDEX "search_entries_words_idx" ON "search_entries" USING gin ("words");

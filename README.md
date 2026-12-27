@@ -186,7 +186,7 @@ How AI Office works, part by part, is in [`docs/guide/`](docs/guide/README.md):
 | `GLOSSARY.md`                          | The project's vocabulary; use its terms exactly |
 | `docs/product-requirements-document/`  | What AI Office must do                          |
 | `docs/architectural-decision-record/`  | Decisions that must not be quietly reversed     |
-| `docs/processes/`                      | How work gets done: [setting up the GitHub App and your Floors](docs/processes/setting-up-a-floor.md) (everything GitHub needs, from the test repository and the App to branch protection, labels and intake), [deploying to EC2](docs/processes/deploying-to-ec2.md) (HTTPS with Caddy, access, backups and upgrades) and [running Sandcastle](docs/processes/running-sandcastle.md) |
+| `docs/processes/`                      | How work gets done: [setting up the GitHub App and your Floors](docs/processes/setting-up-a-floor.md) (everything GitHub needs, from the test repository and the App to branch protection, labels and intake), [deploying to EC2](docs/processes/deploying-to-ec2.md) (HTTPS with Caddy, access, backups and upgrades), [adding a Runner](docs/processes/adding-a-runner.md) (another machine for sandboxes) and [running Sandcastle](docs/processes/running-sandcastle.md) |
 | `docs/guide/`                          | [How AI Office works](docs/guide/README.md), part by part |
 | `docs/pen-testing/`                    | [The pen-testing round](docs/pen-testing/README.md): the pen-test stack, its triage runbook and assessments |
 | `docs/images/`                         | The README's screenshots (`pnpm screenshots`)   |

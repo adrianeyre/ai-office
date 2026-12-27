@@ -10,7 +10,7 @@ import {
 import { exampleEvents } from "./test-support.ts";
 
 describe("officeEventSchema", () => {
-  it("covers Floor, Agent, Contractor, Correction run, issue, Manager decision, Batch, Joint Batch, Merge Watch, Plan Check, Sweep, Status update, memory, Guideline, sandbox, Grilling Session fact-finding, documents and issues, Security Alert, Request Inbox, Reviewer Trial, repository, branch, pull request, review, QA, design review, Visual Evidence, Preview, Handoff, model call, Notice, Owner Comment, refused push, cap, AI Account, config, Connection, Google sign-in, Backup, MCP Server, Skill, Role, Floor Template, sign-in and Gateway Key events", () => {
+  it("covers Floor, Agent, Contractor, Correction run, issue, Manager decision, Batch, Joint Batch, Merge Watch, Plan Check, Sweep, Status update, memory, Guideline, sandbox, Grilling Session fact-finding, documents and issues, Security Alert, Request Inbox, Reviewer Trial, repository, branch, pull request, review, QA, design review, Visual Evidence, Preview, Handoff, model call, Notice, Owner Comment, refused push, cap, AI Account, config, Connection, Google sign-in, Backup, Runner, MCP Server, Skill, Role, Floor Template, sign-in and Gateway Key events", () => {
     const families = new Set(eventTypes.map((type) => type.split(".")[0]));
     expect([...families].sort()).toEqual(
       [
@@ -53,6 +53,7 @@ describe("officeEventSchema", () => {
         "request",
         "review",
         "role",
+        "runner",
         "sandbox",
         "coder_trial",
         "reviewer_trial",

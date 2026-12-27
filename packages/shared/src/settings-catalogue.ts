@@ -289,6 +289,11 @@ export const officeSettingsCatalogue: readonly CataloguedSetting[] = [
     "Sandboxes",
     "How many run at once, and what each may use.",
   ),
+  {
+    name: "Runners",
+    description: "Your other machines that run sandboxes: add or remove one.",
+    path: "/general-settings/runners",
+  },
   on(
     general,
     "previews",

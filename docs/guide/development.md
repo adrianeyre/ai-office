@@ -200,7 +200,8 @@ on); a failed shard uploads them as its `screenshot-differences-<n>`
 artifact.
 
 The workspace follows the layout in §8 of the PRD: `apps/server`,
-`apps/web`, and
+`apps/web`, `apps/runner` (the program on another machine that runs
+sandboxes, a [Runner](issue-pipeline.md#runners)), and
 `packages/{orchestrator,gateway,github,communications,db,events,shared}`.
 
 ## Working on AI Office with Sandcastle

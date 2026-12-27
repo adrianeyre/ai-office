@@ -540,6 +540,15 @@ describe("the Dockerfile", async () => {
     for (const folder of used) {
       expect(dockerfile).toContain(`COPY ${folder}/src ${folder}/src\n`);
     }
+    // And the Runner's own stage (ADR 0037), all that it uses.
+    used.clear();
+    await visit("apps/runner");
+    const [, stage = ""] =
+      /^FROM manifests AS runner\n([\s\S]*?)^FROM /m.exec(dockerfile) ?? [];
+    for (const folder of used) {
+      expect(stage).toContain(`COPY ${folder}/src ${folder}/src\n`);
+    }
+    expect(stage).toContain("\nUSER node\n");
     expect(dockerfile).toContain(
       "COPY packages/db/schema.sql packages/db/schema.sql\n",
     );

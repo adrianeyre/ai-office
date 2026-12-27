@@ -8,6 +8,7 @@ import {
 import type { FastifyInstance, FastifyServerFactory } from "fastify";
 
 import type { PreviewDoor } from "./previews/door.ts";
+import type { RunnerDoor } from "./runners/door.ts";
 
 /**
  * Whether a request is the AI Gateway's: `/v1` and everything under it
@@ -40,20 +41,23 @@ export const fromPreviewBody = {
  * A request for a Preview's host name goes to the `previews` door before
  * either (ADR 0025), whatever its path: neither the app nor the Gateway
  * answers there. Its page's calls to the Gateway are refused.
+ *
+ * A Runner's connection (ADR 0037) is taken by the `runners` door.
  */
 export function gatewayEntry(
   gateway: Pick<FastifyInstance, "routing"> | undefined,
   before: (request: IncomingMessage, response: ServerResponse) => void = () =>
     undefined,
   previews?: PreviewDoor,
+  runners?: RunnerDoor,
 ): FastifyServerFactory {
   return (handler, options): Server => {
     const server = createServer(
       {
-        // Only a Preview's upgrades are taken: any other is answered as an
-        // ordinary request, as AI Office has none of its own.
+        // Only a Preview's and a Runner's upgrades are taken: any other is
+        // answered as an ordinary request.
         shouldUpgradeCallback: (request: IncomingMessage) =>
-          previews?.isFor(request) ?? false,
+          previews?.isFor(request) === true || runners?.isFor(request) === true,
       },
       (request: IncomingMessage, response: ServerResponse) => {
         if (previews?.handle(request, response) === true) {
@@ -73,7 +77,12 @@ export function gatewayEntry(
       },
     );
     server.on("upgrade", (request, socket, head) => {
-      if (previews?.upgrade(request, socket, head) !== true) {
+      if (previews?.upgrade(request, socket, head) === true) {
+        return;
+      }
+      if (runners?.isFor(request) === true) {
+        runners.upgrade(request, socket, head);
+      } else {
         socket.destroy();
       }
     });

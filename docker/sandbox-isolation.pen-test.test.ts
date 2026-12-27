@@ -62,11 +62,20 @@ const devCompose = parse(await read("docker-compose.dev.yml")) as ComposeFile;
 const penTestCompose = parse(
   await read("docker/pen-test/compose.yml"),
 ) as ComposeFile;
-/** Every compose file AI Office ships that starts sandboxes, by path. */
-const composeFiles = {
+/** Another of the Owner's machines, which runs sandboxes too (ADR 0037). */
+const runnerCompose = parse(
+  await read("docker/runner/compose.yml"),
+) as ComposeFile;
+/** Every compose file that starts Previews: a Runner runs none. */
+const previewComposeFiles = {
   "docker-compose.yml": compose,
   "docker-compose.dev.yml": devCompose,
   "docker/pen-test/compose.yml": penTestCompose,
+};
+/** Every compose file AI Office ships that starts sandboxes, by path. */
+const composeFiles = {
+  ...previewComposeFiles,
+  "docker/runner/compose.yml": runnerCompose,
 };
 const ec2 = await read("docs/processes/deploying-to-ec2.md");
 const sandboxes = compose.networks?.["sandboxes"];
@@ -336,7 +345,9 @@ describe("S2-3: reach into the stack (H3, H14)", () => {
       expect(
         file.services["sandbox-relay"]?.environment?.["RELAY_GATEWAY"],
         path,
-      ).toMatch(/^(app:3047|host\.docker\.internal:\$\{GATEWAY_PORT:-3047\})$/);
+      ).toMatch(
+        /^(app:3047|runner:3047|host\.docker\.internal:\$\{GATEWAY_PORT:-3047\})$/,
+      );
     }
     expect(appOnSandboxes()).toBe(false);
   });
@@ -636,7 +647,7 @@ describe("S2-1, S2-3, S2-5 · the sandboxes the app starts under compose, and .e
 // docker/preview-relay/preview.pen-test.test.ts.
 describe("ADR 0025 · the preview relay, in every compose file", () => {
   it("is closed as the sandbox relay is, on a network of its own, and has no way to the AI Gateway to give", () => {
-    for (const [path, file] of Object.entries(composeFiles)) {
+    for (const [path, file] of Object.entries(previewComposeFiles)) {
       const relay = file.services["preview-relay"] as ComposeService & {
         read_only?: boolean;
         cap_drop?: string[];
@@ -696,5 +707,33 @@ describe("ADR 0025 · the preview relay, in every compose file", () => {
       network: compose.networks?.["previews"]?.name,
       relay: { host: "preview-relay", port: 3050 },
     });
+  });
+});
+
+// Remote sandbox runners (ADR 0037, FR-575, FR-578): the tests above hold a
+// Runner's compose file to the same limits as AI Office's own. These are
+// what it adds. The sandboxes a Runner really starts are probed with Docker
+// in docker/runner/runner-network.pen-test.test.ts.
+describe("ADR 0037 · a Runner's machine", () => {
+  it("opens no port, to the internet or to the machine", () => {
+    for (const [name, service] of Object.entries(runnerCompose.services)) {
+      expect(service.ports, name).toBeUndefined();
+      expect(service.network_mode, name).not.toBe("host");
+    }
+  });
+
+  it("keeps its sandboxes' networks apart from AI Office's on the same machine, and tells the Runner which are its own", () => {
+    const name = runnerCompose.networks?.["sandboxes"]?.name;
+    expect(name).toBe("ai-office-runner-sandboxes");
+    expect(name).not.toBe(sandboxes?.name);
+    const runner = runnerCompose.services["runner"];
+    expect(runner?.environment?.["SANDBOX_NETWORK"]).toBe(name);
+    expect(runner?.networks).toEqual(["default"]);
+  });
+
+  it("makes the sandboxes' work directory by the same rules as AI Office's own", () => {
+    expect(runnerCompose.services["sandbox-dir"]).toEqual(
+      compose.services["sandbox-dir"],
+    );
   });
 });

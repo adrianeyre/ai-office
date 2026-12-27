@@ -207,6 +207,10 @@ export const eventTypeLabels: Record<EventType, string> = {
   "google.signed_in": "Signed in to Google",
   "google.signed_out": "Signed out of Google",
   "google.grant_revoked": "Google sign-in revoked",
+  "runner.enrolled": "Runner enrolled",
+  "runner.removed": "Runner removed",
+  "runner.connected": "Runner connected",
+  "runner.lost": "Runner lost",
   "backup.started": "Backup started",
   "backup.passed": "Backup made and tested",
   "backup.failed": "Backup failed",
@@ -479,6 +483,15 @@ export const eventTypeGroups: readonly {
     ],
   },
   {
+    label: "Runners",
+    types: [
+      "runner.enrolled",
+      "runner.removed",
+      "runner.connected",
+      "runner.lost",
+    ],
+  },
+  {
     label: "Backups",
     types: ["backup.started", "backup.passed", "backup.failed"],
   },
@@ -550,6 +563,12 @@ const idNames: EventNames = { agent: (agentId) => agentId };
 
 const tokens = (count: number | null): string =>
   count === null ? "?" : count.toLocaleString("en-GB");
+
+/** What a Runner had when it left goes back in the queue. */
+const wentBack = (leases: number): string =>
+  leases === 0
+    ? ""
+    : `: ${leases === 1 ? "1 piece" : `${String(leases)} pieces`} of work went back in the queue`;
 
 const percent = (share: number): string =>
   `${String(Math.round(share * 100))}%`;
@@ -1609,6 +1628,18 @@ export function describeEvent(
           ? "1 Google Connection is"
           : `${String(event.connections)} Google Connections are`
       } failing until the Owner signs in again.`;
+    case "runner.enrolled":
+      return `The Owner enrolled the Runner ${event.name}.`;
+    case "runner.removed":
+      return `The Owner removed the Runner ${event.name}${wentBack(event.leases)}.`;
+    case "runner.connected":
+      return `The Runner ${event.name} connected.`;
+    case "runner.lost":
+      return `${
+        event.reason === "silent"
+          ? `The Runner ${event.name} was silent for too long and counts as lost`
+          : `The Runner ${event.name} stopped`
+      }${wentBack(event.leases)}.`;
     case "backup.started":
       return event.trigger === "owner"
         ? "A Backup was started by the Owner."

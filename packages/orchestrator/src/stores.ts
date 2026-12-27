@@ -218,6 +218,11 @@ import {
   type ReviewerTrialStore,
 } from "./reviewer-trials/store.ts";
 import {
+  databaseRunnerStore,
+  memoryRunnerStore,
+  type RunnerStore,
+} from "./runners/store.ts";
+import {
   databaseHookStore,
   memoryHookStore,
   type HookStore,
@@ -365,6 +370,7 @@ export interface OfficeStores {
   readonly dependencyUpkeep: DependencyUpkeepStore;
   /** Each Floor's Campaigns, their Places and groups. */
   readonly campaigns: CampaignStore;
+  readonly runners: RunnerStore;
   /** Office Search's index (Office search PRD, FR-360). */
   readonly search: OfficeSearchStore;
   /** Each Floor's Hooks and their runs (Guidelines PRD, FR-118 to FR-121). */
@@ -457,6 +463,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   competitions: databaseCompetitionStore(db),
   dependencyUpkeep: databaseDependencyUpkeepStore(db),
   campaigns: databaseCampaignStore(db),
+  runners: databaseRunnerStore(db),
   search: databaseOfficeSearchStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
@@ -568,6 +575,7 @@ export function memoryStores(): OfficeStores & {
     competitions: memoryCompetitionStore(),
     dependencyUpkeep: memoryDependencyUpkeepStore(),
     campaigns: memoryCampaignStore(),
+    runners: memoryRunnerStore(),
     search: memoryOfficeSearchStore({
       floors,
       managerChat,

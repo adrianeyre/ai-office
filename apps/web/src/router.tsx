@@ -25,6 +25,7 @@ import { useCallback, useEffect } from "react";
 import { z } from "zod";
 
 import { ActivityFeedPage } from "./activity-feed.tsx";
+import { RunnersPage } from "./runners-page.tsx";
 import { ConnectionsPage } from "./connections-page.tsx";
 import { GoogleRedirectPage } from "./google-sign-in.tsx";
 import { DocumentTitle, RouteTitle } from "./document-title.tsx";
@@ -554,6 +555,13 @@ const connectionsRoute = createRoute({
   },
 });
 
+const runnersRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/general-settings/runners",
+  staticData: { title: "Runners" },
+  component: RunnersPage,
+});
+
 /** What Google's redirect brings back after the consent screen (FR-91). */
 const googleRedirectSearchSchema = z.object({
   code: z.string().min(1).optional().catch(undefined),
@@ -981,6 +989,7 @@ const routeTree = rootRoute.addChildren([
     apiKeysRoute,
     aiSettingsRoute,
     connectionsRoute,
+    runnersRoute,
     googleRedirectRoute,
     mcpServersRoute,
     mcpCatalogueRoute,

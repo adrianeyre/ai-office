@@ -101,9 +101,9 @@ page scrolls.
   `/admin`) holds what is the
   whole Office's: appearance, the Role library, Floor Templates, the Skill
   library, office-wide memory, intake, webhooks, sandboxes and the rest.
-  The Role library, Floor Templates and Connections are its pages, at
-  `/general-settings/roles`, `/general-settings/templates` and
-  `/general-settings/connections`. Old addresses go to the new ones,
+  The Role library, Floor Templates, Connections and Runners are its
+  pages, at `/general-settings/roles`, `/general-settings/templates`,
+  `/general-settings/connections` and `/general-settings/runners`. Old addresses go to the new ones,
   keeping their search and the card they named: `/admin…` to
   `/general-settings…`, and a Floor's `/admin/floors/<floor>` to
   `/floor-settings/<floor>` (`#role-memory`, say). Google's sign-in

@@ -29,6 +29,7 @@ WORKDIR /app
 # a dependency changes. A new workspace package needs a line here.
 FROM base AS manifests
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/runner/package.json apps/runner/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY packages/communications/package.json packages/communications/
@@ -53,6 +54,29 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
       --store-dir=/pnpm/store --config.package-import-method=copy
 COPY . .
 RUN pnpm build
+
+# A Runner (docker/runner/compose.yml builds this target alone): another of
+# the Owner's machines, which runs sandboxes for AI Office (ADR 0037). Only
+# its production dependencies and the sources Node runs directly.
+FROM manifests AS runner
+ENV NODE_ENV=production
+# The Docker CLI, for the sandboxes (the Docker daemon is the machine's).
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --prod --filter "@ai-office/runner..." \
+      --store-dir=/pnpm/store --config.package-import-method=copy
+COPY apps/runner/src apps/runner/src
+COPY packages/db/src packages/db/src
+COPY packages/events/src packages/events/src
+COPY packages/github/src packages/github/src
+COPY packages/orchestrator/src packages/orchestrator/src
+COPY packages/shared/src packages/shared/src
+# Where its key is kept (compose mounts a volume here, which takes this
+# directory's owner).
+RUN mkdir --mode=0700 /state && chown node:node /state
+ENV RUNNER_STATE_DIR=/state
+USER node
+CMD ["node", "apps/runner/src/main.ts"]
 
 # Only what the server needs at run time: its production dependencies, the
 # TypeScript sources Node runs directly, the database schema and its

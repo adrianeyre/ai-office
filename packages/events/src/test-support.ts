@@ -1376,6 +1376,33 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     version: 1,
     connections: 1,
   },
+  "runner.enrolled": {
+    type: "runner.enrolled",
+    version: 1,
+    runnerId: "runner-1",
+    name: "Workshop",
+  },
+  "runner.removed": {
+    type: "runner.removed",
+    version: 1,
+    runnerId: "runner-1",
+    name: "Workshop",
+    leases: 1,
+  },
+  "runner.connected": {
+    type: "runner.connected",
+    version: 1,
+    runnerId: "runner-1",
+    name: "Workshop",
+  },
+  "runner.lost": {
+    type: "runner.lost",
+    version: 1,
+    runnerId: "runner-1",
+    name: "Workshop",
+    reason: "silent",
+    leases: 2,
+  },
   "backup.started": {
     type: "backup.started",
     version: 1,
