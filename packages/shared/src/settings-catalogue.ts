@@ -184,6 +184,11 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "The workflow and Environments this Floor deploys with.",
   ),
   onFloor(
+    "production-watch",
+    "Production Watch",
+    "The Sentry project whose new errors are filed as issues, and its limit a day.",
+  ),
+  onFloor(
     "reviewer-trials",
     "Reviewer trials",
     "Known Bugs, and comparing reviewer Models over them.",

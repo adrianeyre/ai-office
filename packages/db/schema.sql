@@ -1815,12 +1815,12 @@ CREATE TABLE "security_alerts" (
 );
 
 CREATE TABLE "service_tokens" (
+	"id" text PRIMARY KEY NOT NULL,
 	"floor_id" text NOT NULL,
 	"service" text NOT NULL,
 	"address" text NOT NULL,
 	"value" text NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
-	CONSTRAINT "service_tokens_floor_id_service_pk" PRIMARY KEY("floor_id","service"),
 	CONSTRAINT "service_tokens_service" CHECK ("service_tokens"."service" IN ('sentry', 'unleash'))
 );
 
@@ -2231,6 +2231,7 @@ CREATE INDEX "search_entries_newest_rest_idx" ON "search_entries" USING btree ("
 CREATE INDEX "search_entries_title_idx" ON "search_entries" USING hash (lower("title"));
 CREATE INDEX "security_alert_issues_floor_idx" ON "security_alert_issues" USING btree ("floor_id","key");
 CREATE INDEX "security_alerts_issue_idx" ON "security_alerts" USING btree ("issue_id");
+CREATE UNIQUE INDEX "service_tokens_unique" ON "service_tokens" USING btree ("floor_id","service");
 CREATE INDEX "sessions_expires_at_idx" ON "sessions" USING btree ("expires_at");
 CREATE INDEX "sign_in_events_occurred_at_idx" ON "sign_in_events" USING btree ("occurred_at");
 CREATE UNIQUE INDEX "visual_evidence_one_per_issue" ON "visual_evidence" USING btree ("floor_id","issue");

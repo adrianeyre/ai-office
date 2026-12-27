@@ -5,4 +5,9 @@ export {
   type FakePreview,
   type FakePreviewHost,
 } from "./previews/fake-host.ts";
+export {
+  createFakeSentry,
+  type FakeSentry,
+  type FakeSentryError,
+} from "./production-watch/fake-sentry.ts";
 export { gitBackedGitHub, gitIn } from "./sandbox/git-backed-github.ts";

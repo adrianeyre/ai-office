@@ -2435,13 +2435,17 @@ export {
   type MergedIssues,
 } from "./deployments.ts";
 export {
+  causeIn,
   confirmCauseSchema,
   connectionTestSchema,
   defaultDailyErrorLimit,
   defaultSentryAddress,
   errorSuspectSchema,
+  floorProductionWatchPath,
   floorServices,
   maxDailyErrorLimit,
+  openProductionWatchAction,
+  productionWatchCardId,
   productionErrorLabel,
   productionWatchChoiceSchema,
   productionWatchErrorCodes,

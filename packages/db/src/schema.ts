@@ -5237,6 +5237,8 @@ export const deploymentWatches = pgTable("deployment_watches", {
 export const serviceTokens = pgTable(
   "service_tokens",
   {
+    /** The Floor, service and address, which the value is sealed for. */
+    id: text("id").primaryKey(),
     floorId: text("floor_id")
       .notNull()
       .references(() => floors.id, { onDelete: "cascade" }),
@@ -5247,7 +5249,7 @@ export const serviceTokens = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.floorId, table.service] }),
+    uniqueIndex("service_tokens_unique").on(table.floorId, table.service),
     check(
       "service_tokens_service",
       sql`${table.service} IN ('sentry', 'unleash')`,

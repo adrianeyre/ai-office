@@ -2,7 +2,7 @@ import { floorSchema, type Floor } from "@ai-office/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { readApiError, sendJson } from "./api.ts";
+import { readApiError, sendDelete, sendJson } from "./api.ts";
 import { floorQuery, floorsQuery } from "./floors.ts";
 import { sessionQuery } from "./session.ts";
 
@@ -33,11 +33,13 @@ export function useOwnerAction() {
     },
     /** Asks the API, and gives its answer; throws what it says is wrong. */
     send: async (
-      method: "POST" | "PUT" | "PATCH",
+      method: "POST" | "PUT" | "PATCH" | "DELETE",
       url: string,
-      body: unknown,
+      body?: unknown,
     ): Promise<unknown> => {
-      const response = await sendJson(method, url, body, session?.csrfToken);
+      const response = await (method === "DELETE"
+        ? sendDelete(url, session?.csrfToken)
+        : sendJson(method, url, body, session?.csrfToken));
       if (!response.ok) {
         const { problems, message } = await readApiError(response);
         throw new Error(

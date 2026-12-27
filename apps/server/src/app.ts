@@ -77,6 +77,8 @@ import {
   createRequestInbox,
   createReviewerTrials,
   createDeployments,
+  createProductionWatch,
+  createServiceTokens,
   createSecurityAlerts,
   createGuidelinesAdmin,
   createHookRunner,
@@ -125,6 +127,8 @@ import {
   type OfficeSearch,
   type ReviewerTrialsService,
   type Deployments,
+  type ProductionWatch,
+  type ServiceTokens,
   type SecurityAlerts,
   type HookRunner,
   type RecurringGoals,
@@ -237,6 +241,7 @@ import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
 import { registerDeploymentRoutes } from "./deployments/routes.ts";
+import { registerProductionWatchRoutes } from "./production-watch/routes.ts";
 import { registerReleaseRoutes } from "./releases/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
 import { registerMemoryRoutes } from "./memory/routes.ts";
@@ -400,6 +405,13 @@ export interface AppOptions {
    * given (in tests), and not started, so only what is asked for is done.
    */
   readonly deployments?: Deployments;
+  /** The Floors' Sentry and Unleash tokens; made from `stores` otherwise. */
+  readonly serviceTokens?: ServiceTokens;
+  /**
+   * Production Watch (its PRD, FR-449 to FR-462): the one the server
+   * started, or one made from `stores` in tests.
+   */
+  readonly productionWatch?: ProductionWatch;
   /**
    * Each Floor's AI Office branches, for the Branches page. Made from
    * `stores`, the work queue, `github` and `events` when not given.
@@ -1429,6 +1441,31 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         onError: (error) => {
           app.log.warn({ err: error }, "A Deployment could not be followed.");
         },
+      }),
+  });
+  const serviceTokens =
+    options.serviceTokens ??
+    createServiceTokens({
+      store: stores.serviceTokens,
+      floors: stores.floors,
+      encryptor: options.auth.encryptor,
+      events,
+      now,
+    });
+  registerProductionWatchRoutes(app, {
+    tokens: serviceTokens,
+    productionWatch:
+      options.productionWatch ??
+      createProductionWatch({
+        store: stores.productionWatch,
+        floors: stores.floors,
+        tokens: serviceTokens,
+        deployments: stores.deployments,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        notices,
+        fetch: ownerFetch(),
+        now,
       }),
   });
   const managerChat: ManagerChat =

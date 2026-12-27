@@ -62,12 +62,16 @@ export async function deployingFloor(
     readonly settings?: null;
     readonly stores?: OfficeStores;
     readonly bus?: EventBus;
+    readonly sameClock?: boolean;
   } = {},
 ): Promise<DeployingFloor> {
   const floor = await watchedFloor({
     ...(options.actions === undefined ? {} : { actions: options.actions }),
     ...(options.stores === undefined ? {} : { stores: options.stores }),
     ...(options.bus === undefined ? {} : { bus: options.bus }),
+    ...(options.sameClock === undefined
+      ? {}
+      : { sameClock: options.sameClock }),
   });
   const make = () =>
     createDeployments({

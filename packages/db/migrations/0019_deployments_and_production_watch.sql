@@ -1,5 +1,5 @@
 -- from: 88eaabcbc7e5cbf477cba7c4bbb32a04687301071f36783e8ed81d4d39b36ea5
--- to: b137ed53a6fa28c347dfc13d8c158791b589196f5b478a717db30be9070aa733
+-- to: ca41b8304ffc257786d22857c5f6fe0aa2898e083c6a94db818a70fd559b9c25
 -- Deployments, Production Watch, Staged Rollouts and Outcome Checks: new
 -- tables, and what each Floor chose for the first three. Every Floor starts
 -- with none of them, so nothing about it changes.
@@ -54,12 +54,12 @@ CREATE TABLE "deployment_watches" (
 );
 
 CREATE TABLE "service_tokens" (
+	"id" text PRIMARY KEY NOT NULL,
 	"floor_id" text NOT NULL,
 	"service" text NOT NULL,
 	"address" text NOT NULL,
 	"value" text NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
-	CONSTRAINT "service_tokens_floor_id_service_pk" PRIMARY KEY("floor_id","service"),
 	CONSTRAINT "service_tokens_service" CHECK ("service_tokens"."service" IN ('sentry', 'unleash'))
 );
 
@@ -184,3 +184,4 @@ CREATE UNIQUE INDEX "production_error_issues_open_unique" ON "production_error_i
 CREATE UNIQUE INDEX "production_errors_unique" ON "production_errors" USING btree ("floor_id","connection","error_id");
 CREATE INDEX "rollouts_floor_idx" ON "rollouts" USING btree ("floor_id");
 CREATE UNIQUE INDEX "rollouts_flag_unique" ON "rollouts" USING btree ("floor_id","flag") WHERE "rollouts"."state" IN ('off', 'rolling_out');
+CREATE UNIQUE INDEX "service_tokens_unique" ON "service_tokens" USING btree ("floor_id","service");

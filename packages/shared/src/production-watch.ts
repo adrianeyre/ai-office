@@ -159,10 +159,34 @@ export const confirmCauseSchema = z.strictObject({
   pullRequest: z.number().int().positive().nullable(),
 });
 
+/**
+ * What an Owner Comment on a Production Error's issue says of its cause
+ * (FR-459): `@ai-office caused by #31`, or `@ai-office cause unknown`,
+ * which is null. Undefined when it says something else.
+ */
+export function causeIn(text: string): number | null | undefined {
+  const said = /^caused by #(\d{1,9})[.!]?$/i.exec(text.trim());
+  if (said !== null) {
+    const pullRequest = Number(said[1]);
+    return pullRequest > 0 ? pullRequest : undefined;
+  }
+  return /^cause unknown[.!]?$/i.test(text.trim()) ? null : undefined;
+}
+
+/** The id of a Floor's Production Watch in its settings. */
+export const productionWatchCardId = "production-watch";
+export const floorProductionWatchPath = (floorId: string): string =>
+  `/floor-settings/${encodeURIComponent(floorId)}#${productionWatchCardId}`;
+
+/** The Notice that errors cannot be read: opens the settings. */
+export const openProductionWatchAction = "production_watch_open";
+
 export const productionWatchErrorCodes = {
   notConfigured: "production_watch_not_configured",
   notFound: "production_error_not_found",
   noToken: "production_watch_no_token",
+  /** The pull request named is not one that merged. */
+  notMerged: "production_watch_not_merged",
 } as const;
 export type ProductionWatchErrorCode =
   (typeof productionWatchErrorCodes)[keyof typeof productionWatchErrorCodes];

@@ -261,6 +261,7 @@ describe("re-sealing with a new ENCRYPTION_KEY (pen-testing G1-9)", () => {
       "packages/orchestrator/src/floor-secrets/secrets.ts", // floor_secrets.value
       "packages/orchestrator/src/github-connections/connections.ts", // github_connections.*
       "packages/orchestrator/src/office/settings.ts", // office_settings.gateway_outbound_proxy_password
+      "packages/orchestrator/src/service-tokens/service-tokens.ts", // service_tokens.value
       "packages/orchestrator/src/webhooks/webhooks.ts", // office_settings.github_webhook_secret
     ]);
   });

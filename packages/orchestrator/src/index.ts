@@ -822,6 +822,27 @@ export {
   type DeploymentStore,
 } from "./deployments/store.ts";
 export {
+  causeComments,
+  createProductionWatch,
+  ProductionWatchError,
+  type ProductionWatch,
+  type ProductionWatchOptions,
+} from "./production-watch/production-watch.ts";
+export {
+  databaseProductionWatchStore,
+  memoryProductionWatchStore,
+  type ProductionWatchStore,
+} from "./production-watch/store.ts";
+export {
+  createServiceTokens,
+  databaseServiceTokenStore,
+  memoryServiceTokenStore,
+  serviceTokenContext,
+  ServiceTokenError,
+  type ServiceTokens,
+  type ServiceTokenStore,
+} from "./service-tokens/service-tokens.ts";
+export {
   createReleases,
   ReleaseError,
   type Releases,

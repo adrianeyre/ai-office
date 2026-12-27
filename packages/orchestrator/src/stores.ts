@@ -208,6 +208,16 @@ import {
   type DeploymentStore,
 } from "./deployments/store.ts";
 import {
+  databaseProductionWatchStore,
+  memoryProductionWatchStore,
+  type ProductionWatchStore,
+} from "./production-watch/store.ts";
+import {
+  databaseServiceTokenStore,
+  memoryServiceTokenStore,
+  type ServiceTokenStore,
+} from "./service-tokens/service-tokens.ts";
+import {
   databaseReleaseStore,
   memoryReleaseStore,
   type ReleaseStore,
@@ -345,6 +355,10 @@ export interface OfficeStores {
   readonly releases: ReleaseStore;
   /** Each Floor's Deployments (their PRD, FR-441, FR-442). */
   readonly deployments: DeploymentStore;
+  /** The Sentry and Unleash tokens, sealed (FR-449, FR-506). */
+  readonly serviceTokens: ServiceTokenStore;
+  /** The Production Errors read and filed (their PRD, FR-450 to FR-460). */
+  readonly productionWatch: ProductionWatchStore;
   readonly batches: BatchStore;
   /** The turns of the work Roles a Plan gives an issue (FR-25 (1)). */
   readonly workTurns: WorkTurnsStore;
@@ -372,6 +386,8 @@ export interface OfficeStores {
  * `correction_runs`, `correction_schedules`, `hooks`, `hook_runs`, `hook_push_heads`,
  * `scorecard_records`, `recurring_goals`, `recurring_goal_runs`,
  * `release_proposals`, `deployments`, `deployment_watches`,
+ * `service_tokens`, `production_watches`, `production_errors`,
+ * `production_error_issues`, `production_error_counts`,
  * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`,
  * `dismissed_matches`, `merge_watches`, `merge_breaks`, `joint_batches`,
  * `joint_batch_plans`, `joint_batch_issues`, `owner_comments`,
@@ -426,6 +442,8 @@ export const databaseStores = (db: Database): OfficeStores => ({
   recurringGoals: databaseRecurringGoalStore(db),
   releases: databaseReleaseStore(db),
   deployments: databaseDeploymentStore(db),
+  serviceTokens: databaseServiceTokenStore(db),
+  productionWatch: databaseProductionWatchStore(db),
   batches: databaseBatchStore(db),
   workTurns: databaseWorkTurnsStore(db),
   memory: databaseMemoryStore(db),
@@ -538,6 +556,8 @@ export function memoryStores(): OfficeStores & {
     recurringGoals: memoryRecurringGoalStore(),
     releases: memoryReleaseStore(),
     deployments: memoryDeploymentStore(),
+    serviceTokens: memoryServiceTokenStore(),
+    productionWatch: memoryProductionWatchStore(),
     batches,
     workTurns: memoryWorkTurnsStore(),
     memory: memoryMemoryStore(),

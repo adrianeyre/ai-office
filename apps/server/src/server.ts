@@ -77,7 +77,10 @@ import {
   createCorrections,
   createOfficeSearch,
   createReviewerTrials,
+  causeComments,
   createDeployments,
+  createProductionWatch,
+  createServiceTokens,
   createSecurityAlerts,
   createCorrectionRuns,
   createGuidelineProposals,
@@ -171,6 +174,7 @@ import {
 } from "@ai-office/shared";
 import { pino } from "pino";
 import { createEncryptor } from "@ai-office/shared/crypto";
+import { ownerFetch } from "@ai-office/shared/internal-hosts-guard";
 import {
   buildGateway,
   createAgentWork,
@@ -1345,6 +1349,9 @@ export async function startOffice(
     // A break of the default branch counts, once (Merge Watch PRD, FR-214).
     defaultBranchBreaks: (floorId, issue) =>
       stores.mergeWatch.blamedFor(floorId, issue),
+    // So does each Production Error the Owner says its work caused (FR-459).
+    productionErrors: (floorId, issue) =>
+      productionWatch.causedBy(floorId, issue),
     github,
     onError: (error) => {
       logger.warn(
@@ -1917,9 +1924,49 @@ export async function startOffice(
       );
     },
   });
+  // The Floors' Sentry and Unleash tokens, sealed; each is redacted from
+  // the moment this process holds it.
+  const serviceTokens = createServiceTokens({
+    store: stores.serviceTokens,
+    floors: stores.floors,
+    encryptor,
+    events,
+    onSecret: (value) => {
+      redactor.register(value);
+    },
+    onUnreadable: ({ floorId, service }, error) => {
+      logger.warn(
+        { err: error, floorId, service },
+        "A Floor's token opens with neither ENCRYPTION_KEY nor RETIRED_ENCRYPTION_KEYS: it is not used. Give it again in Floor settings.",
+      );
+    },
+  });
+  // Production Watch (its PRD; ADR 0032): the errors in each Floor's Sentry
+  // project, read every five minutes and filed as issues that wait.
+  const productionWatch = createProductionWatch({
+    store: stores.productionWatch,
+    floors: stores.floors,
+    tokens: serviceTokens,
+    deployments: stores.deployments,
+    github,
+    events,
+    notices,
+    fetch: ownerFetch(),
+    onConfirmed: (floorId, issue, errors) =>
+      stores.scorecards.setProductionErrors(floorId, issue, errors),
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's production errors could not all be followed; trying again.",
+      );
+    },
+  });
   const app = await buildApp({
     securityAlerts,
     deployments,
+    serviceTokens,
+    productionWatch,
     reviewerTrials,
     officeSearch,
     previews,
@@ -2785,6 +2832,7 @@ export async function startOffice(
       inFlight: sendBacks.inFlight,
       settled: sendBacks.settled,
     }),
+    productionErrors: causeComments(productionWatch),
     // A one-pull-request Batch's pull request is for the issue being
     // worked on its branch: the last to start.
     batchIssue: async (floorId: string, batchId: number) => {
@@ -3070,6 +3118,7 @@ export async function startOffice(
     triage.stop();
     capacity.gate.stop();
     mergeFlow.stop();
+    await productionWatch.stop();
     await deployments.stop();
     await mergeWatch.stop();
     await watchdog?.stop();
@@ -3155,6 +3204,7 @@ export async function startOffice(
   watchdog?.start();
   mergeWatch.start();
   deployments.start();
+  productionWatch.start();
   statusReports.start();
   hourlyStatusUpdates.start();
   batches.start();
