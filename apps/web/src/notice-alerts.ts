@@ -1,4 +1,5 @@
 import type { OfficeEvent } from "@ai-office/events/schema";
+import { noticePath } from "@ai-office/shared";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -116,6 +117,8 @@ export type NoticeAlert =
       readonly notify: true;
       readonly sound: boolean;
       readonly noticeId: string;
+      /** Where clicking it goes (Phone PRD, FR-507). */
+      readonly href: string;
       readonly title: string;
       readonly body: string;
     };
@@ -144,6 +147,7 @@ export function noticeAlert(
     notify: true,
     sound: settings.sound,
     noticeId: event.noticeId,
+    href: noticePath(event.kind, event.floorId, event.noticeId),
     title: event.title,
     body:
       event.floorId === undefined

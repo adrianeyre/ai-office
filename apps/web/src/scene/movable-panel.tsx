@@ -150,6 +150,8 @@ function useWideNavigation(): boolean {
 export interface MovablePanelProps {
   /** Which kind of panel it is: its layout is kept under this name. */
   readonly layoutKey: string;
+  /** What it is about, where that is not its layout's name. */
+  readonly kind?: string;
   /** Its heading. */
   readonly title: ReactNode;
   /** A line under the heading, in muted ink. */
@@ -180,6 +182,7 @@ export interface MovablePanelProps {
  */
 export function MovablePanel({
   layoutKey,
+  kind = layoutKey,
   title,
   description,
   onClose,
@@ -393,7 +396,7 @@ export function MovablePanel({
       ref={panel}
       role={role}
       aria-labelledby={headingId}
-      data-kind={layoutKey}
+      data-kind={kind}
       data-layout={full ? "full" : placed ? "placed" : "docked"}
       data-sized={sized ? "" : undefined}
       tabIndex={-1}

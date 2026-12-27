@@ -143,10 +143,19 @@ export function NoticeItem({
   notice,
   floorName,
   highlighted,
+  withoutAction,
+  onDone,
 }: {
   notice: Notice;
   floorName: string;
   highlighted: boolean;
+  /**
+   * An action not offered here, and why, such as a risky merge on a phone
+   * (Phone PRD, FR-511).
+   */
+  withoutAction?: { readonly id: string; readonly why: string } | undefined;
+  /** Told once it was acted on or dismissed. */
+  onDone?: () => void;
 }) {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -205,7 +214,11 @@ export function NoticeItem({
     }
     // On success the Notice leaves the board, so this item goes too.
     await queryClient.invalidateQueries({ queryKey: noticesKey });
+    if (response.ok) {
+      onDone?.();
+    }
   };
+  const withheld = notice.actions.some(({ id }) => id === withoutAction?.id);
 
   return (
     <li
@@ -327,9 +340,14 @@ export function NoticeItem({
           {broken} Merging now adds to it, unless this fixes it.
         </p>
       )}
+      {withheld && (
+        <p role="note" className="text-sm font-medium">
+          {withoutAction?.why}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {notice.actions.map(({ id, label, href, needsProof }, at) =>
-          href === undefined ? (
+          id === withoutAction?.id ? null : href === undefined ? (
             <Button
               key={id}
               size="sm"

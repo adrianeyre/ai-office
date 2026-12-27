@@ -2429,6 +2429,7 @@ export {
   maxNextSteps,
   managerScreenPath,
   openDecisionPath,
+  noticePath,
   nextStepsFor,
   nextStepCommand,
   messageNextStepsSchema,
@@ -2490,3 +2491,4 @@ export {
 } from "./new-products.ts";
 export { messageAboutSchema, type MessageAbout } from "./manager-chat.ts";
 export { batchStartSchema, type BatchStart } from "./batches.ts";
+export { safeReturnPath, signInPath } from "./return-path.ts";

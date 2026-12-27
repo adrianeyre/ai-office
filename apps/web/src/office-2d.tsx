@@ -30,6 +30,7 @@ import { getJson } from "./api.ts";
 import { useEventStream } from "./event-stream.ts";
 import type { EventNames } from "./event-text.ts";
 import { agentsQuery, floorsQuery } from "./floors.ts";
+import { openDecisionsQuery, useLiveScreen } from "./manager-screen/api.ts";
 import { NoticeItem, floorNameOf } from "./notice-board.tsx";
 import { SendBackToCoder } from "./send-back-to-coder.tsx";
 import { noticeEventTypes, noticesKey, noticesQuery } from "./notices.ts";
@@ -245,6 +246,21 @@ function useLiveOffice() {
       void queryClient.invalidateQueries({ queryKey: ["floors"] });
     }
   }, [status, queryClient]);
+}
+
+/** How many Open Decisions wait on every Floor, and the way to them (FR-510). */
+function DecisionsLink() {
+  useLiveScreen();
+  const { data } = useQuery(openDecisionsQuery);
+  const count = data?.decisions.length ?? 0;
+  return count === 0 ? null : (
+    <Button asChild className="w-full justify-between whitespace-normal">
+      <Link to="/decisions">
+        {count === 1 ? "1 decision waits" : `${String(count)} decisions wait`}{" "}
+        for you
+      </Link>
+    </Button>
+  );
 }
 
 function NoticesSection({
@@ -740,6 +756,7 @@ export function Office2D({
 
   return (
     <div className="space-y-8" data-testid="office-2d">
+      <DecisionsLink />
       <nav aria-label="Office sections">
         <ul className="grid grid-cols-2 gap-2">
           {(

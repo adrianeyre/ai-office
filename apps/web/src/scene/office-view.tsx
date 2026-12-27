@@ -42,7 +42,6 @@ import {
   grillingSessionsQuery,
 } from "../grilling.tsx";
 import { useChatSender } from "../manager-chat.tsx";
-import { MeetingRoomPanel } from "../meeting-room.tsx";
 import { noticesQuery, useLiveNotices } from "../notices.ts";
 import { floorActivitiesQuery } from "../activities-card.tsx";
 import {
@@ -244,9 +243,9 @@ function ViewPicker() {
 }
 
 /**
- * The way to the Floor's Manager chat, over the scene where it is seen
- * first: it flies to the Manager and opens its chat, or, while a Grilling
- * Session runs, the session's table, whose panel is the Manager chat.
+ * The way to the Floor's Manager Screen, over the scene where it is seen
+ * first: it flies to the Manager and opens it, or, while a Grilling Session
+ * runs, to the session's table.
  */
 function ManagerChatButton({
   objects,
@@ -281,31 +280,38 @@ function ManagerChatButton({
 }
 
 /**
- * Meeting Room, beside the Manager chat's button: the whole Floor walks to
- * the meeting room and sits round the table (meeting-room-call.ts), and
- * the Meeting Room's panel opens on the day's work: a PRD, issues, a
- * Batch, a Status update, or anything else (meeting-room.tsx). While a
- * Grilling Session runs it says so, and the panel carries it on.
+ * Meeting Room, beside the Manager's button: the whole Floor walks to the
+ * meeting room and sits round the table (meeting-room-call.ts), and the
+ * table's panel, the Manager Screen (Manager Screen PRD, FR-477), opens.
+ * While a Grilling Session runs it says so, and its questions are there.
  */
 function MeetingRoomButton({
   floorId,
   inSession,
+  table,
 }: {
   floorId: string;
   inSession: boolean;
+  /** The meeting room's table, whose panel is the Manager Screen. */
+  table: InspectableObject | undefined;
 }) {
   const called = useMeetingRoomCall((state) => state.floorId === floorId);
-  const panelOpen = useMeetingRoomCall((state) => state.panelOpen);
+  const panelOpen = useSelectionStore((state) =>
+    sameSelection(state.selected, table),
+  );
   return (
     <div className="flex items-center gap-2">
       <Button
         className="pointer-events-auto shadow-lg"
-        aria-expanded={called && panelOpen}
+        aria-expanded={table !== undefined && panelOpen}
         onClick={() => {
           if (!called && !inSession) {
             useMeetingFastForwardStore.getState().call("meeting-room");
           }
           useMeetingRoomCall.getState().call(floorId);
+          if (table !== undefined) {
+            openInspectable(table);
+          }
         }}
       >
         <Presentation aria-hidden />
@@ -318,10 +324,9 @@ function MeetingRoomButton({
 
 /**
  * "Return to desks", beside Meeting Room: shown only while someone is away
- * from their desk for something the Owner may call off. The Meeting Room
- * is left, and a running Grilling Session is paused, as its Pause button
- * does, so the Meeting Room resumes it later, and the Floor walks back
- * from the meeting room; every
+ * from their desk for something the Owner may call off. The meeting room is
+ * left, and a running Grilling Session is paused, as its Pause button does,
+ * so the Manager Screen resumes it later, and the Floor walks back; every
  * Agent on an idle activity walks back too, resting a while before it
  * idles again (desk-return.ts). Kickoffs, Wrap-ups, Handoffs and
  * fact-finding are work, and carry on.
@@ -890,6 +895,10 @@ function useEscapeCloses(open: boolean) {
   }, [open]);
 }
 
+/** Whether an object is the meeting room's table, in a session or not. */
+const isTable = ({ kind }: Pick<InspectableObject, "kind">): boolean =>
+  kind === "grilling-session" || kind === "meeting-table";
+
 /**
  * Keeps the open object in step with where the lift is: a ride closes it
  * (the lift takes the camera), and so does its going from the Floor, such
@@ -909,7 +918,14 @@ function useCloseWhenGone(
       isInspectable(selected) &&
       !objects.some((object) => sameSelection(object, selected))
     ) {
-      closeInspectable();
+      // A Grilling Session starting or ending keeps the table's panel open.
+      const table = isTable(selected) ? objects.find(isTable) : undefined;
+      if (table === undefined) {
+        closeInspectable();
+      } else {
+        const { select, returnView } = useSelectionStore.getState();
+        select({ kind: table.kind, id: table.id }, returnView);
+      }
     }
   }, [objects, known, riding, selected]);
 }
@@ -1090,15 +1106,9 @@ function LiveOffice({
   const open = inspectables.find((object) => sameSelection(object, selected));
   useEscapeCloses(open !== undefined);
   const managerId = team?.find(({ role }) => role === "manager")?.id;
-  const managerObject = inspectables.find(
-    ({ kind, id }) => kind === "agent" && id === managerId,
-  );
   // The Meeting Room (meeting-room-call.ts): called for this Floor alone,
   // and over once the lift leaves it.
-  const meetingCalled = useMeetingRoomCall(
-    (state) => floorId !== undefined && state.floorId === floorId,
-  );
-  const meetingPanelOpen = useMeetingRoomCall((state) => state.panelOpen);
+  const table = inspectables.find(isTable);
   useEffect(() => {
     const called = useMeetingRoomCall.getState().floorId;
     if (called !== undefined && called !== floorId) {
@@ -1112,7 +1122,7 @@ function LiveOffice({
   useGivenStatusUpdates(floorId);
   // Not over the chat it opens.
   const chatOpen =
-    open?.kind === "grilling-session" ||
+    (open !== undefined && isTable(open)) ||
     (open?.kind === "agent" && open.id === managerId);
   useCloseWhenGone(inspectables, known, riding);
 
@@ -1247,27 +1257,16 @@ function LiveOffice({
               // view is always on screen, its foot not always.
               <StatusUpdatePanel floorId={floorId} className="min-h-0 shrink" />
             )}
-            {floorId !== undefined &&
-              meetingCalled &&
-              meetingPanelOpen &&
-              managerObject !== undefined && (
-                <MeetingRoomPanel
-                  floorId={floorId}
-                  manager={managerObject}
-                  session={inspectables.find(
-                    ({ kind }) => kind === "grilling-session",
-                  )}
-                  className="min-h-0 shrink"
-                />
-              )}
             {open !== undefined && (
               // Beside the controls where there is room for both; across
               // the view, over them, where there is not, as on a tablet
               // held upright.
               <div className="contents @max-[39rem]:absolute @max-[39rem]:inset-3 @max-[39rem]:z-10 @max-[39rem]:flex @max-[39rem]:items-start">
                 <InspectorPanel
-                  key={`${open.kind}:${open.id}`}
+                  // The table is one place, whether a session runs or not.
+                  key={isTable(open) ? "table" : `${open.kind}:${open.id}`}
                   object={open}
+                  wide={chatOpen}
                   navigate={navigate}
                 />
               </div>
@@ -1282,7 +1281,11 @@ function LiveOffice({
                 <ActorCallButton />
                 <ReturnToDesksButton floorId={floorId} inSession={inSession} />
                 <StatusUpdateButton floorId={floorId} fastForward />
-                <MeetingRoomButton floorId={floorId} inSession={inSession} />
+                <MeetingRoomButton
+                  floorId={floorId}
+                  inSession={inSession}
+                  table={table}
+                />
                 {!chatOpen && (
                   <ManagerChatButton
                     objects={inspectables}

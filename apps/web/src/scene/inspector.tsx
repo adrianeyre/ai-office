@@ -127,18 +127,22 @@ export function InspectablesList({
 export function InspectorPanel({
   object,
   navigate,
+  wide = false,
 }: {
   object: InspectableObject;
   navigate?: ((href: string) => void) | undefined;
+  /** Whether it is the Manager Screen, which needs the room. */
+  wide?: boolean;
 }) {
   const Body = inspectorPanels[object.kind];
   return (
     <MovablePanel
-      layoutKey={object.kind}
+      kind={object.kind}
+      layoutKey={wide ? "manager-screen" : object.kind}
       title={object.label}
       onClose={closeInspectable}
-      // The session chat takes a little more room for its question cards.
-      widthClass={object.kind === "grilling-session" ? "w-96" : "w-80"}
+      // The Manager Screen takes more room: its forms and its conversation.
+      widthClass={wide ? "w-[min(34rem,100%)]" : "w-80"}
     >
       <Body object={object} navigate={navigate} />
     </MovablePanel>

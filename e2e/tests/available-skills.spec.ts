@@ -1,4 +1,4 @@
-import { expect, signIn, test } from "../support/office.ts";
+import { expect, openConversation, signIn, test } from "../support/office.ts";
 
 // The Available Skills list (PRD FR-73), in a real browser against the
 // built app, Postgres and the test's fake GitHub: a Floor's Skills are the
@@ -77,6 +77,7 @@ test("opens a Skill beside the Manager chat, views a supporting file, and run pu
 }) => {
   await page.getByRole("link", { name: "web-shop", exact: true }).click();
   await page.getByRole("link", { name: "Chat with the Manager" }).click();
+  await openConversation(page);
   const skills = page.getByRole("complementary", { name: "Available Skills" });
   const list = skills.getByRole("list", { name: "Available Skills" });
   for (const [name, text] of [

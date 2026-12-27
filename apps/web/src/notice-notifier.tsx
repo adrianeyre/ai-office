@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import { useEventStream } from "./event-stream.ts";
@@ -12,10 +12,11 @@ import {
 
 // Shows a browser notification, with a sound, for each new action Notice
 // (PRD FR-51), on every page of the app. Clicking one brings AI Office
-// forward on that Notice.
+// forward on what it asks: a Floor's alone, on its Manager Screen (Phone
+// PRD, FR-507), and the whole Office's on the Notice Board.
 
 function NotifyingStream() {
-  const navigate = useNavigate();
+  const router = useRouter();
 
   // Browsers play sound only after the Owner has interacted with the page.
   useEffect(() => {
@@ -56,10 +57,7 @@ function NotifyingStream() {
         notification.onclick = () => {
           window.focus();
           notification.close();
-          void navigate({
-            to: "/notices",
-            search: { notice: alert.noticeId },
-          });
+          router.history.push(alert.href);
         };
         if (alert.sound) {
           noticeSound.play();

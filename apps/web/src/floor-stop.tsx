@@ -10,7 +10,7 @@ import { getJson, postJson, readApiError } from "./api.ts";
 import { useEventStream } from "./event-stream.ts";
 import { sessionQuery } from "./session.ts";
 
-// "Stop everything" in the Meeting Room: the Owner stops every Agent on
+// "Stop everything" in the Manager Screen's Tools: the Owner stops every Agent on
 // the Floor at once. Their running work goes back in the queue and none
 // starts, until "Continue working" lets them carry on where they were.
 

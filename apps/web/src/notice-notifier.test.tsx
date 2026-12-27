@@ -19,6 +19,7 @@ import {
   useNoticeAlertSettings,
   type ShownNotification,
 } from "./notice-alerts.ts";
+import { resetManagerScreen, screenOf } from "./manager-screen/store.ts";
 import { createAppRouter } from "./router.tsx";
 
 // Browser notifications for action Notices (PRD FR-51), on any page: the
@@ -46,7 +47,11 @@ let play: MockInstance<typeof noticeSound.play>;
 const noticeStream = (): FakeStream | undefined =>
   streams.find(({ url }) => url === "/api/events/stream?type=notice.raised");
 
-const raise = (kind: "action" | "info", id = "notice-1") => {
+const raise = (
+  kind: "action" | "info",
+  id = "notice-1",
+  floorId: string | null = "web-shop",
+) => {
   act(() => {
     noticeStream()?.send({
       id: Number(id.replace("notice-", "")),
@@ -58,7 +63,7 @@ const raise = (kind: "action" | "info", id = "notice-1") => {
         kind,
         title:
           kind === "action" ? "PR #14 awaiting your approval" : "PR #3 opened",
-        floorId: "web-shop",
+        ...(floorId === null ? {} : { floorId }),
       },
     });
   });
@@ -133,6 +138,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetManagerScreen();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   localStorage.clear();
@@ -190,11 +196,31 @@ describe("notifications of action Notices", () => {
     expect(play).not.toHaveBeenCalled();
   });
 
-  it("opens that Notice on the Notice Board when clicked", async () => {
+  it("opens an action Notice about a Floor as the decision it is", async () => {
+    vi.spyOn(window, "focus").mockImplementation(() => undefined);
+    const router = renderAt("/general-settings");
+    await screen.findByRole("heading", { level: 1, name: "General Settings" });
+    raise("action", "notice-7", "web-shop");
+    act(() => {
+      shown[0]?.n.onclick?.(new Event("click"));
+    });
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe("/floors/web-shop/manager");
+    });
+    // Taken from the address once, so a reload does not open it again.
+    await vi.waitFor(() => {
+      expect(screenOf("web-shop").job).toEqual({
+        kind: "decision",
+        id: "notice:notice-7",
+      });
+    });
+  });
+
+  it("opens one about no Floor on the Notice Board when clicked", async () => {
     const focus = vi.spyOn(window, "focus").mockImplementation(() => undefined);
     const router = renderAt("/general-settings");
     await screen.findByRole("heading", { level: 1, name: "General Settings" });
-    raise("action", "notice-7");
+    raise("action", "notice-7", null);
     const [notification] = shown;
     act(() => {
       notification?.n.onclick?.(new Event("click"));

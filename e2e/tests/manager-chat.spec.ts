@@ -1,7 +1,7 @@
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { expect, signIn, test } from "../support/office.ts";
+import { expect, openConversation, signIn, test } from "../support/office.ts";
 
 // The Manager chat (PRD FR-24), in a real browser against the built app,
 // Postgres and the server's own AI Gateway, which forwards to a fake AI
@@ -136,6 +136,7 @@ test("chats with a Floor's Manager: commands in plain code, a reply streamed in"
   await expect(heading).toHaveText(/^Chat with \S+$/);
   const manager =
     (await heading.textContent())?.replace("Chat with ", "") ?? "";
+  await openConversation(page);
   const chat = page.getByRole("log", { name: "Manager chat" });
   const box = page.getByLabel(`Message ${manager}`);
   const status = page.getByRole("status", { name: "Connection" });
@@ -201,6 +202,7 @@ test("chats with a Floor's Manager: commands in plain code, a reply streamed in"
 
   // The chat is kept for the Floor.
   await page.reload();
+  await openConversation(page);
   await expect(chat.getByRole("listitem")).toHaveCount(6);
   await expect(replies).toContainText(
     "Start with issue #4: the basket blocks the rest.",

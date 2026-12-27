@@ -13,7 +13,7 @@ import {
   wayfinderSkillName,
 } from "./grilling.ts";
 import { maxCommandIssues, maxIssueNumber } from "./manager-chat.ts";
-import { noticeSchema } from "./notices.ts";
+import { noticeSchema, type NoticeKind } from "./notices.ts";
 import { newProductSchema } from "./new-products.ts";
 
 // The Manager Screen (its PRD, FR-477 to FR-505): what needs the Owner, the
@@ -445,6 +445,20 @@ export const managerScreenPath = (
 /** The address that opens one Open Decision alone (Phone PRD, FR-506). */
 export const openDecisionPath = (floorId: string, id: string): string =>
   managerScreenPath(floorId, { decision: id });
+
+/**
+ * Where a Notice opens (FR-507): an action Notice about a Floor as the Open
+ * Decision it is, on that Floor's Manager Screen; any other on the Notice
+ * Board.
+ */
+export const noticePath = (
+  kind: NoticeKind,
+  floorId: string | null | undefined,
+  noticeId: string,
+): string =>
+  kind === "action" && floorId != null
+    ? openDecisionPath(floorId, `notice:${noticeId}`)
+    : `/notices?notice=${encodeURIComponent(noticeId)}`;
 
 const step = (
   id: NextStepId,

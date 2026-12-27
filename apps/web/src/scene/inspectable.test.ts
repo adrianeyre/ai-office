@@ -209,6 +209,7 @@ describe("a Floor's inspectable objects", () => {
       ["agent", "agent-2", "Agent 2"],
       ["agent", "agent-3", "Agent 3"],
       ["agent", "agent-4", "Agent 4"],
+      ["meeting-table", "web-shop", "The meeting table"],
     ]);
     for (const object of objects) {
       expect(object.location).toEqual({ kind: "floor", floorId: "web-shop" });
@@ -298,8 +299,11 @@ describe("a Floor's inspectable objects", () => {
       const agents = team(size);
       const layout = floorLayout(agents);
       const objects = floorInspectables("web-shop", agents);
-      expectClearViews(objects, solids(layout.pieces, layout.models));
-      for (const object of objects) {
+      // The meeting table's view is a Grilling Session's, from over the
+      // room's glass front: checked with it below.
+      const seen = objects.filter(({ kind }) => kind !== "meeting-table");
+      expectClearViews(seen, solids(layout.pieces, layout.models));
+      for (const object of seen) {
         const [x, y, z] = object.view.position;
         expect(x).toBeGreaterThan(layout.bounds.x[0]);
         expect(x).toBeLessThan(layout.bounds.x[1]);
@@ -346,15 +350,24 @@ describe("a Floor's inspectable objects", () => {
     const layout = floorLayout(agents);
     const objects = floorInspectables("web-shop", agents, { grilling: true });
     expect(objects.map(({ kind, id }) => `${kind}:${id}`)).toEqual([
-      ...floorInspectables("web-shop", agents).map(
-        ({ kind, id }) => `${kind}:${id}`,
-      ),
+      // The meeting table is the session's while one runs.
+      ...floorInspectables("web-shop", agents)
+        .filter(({ kind }) => kind !== "meeting-table")
+        .map(({ kind, id }) => `${kind}:${id}`),
       "grilling-session:web-shop",
     ]);
     const session = defined(
       objects.find(({ kind }) => kind === "grilling-session"),
     );
     expect(session.label).toBe("The Grilling Session");
+    // The same table, seen the same way, while none runs.
+    const free = defined(
+      floorInspectables("web-shop", agents).find(
+        ({ kind }) => kind === "meeting-table",
+      ),
+    );
+    expect(free.box).toEqual(session.box);
+    expect(free.view).toEqual(session.view);
     expect(isInspectable(session)).toBe(true);
     // Clicking the whiteboard or the Manager opens the session; nothing else does.
     expect(
@@ -491,7 +504,7 @@ describe("an inspectable object's names", () => {
     );
   });
 
-  it("are the five object types of FR-58, the Manager's bookshelf of Skills (FR-73), the Agents (FR-13) and a running Grilling Session (FR-83)", () => {
+  it("are the five object types of FR-58, the Manager's bookshelf of Skills (FR-73), the Agents (FR-13), a running Grilling Session (FR-83) and the meeting table", () => {
     expect(inspectableKinds).toEqual([
       "monitor",
       "whiteboard",
@@ -501,6 +514,7 @@ describe("an inspectable object's names", () => {
       "skills-bookshelf",
       "agent",
       "grilling-session",
+      "meeting-table",
     ]);
     expect(isInspectable({ kind: "agent", id: "ada" })).toBe(true);
     expect(isInspectable(undefined)).toBe(false);

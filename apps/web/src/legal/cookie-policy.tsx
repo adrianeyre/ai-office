@@ -101,6 +101,12 @@ const storage = [
     lasts: "Until you clear your browser's site data",
   },
   {
+    name: "ai-office:manager-screen-view",
+    kind: "Local storage",
+    purpose: "Which layout of the Manager Screen you chose.",
+    lasts: "Until you clear your browser's site data",
+  },
+  {
     name: "ai-office:notice-alerts",
     kind: "Local storage",
     purpose:

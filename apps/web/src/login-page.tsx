@@ -3,6 +3,7 @@ import {
   apiKeyLoginRequestSchema,
   loginRequestSchema,
   loginResponseSchema,
+  safeReturnPath,
   type PasskeyAssertion,
 } from "@ai-office/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -19,6 +20,7 @@ import { browser, postJson, readApiError } from "./api.ts";
 import { CodeForm } from "./code-form.tsx";
 import { passkeyBrowser, passkeyProblem } from "./passkey-browser.ts";
 import { sessionLength } from "./session-length.ts";
+import { fetchSession } from "./session.ts";
 import { SignedOutFrame } from "./signed-out-frame.tsx";
 import {
   forgetStillSignIn,
@@ -35,7 +37,28 @@ type FormValues = z.infer<typeof loginRequestSchema>;
  * access is the AI proxy and UI, made in API Key Management. Just
  * signed out everywhere, it says once what still signs in (A1-3).
  */
-export function LoginPage() {
+export function LoginPage({
+  next: wanted,
+}: {
+  /** The page opened while signed out, to land on (Phone PRD, FR-508). */
+  next?: string | undefined;
+} = {}) {
+  const next = safeReturnPath(wanted);
+  // A link from another site, such as a notification in Slack, brings no
+  // session cookie, so an Owner who is signed in lands here all the same:
+  // asking from here says so, and they go straight on.
+  useEffect(() => {
+    if (next !== "/") {
+      fetchSession().then(
+        () => {
+          browser.load(next);
+        },
+        () => {
+          // Signed out: this is where they sign in.
+        },
+      );
+    }
+  }, [next]);
   const [step, setStep] = useState<"password" | "code" | "api-key">("password");
   const [notice, setNotice] = useState<string>();
   const [stillSignIn] = useState(readStillSignIn);
@@ -47,7 +70,7 @@ export function LoginPage() {
     const submitCode = async (code: string) => {
       const response = await postJson("/api/login/totp", { code });
       if (response.ok) {
-        browser.load("/");
+        browser.load(next);
         return undefined;
       }
       const error = await readApiError(response);
@@ -79,6 +102,7 @@ export function LoginPage() {
   if (step === "api-key") {
     return (
       <ApiKeyStep
+        next={next}
         onPassword={() => {
           setStep("password");
         }}
@@ -87,6 +111,7 @@ export function LoginPage() {
   }
   return (
     <PasswordStep
+      next={next}
       notice={notice}
       stillSignIn={stillSignIn}
       onSecondFactor={() => {
@@ -102,7 +127,13 @@ export function LoginPage() {
 }
 
 /** Signing in with an API key that has UI access. */
-function ApiKeyStep({ onPassword }: { onPassword: () => void }) {
+function ApiKeyStep({
+  next,
+  onPassword,
+}: {
+  next: string;
+  onPassword: () => void;
+}) {
   const [problem, setProblem] = useState<string>();
   const {
     register,
@@ -119,7 +150,7 @@ function ApiKeyStep({ onPassword }: { onPassword: () => void }) {
     setProblem(undefined);
     const response = await postJson("/api/login/api-key", values);
     if (response.ok) {
-      browser.load("/");
+      browser.load(next);
       return;
     }
     const error = await readApiError(response);
@@ -226,11 +257,14 @@ function StillSignInNotice({ stillSignIn }: { stillSignIn: StillSignIn }) {
 }
 
 function PasswordStep({
+  next,
   notice,
   stillSignIn,
   onSecondFactor,
   onApiKey,
 }: {
+  /** Where signing in leads. */
+  next: string;
   notice: string | undefined;
   stillSignIn: StillSignIn | undefined;
   onSecondFactor: () => void;
@@ -258,7 +292,7 @@ function PasswordStep({
         onSecondFactor();
         return;
       }
-      browser.load("/");
+      browser.load(next);
       return;
     }
     const error = await readApiError(response);
@@ -288,7 +322,7 @@ function PasswordStep({
     if (!response.ok) {
       return (await readApiError(response)).message ?? failed;
     }
-    browser.load("/");
+    browser.load(next);
     return undefined;
   };
   const signInByPasskey = async () => {

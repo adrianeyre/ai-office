@@ -297,7 +297,7 @@ describe("detail levels", () => {
         title: "New action Notice",
         floor: null,
         links: {
-          aiOffice: `${publicUrl}/notices?notice=notice-14`,
+          aiOffice: `${publicUrl}/floors/web-shop/manager?decision=notice%3Anotice-14`,
           github: null,
         },
       },

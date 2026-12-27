@@ -366,10 +366,15 @@ describe("pages", () => {
         webDistDir: web.dir,
         auth,
       });
-      for (const url of ["/", "/notices", "/admin?tab=gateway"]) {
+      // Naming the page opened, to land on it once signed in (FR-508).
+      for (const [url, login] of [
+        ["/", "/login"],
+        ["/notices", "/login?next=%2Fnotices"],
+        ["/admin?tab=gateway", "/login?next=%2Fadmin%3Ftab%3Dgateway"],
+      ] as const) {
         const response = await server.inject({ url });
         expect(response.statusCode).toBe(302);
-        expect(response.headers.location).toBe("/login");
+        expect(response.headers.location).toBe(login);
       }
       const loginPage = await server.inject({ url: "/login" });
       expect(loginPage.statusCode).toBe(200);
@@ -389,6 +394,18 @@ describe("pages", () => {
       });
       expect(signedInLogin.statusCode).toBe(302);
       expect(signedInLogin.headers.location).toBe("/");
+      // Already signed in, straight to it; never to another site.
+      for (const [next, location] of [
+        ["/decisions", "/decisions"],
+        ["//evil.example", "/"],
+        ["https://evil.example/", "/"],
+      ] as const) {
+        const straight = await server.inject({
+          url: `/login?next=${encodeURIComponent(next)}`,
+          headers: { cookie },
+        });
+        expect(straight.headers.location).toBe(location);
+      }
     } finally {
       await web.remove();
     }

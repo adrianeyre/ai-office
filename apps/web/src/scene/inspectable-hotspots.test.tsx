@@ -93,6 +93,7 @@ describe("the inspectable objects in the scene", () => {
       "inspectable:monitor:bo",
       "inspectable:agent:ada",
       "inspectable:agent:bo",
+      "inspectable:meeting-table:web-shop",
     ]);
     for (const object of objects) {
       const { group, hitArea } = hotspot(scene, object.kind, object.id);
