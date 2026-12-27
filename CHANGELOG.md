@@ -1,3 +1,9 @@
+## [2.13.0](https://github.com/adrianeyre/ai-office/compare/v2.12.0...v2.13.0) (2026-12-27)
+
+### Features
+
+* let Agents ask for MCP Servers, and add Advanced Configuration ([8332ed8](https://github.com/adrianeyre/ai-office/commit/8332ed8e4937f6d4d2e490786298b290b4314e90))
+
 ## [2.12.0](https://github.com/adrianeyre/ai-office/compare/v2.11.1...v2.12.0) (2026-12-27)
 
 ### Features
