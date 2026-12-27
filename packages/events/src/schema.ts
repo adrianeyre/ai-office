@@ -3,6 +3,9 @@ import {
   aiAccountLimitReasons,
   alertKinds,
   alertSeverities,
+  attemptLetters,
+  chosenByKinds,
+  workedOnceReasons,
   endedDeploymentStates,
   environmentKinds,
   outcomeResults,
@@ -15,6 +18,9 @@ import {
   issueSizes,
   maxCommandIssues,
   maxDismissedRequests,
+  coderTrialStatuses,
+  bottleneckOutcomes,
+  bottleneckSuggestionKinds,
   reviewerTrialStatuses,
   recurringGoalFrequencies,
   recurringGoalSkipReasons,
@@ -681,6 +687,85 @@ const reviewerTrialEnded = event("reviewer_trial.ended", {
   /** Why it failed; empty otherwise. */
   reason: z.string().max(300),
 });
+// Coder Trials (Coder Trials PRD, FR-476).
+const coderTrialStarted = event("coder_trial.started", {
+  floorId,
+  trialId,
+  agentId: z.string(),
+  models: z.array(z.string()).min(2),
+  issues: count,
+  tokenLimit: count,
+});
+const coderTrialEnded = event("coder_trial.ended", {
+  floorId,
+  trialId,
+  status: z.enum(coderTrialStatuses).exclude(["running"]),
+  /** The issues its results are of. */
+  compared: count,
+  issues: count,
+  tokens: count,
+  reason: z.string().max(300),
+});
+// The Bottleneck Report (its own PRD, FR-625): a week's written, with what it
+// suggests and how an earlier suggestion turned out, and one applied.
+const reportId = z.number().int().positive();
+const bottleneckReportWritten = event("bottleneck_report.written", {
+  floorId,
+  reportId,
+  /** The Monday the week began on. */
+  week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** The issues finished in it. */
+  issues: count,
+  suggestion: z.enum(bottleneckSuggestionKinds).nullable(),
+  /** How an applied suggestion turned out, when this report judged one. */
+  judged: z.enum(bottleneckOutcomes).nullable(),
+});
+// Model Recommendations (their own PRD, FR-615): one the Owner approved.
+const modelRecommendationApproved = event("model_recommendation.approved", {
+  floorId,
+  agentId: z.string(),
+  size: z.enum(issueSizes),
+  /** Today's Model for that Size, and the one approved. */
+  from: z.string(),
+  to: z.string(),
+  /** What was expected: merged rate in points, and the saving in percent. */
+  points: z.number(),
+  percentCheaper: z.number(),
+});
+const bottleneckReportApplied = event("bottleneck_report.applied", {
+  floorId,
+  reportId,
+  /** What was changed, as a sentence. */
+  change: z.string().min(1).max(500),
+});
+// Competing Attempts (its PRD, FR-647): an issue several Models began to
+// try, the attempt that carries on, and an issue worked once because a cap
+// left too little for them all. `reason` is a Model's words, redacted.
+const competingAttemptsStarted = event("competing_attempts.started", {
+  floorId,
+  agentId,
+  issue,
+  models: z.array(z.string()).min(1),
+});
+const competingAttemptsChosen = event("competing_attempts.chosen", {
+  floorId,
+  agentId,
+  issue,
+  letter: z.enum(attemptLetters),
+  model: z.string(),
+  attempts: count,
+  by: z.enum(chosenByKinds),
+  reason: z.string().max(500),
+  /** What the attempts and the choosing used together. */
+  tokens: count,
+});
+const competingAttemptsWorkedOnce = event("competing_attempts.worked_once", {
+  floorId,
+  agentId,
+  issue,
+  attempts: count,
+  reason: z.enum(workedOnceReasons),
+});
 // Security Alerts (Security alerts PRD, FR-351): an issue filed for them,
 // more added to one, one whose alerts have all closed on GitHub (and
 // whether AI Office closed it too), and alerts that could not be read.
@@ -713,6 +798,95 @@ const securityAlertReadFailed = event("security_alert.read_failed", {
   floorId,
   kind: z.enum(alertKinds),
   reason: z.string().min(1).max(500),
+});
+// Dependency Upkeep (Dependency Upkeep PRD, FR-660): a week's upgrades
+// filed as an issue, a week with none, one not run as an earlier one is
+// still open, and one that failed.
+const dependencyUpkeepFiled = event("dependency_upkeep.filed", {
+  floorId,
+  issue,
+  url: z.url(),
+  upgrades: count,
+  leftOut: count,
+  majors: count,
+});
+const dependencyUpkeepNothing = event("dependency_upkeep.nothing_to_do", {
+  floorId,
+  leftOut: count,
+  majors: count,
+});
+const dependencyUpkeepSkipped = event("dependency_upkeep.skipped", {
+  floorId,
+  /** The earlier one's, still open. */
+  issue,
+});
+const dependencyUpkeepFailed = event("dependency_upkeep.failed", {
+  floorId,
+  reason: z.string().min(1).max(500),
+});
+// Migration Campaigns (Migration Campaigns PRD, FR-673): each one started,
+// its sample merged by the Owner, each group begun and ended, and it
+// paused, resumed, stopped as two groups in a row failed, or ended.
+const campaignId = z.number().int().positive();
+const campaignName = z.string().min(1).max(100);
+const campaignStarted = event("campaign.started", {
+  floorId,
+  campaignId,
+  name: campaignName,
+  /** The files to change, without those the Owner left out. */
+  places: count,
+});
+const campaignSampleApproved = event("campaign.sample_approved", {
+  floorId,
+  campaignId,
+  name: campaignName,
+  issue,
+  pullRequest: z.number().int().positive(),
+});
+const campaignGroupStarted = event("campaign.group_started", {
+  floorId,
+  campaignId,
+  name: campaignName,
+  issue,
+  url: z.url(),
+  group: z.number().int().positive(),
+  sample: z.boolean(),
+  files: count,
+});
+const campaignGroupEnded = event("campaign.group_ended", {
+  floorId,
+  campaignId,
+  name: campaignName,
+  issue,
+  group: z.number().int().positive(),
+  outcome: z.enum(["merged", "failed"]),
+  /** Why it failed; empty otherwise. */
+  reason: z.string().max(300),
+});
+const campaignPaused = event("campaign.paused", {
+  floorId,
+  campaignId,
+  name: campaignName,
+});
+const campaignResumed = event("campaign.resumed", {
+  floorId,
+  campaignId,
+  name: campaignName,
+});
+const campaignStopped = event("campaign.stopped", {
+  floorId,
+  campaignId,
+  name: campaignName,
+  reason: z.string().max(300),
+});
+const campaignEnded = event("campaign.ended", {
+  floorId,
+  campaignId,
+  name: campaignName,
+  /** `finished` with nothing left; `ended` by the Owner. */
+  outcome: z.enum(["finished", "ended"]),
+  done: count,
+  left: count,
 });
 // A task's Guidelines were longer together than the characters a prompt
 // carries (FR-108): those left out are named, never quoted.
@@ -1862,6 +2036,22 @@ const backupFailed = event("backup.failed", {
   reason: z.string().min(1),
 });
 
+// Runners (Remote sandbox runners PRD, FR-686): machines enrolled and
+// removed, connected and lost. `leases` is how much work went back.
+const runnerSubject = { runnerId: z.string().min(1), name: z.string().min(1) };
+const runnerEnrolled = event("runner.enrolled", runnerSubject);
+const runnerRemoved = event("runner.removed", {
+  ...runnerSubject,
+  leases: count,
+});
+const runnerConnected = event("runner.connected", runnerSubject);
+const runnerLost = event("runner.lost", {
+  ...runnerSubject,
+  /** Silent for too long, or it stopped or started again itself. */
+  reason: z.enum(["silent", "stopped"]),
+  leases: count,
+});
+
 // The office Skill library (PRD FR-72, FR-76): every add, change and
 // removal. A Skill is named; its contents stay in the library.
 const skillId = z.string().min(1);
@@ -2072,10 +2262,30 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   requestDismissed,
   reviewerTrialStarted,
   reviewerTrialEnded,
+  coderTrialStarted,
+  coderTrialEnded,
+  bottleneckReportWritten,
+  bottleneckReportApplied,
+  modelRecommendationApproved,
+  competingAttemptsStarted,
+  competingAttemptsChosen,
+  competingAttemptsWorkedOnce,
   securityAlertFiled,
   securityAlertAdded,
   securityAlertSettled,
   securityAlertReadFailed,
+  dependencyUpkeepFiled,
+  dependencyUpkeepNothing,
+  dependencyUpkeepSkipped,
+  dependencyUpkeepFailed,
+  campaignStarted,
+  campaignSampleApproved,
+  campaignGroupStarted,
+  campaignGroupEnded,
+  campaignPaused,
+  campaignResumed,
+  campaignStopped,
+  campaignEnded,
   sweepRan,
   sandboxStarted,
   sandboxStopped,
@@ -2155,6 +2365,10 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   backupStarted,
   backupPassed,
   backupFailed,
+  runnerEnrolled,
+  runnerRemoved,
+  runnerConnected,
+  runnerLost,
   mcpServerAdded,
   mcpServerRemoved,
   mcpServerCalled,

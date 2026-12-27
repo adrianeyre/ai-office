@@ -226,7 +226,7 @@ compose("build", "app");
 
 // 5. Replace the app.
 /** What sandboxes and Previews reach the network through. */
-const relays = ["sandbox-relay", "preview-relay"];
+const relays = ["sandbox-relay", "sealed-relay", "preview-relay"];
 step(
   planned.action === "migrate"
     ? "Starting the new app (it migrates the database as it starts)"

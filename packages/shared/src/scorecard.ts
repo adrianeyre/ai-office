@@ -100,6 +100,9 @@ export const scorecardRecordSchema = z.object({
   ownerRounds: count.default(0),
   /** How often its merge broke the default branch (Merge Watch, FR-214). */
   defaultBranchBreaks: count.default(0),
+  /** Its Competing Attempts chosen, and not (FR-646). */
+  attemptsWon: count.default(0),
+  attemptsLost: count.default(0),
   /** Production Errors the Owner said it caused (Production Watch, FR-459). */
   productionErrors: count.default(0),
   // What its requests on the issue used, with this Model.
@@ -168,6 +171,12 @@ export const scorecardWorkItemSchema = z.object({
   ownerRounds: count.default(0),
   /** Times its merges broke the default branch (Merge Watch, FR-214). */
   defaultBranchBreaks: count.default(0),
+  /**
+   * Competing Attempts won and lost (its PRD, FR-646): a lost one is no
+   * failure, and its issue counts only for whoever carried it on.
+   */
+  attemptsWon: count.default(0),
+  attemptsLost: count.default(0),
   /** Production Errors the Owner said they caused (FR-459). */
   productionErrors: count.default(0),
   tokens: count,

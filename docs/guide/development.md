@@ -25,7 +25,7 @@ pnpm install
 | `pnpm build`     | Builds every package that has a build (the web app)      |
 | `pnpm db:schema` | Apply the schema to the database at `DATABASE_URL` if it is empty, or check it is the same schema if not |
 | `pnpm db:reset` | Recreate the development Postgres, empty, and apply the schema |
-| `pnpm db:up` / `pnpm db:down` | Start / stop the development Postgres, and the sandboxes' network and sandbox relay (`docker-compose.dev.yml`) |
+| `pnpm db:up` / `pnpm db:down` | Start / stop the development Postgres, and the sandboxes' network, sandbox relay and sealed relay (`docker-compose.dev.yml`) |
 | `pnpm e2e`       | Builds the web app, then runs the Playwright end-to-end tests |
 | `pnpm scenes`    | Screenshot tests of the 3D scenes in headless Chromium with software WebGL, without a GPU: the 3D Office's key scenes (see [Scene screenshot tests](#scene-screenshot-tests)) and a Floor in each 3D theme (see [the guide](web-app.md#screenshot-tests-of-the-3d-scenes)) |
 | `pnpm screenshots` | Builds the web app, then retakes the README's screenshots in `docs/images/` |
@@ -200,7 +200,8 @@ on); a failed shard uploads them as its `screenshot-differences-<n>`
 artifact.
 
 The workspace follows the layout in §8 of the PRD: `apps/server`,
-`apps/web`, and
+`apps/web`, `apps/runner` (the program on another machine that runs
+sandboxes, a [Runner](issue-pipeline.md#runners)), and
 `packages/{orchestrator,gateway,github,communications,db,events,shared}`.
 
 ## Working on AI Office with Sandcastle

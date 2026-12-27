@@ -5,6 +5,7 @@ import { freshStartThresholdSchema } from "./context-usage.ts";
 import { agentModelSchema } from "./decision-model.ts";
 import { maxMostAgents } from "./floors.ts";
 import { managerRole, roleIdSchema, stages } from "./roles.ts";
+import { agentSetupsSchema, setupSkillsSchema } from "./setups.ts";
 import { tokenCapSchema, tokenCapsSchema } from "./token-caps.ts";
 import { issueSizes, type IssueSize } from "./triage.ts";
 
@@ -195,6 +196,10 @@ export const agentSchema = z.object({
   contractor: contractorSchema.nullable(),
   /** The Sizes of issues it takes, at every Stage (FR-133). */
   sizes: z.array(z.enum(issueSizes)),
+  /** Set-ups of its own for issues of some Sizes (Coder Trials, FR-474). */
+  setups: agentSetupsSchema.optional(),
+  /** The Skills it has, of its Role's; every one when null or absent. */
+  skills: setupSkillsSchema.optional(),
 });
 export type Agent = z.infer<typeof agentSchema>;
 
@@ -230,6 +235,10 @@ export const updateAgentRequestSchema = z
     freshStartThreshold: freshStartThresholdSchema.nullable(),
     /** The Sizes of issues it takes, at least one (FR-133). */
     sizes: agentSizesSchema,
+    /** Its Set-ups for issues of some Sizes (FR-474), all of them. */
+    setups: agentSetupsSchema,
+    /** The Skills it has, of its Role's; null for every one. */
+    skills: setupSkillsSchema,
     /**
      * Its Avatar, from the Avatar Editor (FR-13): how it looks in the
      * Office, at once. It never changes how it works.

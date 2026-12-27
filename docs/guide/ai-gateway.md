@@ -385,7 +385,9 @@ an Agent.
     Owner, Premise Rounds given and those that ended without a second
     stall, hand-backs from the Owner (the rounds the Owner sent back to
     the coder, which count toward no Round Cap), merges that broke the
-    default branch, Production Errors caused, and tokens and estimated cost per merged issue. An issue's own
+    default branch, Production Errors caused, [Competing Attempts](issue-pipeline.md#competing-attempts)
+    won and lost (a lost one is not a failure, but its tokens count), and
+    tokens and estimated cost per merged issue. An issue's own
     course (its outcome, rounds and QA) counts once in a group however
     many of its rows the group holds.
   - **Reviewers**: rounds reviewed, blocking comments, blocking comments

@@ -1594,6 +1594,7 @@ export {
 export {
   floorSecretEnvironment,
   isReservedEnvironmentName,
+  proxyEnvironment,
   type FloorSecretValue,
   type SandboxStage,
 } from "./sandbox/environment.ts";
@@ -1649,6 +1650,20 @@ export {
   memoryRequestInboxStore,
   type RequestInboxStore,
 } from "./request-inbox/store.ts";
+export {
+  createCoderTrials,
+  CoderTrialError,
+  type CoderTrialSandboxes,
+  type CoderTrialsOptions,
+  type CoderTrialsService,
+} from "./coder-trials/coder-trials.ts";
+export { createTestRunner } from "./coder-trials/run-tests.ts";
+export { createSealedAttempts } from "./coder-trials/sealed-attempt.ts";
+export {
+  databaseCoderTrialStore,
+  memoryCoderTrialStore,
+  type CoderTrialStore,
+} from "./coder-trials/store.ts";
 export {
   createReviewerTrials,
   ReviewerTrialError,
@@ -1753,3 +1768,125 @@ export {
   type BackupSettingsRecord,
   type BackupStore,
 } from "./backups/store.ts";
+export {
+  createModelRecommendations,
+  ModelRecommendationError,
+  type ModelRecommendationsService,
+} from "./model-recommendations/model-recommendations.ts";
+export {
+  BottleneckReportError,
+  createBottleneckReports,
+  type BottleneckReportsOptions,
+  type BottleneckReportsService,
+} from "./bottleneck-reports/bottleneck-reports.ts";
+export {
+  databaseBottleneckReportStore,
+  memoryBottleneckReportStore,
+  type BottleneckReportStore,
+} from "./bottleneck-reports/store.ts";
+export {
+  createCodeMap,
+  type CodeMap,
+  type CodeMapOptions,
+} from "./code-map/code-map.ts";
+export {
+  createCodeMapRefresh,
+  type CodeMapRefresh,
+  type CodeMapRefreshOptions,
+} from "./code-map/refresh.ts";
+export {
+  databaseCodeMapStore,
+  memoryCodeMapStore,
+  type CodeMapStore,
+} from "./code-map/store.ts";
+export {
+  assumedAttemptTokens,
+  createCompetingAttempts,
+  type CompetingAttemptsOptions,
+  type CompetingAttemptsService,
+} from "./competing-attempts/competing-attempts.ts";
+export {
+  createSandboxAttemptTester,
+  type AttemptTester,
+  type AttemptTests,
+} from "./competing-attempts/tests.ts";
+export {
+  databaseCompetitionStore,
+  memoryCompetitionStore,
+  type CompetitionStore,
+} from "./competing-attempts/store.ts";
+export {
+  attemptOutcomes,
+  createCompetitionViews,
+  type AttemptOutcome,
+  type CompetitionViews,
+} from "./competing-attempts/views.ts";
+export {
+  createDependencyUpkeep,
+  DependencyUpkeepError,
+  type DependencyUpkeep,
+  type DependencyUpkeepOptions,
+} from "./dependency-upkeep/dependency-upkeep.ts";
+export {
+  createPackageRegistry,
+  type PackageFacts,
+  type PackageRegistry,
+} from "./dependency-upkeep/registry.ts";
+export {
+  databaseDependencyUpkeepStore,
+  memoryDependencyUpkeepStore,
+  type DependencyUpkeepStore,
+} from "./dependency-upkeep/store.ts";
+export {
+  CampaignError,
+  createCampaigns,
+  type Campaigns,
+  type CampaignsOptions,
+} from "./campaigns/campaigns.ts";
+export {
+  createPlaceSearch,
+  PlaceSearchError,
+  type PlaceSearch,
+} from "./campaigns/search.ts";
+export {
+  databaseCampaignStore,
+  memoryCampaignStore,
+  type CampaignStore,
+} from "./campaigns/store.ts";
+export {
+  createRunners,
+  LeaseEndedError,
+  RunnerError,
+  type Lease,
+  type RunnerConnection,
+  type Runners,
+  type RunnerSocket,
+  type RunnersOptions,
+} from "./runners/runners.ts";
+export {
+  databaseRunnerStore,
+  memoryRunnerStore,
+  type RunnerRecord,
+  type RunnerStore,
+} from "./runners/store.ts";
+export { placedSandbox, type StartSandbox } from "./runners/provider.ts";
+export { requeueLeasedWork } from "./runners/work.ts";
+export {
+  createLink,
+  maxFrameBytes,
+  type FrameSocket,
+  type Link,
+  type LinkStream,
+  type StreamHeader,
+} from "./runners/link.ts";
+export {
+  createRunnerMachine,
+  type RunnerMachine,
+  type RunnerMachineOptions,
+} from "./runners/machine.ts";
+export {
+  dockerLines,
+  dockerOutput,
+  removeContainer,
+  sandboxNetwork,
+} from "./sandbox/docker.ts";

@@ -78,6 +78,7 @@ const servicesWithTls = [
   "preview-relay",
   "sandbox-dir",
   "sandbox-relay",
+  "sealed-relay",
 ];
 /** The sandboxes' work directory, the same path on the host and in the app. */
 const sandboxWorkDir = "${AI_OFFICE_SANDBOX_DIR:-${HOME}/.ai-office/sandboxes}";
@@ -539,6 +540,15 @@ describe("the Dockerfile", async () => {
     for (const folder of used) {
       expect(dockerfile).toContain(`COPY ${folder}/src ${folder}/src\n`);
     }
+    // And the Runner's own stage (ADR 0039), all that it uses.
+    used.clear();
+    await visit("apps/runner");
+    const [, stage = ""] =
+      /^FROM manifests AS runner\n([\s\S]*?)^FROM /m.exec(dockerfile) ?? [];
+    for (const folder of used) {
+      expect(stage).toContain(`COPY ${folder}/src ${folder}/src\n`);
+    }
+    expect(stage).toContain("\nUSER node\n");
     expect(dockerfile).toContain(
       "COPY packages/db/schema.sql packages/db/schema.sql\n",
     );

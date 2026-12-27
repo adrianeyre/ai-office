@@ -289,6 +289,10 @@ export function createFakeSandbox(
               child.stderr?.on("data", (chunk: Buffer) => {
                 stderr += chunk.toString();
               });
+              // Such as a worktree deleted under it, as a lost Runner's is.
+              child.on("error", (error) => {
+                resolve({ stdout, stderr: error.message, exitCode: 127 });
+              });
               child.on("close", (code) => {
                 for (const line of stdout.split("\n")) {
                   if (line !== "") {

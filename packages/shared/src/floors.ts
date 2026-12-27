@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+import {
+  competingAttemptsSettingsSchema,
+  defaultCompetingAttempts,
+} from "./competing-attempts.ts";
+
 import { workHoursSchema } from "./work-hours.ts";
 
 import {
@@ -261,6 +266,11 @@ export const floorSettingsSchema = z.object({
   /** The Security Alerts issues are filed for (Security alerts PRD, FR-344). */
   alertSeverities: alertSeveritiesSchema,
   /**
+   * Competing Attempts (its PRD, FR-637): which issues several Models each
+   * try first. Every Floor has it; absent reads as off.
+   */
+  competingAttempts: competingAttemptsSettingsSchema.optional(),
+  /**
    * The workflow and Environments it deploys with (Deployments PRD,
    * FR-435); null deploys nothing.
    */
@@ -302,6 +312,7 @@ export const defaultFloorSettings = {
   correctionsTime: defaultCorrectionsTime,
   correctionsTokenCap: null,
   alertSeverities: [...defaultAlertSeverities],
+  competingAttempts: defaultCompetingAttempts,
   deployments: null,
   productionWatch: null,
   stagedRollouts: null,

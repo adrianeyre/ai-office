@@ -971,6 +971,19 @@ export const floors = pgTable(
       .notNull()
       .default(sql`'{critical,high}'`),
     /**
+     * Which issues several Models each try first (Competing attempts PRD,
+     * FR-637), as `@ai-office/shared`'s `competingAttemptsSettingsSchema`
+     * has it.
+     */
+    competingAttempts: jsonb("competing_attempts")
+      .$type<{
+        mode: "off" | "large" | "picked";
+        attempts: number;
+        models: { aiProvider: string; model: string }[];
+      }>()
+      .notNull()
+      .default(sql`'{"mode": "off", "attempts": 2, "models": []}'`),
+    /**
      * The workflow and Environments it deploys with (Deployments PRD,
      * FR-435), as `@ai-office/shared` has them; null deploys nothing.
      */
@@ -1303,6 +1316,115 @@ export const reviewerTrialReviews = pgTable(
   ],
 );
 
+// Coder Trials (Coder Trials PRD, FR-463 to FR-476). A check of whether a
+// finished issue qualifies is kept for its two commits and the Floor's
+// commands, so that it is not run again for the same ones (FR-464).
+export const coderTrialChecks = pgTable(
+  "coder_trial_checks",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    issue: integer("issue").notNull(),
+    /** What it was a check of: both commits and the commands, hashed. */
+    key: text("key").notNull(),
+    /** Empty until they are known: an issue may not qualify without them. */
+    startSha: text("start_sha").notNull(),
+    headSha: text("head_sha").notNull(),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    size: text("size"),
+    pullRequest: integer("pull_request"),
+    mergedAt: timestamp("merged_at", { withTimezone: true }).notNull(),
+    qualifies: boolean("qualifies").notNull(),
+    reason: text("reason").notNull(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.issue] }),
+    check(
+      "coder_trial_checks_qualifies",
+      sql`${table.qualifies} = (${table.reason} = '') AND (NOT ${table.qualifies} OR (${table.startSha} <> '' AND ${table.headSha} <> '' AND ${table.pullRequest} IS NOT NULL))`,
+    ),
+  ],
+);
+
+// The trials, until the Owner deletes them. One runs at a time on a Floor.
+export const coderTrials = pgTable(
+  "coder_trials",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    /** The live coder; it may be removed since, so not a reference. */
+    agentId: text("agent_id").notNull(),
+    agentName: text("agent_name").notNull(),
+    /** As `Setup`s, the live Agent's first. */
+    setups: jsonb("setups").notNull(),
+    issues: integer("issues").array().notNull(),
+    /** Those left out for every Set-up, as `{ issue, reason }`. */
+    leftOut: jsonb("left_out")
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    tokenLimit: bigint("token_limit", { mode: "number" }).notNull(),
+    tokensUsed: bigint("tokens_used", { mode: "number" }).notNull().default(0),
+    status: text("status").notNull(),
+    reason: text("reason").notNull().default(""),
+    /** What the live Agent was given, and had before, to Put back. */
+    use: jsonb("use"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("coder_trials_floor").on(table.floorId, table.id),
+    uniqueIndex("coder_trials_one_running")
+      .on(table.floorId)
+      .where(sql`${table.status} = 'running'`),
+    check(
+      "coder_trials_status",
+      sql`${table.status} IN ('running', 'finished', 'out_of_tokens', 'capped', 'stopped', 'interrupted', 'failed') AND (${table.status} = 'running') = (${table.endedAt} IS NULL)`,
+    ),
+    check(
+      "coder_trials_counts",
+      sql`cardinality(${table.issues}) BETWEEN 5 AND 20 AND jsonb_array_length(${table.setups}) BETWEEN 2 AND 3 AND ${table.tokenLimit} > 0 AND ${table.tokensUsed} >= 0`,
+    ),
+  ],
+);
+
+// What each Set-up made of each issue. An issue's rows are written together
+// once every Set-up has finished it. Diffs and output are redacted.
+export const coderTrialAttempts = pgTable(
+  "coder_trial_attempts",
+  {
+    trialId: bigint("trial_id", { mode: "number" })
+      .notNull()
+      .references(() => coderTrials.id, { onDelete: "cascade" }),
+    issue: integer("issue").notNull(),
+    setup: integer("setup").notNull(),
+    title: text("title").notNull(),
+    size: text("size"),
+    passed: boolean("passed").notNull(),
+    /** The Owner's mark on a failure (FR-472). */
+    unfair: boolean("unfair").notNull().default(false),
+    tokens: bigint("tokens", { mode: "number" }).notNull(),
+    /** Estimated, in US dollars; null when the Model has no price. */
+    cost: doublePrecision("cost"),
+    milliseconds: bigint("milliseconds", { mode: "number" }).notNull(),
+    diff: text("diff").notNull(),
+    output: text("output").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.trialId, table.issue, table.setup] }),
+    check(
+      "coder_trial_attempts_unfair",
+      sql`NOT (${table.passed} AND ${table.unfair}) AND ${table.setup} BETWEEN 0 AND 2`,
+    ),
+  ],
+);
+
 /** Words Postgres searches, as `tsvector`. */
 const tsvector = customType<{ data: string }>({
   dataType: () => "tsvector",
@@ -1505,6 +1627,12 @@ export const agents = pgTable(
       .array()
       .notNull()
       .default(sql`'{small,medium,large}'`),
+    /** Its Set-ups by Size (Coder Trials PRD, FR-474), as `AgentSetups`. */
+    setups: jsonb("setups")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    /** The Skills it has, of its Role's; null for every one. */
+    skills: text("skills").array(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     /**
      * When the Owner removed it while it was in the middle of a task
@@ -4427,6 +4555,9 @@ export const scorecardRecords = pgTable(
      * or asked for the fix.
      */
     defaultBranchBreaks: integer("default_branch_breaks").notNull().default(0),
+    /** Its Competing Attempts chosen, and not (its PRD, FR-646). */
+    attemptsWon: integer("attempts_won").notNull().default(0),
+    attemptsLost: integer("attempts_lost").notNull().default(0),
     /**
      * How many Production Errors the Owner said its pull request caused
      * (Production Watch PRD, FR-459).
@@ -4459,6 +4590,10 @@ export const scorecardRecords = pgTable(
     check(
       "scorecard_records_size",
       sql`${table.size} IS NULL OR ${table.size} IN ('small', 'medium', 'large')`,
+    ),
+    check(
+      "scorecard_records_attempts",
+      sql`${table.attemptsWon} >= 0 AND ${table.attemptsLost} >= 0`,
     ),
     check(
       "scorecard_records_counts",
@@ -5149,6 +5284,416 @@ export const mcpCalls = pgTable(
     check(
       "mcp_calls_answer",
       sql`${table.answer} IS NULL OR (${table.answer} IN ('allowed', 'refused') AND ${table.answeredAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// Each Floor's weekly Bottleneck Reports (its own PRD, FR-616 to FR-626),
+// one a week, kept until their Floor is deleted. What was suggested, what
+// the Owner applied, and which later report judged it.
+export const bottleneckReports = pgTable(
+  "bottleneck_reports",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    /** The Monday the week began on. */
+    week: text("week").notNull(),
+    writtenAt: timestamp("written_at", { withTimezone: true }).notNull(),
+    figures: jsonb("figures").notNull(),
+    /** Null when it suggests nothing, and why in `noSuggestion`. */
+    suggestion: jsonb("suggestion"),
+    noSuggestion: text("no_suggestion").notNull(),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    /** The `config.changed` event applying it made. */
+    appliedEventId: bigint("applied_event_id", { mode: "number" }),
+    /** The Agent applying it added. */
+    appliedAgentId: text("applied_agent_id"),
+    /** When a later report judged it. */
+    judgedAt: timestamp("judged_at", { withTimezone: true }),
+    /** What this report says of an earlier one's suggestion. */
+    verdict: jsonb("verdict"),
+  },
+  (table) => [
+    uniqueIndex("bottleneck_reports_week").on(table.floorId, table.week),
+    check(
+      "bottleneck_reports_applied",
+      sql`(${table.appliedAt} IS NULL OR ${table.suggestion} IS NOT NULL) AND (${table.judgedAt} IS NULL OR ${table.appliedAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// The Code Map (its PRD, FR-627 to FR-631; ADR 0037): the commits mapped,
+// each with its files. Each Floor's default branch's latest is kept, and
+// others for 30 days.
+export const codeMapCommits = pgTable(
+  "code_map_commits",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    commit: text("commit").notNull(),
+    /** Whether it is the latest of the default branch that was mapped. */
+    isDefault: boolean("is_default").notNull(),
+    /** The files mapped, as `[path, blob, dialect]`. */
+    files: jsonb("files").notNull(),
+    /** How many files its size limits left out. */
+    leftOut: integer("left_out").notNull(),
+    mappedAt: timestamp("mapped_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.commit] }),
+    uniqueIndex("code_map_commits_default")
+      .on(table.floorId)
+      .where(sql`${table.isDefault}`),
+    check("code_map_commits_left_out", sql`${table.leftOut} >= 0`),
+  ],
+);
+
+// What the Code Map read of each file, by its content (its Git blob) and
+// how it was parsed, so that a file is parsed once however many commits it
+// is in. Deleted once no mapped commit has it.
+export const codeMapFiles = pgTable(
+  "code_map_files",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    blob: text("blob").notNull(),
+    dialect: text("dialect").notNull(),
+    /** `factsVersion` when it was parsed: another's is parsed again. */
+    version: integer("version").notNull(),
+    /** What ties it to other files, read for every file of a commit. */
+    ties: jsonb("ties").notNull(),
+    /** The names it uses and where, read only for files that may matter. */
+    uses: jsonb("uses").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.floorId, table.blob, table.dialect, table.version],
+    }),
+  ],
+);
+
+// Which mapped commit of the default branch last changed a symbol's
+// declaration (Code Map PRD, FR-631). One that has not changed since the
+// Floor's first map has no row.
+export const codeMapChanges = pgTable(
+  "code_map_changes",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    name: text("name").notNull(),
+    commit: text("commit").notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.floorId, table.path, table.name] })],
+);
+
+// Competing Attempts (its PRD, FR-637 to FR-648; ADR 0038): each issue that
+// two or three Models tried first, and which attempt carried on. Kept for 90
+// days.
+export const competitions = pgTable(
+  "competitions",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    issue: integer("issue").notNull(),
+    issueTitle: text("issue_title").notNull(),
+    issueUrl: text("issue_url").notNull(),
+    size: text("size"),
+    /** The coder that made every attempt. */
+    agentId: text("agent_id").notNull(),
+    status: text("status").notNull(),
+    chosenBy: text("chosen_by"),
+    /** The reviewer that chose, by name as it was then. */
+    reviewer: text("reviewer"),
+    reason: text("reason").notNull().default(""),
+    /** What asking the reviewer used. */
+    choosingTokens: bigint("choosing_tokens", { mode: "number" })
+      .notNull()
+      .default(0),
+    /** Estimated, in US dollars; null when its Model has no price. */
+    choosingCost: doublePrecision("choosing_cost").default(0),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("competitions_floor").on(table.floorId, table.issue, table.id),
+    index("competitions_started_at").on(table.startedAt),
+    check(
+      "competitions_status",
+      sql`${table.status} IN ('running', 'chosen', 'all_failed', 'nothing', 'interrupted') AND (${table.status} = 'running') = (${table.endedAt} IS NULL)`,
+    ),
+    check(
+      "competitions_chosen_by",
+      sql`${table.chosenBy} IS NULL OR ${table.chosenBy} IN ('tests', 'reviewer', 'smallest', 'fewest_failures')`,
+    ),
+    check(
+      "competitions_counts",
+      sql`${table.issue} > 0 AND ${table.choosingTokens} >= 0 AND (${table.size} IS NULL OR ${table.size} IN ('small', 'medium', 'large'))`,
+    ),
+  ],
+);
+
+// One Model's attempt. Its diff and test output are redacted before they
+// are written here.
+export const competingAttempts = pgTable(
+  "competing_attempts",
+  {
+    competitionId: bigint("competition_id", { mode: "number" })
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    /** What the reviewer knew it as: A, B or C, in random order. */
+    letter: text("letter").notNull(),
+    aiProvider: text("ai_provider").notNull(),
+    model: text("model").notNull(),
+    status: text("status").notNull(),
+    tests: text("tests"),
+    failingTests: integer("failing_tests"),
+    changedLines: integer("changed_lines").notNull().default(0),
+    tokens: bigint("tokens", { mode: "number" }).notNull().default(0),
+    cost: doublePrecision("cost"),
+    chosen: boolean("chosen").notNull().default(false),
+    problem: text("problem").notNull().default(""),
+    diff: text("diff").notNull().default(""),
+    testOutput: text("test_output").notNull().default(""),
+  },
+  (table) => [
+    primaryKey({ columns: [table.competitionId, table.letter] }),
+    uniqueIndex("competing_attempts_one_chosen")
+      .on(table.competitionId)
+      .where(sql`${table.chosen}`),
+    check(
+      "competing_attempts_status",
+      sql`${table.letter} IN ('A', 'B', 'C') AND ${table.status} IN ('running', 'finished', 'failed', 'no_change', 'not_run') AND (${table.tests} IS NULL OR ${table.tests} IN ('passed', 'failed', 'could_not_run', 'no_command'))`,
+    ),
+    check(
+      "competing_attempts_counts",
+      sql`${table.changedLines} >= 0 AND ${table.tokens} >= 0 AND (${table.failingTests} IS NULL OR ${table.failingTests} >= 0)`,
+    ),
+  ],
+);
+
+// Dependency Upkeep (Dependency Upkeep PRD, FR-649): each Floor's setting,
+// off without a row, and when it next runs.
+export const dependencyUpkeepSettings = pgTable(
+  "dependency_upkeep_settings",
+  {
+    floorId: text("floor_id")
+      .primaryKey()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull(),
+    /** 0 is Sunday. */
+    day: integer("day").notNull(),
+    time: text("time").notNull(),
+    /** Null while it is off. */
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "dependency_upkeep_settings_when",
+      sql`${table.day} BETWEEN 0 AND 6 AND ${table.enabled} = (${table.nextRunAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// Its runs (FR-650 to FR-660). One a week makes a pull request, and one at
+// a time on a Floor: the two partial unique indexes.
+export const dependencyUpkeepRuns = pgTable(
+  "dependency_upkeep_runs",
+  {
+    /** Its own id, which its issue's text carries. */
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    /** The Monday of its week, `YYYY-MM-DD`. */
+    week: text("week").notNull(),
+    status: text("status").notNull(),
+    /** Whether its upgrades are chosen, so its issue may have been filed. */
+    chosen: boolean("chosen").notNull().default(false),
+    issue: integer("issue"),
+    url: text("url"),
+    pullRequest: integer("pull_request"),
+    upgrades: jsonb("upgrades").notNull(),
+    leftOut: jsonb("left_out").notNull(),
+    majors: jsonb("majors").notNull(),
+    reason: text("reason").notNull().default(""),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("dependency_upkeep_runs_floor").on(table.floorId, table.startedAt),
+    uniqueIndex("dependency_upkeep_runs_one_a_week")
+      .on(table.floorId, table.week)
+      .where(sql`${table.status} NOT IN ('nothing', 'failed')`),
+    uniqueIndex("dependency_upkeep_runs_one_open")
+      .on(table.floorId)
+      .where(sql`${table.status} IN ('choosing', 'working')`),
+    check(
+      "dependency_upkeep_runs_status",
+      sql`${table.status} IN ('choosing', 'working', 'merged', 'closed', 'nothing', 'failed') AND (${table.status} NOT IN ('working', 'merged', 'closed') OR ${table.issue} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// Migration Campaigns (Migration Campaigns PRD, FR-661 to FR-673): each
+// one, its groups, and its Places. One at a time is under way on a Floor.
+export const campaigns = pgTable(
+  "campaigns",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    instructions: text("instructions").notNull(),
+    pattern: text("pattern").notNull(),
+    globs: text("globs").array().notNull(),
+    groupSize: integer("group_size").notNull(),
+    status: text("status").notNull(),
+    /** What it waits for, or why it stopped. */
+    waiting: text("waiting").notNull().default(""),
+    /** The groups that failed in a row (FR-667). */
+    failures: integer("failures").notNull().default(0),
+    /** The pull request of the sample the Owner merged; null until then. */
+    samplePullRequest: integer("sample_pull_request"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("campaigns_floor").on(table.floorId, table.id),
+    uniqueIndex("campaigns_one_under_way")
+      .on(table.floorId)
+      .where(sql`${table.status} IN ('running', 'paused', 'stopped')`),
+    check(
+      "campaigns_status",
+      sql`${table.status} IN ('confirming', 'running', 'paused', 'stopped', 'finished', 'ended')`,
+    ),
+    check(
+      "campaigns_counts",
+      sql`${table.groupSize} BETWEEN 1 AND 25 AND ${table.failures} >= 0`,
+    ),
+  ],
+);
+
+export const campaignGroups = pgTable(
+  "campaign_groups",
+  {
+    campaignId: bigint("campaign_id", { mode: "number" })
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    /** Its own id, which its issue's text carries. */
+    marker: text("marker").notNull(),
+    sample: boolean("sample").notNull(),
+    status: text("status").notNull(),
+    files: text("files").array().notNull(),
+    issue: integer("issue"),
+    url: text("url"),
+    pullRequest: integer("pull_request"),
+    pullRequestUrl: text("pull_request_url"),
+    /** The commit its merge made on the default branch. */
+    mergeSha: text("merge_sha"),
+    mergedAt: timestamp("merged_at", { withTimezone: true }),
+    reason: text("reason").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.campaignId, table.number] }),
+    index("campaign_groups_issue").on(table.issue),
+    uniqueIndex("campaign_groups_one_under_way")
+      .on(table.campaignId)
+      .where(sql`${table.status} IN ('filing', 'working', 'merged')`),
+    check(
+      "campaign_groups_status",
+      sql`${table.status} IN ('filing', 'working', 'merged', 'done', 'failed')`,
+    ),
+  ],
+);
+
+export const campaignPlaces = pgTable(
+  "campaign_places",
+  {
+    campaignId: bigint("campaign_id", { mode: "number" })
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    state: text("state").notNull(),
+    /** The group it is, or was last, in. */
+    groupNumber: integer("group_number"),
+    /** The order it is taken in: a failed group's go to the back. */
+    position: integer("position").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.campaignId, table.path] }),
+    check(
+      "campaign_places_state",
+      sql`${table.state} IN ('left', 'under_way', 'done', 'left_out', 'still_matches')`,
+    ),
+  ],
+);
+
+// Runners (Remote sandbox runners PRD, FR-674 to FR-687; ADR 0039): the
+// Owner's other machines that run sandboxes. A Runner's key is kept only as
+// its hash, and so is the code it was enrolled with, which works once.
+// Removing a Runner deletes its row, and so its key.
+export const runners = pgTable("runners", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull().unique("runners_name"),
+  keyHash: text("key_hash").notNull().unique("runners_key_hash"),
+  capacity: integer("capacity").notNull(),
+  enrolledAt: timestamp("enrolled_at", { withTimezone: true }).notNull(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  /** Whether it should be connected: until it is lost or says it stops. */
+  online: boolean("online").notNull().default(false),
+});
+
+export const runnerCodes = pgTable("runner_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  name: text("name").notNull(),
+  capacity: integer("capacity").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+// Each piece of work a Runner holds, on a lease (FR-680, FR-681). Its
+// number is the row's id, so it only ever goes up, whichever Runner has it.
+export const runnerLeases = pgTable(
+  "runner_leases",
+  {
+    number: bigint("number", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    runnerId: text("runner_id")
+      .notNull()
+      .references(() => runners.id, { onDelete: "cascade" }),
+    floorId: text("floor_id").notNull(),
+    issue: integer("issue").notNull(),
+    agentId: text("agent_id").notNull(),
+    stage: text("stage").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** How it ended: null while it runs. */
+    outcome: text("outcome"),
+  },
+  (table) => [
+    index("runner_leases_running")
+      .on(table.runnerId)
+      .where(sql`${table.endedAt} IS NULL`),
+    check(
+      "runner_leases_outcome",
+      sql`(${table.endedAt} IS NULL) = (${table.outcome} IS NULL) AND (${table.outcome} IS NULL OR ${table.outcome} IN ('finished', 'lost', 'removed', 'stopped'))`,
     ),
   ],
 );

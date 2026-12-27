@@ -22,6 +22,7 @@ import {
   randomAvatar,
   sameAvatar,
   type AgentErrorCode,
+  type AgentSetups,
   type Avatar,
   type IssueSize,
   type ContractorKind,
@@ -212,6 +213,8 @@ export function newAgentRecord(options: {
     tokenCaps: { ...(agent.tokenCaps ?? { daily: null, monthly: null }) },
     freshStartThreshold: agent.freshStartThreshold ?? null,
     sizes: [...(agent.sizes ?? allSizes)],
+    setups: {},
+    skills: null,
     createdAt: options.createdAt,
     leavingAt: null,
     contractor: null,
@@ -391,6 +394,10 @@ export interface AgentChanges {
   readonly freshStartThreshold?: number | null | undefined;
   /** The Sizes of issues it takes, at least one (FR-133). */
   readonly sizes?: readonly IssueSize[] | undefined;
+  /** Its Set-ups by Size, all of them (Coder Trials PRD, FR-474). */
+  readonly setups?: AgentSetups | undefined;
+  /** The Skills it has, of its Role's; null for every one. */
+  readonly skills?: readonly string[] | null | undefined;
   /** Its Avatar (FR-13): how it looks, never how it works. */
   readonly avatar?: Avatar | undefined;
 }
@@ -1251,10 +1258,20 @@ export function createAgents(options: AgentsOptions): Agents {
         sizes: issueSizes.filter((size) =>
           (changes.sizes ?? current.sizes).includes(size),
         ),
+        setups: changes.setups ?? current.setups ?? {},
+        skills:
+          changes.skills === undefined
+            ? (current.skills ?? null)
+            : changes.skills,
       };
       const changed = [
         ...changeKeys.filter((key) => next[key] !== current[key]),
         ...(next.sizes.join(",") === current.sizes.join(",") ? [] : ["sizes"]),
+        ...(["setups", "skills"] as const).filter(
+          (key) =>
+            JSON.stringify(next[key]) !==
+            JSON.stringify(current[key] ?? (key === "setups" ? {} : null)),
+        ),
         ...(sameAvatar(next.avatar, current.avatar) ? [] : ["avatar"]),
         ...(["daily", "monthly"] as const)
           .filter(
@@ -1318,7 +1335,17 @@ export function createAgents(options: AgentsOptions): Agents {
       await events.publish(
         configChanged(
           { scope: "agent", floorId, agentId },
-          settingChanges(current, next, changed),
+          // An Agent from before Set-ups has none, never a missing value: so
+          // it can be Put back.
+          settingChanges(
+            {
+              ...current,
+              setups: current.setups ?? {},
+              skills: current.skills ?? null,
+            },
+            next,
+            changed,
+          ),
         ),
       );
       return next;

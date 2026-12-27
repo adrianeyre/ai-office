@@ -46,6 +46,7 @@ const areaNames: Record<ConfigurationArea, string> = {
   role_memory: "Role memory",
   hook: "Hooks",
   recurring_goal: "Recurring Goals",
+  dependency_upkeep: "Dependency Upkeep",
 };
 
 /** The file chosen, read and checked, or why it cannot be imported. */

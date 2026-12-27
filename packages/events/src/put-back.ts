@@ -26,6 +26,7 @@ export type PutBackPage =
   | "communicationsAgent"
   | "currency"
   | "decisionModel"
+  | "dependencyUpkeep"
   | "floor"
   | "floorSecret"
   | "floorSkill"
@@ -202,6 +203,11 @@ const rules: readonly Rule[] = [
     key: /^spendCaps\.(?<field>daily|monthly)$/,
     to: "floorSpendCaps",
   },
+  {
+    scope: "floor",
+    key: /^dependencyUpkeep\.(?<field>enabled|day|time)$/,
+    to: "dependencyUpkeep",
+  },
   { scope: "floor", key: /^skills\.[^.]+\.reviewed$/, to: "unsupported" },
   { scope: "floor", key: /^skills\.([^.]+)\.([^.]+)$/, to: "floorSkill" },
   {
@@ -211,14 +217,14 @@ const rules: readonly Rule[] = [
   },
   {
     scope: "floor",
-    key: /^(?<field>name|defaultBranch|setupCommand|testCommand|previewCommand|previewPort|mergePolicy|roundCap|stallDetection|proofsRequired|ownerOnlyPaths|changedLinesLimit|mergeWatch|tokenCaps(?:\.(?:daily|monthly))?|concurrencyLimit|priority|requiredReviewerAgentIds|planApproval|mostAgents|spinOffFromChat|hourlyStatusUpdates|workHours|freshStartThreshold|learnFromCorrections|corrections(?:Day|Time|TokenCap)|alertSeverities|deployments|productionWatch|stagedRollouts|gitIdentity)$/,
+    key: /^(?<field>name|defaultBranch|setupCommand|testCommand|previewCommand|previewPort|mergePolicy|roundCap|stallDetection|proofsRequired|ownerOnlyPaths|changedLinesLimit|mergeWatch|tokenCaps(?:\.(?:daily|monthly))?|concurrencyLimit|priority|requiredReviewerAgentIds|planApproval|mostAgents|spinOffFromChat|hourlyStatusUpdates|workHours|freshStartThreshold|learnFromCorrections|corrections(?:Day|Time|TokenCap)|alertSeverities|deployments|productionWatch|stagedRollouts|competingAttempts|gitIdentity)$/,
     to: "floor",
   },
   // An Agent.
   { scope: "agent", key: /^(?:leaving|role)$/, to: "unsupported" },
   {
     scope: "agent",
-    key: /^(?<field>name|aiProvider|modelOverride|effort|extraInstructions|enabled|tokenCaps(?:\.(?:daily|monthly))?|freshStartThreshold|sizes|avatar)$/,
+    key: /^(?<field>name|aiProvider|modelOverride|effort|extraInstructions|enabled|tokenCaps(?:\.(?:daily|monthly))?|freshStartThreshold|sizes|setups|skills|avatar)$/,
     to: "agent",
   },
   // The Communications Agent, Google sign-in and how the Owner signs in.

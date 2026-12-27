@@ -62,6 +62,12 @@ export interface ScorecardEntry {
    */
   readonly defaultBranchBreaks?: number;
   /**
+   * Its Competing Attempts at the issue chosen, and not (its PRD, FR-646).
+   * None when absent.
+   */
+  readonly attemptsWon?: number;
+  readonly attemptsLost?: number;
+  /**
    * How many Production Errors the Owner said its work caused (Production
    * Watch PRD, FR-459). None when absent.
    */
@@ -193,6 +199,8 @@ const toEntry = (row: Row): ScorecardEntry => ({
   premiseRoundsResolved: row.premiseRoundsResolved,
   ownerRounds: row.ownerRounds,
   defaultBranchBreaks: row.defaultBranchBreaks,
+  attemptsWon: row.attemptsWon,
+  attemptsLost: row.attemptsLost,
   productionErrors: row.productionErrors,
   inputTokens: row.inputTokens,
   outputTokens: row.outputTokens,

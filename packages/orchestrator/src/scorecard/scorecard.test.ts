@@ -11,6 +11,7 @@ import type { PlanCheck } from "@ai-office/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { AgentRecord } from "../agents/store.ts";
+import { attemptOutcomes } from "../competing-attempts/views.ts";
 import { createFloors } from "../floors/floors.ts";
 import { databaseStores, memoryStores, type OfficeStores } from "../stores.ts";
 import { agentScorecardOf, scorecardOf } from "./aggregate.ts";
@@ -93,6 +94,7 @@ async function setUp(
     planCheckOf: (_floorId, issue) => Promise.resolve(planChecks.get(issue)),
     defaultBranchBreaks: (floorId, issue) =>
       stores.mergeWatch.blamedFor(floorId, issue),
+    attemptsAt: attemptOutcomes(stores.competitions),
     productionErrors: (_floorId, issue) =>
       Promise.resolve(caused.get(issue) ?? 0),
     github: fake,
@@ -276,6 +278,8 @@ const cases: Case[] = [
         premiseRoundsResolved: 0,
         ownerRounds: 0,
         defaultBranchBreaks: 0,
+        attemptsWon: 0,
+        attemptsLost: 0,
         productionErrors: 0,
         endedAt: current.clock.now,
       };
@@ -324,6 +328,117 @@ const cases: Case[] = [
           inputTokens: 30_000,
           outputTokens: 2_000,
           estimatedCostUsd: 0.12,
+        },
+      ]);
+    },
+  ],
+
+  [
+    "counts a Competing Attempt that lost as lost, never as a failure, whatever its Model used (Competing attempts PRD, FR-646)",
+    async (stores, bus) => {
+      current = await setUp(stores, bus);
+      const { coder } = current;
+      const id = await stores.competitions.start({
+        floorId: "web-shop",
+        issue: 4,
+        issueTitle: "Add a basket",
+        issueUrl: url,
+        size: "large",
+        agentId: coder.id,
+        startedAt: current.clock.now,
+      });
+      for (const [letter, model] of [
+        ["A", "claude-opus-5-6"],
+        ["B", "gpt-5.5"],
+        ["C", "claude-haiku-5-5"],
+      ] as const) {
+        await stores.competitions.saveAttempt(id, {
+          letter,
+          aiProvider: "Claude",
+          model,
+          status: "finished",
+          tests: "passed",
+          failingTests: 0,
+          changedLines: 1,
+          tokens: 1,
+          cost: null,
+          chosen: false,
+          problem: "",
+          diff: "",
+          testOutput: "",
+        });
+      }
+      await stores.competitions.end(id, {
+        status: "chosen",
+        chosen: "B",
+        chosenBy: "reviewer",
+        reviewer: "Grace",
+        reason: "B is simpler.",
+        choosingTokens: 0,
+        choosingCost: 0,
+        endedAt: current.clock.now,
+      });
+      for (const event of worked(current, 4)) {
+        await current.publish(event);
+      }
+      // The coder's work failed after B was chosen. A, which lost, used the
+      // most, and C is one the request history holds nothing of.
+      await current.publish({
+        type: "manager.decision",
+        version: 1,
+        floorId: "web-shop",
+        issue: 4,
+        agentId: coder.id,
+        action: "retry",
+        trigger: "failing",
+        stage: "needs-work",
+        fromAgentId: coder.id,
+      });
+      const used = (model: string, inputTokens: number, cost: number) => ({
+        agentId: coder.id,
+        model,
+        inputTokens,
+        outputTokens: 1_000,
+        estimatedCostUsd: cost,
+      });
+      current.usage.set(4, [
+        used("claude-opus-5-6", 90_000, 0.9),
+        used("gpt-5.5", 20_000, 0.1),
+      ]);
+      await current.publish(merged(4));
+      const recorded = (await current.recorded()).filter(
+        ({ agentId }) => agentId === coder.id,
+      );
+      const names = {
+        floor: (floorId: string) => floorId,
+        role: (role: string) => role,
+      };
+      const byModel = scorecardOf(recorded, "model", names).work;
+      expect(
+        byModel
+          .map((item) => [
+            item.key,
+            item.attemptsWon,
+            item.attemptsLost,
+            item.issues,
+            item.issuesMerged,
+            item.failures,
+          ])
+          .toSorted(),
+      ).toEqual([
+        ["claude-haiku-5-5", 0, 1, 0, 0, 0],
+        ["claude-opus-5-6", 0, 1, 0, 0, 0],
+        ["gpt-5.5", 1, 0, 1, 1, 1],
+      ]);
+      // What losers used is in what the issue cost.
+      expect(scorecardOf(recorded, "agent", names).work).toMatchObject([
+        {
+          issues: 1,
+          issuesMerged: 1,
+          attemptsWon: 1,
+          attemptsLost: 2,
+          tokens: 112_000,
+          costPerMergedIssue: 1,
         },
       ]);
     },
@@ -981,6 +1096,8 @@ describe("adding the records up", () => {
         premiseRoundsResolved: 1,
         ownerRounds: 0,
         defaultBranchBreaks: 0,
+        attemptsWon: 0,
+        attemptsLost: 0,
         productionErrors: 0,
         tokens: 4000,
         estimatedCostUsd: 1.8,

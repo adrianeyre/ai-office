@@ -24,6 +24,10 @@ _Avoid_: Floor type, department, preset, category
 A named value the Owner gives a Floor, such as a test database's address, which that Floor's work or QA sandboxes can read. The Owner sets it and it is never shown again; it is meant for test-only credentials, since the Floor's Models will see it.
 _Avoid_: Env var, token
 
+**Runner**:
+Another machine of the Owner's that runs sandboxes for AI Office, connecting outwards to it.
+_Avoid_: Worker node, build host, remote agent
+
 ## Workers
 
 **Agent**:
@@ -126,6 +130,14 @@ _Avoid_: Combined PR, mega-PR, stacked PRs
 One Goal worked across two or three Floors: an ordinary Batch on each, linked by one combined Plan with dependencies between them. The Floor where the Goal is typed leads.
 _Avoid_: Cross-repository Batch, multi-Floor Batch, epic
 
+**Campaign**:
+One large change made as many small pull requests, one after another, following a sample the Owner approved. A Batch plans a set of issues at once; a Campaign makes its own as each merges.
+_Avoid_: Migration, epic, codemod
+
+**Place**:
+A file that a Campaign's search pattern finds, and so has still to be changed.
+_Avoid_: Occurrence, hit
+
 **Plan**:
 The Manager's proposal for a Batch (order, dependencies, assignments), shown on the Floor's whiteboard.
 _Avoid_: Roadmap, schedule
@@ -213,6 +225,10 @@ _Avoid_: Trigger, automation, webhook
 **Security Alert**:
 A flaw GitHub reports on a Floor's repository, in a dependency or in its code. AI Office files an issue for it, which waits for the Owner.
 _Avoid_: Vulnerability, advisory, Notice
+
+**Dependency Upkeep**:
+A Floor's weekly pull request of tested dependency upgrades, which only the Owner merges.
+_Avoid_: Dependabot, bump
 
 **Request Inbox**:
 Where the issues other people opened on a Floor's repository wait for the Owner, unseen by Agents.
@@ -327,8 +343,12 @@ A blocking review comment whose Proof is missing, didn't show the failure it cla
 _Avoid_: Soft comment, nit, advisory
 
 **Dependent Code**:
-Lines elsewhere in the repository that use a name a pull request changes or removes, shown to its reviewers so they can judge what the change may break. Found by matching text, so a line may use another thing of the same name.
+Lines elsewhere in the repository that use a name a pull request changes or removes, shown to its reviewers so they can judge what the change may break. Found with the Code Map for TypeScript and JavaScript, and otherwise by matching text, so a line may use another thing of the same name.
 _Avoid_: Callers, usages, impact, blast radius
+
+**Code Map**:
+An index of a repository's symbols, what uses them and when they last changed, built by parsing its code. It is made without a Model and never leaves AI Office.
+_Avoid_: Call graph, index, knowledge graph
 
 **Round Cap**:
 The maximum number of rounds a Review Loop may run before the pull request is handed to the Owner: set per Floor, from 1 to 100, 10 by default.
@@ -413,6 +433,18 @@ _Avoid_: Benchmark, eval, replay
 **Set-up**:
 The Model, instructions and Skills a Coder Trial gives a coder. One is always the live Agent's.
 _Avoid_: Trial arm, contender
+
+**Model Recommendation**:
+AI Office's suggestion that a cheaper Model does an Agent's work of one Size well enough, from the Scorecard. Nothing changes until the Owner approves it.
+_Avoid_: Auto-tuning, optimisation, routing
+
+**Bottleneck Report**:
+A Floor's weekly account of where its issues waited, what rework cost, and at most one suggested change to a setting.
+_Avoid_: Retrospective, velocity
+
+**Competing Attempts**:
+Two or three Models each making a first attempt at the same issue, of which tests and one reviewer pick the best. Only that one becomes a pull request.
+_Avoid_: Race, tournament, ensemble
 
 ## Safekeeping
 

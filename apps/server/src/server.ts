@@ -80,7 +80,22 @@ import {
   createReleases,
   createCorrections,
   createOfficeSearch,
+  createCoderTrials,
+  createBottleneckReports,
+  attemptOutcomes,
+  createCompetingAttempts,
+  createCampaigns,
+  createDependencyUpkeep,
+  createPackageRegistry,
+  createPlaceSearch,
   createReviewerTrials,
+  createSealedAttempts,
+  createTestRunner,
+  createSandboxAttemptTester,
+  proxyEnvironment,
+  createRunners,
+  placedSandbox,
+  requeueLeasedWork,
   causeComments,
   createDeployments,
   createProductionWatch,
@@ -100,6 +115,8 @@ import {
   createRepositoryMemory,
   createRoleMemoryReview,
   createSharedMemory,
+  createCodeMap,
+  createCodeMapRefresh,
   createDependentCodeFinder,
   createReviewFlow,
   renameRetiredLabels,
@@ -158,6 +175,7 @@ import {
   type Notices,
   type PreviewHost,
   type SandboxRunner,
+  sandboxStages,
 } from "@ai-office/orchestrator";
 import {
   allowInternalHosts,
@@ -213,6 +231,7 @@ import {
   countingSpend,
   isUncounted,
   spendingSince,
+  createSealedKeys,
   type RequestHistory,
 } from "@ai-office/gateway";
 import type { FastifyInstance } from "fastify";
@@ -247,6 +266,7 @@ import { createOfficeMcp } from "./mcp-servers/mcp-servers.ts";
 import { resealWithCurrentKey } from "./reseal.ts";
 import { appVersion } from "./backups/app-version.ts";
 import { retentionTargets } from "./retention.ts";
+import { gatewayPipe } from "./runners/gateway.ts";
 import type { VersionCheckOptions } from "./version/routes.ts";
 
 /** Where this process reaches its own AI Gateway, listening on `host`. */
@@ -539,6 +559,8 @@ export async function startOffice(
     }),
     // The work queue is made further on.
     work: { active: () => workQueueStore.active() },
+    sizeOf: async (floorId, issue) =>
+      (await stores.triage.get(floorId, issue))?.size ?? null,
     floors: stores.floors,
     events,
   });
@@ -670,6 +692,7 @@ export async function startOffice(
       chatAttachments: stores.chatAttachments,
       scorecards: stores.scorecards,
       corrections: stores.corrections,
+      competitions: stores.competitions,
       visualEvidence: stores.visualEvidence,
       mcpServers: mcpServerStore,
     }),
@@ -885,6 +908,12 @@ export async function startOffice(
   // Gateway before each call runs (FR-17, P1-8): each sandbox session,
   // an Agent's task or a fact found, opens its own here.
   const toolCallScreens = createToolCallScreens();
+  // The keys Coder Trials' attempts call Models with (ADR 0033).
+  const sealedKeys = createSealedKeys({
+    onKey: (key) => {
+      redactor.register(key);
+    },
+  });
   const gateway = await buildGateway({
     logger: logger.child({ component: "gateway" }),
     toolCallScreen: (request) => toolCallScreens.answer(request),
@@ -904,7 +933,7 @@ export async function startOffice(
     // A paused Agent's key, an archived Floor's and a paused
     // Communications Agent's call no model (pen-testing G1-4).
     keys: keysAtWork({
-      keys: gatewayKeys,
+      keys: sealedKeys.over(gatewayKeys),
       // An Agent on any AI Provider calls as the one it is given now.
       stores: { floors: stores.floors, agents: workingAgents },
       communicationsEnabled: async () =>
@@ -1355,6 +1384,7 @@ export async function startOffice(
     // A break of the default branch counts, once (Merge Watch PRD, FR-214).
     defaultBranchBreaks: (floorId, issue) =>
       stores.mergeWatch.blamedFor(floorId, issue),
+    attemptsAt: attemptOutcomes(stores.competitions),
     // So does each Production Error the Owner says its work caused (FR-459).
     productionErrors: (floorId, issue) =>
       productionWatch.causedBy(floorId, issue),
@@ -1894,6 +1924,162 @@ export async function startOffice(
       logger.warn({ err: error }, "A Reviewer Trial went wrong.");
     },
   });
+  // Set-ups of a coder tried on finished issues (Coder Trials PRD), in
+  // sandboxes that reach the Gateway and package registries alone.
+  const {
+    gatewayUrl: trialGatewayUrl,
+    network: trialNetwork,
+    workDir: trialWorkDir,
+  } = config.sandboxes;
+  const sealedSandbox = dockerSandbox({ network: trialNetwork, sealed: true });
+  const coderTrials = createCoderTrials({
+    store: stores.coderTrials,
+    floors: stores.floors,
+    agents: stores.agents,
+    update: (floorId, agentId, changes) =>
+      agents.update(floorId, agentId, changes),
+    working: workingAgents,
+    roles: stores.roles,
+    github,
+    events,
+    choices: everyModelOf(modelCatalogue),
+    defaultModels: () => aiProviders.defaultModels(),
+    skills: async (floorId) =>
+      (await floorSkills.list(floorId)).skills.flatMap(({ name, roles }) =>
+        roles.coder ? [name] : [],
+      ),
+    sizeOf: async (floorId, issue) =>
+      (await stores.triage.get(floorId, issue))?.size ?? null,
+    // Work for a sandbox that is waiting, or as many running as may.
+    liveWaiting: async () => {
+      const [active, { concurrencyLimit }] = await Promise.all([
+        workQueueStore.active(),
+        officeSettings.sandboxSettings(),
+      ]);
+      const live = active.filter(({ stage }) => sandboxStages.includes(stage));
+      return (
+        live.filter(({ status }) => status === "running").length >=
+          concurrencyLimit ||
+        live.some(
+          ({ status, agentId }) =>
+            status === "queued" && (agentId === null || !capPaused(agentId)),
+        )
+      );
+    },
+    capPaused,
+    ownerLogin: async () => (await officeSettings.intakeSettings()).ownerLogin,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Coder Trial went wrong.");
+    },
+    // As for live work, there are no sandboxes without the Gateway's URL.
+    ...(trialGatewayUrl === undefined
+      ? {}
+      : {
+          sandboxes: {
+            directory: join(trialWorkDir, "kept"),
+            tests: createTestRunner({
+              sandbox: () => sealedSandbox({}, "Claude Code", []),
+            }),
+            attempts: createSealedAttempts({
+              sandbox: sealedSandbox,
+              // The same as live work's, so its path says nothing.
+              workDir: join(trialWorkDir, "runs"),
+              gatewayUrl: trialGatewayUrl,
+              keys: sealedKeys,
+              keyIdOf: async (agentId) =>
+                (await gatewayKeys.agentKeyInfo(agentId))?.id,
+              isAiAccountCredential: (value) =>
+                aiAccounts.holdsCredential(value),
+              toolCallCheck: toolCallCheck(decisionModel),
+              screens: toolCallScreens,
+              skills: async (task, clone) =>
+                (
+                  await floorSkills.forSandbox(
+                    task.floor.id,
+                    task.agent.role,
+                    clone,
+                  )
+                ).skills,
+              gitIdentity: (floorId) =>
+                officeSettings.floorGitIdentity(floorId),
+              promptBudget,
+              redact: (text) => redactor.redactText(text),
+            }),
+          },
+        }),
+  });
+  // Where each Floor's issues waited, once a week (Bottleneck Report PRD,
+  // FR-616): from the event log and the request history alone.
+  const bottleneckReports = createBottleneckReports({
+    store: stores.bottleneckReports,
+    floors: stores.floors,
+    agents: stores.agents,
+    roles: stores.roles,
+    scorecards: stores.scorecards,
+    events,
+    notices,
+    usage: (floorId, issue, from, to) =>
+      requestStore.issueUsageBetween(floorId, issue, from, to),
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    settings: {
+      floors: createFloors({
+        store: stores.floors,
+        github,
+        events,
+        agents: stores.agents,
+      }),
+      agents,
+    },
+    onError: (error) => {
+      logger.warn({ err: error }, "A Bottleneck Report went wrong.");
+    },
+  });
+  // A pull request of tested upgrades a week for each Floor that turns it
+  // on (Dependency Upkeep PRD, FR-649), which only the Owner merges.
+  const dependencyUpkeep = createDependencyUpkeep({
+    store: stores.dependencyUpkeep,
+    floors: stores.floors,
+    github,
+    events,
+    pipeline: createPipeline({ github, events }),
+    queue: { enqueue: (work) => workQueue.enqueue(work) },
+    alerts: stores.securityAlerts,
+    registry: createPackageRegistry(),
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Dependency Upkeep was not carried on; trying again soon.",
+      );
+    },
+  });
+  // Large changes made as many small pull requests (Migration Campaigns
+  // PRD, FR-661), one after another, following a sample the Owner merges.
+  const campaigns = createCampaigns({
+    store: stores.campaigns,
+    floors: stores.floors,
+    agents: stores.agents,
+    github,
+    events,
+    notices,
+    pipeline: createPipeline({ github, events }),
+    queue: { enqueue: (work) => workQueue.enqueue(work) },
+    search: createPlaceSearch({
+      github,
+      workDir: join(config.sandboxes.workDir, "campaigns"),
+    }),
+    models,
+    defaultModels: () => aiProviders.defaultModels(),
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Campaign was not carried on; trying again soon.",
+      );
+    },
+  });
   // Pull requests' Previews (Seeing the change PRD, ADR 0025): their own
   // containers, beside the Agents' sandboxes and not counted with them.
   const previews = createPreviews({
@@ -1916,6 +2102,39 @@ export async function startOffice(
     redactor,
     onError: (error, what) => {
       logger.warn({ err: error }, what);
+    },
+  });
+  // The Owner's other machines (Remote sandbox runners PRD, ADR 0039),
+  // which run sandboxes too, each over the one connection it opened. Work
+  // on one that is lost, removed or stopped is stopped as the watchdog
+  // stops it, and goes back in the queue.
+  const runners = createRunners({
+    store: stores.runners,
+    events,
+    notices,
+    ownCapacity: async () =>
+      (await officeSettings.sandboxSettings()).concurrencyLimit,
+    revokeKey: async ({ agentId, floorId }) => {
+      const agent = (await stores.agents.list(floorId)).find(
+        ({ id }) => id === agentId,
+      );
+      if (agent !== undefined) {
+        await gatewayKeys.issueAgentKey(agent);
+      }
+    },
+    requeue: requeueLeasedWork({
+      store: workQueueStore,
+      queue: () => workQueue,
+      onError: (error) => {
+        logger.warn({ err: error }, "A Runner's work was not queued again.");
+      },
+    }),
+    // A sandbox's calls, on the Gateway's own port as every sandbox's are.
+    gateway: gatewayPipe(
+      ownGatewayUrl(config.gateway.host, config.gateway.port),
+    ),
+    onError: (error) => {
+      logger.warn({ err: error }, "A Runner went wrong.");
     },
   });
   // Deployments (their PRD; ADR 0031): staging after a merge that Merge
@@ -2020,6 +2239,11 @@ export async function startOffice(
     stagedRollouts,
     outcomeChecks,
     reviewerTrials,
+    coderTrials,
+    bottleneckReports,
+    dependencyUpkeep,
+    campaigns,
+    runners,
     officeSearch,
     previews,
     previewSuggestions: createPreviewSuggestions({
@@ -2139,6 +2363,7 @@ export async function startOffice(
       mergeWatch: {
         changed: (floorId: string) => {
           mergeWatch.changed(floorId);
+          codeMapRefresh.changed();
         },
       },
       deployments: {
@@ -2187,8 +2412,15 @@ export async function startOffice(
       : createSandboxRunner({
           github,
           events,
-          // On the Docker network the Gateway is reachable on, if set.
-          sandbox: dockerSandbox({ network }),
+          // On the Docker network the Gateway is reachable on, if set; here
+          // or on a Runner.
+          sandbox: placedSandbox({
+            own: dockerSandbox({ network }),
+            runners,
+            onError: (error) => {
+              logger.warn({ err: error }, "A Runner's sandbox went wrong.");
+            },
+          }),
           // The Gateway's URL and the Agent's own Gateway Key; never an
           // AI Account's credential (ADR 0001), which is checked for.
           gateway: async (agent) => {
@@ -2223,7 +2455,13 @@ export async function startOffice(
                 "Some of the repository's Skill folders hold no usable Skill.",
               );
             }
-            return skills;
+            // An Agent may have only some of its Role's (FR-463).
+            const own = (await workingAgents.list(task.floor.id)).find(
+              ({ id }) => id === task.agent.id,
+            )?.skills;
+            return own == null
+              ? skills
+              : skills.filter(({ name }) => own.includes(name));
           },
           // The Floor Secrets ticked for the task's Stage (ADR 0023).
           floorSecrets: (floorId) => floorSecrets.values(floorId),
@@ -2284,6 +2522,22 @@ export async function startOffice(
       );
     },
   });
+  // The Code Map (its PRD; ADR 0037): what uses what in each Floor's
+  // repository, mapped again after each merge to its default branch.
+  const codeMap = createCodeMap({ store: stores.codeMap });
+  const codeMapRefresh = createCodeMapRefresh({
+    codeMap,
+    floors: stores.floors,
+    github,
+    events,
+    workDir: join(config.sandboxes.workDir, "code-map"),
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Code Map was not brought up to date; reviews still work.",
+      );
+    },
+  });
   // The Merge Policy (PRD FR-29) at ready-to-merge, and the "Approve and
   // merge" action of the Notices it raises: the GitHub App merges.
   const mergeFlow = createMergeFlow({
@@ -2296,6 +2550,8 @@ export async function startOffice(
     batches: stores.batches,
     batchBranches,
     mergeWatch,
+    // What only the Owner merges, ahead of every Merge Policy and label.
+    ownerOnly: [dependencyUpkeep.ownerOnly, campaigns.ownerOnly],
     pipeline,
     // Commits pushed after the reviewers approved go back to them.
     queue: { enqueue: (work) => workQueue.enqueue(work) },
@@ -2353,6 +2609,45 @@ export async function startOffice(
     whyThisWorkOf(stores.batches, redactor, sendBacks.sentBackSince),
     jointBatches,
   );
+  // Several Models' attempts at a hard issue (Competing attempts PRD, ADR
+  // 0038), of which one becomes its pull request. Each is tested in a
+  // sandbox without a Gateway Key or a GitHub token.
+  const competing =
+    gatewayUrl === undefined
+      ? undefined
+      : createCompetingAttempts({
+          store: stores.competitions,
+          agents: workingAgents,
+          github,
+          events,
+          notices,
+          tester: createSandboxAttemptTester({
+            sandbox: dockerSandbox({ network }),
+            workDir: join(workDir, "attempts"),
+            proxy: proxyEnvironment(gatewayUrl),
+            floorSecrets: (floorId) => floorSecrets.values(floorId),
+          }),
+          models,
+          defaultModels: () => aiProviders.defaultModels(),
+          contextWindow,
+          issueSize: async (floorId, issue) =>
+            (await stores.triage.get(floorId, issue))?.size ?? null,
+          ownerLogin: async () =>
+            (await officeSettings.intakeSettings()).ownerLogin,
+          tokenCaps,
+          spendCaps,
+          scorecards: stores.scorecards,
+          estimate: (model, usage) => pricing.estimate(model, usage),
+          capPaused,
+          redactor,
+          onError: (error) => {
+            logger.warn({ err: error }, "Competing Attempts went wrong.");
+          },
+        });
+  // Any the last stop cut short are thrown away: the issue is still queued.
+  await competing?.recover().catch((error: unknown) => {
+    logger.warn({ err: error }, "Competing Attempts were not ended.");
+  });
   const execute: ExecuteWork | undefined =
     runner === undefined
       ? undefined
@@ -2396,6 +2691,9 @@ export async function startOffice(
                 roles: stores.roles,
                 turns,
                 batchBranches,
+                ...(competing === undefined ? {} : { competing }),
+                // What became of each upgrade, on its pull request.
+                delivered: (work) => dependencyUpkeep.delivered(work),
                 onError: (error) => {
                   logger.warn(
                     { err: error },
@@ -2426,6 +2724,14 @@ export async function startOffice(
                 dependentCode: createDependentCodeFinder({
                   github,
                   workDir: join(workDir, "dependent-code"),
+                  codeMap,
+                  redactor,
+                  onFallback: (error, floorId) => {
+                    logger.warn(
+                      { err: error, floorId },
+                      "The Code Map could not be used for a review: its Dependent Code was matched by text.",
+                    );
+                  },
                 }),
                 floors: stores.floors,
                 agents: workingAgents,
@@ -2650,8 +2956,10 @@ export async function startOffice(
     store: workQueueStore,
     agents: workingAgents,
     events,
+    // This machine's, and as many as the Runners connected now add.
     limit: async () =>
-      (await officeSettings.sandboxSettings()).concurrencyLimit,
+      (await officeSettings.sandboxSettings()).concurrencyLimit +
+      runners.extraCapacity(),
     ...(execute === undefined ? {} : { execute: sendBacks.around(execute) }),
     pausedAgents,
     stoppedFloors: () => floorStops.stopped(),
@@ -2710,6 +3018,8 @@ export async function startOffice(
         "ai_account.limit_changed",
         "ai_account.token_health",
         "ai_account.window_refreshed",
+        // More room for sandboxes.
+        "runner.connected",
       ],
     },
   );
@@ -3246,6 +3556,10 @@ export async function startOffice(
     await securityAlerts.stop();
     await officeSearch.stop();
     await reviewerTrials.stop();
+    await coderTrials.stop();
+    await bottleneckReports.stop();
+    await dependencyUpkeep.stop();
+    await campaigns.stop();
     await skillSources.stop();
     capEnforcement.stop();
     spendCaps.stop();
@@ -3268,10 +3582,14 @@ export async function startOffice(
     await productionWatch.stop();
     await deployments.stop();
     await mergeWatch.stop();
+    await codeMapRefresh.stop();
     await watchdog?.stop();
     await statusReports.stop();
     await hourlyStatusUpdates.stop();
     await communications.stop();
+    // Its leases end as AI Office stops; their work is queued again as it
+    // starts, as all that was running is.
+    await runners.stop();
     await workQueue.stop();
     await progress.stop();
     await gateway.close();
@@ -3292,6 +3610,10 @@ export async function startOffice(
   });
 
   try {
+    // The leases of an earlier life end before a Runner can connect.
+    await runners.start().catch((error: unknown) => {
+      logger.warn({ err: error }, "The Runners could not be read.");
+    });
     // Before the Gateway serves anything. Until they are read, it serves
     // nothing billed by use.
     await spendCaps.start().catch((error: unknown) => {
@@ -3350,6 +3672,7 @@ export async function startOffice(
   settle();
   watchdog?.start();
   mergeWatch.start();
+  codeMapRefresh.start();
   deployments.start();
   productionWatch.start();
   stagedRollouts.start();
@@ -3373,10 +3696,16 @@ export async function startOffice(
   correctionRuns.start();
   securityAlerts.start();
   officeSearch.start();
+  bottleneckReports.start();
   // One the last stop cut short reports what it finished.
   await reviewerTrials.recover().catch((error: unknown) => {
     logger.warn({ err: error }, "A Reviewer Trial cut short was not ended.");
   });
+  await coderTrials.recover().catch((error: unknown) => {
+    logger.warn({ err: error }, "A Coder Trial cut short was not ended.");
+  });
+  dependencyUpkeep.start();
+  campaigns.start();
   skillSources.start();
   await communications
     .start()

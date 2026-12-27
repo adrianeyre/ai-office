@@ -326,6 +326,12 @@ const pages = (
     ready: (page) => page.getByRole("form", { name: "Add a Connection" }),
   },
   {
+    name: "Runners",
+    url: "/general-settings/runners",
+    heading: "Runners",
+    ready: (page) => page.getByRole("form", { name: "Add a machine" }),
+  },
+  {
     name: "a Floor's settings",
     url: "/floor-settings/web-shop",
     heading: "web-shop",

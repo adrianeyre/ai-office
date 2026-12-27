@@ -93,6 +93,13 @@ describe("upgrading a database from the previous release", () => {
           "0018_agents_deletable.sql",
           "0019_deployments_and_production_watch.sql",
           "0020_manager_screen.sql",
+          "0021_coder_trials.sql",
+          "0022_bottleneck_reports.sql",
+          "0023_code_map.sql",
+          "0024_competing_attempts.sql",
+          "0025_dependency_upkeep.sql",
+          "0026_migration_campaigns.sql",
+          "0027_runners.sql",
         ],
       });
 

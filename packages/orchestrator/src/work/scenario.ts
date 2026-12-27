@@ -42,6 +42,7 @@ import { createAgents } from "../agents/agents.ts";
 import type { AgentRecord } from "../agents/store.ts";
 import { whyThisWorkOf } from "../batches/why.ts";
 import { createCoderFlow } from "../coder/coder.ts";
+import type { CompetingAttemptsService } from "../competing-attempts/competing-attempts.ts";
 import { createCorrections } from "../corrections/corrections.ts";
 import {
   createDecisionModel,
@@ -94,6 +95,7 @@ import { memoryOwnerCommentStore } from "../owner-comments/store.ts";
 import { createPipeline } from "../pipeline/pipeline.ts";
 import { createQaFlow } from "../qa/qa.ts";
 import type { ContextWindowOf } from "../context/window.ts";
+import { createCodeMap } from "../code-map/code-map.ts";
 import {
   createDependentCodeFinder,
   type DependentCodeFinder,
@@ -110,11 +112,19 @@ import {
 } from "../sandbox/fake-sandbox.ts";
 import { gitBackedGitHub, gitIn } from "../sandbox/git-backed-github.ts";
 import type { FloorSecretValue } from "../sandbox/environment.ts";
-import { createSandboxRunner } from "../sandbox/runner.ts";
+import type { StartSandbox } from "../runners/provider.ts";
+import {
+  createSandboxRunner,
+  type SandboxRunnerOptions,
+} from "../sandbox/runner.ts";
 import type { SandboxMount } from "../sandbox/skills.ts";
 import { memoryStores, type OfficeStores } from "../stores.ts";
 import { createWorkQueue, executeByStage, type WorkQueue } from "./queue.ts";
-import { memoryWorkQueueStore, type WorkItem } from "./store.ts";
+import {
+  memoryWorkQueueStore,
+  type WorkItem,
+  type WorkQueueStore,
+} from "./store.ts";
 
 // For tests: the pipeline end to end (PRD FR-18 to FR-28; §5 scenarios 2
 // to 4), as each stage's flow runs it from one work queue. The Owner labels
@@ -193,6 +203,21 @@ export interface DesignRun {
 }
 
 export interface ScenarioOptions {
+  /**
+   * Places the sandboxes `own` would start, such as on a Runner. Given the
+   * Office as it is made, to put a lost Runner's work back in its queue.
+   */
+  readonly placed?: (
+    own: StartSandbox,
+    office: {
+      readonly bus: EventBus;
+      readonly notices: Notices;
+      readonly work: Pick<WorkQueueStore, "active">;
+      readonly queue: () => WorkQueue;
+    },
+  ) => SandboxRunnerOptions["sandbox"];
+  /** How much work runs at once; 3 otherwise. */
+  readonly limit?: () => number;
   /** What the coder writes in `src/basket.ts`, run by run. */
   readonly written?: readonly string[];
   /** What QA finds, run by run; the last repeats. Passing by default. */
@@ -310,6 +335,18 @@ export interface ScenarioOptions {
    * it commits, such as writing a fixture from its environment.
    */
   readonly shell?: { readonly coder?: string; readonly qa?: string };
+  /** Has issues compete, with the scenario's own Office. None otherwise. */
+  readonly competing?: (office: CompetingOffice) => CompetingAttemptsService;
+}
+
+/** What a scenario's Competing Attempts work with. */
+export interface CompetingOffice {
+  readonly stores: OfficeStores;
+  readonly github: GitHubApp;
+  readonly events: EventBus;
+  readonly notices: Notices;
+  readonly models: FakeModel;
+  readonly capPaused: (agentId: string) => boolean;
 }
 
 /** The Guidelines a sandbox had mounted, by file name, run by run. */
@@ -855,14 +892,28 @@ export async function scenario(
     floorSecretValues === undefined
       ? {}
       : { floorSecrets: () => Promise.resolve(floorSecretValues) };
+  const holder: { queue?: WorkQueue } = {};
+  const store = memoryWorkQueueStore(stores.floors);
+  const own: StartSandbox = (environment, _tool, given) => {
+    mounts = given;
+    return sandbox.provider(environment);
+  };
   const runner = createSandboxRunner({
     github,
     events: bus,
     toolCallCheck: toolCallCheck(decisionModel),
-    sandbox: (environment, _tool, given) => {
-      mounts = given;
-      return sandbox.provider(environment);
-    },
+    sandbox:
+      options.placed?.(own, {
+        bus,
+        notices,
+        work: store,
+        queue: () => {
+          if (holder.queue === undefined) {
+            throw new Error("The queue is not made yet.");
+          }
+          return holder.queue;
+        },
+      }) ?? own,
     gateway: () =>
       Promise.resolve({ url: "http://gateway:4000", key: gatewayKey }),
     workDir: join(root, "work"),
@@ -870,7 +921,6 @@ export async function scenario(
     ...floorSecrets,
   });
   const model = createFakeModel();
-  const holder: { queue?: WorkQueue } = {};
   const next: IntakeQueue = {
     enqueue: (work) => holder.queue?.enqueue(work) ?? Promise.resolve(),
   };
@@ -997,7 +1047,6 @@ export async function scenario(
       mergePolicy: options.mergePolicy,
     });
   }
-  const store = memoryWorkQueueStore(stores.floors);
   // The Owner's send-backs, applied once the step running ends (FR-184).
   // What the Owner and reviewers have put right (Learning from corrections
   // PRD, FR-221).
@@ -1017,10 +1066,21 @@ export async function scenario(
     reviews: stores.reviews,
     queue: next,
   });
+  const competing = options.competing?.({
+    stores,
+    github: stageGitHub,
+    events: bus,
+    notices,
+    models: model,
+    capPaused,
+  });
   let stepHook: ((work: WorkItem) => Promise<void>) | undefined;
   const byStage = executeByStage(
     {
-      "needs-work": createCoderFlow(sandboxFlow),
+      "needs-work": createCoderFlow({
+        ...sandboxFlow,
+        ...(competing === undefined ? {} : { competing }),
+      }),
       "needs-review": createReviewFlow({
         corrections,
         ...(options.proofRunner === undefined
@@ -1034,6 +1094,7 @@ export async function scenario(
                   ? createDependentCodeFinder({
                       github,
                       workDir: join(root, "dependent-code"),
+                      codeMap: createCodeMap({ store: stores.codeMap }),
                       cloneUrl: () => remote,
                     })
                   : options.dependentCode,
@@ -1071,7 +1132,7 @@ export async function scenario(
     store,
     agents: stores.agents,
     events: bus,
-    limit: () => Promise.resolve(3),
+    limit: () => Promise.resolve(options.limit?.() ?? 3),
     pausedAgents: () => [...paused],
     frontIssue: (floorId, issue) => mergeWatch.isFix(floorId, issue),
     execute: sendBacks.around(async (work, signal) => {

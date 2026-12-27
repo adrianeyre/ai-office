@@ -1,8 +1,14 @@
+import { agentSetupsSchema, setupSkillsSchema } from "./setups.ts";
 import { z } from "zod";
 
 import { deploymentSettingsSchema } from "./deployments.ts";
 import { productionWatchChoiceSchema } from "./production-watch.ts";
 import { stagedRolloutChoiceSchema } from "./staged-rollouts.ts";
+import {
+  competingAttemptsSettingsSchema,
+  defaultCompetingAttempts,
+} from "./competing-attempts.ts";
+
 import {
   alertSeveritiesSchema,
   defaultAlertSeverities,
@@ -41,6 +47,7 @@ import { gatewayRetrySettingsSchema } from "./gateway-retries.ts";
 import { requestBodiesSettingsSchema } from "./gateway-requests.ts";
 import { gitIdentitySchema } from "./git-identity.ts";
 import { hookInputSchema } from "./hooks.ts";
+import { dependencyUpkeepSettingsSchema } from "./dependency-upkeep.ts";
 import { recurringGoalInputSchema } from "./recurring-goals.ts";
 import { intakeSettingsSchema } from "./intake.ts";
 import {
@@ -134,6 +141,9 @@ export const configurationAgentSchema = z.strictObject({
    * exported before Sizes.
    */
   sizes: agentSizesSchema.default([...allSizes]),
+  /** Its Set-ups by Size and its Skills (Coder Trials PRD, FR-474). */
+  setups: agentSetupsSchema.default({}),
+  skills: setupSkillsSchema.default(null),
 });
 export type ConfigurationAgent = z.infer<typeof configurationAgentSchema>;
 
@@ -168,6 +178,9 @@ export const configurationFloorSchema = floorSettingsSchema
     correctionsTime: correctionsTimeSchema.default(defaultCorrectionsTime),
     correctionsTokenCap: tokenCapSchema.default(null),
     alertSeverities: alertSeveritiesSchema.default([...defaultAlertSeverities]),
+    competingAttempts: competingAttemptsSettingsSchema.default(
+      defaultCompetingAttempts,
+    ),
     deployments: deploymentSettingsSchema.default(null),
     productionWatch: productionWatchChoiceSchema.default(null),
     stagedRollouts: stagedRolloutChoiceSchema.default(null),
@@ -213,6 +226,11 @@ export const configurationFloorSchema = floorSettingsSchema
      * runs are no part of it.
      */
     recurringGoals: z.array(recurringGoalInputSchema).default([]),
+    /**
+     * The Floor's Dependency Upkeep setting (its PRD, FR-649), when the
+     * Owner has set it; absent otherwise. Its runs are no part of it.
+     */
+    dependencyUpkeep: dependencyUpkeepSettingsSchema.optional(),
     /** Each Role's accepted memory entries (FR-55), oldest first. */
     roleMemory: z.array(
       z.strictObject({
@@ -465,6 +483,7 @@ export const configurationAreas = [
   "role_memory",
   "hook",
   "recurring_goal",
+  "dependency_upkeep",
   "mcp_server",
 ] as const;
 export type ConfigurationArea = (typeof configurationAreas)[number];

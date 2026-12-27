@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing.ts",
+    "./testing/sandboxes": "./src/testing-sandboxes.ts",
     "./testing/s3": "./src/backups/s3-server.ts"
   },
   "scripts": {
@@ -21,6 +22,7 @@
     "@ai-office/shared": "workspace:*",
     "drizzle-orm": "~0.45.4",
     "tldts": "^7.4.24",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },

@@ -203,7 +203,8 @@ once all of it is in place:
   relay is the one other thing a sandbox reaches. The relay forwards
   port 3047 to the AI Gateway on this machine, and relays HTTPS to the
   hosts `SANDBOX_EGRESS_HOSTS` names and to nothing else (see
-  [Sandboxes](issue-pipeline.md#sandboxes)). On Linux, set `GATEWAY_HOST`
+  [Sandboxes](issue-pipeline.md#sandboxes)). It starts the **sealed relay**
+  beside it, for [Coder Trials](issue-pipeline.md#coder-trials). On Linux, set `GATEWAY_HOST`
   to the address of the `docker0` bridge (`ip -4 addr show docker0`,
   usually `172.17.0.1`), where the relay reaches it: the default,
   `127.0.0.1`, cannot be reached from containers. Don't use `0.0.0.0`,
@@ -454,8 +455,8 @@ go:
    skips this.
 4. It builds any sandbox image not built yet, then the app's image, while
    the old app keeps serving. It keeps the old image as `ai-office:rollback`.
-5. It replaces the app and starts the sandbox relay, waiting until they are
-   healthy. The app applies the schema to an empty database, or migrates an
+5. It replaces the app and starts the sandbox relay and the sealed relay,
+   waiting until they are healthy. The app applies the schema to an empty database, or migrates an
    older one, as it starts.
 6. If the new app never becomes healthy and the database was left as it
    was, it puts `ai-office:rollback` back.

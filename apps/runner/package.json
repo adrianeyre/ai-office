@@ -1,0 +1,25 @@
+{
+  "name": "@ai-office/runner",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs Agents' sandboxes on another of the Owner's machines.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ai-office/orchestrator": "workspace:*",
+    "@ai-office/shared": "workspace:*",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/ws": "^8.18.2",
+    "vitest": "^5.1.0"
+  }
+}

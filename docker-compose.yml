@@ -238,6 +238,32 @@ services:
       - sandboxes
     restart: unless-stopped
 
+  # The sealed relay: the sandbox relay for a Coder Trial's sandboxes (ADR
+  # 0033), joined to their networks in the other's place, under its name. Its
+  # hosts are package registries and nothing else, whatever
+  # SANDBOX_EGRESS_HOSTS says: an attempt must not reach GitHub or the web,
+  # where the original fix is. Never add a host that could show it.
+  sealed-relay:
+    image: node:26.10.0-slim@sha256:930557a230abacbc3f4fd9b8648abf8f4bee1e17cb72195dcdfb2f709bc85b33
+    user: node
+    command: ["node", "/relay/relay.ts"]
+    environment:
+      RELAY_GATEWAY: app:3047
+      SANDBOX_EGRESS_HOSTS: >-
+        registry.npmjs.org registry.yarnpkg.com pypi.org files.pythonhosted.org index.crates.io static.crates.io
+        proxy.golang.org sum.golang.org rubygems.org repo.maven.apache.org
+    volumes:
+      - ./docker/sandbox-relay/relay.ts:/relay/relay.ts:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - default
+      - sandboxes
+    restart: unless-stopped
+
   # The preview relay (docker/preview-relay/relay.ts, ADR 0025): the only way
   # into a Preview, a pull request's branch the Owner tries in their
   # browser, and its only way out, to the hosts SANDBOX_EGRESS_HOSTS names.

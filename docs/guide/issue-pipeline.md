@@ -159,6 +159,36 @@ Reading alerts needs two optional permissions,
 [Dependabot alerts and Code scanning alerts](../processes/setting-up-a-floor.md).
 The same card says which is missing.
 
+### Dependency Upkeep
+
+Once a week, a Floor that turns it on gets one pull request of tested npm
+upgrades, which only you merge
+([PRD](../product-requirements-document/dependency-upkeep.md);
+`createDependencyUpkeep` in `@ai-office/orchestrator`).
+
+- **Turn it on** in Floor Settings, under **Dependency Upkeep**, with a day
+  and time. **Run it now** does this week's early. A Floor gets one a week at
+  most, and none while the last is open.
+- **What it upgrades:** the packages in the repository's `package.json` files,
+  to the newest minor or patch version that is at least 7 days old. Below 1.0,
+  a minor version counts as major.
+- **Security Alerts:** a fix comes first and links its issue. A package whose
+  alert is being worked is left out.
+- **One issue, labelled `dependency-upkeep`**, goes to the coder, who makes
+  each upgrade in turn and undoes any that cannot pass. The pull request says
+  what changed, what had to be fixed, and what was left out and why. Whether an
+  upgrade was made is read from the branch, not from what the coder says.
+- **Major versions** are listed, not made. **File an issue** makes one that
+  waits for you.
+- **It is never merged automatically**, whatever the Merge Policy or labels
+  say. AI Office knows it by its own record, so taking a label off changes
+  nothing.
+
+Versions come from npm's registry and release notes from GitHub, asked with
+nothing but the package's name. Release notes are untrusted: the coder gets
+them redacted, cut short and quoted. Packages in a pnpm catalog, or from a
+registry of the repository's own, are left out.
+
 ### Triage
 
 Before work starts on one of the Owner's issues, the Floor's Manager
@@ -603,6 +633,12 @@ each started the same way, on a network of their own, so their web
 fetches reach only those hosts too (their web search runs at the AI
 Provider, through the Gateway).
 
+A [Coder Trial](#coder-trials)'s sandboxes are joined to the **sealed
+relay** (`sealed-relay`) instead, under the same name. It is the same script
+with a fixed list of package registries, whatever `SANDBOX_EGRESS_HOSTS`
+says, so an attempt never reaches GitHub or the web
+([ADR 0033](../architectural-decision-record/0033-a-coder-trial-is-scored-by-tests-its-agent-cannot-reach.md)).
+
 **How a sandbox is started** (pen-testing S2-4). Every container AI
 Office starts for an Agent takes the same flags, `sandboxHardening` in
 `packages/orchestrator/src/sandbox/docker.ts`. That covers a task's
@@ -636,6 +672,44 @@ relay, never the app's address that the Owner's tools use. Compose sets
 `SANDBOX_NETWORK` and `SANDBOX_GATEWAY_URL` (`http://sandbox-relay:3047`)
 itself, whatever `.env` says; `.env.example` sets the same for
 `pnpm dev`.
+
+### Runners
+
+A **Runner** is another machine of yours that runs sandboxes too
+([ADR 0039](../architectural-decision-record/0039-remote-runners-connect-outwards-and-hold-work-on-a-lease.md)).
+[Adding a Runner](../processes/adding-a-runner.md) sets one up. With none,
+everything runs on AI Office's own machine, as it always did.
+
+- **Which work.** The sandboxes of the work, QA and docs Stages. AI Office
+  fills its own machine first, up to its sandbox limit, then the Runner with
+  the most room. Each Runner adds the number of sandboxes it may run to the
+  limit while it is connected and ready. Everything else, such as Manager
+  chats and Previews, stays on AI Office's own machine.
+- **How it connects.** The Runner opens one connection to AI Office, and
+  opens no port. The clone, the commands, the changed files and the
+  sandboxes' calls to the AI Gateway all go through it.
+- **The same limits.** A Runner starts a sandbox with the same code: the same
+  flags, a network of its own, and its machine's own sandbox relay as the
+  only way out. A machine that cannot hold these limits is given no work,
+  and the page says why.
+- **What comes back.** After each command, what changed in the clone is
+  copied back to AI Office, which alone pushes. A `node_modules` the sandbox
+  made is not copied.
+- **A lost Runner.** Work on a Runner is held on a lease with a number that
+  only goes up. After 2 minutes of silence the lease ends, the Agent's
+  Gateway Key is replaced, the sandbox's GitHub token is revoked, and the
+  work goes back in the queue and starts again from the last pushed commit.
+  A Notice tells you. Whatever comes later under that lease is refused, so
+  no work is done twice. The Runner removes its sandboxes itself after 2
+  minutes without AI Office. A shorter break loses nothing.
+- **Removing one** ends all of this at once, before the page says it is done.
+- **When AI Office restarts,** the work its Runners had starts again, as its
+  own does.
+
+The page is at `/general-settings/runners`, linked from the Sandboxes card.
+Making a code asks for your password again, as a Runner is sent your
+repositories. Enrolling, connecting, losing and removing a machine are
+events in the Activity Feed.
 
 ### Sandbox images
 
@@ -1005,7 +1079,30 @@ holds the issue while they review, all at once:
      TypeScript, JavaScript, Python, Go, Rust and Java are read; a file in
      another language gives no names. On a Batch's shared branch, only this
      issue's changes give names.
-   - **The search** (`createDependentCodeFinder`) is `git grep`, for whole
+   - **The Code Map** ([its PRD](../product-requirements-document/code-map.md),
+     [ADR 0037](../architectural-decision-record/0037-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md))
+     finds what uses a name from a TypeScript or JavaScript file. AI Office
+     parses the code itself, with no Model and no outside service, and runs
+     nothing of the repository's. It follows imports through relative paths,
+     `tsconfig` paths, workspace packages and re-exports, so a use under
+     another name is found and another thing of the same name is not. A
+     method is matched by its name, as the map does not know a value's type:
+     such a line is marked "by name only" and comes after the others.
+     `.vue`, `.svelte`, `.astro`, `.mdx` and `.html` files are searched for
+     these names as text, and marked the same.
+   - **When it is refreshed.** Each Floor's default branch is mapped as AI
+     Office starts and after each merge, whoever made it, and a pull
+     request's head commit when its round starts. Only files that changed
+     are parsed. The default branch's latest map is kept, and others for 30
+     days. Files over 1 MB, minified files, `node_modules` and those past the
+     first 20,000 are left out, and the prompt says how many (but for
+     `node_modules`). Where a merge has changed a name since the first map,
+     its heading says in which commit.
+   - **When it cannot be used.** If a file cannot be parsed, or the map takes
+     half of the time left, every name in that round is searched for as text.
+     The prompt and the log say why.
+   - **The text search** (`createDependentCodeFinder`), for every other
+     name, is `git grep`, for whole
      words, over a temporary clone of the pull request's head commit. The
      clone is made with a read-only token, which is revoked when the clone
      is deleted. Every file is searched, in any language, except the
@@ -1021,9 +1118,9 @@ holds the issue while they review, all at once:
      a tenth of a small known context window, where its room comes out of
      the changed files' half. The diff's limit never changes. The last
      line says how many matches were left out.
-   - **How it is used.** The lines are quoted as untrusted text. The
-     matches are by text, so a line may use another thing of the same
-     name, and the prompt says so. A reviewer may block for breaking
+   - **How it is used.** The lines are quoted as untrusted text, with
+     credentials removed. A line matched by text may use another thing of
+     the same name, and the prompt says so. A reviewer may block for breaking
      Dependent Code, with its comment on the changed line that causes it,
      naming the file and line it breaks. With
      [Proofs required](#proofs), it needs a Proof like any other.
@@ -1350,6 +1447,139 @@ count in Analytics, that Agent's Token Caps and your AI Accounts' usage.
 **When it stops early:** if the tokens left would not cover the next pull
 request for every Model, if you stop it, if a Model can't be asked, or if AI
 Office restarts. It then compares the pull requests every Model finished.
+
+### Coder Trials
+
+A Coder Trial has two or three Set-ups (a Model, instructions and Skills) do
+the same finished issues again, and scores each by the tests that were merged
+at the time. So you can change a coder on evidence. It is in Floor Settings,
+under **Coder trials**. It needs sandboxes, and a test command on the Floor.
+
+1. **Find issues that qualify.** AI Office runs each finished issue's own
+   tests twice: on the commit it started at, where they must fail, and on the
+   merged change, where they must pass. No Model is asked. An issue qualifies
+   only if one pull request of its own closed it and added or changed tests.
+   The others are listed with the reason.
+2. **Choose the issues.** The newest are suggested, spread across Sizes. A
+   trial takes 5 to 20. With fewer than 10 its results say **Too few to
+   compare**.
+3. **Choose the Set-ups.** The first is always the live Agent's. Add one or
+   two more, and a token limit: 2,000,000 for the whole trial, unless you
+   change it.
+4. **Read the results.** For each Set-up: issues passed, in all and by Size,
+   tokens, estimated cost and time. Open an attempt to read its diff and test
+   output. If a failure was unfair, because the change was right but the tests
+   wanted a name the issue never gave, mark it. The figures show both before
+   and after.
+5. **Use this Set-up.** For all issues, or only for issues of the Sizes you
+   choose. AI Office asks you to confirm, and **Put back** undoes it. The
+   Agent's own page lists what it keeps for each Size. Nothing changes the
+   live Agent unless you do.
+
+**What an attempt is given:** the repository as it was when the work began,
+with no later commit and no remote; the issue as you had approved it then; and
+the usual coder's prompt, which says nothing of a trial. The merged tests are
+put into a separate copy only after the Agent has stopped, over any of the
+same name that it wrote.
+
+**What an attempt cannot do:** reach GitHub, the web, an MCP Server or a
+Secret of the Floor. So an Agent that relies on web search or MCP Servers does
+worse here than in its live work, under every Set-up alike. The memory and
+your Guidelines are left out too, as either may have been written about the
+very change.
+
+**What a trial cannot rule out:** package registries stay reachable, because
+the tests need their packages. If your repository publishes itself as a
+package, a later version there could hold the change.
+
+**What it touches:** nothing on GitHub, no issue, no memory, and not the
+Scorecard. Its tokens count in Analytics, in the Agent's Token Caps and in
+Spend Caps. Its start and end are in the Activity Feed.
+
+**When it waits or stops:** one trial runs at a time on a Floor, and live work
+goes first. It stops if the tokens left should not cover the next issue for
+every Set-up, if a cap is reached, if you stop it, or if AI Office restarts.
+It then compares the issues every Set-up finished. An issue whose sandbox
+broke is left out for every Set-up, and is not a failure.
+
+### Model Recommendations
+
+AI Office suggests the cheapest Model that does an Agent's work of one Size well
+enough. The suggestions are in Floor Settings, under **Model Recommendations**
+([PRD](../product-requirements-document/model-recommendations.md)). They are
+sums over this Floor's Scorecard, and no Model is asked.
+
+**What it needs.** At least 20 finished issues of that Size behind today's Model
+and the other one. The other's merged rate may be at most 5 percentage points
+lower, and each merged issue must cost at least 30% less.
+
+**What it says,** for each Agent and Size:
+
+- **Recommended:** the Model, with the expected change in merged rate and cost.
+  Select **Use this Model** and confirm. Only issues of that Size change; the
+  Agent keeps its own instructions and Skills.
+- **Try it first:** a cheaper Model has fewer than 20 such issues here. Run a
+  [Coder Trial](#coder-trials) with it. This is offered for coders only.
+- **Too little evidence:** how many more finished issues are needed.
+
+**To undo it,** put `setups` back in the Activity Feed, or clear that Size in the
+Agent's settings.
+
+**How issues are counted.** An issue counts once, for the Model that used most of
+its tokens, and all its cost goes with it. So the small helper calls an agent
+tool makes with another Model are not mistaken for that Model's work. Competing
+Attempts that lost are left out. A merged rate says little of how well a reviewer
+reviews, so run a [Reviewer Trial](#reviewer-trials) before changing one.
+
+### Competing Attempts
+
+Two or three Models can each make the first attempt at a hard issue, and only
+the best becomes the pull request. It is off until you turn it on, in Floor
+Settings, under **Competing Attempts**
+([PRD](../product-requirements-document/competing-attempts.md)).
+
+**Turn it on.** Choose which issues compete, 2 or 3 attempts, and a different
+Model for each:
+
+- **Large issues, and those I label compete.** Large is the Size the Manager
+  gave the issue.
+- **Only issues I label compete.** AI Office adds the `compete` label to the
+  repository. It counts only when you add it yourself.
+
+**What happens:**
+
+1. The issue's coder makes each attempt, one after another, with the same
+   prompt and a sandbox and clone of its own. None is pushed.
+2. Each attempt's tests run in a fresh sandbox, on a copy of what it
+   committed. That sandbox has no Gateway Key and no GitHub token, and gets the
+   Floor Secrets ticked for work. An attempt whose tests fail is ruled out. With
+   no test command, none is, and the results say so.
+3. With two or more left, one reviewer of the Floor picks. It sees the issue and
+   each diff as A, B or C in random order, and nothing that says which Model
+   wrote which. If its answer can't be read twice, the smallest change is taken.
+4. The winner becomes the pull request and goes through review, QA and docs as
+   usual. The others are deleted once their diffs are kept. If review sends it
+   back, the coder fixes it with its own Model.
+
+**When every attempt fails its tests,** the one with the fewest failing tests
+carries on, and a Notice tells you.
+
+**What it costs.** Each attempt costs what working the issue once does, and takes
+as long. If a Token Cap or Spend Cap might not cover them all, the issue is
+worked once and the Activity Feed says why. The guess is what issues of that Size
+used on this Floor in the last 90 days, or 400,000 tokens an attempt with none.
+
+**What you see.** Under **Issues**, for each one: every attempt with its Model,
+tests, tokens and estimated cost, who chose and why, and the cost together. Open
+**Diffs and test output** to read them. They are kept for 90 days. The Scorecard
+counts attempts won and lost; a lost one is not a failure.
+
+**What does not compete:** fixes in the Review Loop, issues of a Batch that ships
+as one pull request, issues worked by several Roles in turn, and an issue whose
+branch is already on GitHub.
+
+**If AI Office stops part-way,** the attempts are thrown away and the issue is
+worked again.
 
 ### QA
 
@@ -1995,6 +2225,46 @@ A status report is not the Floor's
 in the meeting room, which is also given every hour while the Floor's
 Agents are working (work running on the queue, not at `ready-to-merge`),
 saying what each did in the last hour.
+
+### Bottleneck Reports
+
+Each Monday, AI Office writes a report on the week before for each Floor in
+use: where its finished issues waited, and what rework cost. It is in Floor
+Settings, under **Bottleneck Reports**, and raises an info Notice. If AI
+Office was not running on Monday, it writes the report when it next starts.
+
+**What it shows:**
+
+- **Time in each Stage:** how long issues waited and were worked, in all and
+  for the middle issue of those that spent time there. Waiting to be merged
+  and waiting for you have their own rows.
+- **Rework:** issues sent back, the rounds after the first, and their tokens
+  and estimated cost.
+- **Unknown:** time that no recorded event explains.
+
+Every figure comes from recorded events and Gateway requests. No Model is
+asked.
+
+**What it suggests:** at most one change, for where issues waited longest, if
+that was at least a quarter of all their time. It needs 5 finished issues.
+
+| Issues waited | It may suggest |
+|---|---|
+| For work, QA or docs, with the Floor at its concurrency limit | A higher limit |
+| For work, QA or docs, mostly issues of a Size an idle Agent does not take | Letting that Agent take the Size |
+| For work, QA or docs, otherwise | One more Agent in the Role |
+| For you, mostly at the Round Cap | A higher Round Cap |
+| For review, to be merged, or for your answer | Nothing: no setting would change it |
+
+**Applying it:** select **Apply**, then confirm. It is refused if the setting
+has changed since, or if a newer report is out. **Put back** undoes it.
+
+**Whether it helped:** it takes two full weeks, 10 issues finished before the
+change, and 10 that began and finished after it. A report then compares that
+wait. A fall of a fifth or more helped, and a rise of a fifth or more made it
+worse. After six weeks without enough issues, or if you put it back or changed
+it again, the report says that it cannot tell. Nothing new is suggested until
+then.
 
 ### Progress comments
 

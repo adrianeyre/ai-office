@@ -13,7 +13,7 @@ import {
   sandboxRelayProxy,
 } from "../packages/orchestrator/src/sandbox/environment.ts";
 import { dockerSandbox } from "../packages/orchestrator/src/sandbox/runner.ts";
-import { isForbiddenAddress } from "./sandbox-relay/relay.ts";
+import { isAllowedHost, isForbiddenAddress } from "./sandbox-relay/relay.ts";
 
 // Probe S2 (pen-testing, "Sandbox and host isolation"): what a sandbox
 // (position 3) can reach on the network. Sandboxes are containers the host's
@@ -62,12 +62,26 @@ const devCompose = parse(await read("docker-compose.dev.yml")) as ComposeFile;
 const penTestCompose = parse(
   await read("docker/pen-test/compose.yml"),
 ) as ComposeFile;
-/** Every compose file AI Office ships that starts sandboxes, by path. */
-const composeFiles = {
+/** Another of the Owner's machines, which runs sandboxes too (ADR 0039). */
+const runnerCompose = parse(
+  await read("docker/runner/compose.yml"),
+) as ComposeFile;
+/** The office's own compose files: a Runner has no Previews or Coder Trials. */
+const officeFiles = {
   "docker-compose.yml": compose,
   "docker-compose.dev.yml": devCompose,
   "docker/pen-test/compose.yml": penTestCompose,
 };
+/** Every compose file AI Office ships that starts sandboxes, by path. */
+const composeFiles = {
+  ...officeFiles,
+  "docker/runner/compose.yml": runnerCompose,
+};
+
+/** What may be on the sandboxes' network: a Runner runs no Coder Trials. */
+const relaysOf = (path: string): string[] =>
+  path in officeFiles ? ["sandbox-relay", "sealed-relay"] : ["sandbox-relay"];
+
 const ec2 = await read("docs/processes/deploying-to-ec2.md");
 const sandboxes = compose.networks?.["sandboxes"];
 const { app, postgres, caddy } = compose.services as Record<
@@ -213,6 +227,58 @@ describe("S2-1: egress from a sandbox (H2)", () => {
   });
 });
 
+describe("ADR 0033 · the sealed relay, of a Coder Trial's sandboxes, in each of the office's own compose files", () => {
+  const registries = [
+    "registry.npmjs.org",
+    "registry.yarnpkg.com",
+    "pypi.org",
+    "files.pythonhosted.org",
+    "index.crates.io",
+    "static.crates.io",
+    "proxy.golang.org",
+    "sum.golang.org",
+    "rubygems.org",
+    "repo.maven.apache.org",
+  ];
+
+  it("is the sandbox relay in everything but its hosts, which are package registries whatever the office's are", () => {
+    for (const [path, file] of Object.entries(officeFiles)) {
+      const sealed = file.services["sealed-relay"];
+      const relay = file.services["sandbox-relay"];
+      const hosts = sealed?.environment?.["SANDBOX_EGRESS_HOSTS"] ?? "";
+      expect(hosts.trim().split(/\s+/), path).toEqual(registries);
+      expect(
+        {
+          ...sealed,
+          environment: { ...sealed?.environment, SANDBOX_EGRESS_HOSTS: "" },
+        },
+        path,
+      ).toEqual({
+        ...relay,
+        environment: { ...relay?.environment, SANDBOX_EGRESS_HOSTS: "" },
+      });
+    }
+  });
+
+  it("refuses GitHub, its files, the web and an address, and allows a registry", () => {
+    for (const host of [
+      "github.com",
+      "api.github.com",
+      "raw.githubusercontent.com",
+      "codeload.github.com",
+      "gitlab.com",
+      "www.google.com",
+      "web.archive.org",
+      "140.82.121.4",
+      "pypi.org.example.com",
+      "evil-pypi.org",
+    ]) {
+      expect(isAllowedHost(host, registries), host).toBe(false);
+    }
+    expect(isAllowedHost("registry.npmjs.org", registries)).toBe(true);
+  });
+});
+
 describe("S2-2: the instance metadata service on the documented EC2 set-up (H2)", () => {
   it("the documented EC2 set-up keeps sandboxes from the instance metadata service (a hop limit of 1, or a block)", () => {
     expect(ec2).toMatch(
@@ -279,12 +345,14 @@ describe("S2-3: reach into the stack (H3, H14)", () => {
       const onSandboxes = Object.entries(file.services)
         .filter(([, service]) => service.networks?.includes("sandboxes"))
         .map(([name]) => name);
-      expect(onSandboxes, path).toEqual(["sandbox-relay"]);
+      expect(onSandboxes, path).toEqual(relaysOf(path));
       // And the relay forwards to the Gateway's port, and to nothing else.
       expect(
         file.services["sandbox-relay"]?.environment?.["RELAY_GATEWAY"],
         path,
-      ).toMatch(/^(app:3047|host\.docker\.internal:\$\{GATEWAY_PORT:-3047\})$/);
+      ).toMatch(
+        /^(app:3047|runner:3047|host\.docker\.internal:\$\{GATEWAY_PORT:-3047\})$/,
+      );
     }
     expect(appOnSandboxes()).toBe(false);
   });
@@ -488,7 +556,7 @@ describe("S2-5: one sandbox reaching another", () => {
           .filter(([, service]) => service.networks?.includes("sandboxes"))
           .map(([name]) => name),
         path,
-      ).toEqual(["sandbox-relay"]);
+      ).toEqual(relaysOf(path));
     }
     const runs = (await startedTogether()).filter((args) => args[0] === "run");
     for (const run of runs) {
@@ -584,7 +652,7 @@ describe("S2-1, S2-3, S2-5 · the sandboxes the app starts under compose, and .e
 // docker/preview-relay/preview.pen-test.test.ts.
 describe("ADR 0025 · the preview relay, in every compose file", () => {
   it("is closed as the sandbox relay is, on a network of its own, and has no way to the AI Gateway to give", () => {
-    for (const [path, file] of Object.entries(composeFiles)) {
+    for (const [path, file] of Object.entries(officeFiles)) {
       const relay = file.services["preview-relay"] as ComposeService & {
         read_only?: boolean;
         cap_drop?: string[];
@@ -644,5 +712,33 @@ describe("ADR 0025 · the preview relay, in every compose file", () => {
       network: compose.networks?.["previews"]?.name,
       relay: { host: "preview-relay", port: 3050 },
     });
+  });
+});
+
+// Remote sandbox runners (ADR 0039, FR-675, FR-678): the tests above hold a
+// Runner's compose file to the same limits as AI Office's own. These are
+// what it adds. The sandboxes a Runner really starts are probed with Docker
+// in docker/runner/runner-network.pen-test.test.ts.
+describe("ADR 0039 · a Runner's machine", () => {
+  it("opens no port, to the internet or to the machine", () => {
+    for (const [name, service] of Object.entries(runnerCompose.services)) {
+      expect(service.ports, name).toBeUndefined();
+      expect(service.network_mode, name).not.toBe("host");
+    }
+  });
+
+  it("keeps its sandboxes' networks apart from AI Office's on the same machine, and tells the Runner which are its own", () => {
+    const name = runnerCompose.networks?.["sandboxes"]?.name;
+    expect(name).toBe("ai-office-runner-sandboxes");
+    expect(name).not.toBe(sandboxes?.name);
+    const runner = runnerCompose.services["runner"];
+    expect(runner?.environment?.["SANDBOX_NETWORK"]).toBe(name);
+    expect(runner?.networks).toEqual(["default"]);
+  });
+
+  it("makes the sandboxes' work directory by the same rules as AI Office's own", () => {
+    expect(runnerCompose.services["sandbox-dir"]).toEqual(
+      compose.services["sandbox-dir"],
+    );
   });
 });

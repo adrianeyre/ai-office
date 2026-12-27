@@ -75,7 +75,18 @@ import {
   createGuidelineProposals,
   createOfficeSearch,
   createRequestInbox,
+  createCoderTrials,
+  createBottleneckReports,
+  createModelRecommendations,
+  createCompetitionViews,
+  createCampaigns,
+  createDependencyUpkeep,
+  createPipeline,
+  memoryIntakeQueue,
+  createPackageRegistry,
+  createPlaceSearch,
   createReviewerTrials,
+  createRunners,
   createDeployments,
   createProductionWatch,
   createServiceTokens,
@@ -128,7 +139,12 @@ import {
   type GuidelineApprovals,
   type GuidelineProposals,
   type OfficeSearch,
+  type CoderTrialsService,
+  type BottleneckReportsService,
+  type Campaigns,
+  type DependencyUpkeep,
   type ReviewerTrialsService,
+  type Runners,
   type Deployments,
   type ProductionWatch,
   type ServiceTokens,
@@ -242,8 +258,16 @@ import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
 import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
 import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
+import { registerCoderTrialRoutes } from "./coder-trials/routes.ts";
+import { registerModelRecommendationRoutes } from "./model-recommendations/routes.ts";
+import { registerBottleneckReportRoutes } from "./bottleneck-reports/routes.ts";
+import { registerCompetingAttemptRoutes } from "./competing-attempts/routes.ts";
 import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
+import { createRunnerDoor } from "./runners/door.ts";
+import { registerRunnerRoutes } from "./runners/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
+import { registerDependencyUpkeepRoutes } from "./dependency-upkeep/routes.ts";
+import { registerCampaignRoutes } from "./campaigns/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
 import { registerDeploymentRoutes } from "./deployments/routes.ts";
 import { registerProductionWatchRoutes } from "./production-watch/routes.ts";
@@ -390,6 +414,16 @@ export interface AppOptions {
   readonly securityAlerts?: SecurityAlerts;
   /** Reviewer Trials (Reviewer trials PRD); made here when not given. */
   readonly reviewerTrials?: ReviewerTrialsService;
+  /** Set-ups tried on finished issues; none can run when absent. */
+  readonly coderTrials?: CoderTrialsService;
+  /** Each Floor's weekly reports; made from `stores` when not given. */
+  readonly bottleneckReports?: BottleneckReportsService;
+  /** Dependency Upkeep; made here, not started, when not given. */
+  readonly dependencyUpkeep?: DependencyUpkeep;
+  /** Migration Campaigns; made here, not started, when not given. */
+  readonly campaigns?: Campaigns;
+  /** The Owner's Runners (ADR 0039); made here, taking no connection, when not given. */
+  readonly runners?: Runners;
   /** Office Search; when absent, one over the stores that is never updated. */
   readonly officeSearch?: OfficeSearch;
   /**
@@ -729,6 +763,30 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
             options.logger.error({ err: error }, "A Preview was not opened.");
           },
         });
+  // Runners connect at a path of their own, and guesses at their keys and
+  // codes are limited apart from sign-ins.
+  const runnerGuesses = createLoginLimiter({
+    ...defaultLoginLimits,
+    ...options.auth.loginLimits,
+    now: options.auth.now ?? (() => new Date()),
+  });
+  const runnerDoor =
+    options.runners === undefined
+      ? undefined
+      : createRunnerDoor({
+          runners: options.runners,
+          guesses: runnerGuesses,
+          clientAddress: (request) => {
+            believeProxy(request);
+            return clientAddress(request);
+          },
+          onError: (error) => {
+            options.logger.warn(
+              { err: error },
+              "A Runner's connection failed.",
+            );
+          },
+        });
   const app = Fastify({
     loggerInstance: options.logger,
     // Runs on every request before anything reads it, the request's own log
@@ -738,7 +796,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       believeProxy(request);
       return request.url ?? "/";
     },
-    ...(options.gateway === undefined && door === undefined
+    ...(options.gateway === undefined &&
+    door === undefined &&
+    runnerDoor === undefined
       ? {}
       : {
           // The Gateway's `/v1` requests never reach `rewriteUrl` or the
@@ -768,6 +828,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
               }
             },
             door,
+            runnerDoor,
           ),
         }),
     ...(trust === undefined ? {} : { trustProxy: trust }),
@@ -1784,6 +1845,22 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     options.pricing ??
     createPricing({ store: memoryModelPriceStore(), events, now });
   registerPricingRoutes(app, { pricing });
+  registerRunnerRoutes(app, {
+    runners:
+      options.runners ??
+      createRunners({
+        store: stores.runners,
+        events,
+        notices,
+        ownCapacity: () => Promise.resolve(Infinity),
+        revokeKey: () => Promise.resolve(),
+        requeue: () => Promise.resolve(),
+        gateway: (stream) => stream.destroy(),
+        now,
+      }),
+    proveOwner,
+    guesses: runnerGuesses,
+  });
   registerReviewerTrialRoutes(app, {
     reviewerTrials:
       options.reviewerTrials ??
@@ -1804,6 +1881,125 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         estimate: (model, usage) => pricing.estimate(model, usage),
         ownerLogin: async () =>
           (await officeSettings.intakeSettings()).ownerLogin,
+        now,
+      }),
+  });
+  registerCoderTrialRoutes(app, {
+    coderTrials:
+      options.coderTrials ??
+      createCoderTrials({
+        store: stores.coderTrials,
+        floors: stores.floors,
+        agents: stores.agents,
+        update: (floorId, agentId, changes) =>
+          agents.update(floorId, agentId, changes),
+        roles: stores.roles,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        choices: everyModelOf(modelCatalogue),
+        sizeOf: async (floorId, issue) =>
+          (await stores.triage.get(floorId, issue))?.size ?? null,
+        ownerLogin: async () =>
+          (await officeSettings.intakeSettings()).ownerLogin,
+        now,
+      }),
+  });
+  registerModelRecommendationRoutes(app, {
+    modelRecommendations: createModelRecommendations({
+      floors: stores.floors,
+      agents: stores.agents,
+      update: (floorId, agentId, changes) =>
+        agents.update(floorId, agentId, changes),
+      availability: async () => ({
+        defaults: await aiProviders.defaultModels(),
+        accounts: await aiAccounts.list(),
+      }),
+      scorecards: stores.scorecards,
+      choices: everyModelOf(modelCatalogue),
+      estimate: (model, { input, output }) =>
+        pricing.estimate(model, {
+          inputTokens: input,
+          outputTokens: output,
+          cacheReadInputTokens: null,
+          cacheCreationInputTokens: null,
+        }),
+      events,
+      now,
+    }),
+  });
+  registerBottleneckReportRoutes(app, {
+    bottleneckReports:
+      options.bottleneckReports ??
+      createBottleneckReports({
+        store: stores.bottleneckReports,
+        floors: stores.floors,
+        agents: stores.agents,
+        roles: stores.roles,
+        scorecards: stores.scorecards,
+        events,
+        notices,
+        // Reports are written by the server's own, which has the requests.
+        usage: () => Promise.resolve({ tokens: 0, estimatedCostUsd: 0 }),
+        timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+        settings: {
+          floors: createFloors({
+            store: stores.floors,
+            github: options.github,
+            events,
+            agents: stores.agents,
+            now,
+          }),
+          agents,
+        },
+        now,
+      }),
+  });
+  registerCompetingAttemptRoutes(app, {
+    competingAttempts: createCompetitionViews({
+      store: stores.competitions,
+      floors: stores.floors,
+      choices: everyModelOf(modelCatalogue),
+    }),
+  });
+  registerDependencyUpkeepRoutes(app, {
+    dependencyUpkeep:
+      options.dependencyUpkeep ??
+      createDependencyUpkeep({
+        store: stores.dependencyUpkeep,
+        floors: stores.floors,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        pipeline: createPipeline({
+          github: options.github ?? createLiveGitHub(),
+          events,
+        }),
+        queue: memoryIntakeQueue(),
+        alerts: stores.securityAlerts,
+        registry: createPackageRegistry(),
+        timeZone,
+        now,
+      }),
+  });
+  registerCampaignRoutes(app, {
+    campaigns:
+      options.campaigns ??
+      createCampaigns({
+        store: stores.campaigns,
+        floors: stores.floors,
+        agents: stores.agents,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        notices,
+        pipeline: createPipeline({
+          github: options.github ?? createLiveGitHub(),
+          events,
+        }),
+        queue: memoryIntakeQueue(),
+        search: createPlaceSearch({
+          github: options.github ?? createLiveGitHub(),
+          workDir: join(tmpdir(), "ai-office-campaigns"),
+        }),
+        ...(options.models === undefined ? {} : { models: options.models }),
         now,
       }),
   });
@@ -1893,6 +2089,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // Preview's WebSocket, would keep it waiting.
   app.addHook("preClose", (done) => {
     door?.close();
+    runnerDoor?.close();
     done();
   });
   app.addHook("onClose", (_instance, done) => {
