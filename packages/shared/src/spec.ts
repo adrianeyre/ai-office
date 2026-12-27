@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { maxGrillingIssues } from "./grilling-issues.ts";
+import { expectedOutcomeSchema, outcomeText } from "./outcome-checks.ts";
 import { issueSizes } from "./triage.ts";
 
 // Specs (Guidelines, Specs and Hooks PRD, FR-113; ADR 0015): a feature's
@@ -90,6 +91,8 @@ export type SpecRequirement = z.infer<typeof specRequirementSchema>;
 export const specRequirementsSchema = z.object({
   introduction: z.string(),
   requirements: z.array(specRequirementSchema),
+  /** What it should change for people (Outcome checks PRD, FR-518). */
+  outcome: expectedOutcomeSchema.nullish(),
 });
 export type SpecRequirements = z.infer<typeof specRequirementsSchema>;
 
@@ -222,6 +225,7 @@ export const specTurnSchema = z.object({
         )
         .min(1, { error: "The requirements hold at least one user story." })
         .max(maxSpecRequirements),
+      outcome: expectedOutcomeSchema.nullish(),
     })
     .optional(),
   design: z
@@ -305,6 +309,9 @@ export function specRequirementsDocument(
         "",
       ],
     ),
+    ...(requirements.outcome == null
+      ? []
+      : ["## Expected outcome", "", outcomeText(requirements.outcome), ""]),
   ].join("\n");
 }
 

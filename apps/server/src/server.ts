@@ -77,6 +77,7 @@ import {
   createCorrections,
   createOfficeSearch,
   createReviewerTrials,
+  createDeployments,
   createSecurityAlerts,
   createCorrectionRuns,
   createGuidelineProposals,
@@ -1896,8 +1897,29 @@ export async function startOffice(
       logger.warn({ err: error }, what);
     },
   });
+  // Deployments (their PRD; ADR 0031): staging after a merge that Merge
+  // Watch sees green, production and rollbacks as the Owner approves them.
+  const deployments = createDeployments({
+    store: stores.deployments,
+    floors: stores.floors,
+    github,
+    mergeWatch: {
+      atHead: (floorId, settled) => mergeWatch.atHead(floorId, settled),
+      status: (floorId) => mergeWatch.status(floorId),
+    },
+    notices,
+    events,
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Deployments could not be followed; trying again.",
+      );
+    },
+  });
   const app = await buildApp({
     securityAlerts,
+    deployments,
     reviewerTrials,
     officeSearch,
     previews,
@@ -1995,6 +2017,11 @@ export async function startOffice(
       mergeWatch: {
         changed: (floorId: string) => {
           mergeWatch.changed(floorId);
+        },
+      },
+      deployments: {
+        changed: (floorId: string) => {
+          deployments.changed(floorId);
         },
       },
       ownerComments: {
@@ -3043,6 +3070,7 @@ export async function startOffice(
     triage.stop();
     capacity.gate.stop();
     mergeFlow.stop();
+    await deployments.stop();
     await mergeWatch.stop();
     await watchdog?.stop();
     await statusReports.stop();
@@ -3126,6 +3154,7 @@ export async function startOffice(
   settle();
   watchdog?.start();
   mergeWatch.start();
+  deployments.start();
   statusReports.start();
   hourlyStatusUpdates.start();
   batches.start();

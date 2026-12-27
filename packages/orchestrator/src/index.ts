@@ -810,6 +810,18 @@ export {
   type RecurringGoalStore,
 } from "./recurring-goals/store.ts";
 export {
+  createDeployments,
+  DeploymentError,
+  type Deployments,
+  type DeploymentsOptions,
+} from "./deployments/deployments.ts";
+export {
+  databaseDeploymentStore,
+  memoryDeploymentStore,
+  type DeploymentRecord,
+  type DeploymentStore,
+} from "./deployments/store.ts";
+export {
   createReleases,
   ReleaseError,
   type Releases,

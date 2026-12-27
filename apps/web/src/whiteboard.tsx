@@ -52,6 +52,11 @@ import { cn, selectClass } from "@/lib/utils.ts";
 import { AgentLink } from "./agent-link.tsx";
 import { getJson, postJson, readApiError } from "./api.ts";
 import { formatMoney, useMoney } from "./money.ts";
+import {
+  deploymentEventTypes,
+  mergedIssuesQuery,
+  ReachedEnvironments,
+} from "./deployments.tsx";
 import { useEventStream } from "./event-stream.ts";
 import { agentsQuery, floorQuery } from "./floors.ts";
 import { GrillingWhiteboard } from "./grilling.tsx";
@@ -112,6 +117,7 @@ const batchEventTypes: readonly EventType[] = [
   "issue.label_changed",
   "issue.triaged",
   "pull_request.merged",
+  ...deploymentEventTypes,
   "notice.raised",
   "agent.queue_changed",
   "cap.reached",
@@ -579,6 +585,13 @@ function WrapUpView({
                 </th>
                 <td className="py-1 pr-2">
                   {wrapUpOutcomeLabels[issue.outcome]}
+                  {issue.outcome === "merged" && (
+                    <ReachedEnvironments
+                      floorId={floorId}
+                      issue={issue.issue}
+                      className="ml-2"
+                    />
+                  )}
                 </td>
                 <td className="py-1 pr-2">
                   {issue.pullRequest === null ? (
@@ -1511,6 +1524,7 @@ function Plans({
           queryKey: ["floors", floorId, "batches"],
         });
         void queryClient.invalidateQueries(wallBoardQuery(floorId));
+        void queryClient.invalidateQueries(mergedIssuesQuery(floorId));
       },
     },
   );

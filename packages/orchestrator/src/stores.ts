@@ -203,6 +203,11 @@ import {
   type RecurringGoalStore,
 } from "./recurring-goals/store.ts";
 import {
+  databaseDeploymentStore,
+  memoryDeploymentStore,
+  type DeploymentStore,
+} from "./deployments/store.ts";
+import {
   databaseReleaseStore,
   memoryReleaseStore,
   type ReleaseStore,
@@ -338,6 +343,8 @@ export interface OfficeStores {
   readonly recurringGoals: RecurringGoalStore;
   /** Each Floor's release proposals (Releases PRD, FR-381). */
   readonly releases: ReleaseStore;
+  /** Each Floor's Deployments (their PRD, FR-441, FR-442). */
+  readonly deployments: DeploymentStore;
   readonly batches: BatchStore;
   /** The turns of the work Roles a Plan gives an issue (FR-25 (1)). */
   readonly workTurns: WorkTurnsStore;
@@ -364,7 +371,7 @@ export interface OfficeStores {
  * `guideline_proposals`, `corrections`, `guideline_proposal_corrections`,
  * `correction_runs`, `correction_schedules`, `hooks`, `hook_runs`, `hook_push_heads`,
  * `scorecard_records`, `recurring_goals`, `recurring_goal_runs`,
- * `release_proposals`,
+ * `release_proposals`, `deployments`, `deployment_watches`,
  * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`,
  * `dismissed_matches`, `merge_watches`, `merge_breaks`, `joint_batches`,
  * `joint_batch_plans`, `joint_batch_issues`, `owner_comments`,
@@ -418,6 +425,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   previews: databasePreviewStore(db),
   recurringGoals: databaseRecurringGoalStore(db),
   releases: databaseReleaseStore(db),
+  deployments: databaseDeploymentStore(db),
   batches: databaseBatchStore(db),
   workTurns: databaseWorkTurnsStore(db),
   memory: databaseMemoryStore(db),
@@ -529,6 +537,7 @@ export function memoryStores(): OfficeStores & {
     previews: memoryPreviewStore(),
     recurringGoals: memoryRecurringGoalStore(),
     releases: memoryReleaseStore(),
+    deployments: memoryDeploymentStore(),
     batches,
     workTurns: memoryWorkTurnsStore(),
     memory: memoryMemoryStore(),

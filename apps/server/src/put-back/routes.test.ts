@@ -536,6 +536,23 @@ const edits: Readonly<
         correctionsTokenCap: 50_000,
         alertSeverities: ["critical", "medium"],
         freshStartThreshold: 55,
+        deployments: {
+          workflow: "deploy.yml",
+          production: "live",
+          staging: null,
+        },
+        productionWatch: {
+          address: "https://sentry.io",
+          organization: "acme",
+          project: "web-shop",
+          environment: "production",
+          dailyLimit: 7,
+        },
+        stagedRollouts: {
+          address: "https://unleash.example.com",
+          project: "default",
+          environment: "production",
+        },
         gitIdentity: { name: "Shop Bot", email: "shop@example.com" },
       },
     };

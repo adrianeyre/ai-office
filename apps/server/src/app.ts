@@ -76,6 +76,7 @@ import {
   createOfficeSearch,
   createRequestInbox,
   createReviewerTrials,
+  createDeployments,
   createSecurityAlerts,
   createGuidelinesAdmin,
   createHookRunner,
@@ -123,6 +124,7 @@ import {
   type GuidelineProposals,
   type OfficeSearch,
   type ReviewerTrialsService,
+  type Deployments,
   type SecurityAlerts,
   type HookRunner,
   type RecurringGoals,
@@ -234,6 +236,7 @@ import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
 import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
+import { registerDeploymentRoutes } from "./deployments/routes.ts";
 import { registerReleaseRoutes } from "./releases/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
 import { registerMemoryRoutes } from "./memory/routes.ts";
@@ -391,6 +394,12 @@ export interface AppOptions {
    * `stores` and `github` when not given (in tests).
    */
   readonly releases?: Releases;
+  /**
+   * Each Floor's Deployments (their PRD, FR-435 to FR-448). The server
+   * passes the ones it started; made from `stores` and `github` when not
+   * given (in tests), and not started, so only what is asked for is done.
+   */
+  readonly deployments?: Deployments;
   /**
    * Each Floor's AI Office branches, for the Branches page. Made from
    * `stores`, the work queue, `github` and `events` when not given.
@@ -1399,6 +1408,29 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       },
     });
   registerReleaseRoutes(app, { releases });
+  registerDeploymentRoutes(app, {
+    deployments:
+      options.deployments ??
+      createDeployments({
+        store: stores.deployments,
+        floors: stores.floors,
+        github: options.github ?? createLiveGitHub(),
+        // Without Merge Watch a branch is not known to be broken.
+        mergeWatch: {
+          atHead: () => Promise.resolve(undefined),
+          status: async (floorId) => options.mergeWatch?.status(floorId),
+        },
+        notices,
+        events,
+        ...(options.redactor === undefined
+          ? {}
+          : { redactor: options.redactor }),
+        now,
+        onError: (error) => {
+          app.log.warn({ err: error }, "A Deployment could not be followed.");
+        },
+      }),
+  });
   const managerChat: ManagerChat =
     options.managerChat ??
     createManagerChat({

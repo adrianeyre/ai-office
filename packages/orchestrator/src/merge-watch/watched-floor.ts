@@ -9,7 +9,11 @@ import {
   type EventOfType,
   type EventType,
 } from "@ai-office/events";
-import type { CheckOutput, CheckRunConclusion } from "@ai-office/github";
+import type {
+  CheckOutput,
+  CheckRunConclusion,
+  GitHubApp,
+} from "@ai-office/github";
 import { createFakeGitHub, type FakeGitHub } from "@ai-office/github/testing";
 import { createRedactor } from "@ai-office/shared";
 
@@ -36,6 +40,8 @@ export const secretInOutput = "sk-live-5555444433332222";
 
 export interface WatchedFloor {
   readonly fake: FakeGitHub;
+  readonly github: GitHubApp;
+  readonly now: () => Date;
   readonly remote: string;
   readonly bus: EventBus;
   readonly stores: OfficeStores;
@@ -176,6 +182,8 @@ export async function watchedFloor(
 
   const floor: WatchedFloor = {
     fake,
+    github,
+    now,
     remote,
     bus,
     stores,

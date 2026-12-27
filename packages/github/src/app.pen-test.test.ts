@@ -58,6 +58,26 @@ async function setUp(now: () => Date = () => new Date()) {
 }
 
 describe("what each token is minted for", () => {
+  // Deployments PRD, FR-437; ADR 0031: one that starts any workflow of the
+  // repository would deploy it.
+  it("gives a sandbox no permission over Actions, whatever the App has", async () => {
+    const { fake, server, app } = await setUp();
+    fake.grantPermissions(webShop, { actions: "write" });
+    const token = await app.repository(webShop).readOnlyToken();
+    const minted = server.mintedTokens.at(-1);
+    expect(minted?.permissions).toEqual(readOnlyPermissions);
+    expect(minted?.permissions).not.toHaveProperty("actions");
+    const response = await fetch(
+      `${server.url}/repos/${webShop}/actions/workflows/deploy.yml/dispatches`,
+      {
+        method: "POST",
+        headers: { authorization: `token ${token.token}` },
+        body: JSON.stringify({ ref: "main", inputs: {} }),
+      },
+    );
+    expect(response.status).toBe(403);
+  });
+
   it("the sandbox's token: the Floor's repository alone, contents, issues, pull requests and checks, each read", async () => {
     const { server, app } = await setUp();
     await app.repository(webShop).readOnlyToken();
