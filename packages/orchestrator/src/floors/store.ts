@@ -1,6 +1,8 @@
 import { agents, floors, type Database } from "@ai-office/db";
 import {
   alertSeveritiesSchema,
+  competingAttemptsSettingsSchema,
+  defaultCompetingAttempts,
   floorThemes,
   type FloorSettings,
   type FloorTemplateRef,
@@ -77,6 +79,9 @@ export function memoryFloorStore(
     requiredReviewerAgentIds: [...floor.requiredReviewerAgentIds],
     ownerOnlyPaths: [...floor.ownerOnlyPaths],
     alertSeverities: [...floor.alertSeverities],
+    competingAttempts: structuredClone(
+      floor.competingAttempts ?? defaultCompetingAttempts,
+    ),
   });
   return {
     floors: all,
@@ -167,6 +172,9 @@ const toRecord = (row: FloorRow): FloorRecord => ({
   correctionsTime: row.correctionsTime,
   correctionsTokenCap: row.correctionsTokenCap,
   alertSeverities: alertSeveritiesSchema.parse(row.alertSeverities),
+  competingAttempts: competingAttemptsSettingsSchema.parse(
+    row.competingAttempts,
+  ),
   gitIdentity:
     row.gitName === null || row.gitEmail === null
       ? null

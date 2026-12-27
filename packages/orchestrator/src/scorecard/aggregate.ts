@@ -103,6 +103,14 @@ const issuesOf = (rows: readonly ScorecardEntry[]): ScorecardEntry[] => [
   ...new Map(rows.map((row) => [issueKey(row), row])).values(),
 ];
 
+/**
+ * Whether a row is of work that went on, not of a Competing Attempt that
+ * lost (Competing attempts PRD, FR-546): what a loser used counts, but the
+ * issue's outcome is not its own.
+ */
+const carriedOn = (row: ScorecardEntry): boolean =>
+  (row.attemptsLost ?? 0) === 0 || (row.attemptsWon ?? 0) > 0;
+
 /** Dollars to a ten-thousandth of a cent, so sums do not drift. */
 const dollars = (value: number): number => Math.round(value * 1e6) / 1e6;
 
@@ -125,7 +133,9 @@ const sum = (
     | "planFindingsAccepted"
     | "premiseRounds"
     | "premiseRoundsResolved"
-    | "ownerRounds",
+    | "ownerRounds"
+    | "attemptsWon"
+    | "attemptsLost",
 ): number => rows.reduce((total, row) => total + (row[field] ?? 0), 0);
 
 /**
@@ -151,7 +161,8 @@ export function workItemOf(
   group: Omit<Group, "rows">,
   rows: readonly ScorecardEntry[],
 ): ScorecardWorkItem {
-  const issues = issuesOf(rows);
+  // An issue counts for whoever carried it on, never for a lost attempt.
+  const issues = issuesOf(rows.filter(carriedOn));
   const merged = issues.filter(({ outcome }) => outcome === "merged").length;
   const tokens = tokensOf(rows);
   const cost = costOf(rows);
@@ -177,6 +188,8 @@ export function workItemOf(
     premiseRounds: sum(rows, "premiseRounds"),
     premiseRoundsResolved: sum(rows, "premiseRoundsResolved"),
     ownerRounds: sum(rows, "ownerRounds"),
+    attemptsWon: sum(rows, "attemptsWon"),
+    attemptsLost: sum(rows, "attemptsLost"),
     defaultBranchBreaks: breaksOf(issues),
     tokens,
     estimatedCostUsd: cost,

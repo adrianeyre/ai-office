@@ -221,6 +221,47 @@ CREATE TABLE "communications_agent" (
 	CONSTRAINT "communications_agent_event_cursor" CHECK ("communications_agent"."event_cursor" >= 0)
 );
 
+CREATE TABLE "competing_attempts" (
+	"competition_id" bigint NOT NULL,
+	"letter" text NOT NULL,
+	"ai_provider" text NOT NULL,
+	"model" text NOT NULL,
+	"status" text NOT NULL,
+	"tests" text,
+	"failing_tests" integer,
+	"changed_lines" integer DEFAULT 0 NOT NULL,
+	"tokens" bigint DEFAULT 0 NOT NULL,
+	"cost" double precision,
+	"chosen" boolean DEFAULT false NOT NULL,
+	"problem" text DEFAULT '' NOT NULL,
+	"diff" text DEFAULT '' NOT NULL,
+	"test_output" text DEFAULT '' NOT NULL,
+	CONSTRAINT "competing_attempts_competition_id_letter_pk" PRIMARY KEY("competition_id","letter"),
+	CONSTRAINT "competing_attempts_status" CHECK ("competing_attempts"."letter" IN ('A', 'B', 'C') AND "competing_attempts"."status" IN ('running', 'finished', 'failed', 'no_change', 'not_run') AND ("competing_attempts"."tests" IS NULL OR "competing_attempts"."tests" IN ('passed', 'failed', 'could_not_run', 'no_command'))),
+	CONSTRAINT "competing_attempts_counts" CHECK ("competing_attempts"."changed_lines" >= 0 AND "competing_attempts"."tokens" >= 0 AND ("competing_attempts"."failing_tests" IS NULL OR "competing_attempts"."failing_tests" >= 0))
+);
+
+CREATE TABLE "competitions" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "competitions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"issue_title" text NOT NULL,
+	"issue_url" text NOT NULL,
+	"size" text,
+	"agent_id" text NOT NULL,
+	"status" text NOT NULL,
+	"chosen_by" text,
+	"reviewer" text,
+	"reason" text DEFAULT '' NOT NULL,
+	"choosing_tokens" bigint DEFAULT 0 NOT NULL,
+	"choosing_cost" double precision DEFAULT 0,
+	"started_at" timestamp with time zone NOT NULL,
+	"ended_at" timestamp with time zone,
+	CONSTRAINT "competitions_status" CHECK ("competitions"."status" IN ('running', 'chosen', 'all_failed', 'nothing', 'interrupted') AND ("competitions"."status" = 'running') = ("competitions"."ended_at" IS NULL)),
+	CONSTRAINT "competitions_chosen_by" CHECK ("competitions"."chosen_by" IS NULL OR "competitions"."chosen_by" IN ('tests', 'reviewer', 'smallest', 'fewest_failures')),
+	CONSTRAINT "competitions_counts" CHECK ("competitions"."issue" > 0 AND "competitions"."choosing_tokens" >= 0 AND ("competitions"."size" IS NULL OR "competitions"."size" IN ('small', 'medium', 'large')))
+);
+
 CREATE TABLE "connection_deliveries" (
 	"id" text PRIMARY KEY NOT NULL,
 	"connection_id" text NOT NULL,
@@ -433,6 +474,7 @@ CREATE TABLE "floors" (
 	"corrections_time" text DEFAULT '09:00' NOT NULL,
 	"corrections_token_cap" bigint,
 	"alert_severities" text[] DEFAULT '{critical,high}' NOT NULL,
+	"competing_attempts" jsonb DEFAULT '{"mode": "off", "attempts": 2, "models": []}' NOT NULL,
 	"git_name" text,
 	"git_email" text,
 	"template_id" text DEFAULT 'development' NOT NULL,
@@ -1597,6 +1639,8 @@ CREATE TABLE "scorecard_records" (
 	"premise_rounds_resolved" integer DEFAULT 0 NOT NULL,
 	"owner_rounds" integer DEFAULT 0 NOT NULL,
 	"default_branch_breaks" integer DEFAULT 0 NOT NULL,
+	"attempts_won" integer DEFAULT 0 NOT NULL,
+	"attempts_lost" integer DEFAULT 0 NOT NULL,
 	"input_tokens" bigint DEFAULT 0 NOT NULL,
 	"output_tokens" bigint DEFAULT 0 NOT NULL,
 	"estimated_cost_usd" double precision DEFAULT 0 NOT NULL,
@@ -1605,6 +1649,7 @@ CREATE TABLE "scorecard_records" (
 	CONSTRAINT "scorecard_records_outcome" CHECK ("scorecard_records"."outcome" IN ('merged', 'closed', 'handed_to_owner')),
 	CONSTRAINT "scorecard_records_stage" CHECK ("scorecard_records"."stage" IN ('work', 'review', 'qa', 'docs')),
 	CONSTRAINT "scorecard_records_size" CHECK ("scorecard_records"."size" IS NULL OR "scorecard_records"."size" IN ('small', 'medium', 'large')),
+	CONSTRAINT "scorecard_records_attempts" CHECK ("scorecard_records"."attempts_won" >= 0 AND "scorecard_records"."attempts_lost" >= 0),
 	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."owner_rounds" >= 0 AND "scorecard_records"."default_branch_breaks" >= 0 AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
 );
 
@@ -1864,6 +1909,8 @@ ALTER TABLE "batch_acknowledgements" ADD CONSTRAINT "batch_acknowledgements_batc
 ALTER TABLE "batch_issues" ADD CONSTRAINT "batch_issues_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_chat_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("chat_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "competing_attempts" ADD CONSTRAINT "competing_attempts_competition_id_competitions_id_fk" FOREIGN KEY ("competition_id") REFERENCES "public"."competitions"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "competitions" ADD CONSTRAINT "competitions_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "connection_deliveries" ADD CONSTRAINT "connection_deliveries_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "correction_runs" ADD CONSTRAINT "correction_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "correction_schedules" ADD CONSTRAINT "correction_schedules_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
@@ -1972,6 +2019,9 @@ CREATE INDEX "ai_accounts_order_idx" ON "ai_accounts" USING btree ("priority","c
 CREATE INDEX "backups_started_at_index" ON "backups" USING btree ("started_at");
 CREATE INDEX "batches_floor_idx" ON "batches" USING btree ("floor_id","id");
 CREATE INDEX "batches_finished_idx" ON "batches" USING btree ("finished_at");
+CREATE UNIQUE INDEX "competing_attempts_one_chosen" ON "competing_attempts" USING btree ("competition_id") WHERE "competing_attempts"."chosen";
+CREATE INDEX "competitions_floor" ON "competitions" USING btree ("floor_id","issue","id");
+CREATE INDEX "competitions_started_at" ON "competitions" USING btree ("started_at");
 CREATE UNIQUE INDEX "connection_deliveries_event_unique" ON "connection_deliveries" USING btree ("connection_id","event_id");
 CREATE INDEX "connection_deliveries_log_idx" ON "connection_deliveries" USING btree ("connection_id","created_at");
 CREATE INDEX "connection_deliveries_due_idx" ON "connection_deliveries" USING btree ("next_attempt_at") WHERE "connection_deliveries"."status" = 'pending';

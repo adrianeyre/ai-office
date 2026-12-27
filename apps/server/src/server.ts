@@ -76,7 +76,11 @@ import {
   createReleases,
   createCorrections,
   createOfficeSearch,
+  attemptOutcomes,
+  createCompetingAttempts,
   createReviewerTrials,
+  createSandboxAttemptTester,
+  proxyEnvironment,
   createSecurityAlerts,
   createCorrectionRuns,
   createGuidelineProposals,
@@ -659,6 +663,7 @@ export async function startOffice(
       chatAttachments: stores.chatAttachments,
       scorecards: stores.scorecards,
       corrections: stores.corrections,
+      competitions: stores.competitions,
       visualEvidence: stores.visualEvidence,
       mcpServers: mcpServerStore,
     }),
@@ -1344,6 +1349,7 @@ export async function startOffice(
     // A break of the default branch counts, once (Merge Watch PRD, FR-214).
     defaultBranchBreaks: (floorId, issue) =>
       stores.mergeWatch.blamedFor(floorId, issue),
+    attemptsAt: attemptOutcomes(stores.competitions),
     github,
     onError: (error) => {
       logger.warn(
@@ -2204,6 +2210,45 @@ export async function startOffice(
     whyThisWorkOf(stores.batches, redactor, sendBacks.sentBackSince),
     jointBatches,
   );
+  // Several Models' attempts at a hard issue (Competing attempts PRD, ADR
+  // 0036), of which one becomes its pull request. Each is tested in a
+  // sandbox without a Gateway Key or a GitHub token.
+  const competing =
+    gatewayUrl === undefined
+      ? undefined
+      : createCompetingAttempts({
+          store: stores.competitions,
+          agents: workingAgents,
+          github,
+          events,
+          notices,
+          tester: createSandboxAttemptTester({
+            sandbox: dockerSandbox({ network }),
+            workDir: join(workDir, "attempts"),
+            proxy: proxyEnvironment(gatewayUrl),
+            floorSecrets: (floorId) => floorSecrets.values(floorId),
+          }),
+          models,
+          defaultModels: () => aiProviders.defaultModels(),
+          contextWindow,
+          issueSize: async (floorId, issue) =>
+            (await stores.triage.get(floorId, issue))?.size ?? null,
+          ownerLogin: async () =>
+            (await officeSettings.intakeSettings()).ownerLogin,
+          tokenCaps,
+          spendCaps,
+          scorecards: stores.scorecards,
+          estimate: (model, usage) => pricing.estimate(model, usage),
+          capPaused,
+          redactor,
+          onError: (error) => {
+            logger.warn({ err: error }, "Competing Attempts went wrong.");
+          },
+        });
+  // Any the last stop cut short are thrown away: the issue is still queued.
+  await competing?.recover().catch((error: unknown) => {
+    logger.warn({ err: error }, "Competing Attempts were not ended.");
+  });
   const execute: ExecuteWork | undefined =
     runner === undefined
       ? undefined
@@ -2244,6 +2289,7 @@ export async function startOffice(
                 roles: stores.roles,
                 turns,
                 batchBranches,
+                ...(competing === undefined ? {} : { competing }),
                 onError: (error) => {
                   logger.warn(
                     { err: error },

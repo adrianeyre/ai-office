@@ -84,6 +84,7 @@ import {
   type WorkTurns,
   type WorkTurnsRecord,
 } from "../work/turns.ts";
+import type { CompetingAttemptsService } from "../competing-attempts/competing-attempts.ts";
 import { coderPrompt, type CoderPromptInput } from "./prompt.ts";
 
 // The coder flow (PRD FR-18, FR-19, FR-21, FR-68 to FR-70; §5 scenario 2;
@@ -221,6 +222,12 @@ export interface CoderFlowOptions {
    * on their Batch's branch, into its one pull request. None without it.
    */
   readonly batchBranches?: BatchBranches;
+  /**
+   * Has several Models try an issue first, when it is one that competes
+   * (Competing attempts PRD, FR-537 to FR-544), and gives the attempt that
+   * carries on. Every issue is worked once without it.
+   */
+  readonly competing?: Pick<CompetingAttemptsService, "compete">;
   /** Told of what went wrong after the work was done or given up. */
   readonly onError?: (error: unknown) => void;
 }
@@ -983,7 +990,7 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
       floor.id,
       issue,
     );
-    const trailer: TrailerAgent = {
+    let trailer: TrailerAgent = {
       name: agent.name,
       role: agent.role,
       aiProvider: agent.aiProvider,
@@ -1057,9 +1064,10 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
     const spec = await options.specs?.(floor.id, issue.number);
     // Why it exists, when it is worked in a Batch (FR-173).
     const why = await options.whyOf?.(floor.id, issue.number);
-    let run: SandboxRun | undefined;
-    try {
-      run = await options.runner.run({
+    const gitIdentity = await options.gitIdentity(floor.id);
+    /** The work, by `by`'s Model; each run is in a clone of its own. */
+    const workBy = (by: TrailerAgent, effort: string | null) =>
+      options.runner.run({
         floor: {
           id: floor.id,
           repository: floor.repository,
@@ -1069,9 +1077,9 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
         agent: {
           id: agent.id,
           role: agent.role,
-          aiProvider: agent.aiProvider,
-          model: trailer.model,
-          effort: agent.effort,
+          aiProvider: by.aiProvider,
+          model: by.model,
+          effort,
         },
         issue: { number: issue.number, title: issue.title },
         branch,
@@ -1079,7 +1087,7 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
         prompt: coderPrompt({
           role,
           floor,
-          agent: { ...trailer, extraInstructions: agent.extraInstructions },
+          agent: { ...by, extraInstructions: agent.extraInstructions },
           issue,
           branch,
           ...(owner.length === 0 ? {} : { owner: owner.map(ownerComment) }),
@@ -1109,9 +1117,43 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
           ? {}
           : { guidelines: guidelineFiles(guidelines) }),
         ...(budget === undefined ? {} : { skillsBudget: budget.skills }),
-        gitIdentity: await options.gitIdentity(floor.id),
+        gitIdentity,
         signal,
       });
+    let run: SandboxRun | undefined;
+    try {
+      // Only a first attempt, on a branch of the issue's own, competes.
+      const first =
+        batch === undefined &&
+        (turns === undefined ||
+          (turns.roles.length === 1 && !turns.reviewing)) &&
+        sentBack.length === 0 &&
+        feedback === undefined &&
+        fromQa === undefined &&
+        fromDesign === undefined;
+      const by = trailer;
+      const carriesOn = first
+        ? await options.competing?.compete({
+            floor,
+            agent,
+            issue,
+            branch,
+            signal,
+            make: (model) =>
+              workBy(
+                { ...by, ...model },
+                // An effort is one AI Provider's own.
+                model.aiProvider === agent.aiProvider ? agent.effort : null,
+              ),
+          })
+        : undefined;
+      if (carriesOn === undefined) {
+        run = await workBy(trailer, agent.effort);
+      } else {
+        // From here it is the coder's work as any run is, by its Model.
+        run = carriesOn.run;
+        trailer = { ...trailer, ...carriesOn.model };
+      }
       if (run.escalated) {
         // Paused at the Fresh Start cap (FR-86): keep what it committed.
         if (run.commits.length > 0) {

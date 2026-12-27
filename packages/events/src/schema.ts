@@ -2,6 +2,9 @@ import {
   aiAccountLimitReasons,
   alertKinds,
   alertSeverities,
+  attemptLetters,
+  chosenByKinds,
+  workedOnceReasons,
   backupTriggers,
   connectionTypes,
   floorSecretStages,
@@ -645,6 +648,34 @@ const reviewerTrialEnded = event("reviewer_trial.ended", {
   tokens: count,
   /** Why it failed; empty otherwise. */
   reason: z.string().max(300),
+});
+// Competing Attempts (its PRD, FR-547): an issue several Models began to
+// try, the attempt that carries on, and an issue worked once because a cap
+// left too little for them all. `reason` is a Model's words, redacted.
+const competingAttemptsStarted = event("competing_attempts.started", {
+  floorId,
+  agentId,
+  issue,
+  models: z.array(z.string()).min(1),
+});
+const competingAttemptsChosen = event("competing_attempts.chosen", {
+  floorId,
+  agentId,
+  issue,
+  letter: z.enum(attemptLetters),
+  model: z.string(),
+  attempts: count,
+  by: z.enum(chosenByKinds),
+  reason: z.string().max(500),
+  /** What the attempts and the choosing used together. */
+  tokens: count,
+});
+const competingAttemptsWorkedOnce = event("competing_attempts.worked_once", {
+  floorId,
+  agentId,
+  issue,
+  attempts: count,
+  reason: z.enum(workedOnceReasons),
 });
 // Security Alerts (Security alerts PRD, FR-351): an issue filed for them,
 // more added to one, one whose alerts have all closed on GitHub (and
@@ -1932,6 +1963,9 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   requestDismissed,
   reviewerTrialStarted,
   reviewerTrialEnded,
+  competingAttemptsStarted,
+  competingAttemptsChosen,
+  competingAttemptsWorkedOnce,
   securityAlertFiled,
   securityAlertAdded,
   securityAlertSettled,

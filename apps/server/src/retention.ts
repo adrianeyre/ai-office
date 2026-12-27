@@ -7,6 +7,7 @@ import type {
 } from "@ai-office/gateway";
 import type {
   ChatAttachmentStore,
+  CompetitionStore,
   CorrectionStore,
   NoticeStore,
   RetentionTargets,
@@ -32,6 +33,8 @@ export interface RetentionStores {
   readonly scorecards?: Pick<ScorecardStore, "deleteBefore">;
   /** Corrections, kept 90 days (Learning from corrections PRD, FR-222). */
   readonly corrections?: Pick<CorrectionStore, "deleteBefore">;
+  /** Competing Attempts, kept 90 days (its PRD, FR-545). */
+  readonly competitions?: Pick<CompetitionStore, "deleteBefore">;
   /** Visual Evidence (Seeing the change PRD, FR-256). */
   readonly visualEvidence?: Pick<VisualEvidenceStore, "deleteBefore">;
   /** Calls to MCP Servers (MCP Servers PRD, FR-298). */
@@ -42,6 +45,7 @@ export function retentionTargets(stores: RetentionStores): RetentionTargets {
   const attachments = stores.chatAttachments;
   const scorecards = stores.scorecards;
   const corrections = stores.corrections;
+  const competitions = stores.competitions;
   const visualEvidence = stores.visualEvidence;
   return {
     // Bodies first, by their own (shorter) period; the requests stay.
@@ -87,5 +91,12 @@ export function retentionTargets(stores: RetentionStores): RetentionTargets {
     ...(corrections === undefined
       ? {}
       : { corrections: (before: Date) => corrections.deleteBefore(before) }),
+    // Competing Attempts, with what each did, after 90 days.
+    ...(competitions === undefined
+      ? {}
+      : {
+          competingAttempts: (before: Date) =>
+            competitions.deleteBefore(before),
+        }),
   };
 }

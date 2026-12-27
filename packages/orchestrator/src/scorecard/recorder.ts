@@ -104,6 +104,20 @@ export interface ScorecardRecorderOptions {
     floorId: string,
     issue: number,
   ) => Promise<number>;
+  /**
+   * Who won and lost the issue's Competing Attempts (its PRD, FR-546), by
+   * Model; none when absent.
+   */
+  readonly attemptsAt?: (
+    floorId: string,
+    issue: number,
+  ) => Promise<
+    readonly {
+      readonly agentId: string;
+      readonly model: string;
+      readonly won: boolean;
+    }[]
+  >;
   /** For the sweep for issues closed without being merged. */
   readonly github?: GitHubApp;
   readonly now?: () => Date;
@@ -309,6 +323,10 @@ export function createScorecardRecorder(
     for (const { agentId } of findings) {
       workers.add(agentId);
     }
+    const competed = (await options.attemptsAt?.(floorId, issue)) ?? [];
+    for (const { agentId } of competed) {
+      workers.add(agentId);
+    }
     const info = await agentInfo(floorId, [...workers]);
     const verdicts = await reviews.verdicts(floorId, issue);
     const reports = await reviews.qaReports(floorId, issue);
@@ -357,6 +375,21 @@ export function createScorecardRecorder(
         ([, a], [, b]) =>
           b.inputTokens + b.outputTokens - (a.inputTokens + a.outputTokens),
       );
+      // A Model whose attempt lost comes last, so nothing that happened to
+      // the Agent's work since counts against it (FR-546); one the Gateway
+      // recorded nothing of still has its attempt.
+      const attempts = competed.filter((each) => each.agentId === agentId);
+      const lost = (model: string): boolean =>
+        attempts.some((each) => each.model === model && !each.won);
+      models.push(
+        ...attempts
+          .filter(({ model }) => !models.some(([served]) => served === model))
+          .map(({ model }): (typeof models)[number] => [
+            model,
+            { inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 },
+          ]),
+      );
+      models.sort(([a], [b]) => Number(lost(a)) - Number(lost(b)));
       const served =
         models.length === 0
           ? [
@@ -419,6 +452,10 @@ export function createScorecardRecorder(
             : 0,
           // The issue's own, on each of its rows, as its outcome is.
           defaultBranchBreaks: breaks,
+          attemptsWon: attempts.filter(
+            (each) => each.model === model && each.won,
+          ).length,
+          attemptsLost: lost(model) ? 1 : 0,
           inputTokens: sums.inputTokens,
           outputTokens: sums.outputTokens,
           estimatedCostUsd: Math.round(sums.estimatedCostUsd * 1e6) / 1e6,

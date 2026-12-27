@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+import {
+  competingAttemptsSettingsSchema,
+  defaultCompetingAttempts,
+} from "./competing-attempts.ts";
+
 import { workHoursSchema } from "./work-hours.ts";
 
 import {
@@ -251,6 +256,11 @@ export const floorSettingsSchema = z.object({
   correctionsTokenCap: tokenCap,
   /** The Security Alerts issues are filed for (Security alerts PRD, FR-344). */
   alertSeverities: alertSeveritiesSchema,
+  /**
+   * Competing Attempts (its PRD, FR-537): which issues several Models each
+   * try first. Every Floor has it; absent reads as off.
+   */
+  competingAttempts: competingAttemptsSettingsSchema.optional(),
   /** Who this Floor's commits are by (FR-68); null uses the office's. */
   gitIdentity: gitIdentitySchema.nullable(),
 });
@@ -284,6 +294,7 @@ export const defaultFloorSettings = {
   correctionsTime: defaultCorrectionsTime,
   correctionsTokenCap: null,
   alertSeverities: [...defaultAlertSeverities],
+  competingAttempts: defaultCompetingAttempts,
   gitIdentity: null,
 } as const satisfies Omit<FloorSettings, "name" | "defaultBranch">;
 

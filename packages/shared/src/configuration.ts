@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 import {
+  competingAttemptsSettingsSchema,
+  defaultCompetingAttempts,
+} from "./competing-attempts.ts";
+
+import {
   alertSeveritiesSchema,
   defaultAlertSeverities,
 } from "./security-alerts.ts";
@@ -165,6 +170,9 @@ export const configurationFloorSchema = floorSettingsSchema
     correctionsTime: correctionsTimeSchema.default(defaultCorrectionsTime),
     correctionsTokenCap: tokenCapSchema.default(null),
     alertSeverities: alertSeveritiesSchema.default([...defaultAlertSeverities]),
+    competingAttempts: competingAttemptsSettingsSchema.default(
+      defaultCompetingAttempts,
+    ),
     previewCommand: previewCommandSchema.default(""),
     previewPort: previewPortSchema.default(null),
     id: z

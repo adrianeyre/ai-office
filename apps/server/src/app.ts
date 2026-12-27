@@ -75,6 +75,7 @@ import {
   createGuidelineProposals,
   createOfficeSearch,
   createRequestInbox,
+  createCompetitionViews,
   createReviewerTrials,
   createSecurityAlerts,
   createGuidelinesAdmin,
@@ -231,6 +232,7 @@ import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
 import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
 import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
+import { registerCompetingAttemptRoutes } from "./competing-attempts/routes.ts";
 import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
@@ -1689,6 +1691,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           (await officeSettings.intakeSettings()).ownerLogin,
         now,
       }),
+  });
+  registerCompetingAttemptRoutes(app, {
+    competingAttempts: createCompetitionViews({
+      store: stores.competitions,
+      floors: stores.floors,
+      choices: everyModelOf(modelCatalogue),
+    }),
   });
   registerVersionRoutes(app, options.versionCheck);
   // Configuration export and import (FR-65), without a credential.
