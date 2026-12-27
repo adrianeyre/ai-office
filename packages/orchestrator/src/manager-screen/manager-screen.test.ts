@@ -68,6 +68,55 @@ describe("working on ticked issues", () => {
     ]);
   });
 
+  it("leaves a Plan that goes past the summary on the whiteboard: another issue, or more pull requests (ADR 0034)", async () => {
+    const s = await screenSetup();
+    const [first = 0, second = 0, third = 0, fourth = 0] = s.issues(
+      "Add a basket",
+      "Add a checkout",
+      "Add a footer",
+      "Add a search box",
+    );
+    // The Owner read about #first alone; the Plan has #second too.
+    const { batch: added } = await s.batches.create(
+      "web-shop",
+      [first, second],
+      undefined,
+      {
+        start: {
+          id: crypto.randomUUID(),
+          messageId: 1,
+          issues: [first],
+          pullRequests: 2,
+          summary: "Work on one issue.",
+        },
+      },
+    );
+    // They read about one pull request; the Plan makes two.
+    const { batch: more } = await s.batches.create(
+      "web-shop",
+      [third, fourth],
+      undefined,
+      {
+        start: {
+          id: crypto.randomUUID(),
+          messageId: 2,
+          issues: [third, fourth],
+          pullRequests: 1,
+          summary: "Work on two issues in one pull request.",
+        },
+      },
+    );
+
+    expect(added).toMatchObject({ status: "awaiting_approval" });
+    expect(more).toMatchObject({ status: "awaiting_approval" });
+    expect(
+      await s.bus.history({
+        filter: { floorId: "web-shop", types: ["batch.approved"] },
+        limit: 10,
+      }),
+    ).toEqual([]);
+  });
+
   it("starts one piece of work when Start is pressed twice", async () => {
     const s = await screenSetup();
     const [issue = 0] = s.issues("Add a basket");
