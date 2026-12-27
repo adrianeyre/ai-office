@@ -222,6 +222,18 @@ _Avoid_: Backlog, triage queue, Notice Board
 The Owner taking up an issue from the Request Inbox by writing it in their own words. A new issue holds those words, and only they reach Agents.
 _Avoid_: Accept, convert
 
+**Manager Screen**:
+The one screen where the Owner works with a Floor's Manager: what needs them, the Starting Choices and the conversation, which is the Manager chat.
+_Avoid_: Dashboard, console, Manager page
+
+**Starting Choice**:
+One of the six things the Manager Screen offers to do, in plain words, such as "Work on existing issues". It asks a few questions and shows a summary before anything starts.
+_Avoid_: Wizard, quick action, template
+
+**Next Step**:
+A button on a Manager's message for what the Owner can do about it, chosen by AI Office from the state of the work and never by a Model.
+_Avoid_: Suggestion, chip, quick reply
+
 **Direct chat**:
 The Owner's one-to-one conversation with one of a Floor's Agents, opened from its card, with no commands or Skills; the Manager's is the Manager chat.
 _Avoid_: DM, agent chat window
@@ -327,8 +339,20 @@ A merge or push that may have broken a default branch, because it came after the
 _Avoid_: Culprit, offender
 
 **Merge Policy**:
-A Floor's rule for what happens when a pull request passes its Review Loop: merge automatically, or send it to the Owner via a Notice. Overridable per issue.
+A Floor's rule for what happens when a pull request passes its Review Loop: merge automatically, merge automatically up to a Risk Score the Owner chose, or send it to the Owner via a Notice. Overridable per issue.
 _Avoid_: Auto-merge setting, approval mode
+
+**Risk Score**:
+How much care a pull request deserves before it merges: Low, Medium or High, worked out by fixed rules, with its reasons. It can hold back an automatic merge, and never lifts another hold.
+_Avoid_: Risk rating, confidence, severity
+
+**Test Strength**:
+The share of Planted Breaks in a pull request's changed lines that its tests noticed.
+_Avoid_: Coverage, mutation score
+
+**Planted Break**:
+A small fault put into a throwaway copy of a pull request's code, to see whether a test notices it.
+_Avoid_: Mutant, Known Bug (a real one), injected bug
 
 **Owner-only Path**:
 A file path, set by the Owner for a Floor, that keeps any pull request changing it from being merged automatically, whatever the Merge Policy. A pull request changing more lines than the Floor's limit is held back the same way.
@@ -342,6 +366,18 @@ _Avoid_: Leaderboard, performance, stats
 A version of a Floor's repository that AI Office tags and publishes on GitHub once the Owner approves the version and notes it proposed.
 _Avoid_: Deploy, publish, ship
 
+**Deployment**:
+One run of a repository's own workflow that puts one commit in one Environment, started by AI Office. It is not a Stage.
+_Avoid_: Release (a published version), Preview, rollout
+
+**Environment**:
+Where a Floor's product is deployed: staging, or production, which always waits for the Owner.
+_Avoid_: Stage, server, sandbox
+
+**Production Error**:
+A fault people met in a Floor's live product, read from its error tracker. AI Office files an issue for it, which waits for the Owner.
+_Avoid_: Incident, Notice, Security Alert
+
 **Known Bug**:
 A bug a past pull request is known to have had when it was reviewed, kept with its file and line so that reviewer Models can be tried on it.
 _Avoid_: Seeded bug, benchmark, golden bug
@@ -349,6 +385,14 @@ _Avoid_: Seeded bug, benchmark, golden bug
 **Reviewer Trial**:
 Running reviewer Models over the same past pull requests, to compare which Known Bugs each catches, what it wrongly blocks and what it costs. It changes nothing on GitHub.
 _Avoid_: Benchmark, eval, test run
+
+**Coder Trial**:
+Running two or three Set-ups of a coder on the same finished issues, scored by tests the Agent cannot reach, to compare what each solves and costs. It changes nothing on GitHub.
+_Avoid_: Benchmark, eval, replay
+
+**Set-up**:
+The Model, instructions and Skills a Coder Trial gives a coder. One is always the live Agent's.
+_Avoid_: Variant, configuration, profile
 
 ## Safekeeping
 
