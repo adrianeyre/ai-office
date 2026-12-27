@@ -101,9 +101,7 @@ describe("a request under Advanced Configuration", () => {
       .decode(multipart.body as Uint8Array)
       .split(`--${boundary}`);
     expect(
-      parts.slice(1, 3).map((part) => part.trim().split("
-
-")),
+      parts.slice(1, 3).map((part) => part.trim().split("\r\n\r\n")),
     ).toEqual([
       ['Content-Disposition: form-data; name="message"', text],
       ['Content-Disposition: form-data; name="team"', "a&b"],

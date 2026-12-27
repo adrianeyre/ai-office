@@ -28,7 +28,10 @@ the row in `notices` is kept either way, until
   label: "Approve and merge" }`, and its source must first register the
   handler that does it, with `notices.registerAction(id, handler)`. An
   action that acts on one commit names it, `sha`: "Approve and merge"
-  names the head it merges. A handler that finds its Notice out of date
+  names the head it merges. One that gives a caller more than it has, such
+  as **Accept** on an Agent's [request for an MCP Server](ai-gateway.md#when-an-agent-asks-for-a-server),
+  sets `needsProof`: the Notice asks for a fresh proof of the Owner first,
+  and the server refuses it without. A handler that finds its Notice out of date
   throws a `NoticeOutdatedError`: nothing was done, and the Notice is
   closed as dismissed, not acted on, with the reason.
   Titles, links and positions are redacted before they are stored; links

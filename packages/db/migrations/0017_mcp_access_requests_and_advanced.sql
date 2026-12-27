@@ -1,5 +1,5 @@
--- from: feab1b8512efe2383dffdf3dcef40dd16fc34a17a4f19d381184f0f8488658d2
--- to: 4ff9a2609cc6251c7a9f63d32dfc22a80176ffbd0bf517476b72232c044bc629
+-- from: 8b191e12865a4b2e2431b073b4f5e4513de61d62dd06ec28f353086f7e98a9b4
+-- to: 70f52ff3950dd4de76830daf18898128cda33b6b23160645fcbf1f7d95c5b214
 -- MCP Servers (MCP Servers PRD, §6.7 and §6.8): each server's Advanced
 -- Configuration, sealed, which none has until the Owner saves one; and
 -- Agents' requests to use a server. Who may use what does not change.
