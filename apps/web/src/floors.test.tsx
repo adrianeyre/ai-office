@@ -477,6 +477,9 @@ function stubServer(
       if (url === "/api/ai-providers") {
         return Response.json({ aiProviders: aiProviderEntries });
       }
+      if (url === "/api/unused-agents") {
+        return Response.json({ agents: [] });
+      }
       if (url === "/api/roles") {
         return Response.json({
           roles:

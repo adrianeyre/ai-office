@@ -9,6 +9,7 @@ import {
   type LobbyCast,
   type OwnerProfile,
   type Stage,
+  type UnusedAgent,
 } from "@ai-office/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -97,7 +98,7 @@ const agent = (
   contractor: null,
 });
 
-function stubServer(mcp = createFakeMcpOffice()) {
+function stubServer(mcp = createFakeMcpOffice(), unused: UnusedAgent[] = []) {
   const state: {
     cast: LobbyCast;
     profile: OwnerProfile;
@@ -164,6 +165,16 @@ function stubServer(mcp = createFakeMcpOffice()) {
       }
       if (init?.method === "DELETE") {
         deletes.push(path ?? url);
+        if (path?.startsWith("/api/unused-agents") === true) {
+          const id = path.split("/")[3];
+          const deleted = unused.filter(
+            (each) => id === undefined || each.id === id,
+          );
+          unused = unused.filter((each) => !deleted.includes(each));
+          return Promise.resolve(
+            Response.json({ deleted: deleted.map((each) => each.id) }),
+          );
+        }
         return Promise.resolve(
           Response.json({
             added: [],
@@ -201,6 +212,8 @@ function stubServer(mcp = createFakeMcpOffice()) {
           return Promise.resolve(
             Response.json({ ...webShop, name: floorName }),
           );
+        case "/api/unused-agents":
+          return Promise.resolve(Response.json({ agents: unused }));
         case "/api/floors/web-shop/agents":
           return Promise.resolve(Response.json({ agents: team }));
         // Each Agent's one-line Scorecard (Scorecards PRD, FR-131).
@@ -657,6 +670,92 @@ describe("removing an Agent in Agent Settings", () => {
       "Ada was removed.",
     );
     expect(deletes).toEqual(["/api/floors/web-shop/agents/ada"]);
+  });
+});
+
+describe("unused Agents in Agent Settings", () => {
+  const left: UnusedAgent[] = [
+    {
+      id: "gil",
+      name: "Gil",
+      role: "manager",
+      floorId: "blog",
+      floorName: "blog",
+      reason: "floor_removed",
+    },
+    {
+      id: "kay",
+      name: "Kay",
+      role: "coder",
+      floorId: "web-shop",
+      floorName: "web-shop",
+      reason: "agent_removed",
+    },
+    {
+      id: "lou",
+      name: "Lou",
+      role: "qa",
+      floorId: "blog",
+      floorName: "blog",
+      reason: "floor_removed",
+    },
+  ];
+
+  it("deletes one, or all the rest, after asking", async () => {
+    const { deletes } = stubServer(undefined, left);
+    renderAt("/agent-settings");
+    const list = await screen.findByRole("list", { name: "Unused Agents" });
+    await waitFor(() => {
+      expect(
+        within(list)
+          .getAllByRole("listitem")
+          .map(({ textContent }) => textContent),
+      ).toEqual([
+        "Gil · ManagerIts Floor, blog, was removedDelete",
+        "Kay · CoderRemoved from web-shopDelete",
+        "Lou · QAIts Floor, blog, was removedDelete",
+      ]);
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete Kay, Coder on web-shop" }),
+    );
+    expect(deletes).toEqual([]);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Yes, delete Kay" }),
+    );
+    expect(await screen.findByText("Kay was deleted.")).toBeDefined();
+    expect(deletes).toEqual(["/api/unused-agents/kay"]);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete all unused Agents" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Yes, delete 2 unused Agents",
+      }),
+    );
+    expect(await screen.findByText("2 unused Agents deleted.")).toBeDefined();
+    expect(deletes.at(-1)).toBe("/api/unused-agents");
+    await waitFor(() => {
+      expect(screen.queryByRole("list", { name: "Unused Agents" })).toBeNull();
+    });
+  });
+
+  it("deletes nothing when the Owner cancels, and shows nothing without any", async () => {
+    const { deletes } = stubServer(undefined, left);
+    renderAt("/agent-settings");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Delete all unused Agents" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(deletes).toEqual([]);
+    cleanup();
+
+    stubServer();
+    renderAt("/agent-settings");
+    await screen.findByLabelText("Floor");
+    expect(screen.queryByRole("heading", { name: "Unused Agents" })).toBeNull();
   });
 });
 

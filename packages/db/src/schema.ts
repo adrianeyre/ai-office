@@ -203,8 +203,11 @@ export const gatewayKeys = pgTable(
     kind: text("kind").notNull(),
     /** The Owner tool's name, or the Agent's when the key was made. */
     name: text("name").notNull(),
-    /** The Agent it belongs to; null for an Owner tool's. */
-    agentId: text("agent_id").references(() => agents.id),
+    /**
+     * The Agent it belongs to; null for an Owner tool's. No reference: a key
+     * is never deleted, so it outlasts an Agent that is.
+     */
+    agentId: text("agent_id"),
     /** That Agent's Floor. */
     floorId: text("floor_id").references(() => floors.id),
     /** The SHA-256 of the key, hex-encoded. */
@@ -1486,8 +1489,9 @@ export const agents = pgTable(
      */
     leavingAt: timestamp("leaving_at", { withTimezone: true }),
     /**
-     * When it was removed from its Floor. Its row is kept, for the work,
-     * Gateway Keys and requests that name it.
+     * When it was removed from its Floor. Its row is kept, unused, until
+     * the Owner deletes it in Agent Settings or its Floor is removed; what
+     * names it (work, Gateway Keys, requests) outlasts it.
      */
     removedAt: timestamp("removed_at", { withTimezone: true }),
     /**
@@ -1787,8 +1791,11 @@ export const workQueue = pgTable(
     issue: integer("issue").notNull(),
     /** The pipeline stage it is for, such as `needs-work`. */
     stage: text("stage").notNull(),
-    /** The Agent it waits for; null until one is chosen. */
-    agentId: text("agent_id").references(() => agents.id),
+    /**
+     * The Agent it waits for; null until one is chosen. No reference: the
+     * work's history outlasts an Agent that is deleted.
+     */
+    agentId: text("agent_id"),
     /**
      * The Role whose Agent does it, when it is not its stage's first: a
      * designer's review at `needs-qa`, after the QA Agent's. Null for the

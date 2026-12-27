@@ -5,6 +5,7 @@ import {
   floorTemplateListSchema,
   installedRepositoryListSchema,
   installedRepositorySchema,
+  unusedAgentListSchema,
 } from "@ai-office/shared";
 import {
   subjectOf,
@@ -66,6 +67,16 @@ export function refreshFloorsOn(event: OfficeEvent, client: QueryClient): void {
     exact: true,
   });
 }
+
+/**
+ * The Agents nothing uses any more: a removed Floor's, and those removed
+ * from a Floor in use (`GET /api/unused-agents`).
+ */
+export const unusedAgentsQuery = queryOptions({
+  queryKey: ["unused-agents"],
+  queryFn: async () =>
+    (await getJson("/api/unused-agents", unusedAgentListSchema)).agents,
+});
 
 /** One Floor, archived or not (`GET /api/floors/:floorId`). */
 export const floorQuery = (floorId: string) =>

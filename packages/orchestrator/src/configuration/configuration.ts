@@ -339,19 +339,23 @@ export function createConfiguration(
         sweep: goal.sweep,
       }),
     ),
-    // Its Hooks as the Owner made them (FR-121): never their runs.
-    hooks: (await stores.hooks.list(floor.id)).map((hook) => ({
-      name: hook.name,
-      trigger: hook.trigger,
-      stage: hook.stage,
-      labels: [...hook.labels],
-      filePatterns: [...hook.filePatterns],
-      agentId: hook.agentId,
-      role: hook.role,
-      skillName: hook.skillName,
-      runsPerHour: hook.runsPerHour,
-      enabled: hook.enabled,
-    })),
+    // Its Hooks as the Owner made them (FR-121): never their runs. An
+    // archived Floor's Agents are deleted, so a Hook of one is left out: an
+    // import would refuse it.
+    hooks: (await stores.hooks.list(floor.id))
+      .filter(({ agentId }) => floor.archivedAt === null || agentId === null)
+      .map((hook) => ({
+        name: hook.name,
+        trigger: hook.trigger,
+        stage: hook.stage,
+        labels: [...hook.labels],
+        filePatterns: [...hook.filePatterns],
+        agentId: hook.agentId,
+        role: hook.role,
+        skillName: hook.skillName,
+        runsPerHour: hook.runsPerHour,
+        enabled: hook.enabled,
+      })),
     roleMemory: (await stores.officeMemory.entries(floor.id, ["accepted"])).map(
       ({ role, text, issue, agentId }) => ({ role, text, issue, agentId }),
     ),

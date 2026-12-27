@@ -45,7 +45,7 @@ import { AgentLink } from "./agent-link.tsx";
 import { postJson, readApiError, sendDelete } from "./api.ts";
 import { rolesQuery } from "./role-library.tsx";
 import { ContextUsageGauge, useContextUsage } from "./context-usage.tsx";
-import { agentsQuery, floorQuery } from "./floors.ts";
+import { agentsQuery, floorQuery, unusedAgentsQuery } from "./floors.ts";
 import { gatewayKeysQuery, lastUsed } from "./gateway-keys-card.tsx";
 import { sessionQuery } from "./session.ts";
 import {
@@ -328,6 +328,8 @@ export function RemoveAgent({
       queryClient.invalidateQueries(floorQuery(agent.floorId)),
       queryClient.invalidateQueries(wallBoardQuery(agent.floorId)),
       queryClient.invalidateQueries(gatewayKeysQuery),
+      // Its row is kept, unused, until the Owner deletes it.
+      queryClient.invalidateQueries(unusedAgentsQuery),
     ]);
   };
 

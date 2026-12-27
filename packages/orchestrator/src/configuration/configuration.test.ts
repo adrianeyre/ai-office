@@ -1219,6 +1219,38 @@ const cases: Case[] = [
     },
   ],
   [
+    "exports a removed Floor whose Agents are deleted, and imports it",
+    async (source, target) => {
+      await configure(source);
+      const { agents, floors } = source.stores;
+      const team = await agents.list("docs");
+      const coder = team.find(({ role }) => role === "coder");
+      const [hook] = await source.stores.hooks.list("web-shop");
+      if (coder === undefined || hook === undefined) {
+        throw new Error("There is no docs coder, or no Hook.");
+      }
+      await source.stores.hooks.create(
+        "docs",
+        { ...hook, name: "Its coder's", agentId: coder.id, role: null },
+        new Date(),
+      );
+      await agents.delete(team.map(({ id }) => id));
+      await floors.update("docs", { requiredReviewerAgentIds: [] });
+
+      const file = asFile(await source.configuration.export());
+      expect(file.floors.find(({ id }) => id === "docs")).toMatchObject({
+        archived: true,
+        agents: [],
+        hooks: [],
+      });
+      await target.configuration.import(file);
+      expect(await target.stores.agents.list("docs")).toEqual([]);
+      expect((await target.stores.floors.get("docs"))?.archivedAt).toEqual(
+        expect.any(Date),
+      );
+    },
+  ],
+  [
     "tells the rest of AI Office of each Floor and Agent it adds",
     async (source, target) => {
       await configure(source);

@@ -54,6 +54,7 @@ import { AgentScorecardLine } from "./scorecard.tsx";
 import { sessionQuery } from "./session.ts";
 import { TeamCard } from "./team-card.tsx";
 import { FloorTokenUsageCard } from "./token-caps.tsx";
+import { UnusedAgentsCard } from "./unused-agents-card.tsx";
 
 // Agent Settings: everyone where the lift is, or anywhere else it goes. On
 // a Floor, every one of each of its Agents' settings: its name, status, AI
@@ -63,7 +64,8 @@ import { FloorTokenUsageCard } from "./token-caps.tsx";
 // removing it; then its team, the Agents table (with Gateway Keys), its
 // Role memory and its Token usage. In the lobby, the names and Avatars of
 // the receptionist, who is the Communications Agent (FR-96), and the
-// visitor.
+// visitor. Wherever it shows, any Agents nothing uses any more can be
+// deleted for good.
 
 /** Where the page shows: the lobby, or a Floor by its id. */
 export const lobbyPlace = "lobby";
@@ -618,6 +620,7 @@ export function AgentSettingsPage({
           )}
         </select>
       </div>
+      <UnusedAgentsCard />
       {place === lobbyPlace ? (
         <LobbySettings />
       ) : floors === undefined ? (

@@ -24,6 +24,7 @@ import {
   amendSpecText,
   readSpecAmend,
   resumeGrillingText,
+  managerRole,
   readGrillingAnswers,
   readChatControl,
   readGoalCommand,
@@ -54,7 +55,7 @@ import {
   type Redactor,
 } from "@ai-office/shared";
 
-import { modelOf } from "../agents/agents.ts";
+import { modelOf, newAgentRecord } from "../agents/agents.ts";
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
 import type { SpecBatchRequest } from "../batches/batches.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
@@ -898,6 +899,32 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
       );
     }
     return { manager, team: agents.filter((agent) => agent !== manager) };
+  };
+
+  /**
+   * Who a Floor's chat is with. A removed Floor's Manager is deleted with
+   * it, so a stand-in is named there: the chat can still be read.
+   */
+  const chatManagerOf = async (floor: FloorRecord): Promise<AgentRecord> => {
+    if (
+      floor.archivedAt !== null &&
+      !(await options.agents.list(floor.id)).some(
+        ({ role }) => role === managerRole,
+      )
+    ) {
+      return {
+        ...newAgentRecord({
+          floorId: floor.id,
+          agent: { role: managerRole, name: "The Manager", enabled: false },
+          others: [],
+          random: () => 0.5,
+          createdAt: floor.createdAt,
+          library: [],
+        }),
+        id: managerRole,
+      };
+    }
+    return (await managerOf(floor)).manager;
   };
 
   const noSkills: ChatSkills = { skills: [], repositoryError: null };
@@ -3487,7 +3514,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
   return {
     async history(floorId, limit = historySize) {
       const floor = await floorOf(floorId);
-      const { manager } = await managerOf(floor);
+      const manager = await chatManagerOf(floor);
       const replying = busy.get(floorId);
       return {
         manager,

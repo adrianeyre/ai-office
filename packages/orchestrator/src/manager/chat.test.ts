@@ -572,6 +572,13 @@ const cases: Case[] = [
       );
       // Its chat can still be read.
       expect((await setup.chat.history("web-shop")).messages).toHaveLength(2);
+      // Even once its Manager is deleted with the Floor's other Agents.
+      await stores.agents.delete(
+        (await stores.agents.list("web-shop")).map(({ id }) => id),
+      );
+      const { manager, messages } = await setup.chat.history("web-shop");
+      expect(manager.name).toBe("The Manager");
+      expect(messages).toHaveLength(2);
     },
   ],
   [

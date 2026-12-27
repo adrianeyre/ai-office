@@ -1875,7 +1875,6 @@ ALTER TABLE "dismissed_matches" ADD CONSTRAINT "dismissed_matches_floor_id_floor
 ALTER TABLE "floor_secrets" ADD CONSTRAINT "floor_secrets_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "floor_skill_toggles" ADD CONSTRAINT "floor_skill_toggles_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "floor_stops" ADD CONSTRAINT "floor_stops_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
-ALTER TABLE "gateway_keys" ADD CONSTRAINT "gateway_keys_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "gateway_keys" ADD CONSTRAINT "gateway_keys_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "gateway_request_bodies" ADD CONSTRAINT "gateway_request_bodies_request_id_gateway_requests_id_fk" FOREIGN KEY ("request_id") REFERENCES "public"."gateway_requests"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "gateway_requests" ADD CONSTRAINT "gateway_requests_ai_account_id_ai_accounts_id_fk" FOREIGN KEY ("ai_account_id") REFERENCES "public"."ai_accounts"("id") ON DELETE set null ON UPDATE no action;
@@ -1966,7 +1965,6 @@ ALTER TABLE "status_updates" ADD CONSTRAINT "status_updates_floor_id_floors_id_f
 ALTER TABLE "visual_evidence" ADD CONSTRAINT "visual_evidence_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "visual_evidence_images" ADD CONSTRAINT "visual_evidence_images_evidence_id_visual_evidence_id_fk" FOREIGN KEY ("evidence_id") REFERENCES "public"."visual_evidence"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "work_queue" ADD CONSTRAINT "work_queue_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
-ALTER TABLE "work_queue" ADD CONSTRAINT "work_queue_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE no action ON UPDATE no action;
 CREATE UNIQUE INDEX "agents_floor_name_unique" ON "agents" USING btree ("floor_id","name") WHERE "agents"."removed_at" IS NULL;
 CREATE UNIQUE INDEX "agents_one_manager_per_floor" ON "agents" USING btree ("floor_id") WHERE "agents"."role" = 'manager';
 CREATE INDEX "ai_account_usage_account_idx" ON "ai_account_usage" USING btree ("ai_account_id","observed_at");

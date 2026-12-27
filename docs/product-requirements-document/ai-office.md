@@ -100,7 +100,7 @@ AI Office makes the whole system visible, bounded and controllable, and makes it
   - Only open issues labelled `ai-office`, or named by the Owner to the Manager, are picked up.
   - By default AI Office checks every 60 seconds. GitHub webhooks are an option when the instance is reachable.
   - Issues from authors other than the Owner are ignored unless the Owner applied the label themselves.
-- **FR-9:** Floors can be archived, which stops all work and hides the Floor without deleting its history.
+- **FR-9:** Floors can be archived, which stops all work, deletes the Floor's Agents and hides the Floor without deleting its history or any API key.
 
 ### 6.3 Agents and Roles
 

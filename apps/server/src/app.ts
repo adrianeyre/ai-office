@@ -1752,17 +1752,22 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // A Floor removed (archived) stops all it was doing, not only what it
   // would start: its Agents' work and sandboxes, its Manager's reply or
   // request, and its Agents' direct chats. However it was removed, from
-  // the Floors card or a configuration import.
+  // the Floors card or a configuration import. Then its Agents are deleted,
+  // even if something did not end: none has any more to do.
   const endRemovedFloors = events.subscribe(
     async ({ event }) => {
       if (event.type === "floor.archived") {
-        await Promise.all([
-          floorStops.end(event.floorId),
-          managerChat.end(event.floorId),
-          directChats.end(event.floorId),
-          // An archived Floor has no release proposal (Releases PRD, FR-381).
-          releases.end(event.floorId),
-        ]);
+        try {
+          await Promise.all([
+            floorStops.end(event.floorId),
+            managerChat.end(event.floorId),
+            directChats.end(event.floorId),
+            // An archived Floor has no release proposal (Releases PRD, FR-381).
+            releases.end(event.floorId),
+          ]);
+        } finally {
+          await agents.deleteTeam(event.floorId);
+        }
       }
     },
     { types: ["floor.archived"] },

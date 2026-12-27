@@ -222,7 +222,8 @@ export const configurationFloorSchema = floorSettingsSchema
       context.addIssue({ code: "custom", message });
     };
     const managers = floor.agents.filter(({ role }) => role === managerRole);
-    if (managers.length !== 1) {
+    // An archived Floor's Agents are deleted, its Manager too.
+    if (managers.length !== 1 && !(floor.archived && managers.length === 0)) {
       problem(`${floor.id} has ${String(managers.length)} Managers, not 1.`);
     }
     const names = floor.agents.map(({ name }) => name);

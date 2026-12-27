@@ -29,7 +29,9 @@ import {
   agentListSchema,
   floorSchema,
   gatewayKeyListSchema,
+  deletedAgentsSchema,
   teamChangeSchema,
+  unusedAgentListSchema,
   type Agent,
 } from "@ai-office/shared";
 import type { FastifyInstance } from "fastify";
@@ -57,6 +59,9 @@ interface Setup {
   readonly owner: SignedIn;
   readonly bus: EventBus;
   readonly keys: GatewayKeys;
+  readonly keyStore: GatewayKeyStore;
+  readonly stores: OfficeStores;
+  readonly work: WorkQueueStore;
   readonly queue: WorkQueue;
   /** The Agents, as the orchestrator adds Contractors to them. */
   readonly agents: Agents;
@@ -124,6 +129,9 @@ async function setUp(
     owner: await signIn(server),
     bus,
     keys,
+    keyStore,
+    stores,
+    work,
     queue,
     agents,
     started,
@@ -188,6 +196,35 @@ async function keysInUse({ server, owner }: Setup) {
   });
   return gatewayKeyListSchema.parse(response.json()).keys;
 }
+
+async function unusedAgents({ server, owner }: Setup) {
+  const response = await server.inject({
+    url: "/api/unused-agents",
+    headers: owner.headers,
+  });
+  expect(response.statusCode).toBe(200);
+  return unusedAgentListSchema.parse(response.json()).agents;
+}
+
+const deleteUnused = ({ server, owner }: Setup, agentId?: string) =>
+  server.inject({
+    method: "DELETE",
+    url: `/api/unused-agents${agentId === undefined ? "" : `/${agentId}`}`,
+    headers: owner.headers,
+  });
+
+/** An Agent's key in use, once it has one. */
+const keyOf = ({ keys }: Setup, agentId: string) =>
+  vi.waitFor(async () => {
+    const [info, key] = await Promise.all([
+      keys.agentKeyInfo(agentId),
+      keys.agentKey(agentId),
+    ]);
+    if (info === undefined || key === undefined) {
+      throw new Error(`${agentId} has no Gateway Key yet.`);
+    }
+    return { id: info.id, key };
+  });
 
 type Case = [name: string, run: (setup: Setup) => Promise<void>];
 
@@ -636,6 +673,132 @@ const cases: Case[] = [
     },
   ],
 ];
+
+cases.push(
+  [
+    "removing a Floor deletes every Agent of its, but no Gateway Key and no work's history",
+    async (setup) => {
+      const { server, owner, keys, keyStore, stores, work, queue } = setup;
+      await webShop(setup);
+      const tool = await keys.createOwnerToolKey("My laptop");
+      // One removed from the Floor before, and one in the middle of a task.
+      const { added } = await setCoders(setup, 2);
+      const before = await team(setup);
+      const held = await Promise.all(before.map(({ id }) => keyOf(setup, id)));
+      await setCoders(setup, 1);
+      await queue.enqueue({
+        floorId: "web-shop",
+        issue: 1,
+        stage: "needs-work",
+      });
+      await vi.waitFor(() => {
+        expect(setup.started).toHaveLength(1);
+      });
+
+      const archived = await server.inject({
+        method: "POST",
+        url: "/api/floors/web-shop/archive",
+        headers: owner.headers,
+        payload: {},
+      });
+      expect(archived.statusCode).toBe(200);
+
+      await vi.waitFor(async () => {
+        expect(await team(setup)).toEqual([]);
+        expect(await stores.agents.listRemoved()).toEqual([]);
+        // Each Agent's key is revoked, but kept.
+        for (const { id } of held) {
+          expect((await keyStore.get(id))?.revokedAt).toBeInstanceOf(Date);
+        }
+      });
+      expect(added).toHaveLength(1);
+      expect(await unusedAgents(setup)).toEqual([]);
+      for (const { key } of held) {
+        expect(await keys.authenticate(key)).toBeUndefined();
+      }
+      // The Owner's own key is untouched.
+      expect(await keys.authenticate(tool.key)).toMatchObject({
+        kind: "owner_tool",
+      });
+      // Its work still says who did it.
+      expect(await work.recent("web-shop", 10)).toMatchObject([
+        { issue: 1, agentId: setup.started[0]?.agentId },
+      ]);
+      await vi.waitFor(async () => {
+        expect(
+          (await stores.floors.get("web-shop"))?.requiredReviewerAgentIds,
+        ).toEqual([]);
+      });
+      setup.finish(1);
+      await queue.stop();
+    },
+  ],
+  [
+    "lists the Agents nothing uses, and deletes one or all of them, never one in use or a Gateway Key",
+    async (setup) => {
+      const { keys, keyStore, stores, queue } = setup;
+      await webShop(setup);
+      const tool = await keys.createOwnerToolKey("My laptop");
+      const { added } = await setCoders(setup, 3);
+      const [second, third] = added;
+      if (second === undefined || third === undefined) {
+        throw new Error("No coders were added.");
+      }
+      const held = await Promise.all(added.map(({ id }) => keyOf(setup, id)));
+      expect(await unusedAgents(setup)).toEqual([]);
+      await setCoders(setup, 1);
+      const inUse = await team(setup);
+      expect(await unusedAgents(setup)).toEqual(
+        [second, third].map(({ id, name }) => ({
+          id,
+          name,
+          role: "coder",
+          floorId: "web-shop",
+          floorName: "web-shop",
+          reason: "agent_removed",
+        })),
+      );
+
+      // One in use, or unknown, is refused.
+      for (const id of [inUse[0]?.id ?? "", "nobody"]) {
+        const refused = await deleteUnused(setup, id);
+        expect(refused.statusCode).toBe(404);
+        expect(refused.json()).toMatchObject({ error: "agent_not_found" });
+      }
+      const one = await deleteUnused(setup, second.id);
+      expect(deletedAgentsSchema.parse(one.json())).toEqual({
+        deleted: [second.id],
+      });
+      expect((await unusedAgents(setup)).map(({ id }) => id)).toEqual([
+        third.id,
+      ]);
+
+      // A Floor removed before its Agents were deleted with it left them all.
+      await stores.floors.archive("web-shop", new Date());
+      const left = await unusedAgents(setup);
+      expect(new Set(left.map(({ id }) => id))).toEqual(
+        new Set([third.id, ...ids(inUse)]),
+      );
+      expect(new Set(left.map(({ reason }) => reason))).toEqual(
+        new Set(["floor_removed"]),
+      );
+      const all = await deleteUnused(setup);
+      expect(deletedAgentsSchema.parse(all.json()).deleted.toSorted()).toEqual(
+        left.map(({ id }) => id).toSorted(),
+      );
+      expect(await unusedAgents(setup)).toEqual([]);
+      expect(await team(setup)).toEqual([]);
+
+      for (const { id } of held) {
+        expect(await keyStore.get(id)).toBeDefined();
+      }
+      expect(await keys.authenticate(tool.key)).toMatchObject({
+        kind: "owner_tool",
+      });
+      await queue.stop();
+    },
+  ],
+);
 
 describe("a Floor's team through the API, in memory", () => {
   for (const [name, run] of cases) {
