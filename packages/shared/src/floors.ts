@@ -18,17 +18,53 @@ import {
 } from "./corrections-schedule.ts";
 import { gitIdentitySchema } from "./git-identity.ts";
 import { previewCommandSchema, previewPortSchema } from "./previews.ts";
+import {
+  budgetBuildCommandSchema,
+  budgetBuildOutputSchema,
+  budgetPagesSchema,
+  bundleKbSchema,
+  bundlePercentSchema,
+  defaultBudgetPages,
+  defaultBundleKb,
+  defaultBundlePercent,
+} from "./regression-budgets.ts";
+import {
+  defaultExploratoryMinutes,
+  defaultExploratoryTokens,
+  exploratoryMinutesSchema,
+  exploratoryTokensSchema,
+} from "./exploratory-qa.ts";
+import { flakyChecksSchema } from "./flaky-tests.ts";
+import {
+  defaultSensitivePaths,
+  mergeUpToSchema,
+  sensitivePathsSchema,
+} from "./risk-score.ts";
+import {
+  defaultTestStrengthMinutes,
+  testStrengthMinutesSchema,
+  testStrengthSettingSchema,
+} from "./test-strength.ts";
 import { tokenCapSchema } from "./token-caps.ts";
 
 // Floors and their settings (PRD §6.2), as the API sends and takes them.
 // The server and the web app share these.
 
 /** What happens to a pull request that passes its Review Loop (FR-29). */
-export const mergePolicies = ["send_to_me", "auto_merge"] as const;
+export const mergePolicies = [
+  "send_to_me",
+  "auto_merge_up_to",
+  "auto_merge",
+] as const;
 export type MergePolicy = (typeof mergePolicies)[number];
+
+/** Whether the policy merges anything without the Owner. */
+export const mergesAutomatically = (policy: MergePolicy): boolean =>
+  policy !== "send_to_me";
 
 export const mergePolicyLabels: Record<MergePolicy, string> = {
   send_to_me: "Send to me",
+  auto_merge_up_to: "Merge automatically up to a Risk Score I choose",
   auto_merge: "Merge automatically",
 };
 
@@ -39,7 +75,7 @@ export const mergePolicyLabels: Record<MergePolicy, string> = {
 export const mergePolicyOverrides = {
   auto_merge: "ai-office:auto-merge",
   send_to_me: "ai-office:manual",
-} as const satisfies Record<MergePolicy, string>;
+} as const satisfies Partial<Record<MergePolicy, string>>;
 
 /** The action a "PR #N awaiting your approval" Notice offers (FR-48). */
 export const mergeActions = {
@@ -151,8 +187,40 @@ export const floorSettingsSchema = z.object({
   /** The port the Start command serves on; null until it is set. */
   previewPort: previewPortSchema,
   mergePolicy: z.enum(mergePolicies, {
-    error: "The Merge Policy is send_to_me or auto_merge.",
+    error: "The Merge Policy is send_to_me, auto_merge_up_to or auto_merge.",
   }),
+  /**
+   * The highest Risk Score merged automatically while the Merge Policy is
+   * `auto_merge_up_to` (Risk Score PRD, FR-431).
+   */
+  mergeUpTo: mergeUpToSchema,
+  /** Globs that make a pull request's Risk Score High (FR-429). */
+  sensitivePaths: sensitivePathsSchema,
+  /** What it does with Test Strength (its PRD, FR-423). */
+  testStrength: testStrengthSettingSchema,
+  /** How long measuring it may take, in minutes (FR-419). */
+  testStrengthMinutes: testStrengthMinutesSchema,
+  /** Whether Regression Budgets are measured (their PRD, FR-498). */
+  regressionBudgets: z.boolean(),
+  /** Builds its bundle, and where to (FR-498, FR-501); empty for none. */
+  budgetBuildCommand: budgetBuildCommandSchema,
+  budgetBuildOutput: budgetBuildOutputSchema,
+  /** The pages measured (FR-500). */
+  budgetPages: budgetPagesSchema,
+  /** The bundle blocks once it grows past both (FR-501). */
+  budgetBundlePercent: bundlePercentSchema,
+  budgetBundleKb: bundleKbSchema,
+  /** Whether a slower page blocks rather than warns (FR-505). */
+  budgetSpeedBlocks: z.boolean(),
+  /**
+   * The CI checks that run its tests (Flaky Test Quarantine PRD, FR-510);
+   * none reads no reports and ignores no failure.
+   */
+  flakyChecks: flakyChecksSchema,
+  /** Whether its QA Agent explores Previews (Exploratory QA PRD, FR-522). */
+  exploratoryQa: z.boolean(),
+  exploratoryMinutes: exploratoryMinutesSchema,
+  exploratoryTokens: exploratoryTokensSchema,
   roundCap: z
     .number({ error: "The Round Cap is a whole number of rounds." })
     .int({ error: "The Round Cap is a whole number of rounds." })
@@ -256,6 +324,45 @@ export const floorSettingsSchema = z.object({
 });
 export type FloorSettings = z.infer<typeof floorSettingsSchema>;
 
+/**
+ * A new Floor's checks on its pull requests' quality: each off, and the
+ * limits they start with once turned on.
+ */
+export const defaultQualitySettings: Pick<
+  FloorSettings,
+  | "mergeUpTo"
+  | "sensitivePaths"
+  | "testStrength"
+  | "testStrengthMinutes"
+  | "regressionBudgets"
+  | "budgetBuildCommand"
+  | "budgetBuildOutput"
+  | "budgetPages"
+  | "budgetBundlePercent"
+  | "budgetBundleKb"
+  | "budgetSpeedBlocks"
+  | "flakyChecks"
+  | "exploratoryQa"
+  | "exploratoryMinutes"
+  | "exploratoryTokens"
+> = {
+  mergeUpTo: "low",
+  sensitivePaths: [...defaultSensitivePaths],
+  testStrength: "off",
+  testStrengthMinutes: defaultTestStrengthMinutes,
+  regressionBudgets: false,
+  budgetBuildCommand: "",
+  budgetBuildOutput: "",
+  budgetPages: [...defaultBudgetPages],
+  budgetBundlePercent: defaultBundlePercent,
+  budgetBundleKb: defaultBundleKb,
+  budgetSpeedBlocks: false,
+  flakyChecks: [],
+  exploratoryQa: false,
+  exploratoryMinutes: defaultExploratoryMinutes,
+  exploratoryTokens: defaultExploratoryTokens,
+};
+
 /** A new Floor's settings, apart from its name and default branch. */
 export const defaultFloorSettings = {
   setupCommand: "",
@@ -263,6 +370,7 @@ export const defaultFloorSettings = {
   previewCommand: "",
   previewPort: null,
   mergePolicy: "send_to_me",
+  ...defaultQualitySettings,
   roundCap: defaultRoundCap,
   stallDetection: true,
   proofsRequired: false,
@@ -462,6 +570,8 @@ export const floorErrorCodes = {
   floorNameTaken: "floor_name_taken",
   /** The repository has no branch of that name. */
   branchNotFound: "branch_not_found",
+  /** A setting needs something the Floor lacks, which the message names. */
+  settingNeedsMore: "setting_needs_more",
   /** A required reviewer is not one of the Floor's reviewer Agents. */
   notAReviewer: "not_a_reviewer",
   /** There is no Floor Template of that id. */

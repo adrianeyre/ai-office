@@ -1,3 +1,4 @@
+import { defaultQualitySettings } from "@ai-office/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -28,6 +29,7 @@ const webShop = {
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   previewCommand: "",
   previewPort: null,
   tokenCaps: { daily: null, monthly: null },

@@ -213,6 +213,21 @@ import {
   type VisualEvidenceStore,
 } from "./evidence/store.ts";
 import {
+  databaseExplorationStore,
+  memoryExplorationStore,
+  type ExplorationStore,
+} from "./exploratory-qa/store.ts";
+import {
+  databaseFlakyTestStore,
+  memoryFlakyTestStore,
+  type FlakyTestStore,
+} from "./flaky-tests/store.ts";
+import {
+  databaseQualityStore,
+  memoryQualityStore,
+  type QualityStore,
+} from "./quality/store.ts";
+import {
   databaseScorecardStore,
   memoryScorecardStore,
   type ScorecardStore,
@@ -332,6 +347,12 @@ export interface OfficeStores {
   readonly scorecards: ScorecardStore;
   /** The screenshots of what pull requests change (Seeing the change PRD). */
   readonly visualEvidence: VisualEvidenceStore;
+  /** Each pull request's Test Strength, Risk Score and Regression Budgets. */
+  readonly quality: QualityStore;
+  /** Each Floor's flaky tests and their Quarantines (ADR 0035). */
+  readonly flakyTests: FlakyTestStore;
+  /** What Exploratory QA found in each pull request (ADR 0036). */
+  readonly explorations: ExplorationStore;
   /** Each pull request's latest Preview (Seeing the change PRD). */
   readonly previews: PreviewStore;
   /** Each Floor's Recurring Goals and their runs (FR-136). */
@@ -363,7 +384,9 @@ export interface OfficeStores {
  * `repository_skill_reviews`, `approved_guidelines`, `guideline_changes`,
  * `guideline_proposals`, `corrections`, `guideline_proposal_corrections`,
  * `correction_runs`, `correction_schedules`, `hooks`, `hook_runs`, `hook_push_heads`,
- * `scorecard_records`, `recurring_goals`, `recurring_goal_runs`,
+ * `scorecard_records`, `test_strengths`, `risk_scores`, `budget_results`,
+ * `flaky_tests`, `flaky_test_evidence`, `explorations`,
+ * `exploratory_findings`, `exploratory_recordings`, `recurring_goals`, `recurring_goal_runs`,
  * `release_proposals`,
  * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`,
  * `dismissed_matches`, `merge_watches`, `merge_breaks`, `joint_batches`,
@@ -415,6 +438,9 @@ export const databaseStores = (db: Database): OfficeStores => ({
   scorecards: databaseScorecardStore(db),
   capacity: databaseCapacityStore(db),
   visualEvidence: databaseVisualEvidenceStore(db),
+  quality: databaseQualityStore(db),
+  flakyTests: databaseFlakyTestStore(db),
+  explorations: databaseExplorationStore(db),
   previews: databasePreviewStore(db),
   recurringGoals: databaseRecurringGoalStore(db),
   releases: databaseReleaseStore(db),
@@ -526,6 +552,9 @@ export function memoryStores(): OfficeStores & {
     scorecards: memoryScorecardStore(),
     capacity: memoryCapacityStore(),
     visualEvidence: memoryVisualEvidenceStore(),
+    quality: memoryQualityStore(),
+    flakyTests: memoryFlakyTestStore(),
+    explorations: memoryExplorationStore(),
     previews: memoryPreviewStore(),
     recurringGoals: memoryRecurringGoalStore(),
     releases: memoryReleaseStore(),

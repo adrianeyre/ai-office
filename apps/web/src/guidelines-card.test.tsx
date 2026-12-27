@@ -1,7 +1,8 @@
-import type {
-  FloorGuideline,
-  FloorGuidelineList,
-  GuidelineProposal,
+import {
+  defaultQualitySettings,
+  type FloorGuideline,
+  type FloorGuidelineList,
+  type GuidelineProposal,
 } from "@ai-office/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -32,6 +33,7 @@ const floor = {
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   previewCommand: "",
   previewPort: null,
   tokenCaps: { daily: null, monthly: null },

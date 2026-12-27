@@ -25,6 +25,7 @@ function recordingTargets() {
     connectionDeliveries: target("connectionDeliveries"),
     scorecards: target("scorecards"),
     visualEvidence: target("visualEvidence"),
+    explorations: target("explorations"),
   };
   return { calls, targets };
 }
@@ -49,6 +50,7 @@ describe("retention's job", () => {
       ["connectionDeliveries", "2026-07-12T12:00:00.000Z"],
       ["scorecards", "2025-10-10T12:00:00.000Z"],
       ["visualEvidence", "2026-09-10T12:00:00.000Z"],
+      ["explorations", "2026-09-10T12:00:00.000Z"],
     ]);
     expect(report.deleted.map(({ rule, count }) => [rule, count])).toEqual([
       ["requestBodiesDays", 1],
@@ -57,6 +59,7 @@ describe("retention's job", () => {
       ["connectionDeliveriesDays", 4],
       ["scorecardDays", 5],
       ["visualEvidenceDays", 6],
+      ["explorationsDays", 7],
     ]);
     expect(report.failed).toEqual([]);
   });
@@ -100,6 +103,7 @@ describe("retention's job", () => {
       connectionDeliveriesDays: 14,
       scorecardDays: 120,
       visualEvidenceDays: 7,
+      explorationsDays: 7,
     };
     await retention.run();
     expect(calls.map(([, before]) => before)).toEqual([
@@ -140,6 +144,7 @@ describe("retention's job", () => {
       "connectionDeliveriesDays",
       "scorecardDays",
       "visualEvidenceDays",
+      "explorationsDays",
     ]);
   });
 

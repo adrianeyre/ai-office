@@ -30,6 +30,7 @@ import {
   type OfficeStores,
 } from "@ai-office/orchestrator";
 import {
+  defaultQualitySettings,
   agentListSchema,
   apiErrorSchema,
   createdGatewayKeySchema,
@@ -728,6 +729,7 @@ const cases: Case[] = [
           mergeWatch: true,
           ownerOnlyPaths: [],
           changedLinesLimit: null,
+          ...defaultQualitySettings,
           previewCommand: "",
           previewPort: null,
           tokenCaps: { daily: null, monthly: null },

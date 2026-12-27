@@ -359,6 +359,7 @@ const cases: Case[] = [
         connectionDeliveriesDays: 90,
         scorecardDays: 365,
         visualEvidenceDays: 30,
+        explorationsDays: 30,
       });
       const chosen = {
         requestBodiesDays: 2,
@@ -367,6 +368,7 @@ const cases: Case[] = [
         connectionDeliveriesDays: 30,
         scorecardDays: 730,
         visualEvidenceDays: 14,
+        explorationsDays: 14,
       };
       expect(await settings.setRetentionSettings(chosen)).toEqual(chosen);
       // The same again changes nothing.
@@ -383,6 +385,7 @@ const cases: Case[] = [
             "retention.connectionDeliveriesDays",
             "retention.scorecardDays",
             "retention.visualEvidenceDays",
+            "retention.explorationsDays",
           ],
         ],
       ]);

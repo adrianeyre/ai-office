@@ -1,3 +1,4 @@
+import { defaultQualitySettings } from "@ai-office/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -26,6 +27,7 @@ const floor = {
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   previewCommand: "",
   previewPort: null,
   tokenCaps: { daily: null, monthly: null },

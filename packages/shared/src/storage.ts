@@ -58,6 +58,11 @@ const labels: Record<
     description:
       "The screenshots QA and designers took of the screens pull requests change.",
   },
+  explorations: {
+    label: "Exploratory QA",
+    description:
+      "What Exploratory QA found, with its recordings. Findings still waiting for you stay.",
+  },
 };
 
 export const storageCategoryInfo = Object.fromEntries(

@@ -85,6 +85,7 @@ export {
 export {
   addFloorRequestSchema,
   defaultFloorSettings,
+  defaultQualitySettings,
   defaultMostAgents,
   maxMostAgents,
   mostAgentsSchema,
@@ -109,6 +110,7 @@ export {
   installedRepositorySchema,
   mergeActions,
   mergePolicies,
+  mergesAutomatically,
   mergePolicyLabels,
   mergePolicyOverrides,
   repositoryNameSchema,
@@ -2399,3 +2401,9 @@ export {
   settingHref,
   type CataloguedSetting,
 } from "./settings-catalogue.ts";
+export * from "./test-strength.ts";
+export * from "./risk-score.ts";
+export * from "./regression-budgets.ts";
+export * from "./flaky-tests.ts";
+export * from "./exploratory-qa.ts";
+export * from "./quality.ts";

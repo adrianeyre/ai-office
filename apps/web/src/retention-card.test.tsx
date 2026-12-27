@@ -17,6 +17,7 @@ const defaults = {
   connectionDeliveriesDays: 90,
   scorecardDays: 365,
   visualEvidenceDays: 30,
+  explorationsDays: 30,
 };
 
 function stubServer() {
@@ -120,6 +121,7 @@ describe("retention in Admin", () => {
     await set(deliveriesLabel, "30");
     await set("Scorecard records (days)", "180");
     await set("Visual Evidence (days)", "14");
+    await set("Exploratory QA (days)", "45");
     await user.click(view.getByRole("button", { name: "Save retention" }));
 
     expect((await view.findByRole("status")).textContent).toBe(
@@ -134,6 +136,7 @@ describe("retention in Admin", () => {
           connectionDeliveriesDays: 30,
           scorecardDays: 180,
           visualEvidenceDays: 14,
+          explorationsDays: 45,
         },
         csrf: "csrf-token-1",
       },

@@ -1,4 +1,5 @@
 import {
+  defaultQualitySettings,
   defaultFreshStartThreshold,
   developmentTemplateId,
   managerRole,
@@ -102,6 +103,7 @@ function templateFloor(templateId: string): {
     mergeWatch: true,
     ownerOnlyPaths: [],
     changedLinesLimit: null,
+    ...defaultQualitySettings,
     previewCommand: "",
     previewPort: null,
     tokenCaps: { daily: null, monthly: null },

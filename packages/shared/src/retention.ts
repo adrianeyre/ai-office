@@ -22,6 +22,7 @@ export const retentionRules = [
   "connectionDeliveriesDays",
   "scorecardDays",
   "visualEvidenceDays",
+  "explorationsDays",
 ] as const;
 export type RetentionRule = (typeof retentionRules)[number];
 
@@ -35,6 +36,7 @@ export const historyKinds = [
   "connection_deliveries",
   "scorecards",
   "visual_evidence",
+  "explorations",
 ] as const;
 export type HistoryKind = (typeof historyKinds)[number];
 
@@ -65,6 +67,8 @@ export const historyKindRetention: Readonly<
   // The Scorecard reads up to 90 days at a time, as Analytics do.
   scorecards: { rule: "scorecardDays", minDays: 90 },
   visual_evidence: { rule: "visualEvidenceDays", minDays: 1 },
+  // Counted from the Owner's decision: a finding still waiting stays.
+  explorations: { rule: "explorationsDays", minDays: 1 },
 };
 
 /** The fewest days a rule keeps: the most any kind it deletes keeps. */
@@ -136,6 +140,15 @@ export const retentionSettingsSchema = z
       "Visual Evidence",
       retentionMinDays.visualEvidenceDays,
     ).default(30),
+    /**
+     * Exploratory QA's findings with their recordings, once the Owner has
+     * decided them (its PRD, FR-529): 30 days. A document or request from
+     * before it takes the default.
+     */
+    explorationsDays: days(
+      "Exploratory QA's findings",
+      retentionMinDays.explorationsDays,
+    ).default(30),
   })
   .refine(
     (settings) => settings.requestBodiesDays <= settings.requestMetadataDays,
@@ -155,6 +168,7 @@ export const defaultRetentionSettings: RetentionSettings = {
   connectionDeliveriesDays: 90,
   scorecardDays: 365,
   visualEvidenceDays: 30,
+  explorationsDays: 30,
 };
 
 /** Records older than this, at `now`, are past `days` of retention. */

@@ -1,4 +1,5 @@
 import {
+  defaultQualitySettings,
   builtInRole,
   builtInRoles,
   defaultTeamRoles,
@@ -75,6 +76,7 @@ const floor = (overrides: Partial<Floor> = {}): Floor => ({
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   previewCommand: "",
   previewPort: null,
   tokenCaps: { daily: null, monthly: null },

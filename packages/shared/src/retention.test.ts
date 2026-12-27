@@ -21,6 +21,7 @@ describe("retention's settings", () => {
       connectionDeliveriesDays: 90,
       scorecardDays: 365,
       visualEvidenceDays: 30,
+      explorationsDays: 30,
     });
     expect(retentionSettingsSchema.parse(defaultRetentionSettings)).toEqual(
       defaultRetentionSettings,
@@ -118,6 +119,7 @@ describe("each kind of history", () => {
       connectionDeliveriesDays: 1,
       scorecardDays: 90,
       visualEvidenceDays: 1,
+      explorationsDays: 1,
     });
   });
 
@@ -136,6 +138,7 @@ describe("each kind of history", () => {
       usage_history: 90,
       sign_ins: 365,
       connection_deliveries: 90,
+      explorations: 30,
       scorecards: 365,
       visual_evidence: 30,
     });

@@ -1,4 +1,9 @@
-import { mcpAccessActions, randomAvatar, type Notice } from "@ai-office/shared";
+import {
+  defaultQualitySettings,
+  mcpAccessActions,
+  randomAvatar,
+  type Notice,
+} from "@ai-office/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
@@ -82,6 +87,7 @@ const floor = (id: string, name: string) => ({
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   previewCommand: "",
   previewPort: null,
   tokenCaps: { daily: null, monthly: null },

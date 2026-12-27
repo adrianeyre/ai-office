@@ -139,6 +139,7 @@ async function configure(source: Office): Promise<void> {
     connectionDeliveriesDays: 45,
     scorecardDays: 400,
     visualEvidenceDays: 30,
+    explorationsDays: 30,
   });
   await settings.setPreviewSettings({
     domain: "previews.example.net",
@@ -654,6 +655,7 @@ const cases: Case[] = [
         connectionDeliveriesDays: 45,
         scorecardDays: 400,
         visualEvidenceDays: 30,
+        explorationsDays: 30,
       });
       // Previews (#131, AC7): off for a Floor that never set them.
       expect(exported.office.previews).toEqual({

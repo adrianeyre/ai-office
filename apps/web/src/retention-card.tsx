@@ -42,6 +42,7 @@ const formValues = (settings: RetentionSettings): FormValues => ({
   connectionDeliveriesDays: String(settings.connectionDeliveriesDays),
   scorecardDays: String(settings.scorecardDays),
   visualEvidenceDays: String(settings.visualEvidenceDays),
+  explorationsDays: String(settings.explorationsDays),
 });
 
 /** Each field: its label, what it deletes, and its bounds. */
@@ -87,6 +88,12 @@ const fields: readonly {
     hint: "The screenshots QA and designers took of the screens pull requests change; 30 by default, and at least 1.",
     min: retentionMinDays.visualEvidenceDays,
   },
+  {
+    key: "explorationsDays",
+    label: "Exploratory QA (days)",
+    hint: "What Exploratory QA found, with its recordings, counted from when you decided; 30 by default, and at least 1. Findings still waiting for you stay.",
+    min: retentionMinDays.explorationsDays,
+  },
 ];
 
 const numberOrUndefined = (value: string): number | undefined =>
@@ -115,6 +122,7 @@ function RetentionForm({ settings }: { settings: RetentionSettings }) {
       ),
       scorecardDays: numberOrUndefined(values.scorecardDays),
       visualEvidenceDays: numberOrUndefined(values.visualEvidenceDays),
+      explorationsDays: numberOrUndefined(values.explorationsDays),
     });
     if (!parsed.success) {
       setProblems(parsed.error.issues.map(({ message }) => message));

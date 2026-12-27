@@ -1,4 +1,8 @@
-import { defaultLobbyCast, type Notice } from "@ai-office/shared";
+import {
+  defaultQualitySettings,
+  defaultLobbyCast,
+  type Notice,
+} from "@ai-office/shared";
 import { palette, type PaletteToken } from "@ai-office/shared/palette";
 import ReactThreeTestRenderer from "@react-three/test-renderer";
 import {
@@ -102,6 +106,7 @@ const floor = (id: string, name: string) => ({
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   previewCommand: "",
   previewPort: null,
   tokenCaps: { daily: null, monthly: null },

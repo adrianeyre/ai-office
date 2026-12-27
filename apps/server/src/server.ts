@@ -660,6 +660,7 @@ export async function startOffice(
       scorecards: stores.scorecards,
       corrections: stores.corrections,
       visualEvidence: stores.visualEvidence,
+      explorations: stores.explorations,
       mcpServers: mcpServerStore,
     }),
     onReport: ({ deleted, failed }) => {

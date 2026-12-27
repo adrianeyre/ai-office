@@ -12,7 +12,11 @@ import {
   type GitHubApp,
 } from "@ai-office/github";
 import { createFakeGitHub, type FakeGitHub } from "@ai-office/github/testing";
-import { defaultAlertSeverities, floorErrorCodes } from "@ai-office/shared";
+import {
+  defaultQualitySettings,
+  defaultAlertSeverities,
+  floorErrorCodes,
+} from "@ai-office/shared";
 import { describe, expect, it } from "vitest";
 
 import { FloorError } from "./errors.ts";
@@ -95,6 +99,7 @@ const cases: Case[] = [
         mergeWatch: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
+        ...defaultQualitySettings,
         previewCommand: "",
         previewPort: null,
         tokenCaps: { daily: null, monthly: null },
@@ -514,6 +519,7 @@ describe("Floors, kept in Postgres 18", () => {
         mergeWatch: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
+        ...defaultQualitySettings,
         previewCommand: "",
         previewPort: null,
         tokenCaps: { daily: null, monthly: null },

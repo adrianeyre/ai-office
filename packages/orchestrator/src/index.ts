@@ -1623,6 +1623,25 @@ export {
   type VisualEvidenceStore,
 } from "./evidence/store.ts";
 export {
+  databaseExplorationStore,
+  memoryExplorationStore,
+  type ExplorationRecord,
+  type ExplorationStore,
+  type NewFinding,
+  type RecordedShot,
+} from "./exploratory-qa/store.ts";
+export {
+  databaseFlakyTestStore,
+  memoryFlakyTestStore,
+  type FlakyTestRecord,
+  type FlakyTestStore,
+} from "./flaky-tests/store.ts";
+export {
+  databaseQualityStore,
+  memoryQualityStore,
+  type QualityStore,
+} from "./quality/store.ts";
+export {
   dockerPreviews,
   maxPreviewOutput,
   previewAlias,

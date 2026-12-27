@@ -194,6 +194,7 @@ const cases: Case[] = [
         // Not given, so the default.
         scorecardDays: 365,
         visualEvidenceDays: 30,
+        explorationsDays: 30,
       });
 
       const preview = await request(
