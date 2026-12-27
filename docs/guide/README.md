@@ -13,6 +13,8 @@ and getting started.
 | [The AI Gateway](ai-gateway.md) | The built-in AI Gateway: its endpoints, prices, Spend Caps, analytics, request history, Gateway Keys, MCP Servers, AI Accounts, the outbound proxy, the Decision Model and AI Providers. |
 | [Floors and Agents](floors-and-agents.md) | Floors and Floor Templates, Agents and their editors, the Role library, Work Hours, Token Caps and the Git identity. |
 | [The issue pipeline](issue-pipeline.md) | From issue to merged pull request: intake, triage, the Headroom Check, sandboxes, reviews, QA, the designer, docs, the Merge Policy and the Manager's watchdog. |
+| [Deployments](deployments.md) | Deploying what merged with the repository's own workflow: what the workflow needs, an example, GitHub's protection rules, production on the Owner's approval and rolling back. |
+| [After the release](after-the-release.md) | Production Watch and Sentry's errors, Staged Rollouts with Unleash, and Outcome Checks. |
 | [GitHub, events and the Manager chat](events-and-chat.md) | The GitHub App client, the event bus, the Activity Feed, the Agent live view, the Manager chat (clearing and compacting it), releases and its Grilling Sessions. |
 | [Batches, Plans and memory](batches-and-memory.md) | Batches and Plans on the whiteboard, the Forecast, the Kickoff and the Wrap-up, and repository, office-wide and Role memory. |
 | [Notices, the wall board and Skills](notices-and-skills.md) | The Notice Board, browser notifications, the Communications Agent and its Connections (with Wrap-up reports to Confluence, Notion, Google Docs, Slides and Drive, a work log in Google Sheets and an event per Batch in Google Calendar, through Google sign-in for Google), the wall board and the Skill library. |

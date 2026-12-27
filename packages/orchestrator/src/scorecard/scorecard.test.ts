@@ -38,6 +38,8 @@ interface Setup {
   readonly coder: AgentRecord;
   readonly reviewer: AgentRecord;
   /** What the request history holds of each issue's Gateway requests. */
+  /** Production Errors the Owner says each issue caused. */
+  readonly caused: Map<number, number>;
   readonly usage: Map<number, IssueUsage[]>;
   /** Each issue's Batch's Plan Check, and whether it is the Batch's first. */
   readonly planChecks: Map<number, { first: boolean; check: PlanCheck }>;
@@ -75,6 +77,7 @@ async function setUp(
     throw new Error("A new Floor has a coder and a reviewer.");
   }
   const usage = new Map<number, IssueUsage[]>();
+  const caused = new Map<number, number>();
   const planChecks = new Map<number, { first: boolean; check: PlanCheck }>();
   const clock = { now: new Date("2026-11-20T10:00:00.000Z") };
   const recorder = createScorecardRecorder({
@@ -90,11 +93,14 @@ async function setUp(
     planCheckOf: (_floorId, issue) => Promise.resolve(planChecks.get(issue)),
     defaultBranchBreaks: (floorId, issue) =>
       stores.mergeWatch.blamedFor(floorId, issue),
+    productionErrors: (_floorId, issue) =>
+      Promise.resolve(caused.get(issue) ?? 0),
     github: fake,
     now: () => clock.now,
   });
   recorder.start();
   return {
+    caused,
     fake,
     bus,
     stores,
@@ -270,6 +276,7 @@ const cases: Case[] = [
         premiseRoundsResolved: 0,
         ownerRounds: 0,
         defaultBranchBreaks: 0,
+        productionErrors: 0,
         endedAt: current.clock.now,
       };
       expect(recorded).toEqual([
@@ -724,6 +731,28 @@ const cases: Case[] = [
   ],
 
   [
+    "counts a Production Error the Owner says it caused, on each of the issue's rows, and keeps it when recorded afresh (Production Watch PRD, FR-459)",
+    async (stores, bus) => {
+      current = await setUp(stores, bus);
+      for (const event of worked(current, 4)) {
+        await current.publish(event);
+      }
+      await current.publish(merged(4));
+      const errors = async () =>
+        (await current?.recorded())?.map(
+          ({ productionErrors }) => productionErrors,
+        );
+      expect(await errors()).toEqual([0, 0]);
+      current.caused.set(4, 2);
+      await stores.scorecards.setProductionErrors("web-shop", 4, 2);
+      await stores.scorecards.setProductionErrors("web-shop", 5, 1);
+      expect(await errors()).toEqual([2, 2]);
+      await current.publish(merged(4));
+      expect(await errors()).toEqual([2, 2]);
+    },
+  ],
+
+  [
     "finds an issue closed without being merged, once an hour",
     async (stores, bus) => {
       current = await setUp(stores, bus);
@@ -952,6 +981,7 @@ describe("adding the records up", () => {
         premiseRoundsResolved: 1,
         ownerRounds: 0,
         defaultBranchBreaks: 0,
+        productionErrors: 0,
         tokens: 4000,
         estimatedCostUsd: 1.8,
         tokensPerMergedIssue: 2000,
@@ -974,6 +1004,7 @@ describe("adding the records up", () => {
         planFindingsRaised: 2,
         planFindingsAccepted: 1,
         defaultBranchBreaks: 0,
+        productionErrors: 0,
         tokens: 300,
         estimatedCostUsd: 0.15,
       },
@@ -1003,6 +1034,20 @@ describe("adding the records up", () => {
       ["medium", 1],
       ["large", 0],
     ]);
+  });
+
+  it("counts a Production Error once for each it is broken down by (Production Watch PRD, FR-459)", () => {
+    const caused = rows.map((each) =>
+      each.issue === 2 ? { ...each, productionErrors: 1 } : each,
+    );
+    for (const by of ["agent", "role", "floor", "size"] as const) {
+      const { work, review } = scorecardOf(caused, by, names);
+      for (const items of [work, review]) {
+        expect(
+          items.reduce((sum, item) => sum + item.productionErrors, 0),
+        ).toBe(1);
+      }
+    }
   });
 
   it("counts a break of the default branch once for each it is broken down by, for its work Agents and its reviewers (Merge Watch PRD, FR-214)", () => {

@@ -107,7 +107,7 @@ const unreadChecks: ReleaseChecks = {
 };
 
 /** The checks on a commit, each by its latest run (FR-388). */
-async function checksOn(
+export async function checksOn(
   client: RepositoryClient,
   sha: string,
 ): Promise<ReleaseChecks> {

@@ -45,6 +45,10 @@ import { RecurringGoalsCard } from "./recurring-goals-card.tsx";
 import { SettingsPlace } from "./found-in-search.tsx";
 import { RequestInboxCard } from "./request-inbox-card.tsx";
 import { ReviewerTrialsCard } from "./reviewer-trials-card.tsx";
+import { DeploymentsCard } from "./deployments-card.tsx";
+import { OutcomeChecksCard } from "./outcome-checks-card.tsx";
+import { ProductionWatchCard } from "./production-watch-card.tsx";
+import { StagedRolloutsCard } from "./staged-rollouts-card.tsx";
 import { SecurityAlertsCard } from "./security-alerts-card.tsx";
 import {
   agentsQuery,
@@ -1166,6 +1170,10 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <RecurringGoalsCard floor={floor} />
       <RequestInboxCard floor={floor} />
       <SecurityAlertsCard floor={floor} />
+      <DeploymentsCard key={`deployments:${floor.id}`} floor={floor} />
+      <ProductionWatchCard key={`production-watch:${floor.id}`} floor={floor} />
+      <StagedRolloutsCard key={`staged-rollouts:${floor.id}`} floor={floor} />
+      <OutcomeChecksCard key={`outcome-checks:${floor.id}`} floor={floor} />
       <ReviewerTrialsCard floor={floor} />
       <SettingsPlace id="floor-skills">
         <FloorSkillsCard floor={floor} />

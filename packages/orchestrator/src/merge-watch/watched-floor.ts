@@ -9,7 +9,11 @@ import {
   type EventOfType,
   type EventType,
 } from "@ai-office/events";
-import type { CheckOutput, CheckRunConclusion } from "@ai-office/github";
+import type {
+  CheckOutput,
+  CheckRunConclusion,
+  GitHubApp,
+} from "@ai-office/github";
 import { createFakeGitHub, type FakeGitHub } from "@ai-office/github/testing";
 import { createRedactor } from "@ai-office/shared";
 
@@ -36,6 +40,8 @@ export const secretInOutput = "sk-live-5555444433332222";
 
 export interface WatchedFloor {
   readonly fake: FakeGitHub;
+  readonly github: GitHubApp;
+  readonly now: () => Date;
   readonly remote: string;
   readonly bus: EventBus;
   readonly stores: OfficeStores;
@@ -90,6 +96,8 @@ export async function watchedFloor(
     readonly actions?: boolean;
     /** Whether CI has passed on the first commit; it has otherwise. */
     readonly ci?: boolean;
+    /** GitHub and the events go by the floor's clock, not this machine's. */
+    readonly sameClock?: boolean;
   } = {},
 ): Promise<WatchedFloor> {
   const root = await mkdtemp(join(tmpdir(), "merge-watch-"));
@@ -99,13 +107,17 @@ export async function watchedFloor(
   await gitIn(root, "init", "--quiet", "-b", "main", seed);
   await gitIn(seed, "remote", "add", "origin", remote);
 
-  const fake = createFakeGitHub();
+  let clock = Date.now();
+  const now = () => new Date(clock);
+  const clocked = options.sameClock === true ? { now } : {};
+  const fake = createFakeGitHub(clocked);
   fake.installRepository(shop);
   if (options.actions !== false) {
     fake.grantPermissions(shop, { actions: "write" });
   }
   const github = gitBackedGitHub(fake, remote);
-  const bus = options.bus ?? createEventBus({ store: memoryEventStore() });
+  const bus =
+    options.bus ?? createEventBus({ store: memoryEventStore(), ...clocked });
   const stores = options.stores ?? memoryStores();
   const commit = async (
     branch: string,
@@ -138,8 +150,6 @@ export async function watchedFloor(
     ({ role }) => role === "coder",
   );
 
-  let clock = Date.now();
-  const now = () => new Date(clock);
   const notices = createNotices({ store: stores.notices, events: bus });
   const queue = memoryIntakeQueue();
   const errors: unknown[] = [];
@@ -176,6 +186,8 @@ export async function watchedFloor(
 
   const floor: WatchedFloor = {
     fake,
+    github,
+    now,
     remote,
     bus,
     stores,

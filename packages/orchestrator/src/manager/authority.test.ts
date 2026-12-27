@@ -88,6 +88,8 @@ describe("the Manager's authority", () => {
       ["github_create_review", client.createReview(1, { body: "LGTM" })],
       // Only the Owner releases (Releases PRD, FR-380, FR-389).
       ["release", client.createTag("v1.0.0", "a".repeat(40))],
+      // Only plain code and the Owner deploy (Deployments PRD, FR-443).
+      ["deploy", client.runWorkflow("deploy.yml", { ref: "main", inputs: {} })],
       [
         "release",
         client.createRelease({

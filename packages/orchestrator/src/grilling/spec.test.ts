@@ -423,3 +423,35 @@ describe("the Spec's files and issue drafts", () => {
     ).toEqual(['A task\'s size is "small", "medium" or "large".']);
   });
 });
+
+describe("the expected outcome (Outcome Checks PRD, FR-518)", () => {
+  const outcome = {
+    measure: "Checkouts finished",
+    direction: "at_least",
+    target: 60,
+    unit: "%",
+    days: 14,
+  } as const;
+
+  it("is kept with the requirements, confirmed with them, and written in their document", () => {
+    const session = drafted(start, {
+      requirements: { ...requirements, outcome },
+    });
+    expect(session.spec?.drafts.requirements?.outcome).toEqual(outcome);
+    const confirmed = confirmSpecPhase(session, later);
+    expect(confirmed.spec?.approved.requirements?.outcome).toEqual(outcome);
+    expect(specFiles(confirmed)[0]?.content).toContain("## Expected outcome");
+  });
+
+  it("is gone once the Owner leaves it out, and nothing is missing without it", () => {
+    const session = drafted(
+      drafted(start, { requirements: { ...requirements, outcome } }),
+      { requirements },
+    );
+    expect(session.spec?.drafts.requirements).toEqual(requirements);
+    expect(confirmProblem(session, "requirements")).toBeUndefined();
+    expect(specInstructions(start).join("\n")).toContain(
+      "The requirements are complete without it.",
+    );
+  });
+});

@@ -970,6 +970,29 @@ export const floors = pgTable(
       .array()
       .notNull()
       .default(sql`'{critical,high}'`),
+    /**
+     * The workflow and Environments it deploys with (Deployments PRD,
+     * FR-435), as `@ai-office/shared` has them; null deploys nothing.
+     */
+    deployments: jsonb("deployments").$type<{
+      workflow: string;
+      production: string;
+      staging: string | null;
+    }>(),
+    /** The Sentry project it watches (Production Watch PRD, FR-449). */
+    productionWatch: jsonb("production_watch").$type<{
+      address: string;
+      organization: string;
+      project: string;
+      environment: string;
+      dailyLimit: number;
+    }>(),
+    /** The Unleash it rolls changes out with (Staged Rollouts PRD, FR-506). */
+    stagedRollouts: jsonb("staged_rollouts").$type<{
+      address: string;
+      project: string;
+      environment: string;
+    }>(),
     /** Who the Floor's commits are by (FR-68); null uses the office's. */
     gitName: text("git_name"),
     gitEmail: text("git_email"),
@@ -4388,6 +4411,11 @@ export const scorecardRecords = pgTable(
      * or asked for the fix.
      */
     defaultBranchBreaks: integer("default_branch_breaks").notNull().default(0),
+    /**
+     * How many Production Errors the Owner said its pull request caused
+     * (Production Watch PRD, FR-459).
+     */
+    productionErrors: integer("production_errors").notNull().default(0),
     inputTokens: bigint("input_tokens", { mode: "number" })
       .notNull()
       .default(0),
@@ -4418,7 +4446,7 @@ export const scorecardRecords = pgTable(
     ),
     check(
       "scorecard_records_counts",
-      sql`${table.issue} > 0 AND (${table.roundsToApproval} IS NULL OR ${table.roundsToApproval} > 0) AND ${table.qaRoundsFailed} >= 0 AND ${table.stalls} >= 0 AND ${table.failures} >= 0 AND ${table.roundsReviewed} >= 0 AND ${table.blockingComments} >= 0 AND ${table.unprovenComments} >= 0 AND ${table.proofsHeld} >= 0 AND ${table.planFindingsAccepted} >= 0 AND ${table.planFindingsAccepted} <= ${table.planFindingsRaised} AND ${table.premiseRoundsResolved} >= 0 AND ${table.premiseRoundsResolved} <= ${table.premiseRounds} AND ${table.ownerRounds} >= 0 AND ${table.defaultBranchBreaks} >= 0 AND ${table.inputTokens} >= 0 AND ${table.outputTokens} >= 0 AND ${table.estimatedCostUsd} >= 0`,
+      sql`${table.issue} > 0 AND (${table.roundsToApproval} IS NULL OR ${table.roundsToApproval} > 0) AND ${table.qaRoundsFailed} >= 0 AND ${table.stalls} >= 0 AND ${table.failures} >= 0 AND ${table.roundsReviewed} >= 0 AND ${table.blockingComments} >= 0 AND ${table.unprovenComments} >= 0 AND ${table.proofsHeld} >= 0 AND ${table.planFindingsAccepted} >= 0 AND ${table.planFindingsAccepted} <= ${table.planFindingsRaised} AND ${table.premiseRoundsResolved} >= 0 AND ${table.premiseRoundsResolved} <= ${table.premiseRounds} AND ${table.ownerRounds} >= 0 AND ${table.defaultBranchBreaks} >= 0 AND ${table.productionErrors} >= 0 AND ${table.inputTokens} >= 0 AND ${table.outputTokens} >= 0 AND ${table.estimatedCostUsd} >= 0`,
     ),
   ],
 );
@@ -5105,6 +5133,345 @@ export const mcpCalls = pgTable(
     check(
       "mcp_calls_answer",
       sql`${table.answer} IS NULL OR (${table.answer} IN ('allowed', 'refused') AND ${table.answeredAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// Deployments (their PRD, FR-438 to FR-448; ADR 0031): each run of the
+// Floor's own deployment workflow, for one Environment and one commit. A row
+// is kept before GitHub is asked for its run, whose title carries the row's
+// id, so a restart finds it again and starts no second one.
+export const deployments = pgTable(
+  "deployments",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    environment: text("environment").notNull(),
+    /** The Environment's name, repository, branch and workflow, as then. */
+    environmentName: text("environment_name").notNull(),
+    repository: text("repository").notNull(),
+    branch: text("branch").notNull(),
+    workflow: text("workflow").notNull(),
+    commitSha: text("commit_sha").notNull(),
+    state: text("state").notNull(),
+    /** The pull requests it brings, or that a rollback takes out. */
+    pullRequests: jsonb("pull_requests")
+      .$type<
+        {
+          number: number;
+          title: string;
+          url: string;
+          migration?: boolean | undefined;
+        }[]
+      >()
+      .notNull(),
+    /** The Deployment a rollback is of; null for any other. */
+    rollsBack: text("rolls_back"),
+    reason: text("reason").notNull().default(""),
+    runId: bigint("run_id", { mode: "number" }),
+    runUrl: text("run_url"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    /** When it left the queue: its 60 minutes run from here. */
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    /** When GitHub was asked for its run, and when it said yes. */
+    requestedAt: timestamp("requested_at", { withTimezone: true }),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** When how it ended was told, and the Notice that says so. */
+    toldAt: timestamp("told_at", { withTimezone: true }),
+    noticeId: text("notice_id"),
+    /** When the Owner said they saw this rollback (FR-446). */
+    seenAt: timestamp("seen_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("deployments_floor_idx").on(table.floorId, table.createdAt),
+    uniqueIndex("deployments_active_unique")
+      .on(table.floorId, table.environment)
+      .where(
+        sql`${table.state} IN ('starting', 'running', 'waiting_for_github')`,
+      ),
+    uniqueIndex("deployments_waiting_unique")
+      .on(table.floorId, table.environment)
+      .where(sql`${table.state} = 'waiting'`),
+    check(
+      "deployments_environment",
+      sql`${table.environment} IN ('staging', 'production')`,
+    ),
+    check(
+      "deployments_state",
+      sql`${table.state} IN ('waiting', 'starting', 'running', 'waiting_for_github', 'succeeded', 'failed', 'cancelled', 'unknown')`,
+    ),
+    check("deployments_commit", sql`${table.commitSha} ~ '^[0-9a-f]{40}$'`),
+    check(
+      "deployments_ended",
+      sql`(${table.endedAt} IS NOT NULL) = (${table.state} IN ('succeeded', 'failed', 'cancelled', 'unknown'))`,
+    ),
+  ],
+);
+
+// How far each Floor's default branch has been looked at for a Deployment
+// (FR-438), and the commit the Owner was last told is ready (FR-439).
+export const deploymentWatches = pgTable("deployment_watches", {
+  floorId: text("floor_id")
+    .primaryKey()
+    .references(() => floors.id, { onDelete: "cascade" }),
+  repository: text("repository").notNull(),
+  branch: text("branch").notNull(),
+  /** The head when it was set up. */
+  baselineSha: text("baseline_sha").notNull(),
+  /** Everything up to this commit has been deployed, or was there before. */
+  consideredSha: text("considered_sha").notNull(),
+  /** The head last seen, and since when, for one that starts no check. */
+  headSha: text("head_sha").notNull(),
+  headAt: timestamp("head_at", { withTimezone: true }).notNull(),
+  readySha: text("ready_sha"),
+  noticeId: text("notice_id"),
+});
+
+// The tokens of the services a Floor is connected to: Sentry (Production
+// Watch PRD, FR-449) and Unleash (Staged Rollouts PRD, FR-506). Each is
+// sealed with ENCRYPTION_KEY for its Floor, service and address, so it is
+// never sent to another address than the one it was given for.
+export const serviceTokens = pgTable(
+  "service_tokens",
+  {
+    /** The Floor, service and address, which the value is sealed for. */
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    service: text("service").notNull(),
+    address: text("address").notNull(),
+    /** Sealed; never in clear. */
+    value: text("value").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("service_tokens_unique").on(table.floorId, table.service),
+    check(
+      "service_tokens_service",
+      sql`${table.service} IN ('sentry', 'unleash')`,
+    ),
+  ],
+);
+
+// Production Watch (its PRD, FR-449 to FR-462; ADR 0032): how reading each
+// Floor's Sentry project goes. `connection` is what was read, so another
+// project begins with a baseline of its own.
+export const productionWatches = pgTable("production_watches", {
+  floorId: text("floor_id")
+    .primaryKey()
+    .references(() => floors.id, { onDelete: "cascade" }),
+  connection: text("connection").notNull(),
+  /** When what was already there was read; null until it has been. */
+  baselineAt: timestamp("baseline_at", { withTimezone: true }),
+  /** When it was last read, whole. */
+  readAt: timestamp("read_at", { withTimezone: true }),
+  failures: integer("failures").notNull().default(0),
+  reason: text("reason").notNull().default(""),
+  /** The Notice that it cannot be read, while it cannot. */
+  noticeId: text("notice_id"),
+  /** The day the Owner was last told that the limit was reached. */
+  limitDay: text("limit_day"),
+  waiting: integer("waiting").notNull().default(0),
+});
+
+// The errors read there: only what FR-453 names, cleaned (FR-460).
+export const productionErrors = pgTable(
+  "production_errors",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    connection: text("connection").notNull(),
+    /** Its id in Sentry. */
+    errorId: text("error_id").notNull(),
+    /** There at the first reading: nothing is filed for it. */
+    baseline: boolean("baseline").notNull(),
+    type: text("type").notNull(),
+    message: text("message").notNull(),
+    sentryUrl: text("sentry_url").notNull(),
+    occurrences: bigint("occurrences", { mode: "number" }).notNull(),
+    people: bigint("people", { mode: "number" }).notNull(),
+    firstSeen: timestamp("first_seen", { withTimezone: true }).notNull(),
+    lastSeen: timestamp("last_seen", { withTimezone: true }).notNull(),
+    resolved: boolean("resolved").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("production_errors_unique").on(
+      table.floorId,
+      table.connection,
+      table.errorId,
+    ),
+  ],
+);
+
+// The issues filed for them. A row is kept before its issue is filed, and
+// the issue's text carries the row's id, so one interrupted is found again.
+// An error has one issue that is not closed at most.
+export const productionErrorIssues = pgTable(
+  "production_error_issues",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    errorId: text("error_id")
+      .notNull()
+      .references(() => productionErrors.id, { onDelete: "cascade" }),
+    issue: integer("issue"),
+    url: text("url"),
+    /** The frames in the repository's own code, cleaned. */
+    frames: jsonb("frames")
+      .$type<{ file: string; function: string; line: number | null }[]>()
+      .notNull(),
+    suspects: jsonb("suspects")
+      .$type<
+        { number: number; title: string; url: string; file: string | null }[]
+      >()
+      .notNull(),
+    /** Whether the suspects are of a Deployment. */
+    certain: boolean("certain").notNull(),
+    /** The issue filed for it before, when it came back. */
+    previousIssue: integer("previous_issue"),
+    /** The one comment that holds the counts, and what it says. */
+    commentId: bigint("comment_id", { mode: "number" }),
+    counted: bigint("counted", { mode: "number" }).notNull(),
+    countedAt: timestamp("counted_at", { withTimezone: true }).notNull(),
+    /** When it was said that Sentry has the error resolved. */
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    /** When the issue was closed. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** The pull request the Owner said caused it (FR-459). */
+    confirmedPullRequest: integer("confirmed_pull_request"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("production_error_issues_floor_idx").on(table.floorId),
+    uniqueIndex("production_error_issues_open_unique")
+      .on(table.errorId)
+      .where(sql`${table.closedAt} IS NULL`),
+    check(
+      "production_error_issues_filed",
+      sql`(${table.issue} IS NULL) = (${table.url} IS NULL)`,
+    ),
+  ],
+);
+
+// How many errors each reading found since the one before, for the figures
+// of a Staged Rollout (Staged Rollouts PRD, FR-510).
+export const productionErrorCounts = pgTable(
+  "production_error_counts",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    occurrences: integer("occurrences").notNull(),
+    newErrors: integer("new_errors").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.floorId, table.at] })],
+);
+
+// Staged Rollouts (their PRD, FR-506 to FR-517; ADR 0035): a flag in the
+// Owner's Unleash, and the change the Owner chose that is not yet known to
+// be made there, kept before Unleash is asked for it.
+export const rollouts = pgTable(
+  "rollouts",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    /** The Unleash, project and environment the flag is in. */
+    connection: text("connection").notNull(),
+    flag: text("flag").notNull(),
+    issue: integer("issue"),
+    steps: integer("steps").array().notNull(),
+    hours: integer("hours").notNull(),
+    state: text("state").notNull(),
+    percent: integer("percent").notNull(),
+    stepAt: timestamp("step_at", { withTimezone: true }),
+    pending: jsonb("pending").$type<{ from: number; to: number }>(),
+    suggestion: jsonb("suggestion").$type<{
+      verdict: "widen" | "turn_off" | "too_few" | "wait";
+      before: number;
+      since: number;
+      newErrors: number;
+      hours: number;
+      text: string;
+    }>(),
+    /** What the open Notice suggests, so each is said once a step. */
+    noticeId: text("notice_id"),
+    told: text("told"),
+    removalIssue: integer("removal_issue"),
+    removalUrl: text("removal_url"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("rollouts_floor_idx").on(table.floorId),
+    uniqueIndex("rollouts_flag_unique")
+      .on(table.floorId, table.flag)
+      .where(sql`${table.state} IN ('off', 'rolling_out')`),
+    check(
+      "rollouts_state",
+      sql`${table.state} IN ('off', 'rolling_out', 'finished', 'ended')`,
+    ),
+    check("rollouts_percent", sql`${table.percent} BETWEEN 0 AND 100`),
+  ],
+);
+
+// Outcome Checks (their PRD, FR-518 to FR-524): the measure a Spec named,
+// when its work was live, and the figures the Owner entered.
+export const outcomeChecks = pgTable(
+  "outcome_checks",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    /** The Grilling Session whose Spec it is. */
+    sessionId: bigint("session_id", { mode: "number" }).notNull(),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    outcome: jsonb("outcome")
+      .$type<{
+        measure: string;
+        direction: "at_least" | "at_most";
+        target: number;
+        unit: string;
+        days: number;
+      }>()
+      .notNull(),
+    issues: integer("issues").array().notNull(),
+    state: text("state").notNull(),
+    ownerSays: boolean("owner_says").notNull(),
+    liveAt: timestamp("live_at", { withTimezone: true }),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    askedAt: timestamp("asked_at", { withTimezone: true }),
+    before: doublePrecision("before"),
+    after: doublePrecision("after"),
+    result: text("result"),
+    noticeId: text("notice_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("outcome_checks_floor_idx").on(table.floorId),
+    uniqueIndex("outcome_checks_session_unique").on(
+      table.floorId,
+      table.sessionId,
+    ),
+    check(
+      "outcome_checks_state",
+      sql`${table.state} IN ('being_built', 'not_live', 'counting', 'asked', 'done', 'dropped')`,
+    ),
+    check(
+      "outcome_checks_result",
+      sql`(${table.state} = 'done') = (${table.result} IS NOT NULL) AND (${table.result} IS NULL OR ${table.result} IN ('met', 'missed', 'cant_tell'))`,
     ),
   ],
 );

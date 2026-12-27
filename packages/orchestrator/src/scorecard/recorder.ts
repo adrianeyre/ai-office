@@ -104,6 +104,14 @@ export interface ScorecardRecorderOptions {
     floorId: string,
     issue: number,
   ) => Promise<number>;
+  /**
+   * How many Production Errors the Owner said the issue's work caused
+   * (Production Watch PRD, FR-459); none when absent.
+   */
+  readonly productionErrors?: (
+    floorId: string,
+    issue: number,
+  ) => Promise<number>;
   /** For the sweep for issues closed without being merged. */
   readonly github?: GitHubApp;
   readonly now?: () => Date;
@@ -318,6 +326,7 @@ export function createScorecardRecorder(
       ({ result }) => result === "fail",
     ).length;
     const breaks = (await options.defaultBranchBreaks?.(floorId, issue)) ?? 0;
+    const errors = (await options.productionErrors?.(floorId, issue)) ?? 0;
     const size = (await options.sizeOf?.(floorId, issue)) ?? null;
 
     const entries: ScorecardEntry[] = [];
@@ -419,6 +428,7 @@ export function createScorecardRecorder(
             : 0,
           // The issue's own, on each of its rows, as its outcome is.
           defaultBranchBreaks: breaks,
+          productionErrors: errors,
           inputTokens: sums.inputTokens,
           outputTokens: sums.outputTokens,
           estimatedCostUsd: Math.round(sums.estimatedCostUsd * 1e6) / 1e6,

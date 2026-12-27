@@ -203,6 +203,31 @@ import {
   type RecurringGoalStore,
 } from "./recurring-goals/store.ts";
 import {
+  databaseDeploymentStore,
+  memoryDeploymentStore,
+  type DeploymentStore,
+} from "./deployments/store.ts";
+import {
+  databaseProductionWatchStore,
+  memoryProductionWatchStore,
+  type ProductionWatchStore,
+} from "./production-watch/store.ts";
+import {
+  databaseOutcomeStore,
+  memoryOutcomeStore,
+  type OutcomeStore,
+} from "./outcome-checks/store.ts";
+import {
+  databaseRolloutStore,
+  memoryRolloutStore,
+  type RolloutStore,
+} from "./staged-rollouts/store.ts";
+import {
+  databaseServiceTokenStore,
+  memoryServiceTokenStore,
+  type ServiceTokenStore,
+} from "./service-tokens/service-tokens.ts";
+import {
   databaseReleaseStore,
   memoryReleaseStore,
   type ReleaseStore,
@@ -338,6 +363,16 @@ export interface OfficeStores {
   readonly recurringGoals: RecurringGoalStore;
   /** Each Floor's release proposals (Releases PRD, FR-381). */
   readonly releases: ReleaseStore;
+  /** Each Floor's Deployments (their PRD, FR-441, FR-442). */
+  readonly deployments: DeploymentStore;
+  /** The Sentry and Unleash tokens, sealed (FR-449, FR-506). */
+  readonly serviceTokens: ServiceTokenStore;
+  /** The Production Errors read and filed (their PRD, FR-450 to FR-460). */
+  readonly productionWatch: ProductionWatchStore;
+  /** Staged Rollouts (their PRD, FR-507). */
+  readonly rollouts: RolloutStore;
+  /** Outcome Checks (their PRD, FR-519). */
+  readonly outcomes: OutcomeStore;
   readonly batches: BatchStore;
   /** The turns of the work Roles a Plan gives an issue (FR-25 (1)). */
   readonly workTurns: WorkTurnsStore;
@@ -364,7 +399,9 @@ export interface OfficeStores {
  * `guideline_proposals`, `corrections`, `guideline_proposal_corrections`,
  * `correction_runs`, `correction_schedules`, `hooks`, `hook_runs`, `hook_push_heads`,
  * `scorecard_records`, `recurring_goals`, `recurring_goal_runs`,
- * `release_proposals`,
+ * `release_proposals`, `deployments`, `deployment_watches`,
+ * `service_tokens`, `production_watches`, `production_errors`,
+ * `production_error_issues`, `production_error_counts`,
  * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`,
  * `dismissed_matches`, `merge_watches`, `merge_breaks`, `joint_batches`,
  * `joint_batch_plans`, `joint_batch_issues`, `owner_comments`,
@@ -418,6 +455,11 @@ export const databaseStores = (db: Database): OfficeStores => ({
   previews: databasePreviewStore(db),
   recurringGoals: databaseRecurringGoalStore(db),
   releases: databaseReleaseStore(db),
+  deployments: databaseDeploymentStore(db),
+  serviceTokens: databaseServiceTokenStore(db),
+  productionWatch: databaseProductionWatchStore(db),
+  rollouts: databaseRolloutStore(db),
+  outcomes: databaseOutcomeStore(db),
   batches: databaseBatchStore(db),
   workTurns: databaseWorkTurnsStore(db),
   memory: databaseMemoryStore(db),
@@ -529,6 +571,11 @@ export function memoryStores(): OfficeStores & {
     previews: memoryPreviewStore(),
     recurringGoals: memoryRecurringGoalStore(),
     releases: memoryReleaseStore(),
+    deployments: memoryDeploymentStore(),
+    serviceTokens: memoryServiceTokenStore(),
+    productionWatch: memoryProductionWatchStore(),
+    rollouts: memoryRolloutStore(),
+    outcomes: memoryOutcomeStore(),
     batches,
     workTurns: memoryWorkTurnsStore(),
     memory: memoryMemoryStore(),

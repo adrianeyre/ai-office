@@ -12,6 +12,7 @@ import {
   specPhaseBefore,
   specRequirementsDocument,
   specTasksDocument,
+  specTurnSchema,
 } from "./spec.ts";
 
 // A Spec's phases, its turn's documents and the documents plain code
@@ -240,5 +241,48 @@ describe("a Spec's documents", () => {
     );
     expect(specCriterion(requirements, "R9.9")).toBeUndefined();
     expect(specCriterion(null, "R1.1")).toBeUndefined();
+  });
+});
+
+describe("a Spec's expected outcome (Outcome Checks PRD, FR-518)", () => {
+  const outcome = {
+    measure: "Checkouts finished",
+    direction: "at_least",
+    target: 60,
+    unit: "%",
+    days: 14,
+  } as const;
+  const turn = (given: object) =>
+    specTurnSchema.safeParse({ requirements: { ...requirements, ...given } });
+
+  it("is optional, and the document has none without it", () => {
+    expect(turn({}).success).toBe(true);
+    expect(turn({ outcome: null }).success).toBe(true);
+    expect(
+      specRequirementsDocument("saved cards", "saved-cards", requirements),
+    ).not.toContain("outcome");
+  });
+
+  it("is in the document as one line", () => {
+    expect(turn({ outcome }).data?.requirements?.outcome).toEqual(outcome);
+    expect(
+      specRequirementsDocument("saved cards", "saved-cards", {
+        ...requirements,
+        outcome,
+      }),
+    ).toContain(
+      "## Expected outcome\n\nCheckouts finished: at least 60%, 14 days after it is live\n",
+    );
+  });
+
+  it.each([
+    { measure: "" },
+    { target: undefined },
+    { target: "60" },
+    { days: undefined },
+    { days: 0 },
+    { direction: "around" },
+  ])("is never half of one: %j", (wrong) => {
+    expect(turn({ outcome: { ...outcome, ...wrong } }).success).toBe(false);
   });
 });

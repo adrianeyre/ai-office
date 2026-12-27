@@ -61,6 +61,11 @@ export interface ScorecardEntry {
    * FR-214). None when absent.
    */
   readonly defaultBranchBreaks?: number;
+  /**
+   * How many Production Errors the Owner said its work caused (Production
+   * Watch PRD, FR-459). None when absent.
+   */
+  readonly productionErrors?: number;
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly estimatedCostUsd: number;
@@ -85,6 +90,12 @@ export interface ScorecardStore {
     floorId: string,
     issue: number,
     breaks: number,
+  ): Promise<void>;
+  /** The same for the Production Errors the Owner said its work caused. */
+  setProductionErrors(
+    floorId: string,
+    issue: number,
+    errors: number,
   ): Promise<void>;
   /** The rows of work that ended in [`from`, `to`), oldest first. */
   list(from: Date, to: Date): Promise<ScorecardEntry[]>;
@@ -120,6 +131,14 @@ export function memoryScorecardStore(): ScorecardStore & {
       entries.forEach((entry, index) => {
         if (entry.floorId === floorId && entry.issue === issue) {
           entries[index] = { ...entry, defaultBranchBreaks: breaks };
+        }
+      });
+      return Promise.resolve();
+    },
+    setProductionErrors(floorId, issue, errors) {
+      entries.forEach((entry, index) => {
+        if (entry.floorId === floorId && entry.issue === issue) {
+          entries[index] = { ...entry, productionErrors: errors };
         }
       });
       return Promise.resolve();
@@ -174,6 +193,7 @@ const toEntry = (row: Row): ScorecardEntry => ({
   premiseRoundsResolved: row.premiseRoundsResolved,
   ownerRounds: row.ownerRounds,
   defaultBranchBreaks: row.defaultBranchBreaks,
+  productionErrors: row.productionErrors,
   inputTokens: row.inputTokens,
   outputTokens: row.outputTokens,
   estimatedCostUsd: row.estimatedCostUsd,
@@ -203,6 +223,17 @@ export function databaseScorecardStore(db: Database): ScorecardStore {
       await db
         .update(scorecardRecords)
         .set({ defaultBranchBreaks: breaks })
+        .where(
+          and(
+            eq(scorecardRecords.floorId, floorId),
+            eq(scorecardRecords.issue, issue),
+          ),
+        );
+    },
+    async setProductionErrors(floorId, issue, errors) {
+      await db
+        .update(scorecardRecords)
+        .set({ productionErrors: errors })
         .where(
           and(
             eq(scorecardRecords.floorId, floorId),
