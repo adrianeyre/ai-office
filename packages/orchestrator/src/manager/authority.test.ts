@@ -86,6 +86,17 @@ describe("the Manager's authority", () => {
       ["github_create_issue", client.createIssue({ title: "Anything" })],
       ["github_delete_branch", client.deleteBranch("main")],
       ["github_create_review", client.createReview(1, { body: "LGTM" })],
+      // Only the Owner releases (Releases PRD, FR-380, FR-389).
+      ["release", client.createTag("v1.0.0", "a".repeat(40))],
+      [
+        "release",
+        client.createRelease({
+          tag: "v1.0.0",
+          name: "v1.0.0",
+          body: "",
+          sha: "a".repeat(40),
+        }),
+      ],
     ];
     for (const [action, call] of refused) {
       await expect(call).rejects.toMatchObject({

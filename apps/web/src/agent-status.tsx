@@ -10,7 +10,8 @@ import { GitHubLink, StageBadge } from "./scene/wall-board-panel.tsx";
 /**
  * An Agent's state in words, as the Office shows it at its desk (FR-62):
  * working, waiting on review or idle; paused, or paused at a Token Cap;
- * leaving once its task ends (FR-10); and how many tasks wait for it.
+ * leaving once its task ends (FR-10); off shift while its Floor's Work
+ * Hours are closed; and how many tasks wait for it.
  */
 export function agentStateText(
   agent: Pick<Agent, "id" | "enabled"> & Partial<Pick<Agent, "leavingAt">>,
@@ -39,6 +40,8 @@ export function agentStateText(
     agent.leavingAt === undefined || agent.leavingAt === null
       ? undefined
       : "leaving once its task ends",
+    // Not blocked: its Floor's Work Hours are closed (FR-239).
+    entry?.offShift === true ? "off shift" : undefined,
     waiting > 0
       ? `${String(waiting)} ${waiting === 1 ? "task waits" : "tasks wait"}`
       : undefined,

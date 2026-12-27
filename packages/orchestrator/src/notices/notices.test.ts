@@ -385,16 +385,21 @@ describe("raising a Notice", () => {
       events: createEventBus({ store: memoryEventStore() }),
     });
 
-  it("refuses an info Notice that offers actions", async () => {
+  it("lets an info Notice offer an action the Owner may leave", async () => {
     const office = notices();
-    office.registerAction("resume", () => Promise.resolve());
-    await expect(
-      office.raise({
-        kind: "info",
-        title: "Agent recovered",
-        actions: [{ id: "resume", label: "Resume" }],
-      }),
-    ).rejects.toThrow("An info Notice offers no actions.");
+    const taken: string[] = [];
+    office.registerAction("start_anyway", ({ id }) => {
+      taken.push(id);
+      return Promise.resolve();
+    });
+    const notice = await office.raise({
+      kind: "info",
+      title: "#12 waits for headroom",
+      actions: [{ id: "start_anyway", label: "Start anyway" }],
+    });
+    await office.act(notice.id, "start_anyway");
+    expect(taken).toEqual([notice.id]);
+    expect(await office.open()).toEqual([]);
   });
 
   it("refuses links that are not web addresses", async () => {

@@ -42,6 +42,7 @@ const floor = {
   mostAgents: 8,
   spinOffFromChat: true,
   hourlyStatusUpdates: true,
+  workHours: null,
   freshStartThreshold: 85,
   learnFromCorrections: true,
   correctionsDay: 1,

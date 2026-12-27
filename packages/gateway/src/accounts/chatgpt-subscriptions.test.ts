@@ -286,6 +286,7 @@ const cases: Case[] = [
         apiFormat: "openai",
         apiPath: "/backend-api/codex",
         authorization: "bearer",
+        billedByUse: false,
         betas: [],
         headers: { "chatgpt-account-id": fakeChatgptAccountId },
       });

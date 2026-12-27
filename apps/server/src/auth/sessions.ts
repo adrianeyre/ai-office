@@ -45,13 +45,15 @@ export interface SessionOptions {
 export interface Sessions {
   /**
    * Starts a session and sets its cookie on `reply`; `gatewayKeyId` is the
-   * API key that signed in, if one did.
+   * API key that signed in, if one did, and `passkeyId` the Passkey, with
+   * `passwordId` whose it is.
    */
   start(
     reply: FastifyReply,
     by?: {
       readonly gatewayKeyId?: string;
       readonly passwordId?: string | null;
+      readonly passkeyId?: string;
     },
   ): Promise<Session>;
   /** The request's session, if its cookie names one that has not expired. */
@@ -128,7 +130,7 @@ export function createSessions(options: SessionOptions): Sessions {
 
   return {
     async start(reply, by = {}) {
-      const { gatewayKeyId, passwordId } = by;
+      const { gatewayKeyId, passwordId, passkeyId } = by;
       const token = randomBytes(32).toString("base64url");
       const createdAt = now();
       const record: SessionRecord = {
@@ -139,6 +141,7 @@ export function createSessions(options: SessionOptions): Sessions {
         ...(passwordId === undefined || passwordId === null
           ? {}
           : { passwordId }),
+        ...(passkeyId === undefined ? {} : { passkeyId }),
       };
       // Sessions that ran out are removed as new ones begin.
       await store.deleteExpiredSessions(createdAt);

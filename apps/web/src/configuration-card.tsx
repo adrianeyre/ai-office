@@ -41,6 +41,7 @@ const areaNames: Record<ConfigurationArea, string> = {
   floor: "Floors",
   agent: "Agents",
   issue_token_caps: "Issues' Token Caps",
+  spend_cap: "Spend Caps",
   skill_toggle: "Floors' Skill settings",
   role_memory: "Role memory",
   hook: "Hooks",

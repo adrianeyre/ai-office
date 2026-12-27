@@ -1,5 +1,6 @@
 import type { StoredEvent } from "@ai-office/events";
 import type {
+  ForecastResult,
   PlanItem,
   PlanLeftOut,
   TokenUsageRow,
@@ -158,6 +159,8 @@ export function wrapUpOf(input: {
   readonly usage: readonly TokenUsageRow[];
   /** The merged work compared with its Specs' designs; none without a Spec. */
   readonly designChecks?: readonly WrapUpDesignCheck[];
+  /** The first Forecast and the time it took (Capacity and forecasts PRD). */
+  readonly forecast?: Omit<ForecastResult, "tokens">;
 }): WrapUp {
   const issues: WrapUpIssue[] = input.items.map((item) => {
     const record = input.records.get(item.issue);
@@ -179,6 +182,7 @@ export function wrapUpOf(input: {
   });
   const count = (outcome: WrapUpOutcome) =>
     issues.filter((issue) => issue.outcome === outcome).length;
+  const tokens = issues.reduce((sum, issue) => sum + issue.tokens, 0);
   return {
     planVersion: input.planVersion,
     issues,
@@ -188,7 +192,7 @@ export function wrapUpOf(input: {
       closed: count("closed"),
       blocked: count("blocked"),
       notStarted: count("not_started"),
-      tokens: issues.reduce((sum, { tokens }) => sum + tokens, 0),
+      tokens,
       estimatedCostUsd: priced(
         issues.reduce((sum, { estimatedCostUsd }) => sum + estimatedCostUsd, 0),
       ),
@@ -202,6 +206,9 @@ export function wrapUpOf(input: {
             departures: [...check.departures],
           })),
         }),
+    ...(input.forecast === undefined
+      ? {}
+      : { forecast: { ...input.forecast, tokens } }),
   };
 }
 

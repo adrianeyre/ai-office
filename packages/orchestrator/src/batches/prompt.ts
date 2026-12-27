@@ -136,6 +136,7 @@ const answerShape = JSON.stringify({
       dependsOn: [],
       files: ["src/basket.ts"],
       agent: "Ada",
+      size: "medium",
       note: "First: the others build on its basket.",
     },
     {
@@ -143,6 +144,7 @@ const answerShape = JSON.stringify({
       dependsOn: [1],
       files: ["src/basket.ts", "src/checkout.ts"],
       agent: null,
+      size: "small",
       note: "",
     },
   ],
@@ -157,6 +159,7 @@ const answerShapeWithRoles = JSON.stringify({
       files: ["products/autumn.json", "copy/autumn.md"],
       agent: null,
       roles: ["merchandiser", "copywriter"],
+      size: "medium",
       note: "The products first, then their copy, on one branch.",
     },
     {
@@ -165,6 +168,7 @@ const answerShapeWithRoles = JSON.stringify({
       files: ["copy/about.md"],
       agent: null,
       roles: ["copywriter"],
+      size: "small",
       note: "",
     },
   ],
@@ -342,6 +346,7 @@ export function planPrompt(input: PlanPromptInput): PlanPrompt {
       : [
           "- **Work Roles.** `roles` names the work Roles that work the issue, in the order they take turns on its one branch, each handing it to the next; review starts after the last. Give most issues one Role, chosen by the Roles' descriptions. Name several only when the issue needs each one's own work, such as product data and then its copy, and each Role once. An issue's `agent` must be a coder in its first Role.",
         ]),
+    "- **Sizes.** `size` is how much work the issue is, by its text: `small` for a change to a file or two, `medium` for a feature or fix across a few, `large` for one that touches many parts. Leave it out when you cannot tell. The Plan's Forecast of time and tokens goes by it.",
     "- **Notes.** `note` says in a sentence why the issue is where it is, or is empty.",
     "- **Summary.** `summary` gives the Plan in two or three sentences, for the Owner.",
     "",

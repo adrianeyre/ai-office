@@ -76,10 +76,12 @@ export function registerConfigurationRoutes(
         return sendInvalidRequest(reply, parsed.error);
       }
       try {
-        const applied = await configuration.import(parsed.data, () =>
-          proveOwner(request, reply, proof.data, {
-            does: "adds an MCP Server, or lets callers use more of one",
-          }),
+        const applied = await configuration.import(
+          parsed.data,
+          async () =>
+            (await proveOwner(request, reply, proof.data, {
+              does: "adds an MCP Server, or lets callers use more of one",
+            })) !== false,
         );
         if (applied === undefined) {
           return await reply;

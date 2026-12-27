@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { browser } from "./api.ts";
 import { App } from "./app.tsx";
+import { passkeyBrowser } from "./passkey-browser.ts";
 import { createAppRouter } from "./router.tsx";
 
 const session = {
@@ -23,6 +24,7 @@ const signedOutEverywhere = {
       { id: "first", name: "Owner" },
       { id: "sam", name: "Sam" },
     ],
+    passkeys: [{ id: "phone-passkey", name: "Phone" }],
     apiKeys: [{ id: "laptop-key", name: "My laptop" }],
   },
 };
@@ -321,10 +323,12 @@ describe("the session in the app", () => {
     const kept = sessionStorage.getItem(stillSignInKey);
     expect(JSON.parse(kept ?? "null")).toEqual({
       passwords: ["Owner", "Sam"],
+      passkeys: ["Phone"],
       apiKeys: ["My laptop"],
     });
     // Names only: not even the ids.
     expect(kept).not.toContain("laptop-key");
+    expect(kept).not.toContain("phone-passkey");
   });
 
   it("keeps nothing when only this session signs out", async () => {
@@ -363,19 +367,26 @@ describe("the login page after signing out everywhere", () => {
     stubServer({});
     sessionStorage.setItem(
       stillSignInKey,
-      JSON.stringify({ passwords: ["Owner", "Sam"], apiKeys: ["My laptop"] }),
+      JSON.stringify({
+        passwords: ["Owner", "Sam"],
+        passkeys: ["Phone"],
+        apiKeys: ["My laptop"],
+      }),
     );
     renderAt("/login");
     const status = await notice();
     expect(status.getByText("You are signed out everywhere.")).toBeDefined();
     expect(
       status.getAllByRole("listitem").map((item) => item.textContent),
-    ).toEqual(["Owner", "Sam", "My laptop"]);
+    ).toEqual(["Owner", "Sam", "Phone", "My laptop"]);
     expect(
       within(status.getByRole("list", { name: "Owner passwords" }))
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual(["Owner", "Sam"]);
+    expect(status.getByRole("list", { name: "Passkeys" }).textContent).toBe(
+      "Phone",
+    );
     expect(
       within(status.getByRole("list", { name: "API keys with UI access" }))
         .getAllByRole("listitem")
@@ -413,6 +424,99 @@ describe("the login page after signing out everywhere", () => {
     renderAt("/login");
     await screen.findByLabelText("Password");
     expect(screen.queryByText("You are signed out everywhere.")).toBeNull();
+  });
+});
+
+describe("signing in with a passkey", () => {
+  const options = { challenge: "Y2hhbGxlbmdl", rpId: "localhost" };
+  const assertion = {
+    id: "aWQ",
+    rawId: "aWQ",
+    type: "public-key" as const,
+    response: {
+      clientDataJSON: "e30",
+      authenticatorData: "ZGF0YQ",
+      signature: "c2ln",
+    },
+  };
+  const button = () =>
+    screen.findByRole("button", { name: "Sign in with a passkey" });
+
+  it("is offered beside the password only where the browser has them (FR-398)", async () => {
+    stubServer({});
+    const supported = vi
+      .spyOn(passkeyBrowser, "supported")
+      .mockReturnValue(false);
+    renderAt("/login");
+    await screen.findByLabelText("Password");
+    expect(
+      screen.queryByRole("button", { name: "Sign in with a passkey" }),
+    ).toBeNull();
+    cleanup();
+    supported.mockReturnValue(true);
+    renderAt("/login");
+    expect(await button()).toBeDefined();
+    expect(screen.getByLabelText("Password")).toBeDefined();
+  });
+
+  it("signs in without typing anything, then loads the app (FR-398)", async () => {
+    vi.spyOn(passkeyBrowser, "supported").mockReturnValue(true);
+    const get = vi.spyOn(passkeyBrowser, "get").mockResolvedValue(assertion);
+    const fetch = stubServer({
+      "/api/login/passkey/options": () => Response.json(options),
+      "/api/login/passkey": () => Response.json(session),
+    });
+    renderAt("/login");
+    await userEvent.click(await button());
+    await vi.waitFor(() => {
+      expect(load).toHaveBeenCalledWith("/");
+    });
+    expect(get).toHaveBeenCalledWith(options);
+    const [[, init]] = callsTo(fetch, "/api/login/passkey") as [
+      [string, RequestInit],
+    ];
+    expect(JSON.parse(init.body as string)).toEqual({ response: assertion });
+  });
+
+  it("says when it was cancelled, refused or cannot be used, and leaves the password", async () => {
+    vi.spyOn(passkeyBrowser, "supported").mockReturnValue(true);
+    const get = vi
+      .spyOn(passkeyBrowser, "get")
+      .mockRejectedValue(new DOMException("No.", "NotAllowedError"));
+    let answer = Response.json(options);
+    stubServer({
+      "/api/login/passkey/options": () => answer.clone(),
+      "/api/login/passkey": () =>
+        Response.json(
+          {
+            error: "passkey_refused",
+            message: "That passkey cannot sign in here. Use your password.",
+          },
+          { status: 401 },
+        ),
+    });
+    renderAt("/login");
+    await userEvent.click(await button());
+    expect(
+      await screen.findByText(
+        "No passkey was used: it was cancelled, or took too long. Try again, or use your password.",
+      ),
+    ).toBeDefined();
+    get.mockResolvedValue(assertion);
+    await userEvent.click(await button());
+    expect(
+      await screen.findByText(
+        "That passkey cannot sign in here. Use your password.",
+      ),
+    ).toBeDefined();
+    answer = Response.json(
+      { error: "passkeys_unavailable", message: "Only over HTTPS." },
+      { status: 409 },
+    );
+    await userEvent.click(await button());
+    expect(await screen.findByText("Only over HTTPS.")).toBeDefined();
+    expect(load).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Password")).toBeDefined();
   });
 });
 

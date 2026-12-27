@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { batchForecastSchema, forecastResultSchema } from "./forecast.ts";
 import { maxCommandIssues, maxIssueNumber } from "./manager-chat.ts";
 import { issueSizes } from "./triage.ts";
 
@@ -118,6 +119,12 @@ export const draftIssueSchema = z.strictObject({
       error: `Give an issue at most ${String(maxPlanRoles)} work Roles.`,
     })
     .optional(),
+  /** How much work it is, for the Plan's Forecast; left out when not known. */
+  size: z
+    .enum(issueSizes, {
+      error: 'size is "small", "medium" or "large", or left out.',
+    })
+    .optional(),
   /** Why the issue is where it is, in a sentence; may be empty. */
   note: z
     .string({ error: "note is a sentence, or empty." })
@@ -171,6 +178,12 @@ export const planItemSchema = z.object({
    * it starts (FR-23).
    */
   roles: z.array(z.string()).max(maxPlanRoles).optional(),
+  /**
+   * How much work it is, as its `size:` label or the Manager's Plan says,
+   * for the Plan's Forecast (Capacity and forecasts PRD, FR-240); its
+   * triage decides as it starts. Absent when neither says.
+   */
+  size: z.enum(issueSizes).optional(),
   /** Why it is where it is, in a sentence; may be empty. */
   note: z.string(),
   /** The Owner's annotation on it, from the whiteboard (redacted), if any. */
@@ -389,6 +402,11 @@ export const wrapUpSchema = z.object({
    * with each Spec's `design.md` (FR-117). Absent for a Batch with none.
    */
   designChecks: z.array(wrapUpDesignCheckSchema).optional(),
+  /**
+   * The Batch's first Forecast beside the time and tokens it took (Capacity
+   * and forecasts PRD, FR-242). Absent for a Batch from before Forecasts.
+   */
+  forecast: forecastResultSchema.optional(),
 });
 export type WrapUp = z.infer<typeof wrapUpSchema>;
 
@@ -570,6 +588,11 @@ export const batchDetailSchema = z.object({
   sizes: z
     .array(z.object({ issue: issueNumberSchema, size: z.enum(issueSizes) }))
     .default([]),
+  /**
+   * What its latest Plan may take, or what is left of it (Capacity and
+   * forecasts PRD, FR-240 to FR-243); null once it has finished.
+   */
+  forecast: batchForecastSchema.nullable().default(null),
 });
 export type BatchDetail = z.infer<typeof batchDetailSchema>;
 

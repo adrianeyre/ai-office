@@ -43,6 +43,7 @@ interface Setup {
   readonly usage: { tokens: number };
   /** The Floor's Guidelines, as Agents get them. */
   readonly guidelines: ApprovedGuideline[];
+  readonly workHours: { opens: Date | undefined };
   readonly owner: { queued: boolean };
   settings(changes: Partial<FloorSettings>): Promise<void>;
   /** Resumes the Manager, or pauses it. */
@@ -89,6 +90,7 @@ async function setUp(
   const model = createFakeModel();
   const usage = { tokens: 0 };
   const owner = { queued: false };
+  const workHours: Setup["workHours"] = { opens: undefined };
   const guidelines: ApprovedGuideline[] = [];
   const onError = (error: unknown) => {
     throw error;
@@ -130,6 +132,7 @@ async function setUp(
     officeTokenCap: () => Promise.resolve(5_000_000),
     tokensUsed: () => Promise.resolve(usage.tokens),
     ownerWorkQueued: () => Promise.resolve(owner.queued),
+    opensAt: () => Promise.resolve(workHours.opens),
     now,
     onError,
   });
@@ -143,6 +146,7 @@ async function setUp(
     usage,
     guidelines,
     owner,
+    workHours,
     async settings(changes) {
       await stores.floors.update("web-shop", changes);
     },
@@ -212,6 +216,21 @@ const formatting = (issue: number) => ({
 type Case = [name: string, run: (setup: Setup) => Promise<void>];
 
 const scenarios: Case[] = [
+  [
+    "waits for the Floor's Work Hours to open (FR-237)",
+    async (setup) => {
+      await setup.record(formatting(12));
+      setup.workHours.opens = new Date("2027-01-04T19:00:00.000Z");
+      setup.clock.at = Date.parse("2027-01-04T09:00:30.000Z");
+      await setup.look();
+      expect(await setup.stores.corrections.runs("web-shop", 5)).toEqual([]);
+
+      setup.workHours.opens = undefined;
+      setup.clock.at = Date.parse("2027-01-04T19:00:30.000Z");
+      await setup.look();
+      expect(setup.ofType("corrections.run_finished")).toHaveLength(1);
+    },
+  ],
   [
     "1. proposes a Guideline for what reviewers blocked on three issues, citing all three",
     async (setup) => {

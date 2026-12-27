@@ -6,7 +6,7 @@ import type { AuthStore, SignInEvent } from "./store.ts";
 import { verifyPassword } from "./password.ts";
 
 // Checked attempts at the Owner's credentials (PRD FR-4): sign-ins, and the
-// fresh proofs a session gives before it adds a way to sign in (A1-3, A1-4).
+// fresh proofs a session gives before it changes how the Owner signs in (A1-3, A1-4).
 // Each is recorded in `sign_in_events`; failures, and the lockouts they
 // start, also go to the Activity Feed.
 

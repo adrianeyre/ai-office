@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { heldWorkSchema } from "./capacity.ts";
 import { floorMergeWatchSchema } from "./merge-watch.ts";
 import { pipelineStages, type PipelineStage } from "./pipeline.ts";
 
@@ -51,6 +52,12 @@ export const wallBoardIssueSchema = z.object({
   scheduled: z.literal(true).optional(),
   /** Scheduled work waiting while the Owner's starts first; absent otherwise. */
   waitingBehindOwner: z.literal(true).optional(),
+  /**
+   * What holds it though an Agent may be free: its Floor's Work Hours, or
+   * no headroom (Capacity and forecasts PRD, FR-234, FR-239). Absent when
+   * nothing does.
+   */
+  held: heldWorkSchema.optional(),
 });
 export type WallBoardIssue = z.infer<typeof wallBoardIssueSchema>;
 
@@ -61,6 +68,11 @@ export const floorWallBoardSchema = z.object({
   roundCap: number,
   /** QA's own Round Cap. */
   qaRoundCap: number,
+  /**
+   * When work next starts, while its Work Hours are closed (FR-239), and
+   * the time zone they are in; absent while it may start now.
+   */
+  opens: z.object({ at: z.iso.datetime(), timeZone: z.string() }).optional(),
   /**
    * Every issue in progress: working first, then waiting, oldest first;
    * then those handed to the Owner at `needs-human`, waiting for them.
@@ -86,6 +98,11 @@ export const floorWallBoardSchema = z.object({
       waiting: count,
       awaitingReview: z.array(number),
       capped: z.boolean(),
+      /**
+       * Its Floor's Work Hours are closed and it works on nothing: off
+       * shift, not blocked (FR-239). Absent while it may work.
+       */
+      offShift: z.literal(true).optional(),
     }),
   ),
   /**

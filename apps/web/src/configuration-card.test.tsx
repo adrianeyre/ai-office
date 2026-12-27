@@ -20,6 +20,7 @@ const configuration: Configuration = {
     gitIdentity: null,
     intake: { ownerLogin: "adrianeyre", intervalSeconds: 60 },
     sandboxes: { concurrencyLimit: 3 },
+    headroom: { headroomCheck: true },
     requestBodies: { store: true },
     loadBalancing: { strategy: "session", sessionWindowMinutes: 300 },
     retries: {
@@ -32,6 +33,8 @@ const configuration: Configuration = {
     usageThrottling: { fiveHourPacing: false, weeklyPacing: false },
     promptCache: { ttl: "as_sent" },
     tokenCaps: { daily: 5_000_000, monthly: 100_000_000 },
+    spendCaps: [],
+    spendUnpricedModels: false,
     retention: {
       requestBodiesDays: 7,
       requestMetadataDays: 90,

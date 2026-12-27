@@ -36,6 +36,23 @@ export type CiState =
   /** No check ran, and none is required. */
   | { readonly state: "none" };
 
+/** Each check's latest run, by name: a check run again counts by that one. */
+export function latestRuns(runs: readonly CheckRun[]): CheckRun[] {
+  const latest = new Map<string, CheckRun>();
+  for (const run of runs) {
+    const known = latest.get(run.name);
+    if (known === undefined || known.id < run.id) {
+      latest.set(run.name, run);
+    }
+  }
+  return [...latest.values()].sort((a, b) => a.id - b.id);
+}
+
+/** Whether a check run finished without passing. */
+export const runFailed = ({ status, conclusion }: CheckRun): boolean =>
+  status === "completed" &&
+  (conclusion === null || !passing.includes(conclusion));
+
 /**
  * Where CI is, from the check runs on the head commit and the checks the
  * base branch requires (by name). A check run again counts by its latest
@@ -45,24 +62,15 @@ export function ciOf(
   runs: readonly CheckRun[],
   required: readonly string[],
 ): CiState {
-  const latest = new Map<string, CheckRun>();
-  for (const run of runs) {
-    const known = latest.get(run.name);
-    if (known === undefined || known.id < run.id) {
-      latest.set(run.name, run);
-    }
-  }
-  const checks = [...latest.values()].sort((a, b) => a.id - b.id);
-  const failed = checks.find(
-    ({ status, conclusion }) =>
-      status === "completed" &&
-      (conclusion === null || !passing.includes(conclusion)),
-  );
+  const checks = latestRuns(runs);
+  const failed = checks.find(runFailed);
   if (failed !== undefined) {
     return { state: "failed", failed };
   }
   const running = checks.filter(({ status }) => status !== "completed");
-  const missing = required.filter((name) => !latest.has(name));
+  const missing = required.filter(
+    (each) => !checks.some(({ name }) => name === each),
+  );
   if (running.length > 0 || missing.length > 0) {
     return { state: "pending", running, missing };
   }
@@ -229,7 +237,7 @@ export function heldBack(input: GateInput): string[] {
 }
 
 /** How a conclusion reads: "failed", "timed out"… */
-const outcome = (conclusion: CheckRunConclusion | null): string => {
+export const outcome = (conclusion: CheckRunConclusion | null): string => {
   switch (conclusion) {
     case "failure":
     case null:

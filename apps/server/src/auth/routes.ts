@@ -18,6 +18,7 @@ import type { FastifyInstance } from "fastify";
 import { clientOf, matchingPassword, recordAttempt } from "./attempts.ts";
 import { clientKey, type LoginLimiter } from "./login-limiter.ts";
 import { hashPassword } from "./password.ts";
+import type { PasskeyAddress } from "./passkeys.ts";
 import {
   notFoundBody,
   sendInvalidRequest,
@@ -30,11 +31,12 @@ import type { SignInChallenges } from "./sign-in-challenges.ts";
 import type { AuthStore, SignInEvent } from "./store.ts";
 import { useSecondFactor } from "./totp-routes.ts";
 
-const sessionResponse = (session: Session): SessionResponse => ({
+export const sessionResponse = (session: Session): SessionResponse => ({
   csrfToken: session.csrfToken,
   expiresAt: session.expiresAt.toISOString(),
   gatewayKeyId: session.gatewayKeyId ?? null,
   passwordId: session.passwordId ?? null,
+  passkeyId: session.passkeyId ?? null,
   allowedInternalHosts: [...allowedInternalHosts()],
 });
 
@@ -66,6 +68,8 @@ export function registerAuthRoutes(
     readonly uiKeys?: UiKeys | undefined;
     /** The address AI Office is reached at (PUBLIC_URL), if known. */
     readonly publicUrl?: string | undefined;
+    /** Where Passkeys sign in (FR-402). */
+    readonly passkeyAddress: PasskeyAddress;
     /**
      * The one-time setup token, written to a file as the server started
      * with no password; without one, only this machine may set it up.
@@ -345,7 +349,7 @@ export function registerAuthRoutes(
         everywhere: true,
       });
       request.log.info({ sessions: ended }, "The Owner signed out everywhere.");
-      // Ending sessions takes away no password and no API key, so the
+      // Ending sessions takes away no password, Passkey or API key, so the
       // Owner is told what still signs in, to remove what they do not
       // recognise (A1-3).
       const body: SignedOutEverywhere = {
@@ -358,6 +362,9 @@ export function registerAuthRoutes(
               name,
             })),
           ],
+          passkeys: (await store.passkeys())
+            .filter(({ rpId }) => rpId === options.passkeyAddress.rpId)
+            .map(({ id, name }) => ({ id, name })),
           apiKeys: (await options.uiKeys?.signInKeys()) ?? [],
         },
       };

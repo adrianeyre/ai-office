@@ -280,6 +280,12 @@ export function wallClockInstant(
 ): Date {
   const [year = 1970, month = 1, date = 1] = day.split("-").map(Number);
   const wall = Date.UTC(year, month - 1, date) + minutesOf(time) * 60_000;
+  // By the clocks as they stood the day before: of a time repeated as they
+  // go back, that is the first.
+  const before = wall - offsetAt(new Date(wall - 86_400_000), timeZone);
+  if (before + offsetAt(new Date(before), timeZone) === wall) {
+    return new Date(before);
+  }
   let at = wall - offsetAt(new Date(wall), timeZone);
   at = wall - offsetAt(new Date(at), timeZone);
   return new Date(at);

@@ -29,7 +29,9 @@ export type PutBackPage =
   | "floor"
   | "floorSecret"
   | "floorSkill"
+  | "floorSpendCaps"
   | "gitIdentity"
+  | "headroomCheck"
   | "intake"
   | "issueTokenCaps"
   | "keepAlive"
@@ -37,6 +39,7 @@ export type PutBackPage =
   | "lobbyCast"
   | "modelMapping"
   | "modelPrice"
+  | "officeSpendCaps"
   | "officeTokenCaps"
   | "outboundProxy"
   | "ownerProfile"
@@ -99,6 +102,8 @@ const rules: readonly Rule[] = [
   // PRD), which only its own page asks for.
   { scope: "office", key: /^backups\./, to: "unsupported" },
   { scope: "office", key: /^tokenCaps\.(?<field>.+)$/, to: "officeTokenCaps" },
+  { scope: "office", key: /^(?<field>headroomCheck)$/, to: "headroomCheck" },
+  { scope: "office", key: /^spendCaps\.(?<field>.+)$/, to: "officeSpendCaps" },
   { scope: "office", key: /^retention\.(?<field>.+)$/, to: "retention" },
   { scope: "office", key: /^promptBudget\.(?<field>.+)$/, to: "promptBudget" },
   {
@@ -192,6 +197,11 @@ const rules: readonly Rule[] = [
     key: /^issues\.(\d+)\.tokenCaps\.(?<field>daily|monthly)$/,
     to: "issueTokenCaps",
   },
+  {
+    scope: "floor",
+    key: /^spendCaps\.(?<field>daily|monthly)$/,
+    to: "floorSpendCaps",
+  },
   { scope: "floor", key: /^skills\.[^.]+\.reviewed$/, to: "unsupported" },
   { scope: "floor", key: /^skills\.([^.]+)\.([^.]+)$/, to: "floorSkill" },
   {
@@ -201,7 +211,7 @@ const rules: readonly Rule[] = [
   },
   {
     scope: "floor",
-    key: /^(?<field>name|defaultBranch|setupCommand|testCommand|previewCommand|previewPort|mergePolicy|roundCap|stallDetection|proofsRequired|ownerOnlyPaths|changedLinesLimit|mergeWatch|tokenCaps(?:\.(?:daily|monthly))?|concurrencyLimit|priority|requiredReviewerAgentIds|planApproval|mostAgents|spinOffFromChat|hourlyStatusUpdates|freshStartThreshold|learnFromCorrections|corrections(?:Day|Time|TokenCap)|alertSeverities|gitIdentity)$/,
+    key: /^(?<field>name|defaultBranch|setupCommand|testCommand|previewCommand|previewPort|mergePolicy|roundCap|stallDetection|proofsRequired|ownerOnlyPaths|changedLinesLimit|mergeWatch|tokenCaps(?:\.(?:daily|monthly))?|concurrencyLimit|priority|requiredReviewerAgentIds|planApproval|mostAgents|spinOffFromChat|hourlyStatusUpdates|workHours|freshStartThreshold|learnFromCorrections|corrections(?:Day|Time|TokenCap)|alertSeverities|gitIdentity)$/,
     to: "floor",
   },
   // An Agent.
@@ -221,7 +231,7 @@ const rules: readonly Rule[] = [
   { scope: "google", key: /^clientId$/, to: "unsupported" },
   {
     scope: "security",
-    key: /^(?:ownerPasswords|totp)\./,
+    key: /^(?:ownerPasswords|passkeys|totp)\./,
     to: "unsupported",
   },
 ];

@@ -546,6 +546,21 @@ describe("revocation", () => {
       createdAt: new Date(Date.now() + 1000),
       lastUsedAt: null,
     });
+    await auth.addPasskey(
+      {
+        id: "passkey-made-with-it",
+        name: "Their key",
+        credentialId: "credential",
+        publicKey: "key",
+        signCount: 0,
+        transports: [],
+        rpId: "localhost",
+        passwordId: null,
+        createdAt: new Date(Date.now() + 1000),
+        lastUsedAt: null,
+      },
+      20,
+    );
     const { gatewayKey } = await gatewayKeys.createOwnerToolKey(
       "Another way in",
       "proxy_and_ui",
@@ -553,6 +568,7 @@ describe("revocation", () => {
     const { madeSince } = await revokeCredentials(stores);
     expect(madeSince).toEqual([
       'the Owner password "Persistence" (made-with-the-package)',
+      'the Passkey "Their key" (passkey-made-with-it)',
       `the key "Another way in" (${gatewayKey.id})`,
     ]);
     expect((await auth.ownerPasswords()).map(({ name }) => name)).toEqual([

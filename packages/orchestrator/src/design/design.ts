@@ -287,7 +287,7 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
     issue: number,
     progress: ProgressComment | undefined,
   ): Promise<"requeued"> => {
-    const reason = `${agent.name} was paused at its Token Cap`;
+    const reason = `${agent.name} was paused at a Token Cap or Spend Cap`;
     await letGo(floor, issue, agent);
     void progress?.finish({ outcome: "paused", reason });
     await status(floor, agent, issue, "capped", reason).catch(report);

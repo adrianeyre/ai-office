@@ -30,7 +30,7 @@ test.describe("the first run", () => {
     // Setting the password does not sign in: the new password does.
     await expect(page).toHaveURL(/\/login$/);
     await page.getByLabel("Password").fill(ownerPassword);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(officeHeading(page)).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
 
@@ -62,7 +62,7 @@ test.describe("signing in and out", () => {
     await expect(page).toHaveURL(/\/login$/);
 
     await page.getByLabel("Password").fill(ownerPassword);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(officeHeading(page)).toBeVisible();
 
     // The session holds across pages and reloads.

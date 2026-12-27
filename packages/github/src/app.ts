@@ -8,6 +8,7 @@ import type {
   BranchComparison,
   CheckRun,
   Commit,
+  CommitStatus,
   ComparedFile,
   GitHubApp,
   InlineReviewComment,
@@ -17,8 +18,10 @@ import type {
   IssueComment,
   IssueVersion,
   LabelEvent,
+  LandedPullRequest,
   PullRequest,
   PullRequestFile,
+  Release,
   Repository,
   RepositoryClient,
   Review,
@@ -665,6 +668,25 @@ const toCheckRun = (run: {
   ...(run.app?.slug === undefined ? {} : { app: run.app.slug }),
 });
 
+const toRelease = (release: {
+  tag_name: string;
+  name: string | null;
+  body?: string | null;
+  html_url: string;
+}): Release => ({
+  tag: release.tag_name,
+  name: release.name ?? release.tag_name,
+  body: release.body ?? "",
+  htmlUrl: release.html_url,
+});
+
+const statusStates: readonly CommitStatus["state"][] = [
+  "success",
+  "pending",
+  "failure",
+  "error",
+];
+
 /** The GitHub App client, acting through GitHub's REST API. */
 /** An Octokit that authenticates each request with `authorization()`. */
 type OctokitFor = (authorization: () => Promise<string>) => Octokit;
@@ -694,6 +716,26 @@ const octokitFor =
     });
     return client;
   };
+
+/**
+ * The commits a branch itself went through to reach `head`: from it, each
+ * one's first parent, as far as `commits` (each with its first parent)
+ * goes. A pull request's own commits are on the other side of its merge.
+ */
+export function firstParents(
+  commits: ReadonlyMap<string, string | undefined>,
+  head: string,
+): Set<string> {
+  const chain = new Set<string>();
+  for (
+    let sha: string | undefined = head;
+    sha !== undefined && commits.has(sha) && !chain.has(sha);
+    sha = commits.get(sha)
+  ) {
+    chain.add(sha);
+  }
+  return chain;
+}
 
 /**
  * How a connection speaks to GitHub: a GitHub App's installation tokens,
@@ -1495,6 +1537,200 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
           }
         }
         return [...new Set(names)];
+      },
+      listCommitStatuses: async (sha) => {
+        let statuses;
+        try {
+          // Newest first.
+          statuses = await call(() =>
+            client.paginate(rest.repos.listCommitStatusesForRef, {
+              owner,
+              repo,
+              ref: sha,
+              per_page: perPage,
+            }),
+          );
+        } catch (error) {
+          if (
+            isGitHubError(error, 403) &&
+            /not accessible/i.test(error.message)
+          ) {
+            return undefined;
+          }
+          throw error;
+        }
+        const latest = new Map<string, CommitStatus>();
+        for (const { context, state, target_url } of statuses) {
+          if (!latest.has(context)) {
+            latest.set(context, {
+              context,
+              state: statusStates.find((each) => each === state) ?? "pending",
+              url: target_url === "" ? null : target_url,
+            });
+          }
+        }
+        return [...latest.values()];
+      },
+
+      listTags: async () =>
+        (
+          await call(() =>
+            client.paginate(rest.repos.listTags, {
+              owner,
+              repo,
+              per_page: perPage,
+            }),
+          )
+        ).map(({ name, commit }) => ({ name, sha: commit.sha })),
+      getTag: async (name) => {
+        try {
+          let { object } = (
+            await call(() =>
+              rest.git.getRef({ owner, repo, ref: `tags/${name}` }),
+            )
+          ).data;
+          // An annotated tag is an object of its own, marking the commit
+          // (or, rarely, another tag).
+          while (object.type === "tag") {
+            const { sha } = object;
+            object = (
+              await call(() => rest.git.getTag({ owner, repo, tag_sha: sha }))
+            ).data.object;
+          }
+          return { name, sha: object.sha };
+        } catch (error) {
+          if (isGitHubError(error, 404)) {
+            return undefined;
+          }
+          throw error;
+        }
+      },
+      createTag: async (name, sha) => {
+        const { data } = await call(() =>
+          rest.git.createRef({ owner, repo, ref: `refs/tags/${name}`, sha }),
+        );
+        return { name, sha: data.object.sha };
+      },
+      getRelease: async (tag) => {
+        try {
+          return toRelease(
+            (await call(() => rest.repos.getReleaseByTag({ owner, repo, tag })))
+              .data,
+          );
+        } catch (error) {
+          if (isGitHubError(error, 404)) {
+            return undefined;
+          }
+          throw error;
+        }
+      },
+      createRelease: async ({ tag, name, body, sha }) =>
+        toRelease(
+          (
+            await call(() =>
+              rest.repos.createRelease({
+                owner,
+                repo,
+                tag_name: tag,
+                target_commitish: sha,
+                name,
+                body,
+              }),
+            )
+          ).data,
+        ),
+      pullRequestsLanded: async (since, head) => {
+        /** Each commit in the range, with its first parent. */
+        const commits = new Map<string, string | undefined>();
+        const add = (
+          list: readonly {
+            sha: string;
+            parents: readonly { sha: string }[];
+          }[],
+        ): void => {
+          for (const { sha, parents } of list) {
+            commits.set(sha, parents[0]?.sha);
+          }
+        };
+        if (since === null) {
+          await call(() =>
+            client.paginate(
+              rest.repos.listCommits,
+              { owner, repo, sha: head, per_page: perPage },
+              ({ data }) => {
+                add(data);
+                return [];
+              },
+            ),
+          );
+        } else {
+          for (let page = 1, pages = 1; page <= pages; page += 1) {
+            const { data } = await call(() =>
+              rest.repos.compareCommitsWithBasehead({
+                owner,
+                repo,
+                basehead: `${since}...${head}`,
+                per_page: perPage,
+                page,
+              }),
+            );
+            add(data.commits);
+            pages = Math.ceil(data.total_commits / perPage);
+            if (page >= pages && commits.size !== data.total_commits) {
+              throw new GitHubError(
+                502,
+                `GitHub gave ${String(commits.size)} of the ${String(data.total_commits)} commits since ${since.slice(0, 7)}.`,
+              );
+            }
+          }
+        }
+        if (commits.size === 0) {
+          return [];
+        }
+        const chain = firstParents(commits, head);
+        const { default_branch: defaultBranch } = (
+          await call(() => rest.repos.get({ owner, repo }))
+        ).data;
+        // Oldest first and in every state, so one opened, merged or closed
+        // while the pages are read moves none of the others off a page.
+        const landed: LandedPullRequest[] = [];
+        await call(() =>
+          client.paginate(
+            rest.pulls.list,
+            {
+              owner,
+              repo,
+              state: "all",
+              sort: "created",
+              direction: "asc",
+              per_page: perPage,
+            },
+            ({ data }) => {
+              for (const pull of data) {
+                const merge = pull.merge_commit_sha;
+                if (
+                  pull.merged_at !== null &&
+                  merge !== null &&
+                  commits.has(merge) &&
+                  // One merged before the default branch was renamed has
+                  // its old name, but its merge is on the branch itself.
+                  (pull.base.ref === defaultBranch || chain.has(merge))
+                ) {
+                  landed.push({
+                    number: pull.number,
+                    title: pull.title,
+                    body: pull.body ?? "",
+                    htmlUrl: pull.html_url,
+                  });
+                }
+              }
+              return [];
+            },
+          ),
+        );
+        return [
+          ...new Map(landed.map((pull) => [pull.number, pull])).values(),
+        ].sort((a, b) => a.number - b.number);
       },
 
       securityAlerts: async (kind) => {

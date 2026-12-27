@@ -50,6 +50,7 @@ const floor = (id: string, name: string, archivedAt: string | null = null) =>
     mostAgents: 8,
     spinOffFromChat: true,
     hourlyStatusUpdates: true,
+    workHours: null,
     freshStartThreshold: 85,
     learnFromCorrections: true,
     correctionsDay: 1,

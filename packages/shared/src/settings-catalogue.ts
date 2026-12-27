@@ -144,6 +144,16 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "A weekly run proposes Guidelines from your Corrections: its day, time and tokens.",
   ),
   onFloor(
+    "floor-work-hours",
+    "Work Hours",
+    "When this Floor's Agents may start work.",
+  ),
+  onFloor(
+    "floor-spend-caps",
+    "Spend Caps",
+    "The most this Floor may spend a day and a month on AI Accounts billed by use.",
+  ),
+  onFloor(
     "guidelines",
     "Guidelines",
     "The repository's rules for Agents, and approving a changed one.",
@@ -418,9 +428,26 @@ export const officeSettingsCatalogue: readonly CataloguedSetting[] = [
     "Token Caps",
     "The Office's daily and monthly limits, and each issue's.",
   ),
+  on(
+    ai,
+    "headroom-check",
+    "Headroom Check",
+    "Holds an issue until its Token Caps can probably finish it.",
+  ),
+  on(
+    ai,
+    "spend-caps",
+    "Spend Caps",
+    "The most the Office may spend a day and a month on AI Accounts billed by use.",
+  ),
   {
     name: "Owner passwords",
     description: "Passwords and passcodes to sign in with, and API keys.",
+    path: "/api-keys",
+  },
+  {
+    name: "Passkeys",
+    description: "Sign in with your device or a security key.",
     path: "/api-keys",
   },
   {

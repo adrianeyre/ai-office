@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createExchangeRates,
   officeCostFormat,
+  officeRate,
   type ExchangeRates,
 } from "./exchange-rates.ts";
 
@@ -112,5 +113,34 @@ describe("costs the server writes itself", () => {
       table,
     )();
     expect(format(2)).toBe("$2.00");
+  });
+});
+
+describe("the rate a Spend Cap is fixed at", () => {
+  const settings = { currency: "GBP", manualRate: null } as const;
+  const rates: ExchangeRates = {
+    current: () =>
+      Promise.resolve({
+        rates: { USD: 1, GBP: 0.8 },
+        updatedAt: new Date("2026-11-12T00:00:00.000Z"),
+      }),
+  };
+  const unknown: ExchangeRates = { current: () => Promise.resolve(undefined) };
+
+  it("is the day's, or the Owner's own, and unknown while there is neither", async () => {
+    expect(await officeRate(settings, rates)).toEqual({
+      currency: "GBP",
+      rate: 0.8,
+    });
+    expect(await officeRate({ ...settings, manualRate: 0.5 }, unknown)).toEqual(
+      { currency: "GBP", rate: 0.5 },
+    );
+    expect(await officeRate(settings, unknown)).toEqual({
+      currency: "GBP",
+      rate: undefined,
+    });
+    expect(
+      await officeRate({ currency: "USD", manualRate: null }, unknown),
+    ).toEqual({ currency: "USD", rate: 1 });
   });
 });

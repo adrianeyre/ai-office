@@ -1,6 +1,7 @@
 import {
   owner,
   ownerPasswords,
+  passkeys,
   recoveryCodes,
   sessions,
   signInEvents,
@@ -21,6 +22,11 @@ export interface SessionRecord {
    */
   readonly passwordId?: string | null;
   /**
+   * The Passkey that signed in; null or absent if none did. `passwordId`
+   * is then whose it is.
+   */
+  readonly passkeyId?: string | null;
+  /**
    * When it was last used, to the minute; null or absent if not since it
    * began (A1-8).
    */
@@ -35,6 +41,26 @@ export interface OwnerPasswordRecord {
   readonly timeZone: string;
   /** Argon2id, in PHC string form. */
   readonly passwordHash: string;
+  readonly createdAt: Date;
+  readonly lastUsedAt: Date | null;
+}
+
+/** One of the Owner's Passkeys, as stored (FR-394): its public key only. */
+export interface PasskeyRecord {
+  readonly id: string;
+  readonly name: string;
+  /** The credential's id, base64url. */
+  readonly credentialId: string;
+  /** The credential's COSE public key, base64url. */
+  readonly publicKey: string;
+  /** The signature counter it last signed in with. */
+  readonly signCount: number;
+  /** How a browser reaches its authenticator. */
+  readonly transports: readonly string[];
+  /** The host it was made for. */
+  readonly rpId: string;
+  /** The further Owner password that confirmed it; null for the first. */
+  readonly passwordId: string | null;
   readonly createdAt: Date;
   readonly lastUsedAt: Date | null;
 }
@@ -120,7 +146,10 @@ export interface AuthStore {
     id: string,
     changes: Pick<OwnerPasswordRecord, "name" | "nickname" | "timeZone">,
   ): Promise<OwnerPasswordRecord | undefined>;
-  /** Removes one and ends its sessions; false if there was none. */
+  /**
+   * Removes one, with the Passkeys it confirmed, and ends its sessions;
+   * false if there was none.
+   */
   deleteOwnerPassword(id: string): Promise<boolean>;
   /**
    * Replaces an Owner password's hash, the first's for `null`, and ends
@@ -132,6 +161,28 @@ export interface AuthStore {
   ): Promise<boolean>;
   /** Notes that it signed in at `at`. */
   touchOwnerPassword(id: string, at: Date): Promise<void>;
+  /** The Owner's Passkeys, oldest first. */
+  passkeys(): Promise<PasskeyRecord[]>;
+  findPasskey(credentialId: string): Promise<PasskeyRecord | undefined>;
+  /**
+   * Adds one, unless there are `max` already or its credential is one of
+   * them; adding several at once never passes `max`.
+   */
+  addPasskey(
+    passkey: PasskeyRecord,
+    max: number,
+  ): Promise<"added" | "full" | "exists">;
+  /** Renames one; undefined if there is none. */
+  renamePasskey(id: string, name: string): Promise<PasskeyRecord | undefined>;
+  /** Removes one and ends the sessions it began; false if there was none. */
+  deletePasskey(id: string): Promise<boolean>;
+  /**
+   * Notes that it signed in at `at` with the signature counter `signCount`.
+   * Returns false, changing nothing, when the counter did not grow (it is a
+   * copy, or a replay) or the Passkey is gone; one that keeps no counter
+   * always gives 0.
+   */
+  usePasskey(id: string, signCount: number, at: Date): Promise<boolean>;
 }
 
 /** Keeps the Owner in the `owner` table and sessions in `sessions`. */
@@ -202,6 +253,68 @@ export function databaseAuthStore(db: Database): AuthStore {
         .update(ownerPasswords)
         .set({ lastUsedAt: at })
         .where(eq(ownerPasswords.id, id));
+    },
+    async passkeys() {
+      return db
+        .select()
+        .from(passkeys)
+        .orderBy(passkeys.createdAt, passkeys.id);
+    },
+    async findPasskey(credentialId) {
+      const [row] = await db
+        .select()
+        .from(passkeys)
+        .where(eq(passkeys.credentialId, credentialId))
+        .limit(1);
+      return row;
+    },
+    async addPasskey(passkey, max) {
+      return db.transaction(async (tx) => {
+        // The Owner's row is locked, so two at once are counted in turn.
+        await tx.select({ id: owner.id }).from(owner).for("update");
+        const [kept] = await tx.select({ count: count() }).from(passkeys);
+        if ((kept?.count ?? 0) >= max) {
+          return "full";
+        }
+        const added = await tx
+          .insert(passkeys)
+          .values({ ...passkey, transports: [...passkey.transports] })
+          .onConflictDoNothing({ target: passkeys.credentialId })
+          .returning({ id: passkeys.id });
+        return added.length === 1 ? "added" : "exists";
+      });
+    },
+    async renamePasskey(id, name) {
+      const [row] = await db
+        .update(passkeys)
+        .set({ name })
+        .where(eq(passkeys.id, id))
+        .returning();
+      return row;
+    },
+    async deletePasskey(id) {
+      // Its sessions go with it (ON DELETE CASCADE).
+      const deleted = await db
+        .delete(passkeys)
+        .where(eq(passkeys.id, id))
+        .returning({ id: passkeys.id });
+      return deleted.length > 0;
+    },
+    async usePasskey(id, signCount, at) {
+      // One statement, so two responses with one counter cannot both pass.
+      const used = await db
+        .update(passkeys)
+        .set({ signCount, lastUsedAt: at })
+        .where(
+          and(
+            eq(passkeys.id, id),
+            signCount === 0
+              ? eq(passkeys.signCount, 0)
+              : lt(passkeys.signCount, signCount),
+          ),
+        )
+        .returning({ id: passkeys.id });
+      return used.length === 1;
     },
     async createPasswordHash(passwordHash) {
       // The table holds one row, with id 1, so a second setup (even a
@@ -363,6 +476,7 @@ export function databaseAuthStore(db: Database): AuthStore {
 interface MemoryState {
   passwordHash?: string;
   readonly ownerPasswords: Map<string, OwnerPasswordRecord>;
+  readonly passkeys: Map<string, PasskeyRecord>;
   readonly sessions: Map<string, SessionRecord>;
   readonly signInEvents: SignInEvent[];
   totp: Omit<TotpRecord, "recoveryCodesLeft">;
@@ -377,6 +491,7 @@ export function memoryAuthStore(
   const state: MemoryState = {
     ...initial,
     ownerPasswords: new Map(),
+    passkeys: new Map(),
     sessions: new Map(),
     signInEvents: [],
     totp: { secret: null, pendingSecret: null, lastTimeStep: null },
@@ -413,6 +528,11 @@ export function memoryAuthStore(
           state.sessions.delete(sessionId);
         }
       }
+      for (const [passkeyId, passkey] of state.passkeys) {
+        if (passkey.passwordId === id) {
+          state.passkeys.delete(passkeyId);
+        }
+      }
       return Promise.resolve(state.ownerPasswords.delete(id));
     },
     replaceOwnerPassword(id, passwordHash) {
@@ -446,6 +566,63 @@ export function memoryAuthStore(
         state.ownerPasswords.set(id, { ...password, lastUsedAt: at });
       }
       return Promise.resolve();
+    },
+    passkeys() {
+      return Promise.resolve(
+        [...state.passkeys.values()].sort(
+          (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+        ),
+      );
+    },
+    findPasskey(credentialId) {
+      return Promise.resolve(
+        [...state.passkeys.values()].find(
+          (passkey) => passkey.credentialId === credentialId,
+        ),
+      );
+    },
+    addPasskey(passkey, max) {
+      const kept = [...state.passkeys.values()];
+      if (kept.length >= max) {
+        return Promise.resolve("full");
+      }
+      if (
+        kept.some(({ credentialId }) => credentialId === passkey.credentialId)
+      ) {
+        return Promise.resolve("exists");
+      }
+      state.passkeys.set(passkey.id, passkey);
+      return Promise.resolve("added");
+    },
+    renamePasskey(id, name) {
+      const passkey = state.passkeys.get(id);
+      if (passkey === undefined) {
+        return Promise.resolve(undefined);
+      }
+      const renamed = { ...passkey, name };
+      state.passkeys.set(id, renamed);
+      return Promise.resolve(renamed);
+    },
+    deletePasskey(id) {
+      for (const [sessionId, session] of state.sessions) {
+        if (session.passkeyId === id) {
+          state.sessions.delete(sessionId);
+        }
+      }
+      return Promise.resolve(state.passkeys.delete(id));
+    },
+    usePasskey(id, signCount, at) {
+      const passkey = state.passkeys.get(id);
+      if (
+        passkey === undefined ||
+        (signCount === 0
+          ? passkey.signCount !== 0
+          : signCount <= passkey.signCount)
+      ) {
+        return Promise.resolve(false);
+      }
+      state.passkeys.set(id, { ...passkey, signCount, lastUsedAt: at });
+      return Promise.resolve(true);
     },
     createPasswordHash(passwordHash) {
       if (state.passwordHash !== undefined) {

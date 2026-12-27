@@ -3,8 +3,10 @@ import {
   apiKeyLoginRequestSchema,
   loginRequestSchema,
   loginResponseSchema,
+  type PasskeyAssertion,
 } from "@ai-office/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Fingerprint } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
@@ -15,6 +17,7 @@ import { Label } from "@/components/ui/label.tsx";
 
 import { browser, postJson, readApiError } from "./api.ts";
 import { CodeForm } from "./code-form.tsx";
+import { passkeyBrowser, passkeyProblem } from "./passkey-browser.ts";
 import { sessionLength } from "./session-length.ts";
 import { SignedOutFrame } from "./signed-out-frame.tsx";
 import {
@@ -27,8 +30,9 @@ type FormValues = z.infer<typeof loginRequestSchema>;
 
 /**
  * The login page (PRD FR-2): the password, then, when TOTP is on (FR-3),
- * a code from the authenticator app or a recovery code. Or an API key
- * whose access is the AI proxy and UI, made in API Key Management. Just
+ * a code from the authenticator app or a recovery code. Or a Passkey, where
+ * the browser has them, which needs neither (FR-398). Or an API key whose
+ * access is the AI proxy and UI, made in API Key Management. Just
  * signed out everywhere, it says once what still signs in (A1-3).
  */
 export function LoginPage() {
@@ -183,15 +187,22 @@ function ApiKeyStep({ onPassword }: { onPassword: () => void }) {
 
 /** What still signs in after signing out everywhere, by name. */
 function StillSignInNotice({ stillSignIn }: { stillSignIn: StillSignIn }) {
+  // Passkeys are named only where there are any; the others always are.
   const groups = [
     ["still-sign-in-passwords", "Owner passwords", stillSignIn.passwords],
+    ...(stillSignIn.passkeys.length === 0
+      ? []
+      : ([
+          ["still-sign-in-passkeys", "Passkeys", stillSignIn.passkeys],
+        ] as const)),
     ["still-sign-in-api-keys", "API keys with UI access", stillSignIn.apiKeys],
   ] as const;
   return (
     <div role="status" className="mb-4 space-y-2 rounded-md border p-3 text-sm">
       <p className="font-medium">You are signed out everywhere.</p>
       <p>
-        Signing out removes no password and no API key. These still sign in:
+        Signing out removes no password, passkey or API key. These still sign
+        in:
       </p>
       {groups.map(([id, title, names]) => (
         <div key={id}>
@@ -226,6 +237,7 @@ function PasswordStep({
   onApiKey: () => void;
 }) {
   const [problem, setProblem] = useState<string | undefined>(notice);
+  const [usingPasskey, setUsingPasskey] = useState(false);
   const {
     register,
     handleSubmit,
@@ -257,6 +269,36 @@ function PasswordStep({
     setProblem(error.message ?? "Signing in failed.");
     resetField("password");
     setFocus("password");
+  };
+
+  /** Signs in with a Passkey; resolves with what went wrong, if it did. */
+  const signInWithPasskey = async (): Promise<string | undefined> => {
+    const failed = "Signing in failed.";
+    const asked = await postJson("/api/login/passkey/options", {});
+    if (!asked.ok) {
+      return (await readApiError(asked)).message ?? failed;
+    }
+    let answer: PasskeyAssertion;
+    try {
+      answer = await passkeyBrowser.get(await asked.json());
+    } catch (error) {
+      return passkeyProblem(error, "signing in");
+    }
+    const response = await postJson("/api/login/passkey", { response: answer });
+    if (!response.ok) {
+      return (await readApiError(response)).message ?? failed;
+    }
+    browser.load("/");
+    return undefined;
+  };
+  const signInByPasskey = async () => {
+    setProblem(undefined);
+    setUsingPasskey(true);
+    try {
+      setProblem(await signInWithPasskey());
+    } finally {
+      setUsingPasskey(false);
+    }
   };
 
   return (
@@ -298,6 +340,19 @@ function PasswordStep({
         >
           {isSubmitting ? "Signing in…" : "Sign in"}
         </Button>
+        {passkeyBrowser.supported() && (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            pending={usingPasskey}
+            disabled={isSubmitting || usingPasskey}
+            onClick={() => void signInByPasskey()}
+          >
+            <Fingerprint aria-hidden />
+            {usingPasskey ? "Follow your browser…" : "Sign in with a passkey"}
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"

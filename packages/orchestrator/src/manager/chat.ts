@@ -178,6 +178,8 @@ import type {
 // "complete issues 1 to 5" hands the Manager a Batch (FR-25), whose Plan
 // `carryOut` drafts, answering with the Plan; "skip 4" and "move 5 up"
 // change the Batch holding the issue, answering with its new version.
+// "release" has a release proposed (Releases PRD, FR-380): only as a
+// command, so nothing the Manager's Model says proposes or approves one.
 // "/skill-name [arguments]" runs one of the Floor's Skills (FR-74): its
 // instructions are loaded into the Manager's prompt for the rest of the
 // conversation, and the Model answers. The Manager may also choose one of
@@ -462,6 +464,8 @@ export interface ManagerChatOptions {
   readonly carryOut?: (
     floorId: string,
     command: ManagerCommand,
+    /** The Owner's message that gave it. */
+    messageId: number,
   ) => Promise<string | undefined>;
   /**
    * Writes the Floor's status report in answer to the Owner's message
@@ -810,6 +814,7 @@ const notYet: Record<ManagerCommandKind, string> = {
   pause: "Pausing a Floor is not available yet, so nothing changed.",
   resume: "Pausing a Floor is not available yet, so nothing changed.",
   report: "Status reports are not available here, so none was written.",
+  release: "Releases are not available here, so none was proposed.",
 };
 
 const reasonOf = (error: unknown): string =>
@@ -3296,6 +3301,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
    * pausing, resuming and ending it, and recording the Owner's answers.
    */
   const grillingOutcome = async (
+    floor: FloorRecord,
     route: GrillingRoute,
     message: ChatMessageRecord,
     manager: AgentRecord,
@@ -3470,7 +3476,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
           .join(" "),
       );
     }
-    if (readManagerCommand(message.text).kind !== "message") {
+    if (readManagerCommand(message.text, floor).kind !== "message") {
       return "continue";
     }
     // A question about the round is the Model's to answer; once every
@@ -3592,7 +3598,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
       if (route !== undefined && noSkill === undefined) {
         let outcome: GrillingOutcome;
         try {
-          outcome = await grillingOutcome(route, message, manager, ran);
+          outcome = await grillingOutcome(floor, route, message, manager, ran);
         } catch (error) {
           busy.delete(floorId);
           throw error;
@@ -3791,7 +3797,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
       }
       const reading =
         ran === undefined
-          ? readManagerCommand(message.text)
+          ? readManagerCommand(message.text, floor)
           : ({ kind: "message" } as const);
       if (reading.kind !== "message") {
         try {
@@ -3830,7 +3836,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
           const { command, understood } = reading;
           let done: string | undefined;
           try {
-            done = await options.carryOut?.(floorId, command);
+            done = await options.carryOut?.(floorId, command, message.id);
           } catch (error) {
             const reply = await keep({
               ...answered,

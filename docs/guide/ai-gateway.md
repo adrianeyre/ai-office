@@ -110,7 +110,8 @@ options), and the answer gives each question's.
 
 Every request through the Gateway is recorded with an estimated cost in US
 dollars (`gateway_requests.estimated_cost_usd`; PRD FR-43), for
-information only: Token Caps count tokens, never dollars (FR-31). It is
+information only as far as Token Caps go, which count tokens, never
+dollars (FR-31); [Spend Caps](#spend-caps) count it. It is
 each token type at its own price per million tokens (input, output, cache
 writes and cache reads) for the Model the caller asked for, or null when
 that Model has no price or the response counted no tokens.
@@ -175,6 +176,81 @@ circulating ISO 4217 currency).
   `setting:currency`, not in a column of `office_settings`, so adding it
   did not change the schema.
 
+### Spend Caps
+
+A **Spend Cap** limits what a day or a month of requests may cost
+(Capacity and forecasts PRD, FR-244 to FR-249). It covers only requests
+to AI Accounts **billed by use**: API keys, AWS Bedrock and Google Vertex
+AI, and compatible endpoints. Subscriptions never count and are never
+refused: Claude, ChatGPT, Grok and Gemini sign-ins, Qwen's,
+[coding plans](#coding-plans) and Ollama's accounts.
+
+**Costs are estimates.** Each is the request's
+[estimated cost](#model-prices-and-estimated-costs), from known prices
+and the tokens the answer counted. It is not the AI Provider's bill, which
+can differ (discounts, taxes, tools billed apart), so keep the AI
+Provider's own limits as well if a bill must never pass an amount.
+
+- **Whose.** The Office's caps, in AI Settings' **Spend Caps** card, cover
+  every request billed by use: every Floor's, the Communications Agent's
+  and the Owner's own tools', prompt-cache keep-alives included. A Floor's
+  own, in its settings, cover its own work. Both apply. There are none
+  until the Owner sets one.
+- **When.** Daily caps start again at midnight and monthly ones on the
+  first, in the Office's time zone (the Owner's, in General Settings),
+  through clock changes. (Token Caps' days are UTC.)
+- **In which currency.** The Owner gives a cap in the office's
+  [currency](#the-currency-costs-are-shown-in). It is turned into US
+  dollars at that day's rate (or the Owner's own rate) and kept so: a
+  later exchange rate never moves it. The card shows both. While no rate
+  is known, a cap can be set only in US dollars.
+- **At a cap**, requests go to subscriptions where one can serve them, in
+  Combos too. Otherwise they are refused as at a Token Cap: `403` in the
+  format of the API they came to, with the header
+  `x-ai-office-refusal: spend_cap` and a message saying which cap. Nothing
+  is sent to the AI Provider. A request forced to an AI Account billed by
+  use is refused, not moved.
+- **A little over.** What a request costs is known only once it is
+  answered, so those already running at the cap finish. However many are
+  sent at once, spending passes a cap by no more than what those running
+  cost.
+- **Models with no price.** Their cost cannot be counted, so while a Spend
+  Cap applies, a request billed by use for one is refused (with the same
+  header), asking for a price under
+  [Model prices](#model-prices-and-estimated-costs). Give a Model that
+  costs nothing, on your own endpoint say, a price of 0. Or turn on
+  **Allow Models with no known price**: they are then served, and shown
+  beside each cap as **uncounted**.
+- **Notices.** At 80% of a cap the Owner gets a "Spend Cap warning"
+  Notice; at 100% "Spend Cap reached", offering **Raise cap** and **Resume
+  tomorrow** (**Resume next month** for a monthly cap). Each is raised
+  once per cap and period.
+- **Paused Agents.** An Agent whose call is refused at a cap is paused, as
+  at a Token Cap ([Enforcement](floors-and-agents.md#enforcement)): it
+  pushes what it has, its issue goes back to the queue, and no work starts
+  for it. An Agent a subscription serves works on. **Raise cap** doubles
+  the cap (or makes it what is spent plus the old cap, if that is more),
+  at the rate it was set at, and lets the Agents paused at it carry on at
+  once; so does raising or removing it in settings. **Resume tomorrow**
+  and **Resume next month** let them carry on by themselves when the cap
+  starts again, as does dismissing the Notice.
+- **What was spent** is in AI Settings, each Floor's settings and
+  [Analytics](#analytics), beside each cap. It is counted in memory from
+  each request as it finishes, starting from the request history, which
+  always keeps the current month.
+- **API** (signed-in sessions): `GET /api/office/spend-caps` answers every
+  cap with what is spent against it. `PUT /api/office/spend-caps` with
+  `{"daily","monthly","unpricedModels"}` and
+  `PUT /api/floors/:floorId/spend-caps` with `{"daily","monthly"}` set
+  them, each `{"amount","currency"}`, or null for none. A cap sent as it
+  stands keeps its limit in US dollars. Each change is a `config.changed`
+  event (`spendCaps.daily`, `spendCaps.monthly`,
+  `spendCaps.unpricedModels`) with both amounts, and Spend Caps are in the
+  [configuration export](running.md#configuration-export-and-import). They
+  are kept in `spend_caps`, and the Agents paused at them in
+  `spend_cap_pauses`; `gateway_requests.billed_by_use` marks the requests
+  they count.
+
 ### Analytics
 
 **Analytics** in the web app (`/analytics`) holds the Gateway's dashboards
@@ -199,6 +275,8 @@ days (by the day), in UTC. The range is kept in the address
 - **Insights**: the top consumers (Agents and Owner tools, by tokens and
   their share), and the AI Accounts close to their limits (a usage window
   at 80% or more, or held back now).
+- **[Spend Caps](#spend-caps)**: what was spent so far against each one,
+  the Office's and each Floor's, in its own currency and in US dollars.
 - **Breakdown** by AI Account, AI Provider (from the Model), Model, Floor,
   Agent, issue or Owner tool: the ten that used the most tokens (the rest
   as "Other"), and a table of all of them.
@@ -612,7 +690,7 @@ How the Gateway answers a page:
   to an AI Provider, and without a CORS grant. An Agent's, the
   Communications Agent's and the Terminal's keys never allow one.
 - **Every answer** to a request whose key allows its origin, refusals and
-  errors included (a `503` with no AI Account, a Token Cap's `403`, a
+  errors included (a `503` with no AI Account, a Token or Spend Cap's `403`, a
   `404`, a streamed answer), carries `Access-Control-Allow-Origin` its
   origin, `Vary: Origin` and `Access-Control-Expose-Headers: retry-after,
   request-id, x-request-id, x-ai-office-refusal`, so the page can read why
@@ -1270,8 +1348,9 @@ off by default. With it on, the AI Gateway keeps active Agents' caches warm:
 - **Only active sessions.** A session whose Agent has asked nothing of its
   own for the **idle time** (30 minutes by default, 5 to 480) is let go. So is
   one whose cache expired before it could be kept warm (a request then would
-  write it anew), one whose keep-alive was not served, and one whose Agent is
-  paused at a Token Cap. An Agent whose own requests keep its cache warm
+  write it anew), one whose keep-alive was not served, one whose Agent is
+  paused at a Token Cap, and one on an AI Account billed by use at a
+  [Spend Cap](#spend-caps). An Agent whose own requests keep its cache warm
   is never sent one. Its next request starts its session again. Sessions are kept in
   memory, so a restart lets them all go.
 - **Bounded per account.** Each AI Account is sent at most the Owner's number

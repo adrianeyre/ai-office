@@ -63,6 +63,7 @@ describe("databaseRequestLog against Postgres 18", () => {
         pullRequest: 7,
         estimatedCostUsd: 0.000231,
         keepAlive: false,
+        billedByUse: false,
         timeToFirstByteMs: 300,
         requestHeaders: {
           "x-api-key": "[REDACTED]",

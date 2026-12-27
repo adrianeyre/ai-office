@@ -28,10 +28,13 @@ afterAll(async () => {
 const openByIntent: Readonly<Record<string, string>> = {
   // FR-2: the setup screen, until a password exists (then a 404).
   "POST /api/setup": "setup",
-  // FR-2: the login page's API, and its two other ways in.
+  // FR-2: the login page's API, and its other ways in.
   "POST /api/login": "sign-in",
   "POST /api/login/totp": "sign-in",
   "POST /api/login/api-key": "sign-in",
+  // FR-398: a Passkey's challenge, and the challenge signed.
+  "POST /api/login/passkey/options": "sign-in",
+  "POST /api/login/passkey": "sign-in",
   // FR-2 and FR-47: compose's health check.
   "GET /health": "public",
   "HEAD /health": "public",

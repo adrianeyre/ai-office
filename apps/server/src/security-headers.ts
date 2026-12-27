@@ -61,6 +61,9 @@ export function securityHeaders({
     // No address in AI Office reaches another site (GitHub, through a
     // link); its own requests keep theirs.
     "referrer-policy": "same-origin",
+    // Passkeys are made and used by AI Office's own pages alone (FR-402).
+    "permissions-policy":
+      "publickey-credentials-create=(self), publickey-credentials-get=(self)",
     ...(https
       ? { "strict-transport-security": `max-age=${String(hstsMaxAgeSeconds)}` }
       : {}),

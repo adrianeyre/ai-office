@@ -233,6 +233,37 @@ const edits: Readonly<
     read: "/api/office/token-caps",
     body: { daily: 2_000_000, monthly: 30_000_000 },
   }),
+  headroomCheck: put("/api/office/headroom-check", { headroomCheck: false }),
+  officeSpendCaps: async (setup) => {
+    await ok(setup, "PUT", "/api/office/spend-caps", {
+      daily: { amount: 10, currency: "USD" },
+      monthly: null,
+      unpricedModels: false,
+    });
+    return {
+      method: "PUT",
+      route: "/api/office/spend-caps",
+      read: "/api/office/spend-caps",
+      body: {
+        daily: { amount: 25, currency: "USD" },
+        monthly: { amount: 300, currency: "USD" },
+        unpricedModels: true,
+      },
+    };
+  },
+  floorSpendCaps: async (setup) => {
+    await ok(setup, "PUT", "/api/floors/web-shop/spend-caps", {
+      daily: null,
+      monthly: { amount: 40, currency: "USD" },
+    });
+    return {
+      method: "PUT",
+      route: "/api/floors/:floorId/spend-caps",
+      url: "/api/floors/web-shop/spend-caps",
+      read: "/api/office/spend-caps",
+      body: { daily: { amount: 5, currency: "USD" }, monthly: null },
+    };
+  },
   retention: async (setup) => {
     const now = await ok<Record<string, number>>(
       setup,
@@ -498,6 +529,7 @@ const edits: Readonly<
         mostAgents: 30,
         spinOffFromChat: false,
         hourlyStatusUpdates: false,
+        workHours: [{ day: 1, from: "19:00", to: "07:00" }],
         learnFromCorrections: false,
         correctionsDay: 5,
         correctionsTime: "17:30",
@@ -663,6 +695,7 @@ const notPutBack: readonly string[] = [
   // Unsupported: the Owner's credentials and ways to sign in.
   "PATCH /api/gateway-keys/:keyId",
   "PUT /api/owner-passwords/:passwordId",
+  "PUT /api/passkeys/:passkeyId",
   "PUT /api/gateway-keys/:keyId/profile",
   "PUT /api/google/client",
   "PUT /api/office/backups/settings",
@@ -675,7 +708,7 @@ const notPutBack: readonly string[] = [
 /** What a page reads, without what changes by itself. */
 const readBack = async (setup: Setup, url: string): Promise<string> =>
   JSON.stringify(await ok(setup, "GET", url), (key, value: unknown) =>
-    key === "updatedAt" ? undefined : value,
+    key === "updatedAt" || key === "setAt" ? undefined : value,
   );
 
 describe("Put back", () => {

@@ -102,6 +102,50 @@ const reachedIn = (use: Record<CapPeriod, CapUse>): CapPeriod | undefined =>
 export const raisedCap = (cap: number, used: number): number =>
   Math.min(Math.max(cap * 2, used + cap), Number.MAX_SAFE_INTEGER);
 
+/**
+ * Raises the cap in force for an Agent's work: the issue's own, or else the
+ * Agent's, so the office's or the Floor's cap stays as it is for the other
+ * Agents and this one gets its own.
+ */
+export async function raiseCapInForce(
+  options: Pick<CapEnforcementOptions, "agents"> & {
+    readonly caps: Pick<TokenCapService, "issueCaps" | "setIssueCaps">;
+    readonly events: Pick<EventBus, "publish">;
+  },
+  work: {
+    readonly floorId: string;
+    readonly agentId: string;
+    readonly issue: number | null;
+    readonly period: CapPeriod;
+  },
+  level: CapLevel,
+  raised: number,
+): Promise<void> {
+  const { caps, agents, events } = options;
+  const { floorId, agentId, issue, period } = work;
+  if (level === "issue" && issue !== null) {
+    const current = await caps.issueCaps(floorId, issue);
+    await caps.setIssueCaps(floorId, issue, { ...current, [period]: raised });
+    return;
+  }
+  const agent = (await agents.list(floorId)).find(({ id }) => id === agentId);
+  if (agent === undefined) {
+    throw new Error("The Agent is no longer on its Floor.");
+  }
+  const result = await agents.update({
+    ...agent,
+    tokenCaps: { ...agent.tokenCaps, [period]: raised },
+  });
+  if (result !== "updated") {
+    throw new Error(`The Agent's cap could not be raised (${result}).`);
+  }
+  await events.publish(
+    configChanged({ scope: "agent", floorId, agentId }, [
+      settingChange(`tokenCaps.${period}`, agent.tokenCaps[period], raised),
+    ]),
+  );
+}
+
 /** The resume action for a period's cap. */
 const resumeAction = (period: CapPeriod): NoticeAction =>
   period === "daily"
@@ -330,45 +374,12 @@ export function createCapEnforcement(
         // Resumed first, so the cap's change finds nothing to resume.
         await resume(record);
         try {
-          if (record.level === "issue" && record.issue !== null) {
-            const current = await caps.issueCaps(record.floorId, record.issue);
-            await caps.setIssueCaps(record.floorId, record.issue, {
-              ...current,
-              [record.period]: raised,
-            });
-          } else {
-            // The office's or the Floor's cap stays as it is for the other
-            // Agents: this Agent gets its own.
-            const agent = await agentOf(record.floorId, record.agentId);
-            if (agent === undefined) {
-              throw new Error("The Agent is no longer on its Floor.");
-            }
-            const result = await agents.update({
-              ...agent,
-              tokenCaps: { ...agent.tokenCaps, [record.period]: raised },
-            });
-            if (result !== "updated") {
-              throw new Error(
-                `The Agent's cap could not be raised (${result}).`,
-              );
-            }
-            await events.publish(
-              configChanged(
-                {
-                  scope: "agent",
-                  floorId: record.floorId,
-                  agentId: record.agentId,
-                },
-                [
-                  settingChange(
-                    `tokenCaps.${record.period}`,
-                    agent.tokenCaps[record.period],
-                    raised,
-                  ),
-                ],
-              ),
-            );
-          }
+          await raiseCapInForce(
+            { caps, agents, events },
+            record,
+            record.level,
+            raised,
+          );
         } catch (error) {
           // Still paused, and the Notice stays.
           await save(record);

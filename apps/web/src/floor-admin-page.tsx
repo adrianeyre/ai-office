@@ -56,8 +56,10 @@ import {
   hourlyStatusUpdatesHint,
   hourlyStatusUpdatesLabel,
 } from "./hourly-status-setting.tsx";
+import { FloorSpendCapsCard } from "./spend-caps.tsx";
 import { sessionQuery } from "./session.ts";
 import { floorTokenUsageQuery } from "./token-caps.tsx";
+import { WorkHoursCard } from "./work-hours-card.tsx";
 import { brokenBranch, wallBoardQuery } from "./wall-board.ts";
 
 // The Floor admin (PRD FR-66): the Floor's settings (FR-7), required
@@ -68,7 +70,7 @@ import { brokenBranch, wallBoardQuery } from "./wall-board.ts";
 // (FR-24); and its Guidelines, approved or awaiting the Owner's approval
 // (Guidelines, Specs and Hooks PRD, FR-103, FR-111), and its Hooks
 // (FR-118 to FR-121), and its Recurring Goals (Scorecards PRD, FR-136 to
-// FR-141).
+// FR-141), and its Work Hours (Capacity and forecasts PRD, FR-236).
 
 /** The settings form's fields, as typed: numbers are text until saved. */
 interface FormValues {
@@ -1153,6 +1155,12 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
           </Link>
         </CardContent>
       </Card>
+      <SettingsPlace id="floor-work-hours">
+        <WorkHoursCard floor={floor} />
+      </SettingsPlace>
+      <SettingsPlace id="floor-spend-caps">
+        <FloorSpendCapsCard floor={floor} />
+      </SettingsPlace>
       <GuidelinesCard floor={floor} />
       <HooksCard floor={floor} />
       <RecurringGoalsCard floor={floor} />

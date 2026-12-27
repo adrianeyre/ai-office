@@ -8,6 +8,7 @@ import {
   type ManagerChat,
   type ManagerChatMessage,
   type ManagerChatTask,
+  type ReleaseProposal,
 } from "@ai-office/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -97,6 +98,7 @@ const floor = {
   mostAgents: 8,
   spinOffFromChat: true,
   hourlyStatusUpdates: true,
+  workHours: null,
   freshStartThreshold: 85,
   learnFromCorrections: true,
   correctionsDay: 1,
@@ -772,6 +774,220 @@ describe("the Manager chat", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       'The Floor "Web shop" is archived.',
     );
+  });
+  // A release proposal's card (Releases PRD, FR-385 to FR-393).
+  describe("a release proposal", () => {
+    const proposal: ReleaseProposal = {
+      id: 5,
+      repository: "adrianeyre/web-shop",
+      state: "open",
+      version: "v1.5.0",
+      lastVersion: "v1.4.2",
+      commitSha: "a".repeat(40),
+      branch: "main",
+      notes: "## Features\n\n- feat: guest checkout",
+      pullRequests: 2,
+      workflows: [],
+      checks: { state: "passed", problems: [], statusesRead: true },
+      createdAt: "2026-10-09T12:00:00.000Z",
+    };
+    const failing: ReleaseProposal["checks"] = {
+      state: "failed",
+      problems: [
+        { name: "tests", outcome: "failed", url: "https://github.com/run/1" },
+      ],
+      statusesRead: true,
+    };
+
+    /** The Floor has `initial` open, and `answer` to approving it. */
+    function stubRelease(
+      initial: ReleaseProposal | null,
+      answer: () => Response = () =>
+        Response.json({ version: "v2.0.0", url: "https://github.com/r" }),
+    ) {
+      const server = { proposal: initial };
+      stubServer(chatOf([]));
+      routes = (url, init) => {
+        if (url === "/api/floors/web-shop/release") {
+          return Response.json(server);
+        }
+        const action = /^\/api\/floors\/web-shop\/release\/5\/(\w+)$/.exec(
+          url,
+        )?.[1];
+        if (action === undefined) {
+          return undefined;
+        }
+        posts.push({
+          url,
+          body: JSON.parse(init?.body as string),
+          csrf: new Headers(init?.headers).get("x-csrf-token"),
+        });
+        const response = action === "approve" ? answer() : Response.json({});
+        if (response.ok) {
+          server.proposal = null;
+        }
+        return response;
+      };
+      return server;
+    }
+    const card = () =>
+      screen.findByRole("form", { name: /^Release adrianeyre\/web-shop/ });
+    const approveButton = async () => {
+      const button = await screen.findByRole("button", { name: "Approve" });
+      await waitFor(() => {
+        expect(button).toHaveProperty("disabled", false);
+      });
+      return button;
+    };
+
+    it("is approved with the version and notes as the Owner left them", async () => {
+      const user = userEvent.setup();
+      stubRelease(proposal);
+      renderPage();
+      const form = await card();
+      expect(form.textContent).toContain("After v1.4.2, with 2 pull requests");
+      expect(form.textContent).toContain("aaaaaaa");
+      expect(form.textContent).toContain("Every check on it has passed.");
+      expect(screen.queryByLabelText("Release anyway")).toBeNull();
+
+      const version = screen.getByLabelText("Version");
+      await user.clear(version);
+      await user.type(version, "two");
+      expect(screen.getByRole("button", { name: "Approve" })).toHaveProperty(
+        "disabled",
+        true,
+      );
+      await user.clear(version);
+      await user.type(version, "2.0.0");
+      expect(form.textContent).toContain("Its tag will be v2.0.0.");
+      fireEvent.change(screen.getByLabelText("Notes, in Markdown"), {
+        target: { value: "Our biggest yet." },
+      });
+      // Nothing is sent before Approve.
+      expect(posts).toEqual([]);
+      await user.click(await approveButton());
+      await waitFor(() => {
+        expect(screen.queryByRole("form", { name: /^Release/ })).toBeNull();
+      });
+      expect(posts).toEqual([
+        {
+          url: "/api/floors/web-shop/release/5/approve",
+          body: {
+            version: "2.0.0",
+            notes: "Our biggest yet.",
+            releaseAnyway: false,
+          },
+          csrf: "csrf",
+        },
+      ]);
+    });
+
+    it("is discarded", async () => {
+      const user = userEvent.setup();
+      stubRelease(proposal);
+      renderPage();
+      await card();
+      await approveButton();
+      await user.click(screen.getByRole("button", { name: "Discard" }));
+      await waitFor(() => {
+        expect(screen.queryByRole("form", { name: /^Release/ })).toBeNull();
+      });
+      expect(posts.map(({ url }) => url)).toEqual([
+        "/api/floors/web-shop/release/5/discard",
+      ]);
+    });
+
+    it("offers Release anyway once a check has failed, keeping what was typed", async () => {
+      const user = userEvent.setup();
+      const answers = [
+        Response.json(
+          { error: "checks_failing", message: '"tests" failed.' },
+          { status: 409 },
+        ),
+        Response.json({ version: "v1.5.0", url: "https://github.com/r" }),
+      ];
+      const server = stubRelease(
+        proposal,
+        () => answers.shift() ?? Response.json({}, { status: 500 }),
+      );
+      renderPage();
+      await card();
+      fireEvent.change(screen.getByLabelText("Notes, in Markdown"), {
+        target: { value: "Edited." },
+      });
+      // It fails after the card was shown: approving reads it again.
+      server.proposal = { ...proposal, checks: failing };
+      await user.click(await approveButton());
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        '"tests" failed.',
+      );
+      const anyway = await screen.findByLabelText("Release anyway");
+      expect(
+        screen.getByRole("link", { name: "tests" }).getAttribute("href"),
+      ).toBe("https://github.com/run/1");
+      await user.click(anyway);
+      await user.click(await approveButton());
+      await waitFor(() => {
+        expect(posts).toHaveLength(2);
+      });
+      expect(posts.map(({ body }) => body)).toEqual([
+        { version: "v1.5.0", notes: "Edited.", releaseAnyway: false },
+        { version: "v1.5.0", notes: "Edited.", releaseAnyway: true },
+      ]);
+    });
+
+    it("that stopped halfway can only be finished as approved, or discarded", async () => {
+      stubRelease({
+        ...proposal,
+        state: "publishing",
+        workflows: [".github/workflows/publish.yml"],
+      });
+      renderPage();
+      const form = await card();
+      expect(form.textContent).toContain("v1.5.0 was approved");
+      expect(form.textContent).toContain(
+        "Its tag will start .github/workflows/publish.yml.",
+      );
+      expect(screen.getByLabelText("Version")).toHaveProperty("readOnly", true);
+      expect(screen.getByLabelText("Notes, in Markdown")).toHaveProperty(
+        "readOnly",
+        true,
+      );
+      screen.getByRole("button", { name: "Approve again" });
+    });
+
+    it("appears when asked for, and its release is linked in the chat", async () => {
+      const server = stubRelease(null);
+      renderPage();
+      await screen.findByRole("log", { name: "Manager chat" });
+      await waitFor(chatStream);
+      expect(screen.queryByRole("form", { name: /^Release/ })).toBeNull();
+      server.proposal = proposal;
+      act(() => {
+        chatStream().send({
+          type: "message",
+          message: {
+            ...message(2, "command", "I propose v1.5.0."),
+            command: { kind: "release" },
+          },
+        });
+      });
+      await card();
+      server.proposal = null;
+      const url = "https://github.com/adrianeyre/web-shop/releases/tag/v1.5.0";
+      act(() => {
+        chatStream().send({
+          type: "message",
+          message: message(3, "progress", `Released v1.5.0: ${url}`),
+        });
+      });
+      expect(
+        (await screen.findByRole("link", { name: url })).getAttribute("href"),
+      ).toBe(url);
+      await waitFor(() => {
+        expect(screen.queryByRole("form", { name: /^Release/ })).toBeNull();
+      });
+    });
   });
 });
 

@@ -824,6 +824,9 @@ Settled during design review (2026-10-08):
   - Six PRDs are ready to build: Merge Watch, Undo a settings change, Learning from corrections, Capacity and forecasts, Seeing the change, and Backups. Ten more features are agreed in outline.
   - AI Office prepares a revert and the Owner merges it (ADR 0024). Previews are served from a domain of their own (ADR 0025). Backups are encrypted with a passphrase of their own (ADR 0026).
   - Estimates come from past work of the same Size, never from a model.
+- **Releases and Passkeys** (added 2026-12-26):
+  - A release's version comes from Conventional Commits. A repository that releases from CI is refused, and a broken default branch stops a release unless the Owner overrides it ([Releases](./releases.md)).
+  - A Passkey replaces the password and the second factor. Password sign-in stays on, and a Passkey made for another address is kept but cannot be used ([Passkey sign-in](./passkeys.md)).
 - **MCP Servers** (added 2026-12-26): outside tools for Agents move out of the later features into a PRD of their own, and cover API keys too. Calls go through the AI Gateway to servers hosted elsewhere, with one sign-in per server (ADR 0027). Access is per Agent and per API key; allow, ask or off is per tool; everything starts off.
 - **Joint Batches, Skill history and the duplicate check** (added 2026-12-26): the first of the later features to be built. A Joint Batch works one Goal across up to three Floors as one Batch per Floor, its Plan always waiting for the Owner (ADR 0028); the 20 newest past versions of a Skill are kept; an issue that looks like a duplicate, or already fixed, waits for the Owner at triage.
 - **Out of scope for now:** multiple users, issues that span repositories, signed commits, 3D on phones, acting on Notices from outside AI Office, non-Floor repositories, issues from other authors.

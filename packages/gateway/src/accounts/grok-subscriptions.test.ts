@@ -182,6 +182,7 @@ const cases: Case[] = [
         apiFormat: "openai",
         apiPath: "/v1",
         authorization: "bearer",
+        billedByUse: false,
         betas: [],
       });
       for (const agentTool of [null, "Claude Code", "Codex"] as const) {

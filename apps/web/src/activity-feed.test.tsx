@@ -145,6 +145,7 @@ const floor = (id: string) => ({
   mostAgents: 8,
   spinOffFromChat: true,
   hourlyStatusUpdates: true,
+  workHours: null,
   freshStartThreshold: 85,
   learnFromCorrections: true,
   correctionsDay: 1,
@@ -1513,6 +1514,28 @@ describe("event text", () => {
       ),
     ).toBe(
       'The Hook "Migration check" did not run on PR #14: it has made all the runs it may this hour.',
+    );
+  });
+
+  it("names the Spend Caps a change is of, in both currencies", () => {
+    expect(
+      describeEvent({
+        type: "config.changed",
+        version: 1,
+        scope: "office",
+        keys: ["spendCaps.monthly", "spendCaps.unpricedModels"],
+        changes: [
+          {
+            key: "spendCaps.monthly",
+            before: null,
+            after: { amount: 100, currency: "GBP", limitUsd: 125 },
+          },
+          { key: "spendCaps.unpricedModels", before: false, after: true },
+        ],
+        by: { kind: "system" },
+      }),
+    ).toMatch(
+      /monthly Spend Cap .* → £100\.00 \(US\$125\.00\).*Models with no price under Spend Caps/,
     );
   });
 

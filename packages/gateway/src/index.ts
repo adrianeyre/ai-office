@@ -67,6 +67,7 @@ export {
   type UsageRefreshReport,
   type WindowRefreshReport,
 } from "./accounts/accounts.ts";
+export { accountAvailable, type Availability } from "./accounts/available.ts";
 export {
   anthropicOAuth,
   authorizationUrl,
@@ -183,6 +184,18 @@ export {
   type SealedBodies,
   type StoredRequest,
 } from "./history/store.ts";
+export {
+  isUncounted,
+  spendingSince,
+  type SpendingRow,
+} from "./history/spending.ts";
+export {
+  countingSpend,
+  SpendRefusedError,
+  type GatewaySpendCaps,
+  type SpendGate,
+  type SpendRefusal,
+} from "./spend.ts";
 export { autoRefreshModel } from "./limits/auto-refresh.ts";
 export {
   balanceSourceOf,
