@@ -66,17 +66,22 @@ const penTestCompose = parse(
 const runnerCompose = parse(
   await read("docker/runner/compose.yml"),
 ) as ComposeFile;
-/** Every compose file that starts Previews: a Runner runs none. */
-const previewComposeFiles = {
+/** The office's own compose files: a Runner has no Previews or Coder Trials. */
+const officeFiles = {
   "docker-compose.yml": compose,
   "docker-compose.dev.yml": devCompose,
   "docker/pen-test/compose.yml": penTestCompose,
 };
 /** Every compose file AI Office ships that starts sandboxes, by path. */
 const composeFiles = {
-  ...previewComposeFiles,
+  ...officeFiles,
   "docker/runner/compose.yml": runnerCompose,
 };
+
+/** What may be on the sandboxes' network: a Runner runs no Coder Trials. */
+const relaysOf = (path: string): string[] =>
+  path in officeFiles ? ["sandbox-relay", "sealed-relay"] : ["sandbox-relay"];
+
 const ec2 = await read("docs/processes/deploying-to-ec2.md");
 const sandboxes = compose.networks?.["sandboxes"];
 const { app, postgres, caddy } = compose.services as Record<
@@ -222,7 +227,7 @@ describe("S2-1: egress from a sandbox (H2)", () => {
   });
 });
 
-describe("ADR 0033 · the sealed relay, of a Coder Trial's sandboxes, in every compose file", () => {
+describe("ADR 0033 · the sealed relay, of a Coder Trial's sandboxes, in each of the office's own compose files", () => {
   const registries = [
     "registry.npmjs.org",
     "registry.yarnpkg.com",
@@ -237,7 +242,7 @@ describe("ADR 0033 · the sealed relay, of a Coder Trial's sandboxes, in every c
   ];
 
   it("is the sandbox relay in everything but its hosts, which are package registries whatever the office's are", () => {
-    for (const [path, file] of Object.entries(composeFiles)) {
+    for (const [path, file] of Object.entries(officeFiles)) {
       const sealed = file.services["sealed-relay"];
       const relay = file.services["sandbox-relay"];
       const hosts = sealed?.environment?.["SANDBOX_EGRESS_HOSTS"] ?? "";
@@ -340,7 +345,7 @@ describe("S2-3: reach into the stack (H3, H14)", () => {
       const onSandboxes = Object.entries(file.services)
         .filter(([, service]) => service.networks?.includes("sandboxes"))
         .map(([name]) => name);
-      expect(onSandboxes, path).toEqual(["sandbox-relay", "sealed-relay"]);
+      expect(onSandboxes, path).toEqual(relaysOf(path));
       // And the relay forwards to the Gateway's port, and to nothing else.
       expect(
         file.services["sandbox-relay"]?.environment?.["RELAY_GATEWAY"],
@@ -551,7 +556,7 @@ describe("S2-5: one sandbox reaching another", () => {
           .filter(([, service]) => service.networks?.includes("sandboxes"))
           .map(([name]) => name),
         path,
-      ).toEqual(["sandbox-relay", "sealed-relay"]);
+      ).toEqual(relaysOf(path));
     }
     const runs = (await startedTogether()).filter((args) => args[0] === "run");
     for (const run of runs) {
@@ -647,7 +652,7 @@ describe("S2-1, S2-3, S2-5 · the sandboxes the app starts under compose, and .e
 // docker/preview-relay/preview.pen-test.test.ts.
 describe("ADR 0025 · the preview relay, in every compose file", () => {
   it("is closed as the sandbox relay is, on a network of its own, and has no way to the AI Gateway to give", () => {
-    for (const [path, file] of Object.entries(previewComposeFiles)) {
+    for (const [path, file] of Object.entries(officeFiles)) {
       const relay = file.services["preview-relay"] as ComposeService & {
         read_only?: boolean;
         cap_drop?: string[];
