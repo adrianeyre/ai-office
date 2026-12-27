@@ -4,9 +4,11 @@ import {
   type OpenDecision,
 } from "@ai-office/shared";
 import { useQuery } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
+import { cn } from "@/lib/utils.ts";
 
 import { NoticeItem } from "../notice-board.tsx";
 import { useAtNeedsHuman } from "../send-back-to-coder.tsx";
@@ -166,7 +168,7 @@ function DecisionRow({
   return (
     <li
       data-decision={decision.id}
-      className="flex items-center gap-x-3 gap-y-2 py-2 text-sm sm:flex-wrap"
+      className="flex items-center gap-x-3 gap-y-2 py-0.5 text-sm sm:flex-wrap sm:py-2"
     >
       <p className="min-w-0 flex-1 truncate sm:basis-60" title={decision.line}>
         {decision.blocking && (
@@ -235,50 +237,55 @@ export function NeedsYou({
     <section
       aria-label="Needs you"
       data-testid="needs-you"
-      className="rounded-xl border border-l-4 border-l-tone-warning-foreground bg-card px-4 py-2 shadow-sm"
+      className="rounded-xl border border-l-4 border-l-tone-warning-foreground bg-card px-4 py-1 shadow-sm sm:py-2"
     >
-      {folded ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          aria-expanded={unfolded}
-          className="-ml-2 font-semibold"
-          onClick={() => {
-            setUnfolded(!unfolded);
-          }}
-        >
-          {count}
-        </Button>
-      ) : (
-        <h2 className="text-sm font-semibold">{count}</h2>
-      )}
+      {/* The rest are a click from the count, so a phone's list stays short. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        {folded ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-expanded={unfolded}
+            className="-ml-2 font-semibold"
+            onClick={() => {
+              setUnfolded(!unfolded);
+            }}
+          >
+            {count}
+            <ChevronDown
+              aria-hidden
+              className={cn("transition-transform", unfolded && "rotate-180")}
+            />
+          </Button>
+        ) : (
+          <h2 className="text-sm font-semibold">{count}</h2>
+        )}
+        {listed && decisions.length > firstShown && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="-mr-2"
+            aria-expanded={all}
+            onClick={() => {
+              setAll(!all);
+            }}
+          >
+            {all ? "Show fewer" : `Show all ${String(decisions.length)}`}
+          </Button>
+        )}
+      </div>
       {listed && (
-        <>
-          <ul className="divide-y">
-            {shown.map((decision) => (
-              <DecisionRow
-                key={decision.id}
-                decision={decision}
-                onDone={onDone}
-              />
-            ))}
-          </ul>
-          {decisions.length > firstShown && (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="-ml-2"
-              aria-expanded={all}
-              onClick={() => {
-                setAll(!all);
-              }}
-            >
-              {all ? "Show fewer" : `Show all ${String(decisions.length)}`}
-            </Button>
-          )}
-        </>
+        <ul className="divide-y">
+          {shown.map((decision) => (
+            <DecisionRow
+              key={decision.id}
+              decision={decision}
+              onDone={onDone}
+            />
+          ))}
+        </ul>
       )}
     </section>
   );

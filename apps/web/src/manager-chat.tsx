@@ -810,7 +810,7 @@ export function ManagerComposer({
     <form
       aria-label={`Write to ${name}`}
       className={cn(
-        "space-y-2 rounded-md",
+        "@container space-y-2 rounded-md",
         dragging && "outline-2 outline-offset-4 outline-ring outline-dashed",
       )}
       onSubmit={(event) => {
@@ -831,7 +831,8 @@ export function ManagerComposer({
       {autocomplete.list}
       {mentions.list}
       <DraftAttachments drafts={attached.drafts} onRemove={attached.remove} />
-      <div className="flex items-end gap-2">
+      {/* Where it is narrow, the box has a row of its own. */}
+      <div className="flex items-end gap-2 @max-md:flex-wrap @max-md:justify-end">
         <input
           ref={picker}
           type="file"
@@ -858,7 +859,7 @@ export function ManagerComposer({
           <Paperclip aria-hidden />
         </Button>
         {more}
-        <div className="relative w-full">
+        <div className="relative w-full @max-md:basis-full">
           <WaitingSweep active={answering} />
           <textarea
             ref={input}
