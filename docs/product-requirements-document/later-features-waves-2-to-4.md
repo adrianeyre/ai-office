@@ -106,7 +106,7 @@ Makes one large change as many small pull requests.
 Puts a risky change behind a flag and widens it step by step.
 
 - **Settled:** it works with a flag service the Owner already uses. AI Office suggests widening or turning off, and the Owner approves each production change.
-- **Open:** which service comes first; which figures it reads. It needs an ADR.
+- **Settled since, in [its PRD](./staged-rollouts.md):** Unleash comes first, and the figures are Production Watch's errors ([ADR 0035](../architectural-decision-record/0035-a-flag-changes-in-production-only-when-the-owner-approves-it.md)).
 - **Relies on:** Deployments and Production Watch.
 
 ### 12. Outcome checks
@@ -114,7 +114,7 @@ Puts a risky change behind a flag and widens it step by step.
 A Spec says what it should change for people, and AI Office looks later.
 
 - **Settled:** optional, with one measure, a target and a date. It reports met, missed or can't tell, and never says that the change was the cause.
-- **Open:** where the figures come from; who enters them when nothing can be read.
+- **Settled since, in [its PRD](./outcome-checks.md):** the Owner enters the figures, and the result is can't tell when there is none.
 - **Relies on:** Deployments.
 
 ### 13. New product from an idea
