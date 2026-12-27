@@ -224,11 +224,11 @@ _Avoid_: Accept, convert
 
 **Manager Screen**:
 The one screen where the Owner works with a Floor's Manager: what needs them, the Starting Choices and the conversation, which is the Manager chat.
-_Avoid_: Dashboard, console, Manager page
+_Avoid_: Manager page, chat page
 
 **Starting Choice**:
 One of the six things the Manager Screen offers to do, in plain words, such as "Work on existing issues". It asks a few questions and shows a summary before anything starts.
-_Avoid_: Wizard, quick action, template
+_Avoid_: Wizard, quick action
 
 **Next Step**:
 A button on a Manager's message for what the Owner can do about it, chosen by AI Office from the state of the work and never by a Model.
@@ -368,11 +368,11 @@ _Avoid_: Deploy, publish, ship
 
 **Deployment**:
 One run of a repository's own workflow that puts one commit in one Environment, started by AI Office. It is not a Stage.
-_Avoid_: Release (a published version), Preview, rollout
+_Avoid_: Release (a published version), rollout
 
 **Environment**:
 Where a Floor's product is deployed: staging, or production, which always waits for the Owner.
-_Avoid_: Stage, server, sandbox
+_Avoid_: Stage (one of the four steps), deploy target
 
 **Production Error**:
 A fault people met in a Floor's live product, read from its error tracker. AI Office files an issue for it, which waits for the Owner.
@@ -392,7 +392,7 @@ _Avoid_: Benchmark, eval, replay
 
 **Set-up**:
 The Model, instructions and Skills a Coder Trial gives a coder. One is always the live Agent's.
-_Avoid_: Variant, configuration, profile
+_Avoid_: Trial arm, contender
 
 ## Safekeeping
 
