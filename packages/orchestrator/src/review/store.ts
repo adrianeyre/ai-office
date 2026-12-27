@@ -172,6 +172,13 @@ export interface ReviewLoopStore {
   recordVerdict(verdict: VerdictRecord): Promise<void>;
   /** Every verdict on an issue, by round, then oldest first. */
   verdicts(floorId: string, issue: number): Promise<VerdictRecord[]>;
+  /** The latest verdict on a pull request, if it was ever reviewed. */
+  latestVerdictOn(
+    floorId: string,
+    pullRequest: number,
+  ): Promise<
+    Pick<VerdictRecord, "issue" | "headSha" | "createdAt"> | undefined
+  >;
   /** Records QA's result, replacing an earlier one in that round. */
   recordQaReport(report: QaReportRecord): Promise<void>;
   /** Every round of QA on an issue, oldest first. */
@@ -325,6 +332,16 @@ export function memoryReviewLoopStore(): ReviewLoopStore & {
               a.createdAt.getTime() - b.createdAt.getTime(),
           )
           .map(copyVerdict),
+      ),
+    latestVerdictOn: (floorId, pullRequest) =>
+      Promise.resolve(
+        verdicts
+          .filter(
+            (record) =>
+              record.floorId === floorId && record.pullRequest === pullRequest,
+          )
+          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+          .at(-1),
       ),
     recordHandoff(handoff) {
       handed.push({ ...handoff, summary: { ...handoff.summary } });
@@ -567,6 +584,24 @@ export function databaseReviewLoopStore(db: Database): ReviewLoopStore {
         });
     },
 
+    async latestVerdictOn(floorId, pullRequest) {
+      const [latest] = await db
+        .select({
+          issue: reviewVerdicts.issue,
+          headSha: reviewVerdicts.headSha,
+          createdAt: reviewVerdicts.createdAt,
+        })
+        .from(reviewVerdicts)
+        .where(
+          and(
+            eq(reviewVerdicts.floorId, floorId),
+            eq(reviewVerdicts.pullRequest, pullRequest),
+          ),
+        )
+        .orderBy(desc(reviewVerdicts.createdAt), desc(reviewVerdicts.id))
+        .limit(1);
+      return latest;
+    },
     async verdicts(floorId, issue) {
       const rows = await db
         .select()

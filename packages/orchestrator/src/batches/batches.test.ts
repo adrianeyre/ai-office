@@ -17,6 +17,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createAgents } from "../agents/agents.ts";
 import type { AgentRecord } from "../agents/store.ts";
+import { createCorrections } from "../corrections/corrections.ts";
 import { createFloors } from "../floors/floors.ts";
 import type { IssueSpec } from "../grilling/issue-spec.ts";
 import { createIntake, type Intake } from "../intake/intake.ts";
@@ -167,6 +168,7 @@ async function setUp(
   const issueSpecs = new Map<number, IssueSpec>();
   const make = () =>
     createBatches({
+      corrections: createCorrections({ store: stores.corrections }),
       floors: stores.floors,
       agents: stores.agents,
       github,
@@ -1685,6 +1687,11 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
       // The request is recorded, the note redacted, before the replan.
       const redacted =
         "Not quite: #2 totals what #4 charges, so do #4 before #2. Test it with [REDACTED].";
+      // It is a Correction too, on the first issue of the Plan it names
+      // (Learning from corrections PRD, FR-221).
+      expect(await setup.stores.corrections.list("web-shop")).toMatchObject([
+        { source: "plan_changes", author: "owner", text: redacted, path: null },
+      ]);
       expect(ofType(setup, "plan.changes_requested")).toEqual([
         {
           type: "plan.changes_requested",

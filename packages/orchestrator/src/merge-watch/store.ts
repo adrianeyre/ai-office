@@ -1,6 +1,6 @@
 import { mergeBreaks, mergeWatches, type Database } from "@ai-office/db";
 import { mergeWatchChoices, type MergeWatchChoice } from "@ai-office/shared";
-import { and, arrayContains, eq, isNull } from "drizzle-orm";
+import { and, arrayContains, desc, eq, inArray, isNull } from "drizzle-orm";
 
 // What Merge Watch keeps (its PRD, FR-202 to FR-214): on each Floor, the
 // commit it watches from and the failed checks re-run there; and each time
@@ -137,9 +137,14 @@ export interface MergeWatchStore {
   breakOfFix(floorId: string, issue: number): Promise<BreakRecord | undefined>;
   /** Whether a pull request is a revert Merge Watch prepared. */
   isRevert(floorId: string, pullRequest: number): Promise<boolean>;
+  /** Breaks the Owner merged the revert of or asked the fix for, newest first. */
+  acceptedBreaks(floorId: string): Promise<BreakRecord[]>;
   /** How many breaks the Scorecard counts against an issue (FR-214). */
   blamedFor(floorId: string, issue: number): Promise<number>;
 }
+
+/** The choices by which the Owner agrees that a Suspect broke the branch. */
+const accepting: readonly MergeWatchChoice[] = ["revert", "fix"];
 
 const blank = {
   endedAt: null,
@@ -215,6 +220,18 @@ export function memoryMergeWatchStore(): MergeWatchStore & {
           revert.status !== "failed" &&
           revert.number === pullRequest,
       )) !== undefined,
+    acceptedBreaks: (floorId) =>
+      Promise.resolve(
+        [...breaks.values()]
+          .filter(
+            (record) =>
+              record.floorId === floorId &&
+              record.choice !== null &&
+              accepting.includes(record.choice),
+          )
+          .toReversed()
+          .map((record) => structuredClone(record)),
+      ),
     blamedFor: (floorId, blamed) =>
       Promise.resolve(
         [...breaks.values()].filter(
@@ -322,6 +339,19 @@ export function databaseMergeWatchStore(db: Database): MergeWatchStore {
           prepared.number === pullRequest
         );
       });
+    },
+    async acceptedBreaks(floorId) {
+      const rows = await db
+        .select()
+        .from(mergeBreaks)
+        .where(
+          and(
+            eq(mergeBreaks.floorId, floorId),
+            inArray(mergeBreaks.choice, [...accepting]),
+          ),
+        )
+        .orderBy(desc(mergeBreaks.id));
+      return rows.map(toBreak);
     },
     blamedFor: (floorId, blamed) =>
       db.$count(

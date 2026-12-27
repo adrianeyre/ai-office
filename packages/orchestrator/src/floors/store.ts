@@ -1,5 +1,6 @@
 import { agents, floors, type Database } from "@ai-office/db";
 import {
+  alertSeveritiesSchema,
   floorThemes,
   type FloorSettings,
   type FloorTemplateRef,
@@ -75,6 +76,7 @@ export function memoryFloorStore(
     gitIdentity: floor.gitIdentity === null ? null : { ...floor.gitIdentity },
     requiredReviewerAgentIds: [...floor.requiredReviewerAgentIds],
     ownerOnlyPaths: [...floor.ownerOnlyPaths],
+    alertSeverities: [...floor.alertSeverities],
   });
   return {
     floors: all,
@@ -159,6 +161,11 @@ const toRecord = (row: FloorRow): FloorRecord => ({
   spinOffFromChat: row.spinOffFromChat,
   hourlyStatusUpdates: row.hourlyStatusUpdates,
   freshStartThreshold: row.freshStartThreshold,
+  learnFromCorrections: row.learnFromCorrections,
+  correctionsDay: row.correctionsDay,
+  correctionsTime: row.correctionsTime,
+  correctionsTokenCap: row.correctionsTokenCap,
+  alertSeverities: alertSeveritiesSchema.parse(row.alertSeverities),
   gitIdentity:
     row.gitName === null || row.gitEmail === null
       ? null

@@ -30,6 +30,7 @@ export {
   maxListedCommits,
   optionalPermissions,
   readOnlyPermissions,
+  securityAlertPermissions,
   writingPermissions,
 } from "./types.ts";
 export {

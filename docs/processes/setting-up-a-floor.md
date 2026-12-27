@@ -197,6 +197,12 @@ only if you granted them), and the token it lists your repositories with asks fo
 **Metadata** alone. So a permission granted beyond the table, by mistake
 or for something else, is in no token AI Office holds.
 
+Optional: **Dependabot alerts** and **Code scanning alerts.** Give the App
+either or both, **Read-only**, if you want AI Office to file issues for
+GitHub's security alerts. Without them nothing else changes, and Floor
+Settings says which is missing. AI Office reads alerts with a token that
+can do nothing else, and no sandbox gets one.
+
 Not asked for, on purpose:
 
 - **Actions.** Optional. [Merge Watch](../guide/issue-pipeline.md#merge-watch)

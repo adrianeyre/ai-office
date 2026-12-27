@@ -90,7 +90,7 @@ _Avoid_: Connection (the Communications Agent's), MCP connection
 
 **MCP Catalogue**:
 The services AI Office knows how to connect to, each with its address, one category and the steps to sign in. A service in it is not an MCP Server until the Owner adds it.
-_Avoid_: Gallery, marketplace, registry, directory
+_Avoid_: Gallery, marketplace, directory
 
 **Browser access**:
 Whether one of the Owner's own tools' Gateway Keys may be used from a web page in a browser: off (the default), from the exact origins the Owner lists, or from any origin. Never with cookies (ADR 0013).
@@ -210,6 +210,18 @@ _Avoid_: AC, requirement, check
 An Owner's rule on a Floor that has an Agent run a Skill when a chosen event happens. Not a git hook.
 _Avoid_: Trigger, automation, webhook
 
+**Security Alert**:
+A flaw GitHub reports on a Floor's repository, in a dependency or in its code. AI Office files an issue for it, which waits for the Owner.
+_Avoid_: Vulnerability, advisory, Notice
+
+**Request Inbox**:
+Where the issues other people opened on a Floor's repository wait for the Owner, unseen by Agents.
+_Avoid_: Backlog, triage queue, Notice Board
+
+**Adopt**:
+The Owner taking up an issue from the Request Inbox by writing it in their own words. A new issue holds those words, and only they reach Agents.
+_Avoid_: Accept, convert
+
 **Direct chat**:
 The Owner's one-to-one conversation with one of a Floor's Agents, opened from its card, with no commands or Skills; the Manager's is the Manager chat.
 _Avoid_: DM, agent chat window
@@ -251,6 +263,10 @@ _Avoid_: Report, newsletter, roundup
 **Put back**:
 The Owner returning a setting to an earlier value from its entry in the Activity Feed.
 _Avoid_: Undo, revert (a pull request's), rollback
+
+**Office Search**:
+The one search box for issues, chats, Plans, Notices, Guidelines and settings on every Floor.
+_Avoid_: Command palette, global search, finder
 
 **Activity Feed**:
 The complete, read-only record of everything that happens in the Office, filterable by Floor, Agent and issue.
@@ -321,6 +337,14 @@ _Avoid_: Protected path, sensitive file, CODEOWNERS
 **Scorecard**:
 How the work of each Agent, Role and Model has turned out: issues merged, rounds needed, failures, stalls, hand-offs to the Owner and what each merged issue cost. Work counts toward the Model that actually served it.
 _Avoid_: Leaderboard, performance, stats
+
+**Known Bug**:
+A bug a past pull request is known to have had when it was reviewed, kept with its file and line so that reviewer Models can be tried on it.
+_Avoid_: Seeded bug, benchmark, golden bug
+
+**Reviewer Trial**:
+Running reviewer Models over the same past pull requests, to compare which Known Bugs each catches, what it wrongly blocks and what it costs. It changes nothing on GitHub.
+_Avoid_: Benchmark, eval, test run
 
 ## Safekeeping
 

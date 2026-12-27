@@ -69,6 +69,10 @@ labels AI Office creates, and what intake picks up.
   `hourlyStatusUpdates`, on by default) gives the Floor's
   [Status update](web-app.md#the-status-update) every hour while its
   Agents are working; off, only the Owner's and the day's own.
+- **Learning from Corrections** (`learnFromCorrections`, on by default,
+  with `correctionsDay`, `correctionsTime` and `correctionsTokenCap`) has
+  the Manager propose Guidelines once a week for
+  [what keeps being put right](guidelines-specs-and-hooks.md#learning-from-corrections).
 - **Required reviewers** (FR-27) are chosen in the settings among the
   Floor's reviewer Agents, at least one (`requiredReviewerAgentIds`; one
   that is not a reviewer is `422 not_a_reviewer`). They follow the team:

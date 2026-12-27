@@ -151,6 +151,8 @@ export interface ConfigChangeSubject {
   readonly scope: EventOfType<"config.changed">["scope"];
   readonly floorId?: string | undefined;
   readonly agentId?: string | undefined;
+  /** Which AI Account, Combo or model mapping, by id. */
+  readonly subjectId?: string | undefined;
   /**
    * Who made the change; when absent, the bus records whoever's session
    * (or the Manager's turn) it was made in, or `system`.
@@ -169,6 +171,9 @@ export function configChanged(
     scope: subject.scope,
     ...(subject.floorId === undefined ? {} : { floorId: subject.floorId }),
     ...(subject.agentId === undefined ? {} : { agentId: subject.agentId }),
+    ...(subject.subjectId === undefined
+      ? {}
+      : { subjectId: subject.subjectId }),
     keys: [...new Set(changes.map(({ key }) => key))],
     changes: [...changes],
     ...(subject.by === undefined ? {} : { by: subject.by }),

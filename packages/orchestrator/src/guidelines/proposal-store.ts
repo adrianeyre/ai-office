@@ -24,6 +24,11 @@ export interface GuidelineProposalRecord {
   readonly agentId: string;
   /** The issue whose Handoff, or QA report, proposed it. */
   readonly issue: number;
+  /**
+   * Whether the weekly run proposed it from Corrections (Learning from
+   * corrections PRD, FR-226), whose first one's issue is then `issue`.
+   */
+  readonly fromCorrections: boolean;
   readonly status: GuidelineProposalStatus;
   readonly createdAt: Date;
   /** When the Owner opened or rejected it; null while it waits. */
@@ -45,7 +50,8 @@ export type NewGuidelineProposal = Pick<
   | "agentId"
   | "issue"
   | "createdAt"
->;
+> &
+  Partial<Pick<GuidelineProposalRecord, "fromCorrections">>;
 
 export interface GuidelineProposalStore {
   /**
@@ -105,6 +111,7 @@ export function memoryGuidelineProposalStore(): GuidelineProposalStore {
         return Promise.resolve(undefined);
       }
       const record: GuidelineProposalRecord = {
+        fromCorrections: false,
         ...proposal,
         id: next,
         status: "proposed",
@@ -156,6 +163,7 @@ const recordOf = (row: Row): GuidelineProposalRecord => ({
   content: row.content,
   agentId: row.agentId,
   issue: row.issue,
+  fromCorrections: row.fromCorrections,
   status: statusOf(row.status),
   createdAt: row.createdAt,
   decidedAt: row.decidedAt,

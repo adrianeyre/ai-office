@@ -192,6 +192,11 @@ export interface Redactor {
    * a token replaced by another. A value registered elsewhere too stays.
    */
   unregister(...secrets: readonly string[]): void;
+  /**
+   * Grows each time a value not known before is registered: what was
+   * redacted at an earlier revision may hold one since.
+   */
+  revision(): number;
   /** `text` with every registered value and credential shape removed. */
   redactText(text: string): string;
   /**
@@ -216,6 +221,8 @@ export function createRedactor(options: RedactorOptions = {}): Redactor {
   /** What to look for, longest first; undefined after a change. */
   let known: { long: readonly string[]; short: RegExp | undefined } | undefined;
 
+  let revision = 0;
+
   const register = (...secrets: readonly string[]): void => {
     for (const secret of secrets) {
       if (secret.length < minimumSecretLength) {
@@ -224,6 +231,7 @@ export function createRedactor(options: RedactorOptions = {}): Redactor {
       const times = held.get(secret) ?? 0;
       held.set(secret, times + 1);
       if (times === 0) {
+        revision += 1;
         known = undefined;
       }
     }
@@ -372,6 +380,7 @@ export function createRedactor(options: RedactorOptions = {}): Redactor {
 
   register(...(options.secrets ?? []));
   return {
+    revision: () => revision,
     register,
     unregister,
     redactText,

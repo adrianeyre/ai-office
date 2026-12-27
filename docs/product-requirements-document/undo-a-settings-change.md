@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Planned |
+| **Status** | Built: issue #115 (2026-12-26) |
 | **Label** | `prd:undo-settings` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

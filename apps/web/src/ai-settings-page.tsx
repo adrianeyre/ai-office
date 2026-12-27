@@ -4,6 +4,7 @@ import { AiProvidersCard } from "./ai-providers-card.tsx";
 import { AutoRefreshCard } from "./auto-refresh-card.tsx";
 import { CombosCard } from "./combos-card.tsx";
 import { DecisionModelCard } from "./decision-model-card.tsx";
+import { SettingsPlace } from "./found-in-search.tsx";
 import { GatewayKeysCard } from "./gateway-keys-card.tsx";
 import { KeepAliveCard } from "./keep-alive-card.tsx";
 import { LoadBalancingCard } from "./load-balancing-card.tsx";
@@ -40,21 +41,54 @@ export function AiSettingsPage({
           </>
         }
       />
-      <AiAccountsCard reauthenticate={reauthenticate} aiProvider={aiProvider} />
-      <AiProvidersCard />
-      <DecisionModelCard />
-      <LoadBalancingCard />
-      <UsageThrottlingCard />
-      <AutoRefreshCard />
-      <KeepAliveCard />
-      <RetriesCard />
-      <OutboundProxyCard />
-      <CombosCard />
-      <ModelMappingsCard />
-      <GatewayKeysCard />
-      <ModelPricesCard />
-      <RequestBodiesCard />
-      <TokenCapsCard />
+      <SettingsPlace id="ai-accounts">
+        <AiAccountsCard
+          reauthenticate={reauthenticate}
+          aiProvider={aiProvider}
+        />
+      </SettingsPlace>
+      <SettingsPlace id="ai-providers">
+        <AiProvidersCard />
+      </SettingsPlace>
+      <SettingsPlace id="decision-model">
+        <DecisionModelCard />
+      </SettingsPlace>
+      <SettingsPlace id="load-balancing">
+        <LoadBalancingCard />
+      </SettingsPlace>
+      <SettingsPlace id="usage-throttling">
+        <UsageThrottlingCard />
+      </SettingsPlace>
+      <SettingsPlace id="auto-refresh">
+        <AutoRefreshCard />
+      </SettingsPlace>
+      <SettingsPlace id="keep-alive">
+        <KeepAliveCard />
+      </SettingsPlace>
+      <SettingsPlace id="retries">
+        <RetriesCard />
+      </SettingsPlace>
+      <SettingsPlace id="outbound-proxy">
+        <OutboundProxyCard />
+      </SettingsPlace>
+      <SettingsPlace id="combos">
+        <CombosCard />
+      </SettingsPlace>
+      <SettingsPlace id="model-mappings">
+        <ModelMappingsCard />
+      </SettingsPlace>
+      <SettingsPlace id="gateway-keys">
+        <GatewayKeysCard />
+      </SettingsPlace>
+      <SettingsPlace id="model-prices">
+        <ModelPricesCard />
+      </SettingsPlace>
+      <SettingsPlace id="request-history">
+        <RequestBodiesCard />
+      </SettingsPlace>
+      <SettingsPlace id="token-caps">
+        <TokenCapsCard />
+      </SettingsPlace>
     </section>
   );
 }

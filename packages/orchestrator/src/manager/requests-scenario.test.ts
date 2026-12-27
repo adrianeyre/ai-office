@@ -254,7 +254,9 @@ async function setUp(
       agentStore: stores.agents,
       roles: stores.roles,
       issues: managerChatIssues(github),
-      openIssues: managerOpenIssues(github),
+      openIssues: managerOpenIssues(github, {
+        ownerLogin: () => Promise.resolve("adrianeyre"),
+      }),
       cannotRun: () =>
         sandboxes.runner
           ? undefined

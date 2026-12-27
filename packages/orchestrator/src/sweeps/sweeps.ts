@@ -264,10 +264,14 @@ export function createSweeps(options: SweepsOptions): Sweeps {
     const issues = await managerGitHub(options.github)
       .repository(floor.repository)
       .listIssues({ labels: [sweepLabel(sweep)], state: "open" });
-    return issues
-      .map(({ number, title }) => ({ number, title }))
-      .sort((a, b) => b.number - a.number)
-      .slice(0, maxOpenSweepIssues);
+    return (
+      issues
+        // Only what a Sweep filed: anyone who may label could add another.
+        .filter(({ byApp }) => byApp === true)
+        .map(({ number, title }) => ({ number, title }))
+        .sort((a, b) => b.number - a.number)
+        .slice(0, maxOpenSweepIssues)
+    );
   };
 
   const ran = async (
