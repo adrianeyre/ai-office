@@ -9,7 +9,7 @@ import {
 import { managerGitHub } from "../manager/authority.ts";
 import { zipOf } from "./zip-of.ts";
 
-// Pen test (Flaky Test Quarantine PRD, FR-542, §5 scenario 5, §7): an
+// Pen test (Flaky Test Quarantine PRD, FR-563, §5 scenario 5, §7): an
 // Agent's comment, label, commit and forged report cannot quarantine a
 // test. A report is only ever evidence, which the Owner is asked about.
 

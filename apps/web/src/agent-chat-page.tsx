@@ -6,7 +6,7 @@ import { roleLabel } from "./agents-card.tsx";
 import { DirectChatPanel } from "./direct-chat.tsx";
 import { FoundMessage } from "./found-in-search.tsx";
 import { agentsQuery, floorQuery } from "./floors.ts";
-import { ManagerChatPage } from "./manager-chat.tsx";
+import { ManagerChatPage } from "./manager-screen/page.tsx";
 
 // An Agent's chat on its own page (`/floors/:floorId/agents/:agentId/chat`),
 // as its card in the 3D Office opens it in place: the Owner talks one to

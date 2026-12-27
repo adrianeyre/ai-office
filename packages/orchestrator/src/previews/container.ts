@@ -48,7 +48,7 @@ export interface PreviewContainer {
   connect(): Socket;
   /**
    * Runs a program beside its app, as the same user and under the same
-   * limits: the browser Exploratory QA uses (its PRD, FR-551).
+   * limits: the browser Exploratory QA uses (its PRD, FR-572).
    */
   run(command: readonly string[]): PreviewProgram;
   /** The end of what it has printed so far, as it printed it. */

@@ -1,5 +1,6 @@
 import type { EventType, StoredEvent } from "@ai-office/events";
 import {
+  noticePath,
   whiteboardPath,
   type ConnectionRules,
   type DetailLevel,
@@ -128,7 +129,7 @@ export async function messageFor(
           floor: await floorOf(sources, floorId),
           aiOfficeUrl: officeUrl(
             sources.publicUrl,
-            `/notices?notice=${encodeURIComponent(event.noticeId)}`,
+            noticePath(event.kind, floorId, event.noticeId),
           ),
           githubUrl:
             notice?.pullRequest?.url ??

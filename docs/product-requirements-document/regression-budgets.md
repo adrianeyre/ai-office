@@ -43,18 +43,18 @@ Settled on 2026-12-27:
 
 ## 6. Functional requirements
 
-- **FR-525 (the setting):** off on every Floor until its Owner turns it on. It needs a QA Agent, and either a build command with the folder it builds to, or the Start command and Port that Previews use. Floor Settings says which is missing.
-- **FR-526 (when, and against what):** in the QA Stage, before QA reports. The pull request's head is compared with the commit of the default branch it was made from, so what others merged since is never counted against it.
-- **FR-527 (pages):** a list for each Floor of 1 to 10 paths, `/` by default. The same pages are measured on both sides.
-- **FR-528 (bundle size):** the total gzipped size of the `.js`, `.mjs`, `.css` and `.wasm` files the build leaves in its folder. It blocks when it grows by more than the percentage **and** more than the size, 5% and 10 kB by default.
-- **FR-529 (what caused it):** a blocked bundle names the files that grew most, matched without the hash in their names. A blocked page names the page, the rule and the element.
-- **FR-530 (accessibility):** each page is checked with axe-core. A serious or critical violation the default branch's page does not have blocks. A page the default branch does not have starts with none.
-- **FR-531 (page speed):** each page is loaded 5 times on each side and the medians compared. A page slower by more than 20% **and** more than 200 ms gives a warning.
-- **FR-532 (when speed may block):** after 20 pull requests on the Floor have had their page speed measured, the Owner may let it block. Until then the setting cannot be turned on, and says how many there are.
-- **FR-533 (blocking):** what blocks fails the QA round, and the coder's Handoff names it with its cause. It counts toward QA's Round Cap like any other failure.
-- **FR-534 (the same verdict):** the result is kept for the head, the commit compared with and the settings. The same three are never measured again, so an unchanged commit always gets the same verdict.
-- **FR-535 (not measured):** what cannot be measured says why and never blocks. A Floor without a Start command and Port says there is no web page to measure.
-- **FR-536 (where, and shown):** both sides are built and run on throwaway copies, as Planted Breaks are ([Test Strength](./test-strength.md), FR-417): no GitHub token, no Git remote, and the sandbox's network rules unchanged. The result is in QA's comment, on the pull request's page and in the Activity Feed. It uses no tokens.
+- **FR-546 (the setting):** off on every Floor until its Owner turns it on. It needs a QA Agent, and either a build command with the folder it builds to, or the Start command and Port that Previews use. Floor Settings says which is missing.
+- **FR-547 (when, and against what):** in the QA Stage, before QA reports. The pull request's head is compared with the commit of the default branch it was made from, so what others merged since is never counted against it.
+- **FR-548 (pages):** a list for each Floor of 1 to 10 paths, `/` by default. The same pages are measured on both sides.
+- **FR-549 (bundle size):** the total gzipped size of the `.js`, `.mjs`, `.css` and `.wasm` files the build leaves in its folder. It blocks when it grows by more than the percentage **and** more than the size, 5% and 10 kB by default.
+- **FR-550 (what caused it):** a blocked bundle names the files that grew most, matched without the hash in their names. A blocked page names the page, the rule and the element.
+- **FR-551 (accessibility):** each page is checked with axe-core. A serious or critical violation the default branch's page does not have blocks. A page the default branch does not have starts with none.
+- **FR-552 (page speed):** each page is loaded 5 times on each side and the medians compared. A page slower by more than 20% **and** more than 200 ms gives a warning.
+- **FR-553 (when speed may block):** after 20 pull requests on the Floor have had their page speed measured, the Owner may let it block. Until then the setting cannot be turned on, and says how many there are.
+- **FR-554 (blocking):** what blocks fails the QA round, and the coder's Handoff names it with its cause. It counts toward QA's Round Cap like any other failure.
+- **FR-555 (the same verdict):** the result is kept for the head, the commit compared with and the settings. The same three are never measured again, so an unchanged commit always gets the same verdict.
+- **FR-556 (not measured):** what cannot be measured says why and never blocks. A Floor without a Start command and Port says there is no web page to measure.
+- **FR-557 (where, and shown):** both sides are built and run on throwaway copies, as Planted Breaks are ([Test Strength](./test-strength.md), FR-417): no GitHub token, no Git remote, and the sandbox's network rules unchanged. The result is in QA's comment, on the pull request's page and in the Activity Feed. It uses no tokens.
 
 ## 7. Verification
 
@@ -64,8 +64,8 @@ Settled on 2026-12-27:
 
 ## 8. Split into issues
 
-1. The settings, and bundle size with its causes (FR-525, FR-526, FR-528, FR-529, FR-533 to FR-536).
-2. Accessibility (FR-527, FR-530).
-3. Page speed, warning first (FR-531, FR-532).
+1. The settings, and bundle size with its causes (FR-546, FR-547, FR-549, FR-550, FR-554 to FR-557).
+2. Accessibility (FR-548, FR-551).
+3. Page speed, warning first (FR-552, FR-553).
 
 All three were built together in #237.

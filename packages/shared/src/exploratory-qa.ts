@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Exploratory QA (its own PRD; ADR 0036): the QA Agent uses a pull request's
+// Exploratory QA (its own PRD; ADR 0038): the QA Agent uses a pull request's
 // Preview as a careless or hostile person would, and what breaks waits for
 // the Owner. The server and the web app share these.
 
@@ -84,7 +84,7 @@ export const exploratoryErrorCodes = {
   decided: "exploratory_finding_decided",
 } as const;
 
-// What the Agent may do (FR-552; ADR 0036): one step from this list, and
+// What the Agent may do (FR-573; ADR 0038): one step from this list, and
 // nothing else, which AI Office performs in the browser.
 
 /** The keys it may press. */
@@ -139,7 +139,7 @@ export const explorerElementSchema = z.object({
 });
 export type ExplorerElement = z.infer<typeof explorerElementSchema>;
 
-/** What plain code counts as a fault (FR-554). */
+/** What plain code counts as a fault (FR-575). */
 export const explorerFaultKinds = [
   "page_error",
   "server_error",

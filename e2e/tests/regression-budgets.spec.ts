@@ -13,7 +13,7 @@ import {
 import { expect, test, chromium } from "@playwright/test";
 
 // The script that measures a pull request's pages (Regression Budgets PRD,
-// FR-530, FR-531, §7), with a real Chromium and the real axe-core: a small
+// FR-551, FR-552, §7), with a real Chromium and the real axe-core: a small
 // app started, checked and timed as it is in a sandbox, where only the
 // browser's path differs.
 

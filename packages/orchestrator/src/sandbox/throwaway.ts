@@ -23,7 +23,7 @@ import {
 // Throwaway copies (ADR 0021): a clone of one commit in a sandbox of its
 // own, for plain code to run something in: a Proof, the tests with a
 // Planted Break in place (Test Strength PRD, FR-417), or a build to measure
-// (Regression Budgets PRD, FR-536). The clone is made with a read-only
+// (Regression Budgets PRD, FR-557). The clone is made with a read-only
 // token that is revoked once the copy closes; the sandbox has no GitHub
 // token, no Git remote and no Floor Secret, and the network rules of any
 // other. The clone is deleted afterwards, so nothing done in it can reach

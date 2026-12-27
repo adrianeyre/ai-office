@@ -18,7 +18,7 @@ import { previewEnvironment } from "./environment.ts";
 // FR-257 to FR-263): cloned, given the Floor Secrets ticked for Preview and
 // nothing else, started in a container of its own, and waited for. The
 // Owner's Previews are run so, and what Exploratory QA uses (its PRD,
-// FR-551).
+// FR-572).
 
 export interface HeadRunOptions {
   readonly github: GitHubApp;

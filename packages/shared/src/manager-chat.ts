@@ -237,6 +237,19 @@ export const managerChatMessageKinds = [
 ] as const;
 export type ManagerChatMessageKind = (typeof managerChatMessageKinds)[number];
 
+/** What a Manager's message is about, as plain code that wrote it says. */
+export const messageAboutSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("batch"),
+    batchId: z.number().int().positive(),
+  }),
+  z.object({
+    kind: z.literal("issue"),
+    issue: z.number().int().positive().max(maxIssueNumber),
+  }),
+]);
+export type MessageAbout = z.infer<typeof messageAboutSchema>;
+
 export const managerChatMessageSchema = z.object({
   id: z.number().int().positive(),
   floorId: z.string(),
@@ -272,6 +285,11 @@ export const managerChatMessageSchema = z.object({
   tools: z.array(managerChatToolUseSchema),
   /** The files and images the Owner attached to their message. */
   attachments: z.array(chatAttachmentSchema),
+  /**
+   * What the Manager's message is about, as the plain code that wrote it
+   * says, for its Next Steps (Manager Screen PRD, FR-492); absent for none.
+   */
+  about: messageAboutSchema.optional(),
   createdAt: z.iso.datetime({ offset: true }),
 });
 export type ManagerChatMessage = z.infer<typeof managerChatMessageSchema>;

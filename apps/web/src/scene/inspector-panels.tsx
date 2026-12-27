@@ -14,7 +14,7 @@ import { AvatarEditor } from "../avatar-editor.tsx";
 import { Bookshelf } from "../bookshelf.tsx";
 import { agentsQuery } from "../floors.ts";
 import { DirectChatPanel } from "../direct-chat.tsx";
-import { ManagerChatPanel } from "../manager-chat.tsx";
+import { EmbeddedManagerScreen } from "../manager-screen/screen.tsx";
 import { Whiteboard } from "../whiteboard.tsx";
 import { AgentCard } from "./agent-card.tsx";
 import { CommunicationsAgentCard } from "./communications-agent-card.tsx";
@@ -34,16 +34,16 @@ import { FloorWallBoardPanel } from "./wall-board-panel.tsx";
 // What each type of inspectable object's panel shows (PRD FR-58), by type.
 // A monitor shows its Agent's live view, and a Floor's wall board its
 // health, Notices, issues in progress, queues, rounds and tokens. An Agent
-// shows its card (FR-63), from which its chat (the Manager chat, for the
+// shows its card (FR-63), from which its chat (the Manager Screen, for the
 // Manager) and its Avatar Editor (FR-13) open; the Communications Agent at
 // the lobby's reception desk shows its own card, with the way to the
 // Connections admin (FR-96). The
 // whiteboard shows the Floor's Plans, editable while one awaits approval
 // (FR-25.3), and the bookshelf the memory its Agents read, with where to
 // edit each (FR-53 to FR-55); the bookshelf in the Manager's office the
-// Floor's Available Skills (FR-73). A running Grilling Session's table
-// (and, while it runs, the Manager and the whiteboard) shows the session
-// chat (FR-83). The lobby board's Notices are for their own
+// Floor's Available Skills (FR-73). The Manager and the meeting room's table
+// open the Manager Screen (Manager Screen PRD, FR-477), as the whiteboard
+// does while a Grilling Session runs (FR-83). The lobby board's Notices are for their own
 // issue to add, by replacing its entry here; until then it links to the
 // Notice Board.
 
@@ -60,6 +60,12 @@ export interface InspectorPanelProps {
  */
 const fills =
   "group-data-sized/inspector:h-auto group-data-sized/inspector:max-h-none group-data-sized/inspector:min-h-48 group-data-sized/inspector:flex-1";
+
+/** The Manager Screen in a panel: it scrolls within the room there is. */
+const managerScreenClass = cn(
+  "h-[min(38rem,62vh)] overflow-y-auto pr-1",
+  fills,
+);
 
 const floorOf = ({ location }: InspectableObject) =>
   location.kind === "floor" ? location.floorId : undefined;
@@ -128,8 +134,9 @@ function WallBoardPanel({ object, navigate }: InspectorPanelProps) {
 /**
  * An Agent: its card (FR-63), whose monitor opens in the Office, and whose
  * chat and Avatar Editor (FR-13) open in its place, the editor saving
- * redrawing the Agent in the scene at once. The Manager's chat is the
- * Manager chat, with its commands; any other Agent's is a direct chat.
+ * redrawing the Agent in the scene at once. The Manager opens on the
+ * Manager Screen, its card a click away; any other Agent's chat is a direct
+ * chat.
  */
 function AgentPanel({ object, navigate }: InspectorPanelProps) {
   return object.location.kind === "lobby" ? (
@@ -143,9 +150,9 @@ function AgentPanel({ object, navigate }: InspectorPanelProps) {
 function FloorAgentPanel({ object, navigate }: InspectorPanelProps) {
   const floorId = floorOf(object);
   const [editingAvatar, setEditingAvatar] = useState(false);
-  // Opened by the Office's "Chat with the Manager" button: on the chat.
-  const [chatting, setChatting] = useState(
-    () => useChatRequest.getState().agentId === object.id,
+  // The Manager opens on its screen, and so does an Agent's chat asked for.
+  const [chatAsked, setChatting] = useState<boolean | undefined>(() =>
+    useChatRequest.getState().agentId === object.id ? true : undefined,
   );
   useEffect(() => {
     // Asked as the panel opened, the chat is already open; asked while
@@ -191,8 +198,8 @@ function FloorAgentPanel({ object, navigate }: InspectorPanelProps) {
       </>
     );
   }
-  if (chatting) {
-    const manager = agent.role === "manager";
+  const manager = agent.role === "manager";
+  if (chatAsked ?? manager) {
     return (
       <>
         <Button
@@ -207,13 +214,11 @@ function FloorAgentPanel({ object, navigate }: InspectorPanelProps) {
         </Button>
         {manager ? (
           <>
-            <ManagerChatPanel
-              floorId={floorId}
-              compact
-              className={cn("h-[min(30rem,55vh)]", fills)}
-            />
+            <div className={managerScreenClass}>
+              <EmbeddedManagerScreen floorId={floorId} />
+            </div>
             <PageLink href={managerChatHref(floorId)} navigate={navigate}>
-              Open the Manager chat
+              Open it on its own page
             </PageLink>
           </>
         ) : (
@@ -289,12 +294,12 @@ function SkillsBookshelfPanel({ object, navigate }: InspectorPanelProps) {
 }
 
 /**
- * A running Grilling Session: the Manager chat, with the session's bar and
- * its round's question cards, and the way to the whiteboard and the
- * Manager's card, which clicking them in the scene no longer opens while
- * the session runs.
+ * The meeting room's table: the Manager Screen (Manager Screen PRD, FR-477),
+ * with a running Grilling Session's questions on it, and the way to the
+ * whiteboard and the Manager's card, which clicking them in the scene no
+ * longer opens while the session runs.
  */
-function GrillingSessionPanel({ object, navigate }: InspectorPanelProps) {
+function MeetingTablePanel({ object, navigate }: InspectorPanelProps) {
   const floorId = floorOf(object);
   const { data: agents } = useQuery({
     ...agentsQuery(floorId ?? ""),
@@ -303,7 +308,9 @@ function GrillingSessionPanel({ object, navigate }: InspectorPanelProps) {
   if (floorId === undefined) {
     return null;
   }
-  const objects = floorInspectables(floorId, agents ?? [], { grilling: true });
+  const objects = floorInspectables(floorId, agents ?? [], {
+    grilling: object.kind === "grilling-session",
+  });
   const manager = agents?.find(({ role }) => role === "manager");
   const board = objects.find(({ kind }) => kind === "whiteboard");
   const card = objects.find(
@@ -311,15 +318,15 @@ function GrillingSessionPanel({ object, navigate }: InspectorPanelProps) {
   );
   return (
     <>
-      <p className="text-muted-foreground">
-        {manager?.name ?? "The Manager"} is at the meeting room&apos;s table for
-        the session: answer its questions here.
-      </p>
-      <ManagerChatPanel
-        floorId={floorId}
-        compact
-        className={cn("h-[min(30rem,55vh)]", fills)}
-      />
+      {object.kind === "grilling-session" && (
+        <p className="text-muted-foreground">
+          {manager?.name ?? "The Manager"} is at the meeting room&apos;s table
+          for the session: answer its questions here.
+        </p>
+      )}
+      <div className={managerScreenClass}>
+        <EmbeddedManagerScreen floorId={floorId} />
+      </div>
       <div className="flex flex-wrap gap-2">
         {board !== undefined && (
           <Button
@@ -345,7 +352,7 @@ function GrillingSessionPanel({ object, navigate }: InspectorPanelProps) {
         )}
       </div>
       <PageLink href={managerChatHref(floorId)} navigate={navigate}>
-        Open the Manager chat
+        Open it on its own page
       </PageLink>
     </>
   );
@@ -363,5 +370,6 @@ export const inspectorPanels: Record<
   bookshelf: BookshelfPanel,
   "skills-bookshelf": SkillsBookshelfPanel,
   agent: AgentPanel,
-  "grilling-session": GrillingSessionPanel,
+  "grilling-session": MeetingTablePanel,
+  "meeting-table": MeetingTablePanel,
 };

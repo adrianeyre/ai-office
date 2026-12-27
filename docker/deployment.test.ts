@@ -549,6 +549,7 @@ describe("the Dockerfile", async () => {
     );
     // The built-in Floor Templates, which the server loads as it starts.
     expect(dockerfile).toContain("COPY templates templates\n");
+    expect(dockerfile).toContain("COPY scaffolds scaffolds\n");
     // The pricing table, which the AI Gateway reads as it starts.
     expect(dockerfile).toContain(
       "COPY packages/gateway/pricing.json packages/gateway/pricing.json\n",

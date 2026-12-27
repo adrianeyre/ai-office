@@ -29,7 +29,7 @@ import { evidenceQuery, pullRequestKey } from "./visual-evidence.tsx";
 
 // What AI Office measured of a pull request: its Risk Score with its
 // reasons (its PRD, FR-434), its Test Strength (FR-424), its Regression
-// Budgets (FR-536), and what Exploratory QA found (FR-557), which the Owner
+// Budgets (FR-557), and what Exploratory QA found (FR-578), which the Owner
 // files as issues or dismisses here.
 
 const qualityQuery = (floorId: string, pullRequest: number) =>

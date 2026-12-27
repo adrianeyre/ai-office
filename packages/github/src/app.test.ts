@@ -238,6 +238,26 @@ describe("the GitHub App client", () => {
 // Who brought a file to the default branch, as GitHub records it (ADR
 // 0014), read alike from the fake in memory and by the App over HTTP: a
 // pull request someone merged, or a push of one commit or of several.
+describe("a repository with nothing in it", () => {
+  it("says so, takes its first file, and is then like any other", async () => {
+    const { app, fake } = await setUp();
+    fake.installRepository("adrianeyre/recipe-box", { empty: true });
+    const repo = app.repository("adrianeyre/recipe-box");
+    expect(await app.repository("adrianeyre/web-shop").isEmpty()).toBe(false);
+    expect(await repo.isEmpty()).toBe(true);
+    await repo.createFirstFile({
+      path: "README.md",
+      content: "# recipe-box\n\nCafé recipes.\n",
+      message: "docs: say what this is",
+    });
+    expect(await repo.isEmpty()).toBe(false);
+    expect(await repo.getFileContent("README.md", "main")).toBe(
+      "# recipe-box\n\nCafé recipes.\n",
+    );
+    expect(await repo.listCommits("main")).toHaveLength(1);
+  });
+});
+
 describe("who changed a file, by GitHub's record", () => {
   const repository = "adrianeyre/web-shop";
   const path = ".agents/guidelines/tech.md";

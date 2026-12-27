@@ -75,6 +75,8 @@ COPY packages/db/src packages/db/src
 COPY packages/db/schema.sql packages/db/schema.sql
 COPY packages/db/migrations packages/db/migrations
 COPY templates templates
+# The Scaffolds of New Products: files to propose, never run here.
+COPY scaffolds scaffolds
 COPY packages/events/src packages/events/src
 COPY packages/gateway/src packages/gateway/src
 # The pricing table the AI Gateway estimates costs from.

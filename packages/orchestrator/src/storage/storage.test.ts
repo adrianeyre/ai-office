@@ -147,7 +147,7 @@ describe("storage, in Postgres 18", () => {
           createdAt,
         })),
       );
-      // Exploratory QA's findings (its PRD, FR-556), by when the Owner
+      // Exploratory QA's findings (its PRD, FR-577), by when the Owner
       // decided them.
       await db.insert(explorations).values({
         id: "exploration",

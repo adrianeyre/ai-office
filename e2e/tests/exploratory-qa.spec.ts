@@ -10,7 +10,7 @@ import {
 } from "@ai-office/orchestrator/testing";
 import { chromium, expect, test } from "@playwright/test";
 
-// The browser Exploratory QA uses (its PRD, FR-551 to FR-556, §5, §7), with
+// The browser Exploratory QA uses (its PRD, FR-572 to FR-577, §5, §7), with
 // a real Chromium: what it sees of a page, what it counts as a fault, and
 // what it refuses to open. The Model's answers are the test's own.
 

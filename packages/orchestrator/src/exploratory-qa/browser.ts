@@ -11,7 +11,7 @@ import {
 import type { ExplorerBrowser } from "./explore.ts";
 import type { ExplorerStep } from "./steps.ts";
 
-// The browser Exploratory QA uses (its PRD, FR-551 to FR-554): it runs in
+// The browser Exploratory QA uses (its PRD, FR-572 to FR-575): it runs in
 // the app's own container, beside it, driven by a program that takes one
 // step a line and answers with the page after it. It opens the app's own
 // address and no other: every other name resolves to nothing, and every

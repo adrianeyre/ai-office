@@ -12,7 +12,7 @@ import {
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 // Where flaky tests and their Quarantines are kept (Flaky Test Quarantine
-// PRD, FR-539 to FR-547): in the database, or in memory for tests. Nothing
+// PRD, FR-560 to FR-568): in the database, or in memory for tests. Nothing
 // here decides who may set one in Quarantine; only `quarantine.ts` calls
 // it, for the Owner's signed-in requests.
 

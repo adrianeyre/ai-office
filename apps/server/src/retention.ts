@@ -35,7 +35,7 @@ export interface RetentionStores {
   readonly corrections?: Pick<CorrectionStore, "deleteBefore">;
   /** Visual Evidence (Seeing the change PRD, FR-256). */
   readonly visualEvidence?: Pick<VisualEvidenceStore, "deleteBefore">;
-  /** What Exploratory QA found, once decided (its PRD, FR-556). */
+  /** What Exploratory QA found, once decided (its PRD, FR-577). */
   readonly explorations?: Pick<ExplorationStore, "deleteDecidedBefore">;
   /** Calls to MCP Servers (MCP Servers PRD, FR-298). */
   readonly mcpServers?: Pick<McpServerStore, "deleteCallsBefore">;

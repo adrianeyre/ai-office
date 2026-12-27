@@ -237,7 +237,7 @@ describe("after setup", () => {
     expect(login.body).toContain("AI Office");
     const page = await server.inject({ url: "/notices" });
     expect(page.statusCode).toBe(302);
-    expect(page.headers.location).toBe("/login");
+    expect(page.headers.location).toBe("/login?next=%2Fnotices");
 
     const { cookie } = await signIn(server, password);
     expect(

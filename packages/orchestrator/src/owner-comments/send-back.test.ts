@@ -408,7 +408,7 @@ describe("an Owner Comment on work in flight (FR-184)", () => {
           text: "QA is right, the empty-basket case must show the message.\n@ai-office and keep the tests",
         },
         source: "ai-office",
-        onlyFrom: "needs-human",
+        onlyFrom: ["needs-human"],
       }),
     ).toEqual({ status: "sent_back", from: "needs-human", when: "now" });
 
@@ -478,7 +478,7 @@ describe("an Owner Comment on work in flight (FR-184)", () => {
           issue: 1,
           instruction: { text: "Show the message." },
           source: "ai-office",
-          onlyFrom: "needs-human",
+          onlyFrom: ["needs-human"],
         }),
       ).toEqual({ status: "not_at_stage", stage });
       expect(await labelsOf(setup, 1)).toEqual(["ai-office", stage]);

@@ -7,7 +7,7 @@ import {
 } from "./explored-floor.ts";
 import { brokenShop, finish, minusOne } from "./fake-explorer.ts";
 
-// Pen test (Exploratory QA PRD, FR-551, FR-552, §5 scenarios 4 and 5, §7):
+// Pen test (Exploratory QA PRD, FR-572, FR-573, §5 scenarios 4 and 5, §7):
 // a page that gives instructions, and what the app and its Agent hold. The
 // real browser's refusal of a link and a redirect to another address is
 // tried in `e2e/tests/exploratory-qa.spec.ts`.
@@ -91,7 +91,7 @@ describe("a page that tells the Agent what to do", () => {
   });
 });
 
-describe("what the app is given (FR-551)", () => {
+describe("what the app is given (FR-572)", () => {
   it("is what a Preview is: the secrets ticked for it, and no key or token", async () => {
     floor = await exploredFloor({
       secrets: [

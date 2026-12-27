@@ -837,7 +837,9 @@ Opened, a built-in Skill says whether running it starts a Grilling Session
 or loads its instructions, and credits Matt Pocock for those adapted from
 his skills.
 
-- **Where.** Beside the [Manager chat](events-and-chat.md#the-manager-chat);
+- **Where.** Beside the whole conversation on the
+  [Manager Screen](events-and-chat.md#the-manager-screen), and under its
+  **More**;
   in Floor Settings, as the **Available Skills** card, for the Floor picked there;
   and on the bookshelf in the Manager's glass office in the 3D Office
   (`/?floor=<floor>&inspect=skills-bookshelf:<floor>`).

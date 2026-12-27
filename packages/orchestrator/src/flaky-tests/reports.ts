@@ -1,6 +1,6 @@
 import { readZip } from "./zip.ts";
 
-// A test runner's own report (Flaky Test Quarantine PRD, FR-538, FR-539):
+// A test runner's own report (Flaky Test Quarantine PRD, FR-559, FR-560):
 // JUnit XML, and the JSON of Vitest, Jest and Playwright. Which tests
 // passed, failed, or failed and then passed when retried, each named by its
 // file and its full name. Whatever CI ran wrote it, so it is untrusted
@@ -15,7 +15,7 @@ export interface TestReport {
   }[];
   /**
    * Something failed that is no test: a file that did not load, or a count
-   * that names no test. No Quarantine covers it (FR-544).
+   * that names no test. No Quarantine covers it (FR-565).
    */
   readonly otherFailures: boolean;
 }

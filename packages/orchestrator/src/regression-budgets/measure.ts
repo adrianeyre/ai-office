@@ -21,12 +21,12 @@ import {
   type BrowserPlace,
 } from "./scripts.ts";
 
-// Measuring the Regression Budgets (their PRD, FR-525 to FR-536): the pull
+// Measuring the Regression Budgets (their PRD, FR-546 to FR-557): the pull
 // request's head and the commit of the default branch it was made from are
 // each built and served on a throwaway copy, and what plain code measures
 // of the two is compared. Whatever cannot be measured says why and blocks
 // nothing. A head measured against a commit with the same settings is never
-// measured again, so it always gets the same verdict (FR-534).
+// measured again, so it always gets the same verdict (FR-555).
 
 export type BudgetFloor = Pick<
   FloorRecord,
@@ -78,7 +78,7 @@ const reasonOf = (error: unknown): string =>
     .trim()
     .slice(0, 300);
 
-/** What the settings make of a verdict, for its key (FR-534). */
+/** What the settings make of a verdict, for its key (FR-555). */
 export const settingsKey = (floor: BudgetFloor): string =>
   createHash("sha256")
     .update(

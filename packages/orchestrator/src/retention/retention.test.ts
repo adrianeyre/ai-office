@@ -103,7 +103,7 @@ describe("retention's job", () => {
       connectionDeliveriesDays: 14,
       scorecardDays: 120,
       visualEvidenceDays: 7,
-      explorationsDays: 7,
+      explorationsDays: 5,
     };
     await retention.run();
     expect(calls.map(([, before]) => before)).toEqual([
@@ -113,6 +113,7 @@ describe("retention's job", () => {
       new Date(now.getTime() - 14 * day).toISOString(),
       new Date(now.getTime() - 120 * day).toISOString(),
       new Date(now.getTime() - 7 * day).toISOString(),
+      new Date(now.getTime() - 5 * day).toISOString(),
     ]);
   });
 
@@ -134,6 +135,7 @@ describe("retention's job", () => {
       "connectionDeliveries",
       "scorecards",
       "visualEvidence",
+      "explorations",
     ]);
     expect(report.failed).toEqual([
       { rule: "requestMetadataDays", error: failure },
@@ -163,7 +165,7 @@ describe("retention's job", () => {
     expect(reports).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
     expect(reports).toHaveLength(2);
-    expect(calls[6]).toEqual([
+    expect(calls[7]).toEqual([
       "requestBodies",
       new Date(now.getTime() + 60 * 60 * 1000 - 7 * day).toISOString(),
     ]);

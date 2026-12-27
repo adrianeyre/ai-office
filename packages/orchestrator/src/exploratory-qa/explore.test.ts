@@ -12,7 +12,7 @@ import {
 import { faultKey, stepText } from "./steps.ts";
 import type { NewFinding } from "./store.ts";
 
-// The loop of Exploratory QA (its PRD, FR-552 to FR-556, §7): each limit,
+// The loop of Exploratory QA (its PRD, FR-573 to FR-577, §7): each limit,
 // each kind of fault, a fault seen once, and an answer outside the list.
 
 async function exploring(
@@ -47,7 +47,7 @@ async function exploring(
 
 const click = '{"action": "click", "element": 2}';
 
-describe("what is a finding (FR-554, FR-555)", () => {
+describe("what is a finding (FR-575, FR-576)", () => {
   it("is what broke twice more, each time in a new session, with its steps and screenshots (scenario 1)", async () => {
     const { outcome, findings, sessions } = await exploring(
       brokenShop,
@@ -152,7 +152,7 @@ describe("what is a finding (FR-554, FR-555)", () => {
   });
 });
 
-describe("the steps (FR-552)", () => {
+describe("the steps (FR-573)", () => {
   it.each([
     ["another address", '{"action": "open", "path": "https://example.com/"}'],
     ["one without its scheme", '{"action": "open", "path": "//example.com"}'],
@@ -218,7 +218,7 @@ describe("the steps (FR-552)", () => {
   });
 });
 
-describe("the limits (FR-553)", () => {
+describe("the limits (FR-574)", () => {
   it("stops before a call that could pass its tokens, keeping what it found", async () => {
     const { outcome, findings } = await exploring(
       brokenShop,

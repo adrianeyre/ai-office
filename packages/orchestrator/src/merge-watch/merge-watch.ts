@@ -104,7 +104,7 @@ export interface MergeWatchOptions {
   ) => Promise<void>;
   /**
    * Which failed checks are only of tests the Owner put in Quarantine
-   * (Flaky Test Quarantine PRD, FR-545): they break nothing.
+   * (Flaky Test Quarantine PRD, FR-566): they break nothing.
    */
   readonly quarantine?: Pick<Quarantine, "allow">;
   readonly redactor?: Redactor;

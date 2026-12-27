@@ -28,7 +28,7 @@ test.describe("the first run", () => {
     await page.getByRole("button", { name: "Set password" }).click();
 
     // Setting the password does not sign in: the new password does.
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login(\?|$)/);
     await page.getByLabel("Password").fill(ownerPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(officeHeading(page)).toBeVisible();
@@ -47,7 +47,8 @@ test.describe("signing in and out", () => {
 
   test("sends a signed-out visitor to the login page", async ({ page }) => {
     await page.goto("/notices");
-    await expect(page).toHaveURL(/\/login$/);
+    // …which goes back to it after signing in.
+    await expect(page).toHaveURL(/\/login\?next=%2Fnotices$/);
     await expect(
       page.getByRole("heading", { level: 1, name: "Sign in" }),
     ).toBeVisible();
@@ -59,7 +60,7 @@ test.describe("signing in and out", () => {
     await signIn(page, `${ownerPassword}-wrong`);
     await expect(page.getByText("That password is not right.")).toBeVisible();
     await expect(page.getByLabel("Password")).toHaveValue("");
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login(\?|$)/);
 
     await page.getByLabel("Password").fill(ownerPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -80,10 +81,10 @@ test.describe("signing in and out", () => {
     await signIn(page);
     await expect(officeHeading(page)).toBeVisible();
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login(\?|$)/);
 
     await page.goto("/");
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login(\?|$)/);
   });
 
   test("signs out everywhere, ending every other session", async ({
@@ -103,7 +104,7 @@ test.describe("signing in and out", () => {
       await signIn(page);
       await expect(officeHeading(page)).toBeVisible();
       await page.getByRole("button", { name: "Sign out everywhere" }).click();
-      await expect(page).toHaveURL(/\/login$/);
+      await expect(page).toHaveURL(/\/login(\?|$)/);
 
       // The login page says, once, what still signs in: the one Owner
       // password, by name, and no API key with UI access.
@@ -128,7 +129,7 @@ test.describe("signing in and out", () => {
 
       // The other browser's session is over too.
       await other.reload();
-      await expect(other).toHaveURL(/\/login$/);
+      await expect(other).toHaveURL(/\/login(\?|$)/);
       const api = await other.request.get("/api/session");
       expect(api.status()).toBe(401);
     } finally {

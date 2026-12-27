@@ -1,4 +1,5 @@
 import {
+  startingChoices,
   aiAccountLimitReasons,
   alertKinds,
   alertSeverities,
@@ -63,6 +64,8 @@ import {
   maxProofOutput,
   maxSweepIssues,
   maxOwnerCommentEventText,
+  newProductKinds,
+  newProductSteps,
   ownerCommentActions,
   ownerCommentKinds,
   sweepOutcomes,
@@ -148,6 +151,24 @@ const floorCreated = event("floor.created", {
   template: fromTemplate.optional(),
 });
 const floorArchived = event("floor.archived", { floorId });
+/**
+ * A New Product (its PRD, FR-545): started on this Floor; one of its steps
+ * reached, `ready` the last; or removed before it was ready.
+ */
+const newProduct = {
+  floorId,
+  productId: z.string().min(1),
+  name: z.string().min(1),
+};
+const newProductStarted = event("new_product.started", {
+  ...newProduct,
+  kind: z.enum(newProductKinds),
+});
+const newProductStepReached = event("new_product.step_reached", {
+  ...newProduct,
+  step: z.enum(newProductSteps),
+});
+const newProductRemoved = event("new_product.removed", newProduct);
 /**
  * The Owner stopped everything on a Floor from the Meeting Room: its
  * running work went back in the queue, and none starts until it continues.
@@ -434,6 +455,17 @@ const batchApproved = event("batch.approved", {
    * approval (FR-115); absent for any other Batch.
    */
   specSessionId: z.number().int().positive().optional(),
+  /**
+   * The summary the Owner read before **Start** on the Manager Screen,
+   * which stands as the approval (ADR 0034), and the choice it was for;
+   * absent for any other Batch.
+   */
+  start: z
+    .object({
+      choice: z.enum(startingChoices),
+      summary: z.string().min(1).max(1000),
+    })
+    .optional(),
 });
 const batchStarted = event("batch.started", {
   floorId,
@@ -1530,7 +1562,7 @@ const pullRequestRiskScored = event("pull_request.risk_scored", {
   reasons: z.array(z.string()),
 });
 
-// Regression Budgets (their own PRD, FR-536): what a round of QA measured
+// Regression Budgets (their own PRD, FR-557): what a round of QA measured
 // of the product, against the default branch.
 const regressionBudgetsMeasured = event("regression_budgets.measured", {
   floorId,
@@ -1547,7 +1579,7 @@ const regressionBudgetsMeasured = event("regression_budgets.measured", {
   ),
 });
 
-// Flaky tests and their Quarantines (Flaky Test Quarantine PRD, FR-548).
+// Flaky tests and their Quarantines (Flaky Test Quarantine PRD, FR-569).
 const flakyTestShape = { floorId, test: z.string().min(1) };
 const flakyTestProposed = event("flaky_test.proposed", {
   ...flakyTestShape,
@@ -1576,7 +1608,7 @@ const flakyTestFailureIgnored = event("flaky_test.failure_ignored", {
   pullRequest: issue.optional(),
 });
 
-// Exploratory QA (its own PRD, FR-558).
+// Exploratory QA (its own PRD, FR-579).
 const explorationShape = {
   floorId,
   agentId,
@@ -2085,6 +2117,9 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   floorStopped,
   floorContinued,
   floorRenamed,
+  newProductStarted,
+  newProductStepReached,
+  newProductRemoved,
   agentCreated,
   agentRemoved,
   agentStatusChanged,

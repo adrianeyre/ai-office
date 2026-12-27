@@ -34,7 +34,7 @@ describe("what a Floor lacks", () => {
     ).toEqual([]);
   });
 
-  it("needs a build command with its folder, or an app, for Regression Budgets (FR-525)", () => {
+  it("needs a build command with its folder, or an app, for Regression Budgets (FR-546)", () => {
     const missing = (floor: Partial<QualitySettings>) =>
       missingForQuality.regressionBudgets({ ...off, ...floor }, everything);
     expect(missing({})).toEqual([
@@ -52,7 +52,7 @@ describe("what a Floor lacks", () => {
     expect(missing(withApp)).toEqual([]);
   });
 
-  it("names the QA Agent, Start command and Port for Exploratory QA (FR-549)", () => {
+  it("names the QA Agent, Start command and Port for Exploratory QA (FR-570)", () => {
     expect(missingForQuality.exploratoryQa(off, nothing)).toEqual([
       "a QA Agent",
       "a Start command",
@@ -99,7 +99,7 @@ describe("a change refused", () => {
     ).toBe(undefined);
   });
 
-  it("lets page speed block only after 20 pull requests were measured (FR-532)", () => {
+  it("lets page speed block only after 20 pull requests were measured (FR-553)", () => {
     const at = (speedMeasured: number) =>
       refusal(
         {},

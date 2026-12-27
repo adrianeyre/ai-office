@@ -8,7 +8,7 @@ import {
 import axe from "axe-core";
 
 // The scripts that measure a build and its pages from inside a throwaway
-// copy (Regression Budgets PRD, FR-528 to FR-531, FR-536). Each is given to
+// copy (Regression Budgets PRD, FR-549 to FR-552, FR-557). Each is given to
 // Node on its standard input, so nothing is written among the repository's
 // files, and prints one line of JSON after a mark. The repository's code
 // runs beside them, so what they print is parsed as untrusted.
@@ -59,7 +59,7 @@ const withInput = (script: string, input: unknown): string =>
   // A line separator is one to JavaScript and not to JSON.
   `const input = JSON.parse(${JSON.stringify(JSON.stringify(input)).replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029")});\n${script}`;
 
-/** Sizes each file a browser is sent, gzipped (FR-528). */
+/** Sizes each file a browser is sent, gzipped (FR-549). */
 export const bundleScript = (folder: string): string =>
   withInput(
     String.raw`
@@ -93,7 +93,7 @@ console.log("\n" + input.mark + JSON.stringify({ found, files }));
 
 /**
  * Starts the app, checks each page with axe-core and times its loads
- * (FR-530, FR-531). The browser reaches the app and nothing else, so what
+ * (FR-551, FR-552). The browser reaches the app and nothing else, so what
  * another host does never changes the verdict.
  */
 export const pagesScript = (options: {

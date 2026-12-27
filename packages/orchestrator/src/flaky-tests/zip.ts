@@ -1,7 +1,7 @@
 import { inflateRawSync } from "node:zlib";
 
 // Reads the zip archives GitHub Actions' artifacts come in (Flaky Test
-// Quarantine PRD, FR-538): only what a report needs. Whatever CI ran wrote
+// Quarantine PRD, FR-559): only what a report needs. Whatever CI ran wrote
 // them, so they are untrusted: nothing is written to a disk, no name in one
 // is a path of ours, and no more is unpacked than is asked for.
 

@@ -925,7 +925,7 @@ export const floors = pgTable(
     /** How long measuring it may take (FR-419). */
     testStrengthMinutes: integer("test_strength_minutes").notNull().default(15),
     /**
-     * Regression Budgets (their PRD, FR-525 to FR-532): whether they are
+     * Regression Budgets (their PRD, FR-546 to FR-553): whether they are
      * measured, how the bundle is built and where to, the pages, and the
      * limits. A slower page only warns until the Owner lets it block.
      */
@@ -943,13 +943,13 @@ export const floors = pgTable(
     budgetSpeedBlocks: boolean("budget_speed_blocks").notNull().default(false),
     /**
      * The CI checks that run its tests (Flaky Test Quarantine PRD,
-     * FR-537); none looks for no flaky test.
+     * FR-558); none looks for no flaky test.
      */
     flakyChecks: text("flaky_checks")
       .array()
       .notNull()
       .default(sql`'{}'`),
-    /** Exploratory QA (its PRD, FR-549), and its limits. */
+    /** Exploratory QA (its PRD, FR-570), and its limits. */
     exploratoryQa: boolean("exploratory_qa").notNull().default(false),
     exploratoryMinutes: integer("exploratory_minutes").notNull().default(15),
     exploratoryTokens: integer("exploratory_tokens").notNull().default(200_000),
@@ -1743,7 +1743,7 @@ export const officeSettings = pgTable(
     retentionVisualEvidenceDays: integer("retention_visual_evidence_days"),
     /**
      * Days Exploratory QA's findings and recordings are kept once decided
-     * (its PRD, FR-556).
+     * (its PRD, FR-577).
      */
     retentionExplorationsDays: integer("retention_explorations_days"),
     /**
@@ -2763,6 +2763,11 @@ export const managerChatMessages = pgTable(
      * `ManagerChatToolUse`s (FR-24): files read, searches, fetches.
      */
     tools: jsonb("tools").notNull().default([]),
+    /**
+     * What it is about, as `MessageAbout`, as the plain code that wrote it
+     * says, for its Next Steps (Manager Screen PRD, FR-492).
+     */
+    about: jsonb("about"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -3057,6 +3062,11 @@ export const issueTriage = pgTable(
      * PRD, FR-312): `{ kind, ref, title, url, reason }`.
      */
     match: jsonb("match"),
+    /**
+     * What it asks the Owner while `waiting`, redacted, so they can answer
+     * in AI Office (Manager Screen PRD, FR-482); null otherwise.
+     */
+    questions: jsonb("questions"),
   },
   (table) => [
     primaryKey({ columns: [table.floorId, table.issue] }),
@@ -3844,6 +3854,12 @@ export const batches = pgTable(
      * Plan.
      */
     scheduled: boolean("scheduled").notNull().default(false),
+    /**
+     * The start on the Manager Screen that made it (ADR 0034), as
+     * `@ai-office/shared`'s `batchStartSchema` has it: the issues the Owner
+     * ticked, the pull requests promised, the summary and its message.
+     */
+    start: jsonb("start"),
   },
   (table) => [
     index("batches_floor_idx").on(table.floorId, table.id),
@@ -4667,7 +4683,7 @@ export const riskScores = pgTable(
   ],
 );
 
-// Regression Budgets (their own PRD, FR-534): one result for each head,
+// Regression Budgets (their own PRD, FR-555): one result for each head,
 // commit compared with and settings, so the same three are never measured
 // twice and an unchanged commit keeps its verdict.
 export const budgetResults = pgTable(
@@ -4684,7 +4700,7 @@ export const budgetResults = pgTable(
     settings: text("settings").notNull(),
     /** As `budgetFindingSchema` has them. */
     findings: jsonb("findings").notNull(),
-    /** Whether its page speed was measured (FR-532). */
+    /** Whether its page speed was measured (FR-553). */
     speedMeasured: boolean("speed_measured").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
@@ -4709,7 +4725,7 @@ export const budgetResults = pgTable(
   ],
 );
 
-// Flaky tests (Flaky Test Quarantine PRD, FR-539 to FR-548; ADR 0037): each
+// Flaky tests (Flaky Test Quarantine PRD, FR-560 to FR-569; ADR 0037): each
 // test seen both passing and failing on one commit, and its Quarantine.
 // Only the Owner's signed-in requests set one in Quarantine.
 export const flakyTests = pgTable(
@@ -4766,7 +4782,7 @@ export const flakyTestEvidence = pgTable(
   (table) => [primaryKey({ columns: [table.flakyTestId, table.sha] })],
 );
 
-// Exploratory QA (its own PRD, FR-549 to FR-558; ADR 0036): each
+// Exploratory QA (its own PRD, FR-570 to FR-579; ADR 0038): each
 // exploration of a pull request's head, what it found, and a screenshot
 // after each step that reproduced it.
 export const explorations = pgTable(
@@ -4830,7 +4846,7 @@ export const exploratoryFindings = pgTable(
   ],
 );
 
-/** A finding's recording: a screenshot after each step (FR-556). */
+/** A finding's recording: a screenshot after each step (FR-577). */
 export const exploratoryRecordings = pgTable(
   "exploratory_recordings",
   {
@@ -5464,6 +5480,89 @@ export const mcpCalls = pgTable(
     check(
       "mcp_calls_answer",
       sql`${table.answer} IS NULL OR (${table.answer} IN ('allowed', 'refused') AND ${table.answeredAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// What the Owner started on the Manager Screen (its PRD, FR-490), by the id
+// made as its summary was shown: pressed twice, or again after a lost
+// connection, it starts one piece of work. The id is claimed before
+// anything starts, and given back when nothing did.
+export const managerStarts = pgTable(
+  "manager_starts",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    /** Its Starting Choice. */
+    choice: text("choice").notNull(),
+    /** The typed command that does exactly the same; null for none. */
+    command: text("command"),
+    /** The Owner's message it is kept as; null until then. */
+    messageId: bigint("message_id", { mode: "number" }).references(
+      () => managerChatMessages.id,
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("manager_starts_message_idx").on(table.messageId)],
+);
+
+// The Next Step the Owner chose on one of the Manager's messages (Manager
+// Screen PRD, FR-494), which it shows from then on.
+export const managerNextSteps = pgTable("manager_next_steps", {
+  messageId: bigint("message_id", { mode: "number" })
+    .primaryKey()
+    .references(() => managerChatMessages.id),
+  /** The Next Step, by its id. */
+  step: text("step").notNull(),
+  label: text("label").notNull(),
+  /** The typed command that does exactly the same; null for none. */
+  command: text("command"),
+  chosenAt: timestamp("chosen_at", { withTimezone: true }).notNull(),
+});
+
+// New Products (their PRD, FR-542): each one's step, kept as it changes, so
+// it carries on after a restart, and can be stopped and picked up again. The
+// repository is claimed by the one New Product that is not removed.
+export const newProducts = pgTable(
+  "new_products",
+  {
+    id: text("id").primaryKey(),
+    /** The Floor it was started on. */
+    startedOn: text("started_on")
+      .notNull()
+      .references(() => floors.id),
+    name: text("name").notNull(),
+    idea: text("idea").notNull(),
+    kind: text("kind").notNull(),
+    /** `owner/name` on GitHub. */
+    repository: text("repository").notNull(),
+    /** `repository`, `spec`, `scaffold`, `merge` or `ready`. */
+    step: text("step").notNull(),
+    /** Its own Floor, once its repository is ready. */
+    floorId: text("floor_id").references(() => floors.id),
+    /** Its first Spec's Grilling Session. */
+    sessionId: bigint("session_id", { mode: "number" }).references(
+      () => grillingSessions.id,
+    ),
+    /** Its Scaffold's pull request. */
+    pullRequest: integer("pull_request"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    readyAt: timestamp("ready_at", { withTimezone: true }),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("new_products_repository_unique")
+      .on(sql`lower(${table.repository})`)
+      .where(sql`${table.removedAt} IS NULL`),
+    check(
+      "new_products_step",
+      sql`${table.step} IN ('repository', 'spec', 'scaffold', 'merge', 'ready')`,
+    ),
+    check(
+      "new_products_kind",
+      sql`${table.kind} IN ('web-app', 'api-service', 'library', 'static-site')`,
     ),
   ],
 );

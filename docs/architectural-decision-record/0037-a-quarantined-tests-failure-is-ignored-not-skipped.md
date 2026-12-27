@@ -1,6 +1,6 @@
 # A quarantined test's failure is ignored, not skipped
 
-The Owner may put a flaky test in Quarantine for a while, so that it stops blocking merges. Something has to make that so in every test runner. So **AI Office leaves the test and the repository as they are, reads the runner's own report, and ignores a failed test check only when every test that failed in it is in Quarantine.** ([PRD](../product-requirements-document/flaky-test-quarantine.md), FR-537 to FR-548.)
+The Owner may put a flaky test in Quarantine for a while, so that it stops blocking merges. Something has to make that so in every test runner. So **AI Office leaves the test and the repository as they are, reads the runner's own report, and ignores a failed test check only when every test that failed in it is in Quarantine.** ([PRD](../product-requirements-document/flaky-test-quarantine.md), FR-558 to FR-569.)
 
 ## Considered Options
 

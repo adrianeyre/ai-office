@@ -6,8 +6,8 @@ import {
 
 import { codeSpan } from "../test-strength/report.ts";
 
-// What the Quarantine of a flaky test writes (its PRD, FR-541, FR-543,
-// FR-545). A test's name comes from a report anyone's code may have
+// What the Quarantine of a flaky test writes (its PRD, FR-562, FR-564,
+// FR-566). A test's name comes from a report anyone's code may have
 // written, so it is quoted wherever it is Markdown.
 
 const clip = (text: string, length: number): string =>
@@ -15,7 +15,7 @@ const clip = (text: string, length: number): string =>
 
 const short = (sha: string): string => sha.slice(0, 7);
 
-/** The Notice that proposes a Quarantine (FR-541). */
+/** The Notice that proposes a Quarantine (FR-562). */
 export function proposalNotice(
   floorId: string,
   name: string,
@@ -44,7 +44,7 @@ export function proposalNotice(
 export const flakyMarker = (id: string): string =>
   `<!-- ai-office:flaky-test:${id} -->`;
 
-/** The issue to fix it (FR-543). */
+/** The issue to fix it (FR-564). */
 export function flakyIssue(input: {
   readonly id: string;
   readonly name: string;
@@ -75,7 +75,7 @@ export function flakyIssue(input: {
   };
 }
 
-/** Which failures were ignored, for a Notice (FR-545). */
+/** Which failures were ignored, for a Notice (FR-566). */
 export const ignoredText = (
   ignored: readonly {
     readonly check: string;

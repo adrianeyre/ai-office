@@ -231,12 +231,24 @@ The one screen where the Owner works with a Floor's Manager: what needs them, th
 _Avoid_: Manager page, chat page
 
 **Starting Choice**:
-One of the six things the Manager Screen offers to do, in plain words, such as "Work on existing issues". It asks a few questions and shows a summary before anything starts.
+One of the few things the Manager Screen offers to do, in plain words, such as "Work on existing issues". It asks a few questions and shows a summary before anything starts.
 _Avoid_: Wizard, quick action
 
 **Next Step**:
 A button on a Manager's message for what the Owner can do about it, chosen by AI Office from the state of the work and never by a Model.
 _Avoid_: Suggestion, chip, quick reply
+
+**Open Decision**:
+Something on a Floor that waits for the Owner: an action Notice, a Plan awaiting approval, a Grilling round awaiting answers or an issue waiting for a reply. Each is listed once, whatever else shows it.
+_Avoid_: Task, to-do, Decision (what a Grilling Session settles)
+
+**New Product**:
+A product being started from an idea, from a repository the Owner creates to a Floor that can take its first issue. It can be stopped and carried on.
+_Avoid_: Project, bootstrap, onboarding
+
+**Scaffold**:
+The fixed files AI Office proposes for a New Product of one kind: a first page or endpoint with its test, a linter and CI. The Owner merges them.
+_Avoid_: Boilerplate, starter, Floor Template (what sets up a Floor)
 
 **Direct chat**:
 The Owner's one-to-one conversation with one of a Floor's Agents, opened from its card, with no commands or Skills; the Manager's is the Manager chat.
@@ -360,7 +372,7 @@ _Avoid_: Mutant, Known Bug (a real one), injected bug
 
 **Regression Budget**:
 How much larger, slower or less accessible than the default branch a pull request may make a Floor's product before QA sends it back.
-_Avoid_: Performance budget, target, benchmark
+_Avoid_: Performance budget, size budget, benchmark
 
 **Flaky Test**:
 A test that both passed and failed on the same commit.
@@ -368,7 +380,7 @@ _Avoid_: Unreliable check, intermittent failure
 
 **Quarantine**:
 A time, approved by the Owner, in which a Flaky Test's failure alone blocks no merge. It ends by itself, and an issue to fix the test is filed as it starts.
-_Avoid_: Skip, mute, allowlist
+_Avoid_: Skipped test, muted test, allowlist
 
 **Owner-only Path**:
 A file path, set by the Owner for a Floor, that keeps any pull request changing it from being merged automatically, whatever the Merge Policy. A pull request changing more lines than the Floor's limit is held back the same way.

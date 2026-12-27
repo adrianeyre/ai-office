@@ -469,11 +469,7 @@ The AI Gateway is built into AI Office ([ADR 0001](../architectural-decision-rec
   - **Loading instructions**, as any `/name` does, with their supporting files: `/pr`, `/domain-modeling`, `/research`, `/prototype`, `/tdd`, `/codebase-design`, `/diagnosing-bugs` and `/code-review`. The Manager may choose these itself, and an office or repository Skill of their name takes their place.
   - **Where documents go:** every one writes PRDs to `docs/product-requirements-document/` and ADRs to `docs/architectural-decision-record/`, never Matt's defaults.
   - **Never in a sandbox:** like `/grilling`, they are the Manager's.
-- **FR-83c (Meeting Room):** a Floor's **Meeting Room** button (in the Office, beside the Manager chat's) calls every Agent of the Floor to the meeting room's table and opens a panel of the Owner's daily work there, each sending what the Owner would type in the Manager chat:
-  - **Write a PRD:** a Grilling Session as Matt Pocock's `grill-with-docs` (one feature) or `wayfinder` (a large effort) runs it. PRDs always go in `docs/product-requirements-document` and ADRs in `docs/architectural-decision-record`.
-  - **File GitHub issues:** drafted from an ended session (FR-81), or broken out of PRDs and ADRs on the default branch with `to-tickets`.
-  - **Complete issues:** a Batch of an issue range, in one pull request by default.
-  - **Status update:** one now (FR-23a), and the Floor's hourly setting.
+- **FR-83c (Meeting Room):** a Floor's **Meeting Room** button (in the Office, beside the Manager chat's) calls every Agent of the Floor to the meeting room's table and opens the [Manager Screen](./manager-screen.md) there (FR-502), which took the place of the panel of the Owner's daily work.
   - The Floor stays at the table until the Owner sends it back to its desks or leaves the Floor; nothing is kept, and work never waits for it.
 - **FR-83d (seated on opening):** as a Floor or the lobby opens, every Avatar is already in its seat: the Agents at their desks (or at the meeting room's table, for a session already running), the receptionist at the reception desk and the visitor on the sofa. Walks are shown only for what happens once the Floor is shown, never replayed for what happened while the Owner was elsewhere.
 

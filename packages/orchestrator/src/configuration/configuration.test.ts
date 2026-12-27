@@ -11,6 +11,7 @@ import {
   configurationSchema,
   createRedactor,
   type Configuration,
+  type FloorSettings,
   type ModelPrice,
 } from "@ai-office/shared";
 import { describe, expect, it } from "vitest";
@@ -108,6 +109,25 @@ const skillFiles = (name: string, body: string) => [
   { path: "notes/checklist.md", content: "- one\n- two\n" },
 ];
 
+/** Quality gates, each away from its default, and the policy by score. */
+const gates: Partial<FloorSettings> = {
+  mergePolicy: "auto_merge_up_to",
+  mergeUpTo: "medium",
+  sensitivePaths: ["src/till/**"],
+  testStrength: "report",
+  testStrengthMinutes: 25,
+  regressionBudgets: true,
+  budgetBuildCommand: "pnpm build",
+  budgetBuildOutput: "dist",
+  budgetPages: ["/", "/basket"],
+  budgetBundlePercent: 8,
+  budgetBundleKb: 20,
+  flakyChecks: ["test"],
+  exploratoryQa: true,
+  exploratoryMinutes: 20,
+  exploratoryTokens: 300_000,
+};
+
 /** Configures an Office the way the Owner would, in every area. */
 async function configure(source: Office): Promise<void> {
   const { stores, bus } = source;
@@ -115,7 +135,12 @@ async function configure(source: Office): Promise<void> {
   github.installRepository("adrianeyre/web-shop");
   github.installRepository("adrianeyre/blog");
   github.installRepository("adrianeyre/docs");
-  const floors = createFloors({ store: stores.floors, github, events: bus });
+  const floors = createFloors({
+    store: stores.floors,
+    agents: stores.agents,
+    github,
+    events: bus,
+  });
   await floors.add("adrianeyre/web-shop");
   await floors.add("adrianeyre/blog");
   await floors.add("adrianeyre/docs");
@@ -257,7 +282,6 @@ async function configure(source: Office): Promise<void> {
     // Previews (Seeing the change PRD, FR-257).
     previewCommand: "pnpm dev --host 0.0.0.0",
     previewPort: 5173,
-    mergePolicy: "auto_merge",
     roundCap: 4,
     stallDetection: true,
     // Proofs (Proofs, Plan Checks and Sweeps PRD, FR-152).
@@ -275,6 +299,8 @@ async function configure(source: Office): Promise<void> {
     ],
     planApproval: false,
     freshStartThreshold: 90,
+    // Test Strength to Exploratory QA (#215 AC6, #219 AC7).
+    ...gates,
     // Deployments, Production Watch and Staged Rollouts (FR-435, FR-449,
     // FR-506).
     ...services,
@@ -703,6 +729,15 @@ const cases: Case[] = [
       ]);
       expect(floor("blog")?.spendCaps).toEqual([]);
       expect(floor("web-shop")).toMatchObject(services);
+      expect(floor("web-shop")).toMatchObject(gates);
+      expect(floor("blog")).toMatchObject({
+        mergePolicy: "send_to_me",
+        mergeUpTo: "low",
+        testStrength: "off",
+        regressionBudgets: false,
+        flakyChecks: [],
+        exploratoryQa: false,
+      });
       expect(floor("blog")).toMatchObject({
         deployments: null,
         productionWatch: null,

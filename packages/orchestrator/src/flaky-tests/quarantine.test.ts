@@ -9,8 +9,8 @@ import {
 import { FlakyTestError } from "./quarantine.ts";
 import { zipOf } from "./zip-of.ts";
 
-// Finding flaky tests, and their Quarantine (its PRD, §5 and FR-537 to
-// FR-548), over a fake GitHub whose Actions runs upload real reports.
+// Finding flaky tests, and their Quarantine (its PRD, §5 and FR-558 to
+// FR-569), over a fake GitHub whose Actions runs upload real reports.
 
 const day = 24 * 60 * 60_000;
 const floorId = "web-shop";
@@ -101,7 +101,7 @@ const ignored = async (
   return allowed.ignored.length > 0;
 };
 
-describe("finding a flaky test (FR-537 to FR-539)", () => {
+describe("finding a flaky test (FR-558 to FR-560)", () => {
   it("reads nothing until the Owner names a test check", async () => {
     const on = await start({ checks: [] });
     await flake(on);
@@ -144,7 +144,7 @@ describe("finding a flaky test (FR-537 to FR-539)", () => {
     expect(await on.events("flaky_test.proposed")).toMatchObject([
       { test: cart, commits: 2 },
     ]);
-    // It still blocks (FR-540).
+    // It still blocks (FR-561).
     expect(await ignored(on, [cart])).toBe(false);
     // Read again, nothing is told twice.
     await on.quarantine.look(floorId);
@@ -168,7 +168,7 @@ describe("finding a flaky test (FR-537 to FR-539)", () => {
     expect(await only(on)).toMatchObject({ state: "suspected" });
   });
 
-  it("says when the App lacks Actions, or no run has a report (FR-538)", async () => {
+  it("says when the App lacks Actions, or no run has a report (FR-559)", async () => {
     const without = await start({ actions: false });
     await flake(without);
     await without.quarantine.look(floorId);
@@ -186,7 +186,7 @@ describe("finding a flaky test (FR-537 to FR-539)", () => {
   });
 });
 
-describe("the Owner's choice (FR-540 to FR-543)", () => {
+describe("the Owner's choice (FR-561 to FR-564)", () => {
   it("files an issue, and ignores that failure alone from then on (scenarios 2 and 3)", async () => {
     const on = await quarantined();
     const test = await only(on);
@@ -299,7 +299,7 @@ describe("the Owner's choice (FR-540 to FR-543)", () => {
   });
 });
 
-describe("what is ignored (FR-544, FR-545)", () => {
+describe("what is ignored (FR-565, FR-566)", () => {
   it("is only a check the Owner named, that GitHub Actions ran", async () => {
     const on = await quarantined();
     const record = await on.stores.floors.get(floorId);

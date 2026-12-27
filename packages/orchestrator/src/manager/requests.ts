@@ -8,6 +8,7 @@ import {
   type OneOffRole,
   type PlanDraft,
   type RequestReading,
+  type MessageAbout,
 } from "@ai-office/shared";
 
 import { modelOf, type Agents } from "../agents/agents.ts";
@@ -767,6 +768,8 @@ export function withoutFiledBefore(
 export type Say = (
   kind: "plan" | "progress" | "error",
   text: string,
+  /** What it is about, for its Next Steps (Manager Screen PRD, FR-492). */
+  about?: MessageAbout,
 ) => Promise<void>;
 
 export interface ChatRequestsOptions {
@@ -1517,7 +1520,7 @@ export function createChatRequests(options: ChatRequestsOptions): ChatRequests {
         );
         return { filed: numbers };
       }
-      await say("progress", described);
+      await say("progress", described, { kind: "batch", batchId });
       return { batchId, filed: numbers };
     },
 

@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./app.tsx";
 import { eventSources, type EventSourceLike } from "./event-stream.ts";
+import { phoneQuery } from "./phone-view.ts";
 import { createAppRouter } from "./router.tsx";
 
 // The 2D Notice Board (PRD FR-48, FR-50) against a stubbed server, with
@@ -538,6 +539,25 @@ describe("the Notice Board", () => {
         csrf: "csrf-token-1",
       },
     ]);
+  });
+
+  it("merges from a phone on the decision's own page, which says when a larger screen is needed (Phone PRD, FR-530)", async () => {
+    const { posts } = stubServer([awaitingApproval]);
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === phoneQuery,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    renderAt("/notices");
+    const item = await itemTitled("PR #14 awaiting your approval");
+    expect(
+      item.getByRole("link", { name: "Read and merge" }).getAttribute("href"),
+    ).toBe("/floors/web-shop/manager?decision=notice%3Anotice-1");
+    expect(
+      item.queryByRole("button", { name: "Approve and merge" }),
+    ).toBeNull();
+    expect(posts).toEqual([]);
   });
 
   it("warns beside Approve and merge while the default branch is broken, and still merges (Merge Watch PRD, FR-208)", async () => {

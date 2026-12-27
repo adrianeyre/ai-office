@@ -4,7 +4,7 @@ import { compareAccessibility, compareBundles } from "./compare.ts";
 import { budgetFailures, budgetsComment } from "./report.ts";
 import { bundleOf, bundleScript, pagesOf, pagesScript } from "./scripts.ts";
 
-// Pen test (Regression Budgets PRD, FR-536): the repository's code runs
+// Pen test (Regression Budgets PRD, FR-557): the repository's code runs
 // beside the scripts that measure it, so it chooses its file names, its
 // selectors and, at worst, what the scripts print. None of it becomes
 // Markdown, an instruction of its own or a verdict of another shape.

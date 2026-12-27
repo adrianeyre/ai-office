@@ -4,7 +4,7 @@ import { parseReport, reportOf } from "./reports.ts";
 import { zipOf } from "./zip-of.ts";
 import { readZip } from "./zip.ts";
 
-// Each report format (Flaky Test Quarantine PRD, FR-538, FR-539, §7).
+// Each report format (Flaky Test Quarantine PRD, FR-559, FR-560, §7).
 
 const checkout = "/home/runner/work/web-shop/web-shop";
 

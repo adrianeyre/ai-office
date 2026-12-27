@@ -151,7 +151,7 @@ const merged = {
   by: "app",
 } satisfies OfficeEvent;
 
-const noticeLink = `${publicUrl}/notices?notice=${awaiting.id}`;
+const noticeLink = `${publicUrl}/floors/web-shop/manager?decision=notice%3A${awaiting.id}`;
 const activityLink = `${publicUrl}/activity?floorId=web-shop&issue=4`;
 
 /** Publishes `events`, then sends what they queued. */

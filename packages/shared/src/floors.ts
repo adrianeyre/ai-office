@@ -209,24 +209,24 @@ export const floorSettingsSchema = z.object({
   testStrength: testStrengthSettingSchema,
   /** How long measuring it may take, in minutes (FR-419). */
   testStrengthMinutes: testStrengthMinutesSchema,
-  /** Whether Regression Budgets are measured (their PRD, FR-525). */
+  /** Whether Regression Budgets are measured (their PRD, FR-546). */
   regressionBudgets: z.boolean(),
-  /** Builds its bundle, and where to (FR-525, FR-528); empty for none. */
+  /** Builds its bundle, and where to (FR-546, FR-549); empty for none. */
   budgetBuildCommand: budgetBuildCommandSchema,
   budgetBuildOutput: budgetBuildOutputSchema,
-  /** The pages measured (FR-527). */
+  /** The pages measured (FR-548). */
   budgetPages: budgetPagesSchema,
-  /** The bundle blocks once it grows past both (FR-528). */
+  /** The bundle blocks once it grows past both (FR-549). */
   budgetBundlePercent: bundlePercentSchema,
   budgetBundleKb: bundleKbSchema,
-  /** Whether a slower page blocks rather than warns (FR-532). */
+  /** Whether a slower page blocks rather than warns (FR-553). */
   budgetSpeedBlocks: z.boolean(),
   /**
-   * The CI checks that run its tests (Flaky Test Quarantine PRD, FR-537);
+   * The CI checks that run its tests (Flaky Test Quarantine PRD, FR-558);
    * none reads no reports and ignores no failure.
    */
   flakyChecks: flakyChecksSchema,
-  /** Whether its QA Agent explores Previews (Exploratory QA PRD, FR-549). */
+  /** Whether its QA Agent explores Previews (Exploratory QA PRD, FR-570). */
   exploratoryQa: z.boolean(),
   exploratoryMinutes: exploratoryMinutesSchema,
   exploratoryTokens: exploratoryTokensSchema,

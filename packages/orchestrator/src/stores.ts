@@ -168,6 +168,16 @@ import {
   type CorrectionStore,
 } from "./corrections/store.ts";
 import {
+  databaseManagerScreenStore,
+  memoryManagerScreenStore,
+  type ManagerScreenStore,
+} from "./manager-screen/store.ts";
+import {
+  databaseNewProductStore,
+  memoryNewProductStore,
+  type NewProductStore,
+} from "./new-products/store.ts";
+import {
   databaseSecurityAlertStore,
   memorySecurityAlertStore,
   type SecurityAlertStore,
@@ -359,6 +369,10 @@ export interface OfficeStores {
    * repeat (Learning from corrections PRD, FR-222, FR-223).
    */
   readonly corrections: CorrectionStore;
+  /** What was started and chosen on the Manager Screen (its PRD). */
+  readonly managerScreen: ManagerScreenStore;
+  /** The products being set up from an idea (New Products PRD). */
+  readonly newProducts: NewProductStore;
   /** The issues filed for GitHub's Security Alerts (FR-345). */
   readonly securityAlerts: SecurityAlertStore;
   /** The Request Inbox's issues the Owner adopted or dismissed (FR-358). */
@@ -376,7 +390,7 @@ export interface OfficeStores {
   readonly quality: QualityStore;
   /** Each Floor's flaky tests and their Quarantines (ADR 0037). */
   readonly flakyTests: FlakyTestStore;
-  /** What Exploratory QA found in each pull request (ADR 0036). */
+  /** What Exploratory QA found in each pull request (ADR 0038). */
   readonly explorations: ExplorationStore;
   /** Each pull request's latest Preview (Seeing the change PRD). */
   readonly previews: PreviewStore;
@@ -418,7 +432,8 @@ export interface OfficeStores {
  * `qa_reports`, `design_reviews`, `handoffs`, `skills`, `floor_skill_toggles`,
  * `repository_skill_reviews`, `approved_guidelines`, `guideline_changes`,
  * `guideline_proposals`, `corrections`, `guideline_proposal_corrections`,
- * `correction_runs`, `correction_schedules`, `hooks`, `hook_runs`, `hook_push_heads`,
+ * `correction_runs`, `correction_schedules`, `manager_starts`,
+ * `manager_next_steps`, `new_products`, `hooks`, `hook_runs`, `hook_push_heads`,
  * `scorecard_records`, `test_strengths`, `risk_scores`, `budget_results`,
  * `flaky_tests`, `flaky_test_evidence`, `explorations`,
  * `exploratory_findings`, `exploratory_recordings`, `recurring_goals`, `recurring_goal_runs`,
@@ -468,6 +483,8 @@ export const databaseStores = (db: Database): OfficeStores => ({
   guidelines: databaseGuidelineStore(db),
   guidelineProposals: databaseGuidelineProposalStore(db),
   corrections: databaseCorrectionStore(db),
+  managerScreen: databaseManagerScreenStore(db),
+  newProducts: databaseNewProductStore(db),
   securityAlerts: databaseSecurityAlertStore(db),
   requestInbox: databaseRequestInboxStore(db),
   reviewerTrials: databaseReviewerTrialStore(db),
@@ -581,6 +598,8 @@ export function memoryStores(): OfficeStores & {
     guidelines: memoryGuidelineStore(),
     guidelineProposals: memoryGuidelineProposalStore(),
     corrections: memoryCorrectionStore(),
+    managerScreen: memoryManagerScreenStore(),
+    newProducts: memoryNewProductStore(),
     securityAlerts: memorySecurityAlertStore(),
     requestInbox: memoryRequestInboxStore(),
     reviewerTrials: memoryReviewerTrialStore(),

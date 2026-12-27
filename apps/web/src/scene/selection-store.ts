@@ -12,7 +12,8 @@ export type SelectableKind =
   | "wall-board"
   | "bookshelf"
   | "skills-bookshelf"
-  | "grilling-session";
+  | "grilling-session"
+  | "meeting-table";
 
 export interface Selection {
   readonly kind: SelectableKind;

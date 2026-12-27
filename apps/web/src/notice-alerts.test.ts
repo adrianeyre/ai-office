@@ -26,10 +26,12 @@ describe("noticeAlert", () => {
       noticeId: "notice-1",
       title: "PR #14 awaiting your approval",
       body: "Needs your action on web-shop.",
+      href: "/floors/web-shop/manager?decision=notice%3Anotice-1",
     });
     expect(noticeAlert(raised("action"), on, "granted")).toMatchObject({
       notify: true,
       body: "Needs your action.",
+      href: "/notices?notice=notice-1",
     });
   });
 

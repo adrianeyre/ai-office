@@ -9,6 +9,7 @@ import { useSceneSettings } from "../scene/scene-settings.ts";
 import { useSoundSettings } from "../scene/sound-settings.ts";
 import { AccessibilityStatement } from "./accessibility-statement.tsx";
 import { Changelog } from "./changelog.tsx";
+import { screenViewKey } from "../manager-screen/store.ts";
 import { versionCheckedOnKey } from "../version-check.tsx";
 import { CookiePolicy } from "./cookie-policy.tsx";
 import { PrivacyPolicy } from "./privacy-policy.tsx";
@@ -50,6 +51,8 @@ describe("the cookie policy", () => {
         "ai-office:navigation-collapsed",
         "ai-office:navigation-width",
         "ai-office:analytics-layout",
+        // The Manager Screen's layout (manager-screen/store.ts).
+        screenViewKey,
         // The 3D Office's inspector panels (scene/panel-layout.ts).
         panelLayoutKey,
         "ai-office:navigation-menu-height",

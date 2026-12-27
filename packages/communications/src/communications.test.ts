@@ -307,7 +307,7 @@ const cases: Case[] = [
         title: "PR #14 awaiting your approval",
         floor: { id: "web-shop", name: "Web shop" },
         links: {
-          aiOffice: `${publicUrl}/notices?notice=${id}`,
+          aiOffice: `${publicUrl}/floors/web-shop/manager?decision=notice%3A${id}`,
           github: "https://github.com/adrianeyre/web-shop/pull/14",
         },
         occurredAt: start.toISOString(),

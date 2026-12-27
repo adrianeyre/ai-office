@@ -42,7 +42,7 @@ import { explorerSystem } from "./prompt.ts";
 import type { ExplorationStore } from "./store.ts";
 import { findingIssue, findingMarker, findingsNotice } from "./words.ts";
 
-// Exploratory QA (its PRD, FR-549 to FR-558; ADR 0036). Once QA passes a
+// Exploratory QA (its PRD, FR-570 to FR-579; ADR 0038). Once QA passes a
 // pull request on a Floor whose Owner turned this on, its head is run in a
 // container of its own, as a Preview is, and the QA Agent uses it. One at a
 // time in the Office, once for each head. Nothing waits for it, and what it
@@ -78,7 +78,7 @@ export interface ExploratoryQaOptions extends HeadRunOptions {
   readonly defaultModels?: () => Promise<DefaultModels>;
   /** Where apps are run; without it, nothing is explored. */
   readonly host?: PreviewHost | undefined;
-  /** Whether an Agent is paused at a Token Cap (FR-553). */
+  /** Whether an Agent is paused at a Token Cap (FR-574). */
   readonly capped: (agentId: string) => boolean;
   /** Whether the Owner stopped the Floor's work. */
   readonly stopped?: (floorId: string) => boolean;
@@ -103,7 +103,7 @@ export interface ExploratoryQa {
   stop(): Promise<void>;
   /** Resolves once nothing is being explored or waits to be. */
   idle(): Promise<void>;
-  /** The Owner makes a finding an issue (FR-557). */
+  /** The Owner makes a finding an issue (FR-578). */
   accept(floorId: string, findingId: string): Promise<void>;
   /** The Owner closes a finding. */
   dismiss(floorId: string, findingId: string): Promise<void>;
@@ -132,7 +132,7 @@ const tokensOf = (reply: ModelReply, prompt: string): number => {
   return said > 0 ? said : roughTokens(prompt) + roughTokens(reply.text);
 };
 
-/** Whether the Floor is set up for it (FR-549). */
+/** Whether the Floor is set up for it (FR-570). */
 const isOn = (floor: FloorRecord | undefined): floor is FloorRecord =>
   floor?.archivedAt === null &&
   floor.exploratoryQa &&
@@ -411,7 +411,7 @@ export function createExploratoryQa(
     }
   };
 
-  /** One at a time in the Office (FR-550). */
+  /** One at a time in the Office (FR-571). */
   const work = (): void => {
     working ??= (async () => {
       for (;;) {

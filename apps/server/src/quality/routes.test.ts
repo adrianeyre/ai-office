@@ -24,7 +24,7 @@ import { signIn, testAuth } from "../test-support.ts";
 import type { FindingChoices, QuarantineChoices } from "./routes.ts";
 
 // What was measured of a pull request, through the API (Risk Score PRD,
-// FR-434; Test Strength PRD, FR-424; Regression Budgets PRD, FR-536): only
+// FR-434; Test Strength PRD, FR-424; Regression Budgets PRD, FR-557): only
 // the signed-in Owner sees it. In memory and in Postgres 18.
 
 const repository = "adrianeyre/web-shop";
@@ -187,7 +187,7 @@ describe("the look back over merged pull requests (FR-434)", () => {
   });
 });
 
-describe("flaky tests (Quarantine PRD, FR-541 to FR-543)", () => {
+describe("flaky tests (Quarantine PRD, FR-562 to FR-564)", () => {
   const flaky = `${base}/flaky-tests`;
   const id = "0b7c4a52-7c1c-4a53-9d9c-3f2a35f6a111";
 
@@ -248,7 +248,7 @@ describe("flaky tests (Quarantine PRD, FR-541 to FR-543)", () => {
   });
 });
 
-describe("what Exploratory QA found (its PRD, FR-556, FR-557)", () => {
+describe("what Exploratory QA found (its PRD, FR-577, FR-578)", () => {
   const findings = `${base}/exploratory-findings`;
 
   it("is decided by the signed-in Owner alone, whatever GitHub answers", async () => {

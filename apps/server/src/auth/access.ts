@@ -2,6 +2,8 @@ import type { EventBus } from "@ai-office/events";
 import {
   apiErrorCodes,
   googleRedirectPath,
+  safeReturnPath,
+  signInPath,
   type ApiError,
 } from "@ai-office/shared";
 import type { Encryptor } from "@ai-office/shared/crypto";
@@ -243,9 +245,18 @@ export function registerAccess(
       }
       const signedIn = (await sessions.authenticate(request)) !== undefined;
       if (path === loginPath) {
-        return signedIn ? { serve: false, redirect: "/" } : { serve: true };
+        const next = new URL(
+          request.url,
+          "https://ai-office.invalid",
+        ).searchParams.get("next");
+        return signedIn
+          ? { serve: false, redirect: safeReturnPath(next) }
+          : { serve: true };
       }
-      return signedIn ? { serve: true } : { serve: false, redirect: loginPath };
+      // Signed in, the Owner lands on the page they opened (FR-527).
+      return signedIn
+        ? { serve: true }
+        : { serve: false, redirect: signInPath(request.url) };
     },
     async apiNotFound(request, reply) {
       if (!(await passwordExists())) {

@@ -3,7 +3,7 @@ import type { RepositoryClient, WorkflowJob } from "@ai-office/github";
 import { reportOf, type TestReport } from "./reports.ts";
 
 // What each attempt of a workflow run says of its tests (Flaky Test
-// Quarantine PRD, FR-538, FR-539). GitHub keeps every attempt's artifacts
+// Quarantine PRD, FR-559, FR-560). GitHub keeps every attempt's artifacts
 // together, so each belongs to the attempt that was running when it was
 // made.
 
@@ -94,7 +94,7 @@ export function createAttemptReader(): AttemptReader {
 const failed = ({ conclusion }: WorkflowJob): boolean =>
   conclusion === "failure" || conclusion === "timed_out";
 
-/** A test that both failed and passed on the run's commit (FR-539). */
+/** A test that both failed and passed on the run's commit (FR-560). */
 export interface Flake {
   readonly name: string;
   /** The attempts it failed and passed in: one, when it was retried. */
@@ -153,7 +153,7 @@ export function flakesOf(attempts: readonly Attempt[]): Flake[] {
 }
 
 /**
- * The tests that alone made a job fail (FR-544), or undefined when anything
+ * The tests that alone made a job fail (FR-565), or undefined when anything
  * else may have: more than one step failed, no report was made after the
  * step that did, something failed that is no test, or another job failed
  * without a report of its own.

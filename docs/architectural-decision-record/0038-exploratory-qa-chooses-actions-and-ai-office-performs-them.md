@@ -1,6 +1,6 @@
 # Exploratory QA chooses actions, and AI Office performs them
 
-Exploratory QA has an Agent use a pull request's app freely. That app was written by an Agent and its pages may carry instructions, and the exploration must never reach production. So **the Agent's Model only chooses the next step from a fixed list. AI Office performs it in a browser that runs in the app's own container and refuses every address but the app's.** ([PRD](../product-requirements-document/exploratory-qa.md), FR-549 to FR-558.)
+Exploratory QA has an Agent use a pull request's app freely. That app was written by an Agent and its pages may carry instructions, and the exploration must never reach production. So **the Agent's Model only chooses the next step from a fixed list. AI Office performs it in a browser that runs in the app's own container and refuses every address but the app's.** ([PRD](../product-requirements-document/exploratory-qa.md), FR-570 to FR-579.)
 
 ## Considered Options
 

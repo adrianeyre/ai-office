@@ -14,7 +14,9 @@ import {
   planCheckSchema,
   batchGoalSchema,
   wrapUpSchema,
+  batchStartSchema,
   type BatchGoal,
+  type BatchStart,
   forecastResultSchema,
   type ForecastResult,
   type Acknowledger,
@@ -30,6 +32,7 @@ import {
 } from "@ai-office/shared";
 import {
   and,
+  arrayOverlaps,
   asc,
   desc,
   eq,
@@ -80,6 +83,11 @@ export interface NewBatch {
    * once the Owner approves its Plan. Absent for the Owner's own Batches.
    */
   readonly scheduled?: boolean;
+  /**
+   * The start on the Manager Screen that made it (ADR 0034): what the Owner
+   * ticked and was promised. Absent for every other Batch.
+   */
+  readonly start?: BatchStart;
 }
 
 export interface BatchRecord extends NewBatch {
@@ -215,7 +223,8 @@ export interface BatchStore {
   finishedSince(since: Date): Promise<BatchRecord[]>;
   /**
    * Whether the issue is in a Batch a chat request started on the Floor
-   * (P2-3): its pull request then always goes to the Owner.
+   * (P2-3), or in one of ticked issues that holds an issue the Manager wrote
+   * (ADR 0034): its pull request then always goes to the Owner.
    */
   chatIssue(floorId: string, issue: number): Promise<boolean>;
   /**
@@ -232,6 +241,25 @@ export interface BatchStore {
   /** A Batch's Kickoff acknowledgements, oldest first. */
   acknowledgements(batchId: number): Promise<AcknowledgementRecord[]>;
 }
+
+/**
+ * The Owner's message in the Manager chat a Batch answers: its chat
+ * request's, or its start's on the Manager Screen; null for none.
+ */
+export const messageOfBatch = (
+  batch: Pick<BatchRecord, "chatMessageId" | "start">,
+): number | null => batch.chatMessageId ?? batch.start?.messageId ?? null;
+
+/**
+ * Whether a Batch of ticked issues holds one the Manager wrote: an issue a
+ * chat request's Batch holds too, or one added since the Owner ticked them.
+ */
+const holdsWritten = (
+  issues: readonly number[],
+  start: BatchStart,
+  written: ReadonlySet<number>,
+): boolean =>
+  issues.some((issue) => written.has(issue) || !start.issues.includes(issue));
 
 const copyPlan = (plan: PlanRecord): PlanRecord => structuredClone(plan);
 
@@ -288,13 +316,22 @@ export function memoryBatchStore(): BatchStore & {
     },
 
     chatIssue(floorId, issue) {
+      const ofFloor = [...records.values()].filter(
+        (record) => record.floorId === floorId,
+      );
+      const written = new Set(
+        ofFloor
+          .filter(({ chatMessageId }) => chatMessageId !== null)
+          .flatMap(({ issues }) => issues),
+      );
       return Promise.resolve(
-        [...records.values()].some(
-          (record) =>
-            record.floorId === floorId &&
-            record.chatMessageId !== null &&
-            record.issues.includes(issue),
-        ),
+        written.has(issue) ||
+          ofFloor.some(
+            ({ issues, start }) =>
+              start !== undefined &&
+              issues.includes(issue) &&
+              holdsWritten(issues, start, written),
+          ),
       );
     },
 
@@ -507,6 +544,7 @@ const batchOf = (row: BatchRow): BatchRecord => ({
   goal: row.goal === null ? null : batchGoalSchema.parse(row.goal),
   firstForecast: firstForecastSchema.parse(row.firstForecast),
   ...(row.scheduled ? { scheduled: true } : {}),
+  ...(row.start === null ? {} : { start: batchStartSchema.parse(row.start) }),
 });
 
 type AcknowledgementRow = typeof batchAcknowledgements.$inferSelect;
@@ -594,6 +632,7 @@ export function databaseBatchStore(db: Database): BatchStore {
             planCheck: batch.planCheck ?? null,
             goal: batch.goal ?? null,
             scheduled: batch.scheduled ?? false,
+            start: batch.start ?? null,
           })
           .returning();
         if (row === undefined) {
@@ -621,7 +660,37 @@ export function databaseBatchStore(db: Database): BatchStore {
           ),
         )
         .limit(1);
-      return row !== undefined;
+      if (row !== undefined) {
+        return true;
+      }
+      const ticked = await db
+        .select({ issues: batches.issues, start: batches.start })
+        .from(batches)
+        .where(
+          and(
+            eq(batches.floorId, floorId),
+            isNotNull(batches.start),
+            sql`${issue} = ANY(${batches.issues})`,
+          ),
+        );
+      if (ticked.length === 0) {
+        return false;
+      }
+      const holding = [...new Set(ticked.flatMap(({ issues }) => issues))];
+      const requests = await db
+        .select({ issues: batches.issues })
+        .from(batches)
+        .where(
+          and(
+            eq(batches.floorId, floorId),
+            isNotNull(batches.chatMessageId),
+            arrayOverlaps(batches.issues, holding),
+          ),
+        );
+      const written = new Set(requests.flatMap(({ issues }) => issues));
+      return ticked.some(({ issues, start }) =>
+        holdsWritten(issues, batchStartSchema.parse(start), written),
+      );
     },
 
     async scheduledIssue(floorId, issue) {
