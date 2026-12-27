@@ -1,3 +1,9 @@
+## [2.14.0](https://github.com/adrianeyre/ai-office/compare/v2.13.0...v2.14.0) (2026-12-27)
+
+### Features
+
+* **agents:** delete a removed Floor's Agents, and unused ones from Agent Settings ([3754684](https://github.com/adrianeyre/ai-office/commit/37546845e0ffbee895f8903ffca81ff4d3fc3af4))
+
 ## [2.13.0](https://github.com/adrianeyre/ai-office/compare/v2.12.0...v2.13.0) (2026-12-27)
 
 ### Features
