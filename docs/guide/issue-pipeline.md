@@ -1007,7 +1007,30 @@ holds the issue while they review, all at once:
      TypeScript, JavaScript, Python, Go, Rust and Java are read; a file in
      another language gives no names. On a Batch's shared branch, only this
      issue's changes give names.
-   - **The search** (`createDependentCodeFinder`) is `git grep`, for whole
+   - **The Code Map** ([its PRD](../product-requirements-document/code-map.md),
+     [ADR 0035](../architectural-decision-record/0035-the-code-map-is-parsed-in-ai-office-and-kept-per-commit.md))
+     finds what uses a name from a TypeScript or JavaScript file. AI Office
+     parses the code itself, with no Model and no outside service, and runs
+     nothing of the repository's. It follows imports through relative paths,
+     `tsconfig` paths, workspace packages and re-exports, so a use under
+     another name is found and another thing of the same name is not. A
+     method is matched by its name, as the map does not know a value's type:
+     such a line is marked "by name only" and comes after the others.
+     `.vue`, `.svelte`, `.astro`, `.mdx` and `.html` files are searched for
+     these names as text, and marked the same.
+   - **When it is refreshed.** Each Floor's default branch is mapped as AI
+     Office starts and after each merge, whoever made it, and a pull
+     request's head commit when its round starts. Only files that changed
+     are parsed. The default branch's latest map is kept, and others for 30
+     days. Files over 1 MB, minified files, `node_modules` and those past the
+     first 20,000 are left out, and the prompt says how many (but for
+     `node_modules`). Where a merge has changed a name since the first map,
+     its heading says in which commit.
+   - **When it cannot be used.** If a file cannot be parsed, or the map takes
+     half of the time left, every name in that round is searched for as text.
+     The prompt and the log say why.
+   - **The text search** (`createDependentCodeFinder`), for every other
+     name, is `git grep`, for whole
      words, over a temporary clone of the pull request's head commit. The
      clone is made with a read-only token, which is revoked when the clone
      is deleted. Every file is searched, in any language, except the
@@ -1023,9 +1046,9 @@ holds the issue while they review, all at once:
      a tenth of a small known context window, where its room comes out of
      the changed files' half. The diff's limit never changes. The last
      line says how many matches were left out.
-   - **How it is used.** The lines are quoted as untrusted text. The
-     matches are by text, so a line may use another thing of the same
-     name, and the prompt says so. A reviewer may block for breaking
+   - **How it is used.** The lines are quoted as untrusted text, with
+     credentials removed. A line matched by text may use another thing of
+     the same name, and the prompt says so. A reviewer may block for breaking
      Dependent Code, with its comment on the changed line that causes it,
      naming the file and line it breaks. With
      [Proofs required](#proofs), it needs a Proof like any other.

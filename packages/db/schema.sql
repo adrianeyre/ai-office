@@ -226,6 +226,37 @@ CREATE TABLE "bottleneck_reports" (
 	CONSTRAINT "bottleneck_reports_applied" CHECK (("bottleneck_reports"."applied_at" IS NULL OR "bottleneck_reports"."suggestion" IS NOT NULL) AND ("bottleneck_reports"."judged_at" IS NULL OR "bottleneck_reports"."applied_at" IS NOT NULL))
 );
 
+CREATE TABLE "code_map_changes" (
+	"floor_id" text NOT NULL,
+	"path" text NOT NULL,
+	"name" text NOT NULL,
+	"commit" text NOT NULL,
+	"changed_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "code_map_changes_floor_id_path_name_pk" PRIMARY KEY("floor_id","path","name")
+);
+
+CREATE TABLE "code_map_commits" (
+	"floor_id" text NOT NULL,
+	"commit" text NOT NULL,
+	"is_default" boolean NOT NULL,
+	"files" jsonb NOT NULL,
+	"left_out" integer NOT NULL,
+	"mapped_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "code_map_commits_floor_id_commit_pk" PRIMARY KEY("floor_id","commit"),
+	CONSTRAINT "code_map_commits_left_out" CHECK ("code_map_commits"."left_out" >= 0)
+);
+
+CREATE TABLE "code_map_files" (
+	"floor_id" text NOT NULL,
+	"blob" text NOT NULL,
+	"dialect" text NOT NULL,
+	"version" integer NOT NULL,
+	"ties" jsonb NOT NULL,
+	"uses" jsonb NOT NULL,
+	"added_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "code_map_files_floor_id_blob_dialect_version_pk" PRIMARY KEY("floor_id","blob","dialect","version")
+);
+
 CREATE TABLE "coder_trial_attempts" (
 	"trial_id" bigint NOT NULL,
 	"issue" integer NOT NULL,
@@ -1937,6 +1968,9 @@ ALTER TABLE "batch_issues" ADD CONSTRAINT "batch_issues_batch_id_batches_id_fk" 
 ALTER TABLE "batches" ADD CONSTRAINT "batches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_chat_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("chat_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "bottleneck_reports" ADD CONSTRAINT "bottleneck_reports_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "code_map_changes" ADD CONSTRAINT "code_map_changes_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "code_map_commits" ADD CONSTRAINT "code_map_commits_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "code_map_files" ADD CONSTRAINT "code_map_files_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "coder_trial_attempts" ADD CONSTRAINT "coder_trial_attempts_trial_id_coder_trials_id_fk" FOREIGN KEY ("trial_id") REFERENCES "public"."coder_trials"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "coder_trial_checks" ADD CONSTRAINT "coder_trial_checks_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "coder_trials" ADD CONSTRAINT "coder_trials_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
@@ -2049,6 +2083,7 @@ CREATE INDEX "backups_started_at_index" ON "backups" USING btree ("started_at");
 CREATE INDEX "batches_floor_idx" ON "batches" USING btree ("floor_id","id");
 CREATE INDEX "batches_finished_idx" ON "batches" USING btree ("finished_at");
 CREATE UNIQUE INDEX "bottleneck_reports_week" ON "bottleneck_reports" USING btree ("floor_id","week");
+CREATE UNIQUE INDEX "code_map_commits_default" ON "code_map_commits" USING btree ("floor_id") WHERE "code_map_commits"."is_default";
 CREATE INDEX "coder_trials_floor" ON "coder_trials" USING btree ("floor_id","id");
 CREATE UNIQUE INDEX "coder_trials_one_running" ON "coder_trials" USING btree ("floor_id") WHERE "coder_trials"."status" = 'running';
 CREATE UNIQUE INDEX "connection_deliveries_event_unique" ON "connection_deliveries" USING btree ("connection_id","event_id");

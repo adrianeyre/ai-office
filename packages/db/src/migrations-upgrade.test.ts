@@ -93,6 +93,7 @@ describe("upgrading a database from the previous release", () => {
           "0018_agents_deletable.sql",
           "0019_coder_trials.sql",
           "0020_bottleneck_reports.sql",
+          "0021_code_map.sql",
         ],
       });
 

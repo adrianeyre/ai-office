@@ -447,6 +447,15 @@ describe("Dependent Code in the reviewer's prompt (FR-198 to FR-200)", () => {
 
   it("counts the matches it shows", () => {
     const { text, shown } = dependentCodeSection(found(40), 12_000);
+    const noted = dependentCodeSection(
+      { ...found(40), notes: ["Two files were left out"] } as DependentCode,
+      12_000,
+    );
+    // It keeps its notes within the limit, outside the quote.
+    expect(noted.text.length).toBeLessThanOrEqual(12_000);
+    expect(noted.text).toMatch(
+      /<\/dependent-code>\n\n\(Two files were left out\.\)$/,
+    );
     expect(text.match(/^- src\//gm)).toHaveLength(shown);
     expect(text).toContain(`(${String(400 - shown)} matches left out.)`);
   });

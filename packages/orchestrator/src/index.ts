@@ -1709,3 +1709,18 @@ export {
   memoryBottleneckReportStore,
   type BottleneckReportStore,
 } from "./bottleneck-reports/store.ts";
+export {
+  createCodeMap,
+  type CodeMap,
+  type CodeMapOptions,
+} from "./code-map/code-map.ts";
+export {
+  createCodeMapRefresh,
+  type CodeMapRefresh,
+  type CodeMapRefreshOptions,
+} from "./code-map/refresh.ts";
+export {
+  databaseCodeMapStore,
+  memoryCodeMapStore,
+  type CodeMapStore,
+} from "./code-map/store.ts";

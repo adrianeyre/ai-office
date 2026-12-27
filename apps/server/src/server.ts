@@ -95,6 +95,8 @@ import {
   createRepositoryMemory,
   createRoleMemoryReview,
   createSharedMemory,
+  createCodeMap,
+  createCodeMapRefresh,
   createDependentCodeFinder,
   createReviewFlow,
   renameRetiredLabels,
@@ -2123,6 +2125,7 @@ export async function startOffice(
       mergeWatch: {
         changed: (floorId: string) => {
           mergeWatch.changed(floorId);
+          codeMapRefresh.changed();
         },
       },
       ownerComments: {
@@ -2269,6 +2272,22 @@ export async function startOffice(
       );
     },
   });
+  // The Code Map (its PRD; ADR 0035): what uses what in each Floor's
+  // repository, mapped again after each merge to its default branch.
+  const codeMap = createCodeMap({ store: stores.codeMap });
+  const codeMapRefresh = createCodeMapRefresh({
+    codeMap,
+    floors: stores.floors,
+    github,
+    events,
+    workDir: join(config.sandboxes.workDir, "code-map"),
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Code Map was not brought up to date; reviews still work.",
+      );
+    },
+  });
   // The Merge Policy (PRD FR-29) at ready-to-merge, and the "Approve and
   // merge" action of the Notices it raises: the GitHub App merges.
   const mergeFlow = createMergeFlow({
@@ -2408,6 +2427,14 @@ export async function startOffice(
                 dependentCode: createDependentCodeFinder({
                   github,
                   workDir: join(workDir, "dependent-code"),
+                  codeMap,
+                  redactor,
+                  onFallback: (error, floorId) => {
+                    logger.warn(
+                      { err: error, floorId },
+                      "The Code Map could not be used for a review: its Dependent Code was matched by text.",
+                    );
+                  },
                 }),
                 floors: stores.floors,
                 agents: workingAgents,
@@ -3180,6 +3207,7 @@ export async function startOffice(
     capacity.gate.stop();
     mergeFlow.stop();
     await mergeWatch.stop();
+    await codeMapRefresh.stop();
     await watchdog?.stop();
     await statusReports.stop();
     await hourlyStatusUpdates.stop();
@@ -3262,6 +3290,7 @@ export async function startOffice(
   settle();
   watchdog?.start();
   mergeWatch.start();
+  codeMapRefresh.start();
   statusReports.start();
   hourlyStatusUpdates.start();
   batches.start();
