@@ -880,10 +880,15 @@ export function createDeployments(options: DeploymentsOptions): Deployments {
       ]);
       await Promise.all([...ids].map(changed));
     },
-    // Sooner while the Owner may be watching one.
-    intervalMs: async () =>
-      options.intervalMs ??
-      ((await store.floorsUnderWay()).length > 0 ? 15_000 : 60_000),
+    // Sooner while the Owner may be watching one. With the database down it
+    // cannot tell, and must not stop the rounds, or the server.
+    intervalMs: async () => {
+      if (options.intervalMs !== undefined) {
+        return options.intervalMs;
+      }
+      const underWay = await store.floorsUnderWay().catch(() => []);
+      return underWay.length > 0 ? 15_000 : 60_000;
+    },
   });
 
   /** The Floor, what it deploys with, and its repository. */

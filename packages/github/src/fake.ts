@@ -1275,12 +1275,14 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     }
   };
 
-  const toWorkflowRun = ({
-    file: _file,
-    ref: _ref,
-    inputs: _inputs,
-    ...run
-  }: FakeWorkflowRun): WorkflowRun => run;
+  const toWorkflowRun = (run: FakeWorkflowRun): WorkflowRun => ({
+    id: run.id,
+    title: run.title,
+    status: run.status,
+    conclusion: run.conclusion,
+    createdAt: run.createdAt,
+    htmlUrl: run.htmlUrl,
+  });
 
   const mintToken = (
     installationId: number,
