@@ -93,6 +93,8 @@ import {
   createRoleMemoryReview,
   createSharedMemory,
   createDependentCodeFinder,
+  createLookBack,
+  createRiskScorer,
   createReviewFlow,
   renameRetiredLabels,
   createFloorSkills,
@@ -2008,6 +2010,21 @@ export async function startOffice(
       },
     },
     mergeWatch: { status: (floorId) => mergeWatch.status(floorId) },
+    // The look back beside the Merge Policy (Risk Score PRD, FR-434): the
+    // flow it asks is made below.
+    lookBack: createLookBack({
+      github,
+      events,
+      reviews: stores.reviews,
+      quality: stores.quality,
+      scorecards: stores.scorecards,
+      issueSize: async (floorId, issue) =>
+        (await stores.triage.get(floorId, issue))?.size ?? null,
+      mergeWatch: stores.mergeWatch,
+      batchBranches: createBatchBranches(stores.batches),
+      holdsOf: (...args) => mergeFlow.holdsOf(...args),
+    }),
+    rescore: (floorId) => mergeFlow.rescore(floorId),
     jointBatches,
     webDistDir: config.webDistDir,
     ...(config.trustProxy === undefined
@@ -2141,6 +2158,27 @@ export async function startOffice(
       );
     },
   });
+  const issueSize = async (floorId: string, issue: number) =>
+    (await stores.triage.get(floorId, issue))?.size ?? null;
+  // Dependent Code (FR-196 to FR-201): searched for once a round of review,
+  // and once a head for its Risk Score, over a temporary clone.
+  const dependentCode = createDependentCodeFinder({
+    github,
+    workDir: join(config.sandboxes.workDir, "dependent-code"),
+  });
+  // Each pull request's Risk Score (its PRD, FR-425): fixed rules, on every
+  // Floor. Only the third Merge Policy asks it.
+  const riskScorer = createRiskScorer({
+    github,
+    events,
+    reviews: stores.reviews,
+    quality: stores.quality,
+    scorecards: stores.scorecards,
+    agents: stores.agents,
+    issueSize,
+    usage: (floorId, issue) => requestStore.issueUsage(floorId, issue),
+    dependentCode,
+  });
   // The Merge Policy (PRD FR-29) at ready-to-merge, and the "Approve and
   // merge" action of the Notices it raises: the GitHub App merges.
   const mergeFlow = createMergeFlow({
@@ -2161,8 +2199,11 @@ export async function startOffice(
     defaultModels: () => aiProviders.defaultModels(),
     contextWindow,
     // The reviewers that take the issue's Size (Scorecards PRD, FR-133).
-    issueSize: async (floorId, issue) =>
-      (await stores.triage.get(floorId, issue))?.size ?? null,
+    issueSize,
+    risk: riskScorer,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Risk Score could not be worked out.");
+    },
   });
   // What the Owner and reviewers have put right (Learning from corrections
   // PRD, FR-221): kept for each Floor's weekly run.
@@ -2287,12 +2328,7 @@ export async function startOffice(
                         workDir: join(workDir, "proofs"),
                       }),
                     }),
-                // Dependent Code (FR-196 to FR-201): searched for once a
-                // round, over a temporary clone.
-                dependentCode: createDependentCodeFinder({
-                  github,
-                  workDir: join(workDir, "dependent-code"),
-                }),
+                dependentCode,
                 floors: stores.floors,
                 agents: workingAgents,
                 issueSize: async (floorId, issue) =>

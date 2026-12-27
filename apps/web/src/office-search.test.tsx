@@ -262,7 +262,10 @@ describe("the settings it finds (FR-364)", () => {
       .flatMap(({ anchor }) => anchor ?? [])
       .filter(
         (anchor) =>
-          !named.includes(anchor) && !sources.includes(`id="${anchor}"`),
+          !named.includes(anchor) &&
+          !sources.includes(`id="${anchor}"`) &&
+          // A card given its place by name (`quality-settings.tsx`).
+          !sources.includes(`anchor="${anchor}"`),
       );
     expect(missing).toEqual([]);
   });

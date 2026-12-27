@@ -12,8 +12,11 @@ import {
 import {
   mergeActions,
   mergePolicyOverrides,
+  mergesAutomatically,
+  riskWithin,
   type IssueSize,
   type MergePolicy,
+  type RiskAssessment,
 } from "@ai-office/shared";
 
 import type { AgentStore } from "../agents/store.ts";
@@ -60,6 +63,8 @@ import {
   type CiState,
 } from "./gate.ts";
 import { ownerOnly } from "./owner-only.ts";
+import { riskHeldBack } from "./risk.ts";
+import type { RiskScorer } from "./risk-scorer.ts";
 import {
   changedLines,
   generatedRules,
@@ -114,6 +119,20 @@ import {
 //   (or at the head), with no blocking comments left and no cap exceeded;
 //   its labels may send the whole pull request to the Owner. Once merged,
 //   each issue's merge is recorded.
+//
+// - **Merge automatically up to a Risk Score** (Risk Score PRD, FR-431 to
+//   FR-433; ADR 0030): auto-merge with one more condition. Every check and
+//   hold above applies first and unchanged; then the pull request merges
+//   only if the Risk Score of the head it merges is at most the Floor's
+//   choice, and otherwise goes to the Owner with the score's reasons. A
+//   score says nothing of another head, so a head pushed meanwhile is
+//   scored again. The Owner's own `ai-office:auto-merge` waives the score,
+//   as it waives the Floor's policy, and nothing else.
+//
+// On every Floor, whatever its policy, the pull request's Risk Score is
+// worked out for the Owner to see (FR-434). It is worked out alongside:
+// where the policy does not ask for it, nothing waits for it, and nothing
+// changes when it cannot be.
 //
 // An issue overrides its Floor's policy with a label: `ai-office:manual`
 // sends it to the Owner, and `ai-office:auto-merge` merges it
@@ -199,7 +218,22 @@ export interface MergeFlowOptions {
   readonly ci?: Partial<CiWait>;
   /** Waits `ms`, or rejects once `signal` aborts. */
   readonly sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+  /**
+   * Works out each pull request's Risk Score (its PRD, FR-425). Without it
+   * none is shown, and a Floor that merges up to one asks the Owner.
+   */
+  readonly risk?: RiskScorer;
   readonly now?: () => Date;
+  /** Told when a Risk Score could not be worked out; the merge carries on. */
+  readonly onError?: (error: unknown) => void;
+}
+
+/** How the Merge Policy would take a pull request, its Risk Score aside. */
+export interface MergeHolds {
+  /** Why it goes to the Owner whatever its score, as phrases. */
+  readonly holds: readonly string[];
+  /** Whether the Owner's own label waives its score (FR-433). */
+  readonly waived: boolean;
 }
 
 export interface MergeFlow {
@@ -212,6 +246,20 @@ export interface MergeFlow {
    * the gate waiting for it there looks again now, not at its next poll.
    */
   ciChanged(floorId: string): void;
+  /**
+   * Scores again each pull request waiting for the Owner's approval on the
+   * Floor whose head has changed since it was scored (FR-425).
+   */
+  rescore(floorId: string): Promise<void>;
+  /**
+   * What would hold a pull request back today, merged already or not, for
+   * the look back (FR-434). It changes nothing.
+   */
+  holdsOf(
+    floor: FloorRecord,
+    issues: readonly number[],
+    pullRequest: PullRequest,
+  ): Promise<MergeHolds>;
 }
 
 /**
@@ -348,15 +396,15 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
     if (await options.batches.chatIssue(floor.id, issue.number)) {
       return {
         policy: "send_to_me",
-        ...(floor.mergePolicy === "auto_merge"
+        ...(mergesAutomatically(floor.mergePolicy)
           ? { because: chatIssueReason }
           : {}),
         ...ignored,
       };
     }
     if (autoLabel) {
-      return floor.mergePolicy === "auto_merge"
-        ? { policy: "auto_merge" }
+      return mergesAutomatically(floor.mergePolicy)
+        ? { policy: floor.mergePolicy }
         : { policy: "send_to_me", ...ignored };
     }
     return { policy: floor.mergePolicy };
@@ -424,7 +472,12 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
     );
     const toOwner = each.find(({ policy }) => policy === "send_to_me");
     if (toOwner === undefined) {
-      return { policy: "auto_merge" };
+      // One issue whose score the Owner did not waive is enough to ask it.
+      return {
+        policy: each.some(({ policy }) => policy === "auto_merge_up_to")
+          ? "auto_merge_up_to"
+          : "auto_merge",
+      };
     }
     // The label of an issue that sends it to the Owner, such as `ai-office:manual`.
     const label = each.find(
@@ -631,6 +684,47 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
       }
     }
     return { reasons, reviewAgain: onlyAgain ? again : [], heldBack: byFloor };
+  };
+
+  /** Aborted as the flow stops: a score nothing waits for ends with it. */
+  const stopping = new AbortController();
+
+  /** The pull request's Risk Score, or undefined with why it has none. */
+  const scored = async (
+    floor: FloorRecord,
+    issues: readonly number[],
+    pullRequest: PullRequest,
+    batch: BatchBranch | undefined,
+    signal: AbortSignal = stopping.signal,
+  ): Promise<RiskAssessment | undefined> => {
+    try {
+      return await options.risk?.score(
+        { floor, issues, pullRequest, batch },
+        signal,
+      );
+    } catch (error) {
+      signal.throwIfAborted();
+      options.onError?.(error);
+      return undefined;
+    }
+  };
+
+  /**
+   * Why the Risk Score keeps a pull request from merging on a Floor that
+   * merges up to one (FR-432); undefined when it may merge.
+   */
+  const tooRisky = async (
+    ...args: Parameters<typeof scored>
+  ): Promise<string | undefined> => {
+    const assessment = await scored(...args);
+    if (assessment === undefined) {
+      return "its Risk Score could not be worked out";
+    }
+    // Never one for another commit, whatever gave it.
+    return assessment.headSha === args[2].head.sha &&
+      riskWithin(assessment.score, args[0].mergeUpTo)
+      ? undefined
+      : riskHeldBack(assessment);
   };
 
   /**
@@ -887,10 +981,15 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
       batch === undefined
         ? await policyOf(floor, client, issue)
         : await batchPolicyOf(floor, client, issues);
+    // For the Owner to see, on every Floor (FR-434): nothing waits for it.
+    const numbers = issues.map(({ number }) => number);
+    if (ownPolicy.policy !== "auto_merge_up_to") {
+      void scored(floor, numbers, pullRequest, batch).catch(() => undefined);
+    }
     // A fix for the broken branch is the Owner's, whatever its labels say.
     const ownersOnly = await options.mergeWatch?.ownerOnly(
       floor.id,
-      issues.map(({ number }) => number),
+      numbers,
       pullRequest.number,
     );
     const policy: IssuePolicy =
@@ -899,6 +998,9 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
         : { policy: "send_to_me", because: ownersOnly };
 
     if (policy.policy === "send_to_me") {
+      if (ownPolicy.policy === "auto_merge_up_to") {
+        void scored(floor, numbers, pullRequest, batch).catch(() => undefined);
+      }
       await sendToOwner({
         floor,
         issue,
@@ -922,7 +1024,16 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
       await reviewAgain(floor, again);
       return "finished";
     }
-    const { reasons } = gate;
+    /** What the Floor's Risk Score adds, for the head it would merge. */
+    const byRisk = async (at: PullRequest): Promise<string[]> => {
+      if (policy.policy !== "auto_merge_up_to") {
+        return [];
+      }
+      const why = await tooRisky(floor, numbers, at, batch, signal);
+      return why === undefined ? [] : [why];
+    };
+    const risk = await byRisk(pullRequest);
+    const reasons = [...gate.reasons, ...risk];
     if (reasons.length > 0) {
       // Held back whatever CI says: the Owner hears now, not after CI.
       const ci = await ciNow(client, pullRequest);
@@ -952,8 +1063,25 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
       await reviewAgain(floor, againAtHead);
       return "finished";
     }
+    // So is its Risk Score: one for another commit is never used (FR-425).
+    const riskAtHead =
+      checked.pullRequest.head.sha === pullRequest.head.sha
+        ? risk
+        : await byRisk(checked.pullRequest);
+    if (
+      policy.policy !== "auto_merge_up_to" &&
+      checked.pullRequest.head.sha !== pullRequest.head.sha
+    ) {
+      void scored(floor, numbers, checked.pullRequest, batch).catch(
+        () => undefined,
+      );
+    }
     const ci = ciHeldBack(checked.ci, checked.waited);
-    const unmet = ci === undefined ? atHead.reasons : [...atHead.reasons, ci];
+    const unmet = [
+      ...atHead.reasons,
+      ...riskAtHead,
+      ...(ci === undefined ? [] : [ci]),
+    ];
     if (unmet.length > 0) {
       await sendToOwner({
         floor,
@@ -1007,6 +1135,86 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
     return "finished";
   };
 
+  const rescore = async (floorId: string): Promise<void> => {
+    const floor = await floors.get(floorId);
+    if (options.risk === undefined || floor?.archivedAt !== null) {
+      return;
+    }
+    const client = github.repository(floor.repository);
+    const asking = new Map(
+      (await notices.open({ floorId })).flatMap((notice) =>
+        approvedHead(notice) === null ||
+        notice.pullRequest === null ||
+        notice.issue === null
+          ? []
+          : [[notice.pullRequest.number, notice.issue.number] as const],
+      ),
+    );
+    for (const [number, issue] of asking) {
+      const pullRequest = await client.getPullRequest(number);
+      const known = await options.risk.scoredHead(floorId, number);
+      if (pullRequest.state !== "open" || known === pullRequest.head.sha) {
+        continue;
+      }
+      const batch = await options.batchBranches?.of(floorId, issue);
+      await scored(
+        floor,
+        batch?.issues.map((each) => each.issue) ?? [issue],
+        pullRequest,
+        batch,
+      );
+    }
+  };
+
+  const holdsOf: MergeFlow["holdsOf"] = async (floor, issues, pullRequest) => {
+    const client = github.repository(floor.repository);
+    // As a Floor that merges automatically takes it, whatever this one does.
+    const automatic: FloorRecord = {
+      ...floor,
+      mergePolicy: "auto_merge_up_to",
+    };
+    const [first = 0] = issues;
+    const batch = await (
+      options.batchBranches?.ever ?? options.batchBranches?.of
+    )?.(floor.id, first);
+    const each = await Promise.all(
+      issues.map((number) => client.getIssue(number)),
+    );
+    const policy =
+      batch === undefined && each[0] !== undefined
+        ? await policyOf(automatic, client, each[0])
+        : await batchPolicyOf(automatic, client, each);
+    const ownersOnly = await options.mergeWatch?.ownerOnly(
+      floor.id,
+      issues,
+      pullRequest.number,
+    );
+    const { reasons } = await judged(
+      automatic,
+      client,
+      each,
+      pullRequest,
+      batch,
+    );
+    const ci = ciHeldBack(await ciNow(client, pullRequest), 0);
+    return {
+      holds: [
+        ...(policy.policy === "send_to_me"
+          ? [
+              policy.because ??
+                (policy.label === undefined
+                  ? "its issue goes to you"
+                  : `its issue has the \`${policy.label}\` label`),
+            ]
+          : []),
+        ...(ownersOnly === undefined ? [] : [ownersOnly]),
+        ...reasons,
+        ...(ci === undefined ? [] : [ci]),
+      ],
+      waived: policy.policy === "auto_merge",
+    };
+  };
+
   /**
    * The branch has moved on from the head the Owner was asked about: a new
    * Notice asks about its head, and the old one is closed, unmerged.
@@ -1020,6 +1228,7 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
     asked: string | undefined,
   ): Promise<never> => {
     const head = current.head.sha;
+    void rescore(notice.floorId).catch(() => undefined);
     await notices.raise({
       kind: "action",
       title: `PR #${String(current.number)} awaiting your approval: its branch moved on to ${short(head)} since you were last asked.`,
@@ -1105,8 +1314,15 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
 
   return {
     execute,
-    stop,
+    stop() {
+      stopping.abort();
+      stop();
+    },
+    rescore,
+    holdsOf,
     ciChanged(floorId) {
+      // A push is told of the same way: a new head is scored afresh.
+      void rescore(floorId).catch((error: unknown) => options.onError?.(error));
       for (const wake of waiting.get(floorId) ?? []) {
         wake();
       }

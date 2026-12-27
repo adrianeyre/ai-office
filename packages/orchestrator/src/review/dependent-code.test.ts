@@ -245,7 +245,7 @@ describe("finding Dependent Code", () => {
         {},
         { cloneUrl: () => "/nowhere" },
       ),
-    ).toEqual({ status: "searched", names: [] });
+    ).toEqual({ status: "searched", names: [], files: 0 });
     expect(setup.minted).toEqual([]);
     expect(await setup.left()).toEqual([]);
   });

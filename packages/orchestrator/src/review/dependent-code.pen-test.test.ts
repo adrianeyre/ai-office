@@ -82,6 +82,7 @@ describe("the search over a hostile repository", () => {
     });
     expect(found).toEqual({
       status: "searched",
+      files: 1,
       names: [
         {
           name: "total",

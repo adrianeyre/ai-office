@@ -1286,6 +1286,41 @@ describe("a Floor's own settings page", () => {
     });
   });
 
+  it("merges automatically up to a Risk Score, Low or Medium but never High, with its sensitive paths (Risk Score PRD, FR-429, FR-431)", async () => {
+    const { calls } = stubServer({ floors: [floor()] });
+    renderAt("/floor-settings/web-shop");
+    const settings = await card("Settings");
+    // Only the policy that uses it asks for a score.
+    expect(settings.queryByLabelText("Merge automatically up to")).toBeNull();
+    await userEvent.selectOptions(
+      settings.getByLabelText("Merge Policy"),
+      "auto_merge_up_to",
+    );
+    const upTo = settings.getByLabelText<HTMLSelectElement>(
+      "Merge automatically up to",
+    );
+    expect(upTo.value).toBe("low");
+    expect([...upTo.options].map(({ text }) => text)).toEqual([
+      "Low",
+      "Medium",
+    ]);
+    await userEvent.selectOptions(upTo, "medium");
+    const sensitive = settings.getByLabelText("Sensitive paths");
+    await userEvent.clear(sensitive);
+    await userEvent.type(sensitive, "src/pay/**{enter}");
+    await userEvent.click(
+      settings.getByRole("button", { name: "Save settings" }),
+    );
+    expect((await settings.findByRole("status")).textContent).toBe("Saved.");
+    expect(changes(calls).map(({ body }) => body)).toEqual([
+      {
+        mergePolicy: "auto_merge_up_to",
+        mergeUpTo: "medium",
+        sensitivePaths: ["src/pay/**"],
+      },
+    ]);
+  });
+
   it("switches Merge Watch off beside the Merge Policy, saying when there is no CI to watch (Merge Watch PRD, FR-202, FR-206)", async () => {
     const { calls } = stubServer({
       floors: [floor()],

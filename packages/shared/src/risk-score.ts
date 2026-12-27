@@ -113,6 +113,8 @@ export const pastRiskSchema = z.object({
   assessment: riskAssessmentSchema,
   /** Why it would have gone to the Owner whatever its score. */
   holds: z.array(z.string()),
+  /** Whether the Owner's own label waived its score (FR-433). */
+  waived: z.boolean(),
   /** Whether Merge Watch confirmed that it broke the default branch. */
   brokeDefaultBranch: z.boolean(),
 });

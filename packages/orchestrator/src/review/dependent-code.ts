@@ -72,6 +72,11 @@ export type DependentCode =
       readonly status: "searched";
       /** Every name searched for, in the order to show them. */
       readonly names: readonly DependentName[];
+      /**
+       * How many other files use any of them, for the Risk Score (its PRD,
+       * FR-426); none when absent.
+       */
+      readonly files?: number;
     }
   | {
       readonly status: "failed" | "timed_out";
@@ -247,14 +252,16 @@ async function search(
   names: readonly ChangedName[],
   request: DependentCodeRequest,
   signal: AbortSignal,
-): Promise<DependentName[]> {
+): Promise<{ names: DependentName[]; files: number }> {
   const places = new Map<string, Set<string>>(
     names.map(({ name }) => [name, new Set()]),
   );
+  const files = new Set<string>();
   for (const { path, line, text } of (
     await grep(clone, "--only-matching", names, request, signal)
   ).flat()) {
     places.get(text)?.add(placeOf(path, line));
+    files.add(path);
   }
   const matchesOf = (name: string): number => places.get(name)?.size ?? 0;
   const few = names.filter(({ name }) => {
@@ -293,7 +300,7 @@ async function search(
       }
     }
   }
-  return names
+  const found = names
     .map(({ name, removed }): DependentName => ({
       name,
       removed,
@@ -309,6 +316,7 @@ async function search(
     .sort(
       (a, b) => Number(b.removed) - Number(a.removed) || a.matches - b.matches,
     );
+  return { names: found, files: files.size };
 }
 
 /** Waits for `work` to settle, however it does, for `ms` at most. */
@@ -333,7 +341,7 @@ export function createDependentCodeFinder(
       request.signal.throwIfAborted();
       const names = changedNames(request.files);
       if (names.length === 0) {
-        return { status: "searched", names: [] };
+        return { status: "searched", names: [], files: 0 };
       }
       const timeout = AbortSignal.timeout(timeoutMs);
       const signal = AbortSignal.any([request.signal, timeout]);
@@ -373,7 +381,7 @@ export function createDependentCodeFinder(
         );
         return {
           status: "searched",
-          names: await search(clone, names, request, signal),
+          ...(await search(clone, names, request, signal)),
         };
       } catch (error) {
         request.signal.throwIfAborted();

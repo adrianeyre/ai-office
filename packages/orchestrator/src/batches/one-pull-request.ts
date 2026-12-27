@@ -7,7 +7,7 @@ import { issueList } from "../manager/commands.ts";
 import { PipelineError, positionOf } from "../pipeline/pipeline.ts";
 import type { ReviewLoopStore } from "../review/store.ts";
 import { batchBranch, issueBranch } from "../sandbox/branch.ts";
-import type { BatchStore, PlanContent } from "./store.ts";
+import type { BatchRecord, BatchStore, PlanContent } from "./store.ts";
 
 // One-pull-request Batches (PRD FR-21, FR-25a; ADR 0010). "complete issues
 // 1 to 10 in one PR" hands the Manager a Batch whose issues are worked one
@@ -56,40 +56,54 @@ export interface BatchBranches {
    * the Floor; undefined when the issue's pull request is its own.
    */
   of(floorId: string, issue: number): Promise<BatchBranch | undefined>;
+  /**
+   * The same for a Batch that may have finished since, among the Floor's
+   * newest: for the look back over merged pull requests.
+   */
+  ever?(floorId: string, issue: number): Promise<BatchBranch | undefined>;
 }
 
 /** Finds the one-pull-request Batches issues belong to, from the store. */
 export function createBatchBranches(
-  store: Pick<BatchStore, "open" | "latestPlan" | "started">,
+  store: Pick<BatchStore, "open" | "list" | "latestPlan" | "started">,
 ): BatchBranches {
-  return {
-    async of(floorId, issue) {
-      for (const batch of await store.open(floorId)) {
-        if (!batch.onePullRequest) {
-          continue;
-        }
-        const plan = await store.latestPlan(batch.id);
-        if (plan?.items.some((item) => item.issue === issue) !== true) {
-          continue;
-        }
-        const started = new Map(
-          (await store.started(batch.id)).map((each) => [each.issue, each]),
-        );
-        return {
-          batchId: batch.id,
-          branch: batchBranch(batch.id),
-          issues: plan.items.map((item) => ({
-            issue: item.issue,
-            title: item.title,
-            started: started.has(item.issue),
-            base: started.get(item.issue)?.base ?? null,
-          })),
-        };
+  const among = async (
+    batches: readonly BatchRecord[],
+    issue: number,
+  ): Promise<BatchBranch | undefined> => {
+    for (const batch of batches) {
+      if (!batch.onePullRequest) {
+        continue;
       }
-      return undefined;
-    },
+      const plan = await store.latestPlan(batch.id);
+      if (plan?.items.some((item) => item.issue === issue) !== true) {
+        continue;
+      }
+      const started = new Map(
+        (await store.started(batch.id)).map((each) => [each.issue, each]),
+      );
+      return {
+        batchId: batch.id,
+        branch: batchBranch(batch.id),
+        issues: plan.items.map((item) => ({
+          issue: item.issue,
+          title: item.title,
+          started: started.has(item.issue),
+          base: started.get(item.issue)?.base ?? null,
+        })),
+      };
+    }
+    return undefined;
+  };
+  return {
+    of: async (floorId, issue) => among(await store.open(floorId), issue),
+    ever: async (floorId, issue) =>
+      among(await store.list(floorId, maxBatchesLookedBack), issue),
   };
 }
+
+/** How many of a Floor's Batches the look back reads. */
+const maxBatchesLookedBack = 200;
 
 /** The branch an issue is worked on, and its Batch's when it shares one. */
 export async function branchOf(

@@ -130,6 +130,7 @@ import {
   type Notices,
   type OfficeStores,
   type OwnerSendBacks,
+  type LookBack,
   type Previews,
   type PreviewSuggestions,
   type SharedMemory,
@@ -200,6 +201,7 @@ import { registerEventHistory } from "./events/history.ts";
 import { registerEventStream } from "./events/stream.ts";
 import { registerFloorTemplateRoutes } from "./floor-templates/routes.ts";
 import { registerEvidenceRoutes } from "./evidence/routes.ts";
+import { registerQualityRoutes } from "./quality/routes.ts";
 import { createPreviewDoor } from "./previews/door.ts";
 import { registerPreviewRoutes } from "./previews/routes.ts";
 import { registerBranchRoutes } from "./branches/routes.ts";
@@ -338,6 +340,10 @@ export interface AppOptions {
    * without them (in tests) there is nowhere to run one.
    */
   readonly previews?: Previews;
+  /** How merged pull requests would have scored (Risk Score PRD, FR-434). */
+  readonly lookBack?: LookBack;
+  /** Scores a Floor's waiting pull requests with a new head (FR-425). */
+  readonly rescore?: (floorId: string) => Promise<void>;
   /** The Manager's suggestions of Floors' Start commands (FR-257). */
   readonly previewSuggestions?: PreviewSuggestions;
   /**
@@ -1639,6 +1645,15 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     evidence: stores.visualEvidence,
     floors: stores.floors,
     github: options.github,
+  });
+  // What it measured of each (Test Strength, Risk Score, Regression Budgets
+  // and Exploratory QA PRDs), and the look back over merged ones.
+  registerQualityRoutes(app, {
+    floors: stores.floors,
+    quality: stores.quality,
+    explorations: stores.explorations,
+    lookBack: options.lookBack,
+    rescore: options.rescore,
   });
   registerPreviewRoutes(app, {
     previews:

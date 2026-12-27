@@ -118,3 +118,4 @@ export const budgetOverviewSchema = z.object({
   /** How many pull requests had their page speed measured. */
   speedMeasured: z.number().int().min(0),
 });
+export type BudgetOverview = z.infer<typeof budgetOverviewSchema>;

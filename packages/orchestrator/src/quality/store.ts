@@ -78,6 +78,12 @@ export interface QualityStore {
     pullRequest: number,
     headSha?: string,
   ): Promise<RiskAssessment | undefined>;
+  /** What the rules were given for `headSha`, if it was scored. */
+  riskInputs(
+    floorId: string,
+    pullRequest: number,
+    headSha: string,
+  ): Promise<unknown>;
 }
 
 /** The last of each issue in `records`, which are oldest first, by issue. */
@@ -193,6 +199,15 @@ export function memoryQualityStore(): QualityStore {
             each.pullRequest === pullRequest &&
             (headSha === undefined || each.assessment.headSha === headSha),
         )?.assessment,
+      ),
+    riskInputs: (floorId, pullRequest, headSha) =>
+      Promise.resolve(
+        risks.find(
+          (each) =>
+            each.floorId === floorId &&
+            each.pullRequest === pullRequest &&
+            each.assessment.headSha === headSha,
+        )?.inputs,
       ),
   };
 }
@@ -336,6 +351,19 @@ export function databaseQualityStore(db: Database): QualityStore {
         .orderBy(desc(riskScoreTable.createdAt))
         .limit(1);
       return row === undefined ? undefined : riskAssessmentSchema.parse(row);
+    },
+    async riskInputs(floorId, pullRequest, headSha) {
+      const [row] = await db
+        .select({ inputs: riskScoreTable.inputs })
+        .from(riskScoreTable)
+        .where(
+          and(
+            eq(riskScoreTable.floorId, floorId),
+            eq(riskScoreTable.pullRequest, pullRequest),
+            eq(riskScoreTable.headSha, headSha),
+          ),
+        );
+      return row?.inputs;
     },
   };
 }
