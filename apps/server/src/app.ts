@@ -75,6 +75,12 @@ import {
   createGuidelineProposals,
   createOfficeSearch,
   createRequestInbox,
+  createCampaigns,
+  createDependencyUpkeep,
+  createPipeline,
+  memoryIntakeQueue,
+  createPackageRegistry,
+  createPlaceSearch,
   createReviewerTrials,
   createSecurityAlerts,
   createGuidelinesAdmin,
@@ -122,6 +128,8 @@ import {
   type GuidelineApprovals,
   type GuidelineProposals,
   type OfficeSearch,
+  type Campaigns,
+  type DependencyUpkeep,
   type ReviewerTrialsService,
   type SecurityAlerts,
   type HookRunner,
@@ -233,6 +241,8 @@ import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
 import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
 import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
+import { registerDependencyUpkeepRoutes } from "./dependency-upkeep/routes.ts";
+import { registerCampaignRoutes } from "./campaigns/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
 import { registerReleaseRoutes } from "./releases/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
@@ -370,6 +380,10 @@ export interface AppOptions {
   readonly securityAlerts?: SecurityAlerts;
   /** Reviewer Trials (Reviewer trials PRD); made here when not given. */
   readonly reviewerTrials?: ReviewerTrialsService;
+  /** Dependency Upkeep; made here, not started, when not given. */
+  readonly dependencyUpkeep?: DependencyUpkeep;
+  /** Migration Campaigns; made here, not started, when not given. */
+  readonly campaigns?: Campaigns;
   /** Office Search; when absent, one over the stores that is never updated. */
   readonly officeSearch?: OfficeSearch;
   /**
@@ -1687,6 +1701,48 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         estimate: (model, usage) => pricing.estimate(model, usage),
         ownerLogin: async () =>
           (await officeSettings.intakeSettings()).ownerLogin,
+        now,
+      }),
+  });
+  registerDependencyUpkeepRoutes(app, {
+    dependencyUpkeep:
+      options.dependencyUpkeep ??
+      createDependencyUpkeep({
+        store: stores.dependencyUpkeep,
+        floors: stores.floors,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        pipeline: createPipeline({
+          github: options.github ?? createLiveGitHub(),
+          events,
+        }),
+        queue: memoryIntakeQueue(),
+        alerts: stores.securityAlerts,
+        registry: createPackageRegistry(),
+        timeZone,
+        now,
+      }),
+  });
+  registerCampaignRoutes(app, {
+    campaigns:
+      options.campaigns ??
+      createCampaigns({
+        store: stores.campaigns,
+        floors: stores.floors,
+        agents: stores.agents,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        notices,
+        pipeline: createPipeline({
+          github: options.github ?? createLiveGitHub(),
+          events,
+        }),
+        queue: memoryIntakeQueue(),
+        search: createPlaceSearch({
+          github: options.github ?? createLiveGitHub(),
+          workDir: join(tmpdir(), "ai-office-campaigns"),
+        }),
+        ...(options.models === undefined ? {} : { models: options.models }),
         now,
       }),
   });

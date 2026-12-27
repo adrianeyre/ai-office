@@ -208,6 +208,52 @@ CREATE TABLE "batches" (
 	CONSTRAINT "batches_finished" CHECK (("batches"."status" = 'finished') = ("batches"."finished_at" IS NOT NULL AND "batches"."wrap_up" IS NOT NULL))
 );
 
+CREATE TABLE "campaign_groups" (
+	"campaign_id" bigint NOT NULL,
+	"number" integer NOT NULL,
+	"marker" text NOT NULL,
+	"sample" boolean NOT NULL,
+	"status" text NOT NULL,
+	"files" text[] NOT NULL,
+	"issue" integer,
+	"url" text,
+	"pull_request" integer,
+	"pull_request_url" text,
+	"merge_sha" text,
+	"merged_at" timestamp with time zone,
+	"reason" text DEFAULT '' NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "campaign_groups_campaign_id_number_pk" PRIMARY KEY("campaign_id","number"),
+	CONSTRAINT "campaign_groups_status" CHECK ("campaign_groups"."status" IN ('filing', 'working', 'merged', 'done', 'failed'))
+);
+
+CREATE TABLE "campaign_places" (
+	"campaign_id" bigint NOT NULL,
+	"path" text NOT NULL,
+	"state" text NOT NULL,
+	"group_number" integer,
+	"position" integer NOT NULL,
+	CONSTRAINT "campaign_places_campaign_id_path_pk" PRIMARY KEY("campaign_id","path"),
+	CONSTRAINT "campaign_places_state" CHECK ("campaign_places"."state" IN ('left', 'under_way', 'done', 'left_out', 'still_matches'))
+);
+
+CREATE TABLE "campaigns" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "campaigns_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"name" text NOT NULL,
+	"instructions" text NOT NULL,
+	"pattern" text NOT NULL,
+	"globs" text[] NOT NULL,
+	"group_size" integer NOT NULL,
+	"status" text NOT NULL,
+	"waiting" text DEFAULT '' NOT NULL,
+	"failures" integer DEFAULT 0 NOT NULL,
+	"sample_pull_request" integer,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "campaigns_status" CHECK ("campaigns"."status" IN ('confirming', 'running', 'paused', 'stopped', 'finished', 'ended')),
+	CONSTRAINT "campaigns_counts" CHECK ("campaigns"."group_size" BETWEEN 1 AND 25 AND "campaigns"."failures" >= 0)
+);
+
 CREATE TABLE "communications_agent" (
 	"id" integer PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
@@ -295,6 +341,32 @@ CREATE TABLE "corrections" (
 	CONSTRAINT "corrections_issue" CHECK ("corrections"."issue" > 0),
 	CONSTRAINT "corrections_source" CHECK ("corrections"."source" IN ('send_back', 'owner_comment', 'plan_changes', 'review_comment') AND "corrections"."author" = CASE WHEN "corrections"."source" = 'review_comment' THEN 'reviewer' ELSE 'owner' END),
 	CONSTRAINT "corrections_text" CHECK (length("corrections"."text") BETWEEN 1 AND 4000)
+);
+
+CREATE TABLE "dependency_upkeep_runs" (
+	"id" text PRIMARY KEY NOT NULL,
+	"floor_id" text NOT NULL,
+	"week" text NOT NULL,
+	"status" text NOT NULL,
+	"chosen" boolean DEFAULT false NOT NULL,
+	"issue" integer,
+	"url" text,
+	"pull_request" integer,
+	"upgrades" jsonb NOT NULL,
+	"left_out" jsonb NOT NULL,
+	"majors" jsonb NOT NULL,
+	"reason" text DEFAULT '' NOT NULL,
+	"started_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "dependency_upkeep_runs_status" CHECK ("dependency_upkeep_runs"."status" IN ('choosing', 'working', 'merged', 'closed', 'nothing', 'failed') AND ("dependency_upkeep_runs"."status" NOT IN ('working', 'merged', 'closed') OR "dependency_upkeep_runs"."issue" IS NOT NULL))
+);
+
+CREATE TABLE "dependency_upkeep_settings" (
+	"floor_id" text PRIMARY KEY NOT NULL,
+	"enabled" boolean NOT NULL,
+	"day" integer NOT NULL,
+	"time" text NOT NULL,
+	"next_run_at" timestamp with time zone,
+	CONSTRAINT "dependency_upkeep_settings_when" CHECK ("dependency_upkeep_settings"."day" BETWEEN 0 AND 6 AND "dependency_upkeep_settings"."enabled" = ("dependency_upkeep_settings"."next_run_at" IS NOT NULL))
 );
 
 CREATE TABLE "design_reviews" (
@@ -1864,10 +1936,15 @@ ALTER TABLE "batch_acknowledgements" ADD CONSTRAINT "batch_acknowledgements_batc
 ALTER TABLE "batch_issues" ADD CONSTRAINT "batch_issues_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_chat_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("chat_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "campaign_groups" ADD CONSTRAINT "campaign_groups_campaign_id_campaigns_id_fk" FOREIGN KEY ("campaign_id") REFERENCES "public"."campaigns"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "campaign_places" ADD CONSTRAINT "campaign_places_campaign_id_campaigns_id_fk" FOREIGN KEY ("campaign_id") REFERENCES "public"."campaigns"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "campaigns" ADD CONSTRAINT "campaigns_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "connection_deliveries" ADD CONSTRAINT "connection_deliveries_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "correction_runs" ADD CONSTRAINT "correction_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "correction_schedules" ADD CONSTRAINT "correction_schedules_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "corrections" ADD CONSTRAINT "corrections_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "dependency_upkeep_runs" ADD CONSTRAINT "dependency_upkeep_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "dependency_upkeep_settings" ADD CONSTRAINT "dependency_upkeep_settings_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "design_reviews" ADD CONSTRAINT "design_reviews_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "direct_chat_messages" ADD CONSTRAINT "direct_chat_messages_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "direct_chat_messages" ADD CONSTRAINT "direct_chat_messages_reply_to_direct_chat_messages_id_fk" FOREIGN KEY ("reply_to") REFERENCES "public"."direct_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
@@ -1972,6 +2049,10 @@ CREATE INDEX "ai_accounts_order_idx" ON "ai_accounts" USING btree ("priority","c
 CREATE INDEX "backups_started_at_index" ON "backups" USING btree ("started_at");
 CREATE INDEX "batches_floor_idx" ON "batches" USING btree ("floor_id","id");
 CREATE INDEX "batches_finished_idx" ON "batches" USING btree ("finished_at");
+CREATE INDEX "campaign_groups_issue" ON "campaign_groups" USING btree ("issue");
+CREATE UNIQUE INDEX "campaign_groups_one_under_way" ON "campaign_groups" USING btree ("campaign_id") WHERE "campaign_groups"."status" IN ('filing', 'working', 'merged');
+CREATE INDEX "campaigns_floor" ON "campaigns" USING btree ("floor_id","id");
+CREATE UNIQUE INDEX "campaigns_one_under_way" ON "campaigns" USING btree ("floor_id") WHERE "campaigns"."status" IN ('running', 'paused', 'stopped');
 CREATE UNIQUE INDEX "connection_deliveries_event_unique" ON "connection_deliveries" USING btree ("connection_id","event_id");
 CREATE INDEX "connection_deliveries_log_idx" ON "connection_deliveries" USING btree ("connection_id","created_at");
 CREATE INDEX "connection_deliveries_due_idx" ON "connection_deliveries" USING btree ("next_attempt_at") WHERE "connection_deliveries"."status" = 'pending';
@@ -1980,6 +2061,9 @@ CREATE INDEX "correction_runs_floor" ON "correction_runs" USING btree ("floor_id
 CREATE UNIQUE INDEX "corrections_source_unique" ON "corrections" USING btree ("floor_id","source_key");
 CREATE INDEX "corrections_floor" ON "corrections" USING btree ("floor_id","id");
 CREATE INDEX "corrections_created" ON "corrections" USING btree ("created_at");
+CREATE INDEX "dependency_upkeep_runs_floor" ON "dependency_upkeep_runs" USING btree ("floor_id","started_at");
+CREATE UNIQUE INDEX "dependency_upkeep_runs_one_a_week" ON "dependency_upkeep_runs" USING btree ("floor_id","week") WHERE "dependency_upkeep_runs"."status" NOT IN ('nothing', 'failed');
+CREATE UNIQUE INDEX "dependency_upkeep_runs_one_open" ON "dependency_upkeep_runs" USING btree ("floor_id") WHERE "dependency_upkeep_runs"."status" IN ('choosing', 'working');
 CREATE UNIQUE INDEX "design_reviews_one_per_round" ON "design_reviews" USING btree ("floor_id","issue","round");
 CREATE INDEX "direct_chat_messages_chat_idx" ON "direct_chat_messages" USING btree ("chat","id");
 CREATE INDEX "direct_chat_messages_floor_idx" ON "direct_chat_messages" USING btree ("floor_id");

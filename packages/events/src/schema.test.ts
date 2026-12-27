@@ -55,6 +55,8 @@ describe("officeEventSchema", () => {
         "role",
         "sandbox",
         "reviewer_trial",
+        "dependency_upkeep",
+        "campaign",
         "security_alert",
         "sign_in",
         "signed_out",

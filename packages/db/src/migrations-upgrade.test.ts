@@ -91,6 +91,8 @@ describe("upgrading a database from the previous release", () => {
           "0016_passkeys.sql",
           "0017_mcp_access_requests_and_advanced.sql",
           "0018_agents_deletable.sql",
+          "0019_dependency_upkeep.sql",
+          "0020_migration_campaigns.sql",
         ],
       });
 

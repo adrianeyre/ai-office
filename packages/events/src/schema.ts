@@ -679,6 +679,95 @@ const securityAlertReadFailed = event("security_alert.read_failed", {
   kind: z.enum(alertKinds),
   reason: z.string().min(1).max(500),
 });
+// Dependency Upkeep (Dependency Upkeep PRD, FR-560): a week's upgrades
+// filed as an issue, a week with none, one not run as an earlier one is
+// still open, and one that failed.
+const dependencyUpkeepFiled = event("dependency_upkeep.filed", {
+  floorId,
+  issue,
+  url: z.url(),
+  upgrades: count,
+  leftOut: count,
+  majors: count,
+});
+const dependencyUpkeepNothing = event("dependency_upkeep.nothing_to_do", {
+  floorId,
+  leftOut: count,
+  majors: count,
+});
+const dependencyUpkeepSkipped = event("dependency_upkeep.skipped", {
+  floorId,
+  /** The earlier one's, still open. */
+  issue,
+});
+const dependencyUpkeepFailed = event("dependency_upkeep.failed", {
+  floorId,
+  reason: z.string().min(1).max(500),
+});
+// Migration Campaigns (Migration Campaigns PRD, FR-573): each one started,
+// its sample merged by the Owner, each group begun and ended, and it
+// paused, resumed, stopped as two groups in a row failed, or ended.
+const campaignId = z.number().int().positive();
+const campaignName = z.string().min(1).max(100);
+const campaignStarted = event("campaign.started", {
+  floorId,
+  campaignId,
+  name: campaignName,
+  /** The files to change, without those the Owner left out. */
+  places: count,
+});
+const campaignSampleApproved = event("campaign.sample_approved", {
+  floorId,
+  campaignId,
+  name: campaignName,
+  issue,
+  pullRequest: z.number().int().positive(),
+});
+const campaignGroupStarted = event("campaign.group_started", {
+  floorId,
+  campaignId,
+  name: campaignName,
+  issue,
+  url: z.url(),
+  group: z.number().int().positive(),
+  sample: z.boolean(),
+  files: count,
+});
+const campaignGroupEnded = event("campaign.group_ended", {
+  floorId,
+  campaignId,
+  name: campaignName,
+  issue,
+  group: z.number().int().positive(),
+  outcome: z.enum(["merged", "failed"]),
+  /** Why it failed; empty otherwise. */
+  reason: z.string().max(300),
+});
+const campaignPaused = event("campaign.paused", {
+  floorId,
+  campaignId,
+  name: campaignName,
+});
+const campaignResumed = event("campaign.resumed", {
+  floorId,
+  campaignId,
+  name: campaignName,
+});
+const campaignStopped = event("campaign.stopped", {
+  floorId,
+  campaignId,
+  name: campaignName,
+  reason: z.string().max(300),
+});
+const campaignEnded = event("campaign.ended", {
+  floorId,
+  campaignId,
+  name: campaignName,
+  /** `finished` with nothing left; `ended` by the Owner. */
+  outcome: z.enum(["finished", "ended"]),
+  done: count,
+  left: count,
+});
 // A task's Guidelines were longer together than the characters a prompt
 // carries (FR-108): those left out are named, never quoted.
 const guidelineOverBudget = event("guideline.over_budget", {
@@ -1936,6 +2025,18 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   securityAlertAdded,
   securityAlertSettled,
   securityAlertReadFailed,
+  dependencyUpkeepFiled,
+  dependencyUpkeepNothing,
+  dependencyUpkeepSkipped,
+  dependencyUpkeepFailed,
+  campaignStarted,
+  campaignSampleApproved,
+  campaignGroupStarted,
+  campaignGroupEnded,
+  campaignPaused,
+  campaignResumed,
+  campaignStopped,
+  campaignEnded,
   sweepRan,
   sandboxStarted,
   sandboxStopped,

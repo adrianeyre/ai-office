@@ -325,6 +325,15 @@ export const putBackPages: Readonly<Record<PutBackPage, Page>> = {
     (body, { of }) => entryOf(body, "accounts", ({ id }) => id === of[0]),
   ),
   floor: partial(floorPath, floorPath, (body) => body),
+  dependencyUpkeep: {
+    read: (subject) => `${floorPath(subject)}/dependency-upkeep`,
+    settings: (body) => objectOf(body)["settings"],
+    save: (settings, values, subject) => ({
+      method: "PUT",
+      url: `${floorPath(subject)}/dependency-upkeep/settings`,
+      body: withValues(settings, values),
+    }),
+  },
   activities: {
     read: () => "/api/office/activities",
     settings: (body, { event }) =>

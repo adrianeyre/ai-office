@@ -5108,3 +5108,163 @@ export const mcpCalls = pgTable(
     ),
   ],
 );
+
+// Dependency Upkeep (Dependency Upkeep PRD, FR-549): each Floor's setting,
+// off without a row, and when it next runs.
+export const dependencyUpkeepSettings = pgTable(
+  "dependency_upkeep_settings",
+  {
+    floorId: text("floor_id")
+      .primaryKey()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull(),
+    /** 0 is Sunday. */
+    day: integer("day").notNull(),
+    time: text("time").notNull(),
+    /** Null while it is off. */
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "dependency_upkeep_settings_when",
+      sql`${table.day} BETWEEN 0 AND 6 AND ${table.enabled} = (${table.nextRunAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// Its runs (FR-550 to FR-560). One a week makes a pull request, and one at
+// a time on a Floor: the two partial unique indexes.
+export const dependencyUpkeepRuns = pgTable(
+  "dependency_upkeep_runs",
+  {
+    /** Its own id, which its issue's text carries. */
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    /** The Monday of its week, `YYYY-MM-DD`. */
+    week: text("week").notNull(),
+    status: text("status").notNull(),
+    /** Whether its upgrades are chosen, so its issue may have been filed. */
+    chosen: boolean("chosen").notNull().default(false),
+    issue: integer("issue"),
+    url: text("url"),
+    pullRequest: integer("pull_request"),
+    upgrades: jsonb("upgrades").notNull(),
+    leftOut: jsonb("left_out").notNull(),
+    majors: jsonb("majors").notNull(),
+    reason: text("reason").notNull().default(""),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("dependency_upkeep_runs_floor").on(table.floorId, table.startedAt),
+    uniqueIndex("dependency_upkeep_runs_one_a_week")
+      .on(table.floorId, table.week)
+      .where(sql`${table.status} NOT IN ('nothing', 'failed')`),
+    uniqueIndex("dependency_upkeep_runs_one_open")
+      .on(table.floorId)
+      .where(sql`${table.status} IN ('choosing', 'working')`),
+    check(
+      "dependency_upkeep_runs_status",
+      sql`${table.status} IN ('choosing', 'working', 'merged', 'closed', 'nothing', 'failed') AND (${table.status} NOT IN ('working', 'merged', 'closed') OR ${table.issue} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// Migration Campaigns (Migration Campaigns PRD, FR-561 to FR-573): each
+// one, its groups, and its Places. One at a time is under way on a Floor.
+export const campaigns = pgTable(
+  "campaigns",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    instructions: text("instructions").notNull(),
+    pattern: text("pattern").notNull(),
+    globs: text("globs").array().notNull(),
+    groupSize: integer("group_size").notNull(),
+    status: text("status").notNull(),
+    /** What it waits for, or why it stopped. */
+    waiting: text("waiting").notNull().default(""),
+    /** The groups that failed in a row (FR-567). */
+    failures: integer("failures").notNull().default(0),
+    /** The pull request of the sample the Owner merged; null until then. */
+    samplePullRequest: integer("sample_pull_request"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("campaigns_floor").on(table.floorId, table.id),
+    uniqueIndex("campaigns_one_under_way")
+      .on(table.floorId)
+      .where(sql`${table.status} IN ('running', 'paused', 'stopped')`),
+    check(
+      "campaigns_status",
+      sql`${table.status} IN ('confirming', 'running', 'paused', 'stopped', 'finished', 'ended')`,
+    ),
+    check(
+      "campaigns_counts",
+      sql`${table.groupSize} BETWEEN 1 AND 25 AND ${table.failures} >= 0`,
+    ),
+  ],
+);
+
+export const campaignGroups = pgTable(
+  "campaign_groups",
+  {
+    campaignId: bigint("campaign_id", { mode: "number" })
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    /** Its own id, which its issue's text carries. */
+    marker: text("marker").notNull(),
+    sample: boolean("sample").notNull(),
+    status: text("status").notNull(),
+    files: text("files").array().notNull(),
+    issue: integer("issue"),
+    url: text("url"),
+    pullRequest: integer("pull_request"),
+    pullRequestUrl: text("pull_request_url"),
+    /** The commit its merge made on the default branch. */
+    mergeSha: text("merge_sha"),
+    mergedAt: timestamp("merged_at", { withTimezone: true }),
+    reason: text("reason").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.campaignId, table.number] }),
+    index("campaign_groups_issue").on(table.issue),
+    uniqueIndex("campaign_groups_one_under_way")
+      .on(table.campaignId)
+      .where(sql`${table.status} IN ('filing', 'working', 'merged')`),
+    check(
+      "campaign_groups_status",
+      sql`${table.status} IN ('filing', 'working', 'merged', 'done', 'failed')`,
+    ),
+  ],
+);
+
+export const campaignPlaces = pgTable(
+  "campaign_places",
+  {
+    campaignId: bigint("campaign_id", { mode: "number" })
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    state: text("state").notNull(),
+    /** The group it is, or was last, in. */
+    groupNumber: integer("group_number"),
+    /** The order it is taken in: a failed group's go to the back. */
+    position: integer("position").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.campaignId, table.path] }),
+    check(
+      "campaign_places_state",
+      sql`${table.state} IN ('left', 'under_way', 'done', 'left_out', 'still_matches')`,
+    ),
+  ],
+);

@@ -111,6 +111,18 @@ export const eventTypeLabels: Record<EventType, string> = {
   "request.dismissed": "Requests dismissed",
   "reviewer_trial.started": "Reviewer Trial started",
   "reviewer_trial.ended": "Reviewer Trial ended",
+  "dependency_upkeep.filed": "Dependency upgrades filed",
+  "dependency_upkeep.nothing_to_do": "No dependency to upgrade",
+  "dependency_upkeep.skipped": "Dependency Upkeep skipped",
+  "dependency_upkeep.failed": "Dependency Upkeep failed",
+  "campaign.started": "Campaign started",
+  "campaign.sample_approved": "Campaign's sample approved",
+  "campaign.group_started": "Campaign group started",
+  "campaign.group_ended": "Campaign group ended",
+  "campaign.paused": "Campaign paused",
+  "campaign.resumed": "Campaign resumed",
+  "campaign.stopped": "Campaign stopped",
+  "campaign.ended": "Campaign ended",
   "security_alert.filed": "Security alert filed",
   "security_alert.added": "Security alert added to its issue",
   "security_alert.settled": "Security alerts closed",
@@ -304,6 +316,28 @@ export const eventTypeGroups: readonly {
       "security_alert.added",
       "security_alert.settled",
       "security_alert.read_failed",
+    ],
+  },
+  {
+    label: "Dependency Upkeep",
+    types: [
+      "dependency_upkeep.filed",
+      "dependency_upkeep.nothing_to_do",
+      "dependency_upkeep.skipped",
+      "dependency_upkeep.failed",
+    ],
+  },
+  {
+    label: "Campaigns",
+    types: [
+      "campaign.started",
+      "campaign.sample_approved",
+      "campaign.group_started",
+      "campaign.group_ended",
+      "campaign.paused",
+      "campaign.resumed",
+      "campaign.stopped",
+      "campaign.ended",
     ],
   },
   {
@@ -1066,6 +1100,30 @@ export function describeEvent(
       return `The security alerts of issue #${String(event.issue)} have all closed on GitHub: ${event.subject}.${event.closed ? " AI Office closed the issue." : ""}`;
     case "security_alert.read_failed":
       return `${alertKindNames[event.kind].name} could not be read: ${event.reason}.`;
+    case "dependency_upkeep.filed":
+      return `Issue #${String(event.issue)} was filed for this week's ${String(event.upgrades)} dependency ${event.upgrades === 1 ? "upgrade" : "upgrades"}. ${String(event.leftOut)} left out, ${String(event.majors)} major ${event.majors === 1 ? "version" : "versions"} listed.`;
+    case "dependency_upkeep.nothing_to_do":
+      return `No dependency has an upgrade to make this week. ${String(event.leftOut)} left out, ${String(event.majors)} major ${event.majors === 1 ? "version" : "versions"} listed.`;
+    case "dependency_upkeep.skipped":
+      return `Dependency Upkeep made no pull request: the last one's issue, #${String(event.issue)}, is still open.`;
+    case "dependency_upkeep.failed":
+      return `Dependency Upkeep failed: ${event.reason}`;
+    case "campaign.started":
+      return `The Campaign “${event.name}” started, over ${String(event.places)} ${event.places === 1 ? "file" : "files"}.`;
+    case "campaign.sample_approved":
+      return `The Owner merged the sample of the Campaign “${event.name}”, PR #${String(event.pullRequest)}. The rest follow it.`;
+    case "campaign.group_started":
+      return `The Campaign “${event.name}” began ${event.sample ? "its sample" : `group ${String(event.group)}`}, ${String(event.files)} ${event.files === 1 ? "file" : "files"}, as issue #${String(event.issue)}.`;
+    case "campaign.group_ended":
+      return `Group ${String(event.group)} of the Campaign “${event.name}”, issue #${String(event.issue)}, ${event.outcome === "merged" ? "merged." : `failed: ${event.reason}`}`;
+    case "campaign.paused":
+      return `The Owner paused the Campaign “${event.name}”.`;
+    case "campaign.resumed":
+      return `The Owner resumed the Campaign “${event.name}”.`;
+    case "campaign.stopped":
+      return `The Campaign “${event.name}” stopped, as two groups failed in a row. The last: ${event.reason}`;
+    case "campaign.ended":
+      return `The Campaign “${event.name}” ${event.outcome === "finished" ? "finished" : "was ended by the Owner"}: ${String(event.done)} done, ${String(event.left)} left.`;
     case "sweep.ran": {
       const by =
         event.by === "owner" ? "the Owner ran" : "a Recurring Goal ran";

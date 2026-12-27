@@ -26,6 +26,7 @@ export type PutBackPage =
   | "communicationsAgent"
   | "currency"
   | "decisionModel"
+  | "dependencyUpkeep"
   | "floor"
   | "floorSecret"
   | "floorSkill"
@@ -201,6 +202,11 @@ const rules: readonly Rule[] = [
     scope: "floor",
     key: /^spendCaps\.(?<field>daily|monthly)$/,
     to: "floorSpendCaps",
+  },
+  {
+    scope: "floor",
+    key: /^dependencyUpkeep\.(?<field>enabled|day|time)$/,
+    to: "dependencyUpkeep",
   },
   { scope: "floor", key: /^skills\.[^.]+\.reviewed$/, to: "unsupported" },
   { scope: "floor", key: /^skills\.([^.]+)\.([^.]+)$/, to: "floorSkill" },

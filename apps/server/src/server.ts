@@ -76,6 +76,10 @@ import {
   createReleases,
   createCorrections,
   createOfficeSearch,
+  createCampaigns,
+  createDependencyUpkeep,
+  createPackageRegistry,
+  createPlaceSearch,
   createReviewerTrials,
   createSecurityAlerts,
   createCorrectionRuns,
@@ -1872,6 +1876,51 @@ export async function startOffice(
       logger.warn({ err: error }, "A Reviewer Trial went wrong.");
     },
   });
+  // A pull request of tested upgrades a week for each Floor that turns it
+  // on (Dependency Upkeep PRD, FR-549), which only the Owner merges.
+  const dependencyUpkeep = createDependencyUpkeep({
+    store: stores.dependencyUpkeep,
+    floors: stores.floors,
+    github,
+    events,
+    pipeline: createPipeline({ github, events }),
+    queue: { enqueue: (work) => workQueue.enqueue(work) },
+    alerts: stores.securityAlerts,
+    registry: createPackageRegistry(),
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Dependency Upkeep was not carried on; trying again soon.",
+      );
+    },
+  });
+  // Large changes made as many small pull requests (Migration Campaigns
+  // PRD, FR-561), one after another, following a sample the Owner merges.
+  const campaigns = createCampaigns({
+    store: stores.campaigns,
+    floors: stores.floors,
+    agents: stores.agents,
+    github,
+    events,
+    notices,
+    pipeline: createPipeline({ github, events }),
+    queue: { enqueue: (work) => workQueue.enqueue(work) },
+    search: createPlaceSearch({
+      github,
+      workDir: join(config.sandboxes.workDir, "campaigns"),
+    }),
+    models,
+    defaultModels: () => aiProviders.defaultModels(),
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Campaign was not carried on; trying again soon.",
+      );
+    },
+  });
   // Pull requests' Previews (Seeing the change PRD, ADR 0025): their own
   // containers, beside the Agents' sandboxes and not counted with them.
   const previews = createPreviews({
@@ -1899,6 +1948,8 @@ export async function startOffice(
   const app = await buildApp({
     securityAlerts,
     reviewerTrials,
+    dependencyUpkeep,
+    campaigns,
     officeSearch,
     previews,
     previewSuggestions: createPreviewSuggestions({
@@ -2147,6 +2198,8 @@ export async function startOffice(
     batches: stores.batches,
     batchBranches,
     mergeWatch,
+    // What only the Owner merges, ahead of every Merge Policy and label.
+    ownerOnly: [dependencyUpkeep.ownerOnly, campaigns.ownerOnly],
     pipeline,
     // Commits pushed after the reviewers approved go back to them.
     queue: { enqueue: (work) => workQueue.enqueue(work) },
@@ -2244,6 +2297,8 @@ export async function startOffice(
                 roles: stores.roles,
                 turns,
                 batchBranches,
+                // What became of each upgrade, on its pull request.
+                delivered: (work) => dependencyUpkeep.delivered(work),
                 onError: (error) => {
                   logger.warn(
                     { err: error },
@@ -3028,6 +3083,8 @@ export async function startOffice(
     await securityAlerts.stop();
     await officeSearch.stop();
     await reviewerTrials.stop();
+    await dependencyUpkeep.stop();
+    await campaigns.stop();
     await skillSources.stop();
     capEnforcement.stop();
     spendCaps.stop();
@@ -3148,6 +3205,8 @@ export async function startOffice(
   await reviewerTrials.recover().catch((error: unknown) => {
     logger.warn({ err: error }, "A Reviewer Trial cut short was not ended.");
   });
+  dependencyUpkeep.start();
+  campaigns.start();
   skillSources.start();
   await communications
     .start()

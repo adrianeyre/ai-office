@@ -2399,3 +2399,5 @@ export {
   settingHref,
   type CataloguedSetting,
 } from "./settings-catalogue.ts";
+export * from "./dependency-upkeep.ts";
+export * from "./campaigns.ts";

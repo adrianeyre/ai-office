@@ -159,6 +159,36 @@ Reading alerts needs two optional permissions,
 [Dependabot alerts and Code scanning alerts](../processes/setting-up-a-floor.md).
 The same card says which is missing.
 
+### Dependency Upkeep
+
+Once a week, a Floor that turns it on gets one pull request of tested npm
+upgrades, which only you merge
+([PRD](../product-requirements-document/dependency-upkeep.md);
+`createDependencyUpkeep` in `@ai-office/orchestrator`).
+
+- **Turn it on** in Floor Settings, under **Dependency Upkeep**, with a day
+  and time. **Run it now** does this week's early. A Floor gets one a week at
+  most, and none while the last is open.
+- **What it upgrades:** the packages in the repository's `package.json` files,
+  to the newest minor or patch version that is at least 7 days old. Below 1.0,
+  a minor version counts as major.
+- **Security Alerts:** a fix comes first and links its issue. A package whose
+  alert is being worked is left out.
+- **One issue, labelled `dependency-upkeep`**, goes to the coder, who makes
+  each upgrade in turn and undoes any that cannot pass. The pull request says
+  what changed, what had to be fixed, and what was left out and why. Whether an
+  upgrade was made is read from the branch, not from what the coder says.
+- **Major versions** are listed, not made. **File an issue** makes one that
+  waits for you.
+- **It is never merged automatically**, whatever the Merge Policy or labels
+  say. AI Office knows it by its own record, so taking a label off changes
+  nothing.
+
+Versions come from npm's registry and release notes from GitHub, asked with
+nothing but the package's name. Release notes are untrusted: the coder gets
+them redacted, cut short and quoted. Packages in a pnpm catalog, or from a
+registry of the repository's own, are left out.
+
 ### Triage
 
 Before work starts on one of the Owner's issues, the Floor's Manager

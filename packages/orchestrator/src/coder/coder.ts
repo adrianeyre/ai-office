@@ -221,6 +221,17 @@ export interface CoderFlowOptions {
    * on their Batch's branch, into its one pull request. None without it.
    */
   readonly batchBranches?: BatchBranches;
+  /**
+   * Told of each issue's work as it is pushed, before its review, with the
+   * Agent's closing message, which is untrusted: how Dependency Upkeep says
+   * on its pull request what became of each upgrade (its PRD, FR-557).
+   */
+  readonly delivered?: (work: {
+    readonly floorId: string;
+    readonly issue: number;
+    readonly pullRequest: number;
+    readonly text: string | null;
+  }) => Promise<void>;
   /** Told of what went wrong after the work was done or given up. */
   readonly onError?: (error: unknown) => void;
 }
@@ -460,6 +471,14 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
         branch: run.branch,
       });
     }
+    await options
+      .delivered?.({
+        floorId: floor.id,
+        issue: issue.number,
+        pullRequest: pullRequest.number,
+        text: run.lastText,
+      })
+      .catch(report);
     // The Premise Round's premise, as the coder tested it (FR-162): on the
     // pull request's timeline, in the Activity Feed, and in its Handoff.
     const premise =

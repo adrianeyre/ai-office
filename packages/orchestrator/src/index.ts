@@ -1684,3 +1684,35 @@ export {
   type BackupSettingsRecord,
   type BackupStore,
 } from "./backups/store.ts";
+export {
+  createDependencyUpkeep,
+  DependencyUpkeepError,
+  type DependencyUpkeep,
+  type DependencyUpkeepOptions,
+} from "./dependency-upkeep/dependency-upkeep.ts";
+export {
+  createPackageRegistry,
+  type PackageFacts,
+  type PackageRegistry,
+} from "./dependency-upkeep/registry.ts";
+export {
+  databaseDependencyUpkeepStore,
+  memoryDependencyUpkeepStore,
+  type DependencyUpkeepStore,
+} from "./dependency-upkeep/store.ts";
+export {
+  CampaignError,
+  createCampaigns,
+  type Campaigns,
+  type CampaignsOptions,
+} from "./campaigns/campaigns.ts";
+export {
+  createPlaceSearch,
+  PlaceSearchError,
+  type PlaceSearch,
+} from "./campaigns/search.ts";
+export {
+  databaseCampaignStore,
+  memoryCampaignStore,
+  type CampaignStore,
+} from "./campaigns/store.ts";
