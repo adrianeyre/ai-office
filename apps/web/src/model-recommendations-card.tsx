@@ -202,6 +202,12 @@ export function ModelRecommendationsCard({ floor }: { readonly floor: Floor }) {
       : formatTotal(costPerMerged, money);
   const recordText = (record: ModelRecord): string =>
     `${record.model}: ${String(record.merged)} of ${String(record.finished)} merged, ${cost(record)} each`;
+  // Work never done here says nothing one by one: counted in one line.
+  const all = data?.recommendations ?? [];
+  const known = all.filter(
+    ({ today, others }) => today.finished > 0 || others.length > 0,
+  );
+  const unknown = all.length - known.length;
   return (
     <Card id="model-recommendations">
       <CardHeader>
@@ -224,9 +230,9 @@ export function ModelRecommendationsCard({ floor }: { readonly floor: Floor }) {
             No Agent here has a Model and works a Stage.
           </p>
         )}
-        {data !== undefined && data.recommendations.length > 0 && (
+        {known.length > 0 && (
           <ul className="space-y-3">
-            {data.recommendations.map((recommendation) => {
+            {known.map((recommendation) => {
               const { agentId, agentName, size, today, others } =
                 recommendation;
               return (
@@ -256,6 +262,14 @@ export function ModelRecommendationsCard({ floor }: { readonly floor: Floor }) {
               );
             })}
           </ul>
+        )}
+        {unknown > 0 && (
+          <p className="text-sm text-muted-foreground">
+            Too little evidence to recommend anything for{" "}
+            {known.length === 0 ? "any Agent" : "the rest"}: a Model needs{" "}
+            {minRecommendationIssues} finished issues of a Size, and there are
+            none yet.
+          </p>
         )}
       </CardContent>
     </Card>

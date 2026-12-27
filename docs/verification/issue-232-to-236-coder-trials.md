@@ -18,7 +18,7 @@ The store is tested in memory and on Postgres (`coder-trials/store.test.ts`).
 ## Not verified
 
 - A trial with a real Model, in the real sandbox image.
-- The card in a real browser; it has component tests only.
+- The card with results in a real browser: it was looked at there only when empty.
 - The scenario tests run the Agent and the tests with this machine's shell and
   real Git, not in Docker.
 

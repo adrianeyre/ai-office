@@ -1035,6 +1035,9 @@ function Trials({
         {!archived && data.unavailable === "" && data.issues.length > 0 && (
           <StartTrial {...changing} data={data} chosen={chosen} />
         )}
+        {data.trials.length === 0 && (
+          <p className="text-sm text-muted-foreground">None yet.</p>
+        )}
         {data.trials.length > 0 && (
           <ul aria-label="Coder Trials" className="space-y-3">
             {data.trials.map((trial) => (

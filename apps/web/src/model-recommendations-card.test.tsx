@@ -163,3 +163,23 @@ it("suggests a Coder Trial, or says how many more issues are needed, and offers 
   expect(screen.getByText(/needs 11 more finished issues/)).toBeDefined();
   expect(screen.queryByRole("button")).toBeNull();
 });
+
+it("says once that work never done here has too little evidence", async () => {
+  const none = {
+    model: "claude-opus-5-6",
+    finished: 0,
+    merged: 0,
+    costPerMerged: null,
+  };
+  const advice = { kind: "too_few", model: none.model, needed: 20 } as const;
+  show([
+    recommendation({ today: none, advice }),
+    recommendation({ size: "medium", today: none, advice }),
+  ]);
+  expect(
+    await screen.findByText(
+      /Too little evidence to recommend anything for any Agent/,
+    ),
+  ).toBeDefined();
+  expect(screen.queryByRole("list")).toBeNull();
+});

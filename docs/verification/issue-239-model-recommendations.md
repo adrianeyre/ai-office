@@ -17,4 +17,4 @@ and below each.
 
 ## Not verified
 
-- The card in a real browser; it has component tests only.
+- The card with results in a real browser: it was looked at there only when empty.
