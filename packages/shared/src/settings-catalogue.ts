@@ -179,6 +179,11 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "Which severities of GitHub's alerts are filed as issues.",
   ),
   onFloor(
+    "dependency-upkeep",
+    "Dependency Upkeep",
+    "One pull request of tested upgrades a week, which you merge.",
+  ),
+  onFloor(
     "reviewer-trials",
     "Reviewer trials",
     "Known Bugs, and comparing reviewer Models over them.",

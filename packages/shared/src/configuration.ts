@@ -44,6 +44,7 @@ import { gatewayRetrySettingsSchema } from "./gateway-retries.ts";
 import { requestBodiesSettingsSchema } from "./gateway-requests.ts";
 import { gitIdentitySchema } from "./git-identity.ts";
 import { hookInputSchema } from "./hooks.ts";
+import { dependencyUpkeepSettingsSchema } from "./dependency-upkeep.ts";
 import { recurringGoalInputSchema } from "./recurring-goals.ts";
 import { intakeSettingsSchema } from "./intake.ts";
 import {
@@ -219,6 +220,11 @@ export const configurationFloorSchema = floorSettingsSchema
      * runs are no part of it.
      */
     recurringGoals: z.array(recurringGoalInputSchema).default([]),
+    /**
+     * The Floor's Dependency Upkeep setting (its PRD, FR-549), when the
+     * Owner has set it; absent otherwise. Its runs are no part of it.
+     */
+    dependencyUpkeep: dependencyUpkeepSettingsSchema.optional(),
     /** Each Role's accepted memory entries (FR-55), oldest first. */
     roleMemory: z.array(
       z.strictObject({
@@ -471,6 +477,7 @@ export const configurationAreas = [
   "role_memory",
   "hook",
   "recurring_goal",
+  "dependency_upkeep",
   "mcp_server",
 ] as const;
 export type ConfigurationArea = (typeof configurationAreas)[number];

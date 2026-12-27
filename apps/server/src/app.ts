@@ -78,6 +78,12 @@ import {
   createCoderTrials,
   createBottleneckReports,
   createCompetitionViews,
+  createCampaigns,
+  createDependencyUpkeep,
+  createPipeline,
+  memoryIntakeQueue,
+  createPackageRegistry,
+  createPlaceSearch,
   createReviewerTrials,
   createSecurityAlerts,
   createGuidelinesAdmin,
@@ -127,6 +133,8 @@ import {
   type OfficeSearch,
   type CoderTrialsService,
   type BottleneckReportsService,
+  type Campaigns,
+  type DependencyUpkeep,
   type ReviewerTrialsService,
   type SecurityAlerts,
   type HookRunner,
@@ -241,6 +249,8 @@ import { registerBottleneckReportRoutes } from "./bottleneck-reports/routes.ts";
 import { registerCompetingAttemptRoutes } from "./competing-attempts/routes.ts";
 import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
+import { registerDependencyUpkeepRoutes } from "./dependency-upkeep/routes.ts";
+import { registerCampaignRoutes } from "./campaigns/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
 import { registerReleaseRoutes } from "./releases/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
@@ -382,6 +392,10 @@ export interface AppOptions {
   readonly coderTrials?: CoderTrialsService;
   /** Each Floor's weekly reports; made from `stores` when not given. */
   readonly bottleneckReports?: BottleneckReportsService;
+  /** Dependency Upkeep; made here, not started, when not given. */
+  readonly dependencyUpkeep?: DependencyUpkeep;
+  /** Migration Campaigns; made here, not started, when not given. */
+  readonly campaigns?: Campaigns;
   /** Office Search; when absent, one over the stores that is never updated. */
   readonly officeSearch?: OfficeSearch;
   /**
@@ -1755,6 +1769,48 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       floors: stores.floors,
       choices: everyModelOf(modelCatalogue),
     }),
+  });
+  registerDependencyUpkeepRoutes(app, {
+    dependencyUpkeep:
+      options.dependencyUpkeep ??
+      createDependencyUpkeep({
+        store: stores.dependencyUpkeep,
+        floors: stores.floors,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        pipeline: createPipeline({
+          github: options.github ?? createLiveGitHub(),
+          events,
+        }),
+        queue: memoryIntakeQueue(),
+        alerts: stores.securityAlerts,
+        registry: createPackageRegistry(),
+        timeZone,
+        now,
+      }),
+  });
+  registerCampaignRoutes(app, {
+    campaigns:
+      options.campaigns ??
+      createCampaigns({
+        store: stores.campaigns,
+        floors: stores.floors,
+        agents: stores.agents,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        notices,
+        pipeline: createPipeline({
+          github: options.github ?? createLiveGitHub(),
+          events,
+        }),
+        queue: memoryIntakeQueue(),
+        search: createPlaceSearch({
+          github: options.github ?? createLiveGitHub(),
+          workDir: join(tmpdir(), "ai-office-campaigns"),
+        }),
+        ...(options.models === undefined ? {} : { models: options.models }),
+        now,
+      }),
   });
   registerVersionRoutes(app, options.versionCheck);
   // Configuration export and import (FR-65), without a credential.

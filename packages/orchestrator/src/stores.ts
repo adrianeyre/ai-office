@@ -203,6 +203,16 @@ import {
   type CompetitionStore,
 } from "./competing-attempts/store.ts";
 import {
+  databaseCampaignStore,
+  memoryCampaignStore,
+  type CampaignStore,
+} from "./campaigns/store.ts";
+import {
+  databaseDependencyUpkeepStore,
+  memoryDependencyUpkeepStore,
+  type DependencyUpkeepStore,
+} from "./dependency-upkeep/store.ts";
+import {
   databaseReviewerTrialStore,
   memoryReviewerTrialStore,
   type ReviewerTrialStore,
@@ -351,6 +361,10 @@ export interface OfficeStores {
   readonly codeMap: CodeMapStore;
   /** Competing Attempts and what each did (its PRD, FR-545). */
   readonly competitions: CompetitionStore;
+  /** Each Floor's Dependency Upkeep and its runs. */
+  readonly dependencyUpkeep: DependencyUpkeepStore;
+  /** Each Floor's Campaigns, their Places and groups. */
+  readonly campaigns: CampaignStore;
   /** Office Search's index (Office search PRD, FR-360). */
   readonly search: OfficeSearchStore;
   /** Each Floor's Hooks and their runs (Guidelines PRD, FR-118 to FR-121). */
@@ -441,6 +455,8 @@ export const databaseStores = (db: Database): OfficeStores => ({
   bottleneckReports: databaseBottleneckReportStore(db),
   codeMap: databaseCodeMapStore(db),
   competitions: databaseCompetitionStore(db),
+  dependencyUpkeep: databaseDependencyUpkeepStore(db),
+  campaigns: databaseCampaignStore(db),
   search: databaseOfficeSearchStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
@@ -550,6 +566,8 @@ export function memoryStores(): OfficeStores & {
     bottleneckReports: memoryBottleneckReportStore(),
     codeMap: memoryCodeMapStore(),
     competitions: memoryCompetitionStore(),
+    dependencyUpkeep: memoryDependencyUpkeepStore(),
+    campaigns: memoryCampaignStore(),
     search: memoryOfficeSearchStore({
       floors,
       managerChat,

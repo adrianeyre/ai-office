@@ -158,6 +158,13 @@ export const defaultCiWait: CiWait = {
   startMs: 5 * 60_000,
 };
 
+/** Why only the Owner merges a pull request; undefined when they need not. */
+export type OwnerOnlyRule = (
+  floorId: string,
+  issues: readonly number[],
+  pullRequest: number,
+) => Promise<string | undefined>;
+
 export interface MergeFlowOptions {
   readonly floors: FloorStore;
   readonly agents: AgentStore;
@@ -170,6 +177,13 @@ export interface MergeFlowOptions {
   readonly batches: Pick<BatchStore, "chatIssue">;
   /** Holds automatic merges while the default branch is broken (FR-207). */
   readonly mergeWatch?: Pick<MergeWatch, "hold" | "ownerOnly">;
+  /**
+   * What else only the Owner merges, as AI Office's own records have it:
+   * Dependency Upkeep's pull requests (its PRD, FR-558) and a Campaign's
+   * sample (its PRD, FR-564). Each is asked before any Merge Policy or
+   * label, and says why.
+   */
+  readonly ownerOnly?: readonly OwnerOnlyRule[];
   /** The Batches handed over "in one PR", merged as one (ADR 0010). */
   readonly batchBranches?: BatchBranches;
   /** Moves an issue back to review; one on `github` and `events` otherwise. */
@@ -888,11 +902,18 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
         ? await policyOf(floor, client, issue)
         : await batchPolicyOf(floor, client, issues);
     // A fix for the broken branch is the Owner's, whatever its labels say.
-    const ownersOnly = await options.mergeWatch?.ownerOnly(
+    let ownersOnly = await options.mergeWatch?.ownerOnly(
       floor.id,
       issues.map(({ number }) => number),
       pullRequest.number,
     );
+    for (const rule of options.ownerOnly ?? []) {
+      ownersOnly ??= await rule(
+        floor.id,
+        issues.map(({ number }) => number),
+        pullRequest.number,
+      );
+    }
     const policy: IssuePolicy =
       ownersOnly === undefined || ownPolicy.policy === "send_to_me"
         ? ownPolicy

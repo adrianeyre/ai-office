@@ -18,6 +18,7 @@ import {
   defaultCompetingAttempts,
   defaultGitIdentity,
   defaultOfficeTokenCaps,
+  defaultDependencyUpkeep,
   defaultTimeZone,
   nextRecurringRun,
   describeSkill,
@@ -314,6 +315,22 @@ export function createConfiguration(
     };
   };
 
+  /** Its Dependency Upkeep setting, once the Owner has set it (FR-549). */
+  const upkeepOf = async (
+    floorId: string,
+  ): Promise<Pick<ConfigurationFloor, "dependencyUpkeep">> => {
+    const found = await stores.dependencyUpkeep.settings(floorId);
+    return found === undefined
+      ? {}
+      : {
+          dependencyUpkeep: {
+            enabled: found.enabled,
+            day: found.day,
+            time: found.time,
+          },
+        };
+  };
+
   const floorOf = async (floor: FloorRecord): Promise<ConfigurationFloor> => ({
     id: floor.id,
     githubRepositoryId: floor.githubRepositoryId,
@@ -348,6 +365,7 @@ export function createConfiguration(
         sweep: goal.sweep,
       }),
     ),
+    ...(await upkeepOf(floor.id)),
     // Its Hooks as the Owner made them (FR-121): never their runs. An
     // archived Floor's Agents are deleted, so a Hook of one is left out: an
     // import would refuse it.
@@ -1499,6 +1517,47 @@ export function createConfiguration(
               by: "owner",
               enabled: updated.enabled,
             });
+          });
+        }
+      }
+
+      // Its Dependency Upkeep setting (its PRD, FR-549), coming round next
+      // from now.
+      if (floor.dependencyUpkeep !== undefined) {
+        const wanted = floor.dependencyUpkeep;
+        const current =
+          (here === undefined
+            ? undefined
+            : (await upkeepOf(floor.id)).dependencyUpkeep) ??
+          defaultDependencyUpkeep;
+        const differs = (["enabled", "day", "time"] as const).filter(
+          (field) => current[field] !== wanted[field],
+        );
+        if (differs.length > 0) {
+          step("dependency_upkeep", floor.id, "change", differs, async () => {
+            await stores.dependencyUpkeep.setSettings({
+              floorId: floor.id,
+              ...wanted,
+              nextRunAt: wanted.enabled
+                ? nextRecurringRun(
+                    {
+                      frequency: "weekly",
+                      days: [wanted.day],
+                      time: wanted.time,
+                    },
+                    now(),
+                    (await stores.office.ownerProfile())?.timeZone ??
+                      defaultTimeZone,
+                  )
+                : null,
+            });
+            await changed(
+              "floor",
+              settingChanges(current, wanted, differs, {
+                prefix: "dependencyUpkeep.",
+              }),
+              { floorId: floor.id },
+            );
           });
         }
       }

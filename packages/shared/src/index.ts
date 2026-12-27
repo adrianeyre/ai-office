@@ -2478,3 +2478,5 @@ export {
   type Competitions,
   type WorkedOnceReason,
 } from "./competing-attempts.ts";
+export * from "./dependency-upkeep.ts";
+export * from "./campaigns.ts";

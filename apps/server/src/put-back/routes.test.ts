@@ -21,6 +21,7 @@ import {
   comboUpdateSchema,
   currencySettingsSchema,
   decisionModelSettingsSchema,
+  dependencyUpkeepSettingsSchema,
   floorSettingsSchema,
   gatewayRetrySettingsSchema,
   intakeSettingsSchema,
@@ -82,6 +83,10 @@ interface Setup {
 async function setUp(): Promise<Setup> {
   const github = createFakeGitHub();
   github.installRepository("adrianeyre/web-shop");
+  // What Dependency Upkeep is turned on for.
+  github.pushCommit("adrianeyre/web-shop", "main", {
+    files: { "package.json": "{}" },
+  });
   const bus = createEventBus({ store: memoryEventStore() });
   const server = await buildApp({
     logger: createLogger({ level: "silent", secrets: [] }),
@@ -548,6 +553,13 @@ const edits: Readonly<
       },
     };
   },
+  dependencyUpkeep: () => ({
+    method: "PUT",
+    route: "/api/floors/:floorId/dependency-upkeep/settings",
+    url: "/api/floors/web-shop/dependency-upkeep/settings",
+    read: "/api/floors/web-shop/dependency-upkeep",
+    body: { enabled: true, day: 3, time: "17:30" },
+  }),
   activities: () => ({
     method: "PUT",
     route: "/api/floors/:floorId/activities",
@@ -671,6 +683,7 @@ const fieldsOf: Partial<Record<PutBackPage, readonly string[]>> = {
   floor: Object.keys(floorSettingsSchema.shape).filter(
     (field) => field !== "defaultBranch",
   ),
+  dependencyUpkeep: Object.keys(dependencyUpkeepSettingsSchema.shape),
   agent: Object.keys(updateAgentRequestSchema.shape),
   communicationsAgent: Object.keys(
     updateCommunicationsAgentRequestSchema.shape,
@@ -693,6 +706,7 @@ const notPutBack: readonly string[] = [
   "PATCH /api/connections/:connectionId",
   "PATCH /api/floor-templates/:templateId",
   "PATCH /api/floors/:floorId/recurring-goals/:id",
+  "PATCH /api/floors/:floorId/campaigns/:id",
   "PATCH /api/github/connections/:connectionId",
   "PATCH /api/roles/:roleId",
   "PATCH /api/skills/:skillId",

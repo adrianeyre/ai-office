@@ -345,6 +345,14 @@ async function configure(source: Office): Promise<void> {
       await stores.recurringGoals.create("web-shop", goal, at),
     ).toMatchObject({ name: goal.name });
   }
+  // Dependency Upkeep (its PRD, FR-549), turned on for one Floor.
+  await stores.dependencyUpkeep.setSettings({
+    floorId: "web-shop",
+    enabled: true,
+    day: 3,
+    time: "17:30",
+    nextRunAt: new Date("2026-10-14T16:30:00.000Z"),
+  });
   // The Owner's Hooks (FR-121): one any reviewer runs, one the coder
   // runs, turned off. Their runs are no part of the configuration.
   const migrationCheck = await stores.hooks.create(
@@ -729,6 +737,13 @@ const cases: Case[] = [
         },
       ]);
       expect(floor("blog")?.recurringGoals).toEqual([]);
+      // Dependency Upkeep's setting (its PRD, FR-549), once it was set.
+      expect(floor("web-shop")?.dependencyUpkeep).toEqual({
+        enabled: true,
+        day: 3,
+        time: "17:30",
+      });
+      expect(floor("blog")).not.toHaveProperty("dependencyUpkeep");
       expect(floor("blog")?.ownerOnlyPaths).toEqual([]);
       expect(floor("blog")?.changedLinesLimit).toBeNull();
       expect(

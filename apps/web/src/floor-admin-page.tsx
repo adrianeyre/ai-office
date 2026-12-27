@@ -17,7 +17,13 @@ import {
 } from "@ai-office/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Archive, ClipboardList, MessageSquare, Wand } from "lucide-react";
+import {
+  Archive,
+  ClipboardList,
+  Files,
+  MessageSquare,
+  Wand,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
@@ -49,6 +55,7 @@ import { CoderTrialsCard } from "./coder-trials-card.tsx";
 import { BottleneckReportsCard } from "./bottleneck-reports-card.tsx";
 import { ReviewerTrialsCard } from "./reviewer-trials-card.tsx";
 import { SecurityAlertsCard } from "./security-alerts-card.tsx";
+import { DependencyUpkeepCard } from "./dependency-upkeep-card.tsx";
 import {
   agentsQuery,
   floorQuery,
@@ -1095,6 +1102,15 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
                 The whiteboard: Plans and Batch history
               </Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link
+                to="/floors/$floorId/campaigns"
+                params={{ floorId: floor.id }}
+              >
+                <Files aria-hidden />
+                Campaigns: one change across many files
+              </Link>
+            </Button>
           </>
         }
         description={
@@ -1169,6 +1185,7 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <RecurringGoalsCard floor={floor} />
       <RequestInboxCard floor={floor} />
       <SecurityAlertsCard floor={floor} />
+      <DependencyUpkeepCard floor={floor} />
       <ReviewerTrialsCard floor={floor} />
       <CoderTrialsCard floor={floor} />
       <BottleneckReportsCard floor={floor} />

@@ -95,6 +95,8 @@ describe("upgrading a database from the previous release", () => {
           "0020_bottleneck_reports.sql",
           "0021_code_map.sql",
           "0022_competing_attempts.sql",
+          "0023_dependency_upkeep.sql",
+          "0024_migration_campaigns.sql",
         ],
       });
 

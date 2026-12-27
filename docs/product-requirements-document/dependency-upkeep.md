@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Settled with the Owner: issue #245 (2026-12-27) |
+| **Status** | Built: issue #245 (2026-12-27) |
 | **Label** | `prd:dependency-upkeep` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
@@ -28,6 +28,7 @@ Upgrades pile up until one is urgent, and by then it is several versions of brea
 
 - **Merging automatically**, on any Floor or by any label.
 - **Packages outside npm.** Floors without a `package.json` cannot turn it on yet.
+- **pnpm catalogs, and registries of the repository's own.** Their packages are left out, with the reason.
 - **Private registries.** A package npm's public registry does not have is left out, with the reason.
 
 ## 5. Key scenarios
@@ -41,7 +42,7 @@ Upgrades pile up until one is urgent, and by then it is several versions of brea
 ## 6. Functional requirements
 
 - **FR-549 (turning it on):** each Floor has **Dependency Upkeep**, off by default, with a day and time.
-- **FR-550 (once a week):** at most one pull request a week for each Floor, even after a restart or when it is run by hand. While an earlier one is open, no other is made.
+- **FR-550 (once a week):** at most one pull request a week for each Floor, even after a restart or when it is run by hand. While an earlier one is open, no other is made. A week whose run made none may be run again by hand.
 - **FR-551 (which upgrades):** the direct dependencies in the repository's `package.json` files, to the newest minor or patch version published at least 7 days ago that is neither deprecated nor a pre-release. For a version below 1.0, a change of minor version counts as major.
 - **FR-552 (majors):** newer major versions are listed, each with a button that files an issue for it, which waits for the Owner.
 - **FR-553 (Security Alerts):** as §3. An alert's fix comes first. If only a version less than 7 days old fixes it, it is listed and not made.

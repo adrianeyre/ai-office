@@ -761,6 +761,40 @@ the Owner.
   /api/floors/:floorId/recurring-goals/:id/run`. They are kept in
   `recurring_goals`, and their runs in `recurring_goal_runs`.
 
+### Campaigns
+
+A Campaign makes one large change, such as renaming an API, as many small pull
+requests, one after another
+([PRD](../product-requirements-document/migration-campaigns.md);
+`createCampaigns` in `@ai-office/orchestrator`). Open **Campaigns** from Floor
+Settings.
+
+1. **Say what to change**, and give a search pattern (an extended regular
+   expression, as `git grep -E` takes it), with file globs if you like. The
+   Manager can propose both.
+2. **Confirm the files it finds.** Untick any to leave out.
+3. **Merge the sample**: at most 5 files, which always waits for you, whatever
+   the Merge Policy. Nothing else begins before.
+4. **The rest follow it**, in groups of up to 10 files (you choose, up to 25).
+   Each is an ordinary issue labelled `campaign`, with the sample's diff to
+   follow, and goes through every Stage and the Floor's Merge Policy.
+
+- **The next group begins** once the last has merged and the default branch's
+  checks pass. While they fail, the board says it is waiting.
+- **After each merge the pattern runs again.** A file that no longer matches is
+  done, a new match is added, and one that still matches after its group merged
+  is shown and not tried again.
+- **A group fails** when its issue is closed unmerged or handed to you at
+  `needs-human`. Its issue and pull request are closed, and its files go back
+  to what is left. Two failures in a row stop the Campaign with an action
+  Notice: change its instructions if they need it, then resume it.
+- **Pause** lets the group under way finish. **End** does too, and is for good.
+- **One Campaign is under way on a Floor at a time.** A restart carries on
+  where it was.
+
+The board shows what is done, under way and left, by group and by file, with
+each issue and pull request.
+
 ## Repository memory
 
 Each Floor's repository keeps what its Agents have learned about it in

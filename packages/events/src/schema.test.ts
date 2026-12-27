@@ -58,6 +58,8 @@ describe("officeEventSchema", () => {
         "reviewer_trial",
         "bottleneck_report",
         "competing_attempts",
+        "dependency_upkeep",
+        "campaign",
         "security_alert",
         "sign_in",
         "signed_out",
