@@ -1,3 +1,16 @@
+## [2.15.0](https://github.com/adrianeyre/ai-office/compare/v2.14.1...v2.15.0) (2026-12-27)
+
+### Features
+
+* deploy after merge, approve production and roll back ([#221](https://github.com/adrianeyre/ai-office/issues/221) to [#225](https://github.com/adrianeyre/ai-office/issues/225)) ([63f8b43](https://github.com/adrianeyre/ai-office/commit/63f8b435da785ddf552c1f36a24d86ec415be184))
+* **github:** start and follow a workflow, and list what merged lately ([#221](https://github.com/adrianeyre/ai-office/issues/221)) ([94dd251](https://github.com/adrianeyre/ai-office/commit/94dd25166b586658507b995345b3d494f5ac0f20))
+* Production Watch files Sentry errors as issues that wait ([#227](https://github.com/adrianeyre/ai-office/issues/227) to [#231](https://github.com/adrianeyre/ai-office/issues/231)) ([df9b311](https://github.com/adrianeyre/ai-office/commit/df9b31158fc0f0bfb7552d03314e2a21ef5d78aa))
+* Staged Rollouts with Unleash, Outcome Checks, and the deployment guide ([#226](https://github.com/adrianeyre/ai-office/issues/226), [#247](https://github.com/adrianeyre/ai-office/issues/247), [#248](https://github.com/adrianeyre/ai-office/issues/248)) ([af3719e](https://github.com/adrianeyre/ai-office/commit/af3719e52e9d2995388f209656542c7affb552ba))
+
+### Bug Fixes
+
+* keep the server up when the database is down as Deployments start ([b797b18](https://github.com/adrianeyre/ai-office/commit/b797b18bfcbc52faf20db47f29c39cac313f100d)), references [#221](https://github.com/adrianeyre/ai-office/issues/221) [#231](https://github.com/adrianeyre/ai-office/issues/231) [#247](https://github.com/adrianeyre/ai-office/issues/247)
+
 ## [2.14.1](https://github.com/adrianeyre/ai-office/compare/v2.14.0...v2.14.1) (2026-12-27)
 
 ### Bug Fixes
