@@ -36,6 +36,7 @@ import { LoadingMessage } from "@/components/ui/spinner.tsx";
 import { selectClass } from "@/lib/utils.ts";
 
 import { postJson, readApiError, sendJson } from "./api.ts";
+import { CompetingAttemptsCard } from "./competing-attempts-card.tsx";
 import { FloorSecretsCard } from "./floor-secrets-card.tsx";
 import { FloorSkillsCard } from "./floor-skills-card.tsx";
 import { SaveAsTemplateCard } from "./floor-templates-page.tsx";
@@ -1167,6 +1168,7 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <RequestInboxCard floor={floor} />
       <SecurityAlertsCard floor={floor} />
       <ReviewerTrialsCard floor={floor} />
+      <CompetingAttemptsCard floor={floor} />
       <SettingsPlace id="floor-skills">
         <FloorSkillsCard floor={floor} />
       </SettingsPlace>

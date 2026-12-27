@@ -111,6 +111,9 @@ export const eventTypeLabels: Record<EventType, string> = {
   "request.dismissed": "Requests dismissed",
   "reviewer_trial.started": "Reviewer Trial started",
   "reviewer_trial.ended": "Reviewer Trial ended",
+  "competing_attempts.started": "Competing Attempts started",
+  "competing_attempts.chosen": "Competing attempt chosen",
+  "competing_attempts.worked_once": "Worked once, not competing",
   "security_alert.filed": "Security alert filed",
   "security_alert.added": "Security alert added to its issue",
   "security_alert.settled": "Security alerts closed",
@@ -296,6 +299,14 @@ export const eventTypeGroups: readonly {
   {
     label: "Reviewer trials",
     types: ["reviewer_trial.started", "reviewer_trial.ended"],
+  },
+  {
+    label: "Competing Attempts",
+    types: [
+      "competing_attempts.started",
+      "competing_attempts.chosen",
+      "competing_attempts.worked_once",
+    ],
   },
   {
     label: "Security alerts",
@@ -1058,6 +1069,12 @@ export function describeEvent(
         failed: `The Reviewer Trial failed: ${event.reason} (${over})`,
       }[event.status];
     }
+    case "competing_attempts.started":
+      return `${event.models.join(", ")} each began an attempt at #${String(event.issue)}. The best carries on.`;
+    case "competing_attempts.chosen":
+      return `${event.model}'s attempt at #${String(event.issue)} (${event.letter} of ${String(event.attempts)}) carries on: ${event.reason}`;
+    case "competing_attempts.worked_once":
+      return `#${String(event.issue)} is worked once, not by ${String(event.attempts)} Competing Attempts: what is left of a ${event.reason === "token_cap" ? "Token Cap" : "Spend Cap"} might not cover them all.`;
     case "security_alert.filed":
       return `Issue #${String(event.issue)} was filed for ${event.alerts === 1 ? `a ${event.severity} security alert` : `${String(event.alerts)} security alerts, the worst ${event.severity}`}: ${event.subject}. It waits for the Owner.`;
     case "security_alert.added":
