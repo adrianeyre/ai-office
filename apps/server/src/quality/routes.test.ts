@@ -2,12 +2,14 @@ import { postgresTest } from "@ai-office/db/testing";
 import { createFakeGitHub } from "@ai-office/github/testing";
 import {
   databaseStores,
+  ExploratoryQaError,
   FlakyTestError,
   memoryStores,
   type OfficeStores,
 } from "@ai-office/orchestrator";
 import {
   budgetOverviewSchema,
+  exploratoryErrorCodes,
   flakyTestErrorCodes,
   pastRisksSchema,
   pullRequestQualitySchema,
@@ -19,7 +21,7 @@ import { describe, expect, it } from "vitest";
 import { buildApp } from "../app.ts";
 import { createLogger } from "../logger.ts";
 import { signIn, testAuth } from "../test-support.ts";
-import type { QuarantineChoices } from "./routes.ts";
+import type { FindingChoices, QuarantineChoices } from "./routes.ts";
 
 // What was measured of a pull request, through the API (Risk Score PRD,
 // FR-434; Test Strength PRD, FR-424; Regression Budgets PRD, FR-509): only
@@ -41,11 +43,12 @@ async function start(
     readonly pastRisks?: () => Promise<PastRisks>;
     readonly rescore?: (floorId: string) => Promise<void>;
     readonly quarantine?: QuarantineChoices;
+    readonly exploratoryQa?: FindingChoices;
   } = {},
 ) {
   const fake = createFakeGitHub();
   fake.installRepository(repository);
-  const { pastRisks, rescore, quarantine } = options;
+  const { pastRisks, rescore, quarantine, exploratoryQa } = options;
   const server = await buildApp({
     logger: createLogger({ level: "silent", secrets: [] }),
     checkDatabase: () => Promise.resolve(true),
@@ -56,6 +59,7 @@ async function start(
     ...(pastRisks !== undefined && { lookBack: { pastRisks } }),
     ...(rescore !== undefined && { rescore }),
     ...(quarantine !== undefined && { quarantine }),
+    ...(exploratoryQa !== undefined && { exploratoryQa }),
   });
   const owner = await signIn(server);
   const added = await server.inject({
@@ -240,6 +244,79 @@ describe("flaky tests (Quarantine PRD, FR-514 to FR-516)", () => {
     const { server, get, post } = await start(memoryStores());
     expect((await get(flaky)).json()).toEqual({ read: "not_read", tests: [] });
     expect((await post(`${flaky}/${id}/quarantine`)).statusCode).toBe(503);
+    await server.close();
+  });
+});
+
+describe("what Exploratory QA found (its PRD, FR-529, FR-530)", () => {
+  const findings = `${base}/exploratory-findings`;
+
+  it("is decided by the signed-in Owner alone, whatever GitHub answers", async () => {
+    const asked: string[] = [];
+    let fails: Error | undefined;
+    const choose = (choice: string) => (floorId: string, id: string) => {
+      asked.push(`${choice} ${floorId} ${id}`);
+      return fails === undefined ? Promise.resolve() : Promise.reject(fails);
+    };
+    const { server, post } = await start(memoryStores(), {
+      exploratoryQa: { accept: choose("accept"), dismiss: choose("dismiss") },
+    });
+    for (const choice of ["accept", "dismiss"]) {
+      const url = `${findings}/one/${choice}`;
+      expect((await server.inject({ method: "POST", url })).statusCode).toBe(
+        401,
+      );
+      expect((await post(url)).statusCode).toBe(204);
+    }
+    expect(asked).toEqual(["accept web-shop one", "dismiss web-shop one"]);
+    for (const [error, status] of [
+      [new ExploratoryQaError(exploratoryErrorCodes.notFound, "None."), 404],
+      [new ExploratoryQaError(exploratoryErrorCodes.decided, "Done."), 409],
+      [new Error("GitHub is down"), 502],
+    ] as const) {
+      fails = error;
+      expect((await post(`${findings}/one/accept`)).statusCode).toBe(status);
+    }
+    await server.close();
+  });
+
+  it("has screenshots served as images, on their own Floor and behind the sign-in", async () => {
+    const stores = memoryStores();
+    const { server, get, post } = await start(stores);
+    const content = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+    const id = await stores.explorations.begin({
+      floorId: "web-shop",
+      issue: 1,
+      pullRequest: 14,
+      headSha: "c0ffee1",
+      startedAt: new Date(),
+    });
+    await stores.explorations.addFinding(id ?? "", {
+      title: "Blank",
+      observed: "Blank",
+      steps: ["Open /"],
+      recording: [{ mediaType: "image/jpeg", content }],
+    });
+    const { exploration } = pullRequestQualitySchema.parse(
+      (await get(`${base}/pull-requests/14/quality`)).json(),
+    );
+    const [shot = ""] = exploration?.findings[0]?.recording ?? [];
+    const url = `${base}/exploratory-recordings/${shot}`;
+    const image = await get(url);
+    expect(image.statusCode).toBe(200);
+    expect(image.headers).toMatchObject({
+      "content-type": "image/jpeg",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; img-src 'self'; sandbox",
+      "cache-control": "private, max-age=3600",
+    });
+    expect(image.rawPayload).toEqual(content);
+    expect((await server.inject({ url })).statusCode).toBe(401);
+    for (const other of [url.replace("web-shop", "blog"), `${url}x`]) {
+      expect((await get(other)).statusCode).toBe(404);
+    }
+    // Before GitHub is set up, there is nothing to decide with.
+    expect((await post(`${findings}/one/accept`)).statusCode).toBe(503);
     await server.close();
   });
 });

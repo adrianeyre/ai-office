@@ -203,6 +203,7 @@ import { registerFloorTemplateRoutes } from "./floor-templates/routes.ts";
 import { registerEvidenceRoutes } from "./evidence/routes.ts";
 import {
   registerQualityRoutes,
+  type FindingChoices,
   type QuarantineChoices,
 } from "./quality/routes.ts";
 import { createPreviewDoor } from "./previews/door.ts";
@@ -350,6 +351,8 @@ export interface AppOptions {
    * those kept are only listed without it.
    */
   readonly quarantine?: QuarantineChoices;
+  /** What the Owner decides of Exploratory QA's findings; none without GitHub. */
+  readonly exploratoryQa?: FindingChoices;
   /** Scores a Floor's waiting pull requests with a new head (FR-425). */
   readonly rescore?: (floorId: string) => Promise<void>;
   /** The Manager's suggestions of Floors' Start commands (FR-257). */
@@ -1664,6 +1667,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     rescore: options.rescore,
     flakyTests: stores.flakyTests,
     quarantine: options.quarantine,
+    exploratoryQa: options.exploratoryQa,
   });
   registerPreviewRoutes(app, {
     previews:

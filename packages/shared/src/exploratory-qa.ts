@@ -83,3 +83,98 @@ export const exploratoryErrorCodes = {
   /** The Owner decided it already. */
   decided: "exploratory_finding_decided",
 } as const;
+
+// What the Agent may do (FR-525; ADR 0036): one step from this list, and
+// nothing else, which AI Office performs in the browser.
+
+/** The keys it may press. */
+export const explorerKeys = [
+  "Enter",
+  "Escape",
+  "Tab",
+  "Space",
+  "Backspace",
+  "Delete",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+] as const;
+
+/** A path of the app: never another address, however it is written. */
+export const explorerPathSchema = z
+  .string()
+  .max(500)
+  .regex(/^\/(?![/\\])[^\s\\]*$/, {
+    error: "A path starts with one / and has no spaces.",
+  });
+
+const element = z.number().int().min(1);
+
+/** The Model's answer: its next step, by the number of an element. */
+export const explorerAnswerSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("open"), path: explorerPathSchema }),
+  z.object({ action: z.literal("click"), element }),
+  z.object({ action: z.literal("double_click"), element }),
+  z.object({
+    action: z.literal("type"),
+    element,
+    text: z.string().max(2000),
+  }),
+  z.object({ action: z.literal("press"), key: z.enum(explorerKeys) }),
+  z.object({ action: z.literal("back") }),
+  z.object({ action: z.literal("reload") }),
+  z.object({ action: z.literal("finish") }),
+]);
+export type ExplorerAnswer = z.infer<typeof explorerAnswerSchema>;
+
+/** An element of a page, as it is found again when steps are repeated. */
+export const explorerElementSchema = z.object({
+  role: z.string().max(40),
+  name: z.string().max(100),
+  /** Which it is of those with the same role and name, from 0. */
+  nth: z.number().int().min(0),
+});
+export type ExplorerElement = z.infer<typeof explorerElementSchema>;
+
+/** What plain code counts as a fault (FR-527). */
+export const explorerFaultKinds = [
+  "page_error",
+  "server_error",
+  "crash",
+  "no_answer",
+  "blank",
+] as const;
+
+export const explorerFaultSchema = z.object({
+  kind: z.enum(explorerFaultKinds),
+  /** The error's message, or the status, method and path. */
+  detail: z.string().max(500),
+});
+export type ExplorerFault = z.infer<typeof explorerFaultSchema>;
+
+/**
+ * What the browser says of the page after a step. The pull request's app
+ * runs beside it, so what it prints is untrusted.
+ */
+export const explorerPageSchema = z.object({
+  /** The path it is on. */
+  path: z.string().max(1000),
+  title: z.string().max(300),
+  text: z.string().max(10_000),
+  elements: z
+    .array(explorerElementSchema.extend({ value: z.string().max(100) }))
+    .max(80),
+  faults: z.array(explorerFaultSchema).max(20),
+  /** The other addresses it was kept from. */
+  refused: z.array(z.string().max(300)).max(20),
+  /** The step's element was not there: nothing was done. */
+  missed: z.boolean(),
+  /** The page is past use: it crashed or stopped answering. */
+  spent: z.boolean(),
+  /** A screenshot, base64, when one was asked for and could be taken. */
+  shot: z.string().max(8_000_000).optional(),
+});
+export type ExplorerPage = z.infer<typeof explorerPageSchema>;

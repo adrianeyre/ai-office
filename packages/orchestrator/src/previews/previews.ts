@@ -25,17 +25,13 @@ import {
 } from "@ai-office/shared";
 
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
-import { runGit } from "../git/command.ts";
-import { cloneRepository } from "../sandbox/clone.ts";
-import {
-  refuseAiAccountCredentials,
-  type AiAccountCredentialCheck,
-  type FloorSecretValue,
+import type {
+  AiAccountCredentialCheck,
+  FloorSecretValue,
 } from "../sandbox/environment.ts";
-import { makeWorkDir } from "../sandbox/work-dir.ts";
 import type { PreviewContainer, PreviewHost } from "./container.ts";
 import { effectivePreviewDomain, previewOrigin } from "./domain.ts";
-import { previewEnvironment } from "./environment.ts";
+import { cloneHead, startHead, untilAnswers } from "./head.ts";
 import type { PreviewRecord, PreviewStore } from "./store.ts";
 
 // Previews (Seeing the change PRD, FR-257 to FR-266; ADR 0025): the Owner
@@ -409,48 +405,6 @@ export function createPreviews(options: PreviewsOptions): Previews {
     return live.ending;
   };
 
-  /** Whether its app answers a request: any answer will do. */
-  const answers = (live: Live, container: PreviewContainer) =>
-    new Promise<boolean>((resolve) => {
-      const socket = container.connect();
-      const done = (answered: boolean) => {
-        clearTimeout(timer);
-        live.abort.signal.removeEventListener("abort", stopped);
-        socket.destroy();
-        resolve(answered);
-      };
-      const stopped = () => {
-        done(false);
-      };
-      live.abort.signal.addEventListener("abort", stopped);
-      const timer = setTimeout(() => {
-        done(false);
-      }, 10_000);
-      socket.on("error", () => {
-        done(false);
-      });
-      socket.on("close", () => {
-        done(false);
-      });
-      socket.on("data", (chunk: Buffer) => {
-        done(chunk.toString("latin1").startsWith("HTTP/"));
-      });
-      socket.write(
-        `GET / HTTP/1.1\r\nHost: localhost:${String(live.port)}\r\nConnection: close\r\n\r\n`,
-      );
-    });
-
-  const pause = (ms: number, signal: AbortSignal): Promise<void> =>
-    new Promise((resolve) => {
-      const done = () => {
-        clearTimeout(timer);
-        signal.removeEventListener("abort", done);
-        resolve();
-      };
-      const timer = setTimeout(done, ms);
-      signal.addEventListener("abort", done);
-    });
-
   /** Clones the head, starts its container and waits for it to answer. */
   const run = async (live: Live, branch: string): Promise<void> => {
     const { floor, headSha } = live;
@@ -459,75 +413,34 @@ export function createPreviews(options: PreviewsOptions): Previews {
       throw new Error(unavailableText.no_sandboxes);
     }
     const { signal } = live.abort;
-    const client = github.repository(floor.repository);
-    await makeWorkDir(options.workDir);
-    // Its token is its own, reads only, and is revoked before anything of
-    // the branch runs: none is in the container (FR-263).
-    const token = await client.readOnlyToken();
-    try {
-      const repository = await client.get();
-      await cloneRepository({
-        url: options.cloneUrl?.(repository) ?? `${repository.htmlUrl}.git`,
-        token: token.token,
-        branch,
-        into: live.workspace,
-        signal,
-      });
-    } finally {
-      await client.revokeToken(token.token).catch(() => undefined);
-    }
-    // Exactly the head the Owner asked for, whatever was pushed meanwhile.
-    await runGit(
-      "check out the pull request's head",
-      ["checkout", "--quiet", "--detach", headSha],
-      { cwd: live.workspace, signal },
-    );
-    const environment = previewEnvironment({
-      port: live.port,
-      secrets: (await options.floorSecrets?.(floor.id)) ?? [],
-    });
-    if (options.isAiAccountCredential !== undefined) {
-      await refuseAiAccountCredentials(
-        environment,
-        options.isAiAccountCredential,
-      );
-    }
-    signal.throwIfAborted();
-    const container = await host.start({
-      id: live.id,
+    await cloneHead(options, {
+      floor,
+      pullRequest: live.pullRequest,
+      branch,
+      headSha,
       workspace: live.workspace,
-      setup: floor.setupCommand.trim(),
-      command: floor.previewCommand.trim(),
-      port: live.port,
-      environment,
+      signal,
     });
+    const container = await startHead(
+      { ...options, host },
+      {
+        id: live.id,
+        floor,
+        port: live.port,
+        workspace: live.workspace,
+        signal,
+      },
+    );
     // Stopped while it was being made, `finish` removes it all the same.
     live.container = container;
-    let ended: { readonly code: number | null } | undefined;
-    const exit = container.exited.then((code) => {
-      ended = { code };
+    await untilAnswers(container, {
+      port: live.port,
+      signal,
+      startTimeoutMs,
+      probeMs,
     });
-    const giveUpAt = Date.now() + startTimeoutMs;
-    const exitText = () =>
-      ended?.code === null || ended?.code === undefined
-        ? "Its app ended before it answered."
-        : `Its app ended with exit code ${String(ended.code)} before it answered.`;
-    for (;;) {
-      if (signal.aborted) {
-        return;
-      }
-      if (ended !== undefined) {
-        throw new Error(exitText());
-      }
-      if (await answers(live, container)) {
-        break;
-      }
-      if (Date.now() >= giveUpAt) {
-        throw new Error(
-          `Nothing answered on port ${String(live.port)} within ${String(Math.round(startTimeoutMs / 60_000))} minutes. The app must listen on 0.0.0.0, not only on localhost: the Preview's HOST and PORT say so.`,
-        );
-      }
-      await Promise.race([pause(probeMs, signal), exit]);
+    if (signal.aborted) {
+      return;
     }
     if (live.ending !== undefined) {
       return;
@@ -542,7 +455,9 @@ export function createPreviews(options: PreviewsOptions): Previews {
       pullRequest: live.pullRequest,
       headSha,
     });
-    void exit.then(() => finish(live, { state: "stopped", reason: "exited" }));
+    void container.exited.then(() =>
+      finish(live, { state: "stopped", reason: "exited" }),
+    );
   };
 
   const startNow = async (

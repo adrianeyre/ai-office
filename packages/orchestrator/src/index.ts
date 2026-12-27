@@ -1730,3 +1730,9 @@ export {
 export { createRiskScorer, type RiskScorer } from "./merge/risk-scorer.ts";
 export { riskOf, type RiskInputs } from "./merge/risk.ts";
 export { createLookBack, type LookBack } from "./merge/past-risks.ts";
+export {
+  createExploratoryQa,
+  ExploratoryQaError,
+  type ExploratoryQa,
+  type OpenExplorerBrowser,
+} from "./exploratory-qa/exploratory-qa.ts";

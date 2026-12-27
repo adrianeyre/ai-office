@@ -1,13 +1,15 @@
 import type {
   ExplorationStore,
+  ExploratoryQa,
   FlakyTestStore,
   FloorStore,
   LookBack,
   QualityStore,
   Quarantine,
 } from "@ai-office/orchestrator";
-import { FlakyTestError } from "@ai-office/orchestrator";
+import { ExploratoryQaError, FlakyTestError } from "@ai-office/orchestrator";
 import {
+  exploratoryErrorCodes,
   flakyTestErrorCodes,
   flakyTestsSchema,
   floorErrorCodes,
@@ -19,7 +21,11 @@ import {
 } from "@ai-office/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 
-import { pullRequestNumber, sendNoPullRequest } from "../evidence/routes.ts";
+import {
+  pullRequestNumber,
+  sendImage,
+  sendNoPullRequest,
+} from "../evidence/routes.ts";
 
 // What AI Office measured of each pull request (Test Strength PRD, FR-424;
 // Risk Score PRD, FR-434; Regression Budgets PRD, FR-509; Exploratory QA
@@ -32,7 +38,8 @@ export interface QualityRouteOptions {
     QualityStore,
     "risk" | "testStrengthOf" | "budgetsOf" | "speedMeasured"
   >;
-  readonly explorations: Pick<ExplorationStore, "latest">;
+  readonly explorations: Pick<ExplorationStore, "latest" | "recording">;
+  readonly exploratoryQa?: FindingChoices | undefined;
   /**
    * Scores again those of a Floor's waiting pull requests whose head has
    * changed (FR-425): asked as the Owner looks at one, as no webhook may
@@ -50,6 +57,9 @@ export type QuarantineChoices = Pick<
   Quarantine,
   "tests" | "quarantine" | "keepBlocking" | "end"
 >;
+
+/** What the Owner decides of what Exploratory QA found (its PRD, FR-530). */
+export type FindingChoices = Pick<ExploratoryQa, "accept" | "dismiss">;
 
 /** The Owner's choices, by the last part of their address. */
 const flakyChoices = {
@@ -200,4 +210,60 @@ export function registerQualityRoutes(
       },
     );
   }
+
+  for (const choice of ["accept", "dismiss"] as const) {
+    app.post<{
+      Params: { readonly floorId: string; readonly findingId: string };
+    }>(
+      `/api/floors/:floorId/exploratory-findings/:findingId/${choice}`,
+      { config: { access: "owner" } },
+      async (request, reply) => {
+        const { floorId, findingId } = request.params;
+        if (options.exploratoryQa === undefined) {
+          const body: ApiError = {
+            error: floorErrorCodes.githubNotConfigured,
+            message: "The GitHub App is not set up yet.",
+          };
+          return reply.code(503).send(body);
+        }
+        try {
+          await options.exploratoryQa[choice](floorId, findingId);
+        } catch (error) {
+          if (error instanceof ExploratoryQaError) {
+            const body: ApiError = {
+              error: error.code,
+              message: error.message,
+            };
+            return reply
+              .code(error.code === exploratoryErrorCodes.notFound ? 404 : 409)
+              .send(body);
+          }
+          request.log.warn({ err: error }, "A finding was not decided.");
+          const body: ApiError = {
+            error: floorErrorCodes.githubUnavailable,
+            message: "GitHub did not take it: the finding still waits for you.",
+          };
+          return reply.code(502).send(body);
+        }
+        return reply.code(204).send();
+      },
+    );
+  }
+
+  app.get<{ Params: { readonly floorId: string; readonly id: string } }>(
+    "/api/floors/:floorId/exploratory-recordings/:id",
+    { config: { access: "owner" } },
+    async (request, reply) => {
+      const { floorId, id } = request.params;
+      const image = await explorations.recording(floorId, id);
+      if (image === undefined) {
+        const body: ApiError = {
+          error: exploratoryErrorCodes.notFound,
+          message: "There is no such screenshot on this Floor.",
+        };
+        return reply.code(404).send(body);
+      }
+      return sendImage(reply, image);
+    },
+  );
 }

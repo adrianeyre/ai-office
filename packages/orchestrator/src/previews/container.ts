@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { connect, type Socket } from "node:net";
+import type { Readable, Writable } from "node:stream";
 
 import {
   checkImageUser,
@@ -33,9 +34,23 @@ export interface PreviewRun {
   readonly environment: Readonly<Record<string, string>>;
 }
 
+/** A program run beside an app, in its container. */
+export interface PreviewProgram {
+  readonly input: Writable;
+  readonly output: Readable;
+  /** Resolves once it has ended. */
+  readonly ended: Promise<void>;
+  stop(): void;
+}
+
 export interface PreviewContainer {
   /** A connection to its port, through the preview relay. */
   connect(): Socket;
+  /**
+   * Runs a program beside its app, as the same user and under the same
+   * limits: the browser Exploratory QA uses (its PRD, FR-524).
+   */
+  run(command: readonly string[]): PreviewProgram;
   /** The end of what it has printed so far, as it printed it. */
   output(): string;
   /** Its exit code, once it ends by itself or is removed. */
@@ -49,6 +64,29 @@ export interface PreviewHost {
   start(run: PreviewRun): Promise<PreviewContainer>;
   /** Removes whatever an AI Office before this one left. */
   sweep(): Promise<void>;
+}
+
+/** A program run on this host: `docker exec`, or a test's stand-in. */
+export function spawnProgram(
+  file: string,
+  args: readonly string[],
+): PreviewProgram {
+  const child = spawn(file, args, { stdio: ["pipe", "pipe", "ignore"] });
+  return {
+    input: child.stdin,
+    output: child.stdout,
+    ended: new Promise((resolve) => {
+      child.on("error", () => {
+        resolve();
+      });
+      child.on("close", () => {
+        resolve();
+      });
+    }),
+    stop: () => {
+      child.kill("SIGKILL");
+    },
+  };
 }
 
 /** The label on a Preview's container and network: the relay's network. */
@@ -262,6 +300,8 @@ export function dockerPreviews(options: DockerPreviewsOptions): PreviewHost {
           socket.write(`${token} ${String(run.port)}\n`);
           return socket;
         },
+        run: (command) =>
+          spawnProgram("docker", ["exec", "--interactive", name, ...command]),
         output: () => output,
         exited,
         remove: async () => {

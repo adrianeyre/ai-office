@@ -95,6 +95,7 @@ import {
   createSharedMemory,
   createDependentCodeFinder,
   createLookBack,
+  createExploratoryQa,
   createQuarantine,
   createRiskScorer,
   createReviewFlow,
@@ -1884,6 +1885,11 @@ export async function startOffice(
   });
   // Pull requests' Previews (Seeing the change PRD, ADR 0025): their own
   // containers, beside the Agents' sandboxes and not counted with them.
+  const previewHost =
+    options.previewHost ??
+    (config.sandboxes.gatewayUrl === undefined
+      ? undefined
+      : dockerPreviews(config.previews));
   const previews = createPreviews({
     store: stores.previews,
     floors: stores.floors,
@@ -1893,11 +1899,7 @@ export async function startOffice(
     officeUrl: config.publicUrl,
     // Under compose the port is PUBLIC_URL's; outside it, the server's own.
     localPort: config.publishedAddress === undefined ? config.port : undefined,
-    host:
-      options.previewHost ??
-      (config.sandboxes.gatewayUrl === undefined
-        ? undefined
-        : dockerPreviews(config.previews)),
+    host: previewHost,
     floorSecrets: (floorId) => floorSecrets.values(floorId),
     isAiAccountCredential: (value) => aiAccounts.holdsCredential(value),
     workDir: join(config.sandboxes.workDir, "previews"),
@@ -1906,7 +1908,32 @@ export async function startOffice(
       logger.warn({ err: error }, what);
     },
   });
+  // Exploratory QA (its PRD; ADR 0036): once QA passes, its Agent uses the
+  // head's app in a container of its own. Nothing waits for it.
+  const exploratoryQa = createExploratoryQa({
+    store: stores.explorations,
+    floors: stores.floors,
+    agents: workingAgents,
+    reviews: stores.reviews,
+    github,
+    events,
+    notices,
+    models,
+    defaultModels: () => aiProviders.defaultModels(),
+    host: previewHost,
+    floorSecrets: (floorId) => floorSecrets.values(floorId),
+    isAiAccountCredential: (value) => aiAccounts.holdsCredential(value),
+    capped: (agentId) => capEnforcement.isPaused(agentId),
+    stopped: (floorId) => floorStops.stoppedAt(floorId) !== undefined,
+    officeUrl: config.publicUrl,
+    workDir: join(config.sandboxes.workDir, "explorations"),
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn({ err: error, floorId }, "Exploratory QA went wrong.");
+    },
+  });
   const app = await buildApp({
+    exploratoryQa,
     securityAlerts,
     reviewerTrials,
     officeSearch,
@@ -3118,6 +3145,7 @@ export async function startOffice(
     guidelineApprovals.stop();
     taskGuidelines.stop();
     stopHooks();
+    await exploratoryQa.stop();
     await previews.end();
     await scorecard.stop();
     await recurringGoals.stop();
@@ -3225,6 +3253,9 @@ export async function startOffice(
   watchdog?.start();
   mergeWatch.start();
   quarantine.start();
+  await exploratoryQa.start().catch((error: unknown) => {
+    logger.warn({ err: error }, "Exploratory QA did not start.");
+  });
   statusReports.start();
   hourlyStatusUpdates.start();
   batches.start();

@@ -62,7 +62,10 @@ export interface ExplorationStore {
       readonly endedAt: Date;
     },
   ): Promise<void>;
-  /** Ends as failed those a restart cut short, with `reason`. */
+  /**
+   * Ends as failed those a restart cut short, with `reason`; a finding
+   * accepted whose issue was not kept waits again.
+   */
   endInterrupted(reason: string, at: Date): Promise<number>;
   /** A pull request's latest exploration. */
   latest(
@@ -189,6 +192,13 @@ export function memoryExplorationStore(): ExplorationStore {
       const running = kept.filter(({ outcome }) => outcome === "running");
       for (const { id } of running) {
         replace(id, { outcome: "failed", reason, endedAt: at.toISOString() });
+      }
+      for (const { id, state, issue } of kept.flatMap(
+        (each) => each.findings,
+      )) {
+        if (state === "accepted" && issue === null) {
+          change(id, { state: "waiting", decidedAt: null });
+        }
       }
       return Promise.resolve(running.length);
     },
@@ -365,6 +375,15 @@ export function databaseExplorationStore(db: Database): ExplorationStore {
         .update(explorations)
         .set({ outcome: "failed", reason, endedAt: at })
         .where(eq(explorations.outcome, "running"));
+      await db
+        .update(exploratoryFindings)
+        .set({ state: "waiting", decidedAt: null })
+        .where(
+          and(
+            eq(exploratoryFindings.state, "accepted"),
+            isNull(exploratoryFindings.issue),
+          ),
+        );
       return ended.rowCount ?? 0;
     },
     async latest(floorId, pullRequest) {
