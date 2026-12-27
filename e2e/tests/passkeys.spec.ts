@@ -113,7 +113,7 @@ for (const { what, name, transport } of [
     await expect(card).toContainText("It is your last passkey");
     await card.getByLabel("Your current password").fill(ownerPassword);
     await card.getByRole("button", { name: "Remove passkey" }).click();
-    await page.waitForURL("**/login");
+    await page.waitForURL(/\/login(\?|$)/);
     await signInWithPasskey(page);
     await expect(page.getByRole("alert")).toContainText(
       "That passkey cannot sign in here. Use your password.",

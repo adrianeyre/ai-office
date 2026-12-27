@@ -139,6 +139,7 @@ export function RiskLookBack({ floorId }: { floorId: string }) {
         size="sm"
         variant="outline"
         pending={shown && isFetching}
+        className="h-auto min-h-9 max-w-full whitespace-normal"
         aria-expanded={shown}
         onClick={() => {
           setShown(!shown);
