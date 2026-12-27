@@ -1,3 +1,16 @@
+## [2.12.0](https://github.com/adrianeyre/ai-office/compare/v2.11.1...v2.12.0) (2026-12-27)
+
+### Features
+
+* **auth:** sign in with a passkey ([8785a9c](https://github.com/adrianeyre/ai-office/commit/8785a9c722e3fec725842124c768d4ae8732bf64)), references [#150](https://github.com/adrianeyre/ai-office/issues/150)
+* **db:** keep Work Hours, Headroom Check waits, Spend Caps and first Forecasts ([7750e2c](https://github.com/adrianeyre/ai-office/commit/7750e2c4cb92e90c7c01bf7b7550bf2823d2efa7))
+* forecast how long a Batch takes, and compare it at the Wrap-up ([#124](https://github.com/adrianeyre/ai-office/issues/124), [#125](https://github.com/adrianeyre/ai-office/issues/125)) ([eaed3ce](https://github.com/adrianeyre/ai-office/commit/eaed3ce981852b0cd713581edfd667191d280879))
+* **github:** tags, releases and the pull requests landed since a commit ([2843cb5](https://github.com/adrianeyre/ai-office/commit/2843cb518a28b57baa66d61e13846f70909b506e))
+* Headroom Check, Work Hours and estimates from finished issues ([fdba419](https://github.com/adrianeyre/ai-office/commit/fdba41967e9832f807732948ac7604b01e997026))
+* releases, proposed in the Manager chat and approved by the Owner ([#149](https://github.com/adrianeyre/ai-office/issues/149)) ([f8a2c16](https://github.com/adrianeyre/ai-office/commit/f8a2c16f16b549fd7199effaa38205c161428f94))
+* show Forecasts, Work Hours and headroom in the web app, with the guides ([#120](https://github.com/adrianeyre/ai-office/issues/120)–[#125](https://github.com/adrianeyre/ai-office/issues/125)) ([aa31957](https://github.com/adrianeyre/ai-office/commit/aa31957ceedcfd41f068a23e21c45b43d4a8a510))
+* Spend Caps on requests to AI Accounts billed by use ([5c402af](https://github.com/adrianeyre/ai-office/commit/5c402afa408b6ca608ba00240537d5b08319767c)), closes [#126](https://github.com/adrianeyre/ai-office/issues/126) [#127](https://github.com/adrianeyre/ai-office/issues/127)
+
 ## [2.11.1](https://github.com/adrianeyre/ai-office/compare/v2.11.0...v2.11.1) (2026-12-27)
 
 ### Bug Fixes
