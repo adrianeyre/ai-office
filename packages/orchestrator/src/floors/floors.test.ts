@@ -12,7 +12,11 @@ import {
   type GitHubApp,
 } from "@ai-office/github";
 import { createFakeGitHub, type FakeGitHub } from "@ai-office/github/testing";
-import { defaultAlertSeverities, floorErrorCodes } from "@ai-office/shared";
+import {
+  defaultAlertSeverities,
+  defaultCompetingAttempts,
+  floorErrorCodes,
+} from "@ai-office/shared";
 import { describe, expect, it } from "vitest";
 
 import { FloorError } from "./errors.ts";
@@ -115,6 +119,7 @@ const cases: Case[] = [
         correctionsTime: "09:00",
         correctionsTokenCap: null,
         alertSeverities: ["critical", "high"],
+        competingAttempts: { mode: "off", attempts: 2, models: [] },
         gitIdentity: null,
         // Added without a choice, it counts as Development (#147).
         template: { id: "development", name: "Development" },
@@ -531,6 +536,7 @@ describe("Floors, kept in Postgres 18", () => {
         correctionsTime: "09:00",
         correctionsTokenCap: null,
         alertSeverities: [...defaultAlertSeverities],
+        competingAttempts: defaultCompetingAttempts,
         gitIdentity: null,
         template: { id: "development", name: "Development" },
         theme: "office" as const,

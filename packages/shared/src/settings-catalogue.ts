@@ -194,6 +194,11 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "Where issues wait each week, and one suggested change.",
   ),
   onFloor(
+    "competing-attempts",
+    "Competing Attempts",
+    "Which issues several Models each try first, and how the last ones went.",
+  ),
+  onFloor(
     "floor-skills",
     "Skills",
     "Which Skills this Floor's Agents may use.",

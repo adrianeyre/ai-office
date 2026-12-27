@@ -1525,6 +1525,7 @@ export {
 export {
   floorSecretEnvironment,
   isReservedEnvironmentName,
+  proxyEnvironment,
   type FloorSecretValue,
   type SandboxStage,
 } from "./sandbox/environment.ts";
@@ -1724,3 +1725,25 @@ export {
   memoryCodeMapStore,
   type CodeMapStore,
 } from "./code-map/store.ts";
+export {
+  assumedAttemptTokens,
+  createCompetingAttempts,
+  type CompetingAttemptsOptions,
+  type CompetingAttemptsService,
+} from "./competing-attempts/competing-attempts.ts";
+export {
+  createSandboxAttemptTester,
+  type AttemptTester,
+  type AttemptTests,
+} from "./competing-attempts/tests.ts";
+export {
+  databaseCompetitionStore,
+  memoryCompetitionStore,
+  type CompetitionStore,
+} from "./competing-attempts/store.ts";
+export {
+  attemptOutcomes,
+  createCompetitionViews,
+  type AttemptOutcome,
+  type CompetitionViews,
+} from "./competing-attempts/views.ts";

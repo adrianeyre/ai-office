@@ -42,6 +42,7 @@ import { createAgents } from "../agents/agents.ts";
 import type { AgentRecord } from "../agents/store.ts";
 import { whyThisWorkOf } from "../batches/why.ts";
 import { createCoderFlow } from "../coder/coder.ts";
+import type { CompetingAttemptsService } from "../competing-attempts/competing-attempts.ts";
 import { createCorrections } from "../corrections/corrections.ts";
 import {
   createDecisionModel,
@@ -311,6 +312,18 @@ export interface ScenarioOptions {
    * it commits, such as writing a fixture from its environment.
    */
   readonly shell?: { readonly coder?: string; readonly qa?: string };
+  /** Has issues compete, with the scenario's own Office. None otherwise. */
+  readonly competing?: (office: CompetingOffice) => CompetingAttemptsService;
+}
+
+/** What a scenario's Competing Attempts work with. */
+export interface CompetingOffice {
+  readonly stores: OfficeStores;
+  readonly github: GitHubApp;
+  readonly events: EventBus;
+  readonly notices: Notices;
+  readonly models: FakeModel;
+  readonly capPaused: (agentId: string) => boolean;
 }
 
 /** The Guidelines a sandbox had mounted, by file name, run by run. */
@@ -1018,10 +1031,21 @@ export async function scenario(
     reviews: stores.reviews,
     queue: next,
   });
+  const competing = options.competing?.({
+    stores,
+    github: stageGitHub,
+    events: bus,
+    notices,
+    models: model,
+    capPaused,
+  });
   let stepHook: ((work: WorkItem) => Promise<void>) | undefined;
   const byStage = executeByStage(
     {
-      "needs-work": createCoderFlow(sandboxFlow),
+      "needs-work": createCoderFlow({
+        ...sandboxFlow,
+        ...(competing === undefined ? {} : { competing }),
+      }),
       "needs-review": createReviewFlow({
         corrections,
         ...(options.proofRunner === undefined

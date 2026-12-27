@@ -198,6 +198,11 @@ import {
   type CodeMapStore,
 } from "./code-map/store.ts";
 import {
+  databaseCompetitionStore,
+  memoryCompetitionStore,
+  type CompetitionStore,
+} from "./competing-attempts/store.ts";
+import {
   databaseReviewerTrialStore,
   memoryReviewerTrialStore,
   type ReviewerTrialStore,
@@ -344,6 +349,8 @@ export interface OfficeStores {
   readonly bottleneckReports: BottleneckReportStore;
   /** The Code Map of each Floor's repository (Code Map PRD, FR-529). */
   readonly codeMap: CodeMapStore;
+  /** Competing Attempts and what each did (its PRD, FR-545). */
+  readonly competitions: CompetitionStore;
   /** Office Search's index (Office search PRD, FR-360). */
   readonly search: OfficeSearchStore;
   /** Each Floor's Hooks and their runs (Guidelines PRD, FR-118 to FR-121). */
@@ -433,6 +440,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   coderTrials: databaseCoderTrialStore(db),
   bottleneckReports: databaseBottleneckReportStore(db),
   codeMap: databaseCodeMapStore(db),
+  competitions: databaseCompetitionStore(db),
   search: databaseOfficeSearchStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
@@ -541,6 +549,7 @@ export function memoryStores(): OfficeStores & {
     coderTrials: memoryCoderTrialStore(),
     bottleneckReports: memoryBottleneckReportStore(),
     codeMap: memoryCodeMapStore(),
+    competitions: memoryCompetitionStore(),
     search: memoryOfficeSearchStore({
       floors,
       managerChat,

@@ -115,6 +115,9 @@ export const eventTypeLabels: Record<EventType, string> = {
   "reviewer_trial.ended": "Reviewer Trial ended",
   "bottleneck_report.written": "Bottleneck Report written",
   "bottleneck_report.applied": "Bottleneck suggestion applied",
+  "competing_attempts.started": "Competing Attempts started",
+  "competing_attempts.chosen": "Competing attempt chosen",
+  "competing_attempts.worked_once": "Worked once, not competing",
   "security_alert.filed": "Security alert filed",
   "security_alert.added": "Security alert added to its issue",
   "security_alert.settled": "Security alerts closed",
@@ -308,6 +311,14 @@ export const eventTypeGroups: readonly {
   {
     label: "Bottleneck Reports",
     types: ["bottleneck_report.written", "bottleneck_report.applied"],
+  },
+  {
+    label: "Competing Attempts",
+    types: [
+      "competing_attempts.started",
+      "competing_attempts.chosen",
+      "competing_attempts.worked_once",
+    ],
   },
   {
     label: "Security alerts",
@@ -1087,6 +1098,12 @@ export function describeEvent(
       return `The Bottleneck Report on the week of ${event.week} was written, over ${String(event.issues)} finished ${event.issues === 1 ? "issue" : "issues"}. ${event.suggestion === null ? "It suggests no change." : "It suggests one change."}`;
     case "bottleneck_report.applied":
       return `The Owner applied the Bottleneck Report's suggestion: ${event.change}`;
+    case "competing_attempts.started":
+      return `${event.models.join(", ")} each began an attempt at #${String(event.issue)}. The best carries on.`;
+    case "competing_attempts.chosen":
+      return `${event.model}'s attempt at #${String(event.issue)} (${event.letter} of ${String(event.attempts)}) carries on: ${event.reason}`;
+    case "competing_attempts.worked_once":
+      return `#${String(event.issue)} is worked once, not by ${String(event.attempts)} Competing Attempts: what is left of a ${event.reason === "token_cap" ? "Token Cap" : "Spend Cap"} might not cover them all.`;
     case "security_alert.filed":
       return `Issue #${String(event.issue)} was filed for ${event.alerts === 1 ? `a ${event.severity} security alert` : `${String(event.alerts)} security alerts, the worst ${event.severity}`}: ${event.subject}. It waits for the Owner.`;
     case "security_alert.added":

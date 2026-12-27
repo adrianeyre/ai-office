@@ -211,7 +211,7 @@ const rules: readonly Rule[] = [
   },
   {
     scope: "floor",
-    key: /^(?<field>name|defaultBranch|setupCommand|testCommand|previewCommand|previewPort|mergePolicy|roundCap|stallDetection|proofsRequired|ownerOnlyPaths|changedLinesLimit|mergeWatch|tokenCaps(?:\.(?:daily|monthly))?|concurrencyLimit|priority|requiredReviewerAgentIds|planApproval|mostAgents|spinOffFromChat|hourlyStatusUpdates|workHours|freshStartThreshold|learnFromCorrections|corrections(?:Day|Time|TokenCap)|alertSeverities|gitIdentity)$/,
+    key: /^(?<field>name|defaultBranch|setupCommand|testCommand|previewCommand|previewPort|mergePolicy|roundCap|stallDetection|proofsRequired|ownerOnlyPaths|changedLinesLimit|mergeWatch|tokenCaps(?:\.(?:daily|monthly))?|concurrencyLimit|priority|requiredReviewerAgentIds|planApproval|mostAgents|spinOffFromChat|hourlyStatusUpdates|workHours|freshStartThreshold|learnFromCorrections|corrections(?:Day|Time|TokenCap)|alertSeverities|competingAttempts|gitIdentity)$/,
     to: "floor",
   },
   // An Agent.

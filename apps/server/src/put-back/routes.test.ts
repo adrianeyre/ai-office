@@ -535,6 +535,14 @@ const edits: Readonly<
         correctionsTime: "17:30",
         correctionsTokenCap: 50_000,
         alertSeverities: ["critical", "medium"],
+        competingAttempts: {
+          mode: "large",
+          attempts: 2,
+          models: [
+            { aiProvider: "Claude", model: "claude-opus-5-6" },
+            { aiProvider: "ChatGPT", model: "gpt-5.5" },
+          ],
+        },
         freshStartThreshold: 55,
         gitIdentity: { name: "Shop Bot", email: "shop@example.com" },
       },

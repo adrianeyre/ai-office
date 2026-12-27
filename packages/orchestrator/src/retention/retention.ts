@@ -1,4 +1,5 @@
 import {
+  competingAttemptsDays,
   correctionDays,
   retentionCutoff,
   retentionRules,
@@ -48,11 +49,16 @@ export interface RetentionTargets {
    * FR-222), and so what cites them. Run 90 days back, always.
    */
   corrections?(before: Date): Promise<number>;
+  /**
+   * Competing Attempts begun before `before` (its PRD, FR-545), with their
+   * diffs and test output. Run 90 days back, always.
+   */
+  competingAttempts?(before: Date): Promise<number>;
 }
 
 /** A job retention runs: one of the Owner's rules, or a fixed one. */
 export type RetentionJob =
-  RetentionRule | "unsentChatAttachments" | "corrections";
+  RetentionRule | "unsentChatAttachments" | "corrections" | "competingAttempts";
 
 /** How long an attachment never sent is kept: a day. */
 const unsentChatAttachmentsMs = 24 * 60 * 60 * 1000;
@@ -61,6 +67,7 @@ const unsentChatAttachmentsMs = 24 * 60 * 60 * 1000;
 const fixedJobs = [
   ["unsentChatAttachments", unsentChatAttachmentsMs],
   ["corrections", correctionDays * 24 * 60 * 60 * 1000],
+  ["competingAttempts", competingAttemptsDays * 24 * 60 * 60 * 1000],
 ] as const;
 
 /** What one run did. */
@@ -102,7 +109,10 @@ export interface RetentionOptions {
 const targetOf: Readonly<
   Record<
     RetentionRule,
-    Exclude<keyof RetentionTargets, "unsentChatAttachments" | "corrections">
+    Exclude<
+      keyof RetentionTargets,
+      "unsentChatAttachments" | "corrections" | "competingAttempts"
+    >
   >
 > = {
   requestBodiesDays: "requestBodies",

@@ -15,6 +15,7 @@ import {
   configurationFormat,
   configurationVersion,
   createRedactor,
+  defaultCompetingAttempts,
   defaultGitIdentity,
   defaultOfficeTokenCaps,
   defaultTimeZone,
@@ -27,6 +28,7 @@ import {
   maxRoleMemoryEntries,
   secretLikeLines,
   skillFilesInOrder,
+  type CompetingAttemptsSettings,
   type Configuration,
   type ConfigurationAgent,
   type ConfigurationArea,
@@ -174,7 +176,11 @@ const differing = <Shape extends object>(
   );
 
 /** The Floor settings a document holds (FR-7), as a Floor record has them. */
-const settingsOf = (floor: FloorSettings): FloorSettings => ({
+const settingsOf = (
+  floor: FloorSettings,
+): Omit<FloorSettings, "competingAttempts"> & {
+  competingAttempts: CompetingAttemptsSettings;
+} => ({
   name: floor.name,
   defaultBranch: floor.defaultBranch,
   setupCommand: floor.setupCommand,
@@ -203,6 +209,7 @@ const settingsOf = (floor: FloorSettings): FloorSettings => ({
   correctionsTime: floor.correctionsTime,
   correctionsTokenCap: floor.correctionsTokenCap,
   alertSeverities: [...floor.alertSeverities],
+  competingAttempts: floor.competingAttempts ?? defaultCompetingAttempts,
   gitIdentity: floor.gitIdentity,
 });
 

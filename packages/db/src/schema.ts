@@ -970,6 +970,19 @@ export const floors = pgTable(
       .array()
       .notNull()
       .default(sql`'{critical,high}'`),
+    /**
+     * Which issues several Models each try first (Competing attempts PRD,
+     * FR-537), as `@ai-office/shared`'s `competingAttemptsSettingsSchema`
+     * has it.
+     */
+    competingAttempts: jsonb("competing_attempts")
+      .$type<{
+        mode: "off" | "large" | "picked";
+        attempts: number;
+        models: { aiProvider: string; model: string }[];
+      }>()
+      .notNull()
+      .default(sql`'{"mode": "off", "attempts": 2, "models": []}'`),
     /** Who the Floor's commits are by (FR-68); null uses the office's. */
     gitName: text("git_name"),
     gitEmail: text("git_email"),
@@ -4503,6 +4516,9 @@ export const scorecardRecords = pgTable(
      * or asked for the fix.
      */
     defaultBranchBreaks: integer("default_branch_breaks").notNull().default(0),
+    /** Its Competing Attempts chosen, and not (its PRD, FR-546). */
+    attemptsWon: integer("attempts_won").notNull().default(0),
+    attemptsLost: integer("attempts_lost").notNull().default(0),
     inputTokens: bigint("input_tokens", { mode: "number" })
       .notNull()
       .default(0),
@@ -4530,6 +4546,10 @@ export const scorecardRecords = pgTable(
     check(
       "scorecard_records_size",
       sql`${table.size} IS NULL OR ${table.size} IN ('small', 'medium', 'large')`,
+    ),
+    check(
+      "scorecard_records_attempts",
+      sql`${table.attemptsWon} >= 0 AND ${table.attemptsLost} >= 0`,
     ),
     check(
       "scorecard_records_counts",
@@ -5330,4 +5350,93 @@ export const codeMapChanges = pgTable(
     changedAt: timestamp("changed_at", { withTimezone: true }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.floorId, table.path, table.name] })],
+);
+
+// Competing Attempts (its PRD, FR-537 to FR-548; ADR 0036): each issue that
+// two or three Models tried first, and which attempt carried on. Kept for 90
+// days.
+export const competitions = pgTable(
+  "competitions",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    issue: integer("issue").notNull(),
+    issueTitle: text("issue_title").notNull(),
+    issueUrl: text("issue_url").notNull(),
+    size: text("size"),
+    /** The coder that made every attempt. */
+    agentId: text("agent_id").notNull(),
+    status: text("status").notNull(),
+    chosenBy: text("chosen_by"),
+    /** The reviewer that chose, by name as it was then. */
+    reviewer: text("reviewer"),
+    reason: text("reason").notNull().default(""),
+    /** What asking the reviewer used. */
+    choosingTokens: bigint("choosing_tokens", { mode: "number" })
+      .notNull()
+      .default(0),
+    /** Estimated, in US dollars; null when its Model has no price. */
+    choosingCost: doublePrecision("choosing_cost").default(0),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("competitions_floor").on(table.floorId, table.issue, table.id),
+    index("competitions_started_at").on(table.startedAt),
+    check(
+      "competitions_status",
+      sql`${table.status} IN ('running', 'chosen', 'all_failed', 'nothing', 'interrupted') AND (${table.status} = 'running') = (${table.endedAt} IS NULL)`,
+    ),
+    check(
+      "competitions_chosen_by",
+      sql`${table.chosenBy} IS NULL OR ${table.chosenBy} IN ('tests', 'reviewer', 'smallest', 'fewest_failures')`,
+    ),
+    check(
+      "competitions_counts",
+      sql`${table.issue} > 0 AND ${table.choosingTokens} >= 0 AND (${table.size} IS NULL OR ${table.size} IN ('small', 'medium', 'large'))`,
+    ),
+  ],
+);
+
+// One Model's attempt. Its diff and test output are redacted before they
+// are written here.
+export const competingAttempts = pgTable(
+  "competing_attempts",
+  {
+    competitionId: bigint("competition_id", { mode: "number" })
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    /** What the reviewer knew it as: A, B or C, in random order. */
+    letter: text("letter").notNull(),
+    aiProvider: text("ai_provider").notNull(),
+    model: text("model").notNull(),
+    status: text("status").notNull(),
+    tests: text("tests"),
+    failingTests: integer("failing_tests"),
+    changedLines: integer("changed_lines").notNull().default(0),
+    tokens: bigint("tokens", { mode: "number" }).notNull().default(0),
+    cost: doublePrecision("cost"),
+    chosen: boolean("chosen").notNull().default(false),
+    problem: text("problem").notNull().default(""),
+    diff: text("diff").notNull().default(""),
+    testOutput: text("test_output").notNull().default(""),
+  },
+  (table) => [
+    primaryKey({ columns: [table.competitionId, table.letter] }),
+    uniqueIndex("competing_attempts_one_chosen")
+      .on(table.competitionId)
+      .where(sql`${table.chosen}`),
+    check(
+      "competing_attempts_status",
+      sql`${table.letter} IN ('A', 'B', 'C') AND ${table.status} IN ('running', 'finished', 'failed', 'no_change', 'not_run') AND (${table.tests} IS NULL OR ${table.tests} IN ('passed', 'failed', 'could_not_run', 'no_command'))`,
+    ),
+    check(
+      "competing_attempts_counts",
+      sql`${table.changedLines} >= 0 AND ${table.tokens} >= 0 AND (${table.failingTests} IS NULL OR ${table.failingTests} >= 0)`,
+    ),
+  ],
 );
