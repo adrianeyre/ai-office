@@ -23,6 +23,8 @@ test("makes a proofreader Role, adds a proofreader Agent to a Floor, then edits 
   office,
   page,
 }) => {
+  // Many pages, one after another: near the usual 30 seconds on a busy runner.
+  test.setTimeout(90_000);
   office.github.installRepository("adrianeyre/web-shop");
   await office.setUp();
   await signIn(page);
