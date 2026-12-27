@@ -1,3 +1,14 @@
+## [2.16.0](https://github.com/adrianeyre/ai-office/compare/v2.15.0...v2.16.0) (2026-12-27)
+
+### Features
+
+* **manager-screen:** the Manager Screen in three layouts, decisions on the phone and new products ([e2be217](https://github.com/adrianeyre/ai-office/commit/e2be217b5c0de9115f9b726716045362c491bb8d))
+* **manager-screen:** the server side of the Manager Screen, phone decisions and new products ([8fe7c15](https://github.com/adrianeyre/ai-office/commit/8fe7c156db2894d7740838fba534c9b817ee2b6f))
+
+### Bug Fixes
+
+* **notice-board:** a phone merges on the decision's own page ([94353c8](https://github.com/adrianeyre/ai-office/commit/94353c8993a9ef0c66882f6c0449711ee95876e5))
+
 ## [2.15.0](https://github.com/adrianeyre/ai-office/compare/v2.14.1...v2.15.0) (2026-12-27)
 
 ### Features
