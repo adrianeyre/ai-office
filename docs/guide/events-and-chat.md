@@ -469,6 +469,7 @@ linked from the phone's Office.
 
 On a phone, a merge over the Floor's changed-lines limit, or that touches an
 Owner-only Path, is not offered: the page says why it needs a larger screen.
+The Notice Board on a phone has **Read and merge**, which opens that page.
 Everything is decided inside AI Office, signed in; Connections only send, and
 there is nothing to set up.
 

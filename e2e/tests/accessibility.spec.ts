@@ -354,7 +354,14 @@ const pages = (
     name: "the Manager Screen",
     url: "/floors/web-shop/manager",
     heading: /^Chat with /,
-    ready: (page) => page.locator('[data-kind="command"]'),
+    ready: (page) =>
+      page.getByRole("button", { name: /^Work on existing issues/ }),
+  },
+  {
+    name: "Decisions",
+    url: "/decisions",
+    heading: "Decisions",
+    ready: (page) => page.getByText("PR #14 awaiting your approval").first(),
   },
   {
     name: "the whiteboard",

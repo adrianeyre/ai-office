@@ -473,7 +473,7 @@ export function DecisionJob({
             highlighted={false}
             withoutAction={
               heldMerge === null
-                ? undefined
+                ? null
                 : {
                     id: mergeActions.approveAndMerge,
                     why: heldMerge,

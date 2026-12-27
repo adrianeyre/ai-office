@@ -1,6 +1,7 @@
 import {
   mcpAccessActions,
   mergeActions,
+  openDecisionPath,
   type Floor,
   type Notice,
   type NoticeAction,
@@ -21,6 +22,7 @@ import { postJson, readApiError } from "./api.ts";
 import { AgentLink } from "./agent-link.tsx";
 import { floorQuery, floorsQuery } from "./floors.ts";
 import { OpenPreview, PreviewApprovalWarning } from "./preview.tsx";
+import { usePhoneView } from "./phone-view.ts";
 import { noticesKey, noticesQuery, useLiveNotices } from "./notices.ts";
 import { SendBackToCoder, useAtNeedsHuman } from "./send-back-to-coder.tsx";
 import { OwnerProofFields, useOwnerProof } from "./owner-proof.tsx";
@@ -151,14 +153,17 @@ export function NoticeItem({
   highlighted: boolean;
   /**
    * An action not offered here, and why, such as a risky merge on a phone
-   * (Phone PRD, FR-511).
+   * (Phone PRD, FR-511); null on the decision's own page when it offers all.
+   * Left out elsewhere: a phone then merges on that page, which says whether
+   * a larger screen is needed.
    */
-  withoutAction?: { readonly id: string; readonly why: string } | undefined;
+  withoutAction?: { readonly id: string; readonly why: string } | null;
   /** Told once it was acted on or dismissed. */
   onDone?: () => void;
 }) {
   const queryClient = useQueryClient();
   const router = useRouter();
+  const phone = usePhoneView();
   const { data: session } = useQuery(sessionQuery);
   // What is being sent (an action's id, or "dismiss"), so its button shows it.
   const [busy, setBusy] = useState<string | false>(false);
@@ -218,6 +223,7 @@ export function NoticeItem({
       onDone?.();
     }
   };
+  const mergesOnItsPage = phone && withoutAction === undefined;
   const withheld = notice.actions.some(({ id }) => id === withoutAction?.id);
 
   return (
@@ -346,8 +352,13 @@ export function NoticeItem({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {notice.actions.map(({ id, label, href, needsProof }, at) =>
-          id === withoutAction?.id ? null : href === undefined ? (
+        {notice.actions.map(({ id, label, href: page, needsProof }, at) => {
+          const own = id === mergeActions.approveAndMerge && mergesOnItsPage;
+          const href =
+            own && notice.floorId !== null
+              ? openDecisionPath(notice.floorId, `notice:${notice.id}`)
+              : page;
+          return id === withoutAction?.id ? null : href === undefined ? (
             <Button
               key={id}
               size="sm"
@@ -381,11 +392,11 @@ export function NoticeItem({
                   router.history.push(href);
                 }}
               >
-                {label}
+                {own ? "Read and merge" : label}
               </a>
             </Button>
-          ),
-        )}
+          );
+        })}
         <Button
           size="sm"
           variant="outline"
