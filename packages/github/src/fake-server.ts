@@ -10,6 +10,7 @@ import { GitHubError } from "./errors.ts";
 import { grants, type FakeGitHub, type FakeTokenScope } from "./fake.ts";
 import type {
   CheckRun,
+  WorkflowJob,
   Commit,
   InlineReviewComment,
   Issue,
@@ -223,6 +224,24 @@ const restCommit = (commit: Commit, parents: readonly string[] = []) => ({
   },
   author: null,
   parents: parents.map((sha) => ({ sha })),
+});
+
+const restJob = (job: WorkflowJob) => ({
+  id: job.id,
+  run_id: job.runId,
+  run_attempt: job.attempt,
+  name: job.name,
+  status: job.conclusion === null ? "in_progress" : "completed",
+  conclusion: job.conclusion,
+  started_at: job.startedAt,
+  completed_at: job.completedAt,
+  steps: job.steps.map((step, index) => ({
+    name: step.name,
+    number: index + 1,
+    status: "completed",
+    conclusion: step.conclusion,
+    completed_at: step.completedAt,
+  })),
 });
 
 const restCheckRun = (run: CheckRun) => ({
@@ -1428,21 +1447,91 @@ export async function serveFakeGitHub(
       ),
     }),
   );
-  // Each fake Actions check is one job of a workflow run of its own.
-  repoRoute("GET", "/actions/jobs/:id", "actions", ({ params }) =>
-    Promise.resolve({
-      body: { id: number(params[0]), run_id: number(params[0]) },
+  repoRoute(
+    "GET",
+    "/actions/jobs/:id",
+    "actions",
+    async ({ repo, params }) => ({
+      body: restJob(await repo.workflowJob(number(params[0]))),
+    }),
+  );
+  repoRoute("GET", "/actions/runs", "actions", async ({ repo, query }) => {
+    const since = /^>=(.+)$/.exec(query.get("created") ?? "")?.[1];
+    if (since === undefined) {
+      throw new HttpError(422, "The fake only lists runs since a time");
+    }
+    const runs = await repo.listWorkflowRuns(new Date(since));
+    const perPage = Number(query.get("per_page") ?? 30);
+    const from = (Number(query.get("page") ?? 1) - 1) * perPage;
+    return {
+      body: {
+        total_count: runs.length,
+        workflow_runs: runs.slice(from, from + perPage).map((run) => ({
+          id: run.id,
+          head_sha: run.headSha,
+          run_attempt: run.attempt,
+          status: run.completed ? "completed" : "in_progress",
+          html_url: run.htmlUrl,
+          updated_at: run.updatedAt,
+        })),
+      },
+    };
+  });
+  repoRoute(
+    "GET",
+    "/actions/runs/:id/jobs",
+    "actions",
+    async ({ repo, params, query }) => {
+      const jobs = await repo.listWorkflowJobs(number(params[0]));
+      const latest = Math.max(...jobs.map(({ attempt }) => attempt));
+      const listed =
+        query.get("filter") === "all"
+          ? jobs
+          : jobs.filter(({ attempt }) => attempt === latest);
+      return {
+        body: { total_count: listed.length, jobs: listed.map(restJob) },
+      };
+    },
+  );
+  repoRoute(
+    "GET",
+    "/actions/runs/:id/artifacts",
+    "actions",
+    async ({ repo, params }) => {
+      const artifacts = await repo.listArtifacts(number(params[0]));
+      return {
+        body: {
+          total_count: artifacts.length,
+          artifacts: artifacts.map((artifact) => ({
+            id: artifact.id,
+            name: artifact.name,
+            size_in_bytes: artifact.bytes,
+            expired: artifact.expired,
+            created_at: artifact.createdAt,
+          })),
+        },
+      };
+    },
+  );
+  repoRoute(
+    "GET",
+    "/actions/artifacts/:id/zip",
+    "actions",
+    async ({ repo, params }) => ({
+      body: await repo.downloadArtifact(number(params[0])),
+      headers: { "content-type": "application/zip" },
     }),
   );
   repoRoute(
     "POST",
     "/actions/runs/:id/rerun-failed-jobs",
     "actions",
-    ({ repo, params }) => {
-      if (!fake.rerunCheck(repo.fullName, number(params[0]))) {
+    async ({ repo, params }) => {
+      const last = (await repo.listWorkflowJobs(number(params[0]))).at(-1);
+      if (last === undefined || !fake.rerunCheck(repo.fullName, last.id)) {
         throw new HttpError(404, "Not Found");
       }
-      return Promise.resolve({ status: 201, body: {} });
+      return { status: 201, body: {} };
     },
   );
 
@@ -1461,7 +1550,7 @@ export async function serveFakeGitHub(
         "content-type": "application/json; charset=utf-8",
         ...headers,
       })
-      .end(JSON.stringify(body));
+      .end(body instanceof Uint8Array ? body : JSON.stringify(body));
   };
 
   const handle = async (

@@ -1,4 +1,5 @@
 import { createEventBus, memoryEventStore } from "@ai-office/events";
+import { GitHubError } from "@ai-office/github";
 import { createFakeGitHub } from "@ai-office/github/testing";
 import {
   mergeActions,
@@ -58,6 +59,9 @@ interface Options {
   readonly ci?: "success" | "failure" | "none";
   readonly mergeWatch?: MergeFlowOptions["mergeWatch"];
   readonly chat?: boolean;
+  readonly quarantine?: MergeFlowOptions["quarantine"];
+  /** GitHub's branch protection refuses the merge, with this. */
+  readonly protection?: string;
   /** Something done as the flow first waits for CI. */
   readonly whileWaiting?: (setup: {
     readonly push: (files: Record<string, string>) => string;
@@ -170,10 +174,22 @@ async function setUp(options: Options = {}) {
   const notices = createNotices({ store: stores.notices, events: bus });
   let clock = Date.parse("2026-12-20T12:00:00Z");
   let waits = 0;
+  const { protection } = options;
+  const github: MergeFlowOptions["github"] =
+    protection === undefined
+      ? fake
+      : {
+          ...fake,
+          repository: (name) => ({
+            ...fake.repository(name),
+            mergePullRequest: () =>
+              Promise.reject(new GitHubError(405, protection)),
+          }),
+        };
   const flow = createMergeFlow({
     floors: stores.floors,
     agents: stores.agents,
-    github: fake,
+    github,
     notices,
     events: bus,
     reviews: stores.reviews,
@@ -181,6 +197,9 @@ async function setUp(options: Options = {}) {
     ...(options.mergeWatch === undefined
       ? {}
       : { mergeWatch: options.mergeWatch }),
+    ...(options.quarantine === undefined
+      ? {}
+      : { quarantine: options.quarantine }),
     ownerLogin: () => Promise.resolve(owner),
     risk: {
       score,
@@ -433,6 +452,55 @@ describe("a Low score lifts no check and no hold (FR-432)", () => {
     await setup.run();
     expect(held).toEqual([1]);
     expect(await setup.merged()).toBe(false);
+  });
+});
+
+describe("a failure of only quarantined tests (Quarantine PRD, FR-517 to FR-519)", () => {
+  const flaky = "cart.test.ts > adds an item";
+  /** Quarantine, as it answers when every failure of "test" is flaky. */
+  const quarantine: Options["quarantine"] = {
+    allow: (_floor, runs) =>
+      Promise.resolve({
+        runs: runs.map((run) =>
+          run.name === "test" ? { ...run, conclusion: "neutral" } : run,
+        ),
+        ignored: [{ check: "test", tests: [flaky] }],
+      }),
+  };
+
+  it("does not block an automatic merge, whose Notice says what was ignored (scenario 3)", async () => {
+    const setup = await setUp({ ci: "failure", quarantine });
+    await setup.run();
+    expect(await setup.merged()).toBe(true);
+    const [notice] = await setup.notices.open();
+    expect(notice?.title).toContain("but for tests in Quarantine");
+    expect(JSON.stringify(notice)).toContain(flaky);
+  });
+
+  it("blocks as today when the check's failure is not ignored (scenario 4)", async () => {
+    const setup = await setUp({
+      ci: "failure",
+      quarantine: {
+        allow: (_floor, runs) =>
+          Promise.resolve({ runs: [...runs], ignored: [] }),
+      },
+    });
+    await setup.run();
+    expect(await setup.merged()).toBe(false);
+    expect((await setup.titles())[0]).toContain('CI check "test" failed');
+  });
+
+  it("goes to the Owner when branch protection refuses it, and nothing gets round it (FR-519)", async () => {
+    const setup = await setUp({
+      ci: "failure",
+      quarantine,
+      protection: 'Required status check "test" is failing',
+    });
+    await setup.run();
+    expect(await setup.merged()).toBe(false);
+    const [notice] = await setup.notices.open();
+    expect(notice?.title).toContain("GitHub refused to merge it");
+    expect(JSON.stringify(notice)).toContain(flaky);
   });
 });
 

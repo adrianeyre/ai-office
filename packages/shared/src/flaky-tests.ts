@@ -97,3 +97,9 @@ export const flakyTestErrorCodes = {
   /** It is not waiting for the Owner, or not quarantined. */
   wrongState: "flaky_test_wrong_state",
 } as const;
+
+/** The Owner's choices on a flaky test's Notice (FR-514). */
+export const flakyTestActions = {
+  quarantine: "quarantine_flaky_test",
+  keepBlocking: "keep_flaky_test_blocking",
+} as const;

@@ -29,6 +29,8 @@ import type {
   SecurityAlertKind,
   SecurityAlertSeverity,
   TokenPermissions,
+  WorkflowJob,
+  WorkflowRun,
 } from "./types.ts";
 import {
   listingPermissions,
@@ -666,6 +668,34 @@ const toCheckRun = (run: {
   headSha: run.head_sha,
   htmlUrl: run.html_url ?? run.details_url ?? "",
   ...(run.app?.slug === undefined ? {} : { app: run.app.slug }),
+});
+
+const toWorkflowJob = (job: {
+  id: number;
+  run_id: number;
+  run_attempt?: number;
+  name: string;
+  conclusion: string | null;
+  started_at: string;
+  completed_at: string | null;
+  steps?: {
+    name: string;
+    conclusion: string | null;
+    completed_at?: string | null;
+  }[];
+}): WorkflowJob => ({
+  id: job.id,
+  runId: job.run_id,
+  attempt: job.run_attempt ?? 1,
+  name: job.name,
+  conclusion: job.conclusion as WorkflowJob["conclusion"],
+  startedAt: job.started_at,
+  completedAt: job.completed_at,
+  steps: (job.steps ?? []).map((step) => ({
+    name: step.name,
+    conclusion: step.conclusion as WorkflowJob["conclusion"],
+    completedAt: step.completed_at ?? null,
+  })),
 });
 
 const toRelease = (release: {
@@ -1505,6 +1535,90 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
           }
         }
         return rerun;
+      },
+
+      listWorkflowRuns: async (since) => {
+        const runs: WorkflowRun[] = [];
+        // GitHub answers 1,000 at most, however many pages are asked for.
+        for (let page = 1; page <= 1000 / perPage; page += 1) {
+          const { workflow_runs } = (
+            await call(() =>
+              rest.actions.listWorkflowRunsForRepo({
+                owner,
+                repo,
+                created: `>=${since.toISOString().slice(0, 19)}Z`,
+                per_page: perPage,
+                page,
+              }),
+            )
+          ).data;
+          runs.push(
+            ...workflow_runs.map((run) => ({
+              id: run.id,
+              headSha: run.head_sha,
+              attempt: run.run_attempt ?? 1,
+              completed: run.status === "completed",
+              htmlUrl: run.html_url,
+              updatedAt: run.updated_at,
+            })),
+          );
+          if (workflow_runs.length < perPage) {
+            break;
+          }
+        }
+        return runs;
+      },
+      workflowJob: async (checkRun) =>
+        toWorkflowJob(
+          (
+            await call(() =>
+              rest.actions.getJobForWorkflowRun({
+                owner,
+                repo,
+                job_id: checkRun,
+              }),
+            )
+          ).data,
+        ),
+      listWorkflowJobs: async (workflowRun) =>
+        (
+          await call(() =>
+            client.paginate(rest.actions.listJobsForWorkflowRun, {
+              owner,
+              repo,
+              run_id: workflowRun,
+              filter: "all",
+              per_page: perPage,
+            }),
+          )
+        ).map(toWorkflowJob),
+      listArtifacts: async (workflowRun) =>
+        (
+          await call(() =>
+            client.paginate(rest.actions.listWorkflowRunArtifacts, {
+              owner,
+              repo,
+              run_id: workflowRun,
+              per_page: perPage,
+            }),
+          )
+        ).map((artifact) => ({
+          id: artifact.id,
+          name: artifact.name,
+          bytes: artifact.size_in_bytes,
+          expired: artifact.expired,
+          createdAt: artifact.created_at ?? "",
+        })),
+      downloadArtifact: async (artifact) => {
+        const { data } = await call(() =>
+          rest.actions.downloadArtifact({
+            owner,
+            repo,
+            artifact_id: artifact,
+            archive_format: "zip",
+          }),
+        );
+        return new Uint8Array(data as ArrayBuffer);
       },
 
       requiredChecks: async (branch) => {

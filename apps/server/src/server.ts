@@ -95,6 +95,7 @@ import {
   createSharedMemory,
   createDependentCodeFinder,
   createLookBack,
+  createQuarantine,
   createRiskScorer,
   createReviewFlow,
   renameRetiredLabels,
@@ -1999,6 +2000,7 @@ export async function startOffice(
       merge: {
         ciChanged: (floorId: string) => {
           mergeFlow.ciChanged(floorId);
+          quarantine.changed(floorId);
         },
       },
       mergeWatch: {
@@ -2026,6 +2028,12 @@ export async function startOffice(
       holdsOf: (...args) => mergeFlow.holdsOf(...args),
     }),
     rescore: (floorId) => mergeFlow.rescore(floorId),
+    quarantine: {
+      tests: (floorId) => quarantine.tests(floorId),
+      quarantine: (floorId, id) => quarantine.quarantine(floorId, id),
+      keepBlocking: (floorId, id) => quarantine.keepBlocking(floorId, id),
+      end: (floorId, id) => quarantine.end(floorId, id),
+    },
     jointBatches,
     webDistDir: config.webDistDir,
     ...(config.trustProxy === undefined
@@ -2136,6 +2144,23 @@ export async function startOffice(
   // The Batches handed over "in one PR" (ADR 0010): every Stage works
   // their issues on the Batch's one branch, into its one pull request.
   const batchBranches = createBatchBranches(stores.batches);
+  // Flaky tests (Flaky Test Quarantine PRD; ADR 0035): found in the reports
+  // GitHub Actions' runs upload. The Merge Policy and Merge Watch ignore the
+  // failure of those the Owner put in Quarantine.
+  const quarantine = createQuarantine({
+    store: stores.flakyTests,
+    floors: stores.floors,
+    github,
+    notices,
+    events,
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's test reports could not be read; trying again.",
+      );
+    },
+  });
   // Merge Watch (its PRD; ADR 0024) reads the checks on each Floor's
   // default branch after every change to it. While one is broken it tells
   // the Owner, prepares a revert and holds automatic merges.
@@ -2151,6 +2176,7 @@ export async function startOffice(
     scratchDir: config.sandboxes.workDir,
     onBlamed: (floorId, issue, breaks) =>
       stores.scorecards.setDefaultBranchBreaks(floorId, issue, breaks),
+    quarantine,
     redactor,
     onError: (error, floorId) => {
       logger.warn(
@@ -2192,6 +2218,7 @@ export async function startOffice(
     batches: stores.batches,
     batchBranches,
     mergeWatch,
+    quarantine,
     pipeline,
     // Commits pushed after the reviewers approved go back to them.
     queue: { enqueue: (work) => workQueue.enqueue(work) },
@@ -3114,6 +3141,7 @@ export async function startOffice(
     capacity.gate.stop();
     mergeFlow.stop();
     await mergeWatch.stop();
+    await quarantine.stop();
     await watchdog?.stop();
     await statusReports.stop();
     await hourlyStatusUpdates.stop();
@@ -3196,6 +3224,7 @@ export async function startOffice(
   settle();
   watchdog?.start();
   mergeWatch.start();
+  quarantine.start();
   statusReports.start();
   hourlyStatusUpdates.start();
   batches.start();

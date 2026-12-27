@@ -64,6 +64,8 @@ import {
 } from "./gate.ts";
 import { ownerOnly } from "./owner-only.ts";
 import { riskHeldBack } from "./risk.ts";
+import type { IgnoredCheck, Quarantine } from "../flaky-tests/quarantine.ts";
+import { ignoredText } from "../flaky-tests/words.ts";
 import type { RiskScorer } from "./risk-scorer.ts";
 import {
   changedLines,
@@ -128,6 +130,12 @@ import {
 //   score says nothing of another head, so a head pushed meanwhile is
 //   scored again. The Owner's own `ai-office:auto-merge` waives the score,
 //   as it waives the Floor's policy, and nothing else.
+//
+// A failed check blocks a merge, unless every test that failed in it is one
+// the Owner put in Quarantine (Flaky Test Quarantine PRD, FR-517, FR-518):
+// then it counts as if it had passed, and the Notice says which were
+// ignored. GitHub's branch protection is as it was: a merge it refuses goes
+// to the Owner (FR-519).
 //
 // On every Floor, whatever its policy, the pull request's Risk Score is
 // worked out for the Owner to see (FR-434). It is worked out alongside:
@@ -219,6 +227,12 @@ export interface MergeFlowOptions {
   /** Waits `ms`, or rejects once `signal` aborts. */
   readonly sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   /**
+   * Which failed checks are only of tests the Owner put in Quarantine
+   * (Flaky Test Quarantine PRD, FR-517, FR-518): they block nothing.
+   * Without it every failure blocks.
+   */
+  readonly quarantine?: Pick<Quarantine, "allow">;
+  /**
    * Works out each pull request's Risk Score (its PRD, FR-425). Without it
    * none is shown, and a Floor that merges up to one asks the Owner.
    */
@@ -227,6 +241,9 @@ export interface MergeFlowOptions {
   /** Told when a Risk Score could not be worked out; the merge carries on. */
   readonly onError?: (error: unknown) => void;
 }
+
+/** Where CI is, with the failures a Quarantine has it ignore. */
+type CiNow = CiState & { readonly ignored: readonly IgnoredCheck[] };
 
 /** How the Merge Policy would take a pull request, its Risk Score aside. */
 export interface MergeHolds {
@@ -499,13 +516,34 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
 
   /** Where CI is on the pull request's head now. */
   const ciNow = async (
+    floor: FloorRecord,
     client: RepositoryClient,
     pullRequest: PullRequest,
-  ): Promise<CiState> =>
-    ciOf(
-      await client.listCheckRuns(pullRequest.head.sha),
-      await client.requiredChecks(pullRequest.base),
-    );
+    quiet = false,
+  ): Promise<CiNow> => {
+    const listed = await client.listCheckRuns(pullRequest.head.sha);
+    const { runs, ignored } = (await options.quarantine?.allow(floor, listed, {
+      pullRequest: pullRequest.number,
+      quiet,
+    })) ?? { runs: listed, ignored: [] };
+    return {
+      ...ciOf(runs, await client.requiredChecks(pullRequest.base)),
+      ignored,
+    };
+  };
+
+  /** What a Notice says of the failures ignored (FR-518). */
+  const quarantined = (ignored: readonly IgnoredCheck[]) =>
+    ignored.length === 0
+      ? {}
+      : {
+          positions: [
+            {
+              label: "Failures ignored: tests in Quarantine",
+              text: ignoredText(ignored),
+            },
+          ],
+        };
 
   /** Token Caps reached on the issue's work, from the Activity Feed. */
   const capsReached = async (
@@ -763,7 +801,7 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
     readonly pullRequest: PullRequest;
     readonly reasons: readonly string[];
     readonly label?: string | undefined;
-    readonly ci: CiState;
+    readonly ci: CiNow;
     /** What the Floor's own rules held it back for, if they did. */
     readonly heldBack?: HeldBack | undefined;
   }): Promise<void> => {
@@ -815,6 +853,7 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
         ? {}
         : { ciRunUrl: run.htmlUrl }),
       links: everyRoundLinks(verdicts, reports, pullRequest.htmlUrl),
+      ...quarantined(input.ci.ignored),
       actions: [approveAndMerge(head)],
     });
   };
@@ -828,8 +867,9 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
     readonly pullRequest: { readonly number: number; readonly url: string };
     readonly sha: string;
     readonly by: "app" | "owner";
+    readonly ignored?: readonly IgnoredCheck[];
   }): Promise<void> => {
-    const { floorId, issue, pullRequest, sha, by } = input;
+    const { floorId, issue, pullRequest, sha, by, ignored = [] } = input;
     for (const number of input.issues ?? [issue.number]) {
       await events.publish({
         type: "pull_request.merged",
@@ -846,11 +886,12 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
       kind: "info",
       title:
         by === "app"
-          ? `PR #${String(pullRequest.number)} merged automatically: every required reviewer approved and CI passed.`
+          ? `PR #${String(pullRequest.number)} merged automatically: every required reviewer approved and CI passed${ignored.length === 0 ? "" : ", but for tests in Quarantine"}.`
           : `PR #${String(pullRequest.number)} merged, as you approved it.`,
       floorId,
       issue,
       pullRequest,
+      ...quarantined(ignored),
     });
   };
 
@@ -899,15 +940,15 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
    * pull request afresh, so a new head is waited for too.
    */
   const settled = async (
-    floorId: string,
+    floor: FloorRecord,
     client: RepositoryClient,
     number: number,
     signal: AbortSignal,
-  ): Promise<{ pullRequest: PullRequest; ci: CiState; waited: number }> => {
+  ): Promise<{ pullRequest: PullRequest; ci: CiNow; waited: number }> => {
     const started = now().getTime();
     for (;;) {
       const pullRequest = await client.getPullRequest(number);
-      const ci = await ciNow(client, pullRequest);
+      const ci = await ciNow(floor, client, pullRequest);
       const waited = now().getTime() - started;
       const waiting =
         (ci.state === "pending" && waited < wait.timeoutMs) ||
@@ -915,7 +956,7 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
       if (!waiting || pullRequest.state !== "open") {
         return { pullRequest, ci, waited: Math.round(waited / 60_000) };
       }
-      await nap(floorId, signal);
+      await nap(floor.id, signal);
     }
   };
 
@@ -1010,7 +1051,7 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
           (reason) => reason !== undefined,
         ),
         label: policy.label,
-        ci: await ciNow(client, pullRequest),
+        ci: await ciNow(floor, client, pullRequest),
       });
       return "finished";
     }
@@ -1036,7 +1077,7 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
     const reasons = [...gate.reasons, ...risk];
     if (reasons.length > 0) {
       // Held back whatever CI says: the Owner hears now, not after CI.
-      const ci = await ciNow(client, pullRequest);
+      const ci = await ciNow(floor, client, pullRequest);
       const failed = ci.state === "failed" ? ciHeldBack(ci, 0) : undefined;
       await sendToOwner({
         floor,
@@ -1049,7 +1090,7 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
       });
       return "finished";
     }
-    const checked = await settled(floor.id, client, pullRequest.number, signal);
+    const checked = await settled(floor, client, pullRequest.number, signal);
     if (checked.pullRequest.state !== "open") {
       return "finished";
     }
@@ -1131,6 +1172,7 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
       },
       sha,
       by: "app",
+      ignored: checked.ci.ignored,
     });
     return "finished";
   };
@@ -1196,7 +1238,7 @@ export function createMergeFlow(options: MergeFlowOptions): MergeFlow {
       pullRequest,
       batch,
     );
-    const ci = ciHeldBack(await ciNow(client, pullRequest), 0);
+    const ci = ciHeldBack(await ciNow(floor, client, pullRequest, true), 0);
     return {
       holds: [
         ...(policy.policy === "send_to_me"

@@ -462,6 +462,13 @@ export {
   type JointBatchStore,
 } from "./joint-batches/store.ts";
 export {
+  createQuarantine,
+  FlakyTestError,
+  type IgnoredCheck,
+  type Quarantine,
+  type QuarantineOptions,
+} from "./flaky-tests/quarantine.ts";
+export {
   createMergeWatch,
   type MergeWatch,
   type MergeWatchOptions,

@@ -35,6 +35,8 @@ import type {
   SecurityAlertKind,
   SecurityAlertsRead,
   TokenPermissions,
+  WorkflowArtifact,
+  WorkflowJob,
 } from "./types.ts";
 import {
   actionsAppSlug,
@@ -278,6 +280,13 @@ export interface FakeGitHub extends GitHubApp {
       readonly app?: string;
       /** What it says of its result; nothing unless it says. */
       readonly output?: Partial<CheckOutput>;
+      /** The job's steps, in turn; one that ran the tests unless it says. */
+      readonly steps?: readonly {
+        readonly name: string;
+        readonly conclusion: CheckRunConclusion;
+      }[];
+      /** What it uploaded once they had run: each one's zip, by name. */
+      readonly artifacts?: Readonly<Record<string, Uint8Array>>;
     },
   ): CheckRun;
   /**
@@ -476,6 +485,14 @@ interface CommitRecord {
   readonly order: number;
 }
 
+/** A workflow run with one job, and all its attempts. */
+interface FakeWorkflowRun {
+  readonly id: number;
+  readonly headSha: string;
+  readonly jobs: WorkflowJob[];
+  readonly artifacts: (WorkflowArtifact & { readonly content: Uint8Array })[];
+}
+
 interface RepositoryState {
   repository: Repository;
   installationId: number;
@@ -489,6 +506,8 @@ interface RepositoryState {
   readonly labels: Map<string, FakeLabel>;
   readonly issues: Map<number, IssueRecord>;
   readonly checkRuns: CheckRun[];
+  /** GitHub Actions' runs: each fake check is one job of a run of its own. */
+  readonly workflowRuns: FakeWorkflowRun[];
   /** Each commit's statuses, oldest first. */
   readonly statuses: Map<string, CommitStatus[]>;
   /** Each tag's commit. */
@@ -1193,6 +1212,64 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     return issue;
   };
 
+  const startedJob = (
+    jobId: number,
+    runId: number,
+    attempt: number,
+    name: string,
+  ): WorkflowJob => ({
+    id: jobId,
+    runId,
+    attempt,
+    name,
+    conclusion: null,
+    startedAt: stamp(),
+    completedAt: null,
+    steps: [],
+  });
+
+  const workflowRunWith = (
+    state: RepositoryState,
+    job: number,
+  ): FakeWorkflowRun | undefined =>
+    state.workflowRuns.find(({ jobs }) => jobs.some(({ id }) => id === job));
+
+  /** The job's steps run, it uploads its artifacts, and it ends. */
+  const finishJob = (
+    state: RepositoryState,
+    job: number,
+    conclusion: CheckRunConclusion,
+    steps: readonly {
+      readonly name: string;
+      readonly conclusion: CheckRunConclusion;
+    }[],
+    artifacts: Readonly<Record<string, Uint8Array>>,
+  ): void => {
+    const run = workflowRunWith(state, job);
+    const at = run?.jobs.findIndex((each) => each.id === job) ?? -1;
+    const started = run?.jobs[at];
+    if (run === undefined || started === undefined) {
+      return;
+    }
+    const ran = steps.map((step) => ({ ...step, completedAt: stamp() }));
+    for (const [name, content] of Object.entries(artifacts)) {
+      run.artifacts.push({
+        id: id(),
+        name,
+        bytes: content.length,
+        expired: false,
+        createdAt: stamp(),
+        content,
+      });
+    }
+    run.jobs[at] = {
+      ...started,
+      conclusion,
+      steps: ran,
+      completedAt: stamp(),
+    };
+  };
+
   const checkRun = (
     state: RepositoryState,
     ref: string,
@@ -1218,6 +1295,14 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       app,
     };
     state.checkRuns.push(run);
+    if (app === actionsAppSlug) {
+      state.workflowRuns.push({
+        id: runId,
+        headSha: sha,
+        jobs: [startedJob(runId, runId, 1, name)],
+        artifacts: [],
+      });
+    }
     return { run, index: state.checkRuns.length - 1 };
   };
 
@@ -1241,6 +1326,11 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       conclusion: null,
       htmlUrl: `${state.repository.htmlUrl}/runs/${String(runId)}`,
     };
+    const run = workflowRunWith(state, checkRun);
+    const last = run?.jobs.at(-1);
+    if (run !== undefined && last !== undefined) {
+      run.jobs.push(startedJob(runId, run.id, last.attempt + 1, last.name));
+    }
     return true;
   };
 
@@ -1299,6 +1389,24 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     // Every call is asynchronous, as GitHub's are, and fails as they do.
     const run = <Result>(work: () => Result): Promise<Result> =>
       Promise.resolve().then(work);
+
+    /** The repository, to a connection the Owner granted **Actions**. */
+    const actionsState = (): RepositoryState => {
+      const repo = state();
+      if (!grants(grantedTo(repo.installationId), "actions", "read")) {
+        throw new GitHubError(403, "Resource not accessible by integration");
+      }
+      return repo;
+    };
+    const actionsRun = (workflowRun: number): FakeWorkflowRun => {
+      const found = actionsState().workflowRuns.find(
+        (each) => each.id === workflowRun,
+      );
+      if (found === undefined) {
+        throw notFound(`workflow run ${String(workflowRun)}`);
+      }
+      return found;
+    };
 
     return {
       fullName,
@@ -1778,6 +1886,60 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
             : [];
         }),
 
+      listWorkflowRuns: (since) =>
+        run(() => {
+          const repo = actionsState();
+          return repo.workflowRuns
+            .filter(
+              ({ jobs }) =>
+                Date.parse(jobs[0]?.startedAt ?? "") >= since.getTime(),
+            )
+            .map(({ id: runId, headSha, jobs }) => {
+              const last = jobs.at(-1);
+              return {
+                id: runId,
+                headSha,
+                attempt: last?.attempt ?? 1,
+                completed: last?.conclusion !== null,
+                htmlUrl: `${repo.repository.htmlUrl}/actions/runs/${String(runId)}`,
+                updatedAt: last?.completedAt ?? last?.startedAt ?? "",
+              };
+            })
+            .reverse();
+        }),
+      workflowJob: (checkRun) =>
+        run(() => {
+          const job = workflowRunWith(actionsState(), checkRun)?.jobs.find(
+            (each) => each.id === checkRun,
+          );
+          if (job === undefined) {
+            throw notFound(`job ${String(checkRun)}`);
+          }
+          return job;
+        }),
+      listWorkflowJobs: (workflowRun) =>
+        run(() => [...actionsRun(workflowRun).jobs]),
+      listArtifacts: (workflowRun) =>
+        run(() =>
+          actionsRun(workflowRun).artifacts.map((artifact) => ({
+            id: artifact.id,
+            name: artifact.name,
+            bytes: artifact.bytes,
+            expired: artifact.expired,
+            createdAt: artifact.createdAt,
+          })),
+        ),
+      downloadArtifact: (artifact) =>
+        run(() => {
+          const found = actionsState()
+            .workflowRuns.flatMap(({ artifacts }) => artifacts)
+            .find((each) => each.id === artifact);
+          if (found === undefined) {
+            throw notFound(`artifact ${String(artifact)}`);
+          }
+          return found.content;
+        }),
+
       requiredChecks: (branch) =>
         run(() => {
           const repo = state();
@@ -1945,6 +2107,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         tags: new Map(),
         releases: new Map(),
         checkOutputs: new Map(),
+        workflowRuns: [],
         requiredChecks: new Map(),
         alerts: [],
         alertsOff: new Set(),
@@ -2177,11 +2340,14 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         name = "CI",
         app = actionsAppSlug,
         output = {},
+        steps = [{ name: "Run the tests", conclusion }],
+        artifacts = {},
       } = {},
     ) {
       const state = stateOf(fullName);
       const { run, index } = checkRun(state, ref, name, app);
       state.checkOutputs.set(run.id, { ...noOutput, ...output });
+      finishJob(state, run.id, conclusion, steps, artifacts);
       const finished: CheckRun = { ...run, status: "completed", conclusion };
       state.checkRuns[index] = finished;
       return { ...finished };

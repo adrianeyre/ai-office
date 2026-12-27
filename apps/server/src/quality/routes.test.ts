@@ -2,11 +2,13 @@ import { postgresTest } from "@ai-office/db/testing";
 import { createFakeGitHub } from "@ai-office/github/testing";
 import {
   databaseStores,
+  FlakyTestError,
   memoryStores,
   type OfficeStores,
 } from "@ai-office/orchestrator";
 import {
   budgetOverviewSchema,
+  flakyTestErrorCodes,
   pastRisksSchema,
   pullRequestQualitySchema,
   type PastRisks,
@@ -17,6 +19,7 @@ import { describe, expect, it } from "vitest";
 import { buildApp } from "../app.ts";
 import { createLogger } from "../logger.ts";
 import { signIn, testAuth } from "../test-support.ts";
+import type { QuarantineChoices } from "./routes.ts";
 
 // What was measured of a pull request, through the API (Risk Score PRD,
 // FR-434; Test Strength PRD, FR-424; Regression Budgets PRD, FR-509): only
@@ -37,11 +40,12 @@ async function start(
   options: {
     readonly pastRisks?: () => Promise<PastRisks>;
     readonly rescore?: (floorId: string) => Promise<void>;
+    readonly quarantine?: QuarantineChoices;
   } = {},
 ) {
   const fake = createFakeGitHub();
   fake.installRepository(repository);
-  const { pastRisks, rescore } = options;
+  const { pastRisks, rescore, quarantine } = options;
   const server = await buildApp({
     logger: createLogger({ level: "silent", secrets: [] }),
     checkDatabase: () => Promise.resolve(true),
@@ -51,6 +55,7 @@ async function start(
     github: fake,
     ...(pastRisks !== undefined && { lookBack: { pastRisks } }),
     ...(rescore !== undefined && { rescore }),
+    ...(quarantine !== undefined && { quarantine }),
   });
   const owner = await signIn(server);
   const added = await server.inject({
@@ -61,7 +66,9 @@ async function start(
   });
   expect(added.statusCode).toBe(201);
   const get = (url: string) => server.inject({ url, headers: owner.headers });
-  return { server, get };
+  const post = (url: string) =>
+    server.inject({ method: "POST", url, headers: owner.headers });
+  return { server, get, post };
 }
 
 async function answers(stores: OfficeStores): Promise<void> {
@@ -173,5 +180,66 @@ describe("the look back over merged pull requests (FR-434)", () => {
     expect(answer.statusCode).toBe(502);
     expect(answer.body).not.toContain("ghs_secret");
     await down.server.close();
+  });
+});
+
+describe("flaky tests (Quarantine PRD, FR-514 to FR-516)", () => {
+  const flaky = `${base}/flaky-tests`;
+  const id = "0b7c4a52-7c1c-4a53-9d9c-3f2a35f6a111";
+
+  it("are shown and decided by the signed-in Owner alone", async () => {
+    const asked: string[] = [];
+    const choose = (choice: string) => (floorId: string, test: string) => {
+      asked.push(`${choice} ${floorId} ${test}`);
+      return Promise.resolve();
+    };
+    const { server, get, post } = await start(memoryStores(), {
+      quarantine: {
+        tests: () => Promise.resolve({ read: "working", tests: [] }),
+        quarantine: choose("quarantine"),
+        keepBlocking: choose("keep"),
+        end: choose("end"),
+      },
+    });
+    expect((await get(flaky)).json()).toEqual({ read: "working", tests: [] });
+    for (const choice of ["quarantine", "keep-blocking", "end"]) {
+      const url = `${flaky}/${id}/${choice}`;
+      expect((await server.inject({ method: "POST", url })).statusCode).toBe(
+        401,
+      );
+      expect((await post(url)).statusCode).toBe(200);
+      const elsewhere = url.replace("web-shop", "blog");
+      expect((await post(elsewhere)).statusCode).toBe(404);
+    }
+    expect((await server.inject({ url: flaky })).statusCode).toBe(401);
+    expect(asked).toEqual([
+      `quarantine web-shop ${id}`,
+      `keep web-shop ${id}`,
+      `end web-shop ${id}`,
+    ]);
+    await server.close();
+  });
+
+  it("say when there is none, and when it is not waiting", async () => {
+    const refuse = (code: "notFound" | "wrongState") => () =>
+      Promise.reject(new FlakyTestError(flakyTestErrorCodes[code], "No."));
+    const { server, post } = await start(memoryStores(), {
+      quarantine: {
+        tests: () => Promise.resolve({ read: "working", tests: [] }),
+        quarantine: refuse("notFound"),
+        keepBlocking: refuse("wrongState"),
+        end: refuse("wrongState"),
+      },
+    });
+    expect((await post(`${flaky}/${id}/quarantine`)).statusCode).toBe(404);
+    expect((await post(`${flaky}/${id}/end`)).statusCode).toBe(409);
+    await server.close();
+  });
+
+  it("are listed, and cannot be decided, before GitHub is set up", async () => {
+    const { server, get, post } = await start(memoryStores());
+    expect((await get(flaky)).json()).toEqual({ read: "not_read", tests: [] });
+    expect((await post(`${flaky}/${id}/quarantine`)).statusCode).toBe(503);
+    await server.close();
   });
 });

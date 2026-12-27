@@ -13,6 +13,10 @@ import type { CheckOutput, CheckRunConclusion } from "@ai-office/github";
 import { createFakeGitHub, type FakeGitHub } from "@ai-office/github/testing";
 import { createRedactor } from "@ai-office/shared";
 
+import {
+  createQuarantine,
+  type Quarantine,
+} from "../flaky-tests/quarantine.ts";
 import { createFloors } from "../floors/floors.ts";
 import { memoryIntakeQueue } from "../intake/intake.ts";
 import { createNotices, type Notices } from "../notices/notices.ts";
@@ -41,6 +45,9 @@ export interface WatchedFloor {
   readonly stores: OfficeStores;
   readonly notices: Notices;
   readonly watch: MergeWatch;
+  /** The Floor's flaky tests, which Merge Watch asks. */
+  readonly quarantine: Quarantine;
+  readonly now: () => Date;
   readonly queue: ReturnType<typeof memoryIntakeQueue>;
   /** Errors Merge Watch reported. */
   readonly errors: unknown[];
@@ -67,6 +74,12 @@ export interface WatchedFloor {
       readonly sha?: string;
       readonly app?: string;
       readonly output?: Partial<CheckOutput>;
+      /** What it uploaded, and the steps it ran, as the fake takes them. */
+      readonly artifacts?: Readonly<Record<string, Uint8Array>>;
+      readonly steps?: readonly {
+        readonly name: string;
+        readonly conclusion: CheckRunConclusion;
+      }[];
     },
   ): void;
   look(): Promise<void>;
@@ -154,7 +167,20 @@ export async function watchedFloor(
     name: "Sam Owner",
     email: "sam@company.example",
   });
+  const quarantine = createQuarantine({
+    store: stores.flakyTests,
+    floors: stores.floors,
+    github,
+    notices,
+    events: bus,
+    redactor,
+    now,
+    onError: (error) => {
+      errors.push(error);
+    },
+  });
   const watch = createMergeWatch({
+    quarantine,
     store: stores.mergeWatch,
     floors: stores.floors,
     github,
@@ -181,6 +207,8 @@ export async function watchedFloor(
     stores,
     notices,
     watch,
+    quarantine,
+    now,
     queue,
     errors,
     pass(ms) {
@@ -216,8 +244,13 @@ export async function watchedFloor(
       return number;
     },
     merge: (pullRequest) => mergeOnRemote(fake, remote, shop, pullRequest),
-    ci(conclusion, { name = "test", sha = "main", app, output } = {}) {
+    ci(
+      conclusion,
+      { name = "test", sha = "main", app, output, artifacts, steps } = {},
+    ) {
       fake.finishCI(shop, sha, {
+        ...(artifacts === undefined ? {} : { artifacts }),
+        ...(steps === undefined ? {} : { steps }),
         name,
         conclusion,
         ...(app === undefined ? {} : { app }),
@@ -250,6 +283,7 @@ export async function watchedFloor(
       ),
     async close() {
       await watch.stop();
+      await quarantine.stop();
       await rm(root, { recursive: true, force: true });
     },
   };

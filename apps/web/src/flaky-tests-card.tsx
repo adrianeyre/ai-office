@@ -156,6 +156,18 @@ function Test({
           </Button>
         </div>
       )}
+      {(test.state === "declined" || test.state === "ended") && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            onAct("quarantine");
+          }}
+        >
+          Quarantine it{test.state === "ended" && " again"}
+        </Button>
+      )}
       {test.state === "quarantined" && (
         <Button
           size="sm"

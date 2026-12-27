@@ -201,7 +201,10 @@ import { registerEventHistory } from "./events/history.ts";
 import { registerEventStream } from "./events/stream.ts";
 import { registerFloorTemplateRoutes } from "./floor-templates/routes.ts";
 import { registerEvidenceRoutes } from "./evidence/routes.ts";
-import { registerQualityRoutes } from "./quality/routes.ts";
+import {
+  registerQualityRoutes,
+  type QuarantineChoices,
+} from "./quality/routes.ts";
 import { createPreviewDoor } from "./previews/door.ts";
 import { registerPreviewRoutes } from "./previews/routes.ts";
 import { registerBranchRoutes } from "./branches/routes.ts";
@@ -342,6 +345,11 @@ export interface AppOptions {
   readonly previews?: Previews;
   /** How merged pull requests would have scored (Risk Score PRD, FR-434). */
   readonly lookBack?: LookBack;
+  /**
+   * The Owner's choices on flaky tests (Flaky Test Quarantine PRD, FR-515);
+   * those kept are only listed without it.
+   */
+  readonly quarantine?: QuarantineChoices;
   /** Scores a Floor's waiting pull requests with a new head (FR-425). */
   readonly rescore?: (floorId: string) => Promise<void>;
   /** The Manager's suggestions of Floors' Start commands (FR-257). */
@@ -1654,6 +1662,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     explorations: stores.explorations,
     lookBack: options.lookBack,
     rescore: options.rescore,
+    flakyTests: stores.flakyTests,
+    quarantine: options.quarantine,
   });
   registerPreviewRoutes(app, {
     previews:

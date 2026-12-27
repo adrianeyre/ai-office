@@ -179,6 +179,12 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
   securityAlerts: refuse("read_security_alerts"),
   checkOutput: (id) => client.checkOutput(id),
   rerunFailedChecks: refuse("github_rerun_checks"),
+  // What CI uploads is untrusted, and only Quarantine needs it.
+  listWorkflowRuns: refuse("read_workflow_runs"),
+  workflowJob: refuse("read_workflow_runs"),
+  listWorkflowJobs: refuse("read_workflow_runs"),
+  listArtifacts: refuse("read_workflow_runs"),
+  downloadArtifact: refuse("read_workflow_runs"),
 });
 
 /**

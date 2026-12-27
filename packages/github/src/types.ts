@@ -342,6 +342,47 @@ export interface CheckRun {
 /** The slug of the App that reports GitHub Actions' jobs as check runs. */
 export const actionsAppSlug = "github-actions";
 
+/** A GitHub Actions workflow run, as its latest attempt stands. */
+export interface WorkflowRun {
+  readonly id: number;
+  /** The commit it ran for. */
+  readonly headSha: string;
+  /** How many times it was run: 1, until something is re-run. */
+  readonly attempt: number;
+  readonly completed: boolean;
+  /** The run's page on GitHub. */
+  readonly htmlUrl: string;
+  readonly updatedAt: string;
+}
+
+/** One job of one attempt of a workflow run. Its id is its check run's. */
+export interface WorkflowJob {
+  readonly id: number;
+  readonly runId: number;
+  readonly attempt: number;
+  readonly name: string;
+  /** Null until it has completed. */
+  readonly conclusion: CheckRunConclusion | null;
+  readonly startedAt: string;
+  readonly completedAt: string | null;
+  readonly steps: readonly {
+    readonly name: string;
+    readonly conclusion: CheckRunConclusion | null;
+    readonly completedAt: string | null;
+  }[];
+}
+
+/** What a workflow run uploaded, in any of its attempts. */
+export interface WorkflowArtifact {
+  readonly id: number;
+  readonly name: string;
+  /** The size of its zip archive. */
+  readonly bytes: number;
+  /** GitHub deleted what was in it. */
+  readonly expired: boolean;
+  readonly createdAt: string;
+}
+
 /** A place in a file a check run points at. */
 export interface CheckAnnotation {
   readonly path: string;
@@ -755,6 +796,22 @@ export interface RepositoryClient {
    * that is no Actions job.
    */
   rerunFailedChecks(checkRuns: readonly number[]): Promise<number[]>;
+  /**
+   * The workflow runs that began since `since`, newest first, 1,000 at
+   * most. This and the calls below need **Actions**: a 403 without it.
+   */
+  listWorkflowRuns(since: Date): Promise<WorkflowRun[]>;
+  /** The GitHub Actions job behind a check run, by the check run's id. */
+  workflowJob(checkRun: number): Promise<WorkflowJob>;
+  /** Every job of a workflow run, of each of its attempts. */
+  listWorkflowJobs(workflowRun: number): Promise<WorkflowJob[]>;
+  /** What a workflow run uploaded, of each of its attempts. */
+  listArtifacts(workflowRun: number): Promise<WorkflowArtifact[]>;
+  /**
+   * An artifact's zip archive. Whatever CI ran wrote it, so it is
+   * untrusted; ask only for one whose `bytes` are bearable.
+   */
+  downloadArtifact(artifact: number): Promise<Uint8Array>;
   /**
    * The checks that must pass before anything merges into `branch`, by
    * name: its branch protection's required status checks and its

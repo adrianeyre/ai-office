@@ -1,13 +1,19 @@
 import type {
   ExplorationStore,
+  FlakyTestStore,
   FloorStore,
   LookBack,
   QualityStore,
+  Quarantine,
 } from "@ai-office/orchestrator";
+import { FlakyTestError } from "@ai-office/orchestrator";
 import {
+  flakyTestErrorCodes,
+  flakyTestsSchema,
   floorErrorCodes,
   type ApiError,
   type BudgetOverview,
+  type FlakyTests,
   type PastRisks,
   type PullRequestQuality,
 } from "@ai-office/shared";
@@ -33,9 +39,24 @@ export interface QualityRouteOptions {
    * have said so.
    */
   readonly rescore?: ((floorId: string) => Promise<void>) | undefined;
+  readonly flakyTests: Pick<FlakyTestStore, "list">;
+  readonly quarantine?: QuarantineChoices | undefined;
   /** How merged pull requests would have scored; none without GitHub. */
   readonly lookBack?: LookBack | undefined;
 }
+
+/** What the Owner, and nobody else, decides of a flaky test (FR-515). */
+export type QuarantineChoices = Pick<
+  Quarantine,
+  "tests" | "quarantine" | "keepBlocking" | "end"
+>;
+
+/** The Owner's choices, by the last part of their address. */
+const flakyChoices = {
+  quarantine: "quarantine",
+  "keep-blocking": "keepBlocking",
+  end: "end",
+} as const;
 
 interface PullRequestParams {
   readonly floorId: string;
@@ -127,4 +148,56 @@ export function registerQualityRoutes(
       return body;
     },
   );
+
+  /** The Floor's flaky tests, as they are kept and as they are read. */
+  const flakyTests = async (floorId: string): Promise<FlakyTests> =>
+    options.quarantine === undefined
+      ? {
+          read: "not_read",
+          tests: await options.flakyTests.list(floorId),
+        }
+      : options.quarantine.tests(floorId);
+
+  app.get<{ Params: { readonly floorId: string } }>(
+    "/api/floors/:floorId/flaky-tests",
+    { config: { access: "owner" } },
+    async (request, reply) => {
+      const floor = await floors.get(request.params.floorId);
+      return floor === undefined
+        ? sendNoFloor(reply)
+        : flakyTestsSchema.parse(await flakyTests(floor.id));
+    },
+  );
+
+  for (const [path, choice] of Object.entries(flakyChoices)) {
+    app.post<{ Params: { readonly floorId: string; readonly id: string } }>(
+      `/api/floors/:floorId/flaky-tests/:id/${path}`,
+      { config: { access: "owner" } },
+      async (request, reply) => {
+        const floor = await floors.get(request.params.floorId);
+        if (floor === undefined) {
+          return sendNoFloor(reply);
+        }
+        if (options.quarantine === undefined) {
+          const body: ApiError = {
+            error: floorErrorCodes.githubNotConfigured,
+            message: "The GitHub App is not set up yet.",
+          };
+          return reply.code(503).send(body);
+        }
+        try {
+          await options.quarantine[choice](floor.id, request.params.id);
+        } catch (error) {
+          if (!(error instanceof FlakyTestError)) {
+            throw error;
+          }
+          const body: ApiError = { error: error.code, message: error.message };
+          return reply
+            .code(error.code === flakyTestErrorCodes.notFound ? 404 : 409)
+            .send(body);
+        }
+        return flakyTestsSchema.parse(await flakyTests(floor.id));
+      },
+    );
+  }
 }
