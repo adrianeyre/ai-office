@@ -111,6 +111,8 @@ export const eventTypeLabels: Record<EventType, string> = {
   "request.dismissed": "Requests dismissed",
   "reviewer_trial.started": "Reviewer Trial started",
   "reviewer_trial.ended": "Reviewer Trial ended",
+  "bottleneck_report.written": "Bottleneck Report written",
+  "bottleneck_report.applied": "Bottleneck suggestion applied",
   "security_alert.filed": "Security alert filed",
   "security_alert.added": "Security alert added to its issue",
   "security_alert.settled": "Security alerts closed",
@@ -296,6 +298,10 @@ export const eventTypeGroups: readonly {
   {
     label: "Reviewer trials",
     types: ["reviewer_trial.started", "reviewer_trial.ended"],
+  },
+  {
+    label: "Bottleneck Reports",
+    types: ["bottleneck_report.written", "bottleneck_report.applied"],
   },
   {
     label: "Security alerts",
@@ -1058,6 +1064,10 @@ export function describeEvent(
         failed: `The Reviewer Trial failed: ${event.reason} (${over})`,
       }[event.status];
     }
+    case "bottleneck_report.written":
+      return `The Bottleneck Report on the week of ${event.week} was written, over ${String(event.issues)} finished ${event.issues === 1 ? "issue" : "issues"}. ${event.suggestion === null ? "It suggests no change." : "It suggests one change."}`;
+    case "bottleneck_report.applied":
+      return `The Owner applied the Bottleneck Report's suggestion: ${event.change}`;
     case "security_alert.filed":
       return `Issue #${String(event.issue)} was filed for ${event.alerts === 1 ? `a ${event.severity} security alert` : `${String(event.alerts)} security alerts, the worst ${event.severity}`}: ${event.subject}. It waits for the Owner.`;
     case "security_alert.added":
