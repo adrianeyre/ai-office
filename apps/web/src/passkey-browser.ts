@@ -8,7 +8,7 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
 
-// The browser's side of a Passkey (FR-356, FR-360): it asks the Owner's
+// The browser's side of a Passkey (FR-394, FR-398): it asks the Owner's
 // device or security key to make one, or to sign in with one, from the
 // options the server sent. The key itself never reaches the page.
 
@@ -20,7 +20,7 @@ const isIpAddress = (hostname: string): boolean =>
 export const passkeyBrowser = {
   /**
    * Whether this browser can use Passkeys on this page. It leaves them out
-   * over plain HTTP itself; at a bare IP address it only refuses (FR-364).
+   * over plain HTTP itself; at a bare IP address it only refuses (FR-402).
    */
   supported: (): boolean =>
     browserSupportsWebAuthn() && !isIpAddress(window.location.hostname),

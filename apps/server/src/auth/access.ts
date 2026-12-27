@@ -107,7 +107,7 @@ export function registerAccess(
     readonly uiKeys?: UiKeys | undefined;
     /** The address AI Office is reached at (PUBLIC_URL), if known. */
     readonly publicUrl?: string | undefined;
-    /** Where Passkeys sign in (FR-364). */
+    /** Where Passkeys sign in (FR-402). */
     readonly passkeyAddress: PasskeyAddress;
     /** The one-time setup token, while no password exists. */
     readonly setupToken?: SetupToken | undefined;

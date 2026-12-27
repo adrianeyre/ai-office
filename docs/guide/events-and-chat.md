@@ -776,8 +776,8 @@ Grilling Session runs, is never a request.
 
 Type **release** in the Manager chat and AI Office proposes the next
 release of the Floor's repository (the
-[Releases PRD](../product-requirements-document/releases.md), FR-342 to
-FR-355). "release" and the Floor's or its repository's name means the same;
+[Releases PRD](../product-requirements-document/releases.md), FR-380 to
+FR-393). "release" and the Floor's or its repository's name means the same;
 another repository's is refused with a hint. It is all plain code: no model
 writes the version or the notes, and none can propose, approve or publish a
 release.

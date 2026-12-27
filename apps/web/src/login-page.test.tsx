@@ -442,7 +442,7 @@ describe("signing in with a passkey", () => {
   const button = () =>
     screen.findByRole("button", { name: "Sign in with a passkey" });
 
-  it("is offered beside the password only where the browser has them (FR-360)", async () => {
+  it("is offered beside the password only where the browser has them (FR-398)", async () => {
     stubServer({});
     const supported = vi
       .spyOn(passkeyBrowser, "supported")
@@ -459,7 +459,7 @@ describe("signing in with a passkey", () => {
     expect(screen.getByLabelText("Password")).toBeDefined();
   });
 
-  it("signs in without typing anything, then loads the app (FR-360)", async () => {
+  it("signs in without typing anything, then loads the app (FR-398)", async () => {
     vi.spyOn(passkeyBrowser, "supported").mockReturnValue(true);
     const get = vi.spyOn(passkeyBrowser, "get").mockResolvedValue(assertion);
     const fetch = stubServer({

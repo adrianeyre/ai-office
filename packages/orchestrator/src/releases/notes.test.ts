@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { releaseNotes, titleText } from "./notes.ts";
 
-// A release's notes (Releases PRD, FR-347): every pull request, linked and
+// A release's notes (Releases PRD, FR-385): every pull request, linked and
 // grouped, its title shown as text whatever it holds.
 
 const pull = (number: number, title: string, body = "") => ({

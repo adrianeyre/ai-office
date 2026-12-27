@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { readCiReleases } from "./ci.ts";
 import { shellCommands } from "./shell.ts";
 
-// Whether a repository releases itself from CI (Releases PRD, FR-349):
+// Whether a repository releases itself from CI (Releases PRD, FR-387):
 // each kind that stops a proposal, what does not, and the workflows a tag
 // starts.
 

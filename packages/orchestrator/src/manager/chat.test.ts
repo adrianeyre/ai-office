@@ -296,7 +296,7 @@ const cases: Case[] = [
       expect(asked).toEqual([[{ kind: "release" }, message.id]]);
       expect(setup.model.requests).toEqual([]);
 
-      // A reply that says so is a reply, and no more (Releases PRD, FR-342).
+      // A reply that says so is a reply, and no more (Releases PRD, FR-380).
       setup.model.says("release");
       const other = await setup.chat.send(
         "web-shop",

@@ -3,7 +3,7 @@ import type { CDPSession, Page } from "@playwright/test";
 import { expectAccessible } from "../support/accessibility.ts";
 import { expect, ownerPassword, signIn, test } from "../support/office.ts";
 
-// Passkeys (FR-356 to FR-366), in a real browser against the built app and
+// Passkeys (FR-394 to FR-404), in a real browser against the built app and
 // Postgres. Chromium's virtual authenticators, added over its DevTools
 // protocol, stand in for a computer's own (platform) authenticator and for
 // a security key: they make real keys and sign real responses.

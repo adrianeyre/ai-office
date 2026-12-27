@@ -178,7 +178,7 @@ import type {
 // "complete issues 1 to 5" hands the Manager a Batch (FR-25), whose Plan
 // `carryOut` drafts, answering with the Plan; "skip 4" and "move 5 up"
 // change the Batch holding the issue, answering with its new version.
-// "release" has a release proposed (Releases PRD, FR-342): only as a
+// "release" has a release proposed (Releases PRD, FR-380): only as a
 // command, so nothing the Manager's Model says proposes or approves one.
 // "/skill-name [arguments]" runs one of the Floor's Skills (FR-74): its
 // instructions are loaded into the Manager's prompt for the rest of the

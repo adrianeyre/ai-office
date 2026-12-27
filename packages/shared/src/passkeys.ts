@@ -3,15 +3,15 @@ import { z } from "zod";
 import { ownerProofShape } from "./auth.ts";
 
 // The Owner's Passkeys (docs/product-requirements-document/passkeys.md,
-// FR-356 to FR-366). The server and the web app share these. What a browser
+// FR-394 to FR-404). The server and the web app share these. What a browser
 // sends is checked here for its shape and size only; whether it was signed
 // by the Passkey, for this address and this challenge, is the server's to
 // check (`apps/server/src/auth/passkeys.ts`).
 
-/** How many Passkeys the Owner may have (FR-356), every address's counted. */
+/** How many Passkeys the Owner may have (FR-394), every address's counted. */
 export const maxPasskeys = 20;
 
-/** How long a Passkey's challenge may be answered for (FR-362). */
+/** How long a Passkey's challenge may be answered for (FR-400). */
 export const passkeyChallengeLifetimeMs = 5 * 60_000;
 
 export const passkeyNameSchema = z
@@ -20,7 +20,7 @@ export const passkeyNameSchema = z
   .min(1, { error: "Give the passkey a name." })
   .max(60, { error: "Use at most 60 characters for the name." });
 
-/** Why no browser can use Passkeys at AI Office's address (FR-364). */
+/** Why no browser can use Passkeys at AI Office's address (FR-402). */
 export const passkeysUnavailableReasons = ["insecure", "ip_address"] as const;
 export type PasskeysUnavailableReason =
   (typeof passkeysUnavailableReasons)[number];
@@ -43,7 +43,7 @@ export const passkeyInfoSchema = z.object({
   lastUsedAt: z.iso.datetime({ offset: true }).nullable(),
   /** The host it was made for: it signs in there and nowhere else. */
   madeFor: z.string(),
-  /** Whether that is AI Office's address now (FR-365). */
+  /** Whether that is AI Office's address now (FR-403). */
   madeForThisAddress: z.boolean(),
   /**
    * The Owner password that confirmed it, whose person it signs in as and
@@ -65,17 +65,17 @@ export type PasskeyList = z.infer<typeof passkeyListSchema>;
 
 /**
  * `POST /api/passkeys/options`: starts adding one, with a fresh proof of the
- * Owner (FR-358). It answers with the options for the browser's
+ * Owner (FR-396). It answers with the options for the browser's
  * `navigator.credentials.create`.
  */
 export const passkeyOptionsRequestSchema = z.object(ownerProofShape);
 export type PasskeyOptionsRequest = z.infer<typeof passkeyOptionsRequestSchema>;
 
-/** `POST /api/passkeys/:id/remove`: needs a fresh proof too (FR-358). */
+/** `POST /api/passkeys/:id/remove`: needs a fresh proof too (FR-396). */
 export const removePasskeyRequestSchema = z.object(ownerProofShape);
 export type RemovePasskeyRequest = z.infer<typeof removePasskeyRequestSchema>;
 
-/** `PUT /api/passkeys/:id`: needs only the session (FR-358). */
+/** `PUT /api/passkeys/:id`: needs only the session (FR-396). */
 export const renamePasskeyRequestSchema = z.object({ name: passkeyNameSchema });
 export type RenamePasskeyRequest = z.infer<typeof renamePasskeyRequestSchema>;
 

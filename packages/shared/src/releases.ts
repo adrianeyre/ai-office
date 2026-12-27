@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Releases (Releases PRD, FR-342 to FR-355): the Owner types "release" in a
+// Releases (Releases PRD, FR-380 to FR-393): the Owner types "release" in a
 // Floor's Manager chat, AI Office proposes a version and notes from the
 // pull requests merged since the last release, in plain code, and once the
 // Owner approves it tags the commit it showed and publishes a GitHub
@@ -41,7 +41,7 @@ export const releaseVersionText = (version: ReleaseVersion): string =>
 
 /**
  * The tag for the version the Owner gave: in the last release's form
- * (FR-346), whichever way it was typed; as typed for a first release.
+ * (FR-384), whichever way it was typed; as typed for a first release.
  */
 export function releaseTag(typed: string, last: string | null): string {
   const version = parseReleaseVersion(typed.trim());
@@ -51,7 +51,7 @@ export function releaseTag(typed: string, last: string | null): string {
     : releaseVersionText({ ...version, prefix: (form ?? version).prefix });
 }
 
-/** What the checks on the proposed commit say (FR-350). */
+/** What the checks on the proposed commit say (FR-388). */
 export const releaseChecksSchema = z.object({
   state: z.enum([
     "passed",
@@ -87,21 +87,21 @@ export const releaseProposalSchema = z.object({
   /**
    * `open` until the Owner approves it; then `publishing` until GitHub has
    * its release, and still so when AI Office stopped or GitHub failed on
-   * the way: approving it again finishes the same release (FR-353).
+   * the way: approving it again finishes the same release (FR-391).
    */
   state: z.enum(["open", "publishing"]),
   /** The tag it proposes, such as `v1.5.0`. */
   version: z.string(),
   /** The last release's tag; null for a first release. */
   lastVersion: z.string().nullable(),
-  /** The commit it was proposed from, which the tag goes on (FR-352). */
+  /** The commit it was proposed from, which the tag goes on (FR-390). */
   commitSha: z.string(),
   /** The default branch, whose latest commit that was. */
   branch: z.string(),
   notes: z.string(),
-  /** How many pull requests it covers (FR-347). */
+  /** How many pull requests it covers (FR-385). */
   pullRequests: z.number().int().positive(),
-  /** The workflows that run when its tag is pushed (FR-349). */
+  /** The workflows that run when its tag is pushed (FR-387). */
   workflows: z.array(z.string()),
   checks: releaseChecksSchema,
   createdAt: z.iso.datetime({ offset: true }),
@@ -114,7 +114,7 @@ export const releaseResponseSchema = z.object({
 });
 export type ReleaseResponse = z.infer<typeof releaseResponseSchema>;
 
-/** `POST /api/floors/:floorId/release/:id/approve` (FR-348, FR-350). */
+/** `POST /api/floors/:floorId/release/:id/approve` (FR-386, FR-388). */
 export const releaseApprovalSchema = z.strictObject({
   version: z
     .string()

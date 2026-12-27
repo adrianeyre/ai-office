@@ -8,7 +8,7 @@ import {
 
 // Changes to how the Owner signs in (A1-5, PRD FR-52): an Owner password
 // set, added, replaced or removed, TOTP turned on or off, and a Passkey
-// added, renamed or removed (FR-359). Each is a `config.changed` in the
+// added, renamed or removed (FR-397). Each is a `config.changed` in the
 // `security` scope, naming what changed: never a password, a secret, a
 // code or a key. A password's change is hidden; TOTP's is on or off; a
 // Passkey's is its name.

@@ -17,8 +17,8 @@ import { Label } from "@/components/ui/label.tsx";
 import { getJson, postJson, readApiError } from "./api.ts";
 import { sessionQuery } from "./session.ts";
 
-// A Floor's release proposal in its Manager chat (Releases PRD, FR-347 to
-// FR-355): the version and notes for the Owner to edit, the commit its tag
+// A Floor's release proposal in its Manager chat (Releases PRD, FR-385 to
+// FR-393): the version and notes for the Owner to edit, the commit its tag
 // goes on, that commit's checks, and Approve and Discard. Nothing is tagged
 // or published before Approve. The notes are shown as the text they are:
 // they hold other people's pull request titles.

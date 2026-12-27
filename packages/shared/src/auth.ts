@@ -60,7 +60,7 @@ export const ownerPasswordSchema = z.string().superRefine((password, ctx) => {
  * TOTP or recovery code when TOTP is on. A change that adds a way to sign
  * in needs one: adding an Owner password or a Passkey, making or widening
  * an API key with UI access, and turning TOTP on; so does removing a
- * Passkey (FR-358). A session begun with an API key
+ * Passkey (FR-396). A session begun with an API key
  * cannot give one. Each check counts against the sign-in rate limit and is
  * recorded as a sign-in attempt is (A1-4).
  */
@@ -147,7 +147,7 @@ export const sessionResponseSchema = z.object({
    */
   passwordId: z.string().nullable().default(null),
   /**
-   * The Passkey that signed in, if one did (FR-363); `passwordId` is then
+   * The Passkey that signed in, if one did (FR-401); `passwordId` is then
    * whose it is.
    */
   passkeyId: z.string().nullable().default(null),
@@ -173,7 +173,7 @@ export const signedOutEverywhereSchema = z.object({
   stillSignIn: z.object({
     /** The Owner's passwords, the first (set at setup) first. */
     passwords: z.array(signInCredentialSchema),
-    /** The Passkeys made for AI Office's address (FR-363). */
+    /** The Passkeys made for AI Office's address (FR-401). */
     passkeys: z.array(signInCredentialSchema).default([]),
     /** API keys with UI access, enabled and not revoked. */
     apiKeys: z.array(signInCredentialSchema),
@@ -236,15 +236,15 @@ export const apiErrorCodes = {
   firstPasswordNotRemovable: "first_password_not_removable",
   ownerPasswordNotFound: "owner_password_not_found",
   /**
-   * The Passkey, or what its browser sent, was refused (FR-362): never
+   * The Passkey, or what its browser sent, was refused (FR-400): never
    * which check failed, or whether AI Office knows the Passkey.
    */
   passkeyRefused: "passkey_refused",
-  /** No challenge to add a Passkey with, or it took too long (FR-362). */
+  /** No challenge to add a Passkey with, or it took too long (FR-400). */
   passkeyExpired: "passkey_expired",
-  /** No browser can use Passkeys at AI Office's address (FR-364). */
+  /** No browser can use Passkeys at AI Office's address (FR-402). */
   passkeysUnavailable: "passkeys_unavailable",
-  /** The Owner has as many Passkeys as they may (FR-356). */
+  /** The Owner has as many Passkeys as they may (FR-394). */
   tooManyPasskeys: "too_many_passkeys",
   /** That Passkey is already one of the Owner's. */
   passkeyExists: "passkey_exists",

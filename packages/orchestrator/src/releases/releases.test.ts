@@ -208,7 +208,7 @@ describe("proposing", () => {
         `- fix: basket total ([#3](https://github.com/${repository}/pull/3))`,
       ].join("\n"),
     );
-    // Nothing is tagged or published by proposing (FR-351).
+    // Nothing is tagged or published by proposing (FR-389).
     expect(github.tags(repository)).toHaveLength(2);
     expect(github.releases(repository)).toEqual([]);
   });

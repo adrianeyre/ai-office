@@ -10,7 +10,7 @@ import { passkeyBrowser, passkeyProblem } from "./passkey-browser.ts";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
 
-// The Owner's Passkeys in API Key Management (FR-356 to FR-366), against a
+// The Owner's Passkeys in API Key Management (FR-394 to FR-404), against a
 // stubbed server and a stubbed authenticator.
 
 const origin = "https://office.example";
@@ -164,7 +164,7 @@ const addForm = async () =>
   within(await screen.findByRole("form", { name: "Add a passkey" }));
 
 describe("adding a passkey", () => {
-  it("takes a name and the password, then asks the authenticator (FR-356, FR-358)", async () => {
+  it("takes a name and the password, then asks the authenticator (FR-394, FR-396)", async () => {
     const { sent } = stubServer();
     const create = vi.spyOn(passkeyBrowser, "create").mockResolvedValue(made);
     renderPage();
@@ -277,7 +277,7 @@ describe("adding a passkey", () => {
     [null, "http://localhost:3045", true, "Open it there to add one."],
     [null, origin, false, "This browser cannot use passkeys."],
   ])(
-    "says why it cannot be done here: %s, opened at %s (FR-364)",
+    "says why it cannot be done here: %s, opened at %s (FR-402)",
     async (unavailable, openedAt, supported, why) => {
       stubServer({ unavailable, passkeys: [laptop] });
       vi.spyOn(passkeyBrowser, "origin").mockReturnValue(openedAt);
@@ -293,7 +293,7 @@ describe("adding a passkey", () => {
     },
   );
 
-  it("stops at 20 (FR-356)", async () => {
+  it("stops at 20 (FR-394)", async () => {
     stubServer({
       passkeys: Array.from({ length: 20 }, (_, index) => ({
         ...laptop,
@@ -310,7 +310,7 @@ describe("adding a passkey", () => {
 });
 
 describe("the list of passkeys", () => {
-  it("shows when each was added and last used, and the address it was made for (FR-357, FR-365)", async () => {
+  it("shows when each was added and last used, and the address it was made for (FR-395, FR-403)", async () => {
     const lastUsedAt = "2026-10-08T09:30:00.000Z";
     stubServer({
       signedInWith: { ...session, passkeyId: "laptop" },
@@ -361,7 +361,7 @@ describe("the list of passkeys", () => {
     ).toBeDefined();
   });
 
-  it("renames one with the session alone (FR-358)", async () => {
+  it("renames one with the session alone (FR-396)", async () => {
     const { sent } = stubServer({ passkeys: [laptop] });
     renderPage();
     const card = await passkeyCard("Laptop");
@@ -381,7 +381,7 @@ describe("the list of passkeys", () => {
     ]);
   });
 
-  it("removes one with the password, and says when sign-in goes back to it (FR-358, FR-366)", async () => {
+  it("removes one with the password, and says when sign-in goes back to it (FR-396, FR-404)", async () => {
     const { sent } = stubServer({ passkeys: [laptop] });
     renderPage();
     const card = await passkeyCard("Laptop");

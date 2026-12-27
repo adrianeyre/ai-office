@@ -1,8 +1,8 @@
 import { releaseProposals, type Database } from "@ai-office/db";
 import { and, eq, inArray } from "drizzle-orm";
 
-// Where each Floor's release proposals are kept (Releases PRD, FR-343,
-// FR-352, FR-353): the `release_proposals` table, or memory for tests. A
+// Where each Floor's release proposals are kept (Releases PRD, FR-381,
+// FR-390, FR-391): the `release_proposals` table, or memory for tests. A
 // Floor has at most one open or publishing, and each change of state is
 // made only from the states it may follow, so one approved, replaced or
 // discarded in the meantime is never approved again.

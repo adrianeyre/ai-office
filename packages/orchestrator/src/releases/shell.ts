@@ -1,5 +1,5 @@
 // The commands a workflow's `run` gives its shell, as far as telling which
-// programs it runs needs (Releases PRD, FR-349): a program named in a
+// programs it runs needs (Releases PRD, FR-387): a program named in a
 // comment, in a here-document or in what `echo` prints is not run. It is
 // no shell: what it cannot tell, such as a name kept in a variable, it
 // does not guess.

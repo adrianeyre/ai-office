@@ -38,7 +38,7 @@ import { sessionOf, type Sessions } from "./sessions.ts";
 import { passkeyChanged } from "./sign-in-changes.ts";
 import type { AuthStore, PasskeyRecord } from "./store.ts";
 
-// The Owner's Passkeys (FR-356 to FR-366). Adding one takes two requests:
+// The Owner's Passkeys (FR-394 to FR-404). Adding one takes two requests:
 // the first gives a fresh proof of the Owner and gets a challenge, bound to
 // its session; the second brings what the authenticator made of it. Signing
 // in takes two as well, the challenge bound to the browser. A Passkey is
@@ -46,7 +46,7 @@ import type { AuthStore, PasskeyRecord } from "./store.ts";
 // but it is limited, recorded and answered as a password is. It belongs to
 // whoever's password confirmed it: it signs in as them, and goes when their
 // password is removed. Passwords always work, so removing the last Passkey
-// locks nobody out (FR-366).
+// locks nobody out (FR-404).
 
 const refuse = (
   reply: FastifyReply,
@@ -61,7 +61,7 @@ export function registerPasskeyRoutes(
     readonly store: AuthStore;
     /** The first Owner password's name, for the browser to show. */
     readonly ownerProfile: () => Promise<OwnerProfile>;
-    /** Where Passkeys are made and accepted (FR-364). */
+    /** Where Passkeys are made and accepted (FR-402). */
     readonly address: PasskeyAddress;
     /** Mark the challenge's cookie `Secure` (when `PUBLIC_URL` is https). */
     readonly secureCookie: boolean;
@@ -140,7 +140,7 @@ export function registerPasskeyRoutes(
     } satisfies PasskeyList;
   });
 
-  // Starts adding one, with a fresh proof of the Owner (FR-358): a Passkey
+  // Starts adding one, with a fresh proof of the Owner (FR-396): a Passkey
   // signs in after sign-out-everywhere, as a further password does.
   app.post(
     "/api/passkeys/options",
@@ -183,7 +183,7 @@ export function registerPasskeyRoutes(
     { config: { access: "owner" } },
     async (request, reply) => {
       // Taken before anything is checked, so it is used once whatever
-      // comes of it (FR-362).
+      // comes of it (FR-400).
       const open = adding.take(sessionOf(request).id);
       const parsed = addPasskeyRequestSchema.safeParse(request.body);
       if (!parsed.success) {
@@ -240,7 +240,7 @@ export function registerPasskeyRoutes(
     },
   );
 
-  // Renaming adds and takes away nothing, so the session is enough (FR-358).
+  // Renaming adds and takes away nothing, so the session is enough (FR-396).
   app.put<{ Params: { readonly passkeyId: string } }>(
     "/api/passkeys/:passkeyId",
     { config: { access: "owner" } },
@@ -264,7 +264,7 @@ export function registerPasskeyRoutes(
     },
   );
 
-  // A POST, as it carries a proof (FR-358) and a DELETE's body may be
+  // A POST, as it carries a proof (FR-396) and a DELETE's body may be
   // dropped on its way. It ends every session the Passkey began, this one
   // too if it did, as removing an Owner password does.
   app.post<{ Params: { readonly passkeyId: string } }>(
@@ -300,7 +300,7 @@ export function registerPasskeyRoutes(
     },
   );
 
-  // Starts signing in with one (FR-360). It is answered alike whatever
+  // Starts signing in with one (FR-398). It is answered alike whatever
   // Passkeys there are, and names none.
   app.post(
     "/api/login/passkey/options",
@@ -326,7 +326,7 @@ export function registerPasskeyRoutes(
     { config: { access: "sign-in" } },
     async (request, reply) => {
       // Taken before anything is checked, so it is used once whatever
-      // comes of it (FR-362).
+      // comes of it (FR-400).
       const challenge = signingIn.take(request, reply);
       const parsed = passkeyLoginRequestSchema.safeParse(request.body);
       if (!parsed.success) {

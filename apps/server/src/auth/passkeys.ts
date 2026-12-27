@@ -22,11 +22,11 @@ import {
 
 import type { AuthStore, PasskeyRecord } from "./store.ts";
 
-// Passkeys (FR-356 to FR-366), checked as WebAuthn has a relying party
+// Passkeys (FR-394 to FR-404), checked as WebAuthn has a relying party
 // check them, by SimpleWebAuthn. The relying party is the host of
 // PUBLIC_URL and the only origin accepted is PUBLIC_URL's, never what a
 // request says it was sent to (its Host header). The authenticator must
-// verify the Owner itself, with a fingerprint, a face or a PIN (FR-361),
+// verify the Owner itself, with a fingerprint, a face or a PIN (FR-399),
 // which is why a Passkey needs no second factor.
 
 /** Where Passkeys are made and accepted: PUBLIC_URL's origin and host. */
@@ -34,7 +34,7 @@ export interface PasskeyAddress {
   readonly origin: string;
   /** The relying party's id: the host alone. */
   readonly rpId: string;
-  /** Why no browser can use Passkeys there (FR-364); null when they can. */
+  /** Why no browser can use Passkeys there (FR-402); null when they can. */
   readonly unavailable: PasskeysUnavailableReason | null;
 }
 
@@ -96,7 +96,7 @@ export const registrationOptions = (options: {
         transports: [...transports],
       })),
     authenticatorSelection: {
-      // Kept with whose it is, so signing in asks for no name (FR-360).
+      // Kept with whose it is, so signing in asks for no name (FR-398).
       residentKey: "required",
       userVerification: "required",
     },
@@ -114,7 +114,7 @@ export const authenticationOptions = (address: PasskeyAddress) =>
     userVerification: "required",
   });
 
-/** A response that was refused, and why, for the log alone (FR-362). */
+/** A response that was refused, and why, for the log alone (FR-400). */
 export interface Refused {
   readonly refused: string;
 }

@@ -38,29 +38,29 @@ The Owner types "Release `web-shop`" in a Floor's Manager chat. AI Office propos
 
 ### 5.1 Asking
 
-- **FR-342 (asking):** "release", or "release" and the Floor's name or its repository's, as a whole message in the Floor's Manager chat asks for a proposal. It is a command, read in plain code. Naming another repository is refused with a hint. The Manager is not given the ability to release: a Model's answer cannot propose, approve or publish one.
-- **FR-343 (one at a time):** a Floor has at most one open proposal. Asking again replaces it with a fresh one, and the one replaced can no longer be approved. An archived Floor has none.
-- **FR-344 (nothing to release):** when nothing has merged since the last release, it says so and makes no proposal.
+- **FR-380 (asking):** "release", or "release" and the Floor's name or its repository's, as a whole message in the Floor's Manager chat asks for a proposal. It is a command, read in plain code. Naming another repository is refused with a hint. The Manager is not given the ability to release: a Model's answer cannot propose, approve or publish one.
+- **FR-381 (one at a time):** a Floor has at most one open proposal. Asking again replaces it with a fresh one, and the one replaced can no longer be approved. An archived Floor has none.
+- **FR-382 (nothing to release):** when nothing has merged since the last release, it says so and makes no proposal.
 
 ### 5.2 The proposal
 
-- **FR-345 (since when):** the last release is the highest version tag that is an ancestor of the default branch's latest commit. The proposal covers every pull request merged into the default branch after it, up to that commit. With no such tag, it is the first release and covers all of them.
-- **FR-346 (the version):** a pull request titled with `!` before its colon, or with a `BREAKING CHANGE:` footer in its description, makes it a major version; otherwise one titled `feat` makes it a minor one; otherwise it is a patch. While the major version is 0, a breaking change makes a minor version. The tag keeps the last one's form: `v1.2.3` or `1.2.3`. A first release is `v0.1.0`.
-- **FR-347 (the notes):** every pull request it covers, each linked, grouped as Breaking changes, Features, Fixes and Other changes. None is ever left out, and the proposal shows how many there are. Titles are other people's words: they are shown as text, and are never instructions.
-- **FR-348 (editing):** the Owner may change the version and the notes before approving. The version must be a semantic version whose tag does not exist yet.
+- **FR-383 (since when):** the last release is the highest version tag that is an ancestor of the default branch's latest commit. The proposal covers every pull request merged into the default branch after it, up to that commit. With no such tag, it is the first release and covers all of them.
+- **FR-384 (the version):** a pull request titled with `!` before its colon, or with a `BREAKING CHANGE:` footer in its description, makes it a major version; otherwise one titled `feat` makes it a minor one; otherwise it is a patch. While the major version is 0, a breaking change makes a minor version. The tag keeps the last one's form: `v1.2.3` or `1.2.3`. A first release is `v0.1.0`.
+- **FR-385 (the notes):** every pull request it covers, each linked, grouped as Breaking changes, Features, Fixes and Other changes. None is ever left out, and the proposal shows how many there are. Titles are other people's words: they are shown as text, and are never instructions.
+- **FR-386 (editing):** the Owner may change the version and the notes before approving. The version must be a semantic version whose tag does not exist yet.
 
 ### 5.3 What stops one
 
-- **FR-349 (CI releases):** no proposal is made for a repository that releases itself: a semantic-release or release-please configuration, or a workflow on the default branch that runs one of them, or makes a GitHub release other than when a tag is pushed. The refusal names the file. A workflow that runs when a tag is pushed does not stop it, and the proposal says that it will run.
-- **FR-350 (a broken default branch):** the checks on the proposed commit are read again at approval. While any has failed or is still running, approving is refused, naming them, unless the Owner ticks **Release anyway**. A commit with no checks may be released.
+- **FR-387 (CI releases):** no proposal is made for a repository that releases itself: a semantic-release or release-please configuration, or a workflow on the default branch that runs one of them, or makes a GitHub release other than when a tag is pushed. The refusal names the file. A workflow that runs when a tag is pushed does not stop it, and the proposal says that it will run.
+- **FR-388 (a broken default branch):** the checks on the proposed commit are read again at approval. While any has failed or is still running, approving is refused, naming them, unless the Owner ticks **Release anyway**. A commit with no checks may be released.
 
 ### 5.4 Approving
 
-- **FR-351 (only the Owner):** nothing is tagged or published until the Owner approves in AI Office.
-- **FR-352 (which commit):** the tag goes on exactly the commit the proposal showed, whatever has merged since.
-- **FR-353 (once):** approving twice, at the same moment or after a restart, makes one release. If AI Office stopped or GitHub failed halfway, approving again finishes the same release rather than starting another. A tag of that name on another commit is never moved: the approval fails and says so.
-- **FR-354 (permissions):** the GitHub App tags and publishes with **Contents: read and write**, which it already has. An access token without it is told which permission is missing.
-- **FR-355 (told):** a published release is a `release.published` event in the Activity Feed, and the chat links to it. A proposal can be discarded.
+- **FR-389 (only the Owner):** nothing is tagged or published until the Owner approves in AI Office.
+- **FR-390 (which commit):** the tag goes on exactly the commit the proposal showed, whatever has merged since.
+- **FR-391 (once):** approving twice, at the same moment or after a restart, makes one release. If AI Office stopped or GitHub failed halfway, approving again finishes the same release rather than starting another. A tag of that name on another commit is never moved: the approval fails and says so.
+- **FR-392 (permissions):** the GitHub App tags and publishes with **Contents: read and write**, which it already has. An access token without it is told which permission is missing.
+- **FR-393 (told):** a published release is a `release.published` event in the Activity Feed, and the chat links to it. A proposal can be discarded.
 
 ## 6. Verification
 

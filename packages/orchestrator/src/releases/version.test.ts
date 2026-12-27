@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { changeKind, nextVersion, versionTags } from "./version.ts";
 
-// The version a release is proposed with (Releases PRD, FR-345, FR-346),
+// The version a release is proposed with (Releases PRD, FR-383, FR-384),
 // from Conventional Commits titles and descriptions, in plain code.
 
 const kind = (title: string, body = "") => changeKind({ title, body });

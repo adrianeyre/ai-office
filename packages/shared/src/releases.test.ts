@@ -8,7 +8,7 @@ import {
   releaseVersionText,
 } from "./releases.ts";
 
-// A release's version (Releases PRD, FR-346, FR-348): three numbers, in the
+// A release's version (Releases PRD, FR-384, FR-386): three numbers, in the
 // form the last release's tag has.
 
 describe("a release's version", () => {

@@ -30,11 +30,11 @@ import { ownerPasswordsQuery } from "./owner-passwords.tsx";
 import { passkeyBrowser, passkeyProblem } from "./passkey-browser.ts";
 import { sessionQuery } from "./session.ts";
 
-// The Owner's Passkeys in API Key Management (FR-356 to FR-366), beside the
+// The Owner's Passkeys in API Key Management (FR-394 to FR-404), beside the
 // passwords they sign in instead of. Adding or removing one needs a fresh
-// proof of the Owner; renaming does not (FR-358). One made for another
-// address is kept and says so (FR-365), and when this page cannot make one
-// it says why (FR-364).
+// proof of the Owner; renaming does not (FR-396). One made for another
+// address is kept and says so (FR-403), and when this page cannot make one
+// it says why (FR-402).
 
 /** The Owner's Passkeys (`GET /api/passkeys`), never a key. */
 export const passkeysQuery = queryOptions({
@@ -132,7 +132,7 @@ function RenamePasskey({ passkey }: { passkey: PasskeyInfo }) {
   );
 }
 
-/** Removes a Passkey, once the Owner proves who they are (FR-358). */
+/** Removes a Passkey, once the Owner proves who they are (FR-396). */
 function RemovePasskey({
   passkey,
   last,

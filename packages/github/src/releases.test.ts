@@ -13,8 +13,8 @@ import {
   type RepositoryClient,
 } from "./types.ts";
 
-// What a release needs of GitHub (Releases PRD, FR-345, FR-350, FR-352 to
-// FR-354): tags, releases, commit statuses, and every pull request merged
+// What a release needs of GitHub (Releases PRD, FR-383, FR-388, FR-390 to
+// FR-392): tags, releases, commit statuses, and every pull request merged
 // since a commit, however many there are. The in-memory fake and the App
 // client over HTTP, which pages what GitHub pages, answer alike.
 

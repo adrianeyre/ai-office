@@ -18,7 +18,7 @@ import {
 // Model.
 //
 // "release", alone or with the Floor's or its repository's name (Releases
-// PRD, FR-342), asks for a release to be proposed; another repository's
+// PRD, FR-380), asks for a release to be proposed; another repository's
 // name is refused, saying what to type.
 //
 // A request in the Owner's own words is read here too, for what plain code
@@ -412,7 +412,7 @@ const repositoryShaped = /^[\w.-]+(?:\/[\w.-]+)?$/;
 
 /**
  * "release", or "release" and the Floor's name or its repository's, with
- * or without its owner (FR-342); undefined for a message that is neither
+ * or without its owner (FR-380); undefined for a message that is neither
  * that nor "release" and one other word, which is taken for another
  * repository's name.
  */

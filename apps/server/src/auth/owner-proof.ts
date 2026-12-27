@@ -24,7 +24,7 @@ import { useSecondFactor } from "./totp-routes.ts";
 // attempt is (A1-4): a session learns no faster than a sign-in would
 // whether a candidate is an Owner password. Replacing an Owner password
 // needs that password itself (A1-9), not just any of them. Removing a
-// Passkey needs a proof too (FR-358), and so does giving Agents or API keys
+// Passkey needs a proof too (FR-396), and so does giving Agents or API keys
 // more of an outside service (MCP Servers PRD, FR-290), and changing the
 // Backups settings, which say where a copy of everything is sent and what
 // opens it.

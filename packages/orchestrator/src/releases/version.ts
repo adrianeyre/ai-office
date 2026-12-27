@@ -5,7 +5,7 @@ import {
   type ReleaseVersion,
 } from "@ai-office/shared";
 
-// The version a release is proposed with (Releases PRD, FR-345, FR-346),
+// The version a release is proposed with (Releases PRD, FR-383, FR-384),
 // read in plain code from the titles and descriptions of the pull requests
 // it covers, as Conventional Commits has them. Their words choose between
 // a major, a minor and a patch version, and nothing else.
@@ -32,7 +32,7 @@ const described = (body: string): string =>
       "",
     );
 
-/** What kind of change a pull request is (FR-346, FR-347). */
+/** What kind of change a pull request is (FR-384, FR-385). */
 export function changeKind(
   pullRequest: Pick<LandedPullRequest, "title" | "body">,
 ): ChangeKind {
@@ -69,7 +69,7 @@ const raised = (
  * The version after `last` (its tag; null for a first release) for these
  * kinds of change, in `last`'s form. One already tagged elsewhere, such as
  * on another branch, is passed over for the next, as it could not be
- * approved (FR-348).
+ * approved (FR-386).
  */
 export function nextVersion(
   last: string | null,

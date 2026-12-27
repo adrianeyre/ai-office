@@ -27,8 +27,8 @@ import { buildApp } from "../app.ts";
 import { createLogger } from "../logger.ts";
 import { signIn, testAuth, type SignedIn } from "../test-support.ts";
 
-// A Floor's releases, end to end over the API (Releases PRD, FR-342 to
-// FR-355): "release" typed in the Manager chat, the proposal the Owner
+// A Floor's releases, end to end over the API (Releases PRD, FR-380 to
+// FR-393): "release" typed in the Manager chat, the proposal the Owner
 // edits and approves, and the chat told of it; and nobody but the Owner.
 // The orchestrator's scenarios try what goes wrong; in memory and in
 // Postgres 18.
@@ -215,7 +215,7 @@ async function run(setup: Setup): Promise<void> {
   expect(late.statusCode).toBe(409);
   expect(errorOf(late.body)).toBe(releaseErrorCodes.closed);
 
-  // An archived Floor has none (FR-343).
+  // An archived Floor has none (FR-381).
   await ask(setup);
   expect(await proposed(setup)).not.toBeNull();
   const archived = await send(setup, "POST", `/api/floors/${floorId}/archive`);

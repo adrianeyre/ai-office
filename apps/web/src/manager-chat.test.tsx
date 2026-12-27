@@ -770,7 +770,7 @@ describe("the Manager chat", () => {
       'The Floor "Web shop" is archived.',
     );
   });
-  // A release proposal's card (Releases PRD, FR-347 to FR-355).
+  // A release proposal's card (Releases PRD, FR-385 to FR-393).
   describe("a release proposal", () => {
     const proposal: ReleaseProposal = {
       id: 5,

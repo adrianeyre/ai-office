@@ -1041,7 +1041,7 @@ const pullRequestMerged = event("pull_request.merged", {
   by: z.enum(["app", "owner"]),
 });
 /**
- * The Owner approved a release, and it is on GitHub (Releases PRD, FR-355):
+ * The Owner approved a release, and it is on GitHub (Releases PRD, FR-393):
  * its tag, the commit tagged, and how many pull requests it covers.
  */
 const releasePublished = event("release.published", {

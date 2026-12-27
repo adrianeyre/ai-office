@@ -45,7 +45,7 @@ export interface OwnerPasswordRecord {
   readonly lastUsedAt: Date | null;
 }
 
-/** One of the Owner's Passkeys, as stored (FR-356): its public key only. */
+/** One of the Owner's Passkeys, as stored (FR-394): its public key only. */
 export interface PasskeyRecord {
   readonly id: string;
   readonly name: string;

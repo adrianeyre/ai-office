@@ -299,7 +299,7 @@ export interface OfficeStores {
   readonly previews: PreviewStore;
   /** Each Floor's Recurring Goals and their runs (FR-136). */
   readonly recurringGoals: RecurringGoalStore;
-  /** Each Floor's release proposals (Releases PRD, FR-343). */
+  /** Each Floor's release proposals (Releases PRD, FR-381). */
   readonly releases: ReleaseStore;
   readonly batches: BatchStore;
   /** The turns of the work Roles a Plan gives an issue (FR-25 (1)). */
