@@ -14,8 +14,8 @@ import {
 
 // The Manager chat (PRD FR-24): the Owner talks with each Floor's Manager.
 // Commands such as "complete issues 1 to 5" (or "complete issues 1 to 5 in
-// one PR", ADR 0010), "skip 4", "move 5 up", "stop", "pause", "resume" and
-// "status" are read by plain code, which says what
+// one PR", ADR 0010), "skip 4", "move 5 up", "stop", "pause", "resume",
+// "status" and "release" are read by plain code, which says what
 // it understood; anything else goes to the Manager's Model through the AI
 // Gateway, and its reply streams back over server-sent events (§8). The
 // server, the web app and the orchestrator share these.
@@ -66,6 +66,12 @@ export const managerCommandSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("resume") }),
   /** "status": the Manager's status report on the Floor (FR-23). */
   z.object({ kind: z.literal("report") }),
+  /**
+   * "release", or "release web-shop": propose a release of the Floor's
+   * repository (Releases PRD, FR-380). Nothing is tagged until the Owner
+   * approves it.
+   */
+  z.object({ kind: z.literal("release") }),
 ]);
 export type ManagerCommand = z.infer<typeof managerCommandSchema>;
 export type ManagerCommandKind = ManagerCommand["kind"];
@@ -81,6 +87,7 @@ export const managerCommandExamples: readonly string[] = [
   "pause",
   "resume",
   "status",
+  "release",
 ];
 
 // Goals in the chat (ADR 0012): the Owner says what they want in their own

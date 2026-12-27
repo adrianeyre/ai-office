@@ -89,6 +89,8 @@ The server process is `e2e/server/main.ts`: AI Office started as
 `apps/server/src/main.ts` starts it, plus an IPC channel to the test. Through
 it a test does what no part of AI Office does yet: `office.raiseNotice()`
 raises a Notice, and `office.publish()` publishes an event on the bus.
+Each test's AI Office is opened at `127.0.0.1`; one that needs a host name,
+as passkeys do, sets `test.use({ publicHost: "localhost" })`.
 `office.pollIntake()` runs issue intake at once. With no Docker, Agents'
 tasks go to a stand-in sandbox runner (`startOffice`'s `sandboxRunner`
 option), which records each task's Agent, AI Provider, Model and effort

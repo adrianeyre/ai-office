@@ -17,6 +17,7 @@ import {
   type UsageWindowReadings,
 } from "../limits/usage-windows.ts";
 import type { CostEstimator } from "../pricing/pricing.ts";
+import type { SpendGate } from "../spend.ts";
 import type { RequestLog } from "../request-log.ts";
 import { noUsage, usageFromMessage, type Usage } from "../usage.ts";
 
@@ -183,6 +184,11 @@ export interface PromptCacheKeepAliveOptions {
   readonly pricing?: CostEstimator;
   /** Whether the Agent is paused at a Token Cap (FR-33). */
   readonly capCheck?: (subject: CapCheckSubject) => Promise<CapCheck>;
+  /**
+   * Spend Caps (Capacity and forecasts PRD, FR-246): at one, a session on
+   * an AI Account billed by use is let go.
+   */
+  readonly spendGate?: (floorId: string | null) => SpendGate | undefined;
   readonly fetch?: typeof fetch;
   readonly now?: () => Date;
 }
@@ -341,6 +347,7 @@ export function createPromptCacheKeepAlive(
       requestHeaders: observed.headers,
       responseHeaders,
       keepAlive: true,
+      billedByUse: account.billedByUse ?? false,
     });
   };
 
@@ -443,7 +450,13 @@ export function createPromptCacheKeepAlive(
                 agentId: session.observed.agentId,
                 issue: session.observed.issue ?? undefined,
               });
-              if (refusal !== undefined) {
+              const overSpent =
+                account.billedByUse === true
+                  ? options.spendGate?.(session.observed.floorId)?.(
+                      session.request.model,
+                    )
+                  : undefined;
+              if (refusal !== undefined || overSpent !== undefined) {
                 release();
                 sessions.delete(key);
                 report.stopped += 1;

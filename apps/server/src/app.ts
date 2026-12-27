@@ -67,6 +67,8 @@ import {
   publishingGrillingStore,
   createNotices,
   createOfficeSettings,
+  createSpendCaps,
+  type SpendCapService,
   createTokenCaps,
   createFloorSkills,
   createGuidelineApprovals,
@@ -79,6 +81,7 @@ import {
   createHookRunner,
   createBackups,
   createRecurringGoals,
+  createReleases,
   noBackupDatabase,
   createHooksAdmin,
   floorChatSkills,
@@ -104,6 +107,7 @@ import {
   type Backups,
   type Batches,
   type Branches,
+  type Capacity,
   type MergeWatch,
   type ContextUsage,
   type FreshStarts,
@@ -122,6 +126,7 @@ import {
   type SecurityAlerts,
   type HookRunner,
   type RecurringGoals,
+  type Releases,
   type Notices,
   type OfficeStores,
   type OwnerSendBacks,
@@ -164,6 +169,8 @@ import {
 import { registerAccess } from "./auth/access.ts";
 import { changedByOfSession, registerChangedBy } from "./auth/changed-by.ts";
 import { restoreLimiter } from "./auth/attempts.ts";
+import { passkeyAddress } from "./auth/passkeys.ts";
+import { registerPasskeyRoutes } from "./auth/passkey-routes.ts";
 import { registerOwnerPasswordRoutes } from "./auth/password-routes.ts";
 import { notFoundBody } from "./auth/responses.ts";
 import { createOwnerProof } from "./auth/owner-proof.ts";
@@ -197,6 +204,7 @@ import { createPreviewDoor } from "./previews/door.ts";
 import { registerPreviewRoutes } from "./previews/routes.ts";
 import { registerBranchRoutes } from "./branches/routes.ts";
 import { registerFloorRoutes } from "./floors/routes.ts";
+import { registerCapacityRoutes } from "./capacity/routes.ts";
 import { registerWorkingNowRoutes } from "./working-now/routes.ts";
 import { fromPreviewBody, gatewayEntry } from "./gateway-entry.ts";
 import { keepAgentKeys } from "./gateway-keys/agent-keys.ts";
@@ -209,10 +217,11 @@ import { registerSendBackRoutes } from "./send-back/routes.ts";
 import { registerConfigurationRoutes } from "./configuration/routes.ts";
 import { registerPricingRoutes } from "./pricing/routes.ts";
 import { registerPutBackRoute } from "./put-back/routes.ts";
-import type { ExchangeRates } from "./office/exchange-rates.ts";
+import { officeRate, type ExchangeRates } from "./office/exchange-rates.ts";
 import { registerOfficeRoutes } from "./office/routes.ts";
 import { registerBackupRoutes } from "./backups/routes.ts";
 import { registerStorageRoutes } from "./storage/routes.ts";
+import { registerSpendCapRoutes } from "./spend-caps/routes.ts";
 import { registerTokenCapRoutes } from "./token-caps/routes.ts";
 import { registerAnalyticsRoutes } from "./analytics/routes.ts";
 import { registerDirectChatRoutes } from "./direct-chats/routes.ts";
@@ -225,6 +234,7 @@ import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
 import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
+import { registerReleaseRoutes } from "./releases/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
 import { registerMemoryRoutes } from "./memory/routes.ts";
 import {
@@ -375,6 +385,12 @@ export interface AppOptions {
    * not given (in tests), and not started, so its runs carry out nothing.
    */
   readonly recurringGoals?: RecurringGoals;
+  /**
+   * Each Floor's release proposals (Releases PRD, FR-380 to FR-393). The
+   * server passes the one its Manager chat proposes with; made from
+   * `stores` and `github` when not given (in tests).
+   */
+  readonly releases?: Releases;
   /**
    * Each Floor's AI Office branches, for the Branches page. Made from
    * `stores`, the work queue, `github` and `events` when not given.
@@ -540,10 +556,22 @@ export interface AppOptions {
    */
   readonly workingAgents?: WorkingAgentStore;
   /**
-   * Whether an Agent is paused at a Token Cap, which wall boards show. The
-   * server passes its cap enforcement's; without it none is.
+   * Whether an Agent is paused at a Token Cap or a Spend Cap, which wall
+   * boards show. The server passes its cap enforcement's; without it none
+   * is.
    */
   readonly capPaused?: (agentId: string) => boolean;
+  /**
+   * Work Hours, the Headroom Check and Forecasts (Capacity and forecasts
+   * PRD). The server passes its work queue's; without it nothing is held.
+   */
+  readonly capacity?: Capacity;
+  /**
+   * Spend Caps (Capacity and forecasts PRD, FR-244). The server passes its
+   * own, which its AI Gateway asks; without them (in tests) they are kept
+   * in `stores` and nothing is spent.
+   */
+  readonly spendCaps?: SpendCapService;
   /**
    * The Floors where the Owner stopped everything. The server passes its
    * own, which interrupt its work queue's work; without them (in tests)
@@ -747,7 +775,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const events =
     options.events ?? createEventBus({ store: memoryEventStore() });
   // One limit for every check of the Owner's credentials: sign-ins, and
-  // the fresh proof a change that adds a way to sign in needs (A1-3, A1-4).
+  // the fresh proof a change to how the Owner signs in needs (A1-3, A1-4).
   const loginLimits = { ...defaultLoginLimits, ...options.auth.loginLimits };
   const loginLimiter = createLoginLimiter({ ...loginLimits, now });
   // Gateway Keys presented at /v1: the same limits, apart (I2-3).
@@ -787,6 +815,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     events,
     now,
   });
+  // Where Passkeys are made and accepted (FR-402): PUBLIC_URL's address,
+  // whatever address a request was for.
+  const passkeysAt = passkeyAddress(
+    options.publicUrl ?? "http://localhost:3045",
+  );
   const access = registerAccess(app, {
     store: options.auth.store,
     sessions,
@@ -812,6 +845,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           .map(({ id, name }) => ({ id, name })),
     },
     publicUrl: options.publicUrl,
+    passkeyAddress: passkeysAt,
     setupToken: options.setupToken,
     proveOwner,
   });
@@ -942,6 +976,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerOwnerPasswordRoutes(app, {
     store: options.auth.store,
     settings: officeSettings,
+    now,
+    proveOwner,
+    events,
+    sessions,
+  });
+  registerPasskeyRoutes(app, {
+    store: options.auth.store,
+    ownerProfile: () => officeSettings.ownerProfile(),
+    address: passkeysAt,
+    secureCookie: options.auth.secureCookie,
+    loginLimiter,
     now,
     proveOwner,
     events,
@@ -1335,7 +1380,26 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   }
   // Each Floor's Manager chat (FR-24): commands in plain code, anything
   // else to the Manager's Model through the AI Gateway.
-  const managerChat =
+  const releases =
+    options.releases ??
+    createReleases({
+      store: stores.releases,
+      floors: stores.floors,
+      github: options.github ?? createLiveGitHub(),
+      events,
+      say: async (floorId, text, replyTo) => {
+        await (replyTo === null
+          ? managerChat.postReport(floorId, text)
+          : managerChat.postProgress(floorId, text, replyTo));
+      },
+      ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
+      now,
+      onError: (error) => {
+        app.log.warn({ err: error }, "A release published was not told of.");
+      },
+    });
+  registerReleaseRoutes(app, { releases });
+  const managerChat: ManagerChat =
     options.managerChat ??
     createManagerChat({
       store: stores.managerChat,
@@ -1355,6 +1419,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       contextUsage,
       models: options.models ?? noModels,
       defaultModels,
+      // "release" proposes one (Releases PRD, FR-380).
+      carryOut: (floorId, command, messageId) =>
+        command.kind === "release"
+          ? releases.propose(floorId, messageId)
+          : Promise.resolve(undefined),
       skills: floorChatSkills(floorSkills),
       // The files and images the Owner attaches (FR-24).
       attachments: stores.chatAttachments,
@@ -1398,6 +1467,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     floors: stores.floors,
     plans: options.plans,
     triage: stores.triage,
+    forecasts: options.capacity?.forecasts,
   });
   // The Goals worked across several Floors, on each one's whiteboard.
   registerJointBatchRoutes(app, {
@@ -1503,6 +1573,29 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       now,
     }),
   });
+  // Spend Caps and what was spent against them (Capacity and forecasts
+  // PRD, FR-249).
+  registerSpendCapRoutes(app, {
+    spendCaps:
+      options.spendCaps ??
+      createSpendCaps({
+        store: stores.spendCaps,
+        floors: stores.floors,
+        notices,
+        events,
+        spending: () => Promise.resolve([]),
+        hasPrice: (model) => pricing.hasPrice(model),
+        timeZone,
+        currency: async () =>
+          officeRate(
+            await officeSettings.currencySettings(),
+            options.exchangeRates ?? {
+              current: () => Promise.resolve(undefined),
+            },
+          ),
+        now,
+      }),
+  });
   // Each Floor's wall board (FR-50, FR-57): its issues in progress and its
   // queues, from the work queue, the Review Loop and the events, and what
   // the Office shows of each Agent (FR-62).
@@ -1519,6 +1612,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       ...(options.capPaused === undefined
         ? {}
         : { capPaused: options.capPaused }),
+      ...(options.capacity === undefined ? {} : { capacity: options.capacity }),
     }),
   });
   // Each Floor's AI Office branches, as lanes off its default branch: read
@@ -1647,6 +1741,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     stops: floorStops,
     managerChat,
     events,
+    ...(options.capacity === undefined ? {} : { capacity: options.capacity }),
+  });
+  registerCapacityRoutes(app, {
+    settings: officeSettings,
+    floors: stores.floors,
+    batches: stores.batches,
+    gate: options.capacity?.gate,
   });
   // A Floor removed (archived) stops all it was doing, not only what it
   // would start: its Agents' work and sandboxes, its Manager's reply or
@@ -1659,6 +1760,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           floorStops.end(event.floorId),
           managerChat.end(event.floorId),
           directChats.end(event.floorId),
+          // An archived Floor has no release proposal (Releases PRD, FR-381).
+          releases.end(event.floorId),
         ]);
       }
     },

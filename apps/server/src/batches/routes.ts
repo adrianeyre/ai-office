@@ -7,6 +7,7 @@ import {
   type TriageStore,
   type Batches,
   type FloorStore,
+  type Forecasts,
   type PlanRecord,
 } from "@ai-office/orchestrator";
 import {
@@ -112,6 +113,8 @@ export function registerBatchRoutes(
       Pick<Batches, "edit" | "requestChanges" | "approve"> | undefined;
     /** Each issue's triage, for its Size (Scorecards PRD, FR-134). */
     readonly triage?: Pick<TriageStore, "get">;
+    /** What each Batch may take (Capacity and forecasts PRD, FR-240). */
+    readonly forecasts?: Pick<Forecasts, "ofBatch"> | undefined;
   },
 ): void {
   const { batches, floors, plans } = options;
@@ -140,6 +143,22 @@ export function registerBatchRoutes(
     );
   };
 
+  /** The Batch's Forecast; none when it cannot be made, never an error. */
+  const forecastOf = async (
+    batch: BatchRecord,
+  ): Promise<BatchDetail["forecast"]> => {
+    const plan = await batches.latestPlan(batch.id);
+    if (plan === undefined) {
+      return null;
+    }
+    try {
+      return (await options.forecasts?.ofBatch(batch, plan)) ?? null;
+    } catch (error) {
+      app.log.warn({ err: error }, "A Batch's Forecast could not be made.");
+      return null;
+    }
+  };
+
   /** The Batch with every version of its Plan; undefined if it is not the Floor's. */
   const detail = async (
     floorId: string,
@@ -163,7 +182,12 @@ export function registerBatchRoutes(
         sizes.push({ issue, size });
       }
     }
-    return { batch: found, plans: all, sizes };
+    return {
+      batch: found,
+      plans: all,
+      sizes,
+      forecast: await forecastOf(batch),
+    };
   };
 
   /** Answers a refused edit or approval with its status. */

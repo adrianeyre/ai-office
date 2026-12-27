@@ -15,6 +15,8 @@ import {
   batchGoalSchema,
   wrapUpSchema,
   type BatchGoal,
+  forecastResultSchema,
+  type ForecastResult,
   type Acknowledger,
   type BatchStatus,
   type KickoffResponse,
@@ -34,6 +36,7 @@ import {
   gte,
   inArray,
   isNotNull,
+  isNull,
   max,
   sql,
 } from "drizzle-orm";
@@ -91,6 +94,11 @@ export interface BatchRecord extends NewBatch {
   readonly wrapUp: WrapUp | null;
   readonly planCheck: PlanCheck | null;
   readonly goal: BatchGoal | null;
+  /**
+   * Its Forecast as its work started (Capacity and forecasts PRD, FR-242);
+   * null until then, or when there was too little history for one.
+   */
+  readonly firstForecast: ForecastResult["first"];
 }
 
 /** An assigned Agent's acknowledgement of the Plan at the Kickoff. */
@@ -184,6 +192,11 @@ export interface BatchStore {
   latestPlan(batchId: number): Promise<PlanRecord | undefined>;
   /** Marks the Batch's work started, unless it has already started: false then. */
   markInProgress(id: number, at: Date): Promise<boolean>;
+  /** Keeps its first Forecast, unless it has one (FR-242). */
+  keepForecast(
+    id: number,
+    first: NonNullable<ForecastResult["first"]>,
+  ): Promise<void>;
   /**
    * Records that work on one of its issues started, unless it had: false
    * then. `base` is where a one-pull-request Batch's branch stood.
@@ -265,6 +278,7 @@ export function memoryBatchStore(): BatchStore & {
         startedAt: batch.status === "in_progress" ? batch.createdAt : null,
         finishedAt: null,
         wrapUp: null,
+        firstForecast: null,
       };
       nextId += 1;
       records.set(record.id, record);
@@ -378,6 +392,14 @@ export function memoryBatchStore(): BatchStore & {
       return Promise.resolve(true);
     },
 
+    keepForecast(id, first) {
+      const record = records.get(id);
+      if (record?.firstForecast === null) {
+        records.set(id, { ...record, firstForecast: structuredClone(first) });
+      }
+      return Promise.resolve();
+    },
+
     markFinished(id, at, wrapUp) {
       const record = records.get(id);
       if (record?.status !== "in_progress") {
@@ -466,6 +488,8 @@ const drafterOf = (drafter: string): PlanDrafter => {
   return known;
 };
 
+const { first: firstForecastSchema } = forecastResultSchema.shape;
+
 const batchOf = (row: BatchRow): BatchRecord => ({
   id: row.id,
   floorId: row.floorId,
@@ -481,6 +505,7 @@ const batchOf = (row: BatchRow): BatchRecord => ({
   planCheck:
     row.planCheck === null ? null : planCheckSchema.parse(row.planCheck),
   goal: row.goal === null ? null : batchGoalSchema.parse(row.goal),
+  firstForecast: firstForecastSchema.parse(row.firstForecast),
   ...(row.scheduled ? { scheduled: true } : {}),
 });
 
@@ -719,6 +744,13 @@ export function databaseBatchStore(db: Database): BatchStore {
         .where(and(eq(batches.id, id), eq(batches.status, "awaiting_approval")))
         .returning({ id: batches.id });
       return rows.length > 0;
+    },
+
+    async keepForecast(id, first) {
+      await db
+        .update(batches)
+        .set({ firstForecast: first })
+        .where(and(eq(batches.id, id), isNull(batches.firstForecast)));
     },
 
     async markStarted(batchId, issue, at, base = null) {

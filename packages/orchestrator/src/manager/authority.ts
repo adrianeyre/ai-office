@@ -166,6 +166,15 @@ const managerRepository = (client: RepositoryClient): RepositoryClient => ({
 
   listCheckRuns: (ref) => client.listCheckRuns(ref),
   requiredChecks: (branch) => client.requiredChecks(branch),
+  listCommitStatuses: (sha) => client.listCommitStatuses(sha),
+
+  // A release is the Owner's to approve (Releases PRD, FR-380, FR-389).
+  listTags: () => client.listTags(),
+  getTag: (name) => client.getTag(name),
+  createTag: refuse("release"),
+  getRelease: (tag) => client.getRelease(tag),
+  createRelease: refuse("release"),
+  pullRequestsLanded: (since, head) => client.pullRequestsLanded(since, head),
   // Their text is untrusted, and only filing issues needs it.
   securityAlerts: refuse("read_security_alerts"),
   checkOutput: (id) => client.checkOutput(id),

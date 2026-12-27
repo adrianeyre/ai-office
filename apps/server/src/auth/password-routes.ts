@@ -20,7 +20,7 @@ import type { ProveOwner } from "./owner-proof.ts";
 import { hashPassword } from "./password.ts";
 import { sendInvalidRequest } from "./responses.ts";
 import { sessionOf, type Sessions } from "./sessions.ts";
-import { signInChanged } from "./sign-in-changes.ts";
+import { passkeyChanged, signInChanged } from "./sign-in-changes.ts";
 import type { AuthStore, OwnerPasswordRecord } from "./store.ts";
 
 // The Owner's passwords (shown in API Key Management): the first, set at
@@ -223,10 +223,18 @@ export function registerOwnerPasswordRoutes(
         };
         return reply.code(409).send(body);
       }
+      // The Passkeys it confirmed go with it, so whoever it was for signs
+      // in no more.
+      const theirs = (await store.passkeys()).filter(
+        (passkey) => passkey.passwordId === passwordId,
+      );
       if (!(await store.deleteOwnerPassword(passwordId))) {
         return reply.code(404).send(notFound(passwordId));
       }
       await signInChanged(events, "ownerPasswords.removed");
+      for (const { name } of theirs) {
+        await passkeyChanged(events, name, null);
+      }
       request.log.info(
         { ownerPasswordId: passwordId },
         "An Owner password was removed; its sessions ended.",

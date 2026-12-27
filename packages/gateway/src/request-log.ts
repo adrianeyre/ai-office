@@ -57,6 +57,11 @@ export interface GatewayRequestRecord extends Usage {
    */
   readonly keepAlive?: boolean;
   /**
+   * Whether an AI Account billed by use served it (Capacity and forecasts
+   * PRD, FR-245), so its cost counts against Spend Caps; false when absent.
+   */
+  readonly billedByUse?: boolean;
+  /**
    * The request's and answer's bodies, in clear, only while body storage
    * is on (FR-44); whoever stores them must seal them.
    */

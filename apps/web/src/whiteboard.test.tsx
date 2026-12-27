@@ -2,6 +2,7 @@ import {
   builtInRole,
   randomAvatar,
   type BatchDetail,
+  type FloorWallBoard,
   type GrillingSession,
   type Plan,
 } from "@ai-office/shared";
@@ -58,6 +59,7 @@ const floor = {
   mostAgents: 8,
   spinOffFromChat: true,
   hourlyStatusUpdates: true,
+  workHours: null,
   freshStartThreshold: 85,
   learnFromCorrections: true,
   correctionsDay: 1,
@@ -88,6 +90,7 @@ const agent = (id: string, name: string, role: string) => ({
   createdAt: "2026-10-08T12:00:00.000Z",
   leavingAt: null,
   sizes: ["small", "medium", "large"],
+  forecast: null,
   contractor: null,
 });
 
@@ -222,6 +225,7 @@ function initialBatches(): BatchDetail[] {
       },
       plans: [finishedPlan],
       sizes: [],
+      forecast: null,
     },
     {
       batch: {
@@ -282,6 +286,7 @@ function initialBatches(): BatchDetail[] {
       },
       plans: [firstPlan],
       sizes: [],
+      forecast: null,
     },
     {
       batch: {
@@ -308,6 +313,7 @@ function initialBatches(): BatchDetail[] {
       },
       plans: [pastPlan],
       sizes: [],
+      forecast: null,
     },
   ];
 }
@@ -363,6 +369,7 @@ function storeBatches(): BatchDetail[] {
       },
       plans: [autumn],
       sizes: [],
+      forecast: null,
     },
   ];
 }
@@ -382,6 +389,10 @@ function stubServer(initial: BatchDetail[] = initialBatches()) {
     return detail;
   };
   const respond = (url: string, init?: RequestInit): Response => {
+    if (url.endsWith("/start-anyway") && init?.method === "POST") {
+      startedAnyway.push(url);
+      return new Response(null, { status: 204 });
+    }
     if (init?.method === "POST") {
       const body = JSON.parse(
         typeof init.body === "string" ? init.body : "{}",
@@ -427,6 +438,7 @@ function stubServer(initial: BatchDetail[] = initialBatches()) {
             batch: { ...detail.batch, plan: next },
             plans: [...detail.plans, next],
             sizes: detail.sizes,
+            forecast: detail.forecast,
           }),
           { status: 201 },
         );
@@ -458,6 +470,7 @@ function stubServer(initial: BatchDetail[] = initialBatches()) {
             batch: { ...detail.batch, plan: next },
             plans: [...detail.plans, next],
             sizes: detail.sizes,
+            forecast: detail.forecast,
           }),
           { status: 201 },
         );
@@ -477,6 +490,7 @@ function stubServer(initial: BatchDetail[] = initialBatches()) {
             batch: { ...detail.batch, plan: next },
             plans: [...detail.plans, next],
             sizes: detail.sizes,
+            forecast: detail.forecast,
           }),
           { status: 201 },
         );
@@ -511,6 +525,9 @@ function stubServer(initial: BatchDetail[] = initialBatches()) {
     }
     if (url === "/api/floors/web-shop/batches") {
       return Response.json({ batches: batches.map(({ batch }) => batch) });
+    }
+    if (url === "/api/floors/web-shop/wall-board" && board !== undefined) {
+      return Response.json(board);
     }
     if (url === "/api/floors/web-shop/joint-batches") {
       return Response.json({ jointBatches: [] });
@@ -560,6 +577,12 @@ function stubServer(initial: BatchDetail[] = initialBatches()) {
 }
 
 let streams: string[];
+/** The Floor's wall board, when a case gives one. */
+let board: FloorWallBoard | undefined;
+/** What was started anyway. */
+let startedAnyway: string[];
+/** Delivers an event to the page's live streams. */
+let deliver: () => void;
 let router: ReturnType<typeof createAppRouter>;
 
 function renderPage(path: string) {
@@ -611,6 +634,27 @@ describe("the whiteboard", () => {
   beforeEach(() => {
     vi.stubGlobal("scrollTo", vi.fn());
     streams = [];
+    board = undefined;
+    startedAnyway = [];
+    const sources: EventSourceLike[] = [];
+    deliver = () => {
+      for (const source of sources) {
+        source.onmessage?.({
+          data: JSON.stringify({
+            id: 90,
+            occurredAt: at(40),
+            event: {
+              type: "issue.label_changed",
+              version: 1,
+              floorId: "web-shop",
+              issue: 7,
+              from: "needs-work",
+              to: "needs-review",
+            },
+          }),
+        } as MessageEvent<string>);
+      }
+    };
     vi.spyOn(eventSources, "open").mockImplementation((url) => {
       streams.push(url);
       const source: EventSourceLike = {
@@ -620,6 +664,7 @@ describe("the whiteboard", () => {
         onerror: null,
         close: () => undefined,
       };
+      sources.push(source);
       return source;
     });
     stubServer();
@@ -996,6 +1041,163 @@ describe("the whiteboard", () => {
       "To bring the Spec up to date, say /spec amend search in the Manager chat.",
     );
     expect(screen.queryByRole("region", { name: "Kickoff" })).toBeNull();
+  });
+
+  /** Batch 2 awaiting approval and Batch 1 in progress, with Forecasts. */
+  const forecastBatches = (
+    forecasts: Readonly<Record<number, BatchDetail["forecast"]>>,
+  ): BatchDetail[] =>
+    initialBatches().map((detail) => ({
+      ...detail,
+      forecast: forecasts[detail.batch.id] ?? null,
+    }));
+  const hour = 60 * 60_000;
+  const forecastText = () =>
+    screen.getByRole("region", { name: "Forecast" }).textContent;
+
+  it("shows a Plan's Forecast before it is approved: a range of time and tokens, what lengthens it, and that waiting for the Owner is not included", async () => {
+    stubServer(
+      forecastBatches({
+        2: {
+          forecast: {
+            known: true,
+            time: { low: 3 * hour, high: 5 * hour },
+            tokens: { low: 2_000_000, high: 4_000_000 },
+            delays: [],
+            unsized: [3],
+          },
+          owner: { waitedMs: 0, waiting: [] },
+        },
+      }),
+    );
+    renderPage("/floors/web-shop/whiteboard?batch=2");
+    await screen.findByRole("region", { name: "Forecast" });
+    expect(forecastText()).toBe(
+      "Forecast3 to 5 hours of work, 2M to 4M tokens#3 has no Size yet, and counts as medium. Time waiting for you is not included.",
+    );
+  });
+
+  it("gives no numbers with too little history", async () => {
+    stubServer(
+      forecastBatches({
+        2: {
+          forecast: { known: false, why: "little_history", sizes: ["large"] },
+          owner: { waitedMs: 0, waiting: [] },
+        },
+      }),
+    );
+    renderPage("/floors/web-shop/whiteboard?batch=2");
+    await screen.findByRole("region", { name: "Forecast" });
+    expect(forecastText()).toBe(
+      "ForecastNot enough history yetIt needs 10 finished issues of each Size in the Plan, from the last 90 days: there are too few large ones.",
+    );
+  });
+
+  it("keeps what is left of a Batch current as its issues move, with the time it waited for the Owner beside it", async () => {
+    const left = (low: number, high: number, waiting: number[]) =>
+      forecastBatches({
+        1: {
+          forecast: {
+            known: true,
+            time: { low: low * hour, high: high * hour },
+            tokens: { low: 400_000, high: 700_000 },
+            delays: ["work_hours"],
+            unsized: [],
+          },
+          owner: { waitedMs: hour / 2, waiting },
+        },
+      });
+    stubServer(left(2, 3, [7]));
+    renderPage("/floors/web-shop/whiteboard?batch=1");
+    await screen.findByRole("region", { name: "Forecast" });
+    expect(forecastText()).toBe(
+      "Forecast2 to 3 hours left, 400k to 700k tokensIt includes time outside Work Hours. Time waiting for you is not included.Waited for you: 30 minutes (#7 waits for you now)",
+    );
+    // The issue moves on: no one reloads the page.
+    stubServer(left(1, 1.2, []));
+    deliver();
+    await waitFor(() => {
+      expect(forecastText()).toContain("about 1 hour left");
+    });
+    expect(forecastText()).toContain("Waited for you: 30 minutes");
+    expect(forecastText()).not.toContain("waits for you now");
+  });
+
+  it("sets the first Forecast beside the time and tokens a finished Batch took", async () => {
+    stubServer(
+      initialBatches().map((detail) =>
+        detail.batch.wrapUp === null
+          ? detail
+          : {
+              ...detail,
+              batch: {
+                ...detail.batch,
+                wrapUp: {
+                  ...detail.batch.wrapUp,
+                  forecast: {
+                    first: {
+                      time: { low: hour, high: 2 * hour },
+                      tokens: { low: 150_000, high: 300_000 },
+                    },
+                    timeMs: 1.9 * hour,
+                    tokens: 210_500,
+                    ownerMs: 3 * hour,
+                  },
+                },
+              },
+            },
+      ),
+    );
+    renderPage("/floors/web-shop/whiteboard?batch=3");
+    const table = await screen.findByRole("table", {
+      name: "The first Forecast, beside what it took. Issues waited 3 hours for you, which is not counted.",
+    });
+    expect(
+      within(table)
+        .getAllByRole("row")
+        .map((row) =>
+          [...row.querySelectorAll("th, td")].map((cell) => cell.textContent),
+        ),
+    ).toEqual([
+      ["", "Forecast", "Actual"],
+      ["Time", "1 to 2 hours", "2 hours"],
+      ["Tokens", "150k to 300k tokens", "210k tokens"],
+    ]);
+    expect(screen.queryByRole("region", { name: "Forecast" })).toBeNull();
+  });
+
+  it("offers Start anyway for a whole Batch that Work Hours hold", async () => {
+    const user = userEvent.setup();
+    const opens = new Date(Date.now() + 2 * hour).toISOString();
+    board = {
+      floorId: "web-shop",
+      roundCap: 3,
+      qaRoundCap: 3,
+      opens: { at: opens, timeZone: "Europe/London" },
+      issues: [
+        {
+          issue: 7,
+          url: "https://github.com/adrianeyre/web-shop/issues/7",
+          stage: "needs-work",
+          status: "waiting",
+          agentIds: ["ada"],
+          pullRequest: null,
+          reviewRounds: 0,
+          qaRounds: 0,
+          held: { by: "work_hours", opens, timeZone: "Europe/London" },
+        },
+      ],
+      queues: [],
+      agents: [],
+    };
+    renderPage("/floors/web-shop/whiteboard?batch=1");
+    await user.click(
+      await screen.findByRole("button", { name: "Start Batch 1 anyway" }),
+    );
+    expect(await screen.findByText("Starting Batch 1.")).toBeTruthy();
+    expect(startedAnyway).toEqual([
+      "/api/floors/web-shop/batches/1/start-anyway",
+    ]);
   });
 
   it("browses past Batches, read only, and says when a Plan changed under the Owner", async () => {

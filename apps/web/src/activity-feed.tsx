@@ -124,6 +124,13 @@ export function sourceLinks(
       label: `PR #${String(event.pullRequest)} on GitHub`,
     });
   }
+  if (event.type === "release.published") {
+    links.push({
+      kind: "github",
+      href: event.url,
+      label: `${event.tag} on GitHub`,
+    });
+  }
   if (event.type === "review.posted") {
     links.push({
       kind: "github",

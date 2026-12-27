@@ -2,6 +2,7 @@ import type { EventBus } from "@ai-office/events";
 import {
   waitingBehindOwner,
   type AgentRecord,
+  type Capacity,
   type FloorStore,
   type FloorStops,
   type ManagerChat,
@@ -31,6 +32,8 @@ export function registerWorkingNowRoutes(
     readonly managerChat: Pick<ManagerChat, "working" | "end">;
     /** The event log: each issue's title, and each sandbox's last step. */
     readonly events: Pick<EventBus, "history">;
+    /** Work Hours and the Headroom Check, which may hold queued work. */
+    readonly capacity?: Pick<Capacity, "held">;
   },
 ): void {
   const titleOf = async (floorId: string, issue: number) => {
@@ -84,6 +87,7 @@ export function registerWorkingNowRoutes(
         .map((agent) => [agent.id, agent]),
     );
     const active = await options.work.active();
+    const held = await options.capacity?.held(active);
     const work = (
       await Promise.all(
         active.map(async (item): Promise<WorkingAgent[]> => {
@@ -101,6 +105,7 @@ export function registerWorkingNowRoutes(
               ? latestOf(floor.id, item.agentId, item.issue, item.startedAt)
               : null,
           ]);
+          const heldBy = held?.get(item.id);
           return [
             {
               id: item.id,
@@ -122,6 +127,7 @@ export function registerWorkingNowRoutes(
               ...(waitingBehindOwner(item, active)
                 ? { waitingBehindOwner: true }
                 : {}),
+              ...(heldBy === undefined ? {} : { held: heldBy }),
               latest,
             },
           ];

@@ -16,6 +16,13 @@ const storage = [
     lasts: "5 minutes, or until the code is accepted",
   },
   {
+    name: "ai_office_passkey",
+    kind: "Cookie",
+    purpose:
+      "Set only while you sign in with a passkey: links the request to your browser. HttpOnly, SameSite=Strict, sent only with passkey sign-in requests, and Secure over HTTPS.",
+    lasts: "5 minutes, or until the passkey is checked",
+  },
+  {
     name: "ai-office:appearance",
     kind: "Local storage",
     purpose: "Light, dark or system mode, and the colour theme.",

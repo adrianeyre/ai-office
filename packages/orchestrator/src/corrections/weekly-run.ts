@@ -84,6 +84,11 @@ export interface CorrectionRunsOptions {
   readonly capPaused?: (agentId: string) => boolean;
   /** Whether work of the Owner's is queued on the Floor (FR-176). */
   readonly ownerWorkQueued?: (floorId: string) => Promise<boolean>;
+  /**
+   * When the Floor's Work Hours next open; undefined while they are open.
+   * A due run waits for them (Capacity and forecasts PRD, FR-237).
+   */
+  readonly opensAt?: (floorId: string) => Promise<Date | undefined>;
   readonly now?: () => Date;
   readonly pollMs?: number;
   readonly onError?: (error: unknown) => void;
@@ -371,6 +376,9 @@ export function createCorrectionRuns(
       if (planned?.getTime() !== next.getTime()) {
         await store.setNextRun(floor.id, next);
       }
+      return;
+    }
+    if ((await options.opensAt?.(floor.id)) !== undefined) {
       return;
     }
     if (

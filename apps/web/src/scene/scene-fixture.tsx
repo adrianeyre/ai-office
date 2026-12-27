@@ -112,6 +112,7 @@ function templateFloor(templateId: string): {
     mostAgents: 8,
     spinOffFromChat: true,
     hourlyStatusUpdates: true,
+    workHours: null,
     freshStartThreshold: defaultFreshStartThreshold,
     learnFromCorrections: true,
     correctionsDay: 1,

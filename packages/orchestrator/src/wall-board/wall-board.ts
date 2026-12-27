@@ -4,10 +4,12 @@ import {
   isPipelineStage,
   pipelineStages,
   type FloorWallBoard,
+  type HeldWork,
   type WallBoardIssue,
 } from "@ai-office/shared";
 
 import type { AgentStore } from "../agents/store.ts";
+import type { Capacity } from "../capacity/capacity.ts";
 import { FloorError } from "../floors/errors.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import { qaRoundCap } from "../qa/caps.ts";
@@ -29,7 +31,9 @@ import {
 // entry also says what the Office shows of it (FR-62): the issues it
 // handed to review that wait on their verdicts, and whether it is paused
 // at a Token Cap. Scheduled work (Steering work in flight PRD, FR-177) is
-// marked, and says when it waits behind the Owner's work on any Floor.
+// marked, and says when it waits behind the Owner's work on any Floor; so
+// is work its Floor's Work Hours hold, or that waits for headroom (Capacity
+// and forecasts PRD, FR-234, FR-239), whose Agents are off shift.
 // An issue handed to the Owner at `needs-human` is on it too, waiting for
 // the Owner, by the latest stage its events moved it to: its card is where
 // the Owner sends it back to the coder from (Steering work in flight PRD,
@@ -54,6 +58,8 @@ export interface WallBoardOptions {
   readonly mergeWatch?: Pick<MergeWatch, "status">;
   /** Whether an Agent is paused at a Token Cap; none is without it. */
   readonly capPaused?: (agentId: string) => boolean;
+  /** Work Hours and the Headroom Check, which hold no work without them. */
+  readonly capacity?: Pick<Capacity, "held" | "opening">;
 }
 
 /** Working first, then waiting; oldest first within each. */
@@ -179,7 +185,9 @@ export function createWallBoard(options: WallBoardOptions): WallBoard {
     floor: FloorRecord,
     item: WorkItem,
     active: readonly WorkItem[],
+    held: ReadonlyMap<number, HeldWork>,
   ): Promise<WallBoardIssue> => {
+    const heldBy = held.get(item.id);
     const [url, pullRequest, verdicts, reports] = await Promise.all([
       issueUrl(floor, item.issue),
       pullRequestOf(floor.id, item.issue),
@@ -202,6 +210,7 @@ export function createWallBoard(options: WallBoardOptions): WallBoard {
       qaRounds: reports.length,
       ...(item.scheduled === true ? { scheduled: true } : {}),
       ...(waitingBehindOwner(item, active) ? { waitingBehindOwner: true } : {}),
+      ...(heldBy === undefined ? {} : { held: heldBy }),
     };
   };
 
@@ -221,6 +230,8 @@ export function createWallBoard(options: WallBoardOptions): WallBoard {
       const onFloor = active
         .filter((item) => item.floorId === floorId)
         .sort(boardOrder);
+      const held = (await options.capacity?.held(onFloor)) ?? new Map();
+      const opens = await options.capacity?.opening(floorId);
       const waitingFor = (agentId: string) =>
         onFloor.filter(
           (item) => item.status === "queued" && item.agentId === agentId,
@@ -236,9 +247,10 @@ export function createWallBoard(options: WallBoardOptions): WallBoard {
         floorId,
         roundCap: floor.roundCap,
         qaRoundCap,
+        ...(opens === undefined ? {} : { opens }),
         issues: [
           ...(await Promise.all(
-            onFloor.map((item) => issueOf(floor, item, active)),
+            onFloor.map((item) => issueOf(floor, item, active, held)),
           )),
           ...(await Promise.all(
             handedToOwner.map((issue) => needsHumanOf(floor, issue)),
@@ -262,6 +274,12 @@ export function createWallBoard(options: WallBoardOptions): WallBoard {
             .filter(({ agentId }) => agentId === id)
             .map(({ issue }) => issue),
           capped: capPaused(id),
+          ...(opens !== undefined &&
+          !onFloor.some(
+            (item) => item.status === "running" && item.agentId === id,
+          )
+            ? { offShift: true as const }
+            : {}),
         })),
       };
     },

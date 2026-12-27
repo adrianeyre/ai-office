@@ -1,5 +1,10 @@
 import type { Database } from "@ai-office/db";
 import {
+  databaseCapacityStore,
+  memoryCapacityStore,
+  type CapacityStore,
+} from "./capacity/store.ts";
+import {
   databaseFloorStopStore,
   memoryFloorStopStore,
   type FloorStopStore,
@@ -32,6 +37,11 @@ import {
   memoryCapPauseStore,
   type CapPauseStore,
 } from "./caps/pauses.ts";
+import {
+  databaseSpendCapStore,
+  memorySpendCapStore,
+  type SpendCapStore,
+} from "./caps/spend-store.ts";
 import {
   databaseTokenCapStore,
   memoryTokenCapStore,
@@ -193,6 +203,11 @@ import {
   type RecurringGoalStore,
 } from "./recurring-goals/store.ts";
 import {
+  databaseReleaseStore,
+  memoryReleaseStore,
+  type ReleaseStore,
+} from "./releases/store.ts";
+import {
   databaseVisualEvidenceStore,
   memoryVisualEvidenceStore,
   type VisualEvidenceStore,
@@ -242,7 +257,7 @@ import {
 
 /**
  * Where the Office's settings (and its AI Providers'), Floors, Agents, the
- * Role library, Notices, Token Caps and the Agents paused at them, the
+ * Role library, Notices, Token Caps, Spend Caps and the Agents paused at them, the
  * Review Loop's verdicts and Handoffs, Skills and each Floor's Skill settings, the
  * Manager chats, the Manager's triage of issues and its decision log,
  * Batches with their Plans, the turns of an issue's work Roles,
@@ -259,8 +274,11 @@ export interface OfficeStores {
   /** The Owner's own Floor Templates (FR-101). */
   readonly floorTemplates: FloorTemplateStore;
   readonly notices: NoticeStore;
+  /** What waits for headroom, and what the Owner started anyway. */
+  readonly capacity: CapacityStore;
   readonly tokenCaps: TokenCapStore;
   readonly capPauses: CapPauseStore;
+  readonly spendCaps: SpendCapStore;
   /** The Floors where the Owner stopped everything. */
   readonly floorStops: FloorStopStore;
   readonly reviews: ReviewLoopStore;
@@ -318,6 +336,8 @@ export interface OfficeStores {
   readonly previews: PreviewStore;
   /** Each Floor's Recurring Goals and their runs (FR-136). */
   readonly recurringGoals: RecurringGoalStore;
+  /** Each Floor's release proposals (Releases PRD, FR-381). */
+  readonly releases: ReleaseStore;
   readonly batches: BatchStore;
   /** The turns of the work Roles a Plan gives an issue (FR-25 (1)). */
   readonly workTurns: WorkTurnsStore;
@@ -338,12 +358,13 @@ export interface OfficeStores {
 /**
  * The `office_settings`, `ai_provider_settings`, `floors`, `agents`, `roles`,
  * `floor_templates`,
- * `notices`, `issue_token_caps`, `agent_cap_pauses`, `review_verdicts`,
+ * `notices`, `issue_token_caps`, `agent_cap_pauses`, `spend_caps`, `spend_cap_pauses`, `review_verdicts`,
  * `qa_reports`, `design_reviews`, `handoffs`, `skills`, `floor_skill_toggles`,
  * `repository_skill_reviews`, `approved_guidelines`, `guideline_changes`,
  * `guideline_proposals`, `corrections`, `guideline_proposal_corrections`,
  * `correction_runs`, `correction_schedules`, `hooks`, `hook_runs`, `hook_push_heads`,
  * `scorecard_records`, `recurring_goals`, `recurring_goal_runs`,
+ * `release_proposals`,
  * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`,
  * `dismissed_matches`, `merge_watches`, `merge_breaks`, `joint_batches`,
  * `joint_batch_plans`, `joint_batch_issues`, `owner_comments`,
@@ -365,6 +386,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   notices: databaseNoticeStore(db),
   tokenCaps: databaseTokenCapStore(db),
   capPauses: databaseCapPauseStore(db),
+  spendCaps: databaseSpendCapStore(db),
   floorStops: databaseFloorStopStore(db),
   reviews: databaseReviewLoopStore(db),
   skills: databaseSkillStore(db),
@@ -391,9 +413,11 @@ export const databaseStores = (db: Database): OfficeStores => ({
   search: databaseOfficeSearchStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
+  capacity: databaseCapacityStore(db),
   visualEvidence: databaseVisualEvidenceStore(db),
   previews: databasePreviewStore(db),
   recurringGoals: databaseRecurringGoalStore(db),
+  releases: databaseReleaseStore(db),
   batches: databaseBatchStore(db),
   workTurns: databaseWorkTurnsStore(db),
   memory: databaseMemoryStore(db),
@@ -430,6 +454,7 @@ export function memoryStores(): OfficeStores & {
   readonly hooks: ReturnType<typeof memoryHookStore>;
   readonly scorecards: ReturnType<typeof memoryScorecardStore>;
   readonly recurringGoals: ReturnType<typeof memoryRecurringGoalStore>;
+  readonly releases: ReturnType<typeof memoryReleaseStore>;
   readonly batches: ReturnType<typeof memoryBatchStore>;
   readonly workTurns: ReturnType<typeof memoryWorkTurnsStore>;
   readonly memory: ReturnType<typeof memoryMemoryStore>;
@@ -466,6 +491,7 @@ export function memoryStores(): OfficeStores & {
     notices,
     tokenCaps: memoryTokenCapStore(),
     capPauses: memoryCapPauseStore(),
+    spendCaps: memorySpendCapStore(),
     floorStops: memoryFloorStopStore(),
     reviews: memoryReviewLoopStore(),
     skills: memorySkillStore(),
@@ -498,9 +524,11 @@ export function memoryStores(): OfficeStores & {
     }),
     hooks: memoryHookStore(),
     scorecards: memoryScorecardStore(),
+    capacity: memoryCapacityStore(),
     visualEvidence: memoryVisualEvidenceStore(),
     previews: memoryPreviewStore(),
     recurringGoals: memoryRecurringGoalStore(),
+    releases: memoryReleaseStore(),
     batches,
     workTurns: memoryWorkTurnsStore(),
     memory: memoryMemoryStore(),

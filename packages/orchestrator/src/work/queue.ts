@@ -110,6 +110,20 @@ export const executeByStage =
       signal,
     ) ?? Promise.resolve("failed");
 
+/**
+ * What holds queued work that could otherwise start (Capacity and forecasts
+ * PRD): Work Hours and the Headroom Check. One is made for each search for
+ * work to start.
+ */
+export interface WorkGatePass {
+  /** Whether this work may start now, or waits while later work may. */
+  check(work: WorkItem): Promise<"start" | "wait">;
+  /** Told as work that passed starts. */
+  started(work: WorkItem): Promise<void>;
+  /** Told once the search is over. */
+  end(): Promise<void>;
+}
+
 export interface WorkQueueOptions {
   readonly store: WorkQueueStore;
   readonly agents: AgentStore;
@@ -128,6 +142,11 @@ export interface WorkQueueOptions {
    * until they continue.
    */
   readonly stoppedFloors?: () => readonly string[];
+  /**
+   * Holds work that must wait though an Agent and a sandbox are free;
+   * nothing is held without it.
+   */
+  readonly gate?: () => WorkGatePass;
   /**
    * An issue's priority, from the Manager's triage (FR-23), read as its
    * work is queued; normal without it.
@@ -426,7 +445,7 @@ export function createWorkQueue(options: WorkQueueOptions): WorkQueue {
       }
       try {
         if (outcome === "requeued") {
-          await store.requeue(item.id);
+          await store.requeue(item.id, now());
           const to = interruption?.agentId;
           if (
             to !== undefined &&
@@ -480,28 +499,56 @@ export function createWorkQueue(options: WorkQueueOptions): WorkQueue {
       do {
         again = false;
         const disabled = await balance();
+        const pass = options.gate?.();
+        /** The work the gate holds, by id: passed over in this search. */
+        const waiting: number[] = [];
         for (;;) {
           const limit = await options.limit();
           const held = [...paused(), ...disabled];
+          const stopped = options.stoppedFloors?.() ?? [];
+          let only: number | undefined;
+          if (pass !== undefined) {
+            const next = await store.peekNext(limit, held, stopped, {
+              skip: waiting,
+            });
+            if (next === undefined) {
+              break;
+            }
+            const answer = await pass.check(next);
+            if (answer !== "start") {
+              waiting.push(next.id);
+              continue;
+            }
+            only = next.id;
+          }
           const item = await store.claimNext(
             limit,
             now(),
             held,
-            options.stoppedFloors?.() ?? [],
+            stopped,
+            only === undefined ? undefined : { only },
           );
           if (item === undefined) {
-            break;
+            if (only === undefined) {
+              break;
+            }
+            // It may no longer start, as when its Agent was paused since:
+            // look again, and give up on it when that finds it once more.
+            waiting.push(only);
+            continue;
           }
           // An Agent paused while the claim looked may hold what it found,
           // work queued since among it: a review round its Floor's newly
           // paused reviewer must do. Put it back, and look again.
           if (paused().some((id) => !held.includes(id))) {
-            await store.requeue(item.id);
+            await store.unclaim(item.id);
             continue;
           }
+          await pass?.started(item);
           launch(item, execute);
           await emitQueueLength(item.floorId, item.agentId);
         }
+        await pass?.end();
       } while (searchAgain());
     })()
       .catch(report)

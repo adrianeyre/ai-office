@@ -15,6 +15,7 @@ import {
   hookFailuresToTurnOff,
   hookTriggerText,
   issuePriorityLabels,
+  moneyInBoth,
   previewStopReasonText,
   recurringGoalFailuresToTurnOff,
   recurringGoalSkipText,
@@ -132,6 +133,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "pull_request.opened": "Pull request opened",
   "owner.comment": "Owner Comment",
   "pull_request.merged": "Pull request merged",
+  "release.published": "Release published",
   "pull_request.held_back": "Pull request held back",
   "merge_watch.broken": "Default branch broken",
   "merge_watch.check_rerun": "Check re-run",
@@ -366,6 +368,7 @@ export const eventTypeGroups: readonly {
       "pull_request.held_back",
     ],
   },
+  { label: "Releases", types: ["release.published"] },
   {
     label: "Merge Watch",
     types: [
@@ -563,13 +566,19 @@ export function changedByText(by: ChangedBy): string {
   }
 }
 
-/** A setting's key, for people: a Token Cap by its period. */
+/** A setting's key, for people: a Token Cap or Spend Cap by its period. */
 export const settingName = (key: string): string => {
   const cap = /^(?:issues\.(\d+)\.)?tokenCaps\.(daily|monthly)$/.exec(key);
   if (cap !== null) {
     return `${cap[1] === undefined ? "" : `#${cap[1]} `}${cap[2] ?? ""} Token Cap`;
   }
-  return key;
+  const spend = /^spendCaps\.(daily|monthly)$/.exec(key);
+  if (spend !== null) {
+    return `${spend[1] ?? ""} Spend Cap`;
+  }
+  return key === "spendCaps.unpricedModels"
+    ? "Models with no price under Spend Caps"
+    : key;
 };
 
 type SettingValue = Extract<ConfigChange, { before: unknown }>["before"];
@@ -590,6 +599,15 @@ export const settingValue = (value: SettingValue): string => {
   }
   if (Array.isArray(value)) {
     return value.length === 0 ? "none" : value.map(settingValue).join(", ");
+  }
+  // A Spend Cap, in the currency it was given in and US dollars.
+  const { amount, currency, limitUsd } = value;
+  if (
+    typeof amount === "number" &&
+    typeof currency === "string" &&
+    typeof limitUsd === "number"
+  ) {
+    return moneyInBoth(amount, currency, limitUsd);
   }
   const entries = Object.entries(value);
   return entries.length === 0
@@ -1193,6 +1211,8 @@ export function describeEvent(
       return `Issue #${String(event.issue)} "${event.title}" filed from Grilling Session ${String(event.sessionId)}, drafted by ${agent(event.agentId)}${event.blockedBy.length === 0 ? "" : `, blocked by ${event.blockedBy.map((number) => `#${String(number)}`).join(", ")}`}.`;
     case "pull_request.merged":
       return `Pull request #${String(event.pullRequest)} for #${String(event.issue)} merged by the GitHub App, ${event.by === "owner" ? "as the Owner approved it" : "as the Merge Policy allowed"}.`;
+    case "release.published":
+      return `${event.tag} released, as the Owner approved it, with ${String(event.pullRequests)} pull request${event.pullRequests === 1 ? "" : "s"}${event.anyway ? ", though a check on its commit had not passed" : ""}.`;
     case "pull_request.held_back": {
       const why = [
         ...(event.path === undefined || event.pattern === undefined

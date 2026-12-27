@@ -9,6 +9,7 @@ import {
 } from "@ai-office/events";
 import {
   defaultAutoRefreshSettings,
+  defaultHeadroomSettings,
   defaultComboSettings,
   defaultDecisionModelSettings,
   defaultGatewayRetrySettings,
@@ -34,6 +35,7 @@ import {
   defaultUsageThrottlingSettings,
   floorErrorCodes,
   type AutoRefreshSettings,
+  type HeadroomSettings,
   type ComboSettings,
   type DecisionModelSettings,
   retentionRules,
@@ -137,6 +139,9 @@ export interface OfficeSettingsStore {
   promptCacheTtl(): Promise<Exclude<PromptCacheTtl, "as_sent"> | undefined>;
   setPromptCacheTtl(ttl: PromptCacheTtl, at: Date): Promise<void>;
   /** Whether auto-refresh is on; undefined if never set. */
+  /** Whether the Headroom Check is on; undefined until the Owner chooses. */
+  headroomCheck(): Promise<boolean | undefined>;
+  setHeadroomCheck(enabled: boolean, at: Date): Promise<void>;
   gatewayAutoRefresh(): Promise<boolean | undefined>;
   setGatewayAutoRefresh(enabled: boolean, at: Date): Promise<void>;
   /** Whether Combos are on; undefined if never set. */
@@ -216,6 +221,7 @@ export function memoryOfficeSettingsStore(): OfficeSettingsStore {
   let retries: Partial<GatewayRetrySettings> = {};
   let throttling: Partial<UsageThrottlingSettings> = {};
   let cacheTtl: Exclude<PromptCacheTtl, "as_sent"> | undefined;
+  let headroomCheck: boolean | undefined;
   let autoRefresh: boolean | undefined;
   let combos: boolean | undefined;
   let keepAlive: Partial<PromptCacheKeepAliveSettings> = {};
@@ -277,6 +283,11 @@ export function memoryOfficeSettingsStore(): OfficeSettingsStore {
     promptCacheTtl: () => Promise.resolve(cacheTtl),
     setPromptCacheTtl(ttl) {
       cacheTtl = ttl === "as_sent" ? undefined : ttl;
+      return Promise.resolve();
+    },
+    headroomCheck: () => Promise.resolve(headroomCheck),
+    setHeadroomCheck(enabled) {
+      headroomCheck = enabled;
       return Promise.resolve();
     },
     gatewayAutoRefresh: () => Promise.resolve(autoRefresh),
@@ -610,6 +621,20 @@ export function databaseOfficeSettingsStore(db: Database): OfficeSettingsStore {
         gatewayPromptCacheTtl: ttl === "as_sent" ? null : ttl,
         updatedAt: at,
       };
+      await db
+        .insert(officeSettings)
+        .values({ id: 1, ...values })
+        .onConflictDoUpdate({ target: officeSettings.id, set: values });
+    },
+    async headroomCheck() {
+      const [row] = await db
+        .select({ enabled: officeSettings.headroomCheck })
+        .from(officeSettings)
+        .where(eq(officeSettings.id, 1));
+      return row?.enabled ?? undefined;
+    },
+    async setHeadroomCheck(enabled, at) {
+      const values = { headroomCheck: enabled, updatedAt: at };
       await db
         .insert(officeSettings)
         .values({ id: 1, ...values })
@@ -1005,6 +1030,13 @@ export interface OfficeSettings {
   setPromptCacheSettings(
     settings: PromptCacheSettings,
   ): Promise<PromptCacheSettings>;
+  /**
+   * Whether an issue waits until there is room for it (Capacity and
+   * forecasts PRD, FR-235): on until the Owner turns it off.
+   */
+  headroomSettings(): Promise<HeadroomSettings>;
+  /** Turns the Headroom Check on or off, recording that it changed. */
+  setHeadroomSettings(settings: HeadroomSettings): Promise<HeadroomSettings>;
   /** Whether the Gateway auto-refreshes usage windows (FR-39): off until set. */
   autoRefreshSettings(): Promise<AutoRefreshSettings>;
   /** Turns auto-refresh on or off, recording that it changed. */
@@ -1355,6 +1387,28 @@ export function createOfficeSettings(options: {
         );
       }
       return { ttl: settings.ttl };
+    },
+
+    async headroomSettings() {
+      return {
+        headroomCheck:
+          (await store.headroomCheck()) ??
+          defaultHeadroomSettings.headroomCheck,
+      };
+    },
+
+    async setHeadroomSettings({ headroomCheck }) {
+      const current =
+        (await store.headroomCheck()) ?? defaultHeadroomSettings.headroomCheck;
+      await store.setHeadroomCheck(headroomCheck, now());
+      if (current !== headroomCheck) {
+        await events.publish(
+          configChanged({ scope: "office" }, [
+            settingChange("headroomCheck", current, headroomCheck),
+          ]),
+        );
+      }
+      return { headroomCheck };
     },
 
     async autoRefreshSettings() {

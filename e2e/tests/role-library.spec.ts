@@ -1,6 +1,11 @@
 import { agentListSchema } from "@ai-office/shared";
 
-import { expect, signIn, test } from "../support/office.ts";
+import {
+  expect,
+  signIn,
+  startWithoutAiAccounts,
+  test,
+} from "../support/office.ts";
 
 // The Role library's admin (PRD FR-98, FR-65, FR-10), in a real browser
 // against the built app, Postgres and the test's fake GitHub: a proofreader
@@ -21,6 +26,7 @@ test("makes a proofreader Role, adds a proofreader Agent to a Floor, then edits 
   office.github.installRepository("adrianeyre/web-shop");
   await office.setUp();
   await signIn(page);
+  await startWithoutAiAccounts(page, office);
   await page.getByRole("link", { name: "General Settings" }).click();
   await page.getByRole("link", { name: "Open the Role library" }).click();
   await expect(

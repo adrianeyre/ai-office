@@ -1479,7 +1479,7 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
             agent,
             issue.number,
             "capped",
-            `${agent.name} was paused at its Token Cap`,
+            `${agent.name} was paused at a Token Cap or Spend Cap`,
           ).catch(report);
         }
         return "requeued";

@@ -708,6 +708,22 @@ export {
   type UsageTallyOptions,
 } from "./caps/tally.ts";
 export {
+  createSpendCaps,
+  SpendCapError,
+  type ReachedSpendCap,
+  type SpendCapRefusal,
+  type SpendCapService,
+  type SpendCapsOptions,
+} from "./caps/spend-caps.ts";
+export {
+  databaseSpendCapStore,
+  memorySpendCapStore,
+  type SpendCapPause,
+  type SpendCapRecord,
+  type SpendCapStore,
+} from "./caps/spend-store.ts";
+export type { Spending } from "./caps/spend-ledger.ts";
+export {
   skillDirectories,
   skillMounts,
   writeSkills,
@@ -792,6 +808,18 @@ export {
   type RecurringGoalRunRecord,
   type RecurringGoalStore,
 } from "./recurring-goals/store.ts";
+export {
+  createReleases,
+  ReleaseError,
+  type Releases,
+  type ReleasesOptions,
+} from "./releases/releases.ts";
+export {
+  databaseReleaseStore,
+  memoryReleaseStore,
+  type ReleaseRecord,
+  type ReleaseStore,
+} from "./releases/store.ts";
 export {
   createScorecardRecorder,
   type IssueUsage,
@@ -1499,6 +1527,35 @@ export {
   type FloorSecretValue,
   type SandboxStage,
 } from "./sandbox/environment.ts";
+export {
+  createCapacity,
+  type Capacity,
+  type CapacityOptions,
+} from "./capacity/capacity.ts";
+export {
+  createEstimates,
+  levelOf,
+  type Estimates,
+  type Levels,
+  type UsualStage,
+  type UsualWork,
+} from "./capacity/estimates.ts";
+export {
+  createForecasts,
+  type Forecasts,
+  type ForecastsOptions,
+  type TimeSpent,
+} from "./capacity/forecast.ts";
+export { headroomNoticeTitle, type CapacityGate } from "./capacity/gate.ts";
+export type { AgentAvailability } from "./capacity/headroom.ts";
+export {
+  databaseCapacityStore,
+  memoryCapacityStore,
+  type CapacityStore,
+  type StartedAnyway,
+  type WaitingIssue,
+} from "./capacity/store.ts";
+export type { WorkHoursService } from "./capacity/work-hours.ts";
 export {
   createSecurityAlerts,
   maxFiledPerReading,

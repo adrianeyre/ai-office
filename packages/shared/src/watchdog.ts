@@ -25,6 +25,7 @@ export const forbiddenManagerActions = [
   "merge",
   "change_repository_settings",
   "raise_cap",
+  "raise_spend_cap",
 ] as const;
 export type ForbiddenManagerAction = (typeof forbiddenManagerActions)[number];
 

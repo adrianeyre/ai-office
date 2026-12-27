@@ -217,6 +217,46 @@ describe("the Overview page", () => {
     ).toBeDefined();
   });
 
+  it("says what holds queued work, with Start anyway (FR-234, FR-239)", async () => {
+    const { state, posts } = stubServer();
+    const [running, queued] = state.now.work;
+    if (running === undefined || queued === undefined) {
+      throw new Error("Two pieces of work are seeded.");
+    }
+    state.now = {
+      ...state.now,
+      work: [
+        running,
+        {
+          ...queued,
+          held: {
+            by: "work_hours",
+            opens: "2100-01-04T19:00:00.000Z",
+            timeZone: "Europe/London",
+          },
+        },
+      ],
+    };
+    renderAt("/overview");
+    expect(
+      await screen.findByText(/^Waiting for Work Hours: opens .*19:00/),
+    ).toBeTruthy();
+    await screen.findByRole("button", { name: "Start #9 anyway" });
+    await vi.waitFor(() => {
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", {
+          name: "Start #9 anyway",
+        }).disabled,
+      ).toBe(false);
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Start #9 anyway" }),
+    );
+    await vi.waitFor(() => {
+      expect(posts).toEqual(["/api/floors/blog/issues/9/start-anyway"]);
+    });
+  });
+
   it("marks scheduled work, saying when it waits behind the Owner's (FR-177)", async () => {
     const { state } = stubServer();
     const [running, queued] = state.now.work;

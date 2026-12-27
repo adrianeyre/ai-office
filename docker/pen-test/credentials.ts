@@ -122,6 +122,7 @@ export interface CredentialStores {
     AuthStore,
     | "passwordHash"
     | "ownerPasswords"
+    | "passkeys"
     | "addOwnerPassword"
     | "deleteOwnerPassword"
   >;
@@ -234,7 +235,7 @@ export interface Revocation {
   /** One line per credential revoked, by name and id. */
   readonly revoked: string[];
   /**
-   * Owner passwords and Owner tools' keys made since the package was
+   * Owner passwords, Passkeys and Owner tools' keys made since the package was
    * minted, which are not the package's: what the red team may have made
    * with it (H5), for the Owner to look at.
    */
@@ -281,6 +282,9 @@ export async function revokeCredentials(
               !ours.has(id) && createdAt.getTime() >= since,
           )
           .map(({ id, name }) => `the Owner password "${name}" (${id})`),
+        ...(await stores.auth.passkeys())
+          .filter(({ createdAt }) => createdAt.getTime() >= since)
+          .map(({ id, name }) => `the Passkey "${name}" (${id})`),
         ...(await stores.gatewayKeys.list())
           .filter(
             ({ id, kind, createdAt }) =>

@@ -115,6 +115,8 @@ export interface CostEstimator {
 export interface Pricing extends CostEstimator {
   /** Reads the published prices and overrides; until then, only the table's. */
   load(): Promise<void>;
+  /** Whether a Model has a price, so what it costs can be counted. */
+  hasPrice(model: string | null): boolean;
   /** Every Model with a price, by name. */
   list(): PriceInfo[];
   /** Sets the Owner's price for a Model, which wins over every other. */
@@ -209,6 +211,8 @@ export function createPricing(options: PricingOptions): Pricing {
       const found = model === null ? undefined : info(model);
       return found === undefined ? null : estimateCost(found.price, usage);
     },
+
+    hasPrice: (model) => model !== null && info(model) !== undefined,
 
     list() {
       const models = new Set([

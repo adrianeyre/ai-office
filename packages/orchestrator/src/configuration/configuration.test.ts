@@ -114,6 +114,8 @@ async function configure(source: Office): Promise<void> {
   });
   await settings.setSandboxSettings({ concurrencyLimit: 5 });
   await settings.setRequestBodiesSettings({ store: false });
+  // Capacity and forecasts PRD, FR-235.
+  await settings.setHeadroomSettings({ headroomCheck: false });
   await settings.setLoadBalancingSettings({
     strategy: "least_used",
     sessionWindowMinutes: 120,
@@ -147,6 +149,22 @@ async function configure(source: Office): Promise<void> {
     { daily: 2_000_000, monthly: 40_000_000 },
     at,
   );
+  // Spend Caps (Capacity and forecasts PRD, FR-244): the Office's and
+  // web-shop's, at the rates of the days they were set.
+  for (const cap of [
+    { floorId: null, period: "monthly", amount: 100, limitUsd: 125 },
+    { floorId: "web-shop", period: "daily", amount: 5, limitUsd: 6.5 },
+  ] as const) {
+    await stores.spendCaps.putCap({
+      ...cap,
+      currency: "GBP",
+      setAt: at,
+      warnedPeriod: null,
+      reachedPeriod: null,
+      noticeId: null,
+    });
+  }
+  await stores.spendCaps.setUnpricedModels(true, at);
   await stores.aiProviders.setDefaultModel("ChatGPT", "gpt-5.5", at);
   await source.prices.set("claude-opus-5-5", {
     input: 4,
@@ -228,6 +246,11 @@ async function configure(source: Office): Promise<void> {
     tokenCaps: { daily: 1_000_000, monthly: null },
     concurrencyLimit: 2,
     priority: 3,
+    // Work Hours, one opening past midnight (FR-236).
+    workHours: [
+      { day: 5, from: "19:00", to: "07:00" },
+      { day: 6, from: "09:00", to: "12:00" },
+    ],
     planApproval: false,
     freshStartThreshold: 90,
     gitIdentity: { name: "Web Shop", email: "shop@company.example" },
@@ -645,6 +668,14 @@ const cases: Case[] = [
         previewCommand: "",
         previewPort: null,
       });
+      expect(exported.office.spendCaps).toEqual([
+        { period: "monthly", amount: 100, currency: "GBP", limitUsd: 125 },
+      ]);
+      expect(exported.office.spendUnpricedModels).toBe(true);
+      expect(floor("web-shop")?.spendCaps).toEqual([
+        { period: "daily", amount: 5, currency: "GBP", limitUsd: 6.5 },
+      ]);
+      expect(floor("blog")?.spendCaps).toEqual([]);
       expect(floor("web-shop")?.agents).toHaveLength(5);
       // Fresh Start thresholds (FR-86): the Floor's, and an Agent's own.
       expect(floor("web-shop")?.freshStartThreshold).toBe(90);
@@ -654,6 +685,14 @@ const cases: Case[] = [
         "migrations/**",
       ]);
       expect(floor("web-shop")?.changedLinesLimit).toBe(500);
+      // The Headroom Check's switch (FR-235), and Work Hours (FR-236), off
+      // unless set.
+      expect(exported.office.headroom).toEqual({ headroomCheck: false });
+      expect(floor("web-shop")?.workHours).toEqual([
+        { day: 5, from: "19:00", to: "07:00" },
+        { day: 6, from: "09:00", to: "12:00" },
+      ]);
+      expect(floor("blog")?.workHours).toBeNull();
       // Proofs (FR-152): on for it, off for a Floor that never set it.
       expect(floor("web-shop")?.proofsRequired).toBe(true);
       expect(floor("blog")?.proofsRequired).toBe(false);
@@ -930,6 +969,78 @@ const cases: Case[] = [
       expect(text).not.toMatch(
         /"(credential|password|passwordHash|secret|totp\w*|token|accessToken|refreshToken|key|keyHash|apiKey)"\s*:/i,
       );
+    },
+  ],
+  [
+    "sets Spend Caps at the limits they were exported with, in config.changed events, and removes none the document lacks",
+    async (source, target) => {
+      await configure(source);
+      const exported = asFile(await source.configuration.export());
+      await target.configuration.import(exported);
+      // This Office's monthly cap was reached; the document's is another.
+      const [monthly] = await target.stores.spendCaps.caps();
+      if (monthly === undefined) {
+        throw new Error("The Office's cap was not imported.");
+      }
+      await target.stores.spendCaps.putCap({
+        ...monthly,
+        warnedPeriod: monthly.setAt,
+        reachedPeriod: monthly.setAt,
+      });
+      const before = (await target.bus.eventsAfter(0)).at(-1)?.id ?? 0;
+      const changed: Configuration = {
+        ...exported,
+        office: {
+          ...exported.office,
+          spendCaps: [
+            { period: "monthly", amount: 200, currency: "GBP", limitUsd: 240 },
+          ],
+          spendUnpricedModels: false,
+        },
+        floors: exported.floors.map((floor) => ({ ...floor, spendCaps: [] })),
+      };
+      const applied = await target.configuration.import(changed);
+      expect(
+        applied?.changes.map(({ area, subject, action, fields }) => [
+          area,
+          subject,
+          action,
+          fields,
+        ]),
+      ).toEqual([
+        ["spend_cap", "the Office", "change", ["monthly"]],
+        ["office", "spendUnpricedModels", "change", expect.any(Array)],
+      ]);
+      expect(await target.stores.spendCaps.caps()).toEqual([
+        expect.objectContaining({
+          floorId: null,
+          amount: 200,
+          limitUsd: 240,
+          // Changed, it starts afresh.
+          warnedPeriod: null,
+          reachedPeriod: null,
+        }),
+        expect.objectContaining({ floorId: "web-shop", limitUsd: 6.5 }),
+      ]);
+      expect(
+        (await target.bus.eventsAfter(before)).map(({ event }) => event),
+      ).toEqual([
+        expect.objectContaining({
+          type: "config.changed",
+          keys: ["spendCaps.monthly"],
+          changes: [
+            expect.objectContaining({
+              before: { amount: 100, currency: "GBP", limitUsd: 125 },
+              after: { amount: 200, currency: "GBP", limitUsd: 240 },
+            }),
+          ],
+        }),
+        expect.objectContaining({
+          type: "config.changed",
+          keys: ["spendCaps.unpricedModels"],
+        }),
+        expect.objectContaining({ keys: ["configuration.imported"] }),
+      ]);
     },
   ],
   [

@@ -98,7 +98,7 @@ export const newNoticeSchema = z.strictObject({
    * an MCP Server's tool would be called with (MCP Servers PRD, FR-295).
    */
   details: z.string().max(400_000).optional(),
-  /** Its one-click actions; an info Notice has none. */
+  /** Its one-click actions; an info Notice's need nothing of the Owner. */
   actions: z.array(noticeActionSchema).max(4).default([]),
 });
 export type NewNotice = z.input<typeof newNoticeSchema>;

@@ -11,10 +11,28 @@ import { buildApp } from "../app.ts";
 import { createLogger } from "../logger.ts";
 import { signIn, testEncryptor, testSessionSecret } from "../test-support.ts";
 import { hashPassword, verifyPassword } from "./password.ts";
-import { databaseAuthStore, memoryAuthStore, type AuthStore } from "./store.ts";
+import {
+  databaseAuthStore,
+  memoryAuthStore,
+  type AuthStore,
+  type PasskeyRecord,
+} from "./store.ts";
 import { hashRecoveryCode, sealTotpSecret } from "./totp.ts";
 
 const password = "Tr0ub4dor&3x-postgres";
+
+const passkey = (id: string): PasskeyRecord => ({
+  id,
+  name: `Passkey ${id}`,
+  credentialId: `credential-${id}`,
+  publicKey: "cHVibGljLWtleQ",
+  signCount: 0,
+  transports: ["internal", "hybrid"],
+  rpId: "office.example",
+  passwordId: null,
+  createdAt: new Date("2026-10-08T12:00:00.000Z"),
+  lastUsedAt: null,
+});
 
 describe("databaseAuthStore against Postgres 18", () => {
   postgresTest("has no password until one is created", async ({ database }) => {
@@ -131,6 +149,102 @@ describe("databaseAuthStore against Postgres 18", () => {
   );
 
   postgresTest(
+    "keeps the Owner's Passkeys, up to a limit however many are added at once (FR-394)",
+    async ({ database }) => {
+      const store = databaseAuthStore(database.db);
+      await store.createPasswordHash(await hashPassword(password));
+      expect(await store.passkeys()).toEqual([]);
+      expect(await store.addPasskey(passkey("a"), 3)).toBe("added");
+      expect(await store.passkeys()).toEqual([passkey("a")]);
+      expect(await store.findPasskey("credential-a")).toEqual(passkey("a"));
+      expect(await store.findPasskey("credential-b")).toBeUndefined();
+      expect(
+        await store.addPasskey(
+          { ...passkey("b"), credentialId: "credential-a" },
+          3,
+        ),
+      ).toBe("exists");
+      const added = await Promise.all(
+        ["b", "c", "d", "e"].map((id) => store.addPasskey(passkey(id), 3)),
+      );
+      expect(added.sort()).toEqual(["added", "added", "full", "full"]);
+      expect(await store.passkeys()).toHaveLength(3);
+      expect(await store.renamePasskey("a", "Phone")).toEqual({
+        ...passkey("a"),
+        name: "Phone",
+      });
+      expect(await store.renamePasskey("z", "Phone")).toBeUndefined();
+    },
+  );
+
+  postgresTest(
+    "accepts a Passkey's signature counter only once it grows, one of several at once (FR-400)",
+    async ({ database }) => {
+      const store = databaseAuthStore(database.db);
+      const at = new Date("2026-10-09T12:00:00.000Z");
+      await store.addPasskey(passkey("a"), 3);
+      // One that keeps no counter always gives 0.
+      expect(await store.usePasskey("a", 0, at)).toBe(true);
+      expect(await store.usePasskey("a", 0, at)).toBe(true);
+      const used = await Promise.all(
+        [5, 5, 5].map((signCount) => store.usePasskey("a", signCount, at)),
+      );
+      expect(used.filter(Boolean)).toHaveLength(1);
+      for (const signCount of [0, 4, 5]) {
+        expect(await store.usePasskey("a", signCount, at)).toBe(false);
+      }
+      expect(await store.findPasskey("credential-a")).toMatchObject({
+        signCount: 5,
+        lastUsedAt: at,
+      });
+      expect(await store.usePasskey("z", 6, at)).toBe(false);
+    },
+  );
+
+  postgresTest(
+    "ends a removed Passkey's sessions, and removes a removed password's Passkeys",
+    async ({ database }) => {
+      const store = databaseAuthStore(database.db);
+      const createdAt = new Date("2026-10-08T12:00:00.000Z");
+      const expiresAt = new Date("2026-10-15T12:00:00.000Z");
+      await store.addOwnerPassword({
+        id: "sam",
+        name: "Sam",
+        nickname: "",
+        timeZone: "Europe/London",
+        passwordHash: await hashPassword(password),
+        createdAt,
+        lastUsedAt: null,
+      });
+      await store.addPasskey(passkey("a"), 3);
+      await store.addPasskey({ ...passkey("b"), passwordId: "sam" }, 3);
+      await store.createSession({ id: "typed", createdAt, expiresAt });
+      await store.createSession({
+        id: "by-a",
+        createdAt,
+        expiresAt,
+        passkeyId: "a",
+      });
+      await store.createSession({
+        id: "by-b",
+        createdAt,
+        expiresAt,
+        passkeyId: "b",
+        passwordId: "sam",
+      });
+      expect(await store.findSession("by-a")).toMatchObject({ passkeyId: "a" });
+      expect(await store.deletePasskey("a")).toBe(true);
+      expect(await store.deletePasskey("a")).toBe(false);
+      expect(await store.findSession("by-a")).toBeUndefined();
+      expect(await store.findSession("by-b")).toBeDefined();
+      expect(await store.deleteOwnerPassword("sam")).toBe(true);
+      expect(await store.passkeys()).toEqual([]);
+      expect(await store.findSession("by-b")).toBeUndefined();
+      expect(await store.findSession("typed")).toBeDefined();
+    },
+  );
+
+  postgresTest(
     "replaces an Owner password, and ends only the sessions it began (A1-9)",
     async ({ database }) => {
       const store = databaseAuthStore(database.db);
@@ -200,6 +314,7 @@ describe("databaseAuthStore against Postgres 18", () => {
       ...session("a", "2026-10-15T12:00:00.000Z"),
       gatewayKeyId: null,
       passwordId: null,
+      passkeyId: null,
       // Not used since it began: the idle timeout counts from createdAt (A1-8).
       lastSeenAt: null,
     });

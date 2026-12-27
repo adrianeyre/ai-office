@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { workHoursSchema } from "./work-hours.ts";
+
 import {
   alertSeveritiesSchema,
   defaultAlertSeverities,
@@ -223,6 +225,11 @@ export const floorSettingsSchema = z.object({
    */
   hourlyStatusUpdates: z.boolean(),
   /**
+   * The hours in which its Agents may start work (Capacity and forecasts
+   * PRD, FR-236), in the Office's time zone; null for any time.
+   */
+  workHours: workHoursSchema,
+  /**
    * The Context Usage, in percent, at which a sandbox Agent makes a Fresh
    * Start (FR-86); an Agent's own overrides it.
    */
@@ -270,6 +277,7 @@ export const defaultFloorSettings = {
   mostAgents: defaultMostAgents,
   spinOffFromChat: true,
   hourlyStatusUpdates: true,
+  workHours: null,
   freshStartThreshold: defaultFreshStartThreshold,
   learnFromCorrections: true,
   correctionsDay: defaultCorrectionsDay,

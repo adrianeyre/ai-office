@@ -338,6 +338,10 @@ _Avoid_: Protected path, sensitive file, CODEOWNERS
 How the work of each Agent, Role and Model has turned out: issues merged, rounds needed, failures, stalls, hand-offs to the Owner and what each merged issue cost. Work counts toward the Model that actually served it.
 _Avoid_: Leaderboard, performance, stats
 
+**Release**:
+A version of a Floor's repository that AI Office tags and publishes on GitHub once the Owner approves the version and notes it proposed.
+_Avoid_: Deploy, publish, ship
+
 **Known Bug**:
 A bug a past pull request is known to have had when it was reviewed, kept with its file and line so that reviewer Models can be tried on it.
 _Avoid_: Seeded bug, benchmark, golden bug
@@ -347,6 +351,10 @@ Running reviewer Models over the same past pull requests, to compare which Known
 _Avoid_: Benchmark, eval, test run
 
 ## Safekeeping
+
+**Passkey**:
+A credential on the Owner's phone, computer or security key that signs the Owner in without a password or a code. It works only at the address it was made for.
+_Avoid_: Fingerprint, WebAuthn key, security key (one place a Passkey may live)
 
 **Backup**:
 An encrypted copy of AI Office's whole database, made daily, kept where the Owner chooses, and shown to restore.

@@ -361,7 +361,7 @@ describe("the prompts", () => {
 
   it("names why a flow's Agent was paused", () => {
     expect(pauseReason("Ada", { kind: "token_cap" })).toBe(
-      "Ada was paused at its Token Cap",
+      "Ada was paused at a Token Cap or Spend Cap",
     );
     expect(pauseReason("Ada", { kind: "fresh_starts", count: 3 })).toBe(
       "Ada was paused after 3 Fresh Starts",

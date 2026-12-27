@@ -6,6 +6,7 @@ import { CombosCard } from "./combos-card.tsx";
 import { DecisionModelCard } from "./decision-model-card.tsx";
 import { SettingsPlace } from "./found-in-search.tsx";
 import { GatewayKeysCard } from "./gateway-keys-card.tsx";
+import { HeadroomCheckCard } from "./headroom-check-card.tsx";
 import { KeepAliveCard } from "./keep-alive-card.tsx";
 import { LoadBalancingCard } from "./load-balancing-card.tsx";
 import { ModelMappingsCard } from "./model-mappings-card.tsx";
@@ -13,6 +14,7 @@ import { ModelPricesCard } from "./model-prices-card.tsx";
 import { OutboundProxyCard } from "./outbound-proxy-card.tsx";
 import { RequestBodiesCard } from "./request-bodies-card.tsx";
 import { RetriesCard } from "./retries-card.tsx";
+import { SpendCapsCard } from "./spend-caps.tsx";
 import { TokenCapsCard } from "./token-caps.tsx";
 import { UsageThrottlingCard } from "./usage-throttling-card.tsx";
 
@@ -88,6 +90,12 @@ export function AiSettingsPage({
       </SettingsPlace>
       <SettingsPlace id="token-caps">
         <TokenCapsCard />
+      </SettingsPlace>
+      <SettingsPlace id="headroom-check">
+        <HeadroomCheckCard />
+      </SettingsPlace>
+      <SettingsPlace id="spend-caps">
+        <SpendCapsCard />
       </SettingsPlace>
     </section>
   );

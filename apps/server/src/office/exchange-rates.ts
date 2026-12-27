@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
+import { usdRate, type CurrencySettings } from "@ai-office/shared";
 import { z } from "zod";
 
 // The day's exchange rates, for showing costs (kept in US dollars) in the
@@ -129,5 +130,23 @@ export function officeCostFormat(
       currency: code,
     });
     return (usd) => format.format(usd * (rate ?? 1));
+  };
+}
+
+/**
+ * The office's currency, and what one US dollar is worth in it now: the
+ * Owner's own rate or the day's; undefined while neither is known.
+ */
+export async function officeRate(
+  settings: CurrencySettings,
+  exchangeRates: ExchangeRates,
+): Promise<{ readonly currency: string; readonly rate: number | undefined }> {
+  const rates =
+    settings.currency === "USD" || settings.manualRate !== null
+      ? null
+      : ((await exchangeRates.current())?.rates ?? null);
+  return {
+    currency: settings.currency,
+    rate: usdRate({ ...settings, rates }),
   };
 }

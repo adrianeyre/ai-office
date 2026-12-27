@@ -517,7 +517,8 @@ Without one, pages redirect to `/login` and API routes answer `401`.
   images, and WebAssembly for the model decoder), never other sites'
   images, and lets no site frame it (`frame-ancestors 'none'`);
   `X-Frame-Options: DENY`; `X-Content-Type-Options: nosniff`;
-  `Referrer-Policy: same-origin`; and, when `PUBLIC_URL` is https (or the
+  `Referrer-Policy: same-origin`; `Permissions-Policy`, which keeps
+  passkeys to AI Office's own pages; and, when `PUBLIC_URL` is https (or the
   proxy says the request was), `Strict-Transport-Security:
   max-age=31536000`. A page's policy allows its own inline scripts by
   their SHA-256 hashes, worked out from `index.html` as it is served; a
@@ -539,29 +540,34 @@ Without one, pages redirect to `/login` and API routes answer `401`.
 - `POST /api/login/api-key` with `{"key":"…"}` starts one too, with an
   API key that has UI access, and asks for no second factor (see
   [API Key Management](ai-gateway.md#api-key-management)).
+- **A passkey** starts one too, with a fingerprint, a face or a security
+  key in place of the password and any code: `POST
+  /api/login/passkey/options` gives a challenge, and `POST
+  /api/login/passkey` takes the signed answer. See [Passkeys](#passkeys).
 - `GET /api/session` returns the session's `csrfToken` and `expiresAt`.
   Every state-changing request on a signed-in route must send the token in
   `x-csrf-token`, and a state-changing request from another site
   (`Origin` or `Sec-Fetch-Site`) is refused on every route.
 - `POST /api/logout` ends this session; `POST /api/logout/everywhere` ends
   every session ("sign out everywhere"). Ending sessions removes no
-  password and no API key, so it answers with what still signs in
-  (`{"sessionsEnded", "stillSignIn": {"passwords", "apiKeys"}}`, by name),
+  password, passkey or API key, so it answers with what still signs in
+  (`{"sessionsEnded", "stillSignIn": {"passwords", "passkeys",
+  "apiKeys"}}`, by name),
   and the login page shows it, so the Owner can remove what they do not
   recognise.
 - A change that adds a way to sign in, or to the [Backups](#backups)
   settings, needs a **fresh proof of the Owner**, not just a session: adding
-  an Owner password, making an API key with UI access (or giving a key UI
-  access, or enabling such a key again), turning TOTP on, and saving the
-  Backups settings each take `currentPassword` (one of the Owner's
-  passwords) and, when TOTP is on, `code`. A session begun with an API key
-  cannot give one (`403 proof_required`). So a stolen session cannot leave
-  itself a way back in that outlives sign-out-everywhere. Each proof is a
-  guess at the Owner's password, so it counts against the same per-client
-  limit as sign-ins (a wrong one is `422 wrong_password` or `wrong_code`,
-  then `429`), and is recorded as a sign-in attempt is: in `sign_in_events`,
-  and a wrong one as `sign_in.failed` in the Activity Feed (a right one is
-  no sign-in, so it is not announced).
+  an Owner password or a passkey (and removing a passkey), making an API key
+  with UI access (or giving a key UI access, or enabling such a key
+  again), turning TOTP on, and saving the Backups settings each take `currentPassword` (one of the
+  Owner's passwords) and, when TOTP is on, `code`. A session begun with an
+  API key cannot give one (`403 proof_required`). So a stolen session
+  cannot leave itself a way back in that outlives sign-out-everywhere.
+  Each proof is a guess at the Owner's password, so it counts against the
+  same per-client limit as sign-ins (a wrong one is `422 wrong_password`
+  or `wrong_code`, then `429`), and is recorded as a sign-in attempt is:
+  in `sign_in_events`, and a wrong one as `sign_in.failed` in the
+  Activity Feed (a right one is no sign-in, so it is not announced).
 - **Any Owner password can be replaced**, the first's included, so a
   leaked one can be retired: `PUT /api/owner-passwords/:id` (`first` for
   the first) with `password` takes a fresh proof of that password itself
@@ -605,13 +611,75 @@ Without one, pages redirect to `/login` and API routes answer `401`.
   `config.changed` in the `security` scope, naming the change and never a
   password, secret or code: `ownerPasswords.firstSet` (setup),
   `ownerPasswords.added`, `ownerPasswords.replaced`,
-  `ownerPasswords.removed`, `totp.enabled` and
-  `totp.disabled`. API keys that sign in are there too, as
+  `ownerPasswords.removed`, `totp.enabled`, `totp.disabled`, and
+  `passkeys.added`, `passkeys.renamed` and `passkeys.removed` (with the
+  passkey's name, never its key). API keys that sign in are there too, as
   `gatewayKeys.*` in the `gateway` scope.
 - Each route declares its access (`config.access` in Fastify); one that
   declares nothing needs a session. A test fails when a route is added
   without a declaration, or exempts itself without being on its list
   (`apps/server/src/auth/route-access.test.ts`).
+
+### Passkeys
+
+A **passkey** signs you in with a fingerprint, a face, a PIN or a security
+key. It cannot be guessed, used on another site or given to a look-alike
+page. **API Key Management** (`/api-keys`) lists yours, below the Owner
+passwords:
+
+- **Add a passkey** takes a name for it (such as "My phone") and your
+  current password, with a code from your authenticator app when TOTP is
+  on. Your browser then asks where to keep it: this device, your phone or
+  a security key. You can have up to 20. A session begun with an API key
+  cannot add or remove one.
+- **Signing in:** choose **Sign in with a passkey** on the sign-in page.
+  Nothing is typed. The device must check it is you, so a passkey is two
+  factors already and **no authenticator code is asked for**, even with
+  TOTP on. The session is the same as a password's.
+- **Each passkey** shows when it was added, when it was last used and the
+  address it was made for. **Rename** it at any time. **Remove** asks for
+  your current password (and code) and signs out every session it began.
+  Your device may still offer a removed passkey: delete it there too.
+- **Passwords always work.** Password sign-in cannot be turned off, so
+  losing or removing every passkey never locks you out.
+- **Whose it is.** When several people sign in, each with an [Owner
+  password](floors-and-agents.md#the-owners-passwords) of their own, a
+  passkey belongs to whoever's password confirmed it, and signs in as
+  them. Removing their password removes their passkeys. Changing a password
+  signs out their sessions, those a passkey began included, but keeps the
+  passkeys: if the password leaked, check the list for any you do not know.
+
+**Where they work.** Browsers tie a passkey to the host in `PUBLIC_URL`,
+and allow them only over HTTPS, or at `localhost`. They do not work at a
+bare IP address. When AI Office's address cannot have them, or you opened it
+at another address, the card says so. Only `PUBLIC_URL` counts, never the
+address a request was sent to, so set it to the address you really use.
+
+**If AI Office's address changes**, the passkeys made for the old one are
+kept, and listed as "made for old.example". They cannot sign in at the new
+address. Sign in with your password there, and add new ones. If the old
+address returns, its passkeys work again. Changing only the port, or from
+`http` to `https`, keeps the host, so they carry on working.
+
+**What is refused.** Each challenge is random, works once (whether or not
+it succeeds) for five minutes, only in the browser (or, when adding one, the
+session) it was given to, and only for what it was given for. AI Office
+refuses a response that was changed, was made for another address, did not
+check it was you, or comes from a copy whose signature counter went
+backwards. Every refusal reads the same (`401 passkey_refused`, or
+`sign_in_expired` when its challenge is gone); the server's log says which
+check failed. A refusal counts against the same limit as a wrong password
+and is recorded with them.
+
+**What is kept:** each passkey's name, public key, signature counter and
+address, in `passkeys`. The private key never leaves your device.
+
+**API:** `GET /api/passkeys`; `POST /api/passkeys/options` with
+`{"currentPassword"}` and `"code"` when TOTP is on, then `POST
+/api/passkeys` with `{"name", "response"}`; `PUT /api/passkeys/:id` with
+`{"name"}`; `POST /api/passkeys/:id/remove` with the same proof. `409
+passkeys_unavailable` says why the address cannot have them. `GET
+/api/session` gives the `passkeyId` that signed in, if one did.
 
 ## Storage
 
@@ -857,8 +925,8 @@ moved, copied or rebuilt.
 
 - **What is in it:** the office's settings (Git identity, intake,
   sandboxes, body storage, load balancing, retries, usage throttling, the
-  prompt-cache TTL, Token Caps, retention and [Previews](issue-pipeline.md#previews)),
-  each AI Provider's default
+  prompt-cache TTL, Token Caps, [Spend Caps](ai-gateway.md#spend-caps) (at
+  their limits in US dollars, whatever the rate now), the [Headroom Check](issue-pipeline.md#the-headroom-check) retention and [Previews](issue-pipeline.md#previews)), each AI Provider's default
   Model, the Owner's Model prices, the [MCP Servers](ai-gateway.md#mcp-servers)
   with their tools' settings, the office-wide memory, the Skill
   library with each Skill's files, the Role library (every Role, built in,
@@ -868,8 +936,8 @@ moved, copied or rebuilt.
   with each one's files (the built-in ones ship with AI Office), and every Floor, archived ones too: its repository, the Floor
   Template it started from and its 3D theme, its settings, Merge Policy
   (with its [Owner-only Paths and changed-lines limit](issue-pipeline.md#the-merge-policy))
-  and Fresh Start threshold, its Agents (Avatars, Models, effort, instructions, Token Caps, Fresh
-  Start thresholds and the [Sizes](floors-and-agents.md#the-agent-editor) each takes), its issues' Token Caps, its Skill settings per Role,
+  and Fresh Start threshold, its [Work Hours](floors-and-agents.md#work-hours), its Agents (Avatars, Models, effort, instructions, Token Caps, Fresh
+  Start thresholds and the [Sizes](floors-and-agents.md#the-agent-editor) each takes), its issues' Token Caps, its Spend Caps, its Skill settings per Role,
   its [Hooks](guidelines-specs-and-hooks.md#hooks) and its
   [Recurring Goals](batches-and-memory.md#recurring-goals) as the Owner
   made them (never their runs), and each Role's accepted memory. A file

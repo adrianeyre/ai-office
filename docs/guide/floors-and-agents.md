@@ -1026,6 +1026,42 @@ another Floor (`?floor=web-shop`, `?floor=lobby`).
   `lobbyCast.visitor`. The lobby no longer shows the cast's
   receptionist: the Communications Agent sits at reception in its place.
 
+### Work Hours
+
+A Floor may have **Work Hours**: the hours in which its Agents may start
+work (Capacity and forecasts PRD, FR-236 to FR-239), so that they use
+shared subscriptions overnight, say, and leave the day to the Owner. They
+are off by default, and the Floor works at any time.
+
+- **Setting them.** Floor Settings' **Work Hours** card turns them on and
+  gives each day of the week its hours, or none, in the Office's time
+  zone. Hours that end at or before their start run past midnight, and
+  belong to the day they start on: Friday's 19:00 to 07:00 ends on
+  Saturday morning. When the clocks change they keep to the time on the
+  wall.
+- **Outside them** no Stage's work starts: no coding, review, fix, QA or
+  docs, and no [Hook](guidelines-specs-and-hooks.md#hooks),
+  [Recurring Goal](batches-and-memory.md#recurring-goals) or weekly run
+  over Corrections starts until the next opening. A Stage already running finishes, and what comes next
+  waits.
+- **What carries on.** Chats with the Manager and the Agents, triage,
+  Merge Watch, and merging what is approved.
+- **Start anyway**, on the wall board, the Overview page or a Batch on
+  the whiteboard, lets that one issue, or every issue of that Batch, run
+  through each Stage to its end whatever the hours, and changes no
+  setting.
+- **What the Office shows.** The wall board and the Overview page say
+  "Waiting for Work Hours: opens 19:00", and an Agent with nothing running
+  is "off shift", not blocked. The Manager's
+  [watchdog](issue-pipeline.md#the-managers-watchdog) does not count the
+  wait as a stall.
+- **API.** `workHours` in `PATCH /api/floors/:floorId` and in the Floor:
+  `null` for any time, or a list of `{"day": 5, "from": "19:00", "to":
+  "07:00"}`, 0 for Sunday to 6 for Saturday, each day at most once. `POST
+  /api/floors/:floorId/issues/:issue/start-anyway` and `POST
+  /api/floors/:floorId/batches/:batchId/start-anyway` answer `204`. They
+  are part of the [configuration export](running.md#configuration-export-and-import).
+
 ### The Owner's passwords
 
 AI Office has one Owner's access, shared by as many people as need it:
@@ -1054,6 +1090,9 @@ above the API keys:
   the first) signs it out everywhere.
 - **Two-factor sign-in**, when on, applies to every password: they share
   the authenticator app's codes.
+- **[Passkeys](running.md#passkeys)** are listed below the passwords. Each
+  belongs to whoever's password confirmed it: it signs in as them, and is
+  removed with their password.
 - **API.** `GET /api/owner-passwords`; `POST` with `{"name", "password",
   "currentPassword"}`, and `"code"` when TOTP is on (`403
   proof_required` without them, or from a session begun with an API key;
@@ -1119,6 +1158,9 @@ Each is shown with its use:
 Every change is a `config.changed` event naming the caps, never their
 values.
 
+Token Caps limit tokens. To limit money on AI Accounts billed by use, set
+[Spend Caps](ai-gateway.md#spend-caps), for the Office or a Floor.
+
 ### Enforcement
 
 Token Caps are enforced as Agents call models (PRD FR-33, §5 scenario 5).
@@ -1164,6 +1206,10 @@ recorded it checks them again:
 - **A cap raised anywhere** (AI Settings, Floor Settings or the Agent editor)
   resumes every paused Agent that is no longer at its cap, and closes its
   Notice as acted on.
+
+Before an issue starts at all, the
+[Headroom Check](issue-pipeline.md#the-headroom-check) asks whether the
+caps have room for it.
 
 Pauses are kept in `agent_cap_pauses`, so they outlast a restart. For the
 Gateway's checks, the day's and the month's use is kept in memory: read

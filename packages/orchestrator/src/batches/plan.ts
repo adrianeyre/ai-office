@@ -407,6 +407,7 @@ export function planFromDraft(
         dependsOn: unique(planned.dependsOn),
         files: unique(planned.files.map(normalisePath).filter(Boolean)),
         agentId: assignments[index] ?? null,
+        ...(planned.size === undefined ? {} : { size: planned.size }),
         note: planned.note,
       },
       rolesOf[index],
@@ -417,6 +418,21 @@ export function planFromDraft(
     value: complete("model", draft.summary, items, leftOut),
   };
 }
+
+/**
+ * `plan` with the Sizes already known of its issues (a `size:` label's, or
+ * the version's before), in place of those the Manager's draft gave.
+ */
+export const withSizes = <Plan extends PlanContent>(
+  plan: Plan,
+  sizeOf: (issue: number) => IssueSize | undefined,
+): Plan => ({
+  ...plan,
+  items: plan.items.map((item) => {
+    const size = sizeOf(item.issue) ?? item.size;
+    return size === undefined ? item : { ...item, size };
+  }),
+});
 
 /** One issue of a Spec's Batch, as its Plan takes it (FR-115). */
 export interface SpecPlanIssue extends PlanIssue {

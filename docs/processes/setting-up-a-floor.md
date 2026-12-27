@@ -183,7 +183,7 @@ that will be a Floor.
 | Permission    | Access         | What AI Office does with it                                                                                                             |
 | ------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Checks        | Read-only      | Reads the check runs on a pull request's head commit, for the Merge Policy's gate                                                       |
-| Contents      | Read and write | Pushes each issue's branch, `ai-office/<issue>-<slug>`; creates and deletes branches; reads files, commits and branch protection; merges |
+| Contents      | Read and write | Pushes each issue's branch, `ai-office/<issue>-<slug>`; creates and deletes branches; reads files, commits and branch protection; merges; tags and publishes the releases you approve |
 | Issues        | Read and write | Reads the Owner's issues and who labelled them; creates the labels; moves issues through the pipeline's labels; comments on issues     |
 | Metadata      | Read-only      | Reads the repository and its rulesets. GitHub sets this for every App                                                                   |
 | Pull requests | Read and write | Opens one pull request per issue, reads its files and diff, and posts AI reviewers' reviews                                             |
@@ -223,7 +223,8 @@ Not asked for, on purpose:
 - **Commit statuses.** The Merge Policy reads check runs (which GitHub
   Actions reports), not commit statuses. A required check that reports
   only a commit status counts as never run, so the pull request goes to
-  the Owner.
+  the Owner. A [release](../guide/events-and-chat.md#releases) reads commit
+  statuses too, but only through an access token that may.
 
 Agents' sandboxes never hold the App's write access. Each sandbox gets
 its own short-lived installation token, for that repository alone, that

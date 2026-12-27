@@ -37,14 +37,14 @@ Now has its own PRD, [MCP Servers](./mcp-servers.md), which also covers API keys
 "Release `web-shop`" in the Manager chat.
 
 - **Settled:** the Manager proposes a version and notes from what has merged since the last release. Nothing is tagged until the Owner approves.
-- **Open:** how the version is chosen; what happens on a repository that already releases from CI; whether a broken default branch stops a release.
+- **Its PRD:** [Releases](./releases.md) settles how the version is chosen, repositories that release from CI, and a broken default branch.
 
 ## 7. Passkey sign-in
 
 Signing in with a fingerprint, face or security key.
 
 - **Settled:** it joins passwords, API keys and authenticator codes.
-- **Open:** whether a passkey replaces the second factor; whether password sign-in can be turned off, and how the Owner then recovers access; what happens when AI Office's address changes.
+- **Its PRD:** [Passkey sign-in](./passkeys.md) settles the second factor, passwords staying on, and what happens when the address changes.
 
 ## 8. Duplicate check at triage
 

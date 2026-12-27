@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Planned |
+| **Status** | Built with issues #120 to #127 |
 | **Label** | `prd:capacity` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
@@ -57,7 +57,7 @@ Four additions about when work starts and what it will use:
 ### 6.2 Headroom Check
 
 - **FR-231 (when):** made only before an issue's first work starts, never on one already under way.
-- **FR-232 (against what):** the estimate must fit what is left of every Token Cap that applies, after setting aside the estimates of issues already under way. At least one AI Account that can serve the Agent's Model must also be available now. With no estimate, only the account is checked.
+- **FR-232 (against what):** the estimate must fit what is left of every Token Cap that applies, after setting aside what issues already under way may still need: their estimates, less what they have used. The caps are those of its work Agent, and, for their usual part in an issue, of the Agents every issue on the Floor goes through: its required reviewers, and the QA or docs Agent when there is only one. At least one AI Account that can serve the Agent's Model must also be available now. With no estimate, only the account is checked.
 - **FR-233 (waiting):** an issue without room waits in the queue, and later issues that fit may start. It is checked again when a cap resets or changes, when work finishes, and when an account becomes available.
 - **FR-234 (told):** an info Notice gives the estimate, what is left and when it resets, with **Start anyway**. When the estimate is more than a whole cap, waiting cannot help, so it is an action Notice offering **Raise cap** and **Start anyway**.
 - **FR-235 (setting):** one office-wide switch, on by default.
@@ -74,7 +74,7 @@ Four additions about when work starts and what it will use:
 - **FR-240 (on a Plan):** the whiteboard shows a range of working time and tokens, from the middle to the 80% level of past issues of each Size, chosen as in FR-230.
 - **FR-241 (what it allows for):** the Plan's dependencies, the Agents and sandboxes it can use at once, Work Hours and Token Caps. Time waiting for the Owner is left out, and shown separately once the Batch runs.
 - **FR-242 (as it runs):** updated as each issue changes Stage. The Wrap-up compares the first Forecast with what happened.
-- **FR-243 (too little history):** with fewer than 10 finished issues of a Size it needs, it says "Not enough history yet" and gives no numbers.
+- **FR-243 (too little history):** with fewer than 10 finished issues of a Size it needs, it says "Not enough history yet" and gives no numbers. An issue without a Size yet counts as medium, and is named.
 
 ### 6.5 Spend Caps
 

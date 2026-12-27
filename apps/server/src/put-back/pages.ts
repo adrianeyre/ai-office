@@ -137,6 +137,49 @@ const shownIdentity = (identity: unknown): string => {
   return `${String(name)} <${String(email)}>`;
 };
 
+/**
+ * The Office's Spend Caps, or a Floor's. A cap is recorded with what it was
+ * worth in US dollars, which is worked out again as it is saved.
+ */
+const spendCaps = (
+  url: (subject: PageSubject) => string,
+  floorOf: (subject: PageSubject) => string | null,
+): Page => ({
+  read: () => "/api/office/spend-caps",
+  settings: (body, subject) => {
+    const floorId = floorOf(subject);
+    const capOf = (period: string) => {
+      const cap = entryOf(
+        body,
+        "caps",
+        (each) => each["floorId"] === floorId && each["period"] === period,
+      );
+      return cap === undefined
+        ? null
+        : pick(cap, ["amount", "currency", "limitUsd"]);
+    };
+    return {
+      daily: capOf("daily"),
+      monthly: capOf("monthly"),
+      ...(floorId === null ? pick(body, ["unpricedModels"]) : {}),
+    };
+  },
+  save: (settings, values, subject) => {
+    const body = objectOf(withValues(settings, values));
+    const given = (cap: unknown) =>
+      cap === null ? null : pick(cap, ["amount", "currency"]);
+    return {
+      method: "PUT",
+      url: url(subject),
+      body: {
+        ...body,
+        daily: given(body["daily"]),
+        monthly: given(body["monthly"]),
+      },
+    };
+  },
+});
+
 export const putBackPages: Readonly<Record<PutBackPage, Page>> = {
   gitIdentity: {
     read: () => "/api/office/git-identity",
@@ -163,6 +206,15 @@ export const putBackPages: Readonly<Record<PutBackPage, Page>> = {
     ...whole("/api/office/token-caps"),
     settings: (body) => objectOf(body)["caps"],
   },
+  headroomCheck: whole("/api/office/headroom-check"),
+  officeSpendCaps: spendCaps(
+    () => "/api/office/spend-caps",
+    () => null,
+  ),
+  floorSpendCaps: spendCaps(
+    (subject) => `${floorPath(subject)}/spend-caps`,
+    ({ event }) => event.floorId ?? "",
+  ),
   retention: whole("/api/office/retention"),
   promptBudget: whole("/api/office/prompt-budget"),
   decisionModel: whole("/api/office/decision-model"),

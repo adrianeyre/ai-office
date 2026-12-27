@@ -47,6 +47,7 @@ const console_: GatewayAccount = {
   name: "Console",
   apiKey,
   baseUrl: "https://api.anthropic.com/",
+  billedByUse: true,
 };
 
 /** Claude Code's conversation: cached system prompt and last message. */
@@ -149,6 +150,8 @@ interface Office {
   settings: PromptCacheKeepAliveSettings;
   /** Agents paused at a Token Cap. */
   readonly capped: Set<string>;
+  /** Floors at a Spend Cap. */
+  readonly overSpent: Set<string>;
   at(ms: number): void;
   /** Runs a round at `ms` after 12:00. */
   roundAt(ms: number): ReturnType<PromptCacheKeepAlive["run"]>;
@@ -161,6 +164,7 @@ function setUp(): Office {
   const reported: Office["reported"] = [];
   const unavailable = new Set<string>();
   const capped = new Set<string>();
+  const overSpent = new Set<string>();
   const office: Office = {
     keepAlive: createPromptCacheKeepAlive({
       accounts: {
@@ -186,6 +190,10 @@ function setUp(): Office {
             ? { message: "The Agent's daily Token Cap is reached." }
             : undefined,
         ),
+      spendGate: (floorId) => () =>
+        floorId !== null && overSpent.has(floorId)
+          ? { kind: "reached", message: "The Floor's Spend Cap is reached." }
+          : undefined,
       // Keep-alive sends a string URL and a JSON string body.
       fetch: (input: string | URL | Request, init?: RequestInit) => {
         sent.push({
@@ -205,6 +213,7 @@ function setUp(): Office {
     reported,
     unavailable,
     capped,
+    overSpent,
     answer: served,
     settings: { enabled: true, idleMinutes: 30, maxPerAccountPerHour: 60 },
     at(ms) {
@@ -367,6 +376,7 @@ describe("prompt-cache keep-alive", () => {
           "request-id": "req_1",
         },
         keepAlive: true,
+        billedByUse: false,
       },
     ]);
 
@@ -564,6 +574,38 @@ describe("prompt-cache keep-alive", () => {
     });
     expect(office.keepAlive.sessions()).toBe(0);
     expect(office.sent).toHaveLength(1);
+  });
+
+  it("counts what it sends an account billed by use, and lets go only its sessions at a Spend Cap", async () => {
+    const office = setUp();
+    office.keepAlive.observe(observed(0));
+    office.keepAlive.observe(
+      observed(0, {
+        sessionKey: "key-1:console",
+        agentId: "agent-2",
+        accountId: consoleId,
+      }),
+    );
+    expect((await office.roundAt(4 * minute)).served).toBe(2);
+    expect(
+      office.requestLog.records.map(({ account, billedByUse }) => [
+        account,
+        billedByUse,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["Max", false],
+        ["Console", true],
+      ]),
+    );
+
+    office.overSpent.add("floor-1");
+    expect(await office.roundAt(8 * minute)).toMatchObject({
+      served: 1,
+      stopped: 1,
+    });
+    expect(office.requestLog.records.at(-1)?.account).toBe("Max");
+    expect(office.keepAlive.sessions()).toBe(1);
   });
 
   it("gives back the slots of sessions that waited for their account", async () => {

@@ -30,6 +30,8 @@ import {
   withMergedWork,
   communicationsCapRefusal,
   ownerToolCapRefusal,
+  agentToolOf,
+  createCapacity,
   createCapEnforcement,
   createFloorStops,
   createFloorSecrets,
@@ -71,6 +73,7 @@ import {
   createHookRunner,
   createScorecardRecorder,
   createRecurringGoals,
+  createReleases,
   createCorrections,
   createOfficeSearch,
   createReviewerTrials,
@@ -105,6 +108,7 @@ import {
   createStatusReports,
   createStatusUpdates,
   createHourlyStatusUpdates,
+  createSpendCaps,
   createTokenCaps,
   createDuplicateCheck,
   createTriage,
@@ -126,6 +130,7 @@ import {
   databaseWorkQueueStore,
   dockerSandbox,
   executeByStage,
+  modelOf,
   followSandboxSessions,
   gatewayDecisionModelClient,
   gatewayModelClient,
@@ -139,6 +144,7 @@ import {
   type GatewayAccess,
   type ExecuteWork,
   type Intake,
+  type ManagerChat,
   type Notices,
   type PreviewHost,
   type SandboxRunner,
@@ -167,6 +173,7 @@ import { createEncryptor } from "@ai-office/shared/crypto";
 import {
   buildGateway,
   createAgentWork,
+  accountAvailable,
   createAiAccounts,
   createCombos,
   createPromptCacheKeepAlive,
@@ -192,6 +199,9 @@ import {
   publishedPricesFor,
   directoryFixtureRecorder,
   requestTokens,
+  countingSpend,
+  isUncounted,
+  spendingSince,
   type RequestHistory,
 } from "@ai-office/gateway";
 import type { FastifyInstance } from "fastify";
@@ -203,6 +213,7 @@ import { buildApp } from "./app.ts";
 import {
   createExchangeRates,
   officeCostFormat,
+  officeRate,
   type ExchangeRates,
 } from "./office/exchange-rates.ts";
 import { writeSetupToken } from "./auth/setup-token.ts";
@@ -742,6 +753,42 @@ export async function startOffice(
         });
     }
   });
+  // Spend Caps (Capacity and forecasts PRD, FR-244 to FR-249): what each
+  // request billed by use costs is counted as it finishes, before it is
+  // stored, so the Gateway checks the next against it.
+  const spendCaps = createSpendCaps({
+    store: stores.spendCaps,
+    floors: stores.floors,
+    notices,
+    events,
+    spending: (since) => spendingSince(database.db, since),
+    hasPrice: (model) => pricing.hasPrice(model),
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    currency: async () =>
+      officeRate(await officeSettings.currencySettings(), exchangeRates),
+    onResume: () => {
+      workQueue.wake();
+    },
+    onError: (error) => {
+      logger.warn({ err: error }, "Spend Caps could not be enforced.");
+    },
+  });
+  const requestLog = countingSpend(requestHistory, (request) => {
+    if (request.billedByUse === true) {
+      spendCaps.record({
+        at: request.startedAt,
+        floorId: request.floorId,
+        usd: request.estimatedCostUsd ?? 0,
+        uncounted: isUncounted(request) ? 1 : 0,
+      });
+    }
+  });
+  // Work waits for an Agent paused at either kind of cap.
+  const capPaused = (agentId: string) =>
+    capEnforcement.isPaused(agentId) || spendCaps.isPaused(agentId);
+  const pausedAgents = () => [
+    ...new Set([...capEnforcement.pausedAgents(), ...spendCaps.pausedAgents()]),
+  ];
   // Each Agent's Context Usage (FR-84): every model call the Gateway
   // records counts against its Agent's session, which a sandbox's run is.
   const contextUsage = createContextUsage({
@@ -761,10 +808,11 @@ export async function startOffice(
   // keep-alive is recorded in the request history like any request.
   const keepAlive = createPromptCacheKeepAlive({
     accounts: aiAccounts,
-    requestLog: requestHistory,
+    requestLog,
     settings: () => keepAliveSettings,
     pricing,
     capCheck: (subject) => capEnforcement.check(subject),
+    spendGate: (floorId) => spendCaps.gate(floorId),
     fetch: upstream.fetch,
   });
   // MCP Servers (ADR 0027): their credentials stay here, and each call an
@@ -855,7 +903,7 @@ export async function startOffice(
     storeBodies: () => storeBodies,
     promptCacheTtl: () => promptCacheTtl,
     retries: () => retries,
-    requestLog: requestHistory,
+    requestLog,
     capCheck: (subject) => capEnforcement.check(subject),
     // The Communications Agent's Digests count against the office's caps.
     communicationsCapCheck: () => communicationsCapRefusal(tokenCaps),
@@ -863,6 +911,7 @@ export async function startOffice(
     // its key sets caps of its own (API Key Management).
     ownerToolCapCheck: (ownerTool, keyCaps) =>
       ownerToolCapRefusal(tokenCaps, ownerTool, keyCaps),
+    spendCaps,
     work: agentWork,
     keepAlive,
     fetch: upstream.fetch,
@@ -1131,6 +1180,46 @@ export async function startOffice(
   });
   // Where the work queue lives (PRD FR-22), which wall boards read too.
   const workQueueStore = databaseWorkQueueStore(database.db);
+  // What holds queued work though an Agent is free (Capacity and forecasts
+  // PRD): its Floor's Work Hours, and the Headroom Check, which weighs an
+  // issue's estimate against the Token Caps it will count against.
+  const capacity = createCapacity({
+    store: stores.capacity,
+    floors: stores.floors,
+    agents: workingAgents,
+    work: workQueueStore,
+    scorecards: stores.scorecards,
+    batches: stores.batches,
+    triage: {
+      size: (floorId, issue) => triage.size(floorId, issue),
+      role: async (floorId, issue) =>
+        (await turns.role(floorId, issue)) ?? triage.role(floorId, issue),
+    },
+    caps: tokenCaps,
+    usage: (from, to) => requestHistory.tokenUsage(from, to),
+    available: async (agent) =>
+      accountAvailable(aiAccounts, {
+        agentTool: agentToolOf(agent.aiProvider),
+        model: modelOf(agent, await aiProviders.defaultModels()) ?? null,
+        // At a Spend Cap, only a subscription can (FR-246).
+        spendGate: spendCaps.gate(agent.floorId),
+      }),
+    headroomCheck: async () =>
+      (await officeSettings.headroomSettings()).headroomCheck,
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    sandboxes: async () =>
+      (await officeSettings.sandboxSettings()).concurrencyLimit,
+    specSizes: (floorId) => specIssues(stores.grilling, floorId),
+    pausedAgents,
+    notices,
+    events,
+    wake: () => {
+      workQueue.wake();
+    },
+    onError: (error) => {
+      logger.warn({ err: error }, "A Start anyway could not be ended.");
+    },
+  });
   // "Stop everything" from the Meeting Room: a stopped Floor's work waits
   // in the queue until the Owner continues.
   const floorStops = createFloorStops({
@@ -1218,6 +1307,12 @@ export async function startOffice(
     redactor,
     // A Hook's run leaves the Owner's work its Agents (FR-176).
     work: workQueueStore,
+    // Outside Work Hours an event waits for the next opening, unless its
+    // issue was started anyway (Capacity and forecasts PRD, FR-237).
+    heldUntil: (floorId, issue) =>
+      issue === undefined
+        ? capacity.workHours.opensAt(floorId)
+        : capacity.workHours.heldUntil({ floorId, issue, stage: "needs-work" }),
     onError: (error) => {
       logger.warn({ err: error }, "A Hook could not be run.");
     },
@@ -1420,7 +1515,7 @@ export async function startOffice(
     files: chatFiles,
     models,
     defaultModels: () => aiProviders.defaultModels(),
-    pausedAgents: () => capEnforcement.pausedAgents(),
+    pausedAgents,
     issues: managerChatIssues(github),
     // Made below, once the pipeline is.
     batches: {
@@ -1443,10 +1538,29 @@ export async function startOffice(
     },
   });
 
+  // Each Floor's release proposals (Releases PRD): asked for as a command
+  // in its Manager chat, which is told of the release once the Owner
+  // approves it. No Model is given them.
+  const releases = createReleases({
+    store: stores.releases,
+    floors: stores.floors,
+    github,
+    events,
+    say: async (floorId, text, replyTo) => {
+      await (replyTo === null
+        ? managerChat.postReport(floorId, text)
+        : managerChat.postProgress(floorId, text, replyTo));
+    },
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A release published was not told of.");
+    },
+  });
+
   // Each Floor's Manager chat (FR-24), whose "status" is answered with the
   // Manager's status report (FR-23), whose "complete issues …" hands the
   // Manager a Batch (FR-25), below, and whose "skip" and "move" change it.
-  const managerChat = createManagerChat({
+  const managerChat: ManagerChat = createManagerChat({
     store: stores.managerChat,
     // "/grilling" starts a Grilling Session (FR-77), whose Manager finds
     // facts in read-only sandboxes (FR-79) and keeps the Floor's documents
@@ -1497,7 +1611,10 @@ export async function startOffice(
     jointBatches,
     verification: verificationSkill,
     report: (floorId, replyTo) => statusReports.write(floorId, { replyTo }),
-    carryOut: (floorId, command) => {
+    carryOut: (floorId, command, messageId) => {
+      if (command.kind === "release") {
+        return releases.propose(floorId, messageId);
+      }
       // "stop" calls off the Batch the latest chat request started (ADR 0012).
       if (command.kind === "stop") {
         return batches.callOffCommand(floorId);
@@ -1665,6 +1782,7 @@ export async function startOffice(
     notices,
     events,
     timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    opensAt: (floorId, at) => capacity.workHours.opensAt(floorId, at),
     officeTokenCap: async () => (await tokenCaps.officeCaps()).daily,
     tokensUsed: tokensUsedBy,
     onError: (error) => {
@@ -1687,7 +1805,8 @@ export async function startOffice(
     timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
     officeTokenCap: async () => (await tokenCaps.officeCaps()).daily,
     tokensUsed: tokensUsedBy,
-    capPaused: (agentId) => capEnforcement.isPaused(agentId),
+    capPaused: (agentId) => pausedAgents().includes(agentId),
+    opensAt: (floorId) => capacity.workHours.opensAt(floorId),
     ownerWorkQueued: async (floorId) =>
       (await workQueueStore.active()).some(
         (item) =>
@@ -1810,6 +1929,7 @@ export async function startOffice(
     guidelineProposals,
     hookRunner,
     recurringGoals,
+    releases,
     aiAccounts,
     combos,
     modelMappings,
@@ -1844,7 +1964,9 @@ export async function startOffice(
     workQueue: workQueueStore,
     agents,
     workingAgents,
-    capPaused: (agentId) => capEnforcement.isPaused(agentId),
+    capPaused,
+    capacity,
+    spendCaps,
     githubConnections,
     floorSecrets,
     github,
@@ -2108,7 +2230,7 @@ export async function startOffice(
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
                 reviews: stores.reviews,
                 progress,
-                capPaused: (agentId) => capEnforcement.isPaused(agentId),
+                capPaused,
                 ...memory,
                 sharedMemory,
                 promptBudget,
@@ -2165,7 +2287,7 @@ export async function startOffice(
                 defaultModels: () => aiProviders.defaultModels(),
                 // How much of a diff each reviewer's Model is shown.
                 contextWindow,
-                capPaused: (agentId) => capEnforcement.isPaused(agentId),
+                capPaused,
                 // Stalls judged by the Decision Model, while it is on.
                 decisionModel,
                 // The Review Loop: back to the coder, until the Round Cap.
@@ -2214,7 +2336,7 @@ export async function startOffice(
                 evidence: visualEvidence,
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
                 progress,
-                capPaused: (agentId) => capEnforcement.isPaused(agentId),
+                capPaused,
                 redactor,
                 ...memory,
                 sharedMemory,
@@ -2250,7 +2372,7 @@ export async function startOffice(
                 // The Merge Policy's work, once it is ready to merge.
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
                 progress,
-                capPaused: (agentId) => capEnforcement.isPaused(agentId),
+                capPaused,
                 ...memory,
                 sharedMemory,
                 promptBudget,
@@ -2290,7 +2412,7 @@ export async function startOffice(
                 // Docs', or the Merge Policy's work, or the coder's changes.
                 queue: { enqueue: (work) => workQueue.enqueue(work) },
                 progress,
-                capPaused: (agentId) => capEnforcement.isPaused(agentId),
+                capPaused,
                 redactor,
                 ...memory,
                 sharedMemory,
@@ -2379,8 +2501,9 @@ export async function startOffice(
     limit: async () =>
       (await officeSettings.sandboxSettings()).concurrencyLimit,
     ...(execute === undefined ? {} : { execute: sendBacks.around(execute) }),
-    pausedAgents: () => capEnforcement.pausedAgents(),
+    pausedAgents,
     stoppedFloors: () => floorStops.stopped(),
+    gate: () => capacity.gate.pass(),
     issuePriority: (floorId: string, issue: number) =>
       triage.priority(floorId, issue),
     // A Recurring Goal's Batch queues behind the Owner's work (FR-175).
@@ -2411,12 +2534,32 @@ export async function startOffice(
         event.type !== "config.changed" ||
         event.scope === "floor" ||
         event.scope === "agent" ||
-        event.keys.includes("sandboxes.concurrencyLimit")
+        event.keys.some(
+          (key) =>
+            key === "sandboxes.concurrencyLimit" ||
+            // More room, or none asked for; an account that may serve now;
+            // a time zone its Work Hours are in.
+            key === "headroomCheck" ||
+            key === "ownerProfile.timeZone" ||
+            key.startsWith("tokenCaps.") ||
+            key.startsWith("spendCaps.") ||
+            key.startsWith("aiAccounts."),
+        )
       ) {
         workQueue.wake();
       }
     },
-    { types: ["config.changed", "agent.created", "agent.removed"] },
+    {
+      types: [
+        "config.changed",
+        "agent.created",
+        "agent.removed",
+        // An AI Account that may serve again, for an issue that waits for one.
+        "ai_account.limit_changed",
+        "ai_account.token_health",
+        "ai_account.window_refreshed",
+      ],
+    },
   );
   // The Manager's watchdog (PRD FR-23) looks over the work every minute:
   // stalled or failing work, and Review Loops near their Round Cap. It
@@ -2435,7 +2578,7 @@ export async function startOffice(
           notices,
           events,
           decisions: stores.decisions,
-          pausedAgents: () => capEnforcement.pausedAgents(),
+          pausedAgents,
           issueSize: (floorId, issue) => triage.size(floorId, issue),
           // The Owner's stall timeouts, read at each check.
           timeLimits: () => officeSettings.watchdogSettings(),
@@ -2458,7 +2601,7 @@ export async function startOffice(
     chat: managerChat,
     chatStore: stores.managerChat,
     usage: (from, to) => tally.usage(from, to),
-    pausedAgents: () => capEnforcement.pausedAgents(),
+    pausedAgents,
     publicUrl: config.publicUrl,
     redactor,
     onError: (error) => {
@@ -2498,7 +2641,7 @@ export async function startOffice(
     // A replan against the Owner's request for changes files the issues
     // it splits one into, held until approval (FR-188).
     issues: managerChatIssues(github),
-    pausedAgents: () => capEnforcement.pausedAgents(),
+    pausedAgents,
     publicUrl: config.publicUrl,
     redactor,
     ...memory,
@@ -2510,6 +2653,8 @@ export async function startOffice(
     issueSpec: (floorId, issue) => issueSpec(stores.grilling, floorId, issue),
     // Each issue's tokens and estimated cost, for its Wrap-up (FR-25.6).
     usage: (from, to) => requestHistory.tokenUsage(from, to),
+    // What it may take, kept as it starts for its Wrap-up (FR-242).
+    forecasts: capacity.forecasts,
     onError: (error) => {
       logger.warn(
         { err: error },
@@ -2885,6 +3030,7 @@ export async function startOffice(
     await reviewerTrials.stop();
     await skillSources.stop();
     capEnforcement.stop();
+    spendCaps.stop();
     workingAgents.stop();
     await intake.stop();
     await jointBatches.stop();
@@ -2895,6 +3041,7 @@ export async function startOffice(
     await memoryCuration.stop();
     await roleMemoryReview.stop();
     triage.stop();
+    capacity.gate.stop();
     mergeFlow.stop();
     await mergeWatch.stop();
     await watchdog?.stop();
@@ -2921,6 +3068,11 @@ export async function startOffice(
   });
 
   try {
+    // Before the Gateway serves anything. Until they are read, it serves
+    // nothing billed by use.
+    await spendCaps.start().catch((error: unknown) => {
+      logger.warn({ err: error }, "Spend Caps could not be read.");
+    });
     await gateway.listen({
       port: config.gateway.port,
       host: config.gateway.host,
