@@ -198,6 +198,11 @@ const settingsOf = (floor: FloorSettings): FloorSettings => ({
   hourlyStatusUpdates: floor.hourlyStatusUpdates,
   workHours: floor.workHours,
   freshStartThreshold: floor.freshStartThreshold,
+  learnFromCorrections: floor.learnFromCorrections,
+  correctionsDay: floor.correctionsDay,
+  correctionsTime: floor.correctionsTime,
+  correctionsTokenCap: floor.correctionsTokenCap,
+  alertSeverities: [...floor.alertSeverities],
   gitIdentity: floor.gitIdentity,
 });
 

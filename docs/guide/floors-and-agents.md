@@ -69,6 +69,10 @@ labels AI Office creates, and what intake picks up.
   `hourlyStatusUpdates`, on by default) gives the Floor's
   [Status update](web-app.md#the-status-update) every hour while its
   Agents are working; off, only the Owner's and the day's own.
+- **Learning from Corrections** (`learnFromCorrections`, on by default,
+  with `correctionsDay`, `correctionsTime` and `correctionsTokenCap`) has
+  the Manager propose Guidelines once a week for
+  [what keeps being put right](guidelines-specs-and-hooks.md#learning-from-corrections).
 - **Required reviewers** (FR-27) are chosen in the settings among the
   Floor's reviewer Agents, at least one (`requiredReviewerAgentIds`; one
   that is not a reviewer is `422 not_a_reviewer`). They follow the team:
@@ -1036,9 +1040,9 @@ are off by default, and the Floor works at any time.
   Saturday morning. When the clocks change they keep to the time on the
   wall.
 - **Outside them** no Stage's work starts: no coding, review, fix, QA or
-  docs, and no [Hook](guidelines-specs-and-hooks.md#hooks) or
-  [Recurring Goal](batches-and-memory.md#recurring-goals) runs until the
-  next opening. A Stage already running finishes, and what comes next
+  docs, and no [Hook](guidelines-specs-and-hooks.md#hooks),
+  [Recurring Goal](batches-and-memory.md#recurring-goals) or weekly run
+  over Corrections starts until the next opening. A Stage already running finishes, and what comes next
   waits.
 - **What carries on.** Chats with the Manager and the Agents, triage,
   Merge Watch, and merging what is approved.

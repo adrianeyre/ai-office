@@ -7,6 +7,7 @@ import {
 } from "@ai-office/events/schema";
 import {
   aiAccountLimitReasonLabels,
+  alertKindNames,
   connectionTypeNames,
   contextUsageText,
   dayName,
@@ -14,9 +15,11 @@ import {
   hookFailuresToTurnOff,
   hookTriggerText,
   issuePriorityLabels,
+  moneyInBoth,
   previewStopReasonText,
   recurringGoalFailuresToTurnOff,
   recurringGoalSkipText,
+  correctionRunSkipText,
   reviewVerdictLabels,
   roleName,
   shortSha,
@@ -101,6 +104,17 @@ export const eventTypeLabels: Record<EventType, string> = {
   "recurring_goal.run_skipped": "Recurring Goal run skipped",
   "recurring_goal.run_finished": "Recurring Goal run finished",
   "recurring_goal.run_failed": "Recurring Goal run failed",
+  "corrections.run_finished": "Corrections read",
+  "corrections.run_skipped": "Corrections run skipped",
+  "corrections.run_failed": "Corrections run failed",
+  "request.adopted": "Request adopted",
+  "request.dismissed": "Requests dismissed",
+  "reviewer_trial.started": "Reviewer Trial started",
+  "reviewer_trial.ended": "Reviewer Trial ended",
+  "security_alert.filed": "Security alert filed",
+  "security_alert.added": "Security alert added to its issue",
+  "security_alert.settled": "Security alerts closed",
+  "security_alert.read_failed": "Security alerts not read",
   "sweep.ran": "Sweep ran",
   "sandbox.started": "Sandbox started",
   "sandbox.stopped": "Sandbox stopped",
@@ -270,6 +284,26 @@ export const eventTypeGroups: readonly {
       "guideline.dismissed",
       "guideline.proposed",
       "guideline.over_budget",
+      "corrections.run_finished",
+      "corrections.run_skipped",
+      "corrections.run_failed",
+    ],
+  },
+  {
+    label: "Request inbox",
+    types: ["request.adopted", "request.dismissed"],
+  },
+  {
+    label: "Reviewer trials",
+    types: ["reviewer_trial.started", "reviewer_trial.ended"],
+  },
+  {
+    label: "Security alerts",
+    types: [
+      "security_alert.filed",
+      "security_alert.added",
+      "security_alert.settled",
+      "security_alert.read_failed",
     ],
   },
   {
@@ -533,7 +567,7 @@ export function changedByText(by: ChangedBy): string {
 }
 
 /** A setting's key, for people: a Token Cap or Spend Cap by its period. */
-const settingName = (key: string): string => {
+export const settingName = (key: string): string => {
   const cap = /^(?:issues\.(\d+)\.)?tokenCaps\.(daily|monthly)$/.exec(key);
   if (cap !== null) {
     return `${cap[1] === undefined ? "" : `#${cap[1]} `}${cap[2] ?? ""} Token Cap`;
@@ -550,7 +584,7 @@ const settingName = (key: string): string => {
 type SettingValue = Extract<ConfigChange, { before: unknown }>["before"];
 
 /** A setting's value, for people. */
-const settingValue = (value: SettingValue): string => {
+export const settingValue = (value: SettingValue): string => {
   if (value === null) {
     return "none";
   }
@@ -565,6 +599,15 @@ const settingValue = (value: SettingValue): string => {
   }
   if (Array.isArray(value)) {
     return value.length === 0 ? "none" : value.map(settingValue).join(", ");
+  }
+  // A Spend Cap, in the currency it was given in and US dollars.
+  const { amount, currency, limitUsd } = value;
+  if (
+    typeof amount === "number" &&
+    typeof currency === "string" &&
+    typeof limitUsd === "number"
+  ) {
+    return moneyInBoth(amount, currency, limitUsd);
   }
   const entries = Object.entries(value);
   return entries.length === 0
@@ -601,7 +644,11 @@ function describeConfigChange(
   event: EventOfType<"config.changed">,
   names: Required<EventNames>,
 ): string {
-  const by = event.by === undefined ? "" : `, by ${changedByText(event.by)}`;
+  const putBack = event.putsBack === undefined ? "" : "put back ";
+  const by =
+    event.by === undefined
+      ? putBack && ", put back"
+      : `, ${putBack}by ${changedByText(event.by)}`;
   if (event.changes === undefined || event.changes.length === 0) {
     return `${configScopeNames[event.scope]} settings changed: ${event.keys.join(", ")}${by}.`;
   }
@@ -934,7 +981,11 @@ export function describeEvent(
     case "guideline.proposed":
       return `${agent(event.agentId)} proposed ${
         event.new ? "a new Guideline" : "a change to Guideline"
-      } "${event.name}" on #${String(event.issue)}: it waits for the Owner in the Floor admin, and no Agent gets it unless the Owner merges it.`;
+      } "${event.name}" ${
+        event.corrections === undefined
+          ? `on #${String(event.issue)}`
+          : `from ${String(event.corrections)} Corrections that repeat`
+      }: it waits for the Owner in the Floor admin, and no Agent gets it unless the Owner merges it.`;
     case "guideline.over_budget": {
       const names = event.leftOut.map((name) => `"${name}"`);
       const list =
@@ -981,6 +1032,40 @@ export function describeEvent(
         : `The Recurring Goal "${event.name}" filed ${event.issues.length === 0 ? "no new issues" : event.issues.map((number) => `#${String(number)}`).join(", ")} and proposed Batch ${String(event.batchId)}'s Plan, which waits for the Owner's approval.`;
     case "recurring_goal.run_failed":
       return `The Recurring Goal "${event.name}" failed: ${event.reason}.${event.turnedOff ? " It turned itself off." : ""}`;
+    case "corrections.run_finished":
+      return `The Manager read ${event.corrections === 1 ? "1 Correction" : `${String(event.corrections)} Corrections`} for the week and ${
+        event.proposals === 0
+          ? "found nothing that repeats: it proposed no Guideline"
+          : `proposed ${event.proposals === 1 ? "a Guideline" : `${String(event.proposals)} Guidelines`}, which wait for the Owner`
+      }.`;
+    case "corrections.run_skipped":
+      return `The weekly run over Corrections was skipped: ${correctionRunSkipText[event.reason]}.`;
+    case "corrections.run_failed":
+      return `The weekly run over Corrections failed: ${event.reason}.`;
+    case "request.adopted":
+      return `The Owner adopted request #${String(event.from)} in their own words, as issue #${String(event.issue)}.${event.reporterTold === null ? "" : event.reporterTold ? " The reporter was told." : " The reporter could not be told."}`;
+    case "request.dismissed":
+      return `The Owner dismissed ${event.issues.length === 1 ? "request" : "requests"} ${event.issues.map((issue) => `#${String(issue)}`).join(", ")} from the inbox.`;
+    case "reviewer_trial.started":
+      return `A Reviewer Trial of ${event.models.join(", ")} started over ${String(event.knownBugs)} Known Bugs on ${String(event.pullRequests)} pull ${event.pullRequests === 1 ? "request" : "requests"}.`;
+    case "reviewer_trial.ended": {
+      const over = `${String(event.compared)} of ${String(event.pullRequests)} pull ${event.pullRequests === 1 ? "request" : "requests"} compared`;
+      return {
+        finished: `The Reviewer Trial finished: ${over}.`,
+        out_of_tokens: `The Reviewer Trial reached its token limit: ${over}.`,
+        stopped: `The Reviewer Trial was stopped: ${over}.`,
+        interrupted: `AI Office restarted during the Reviewer Trial: ${over}.`,
+        failed: `The Reviewer Trial failed: ${event.reason} (${over})`,
+      }[event.status];
+    }
+    case "security_alert.filed":
+      return `Issue #${String(event.issue)} was filed for ${event.alerts === 1 ? `a ${event.severity} security alert` : `${String(event.alerts)} security alerts, the worst ${event.severity}`}: ${event.subject}. It waits for the Owner.`;
+    case "security_alert.added":
+      return `${event.alerts === 1 ? "Another security alert was" : `${String(event.alerts)} more security alerts were`} added to issue #${String(event.issue)}: ${event.subject}.`;
+    case "security_alert.settled":
+      return `The security alerts of issue #${String(event.issue)} have all closed on GitHub: ${event.subject}.${event.closed ? " AI Office closed the issue." : ""}`;
+    case "security_alert.read_failed":
+      return `${alertKindNames[event.kind].name} could not be read: ${event.reason}.`;
     case "sweep.ran": {
       const by =
         event.by === "owner" ? "the Owner ran" : "a Recurring Goal ran";

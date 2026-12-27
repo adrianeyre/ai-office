@@ -1030,8 +1030,8 @@ const cases: Case[] = [
           keys: ["spendCaps.monthly"],
           changes: [
             expect.objectContaining({
-              before: "£100.00 (US$125.00)",
-              after: "£200.00 (US$240.00)",
+              before: { amount: 100, currency: "GBP", limitUsd: 125 },
+              after: { amount: 200, currency: "GBP", limitUsd: 240 },
             }),
           ],
         }),

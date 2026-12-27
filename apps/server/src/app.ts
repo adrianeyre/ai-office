@@ -73,6 +73,10 @@ import {
   createFloorSkills,
   createGuidelineApprovals,
   createGuidelineProposals,
+  createOfficeSearch,
+  createRequestInbox,
+  createReviewerTrials,
+  createSecurityAlerts,
   createGuidelinesAdmin,
   createHookRunner,
   createBackups,
@@ -117,6 +121,9 @@ import {
   type ModelClient,
   type GuidelineApprovals,
   type GuidelineProposals,
+  type OfficeSearch,
+  type ReviewerTrialsService,
+  type SecurityAlerts,
   type HookRunner,
   type RecurringGoals,
   type Releases,
@@ -156,6 +163,7 @@ import { registerMcpServerRoutes } from "./mcp-servers/routes.ts";
 import { registerModelMappingRoutes } from "./model-mappings/routes.ts";
 import {
   catalogueOf,
+  everyModelOf,
   registerAiProviderRoutes,
 } from "./ai-providers/routes.ts";
 import { registerAccess } from "./auth/access.ts";
@@ -208,6 +216,7 @@ import { registerNoticeRoutes } from "./notices/routes.ts";
 import { registerSendBackRoutes } from "./send-back/routes.ts";
 import { registerConfigurationRoutes } from "./configuration/routes.ts";
 import { registerPricingRoutes } from "./pricing/routes.ts";
+import { registerPutBackRoute } from "./put-back/routes.ts";
 import { officeRate, type ExchangeRates } from "./office/exchange-rates.ts";
 import { registerOfficeRoutes } from "./office/routes.ts";
 import { registerBackupRoutes } from "./backups/routes.ts";
@@ -220,6 +229,10 @@ import { directChatUsageOf } from "./direct-chats/usage.ts";
 import { registerGuidelineRoutes } from "./guidelines/routes.ts";
 import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
+import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
+import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
+import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
+import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
 import { registerReleaseRoutes } from "./releases/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
@@ -353,6 +366,12 @@ export interface AppOptions {
    * or rejects (Guidelines PRD, FR-110); made here when not given.
    */
   readonly guidelineProposals?: GuidelineProposals;
+  /** Files issues for Security Alerts; made here, not started, when not given. */
+  readonly securityAlerts?: SecurityAlerts;
+  /** Reviewer Trials (Reviewer trials PRD); made here when not given. */
+  readonly reviewerTrials?: ReviewerTrialsService;
+  /** Office Search; when absent, one over the stores that is never updated. */
+  readonly officeSearch?: OfficeSearch;
   /**
    * Runs each Floor's Hooks (Guidelines PRD, FR-118 to FR-120; ADR 0016).
    * The server passes the one it started; made from `stores`, `models`,
@@ -838,6 +857,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       (await sessions.authenticate(request)) !== undefined,
   });
   registerEventHistory(app, { bus: events });
+  registerPutBackRoute(app, { bus: events });
   const stores = options.stores ?? memoryStores();
   const modelMappings =
     options.modelMappings ??
@@ -1148,6 +1168,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       floors: stores.floors,
       agents: stores.agents,
       store: stores.guidelineProposals,
+      corrections: stores.corrections,
       guidelines: stores.guidelines,
       events,
       github: options.github ?? {
@@ -1223,6 +1244,49 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // Each Floor's Recurring Goals (FR-136, ADR 0018): made and changed only
   // by the Owner, in the Floor admin's Recurring Goals card.
   const timeZone = async () => (await officeSettings.ownerProfile()).timeZone;
+  registerOfficeSearchRoutes(app, {
+    search:
+      options.officeSearch ??
+      createOfficeSearch({
+        store: stores.search,
+        floors: stores.floors,
+        agents: stores.agents,
+        notices: stores.notices,
+        github: options.github ?? createLiveGitHub(),
+        ...(options.redactor === undefined
+          ? {}
+          : { redactor: options.redactor }),
+        now,
+      }),
+  });
+  registerRequestInboxRoutes(app, {
+    requestInbox: createRequestInbox({
+      store: stores.requestInbox,
+      floors: stores.floors,
+      github: options.github ?? createLiveGitHub(),
+      events,
+      ownerLogin: async () =>
+        (await officeSettings.intakeSettings()).ownerLogin,
+      ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
+      now,
+      onError: (error) => {
+        app.log.warn({ err: error }, "An adopted request's comment failed.");
+      },
+    }),
+  });
+  registerSecurityAlertRoutes(app, {
+    floors: stores.floors,
+    securityAlerts:
+      options.securityAlerts ??
+      createSecurityAlerts({
+        store: stores.securityAlerts,
+        floors: stores.floors,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        notices,
+        now,
+      }),
+  });
   registerBackupRoutes(app, {
     backups:
       options.backups ??
@@ -1603,6 +1667,29 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     options.pricing ??
     createPricing({ store: memoryModelPriceStore(), events, now });
   registerPricingRoutes(app, { pricing });
+  registerReviewerTrialRoutes(app, {
+    reviewerTrials:
+      options.reviewerTrials ??
+      createReviewerTrials({
+        store: stores.reviewerTrials,
+        floors: stores.floors,
+        agents: stores.agents,
+        roles: stores.roles,
+        reviews: stores.reviews,
+        mergeWatch: stores.mergeWatch,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        models: options.models ?? noModels,
+        choices: everyModelOf(modelCatalogue),
+        contextWindow: contextWindowOf(modelCatalogue, {
+          accounts: aiAccounts,
+        }),
+        estimate: (model, usage) => pricing.estimate(model, usage),
+        ownerLogin: async () =>
+          (await officeSettings.intakeSettings()).ownerLogin,
+        now,
+      }),
+  });
   registerVersionRoutes(app, options.versionCheck);
   // Configuration export and import (FR-65), without a credential.
   registerConfigurationRoutes(app, {

@@ -20,6 +20,7 @@ import {
 import { modelOf } from "../agents/agents.ts";
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
 import type { WhyThisWorkOf } from "../batches/why.ts";
+import { fixedComments, type Corrections } from "../corrections/corrections.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import type { ContextWindowOf } from "../context/window.ts";
 import type { DecisionModel } from "../decision-model/decision-model.ts";
@@ -161,6 +162,8 @@ import { parseVerdict } from "./verdict.ts";
 // request's own diff, where it has those lines.
 
 export interface ReviewFlowOptions {
+  /** Records the blocking comments fixed (Learning from corrections PRD). */
+  readonly corrections?: Corrections;
   readonly floors: FloorStore;
   readonly agents: AgentStore;
   readonly github: GitHubApp;
@@ -294,7 +297,7 @@ export class InvalidVerdictError extends Error {
 }
 
 /** The most files whose text a reviewer is given. */
-const maxContentFiles = 20;
+export const maxContentFiles = 20;
 /** The longest reason a Notice's title carries. */
 const maxReason = 150;
 
@@ -867,6 +870,58 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
     return reviewConflictOf({ current: verdicts, previous, qa, fixed });
   };
 
+  /**
+   * Records the previous round's blocking comments that the coder fixed,
+   * as Corrections (Learning from corrections PRD, FR-221). Never fails the
+   * round.
+   */
+  const recordFixed = async (
+    round: Round,
+    verdicts: readonly VerdictRecord[],
+  ): Promise<void> => {
+    const { corrections } = options;
+    const { floor, issue, pullRequest } = round;
+    if (corrections === undefined) {
+      return;
+    }
+    try {
+      const previous = (await reviews.verdicts(floor.id, issue.number)).filter(
+        (record) =>
+          record.round === round.number - 1 &&
+          record.pullRequest === pullRequest.number,
+      );
+      const [before] = previous;
+      if (
+        before === undefined ||
+        !previous.some(({ verdict }) =>
+          verdict.comments.some(({ severity }) => severity === "blocking"),
+        )
+      ) {
+        return;
+      }
+      const changed = await github
+        .repository(floor.repository)
+        .compareCommits(before.headSha, pullRequest.head.sha);
+      for (const fixed of fixedComments({
+        previous,
+        current: verdicts,
+        changed,
+      })) {
+        await corrections.record({
+          floorId: floor.id,
+          issue: issue.number,
+          source: "review_comment",
+          sourceKey: `review:${String(pullRequest.number)}:${String(fixed.round)}:${fixed.agentId}:${String(fixed.index)}`,
+          path: fixed.path,
+          text: fixed.body,
+          createdAt: fixed.createdAt,
+        });
+      }
+    } catch (error) {
+      report(error);
+    }
+  };
+
   /** The coder's premise in the issue's Premise Round, as it tested it. */
   const premiseOf = async (
     floor: FloorRecord,
@@ -1400,6 +1455,7 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
           })
           .catch(report);
       }
+      await recordFixed(round, verdicts);
       await conclude(round, reviewers, verdicts);
       await settled("idle");
       return "finished";

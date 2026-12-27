@@ -31,6 +31,9 @@ import type {
   Review,
   ReviewComment,
   Tag,
+  SecurityAlert,
+  SecurityAlertKind,
+  SecurityAlertsRead,
   TokenPermissions,
 } from "./types.ts";
 import {
@@ -39,6 +42,7 @@ import {
   maxComparedCommits,
   maxListedCommits,
   readOnlyPermissions,
+  securityAlertPermissions,
   writingPermissions,
 } from "./types.ts";
 
@@ -314,6 +318,22 @@ export interface FakeGitHub extends GitHubApp {
    */
   grantPermissions(fullName: string, permissions: TokenPermissions): void;
 
+  /** GitHub raises a Security Alert, numbered among those of its kind. */
+  openAlert(
+    fullName: string,
+    alert: Partial<Omit<SecurityAlert, "number" | "htmlUrl">> &
+      Pick<SecurityAlert, "kind">,
+  ): SecurityAlert;
+  /** GitHub closes an alert, as fixed or dismissed; `reopenAlert` undoes it. */
+  closeAlert(fullName: string, kind: SecurityAlertKind, number: number): void;
+  reopenAlert(fullName: string, kind: SecurityAlertKind, number: number): void;
+  /** The repository's Owner turns a kind of alert off, or on again. */
+  setAlertsEnabled(
+    fullName: string,
+    kind: SecurityAlertKind,
+    enabled: boolean,
+  ): void;
+
   // For serving the fake over HTTP (`serveFakeGitHub`)
   /** The installation covering `fullName`, if the App is installed there. */
   installationOf(fullName: string): number | undefined;
@@ -383,6 +403,8 @@ interface PullState {
   readonly head: string;
   headSha: string;
   readonly base: string;
+  /** The base branch's commit when it was opened. */
+  readonly baseSha: string;
   readonly draft: boolean;
   merged: boolean;
   /** Who merged it, as GitHub records it; null until merged. */
@@ -440,6 +462,7 @@ interface IssueRecord {
   readonly labelEvents: LabelEvent[];
   /** Its title and body as opened, then after each edit. */
   readonly versions: IssueVersion[];
+  updatedAt: string;
   readonly pull?: PullState;
 }
 
@@ -476,6 +499,9 @@ interface RepositoryState {
   readonly checkOutputs: Map<number, CheckOutput>;
   /** Each protected branch's required checks, by branch. */
   readonly requiredChecks: Map<string, readonly string[]>;
+  readonly alerts: { readonly alert: SecurityAlert; open: boolean }[];
+  /** The kinds of alert turned off. */
+  readonly alertsOff: Set<SecurityAlertKind>;
   /**
    * Who moved each branch, and how, oldest first, with the commits each
    * change brought to it.
@@ -823,6 +849,9 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       state,
       `${issue.pull === undefined ? "issues" : "pull"}/${String(issue.number)}`,
     ),
+    ...(issue.author === botLogin ? { byApp: true } : {}),
+    createdAt: issue.versions[0]?.at ?? "",
+    updatedAt: issue.updatedAt,
   });
 
   /** A new comment, review or inline review comment, written now. */
@@ -1003,8 +1032,23 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       author: issue.author,
       head: { name: pull.head, sha: pull.headSha },
       base: pull.base,
+      baseSha: pull.baseSha,
       htmlUrl: htmlUrl(state, `pull/${String(issue.number)}`),
     };
+  };
+
+  const alertOf = (
+    state: RepositoryState,
+    kind: SecurityAlertKind,
+    number: number,
+  ) => {
+    const found = state.alerts.find(
+      ({ alert }) => alert.kind === kind && alert.number === number,
+    );
+    if (found === undefined) {
+      throw notFound(`alert ${String(number)}`);
+    }
+    return found;
   };
 
   /** No commit: the `before` of a push that made its branch. */
@@ -1141,6 +1185,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
           at: stamp(),
         },
       ],
+      updatedAt: stamp(),
       ...(input.pull === undefined ? {} : { pull: input.pull }),
     };
     state.issues.set(issue.number, issue);
@@ -1287,7 +1332,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         }),
       getIssue: (number) =>
         run(() => toIssue(state(), issueOf(state(), number))),
-      listIssues: ({ labels = [], state: wanted = "open" } = {}) =>
+      listIssues: ({ labels = [], state: wanted = "open", since } = {}) =>
         run(() => {
           const repo = state();
           return [...repo.issues.values()]
@@ -1295,6 +1340,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
               (issue) =>
                 issue.pull === undefined &&
                 (wanted === "all" || issue.state === wanted) &&
+                (since === undefined || issue.updatedAt >= since) &&
                 labels.every((label) =>
                   issue.labels.some(
                     (name) => name.toLowerCase() === label.toLowerCase(),
@@ -1309,6 +1355,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
           const repo = state();
           const issue = issueOf(repo, number);
           issue.state = "closed";
+          issue.updatedAt = stamp();
           return toIssue(repo, issue);
         }),
 
@@ -1493,6 +1540,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
               head,
               headSha,
               base,
+              baseSha,
               draft: draft ?? false,
               merged: false,
               mergedBy: null,
@@ -1521,6 +1569,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
           const issue = pullOf(repo, number);
           issue.title = title ?? issue.title;
           issue.body = body ?? issue.body;
+          issue.updatedAt = stamp();
           return toPullRequest(repo, issue);
         }),
       listPullRequestFiles: (pullRequest) =>
@@ -1817,6 +1866,28 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
             }))
             .sort((a, b) => a.number - b.number);
         }),
+
+      securityAlerts: (kind) =>
+        run((): SecurityAlertsRead => {
+          const repo = state();
+          if (
+            !grants(
+              grantedTo(repo.installationId),
+              securityAlertPermissions[kind],
+              "read",
+            )
+          ) {
+            return { status: "not_permitted" };
+          }
+          return repo.alertsOff.has(kind)
+            ? { status: "turned_off" }
+            : {
+                status: "read",
+                alerts: repo.alerts
+                  .filter(({ alert, open }) => open && alert.kind === kind)
+                  .map(({ alert }) => ({ ...alert })),
+              };
+        }),
     };
   };
 
@@ -1875,6 +1946,8 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         releases: new Map(),
         checkOutputs: new Map(),
         requiredChecks: new Map(),
+        alerts: [],
+        alertsOff: new Set(),
         activity: [],
         nextNumber: 1,
       };
@@ -2152,6 +2225,45 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         ...granted.get(installationId),
         ...permissions,
       });
+    },
+
+    openAlert(fullName, { kind, ...given }) {
+      const state = stateOf(fullName);
+      const number =
+        state.alerts.filter(({ alert }) => alert.kind === kind).length + 1;
+      const alert: SecurityAlert = {
+        severity: "high",
+        package:
+          kind === "dependency" ? { ecosystem: "npm", name: "lodash" } : null,
+        rule: kind === "dependency" ? null : "js/sql-injection",
+        path: kind === "dependency" ? "package.json" : "src/basket.ts",
+        line: kind === "dependency" ? null : 1,
+        summary: "Prototype pollution",
+        fixedVersion: null,
+        ...given,
+        kind,
+        number,
+        htmlUrl: htmlUrl(
+          state,
+          `security/${kind === "dependency" ? "dependabot" : "code-scanning"}/${String(number)}`,
+        ),
+      };
+      state.alerts.push({ alert, open: true });
+      return alert;
+    },
+    closeAlert(fullName, kind, number) {
+      alertOf(stateOf(fullName), kind, number).open = false;
+    },
+    reopenAlert(fullName, kind, number) {
+      alertOf(stateOf(fullName), kind, number).open = true;
+    },
+    setAlertsEnabled(fullName, kind, enabled) {
+      const { alertsOff } = stateOf(fullName);
+      if (enabled) {
+        alertsOff.delete(kind);
+      } else {
+        alertsOff.add(kind);
+      }
     },
 
     installationOf(fullName) {

@@ -120,6 +120,45 @@ any stage but needs-human → needs-human
   moving on releases it. An issue with two stage labels is refused
   rather than guessed at.
 
+### Request inbox
+
+Issues other people open wait in an inbox on their Floor, in Floor Settings
+under **Request inbox**
+([PRD](../product-requirements-document/request-inbox.md),
+[ADR 0029](../architectural-decision-record/0029-the-owner-adopts-other-peoples-issues-in-their-own-words.md)).
+Agents are never given their text, nor their titles in the Manager's list of
+open issues.
+
+- **Adopt one** by writing the title and description yourself. AI Office files
+  that as a new issue, labelled `ai-office`, and works it like any of yours.
+  The original is left as it is.
+- **The reporter** gets one comment with the new issue's number, unless you
+  switch it off as you adopt.
+- **Dismiss** several together by ticking them. Nothing is posted, and they do
+  not come back.
+- **Labelling an issue `ai-office` yourself** still hands it over as written,
+  and takes it out of the inbox.
+
+### Security alerts
+
+GitHub raises alerts for vulnerable dependencies and, where code scanning
+runs, for flaws in the code. Once an hour AI Office reads the open ones on
+each Floor's repository and files an issue for them, most severe first
+([PRD](../product-requirements-document/security-alerts.md)).
+
+- **Choose the severities** in Floor Settings, under **Security alerts**.
+  Critical and high are ticked to begin with. Tick none to file nothing.
+- **Alerts for one package share an issue**, as do code-scanning alerts for
+  one rule in one file. A later one is added as a comment.
+- **They wait for you.** An issue is labelled `security-alert` and
+  `severity:<level>`. Label it `ai-office` to have it worked.
+- **When its alerts close on GitHub**, the issue is closed with a comment, or
+  only commented on if work has started.
+
+Reading alerts needs two optional permissions,
+[Dependabot alerts and Code scanning alerts](../processes/setting-up-a-floor.md).
+The same card says which is missing.
+
 ### Triage
 
 Before work starts on one of the Owner's issues, the Floor's Manager
@@ -1270,6 +1309,43 @@ A round interrupted by a restart, or by a reviewer that failed, carries on
 at the same head commit: only the reviewers without a verdict there review
 again. A round can send an issue back before its coder's own work has
 ended; the work queue adds the fix once that work ends.
+
+### Reviewer trials
+
+A Reviewer Trial compares reviewer Models over past pull requests whose bugs
+you already know, so you can choose a Model on evidence. It is in Floor
+Settings, under **Reviewer trials**.
+
+1. **Add Known Bugs.** Give the pull request's number, the file, the line and
+   what was wrong. AI Office keeps the commit it last reviewed (or the pull
+   request's head, if it never did) and the issue as you had approved it then.
+   So later pushes and edits change nothing.
+   Pull requests that broke the default branch, and whose revert you merged or
+   whose fix you asked for, are listed under **Found by Merge Watch**. Select
+   **Use**, then give the file and line that were wrong.
+2. **Start a trial.** Choose two to four Models and a token limit: 500,000 for
+   all of them together, unless you change it. It takes at least 5 Known Bugs.
+   With fewer than 10 the results say **Too few to compare**.
+3. **Read the results.** For each Model: the Known Bugs it caught, its wrong
+   blocks, answers that could not be read, tokens and estimated cost.
+
+**How it is counted:**
+
+- **Caught:** a blocking comment on the bug's file, within 10 lines of it.
+- **Wrong block:** a blocking comment near no Known Bug. You can read each one,
+  as it may have found a bug you didn't know of.
+
+**What the Models are told:** a live review's prompt, the same for each. It
+says nothing of a trial or a bug. Your Guidelines and the memory are left out,
+because either may have been written about the bug.
+
+**What it touches:** nothing on GitHub, no issue, and not the Scorecard. The
+calls go through the AI Gateway as the Floor's first reviewer's, so they do
+count in Analytics, that Agent's Token Caps and your AI Accounts' usage.
+
+**When it stops early:** if the tokens left would not cover the next pull
+request for every Model, if you stop it, if a Model can't be asked, or if AI
+Office restarts. It then compares the pull requests every Model finished.
 
 ### QA
 

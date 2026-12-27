@@ -1,6 +1,7 @@
 import { parse as parseYaml, YAMLError } from "yaml";
 import { z } from "zod";
 
+import { citedCorrectionSchema } from "./corrections.ts";
 import { secretLikeLines } from "./office-memory.ts";
 import type { PipelineLabel } from "./pipeline.ts";
 import { createRedactor, type Redactor } from "./redact.ts";
@@ -596,6 +597,12 @@ export const guidelineProposalSchema = z.object({
   /** The issue whose Handoff, or QA report, proposed it. */
   issue: z.number().int().positive(),
   proposedAt: z.iso.datetime(),
+  /**
+   * Whether the Manager's weekly run proposed it from Corrections that
+   * repeat (Learning from corrections PRD, FR-226), and those still kept.
+   */
+  fromCorrections: z.boolean(),
+  corrections: z.array(citedCorrectionSchema),
 });
 export type GuidelineProposal = z.infer<typeof guidelineProposalSchema>;
 

@@ -38,6 +38,7 @@ import {
 import { agentsQuery, floorsQuery } from "./floors.ts";
 import { gatewayKeysQuery } from "./gateway-keys-card.tsx";
 import { ownerPasswordsQuery } from "./owner-passwords.tsx";
+import { PutBack } from "./put-back.tsx";
 
 // The Activity Feed (PRD FR-52): every event, newest first, filtered by
 // Floor, Agent, issue, type, time and who changed settings (FR-180). Older events load as the Owner
@@ -221,6 +222,9 @@ export function ActivityEntry({
       <p className="line-clamp-3 text-sm break-words">
         {describeEvent(event, names)}
       </p>
+      {event.type === "config.changed" && (
+        <PutBack eventId={stored.id} event={event} floors={floors} />
+      )}
       {links.length > 0 && (
         <ul
           aria-label="Sources"

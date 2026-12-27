@@ -19,6 +19,11 @@ import {
 
 import { modelOf } from "../agents/agents.ts";
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
+import { correctionLine } from "../corrections/groups.ts";
+import type {
+  CorrectionRecord,
+  CorrectionStore,
+} from "../corrections/store.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import { FloorError } from "../floors/errors.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
@@ -46,6 +51,10 @@ import type { GuidelineStore } from "./store.ts";
 //   default branch, and opens a pull request for the Owner to merge. Its
 //   merge by the Owner is what approves it, as for any Guideline; or
 // - rejects it.
+//
+// The Manager's weekly run proposes through here too (Learning from
+// corrections PRD, FR-226 to FR-228): each such proposal keeps the
+// Corrections it comes from, which the card and its pull request list.
 
 /** Why the Owner cannot open or reject a proposal. */
 export class GuidelineProposalError extends Error {
@@ -76,6 +85,13 @@ export interface GuidelineProposals {
     /** The Agent's last text, with its block. */
     readonly text: string | null;
     readonly tag: ProposalTag;
+    /**
+     * The Corrections the weekly run proposes it for, by id (Learning from
+     * corrections PRD, FR-228).
+     */
+    readonly corrections?: readonly number[];
+    /** Not kept when this says so of its name and whole file. */
+    readonly unless?: (name: string, content: string) => boolean;
   }): Promise<GuidelineProposalRecord | undefined>;
   /** The Floor's proposals waiting for the Owner, oldest first. */
   list(floorId: string): Promise<GuidelineProposalList>;
@@ -89,6 +105,8 @@ export interface GuidelineProposalsOptions {
   readonly floors: Pick<FloorStore, "get">;
   readonly agents: Pick<AgentStore, "list">;
   readonly store: GuidelineProposalStore;
+  /** The Corrections each proposal cites (Learning from corrections PRD). */
+  readonly corrections?: Pick<CorrectionStore, "cite" | "citedBy">;
   /** The versions the Owner approved: a name with none proposes a new one. */
   readonly guidelines: Pick<GuidelineStore, "approvals">;
   readonly events: EventBus;
@@ -114,6 +132,8 @@ const pathOf = (name: string): string => `${guidelinesFolder}/${name}.md`;
 const shown = (
   record: GuidelineProposalRecord,
   agents: readonly AgentRecord[],
+  floor: Pick<FloorRecord, "repository">,
+  cited: readonly CorrectionRecord[],
 ): GuidelineProposal => ({
   id: record.id,
   name: record.name,
@@ -124,6 +144,19 @@ const shown = (
   agentName: agents.find(({ id }) => id === record.agentId)?.name ?? null,
   issue: record.issue,
   proposedAt: record.createdAt.toISOString(),
+  fromCorrections: record.fromCorrections,
+  corrections: cited.map(
+    ({ id, issue, source, author, path, text, createdAt }) => ({
+      id,
+      issue,
+      issueUrl: `https://github.com/${floor.repository}/issues/${String(issue)}`,
+      source,
+      author,
+      path,
+      text,
+      createdAt: createdAt.toISOString(),
+    }),
+  ),
 });
 
 export function createGuidelineProposals(
@@ -152,13 +185,28 @@ export function createGuidelineProposals(
     return floor;
   };
 
+  /** The Corrections those the weekly run proposed cite (FR-228). */
+  const citedBy = async (
+    records: readonly GuidelineProposalRecord[],
+  ): Promise<Map<number, CorrectionRecord[]>> =>
+    (await options.corrections?.citedBy(
+      records
+        .filter(({ fromCorrections }) => fromCorrections)
+        .map(({ id }) => id),
+    )) ?? new Map<number, CorrectionRecord[]>();
+
   const list = async (floorId: string): Promise<GuidelineProposalList> => {
     const floor = await floorOf(floorId);
     const [waiting, agents] = await Promise.all([
       store.waiting(floor.id),
       options.agents.list(floor.id),
     ]);
-    return { proposals: waiting.map((record) => shown(record, agents)) };
+    const cited = await citedBy(waiting);
+    return {
+      proposals: waiting.map((record) =>
+        shown(record, agents, floor, cited.get(record.id) ?? []),
+      ),
+    };
   };
 
   /** The Floor's proposal the Owner acts on, while it still waits. */
@@ -255,6 +303,12 @@ export function createGuidelineProposals(
     );
     const path = pathOf(proposal.name);
     const branch = guidelineProposalBranch(proposal.name, proposal.id);
+    const corrections = (await citedBy([proposal])).get(proposal.id) ?? [];
+    const issues = [...new Set(corrections.map(({ issue }) => issue))];
+    // An Agent's own work, or the Corrections the weekly run read.
+    const why = proposal.fromCorrections
+      ? `from Corrections that repeat${issues.length === 0 ? "" : ` on ${issues.map((issue) => `#${String(issue)}`).join(", ")}`}`
+      : `on #${String(proposal.issue)}`;
     const pullRequest = await onGitHub(async () => {
       const client = github.repository(floor.repository);
       const [repository, writable] = await Promise.all([
@@ -271,7 +325,7 @@ export function createGuidelineProposals(
         message: [
           `docs(guidelines): ${isNew ? "add" : "change"} the ${proposal.name} Guideline`,
           "",
-          `Proposed by ${proposer} on #${String(proposal.issue)}, and opened as a pull request by the Owner.`,
+          `Proposed by ${proposer} ${why}, and opened as a pull request by the Owner.`,
         ].join("\n"),
         identity: await options.gitIdentity(floor.id),
         agent: trailer,
@@ -289,10 +343,22 @@ export function createGuidelineProposals(
         (await client.createPullRequest({
           title: `docs(guidelines): ${isNew ? "add" : "change"} the ${proposal.name} Guideline`,
           body: [
-            `${proposer} proposed ${isNew ? "a new Guideline" : "a change to the Guideline"} \`${proposal.name}\` (\`${path}\`) on #${String(proposal.issue)}, and you opened it as this pull request from the Floor admin.`,
+            `${proposer} proposed ${isNew ? "a new Guideline" : "a change to the Guideline"} \`${proposal.name}\` (\`${path}\`) ${why}, and you opened it as this pull request from the Floor admin.`,
             "",
             "Guidelines are your rules for this repository, which every Agent they apply to follows. No Agent gets this version until you merge this pull request: your merge approves it (ADR 0014). Review it as you would instructions to every Agent. Merging is yours: AI Office never merges it.",
             "",
+            ...(proposal.fromCorrections
+              ? [
+                  "## The Corrections it comes from",
+                  "",
+                  ...(corrections.length === 0
+                    ? [
+                        "They were made over 90 days ago, so are no longer kept.",
+                      ]
+                    : corrections.map(correctionLine)),
+                  "",
+                ]
+              : []),
             `Proposed by ${agentTrailer(trailer).replace(/^Agent: /, "")} in AI Office.`,
             "",
           ].join("\n"),
@@ -317,9 +383,12 @@ export function createGuidelineProposals(
   };
 
   return {
-    async propose({ floorId, issue, agentId, text, tag }) {
+    async propose({ floorId, issue, agentId, text, tag, corrections, unless }) {
       const proposed = proposedGuideline(text, tag, { redactor });
-      if (proposed.kind !== "proposed") {
+      if (
+        proposed.kind !== "proposed" ||
+        unless?.(proposed.name, proposed.content) === true
+      ) {
         return undefined;
       }
       const contentHash = guidelineContentHash(proposed.content);
@@ -330,10 +399,14 @@ export function createGuidelineProposals(
         content: proposed.content,
         agentId,
         issue,
+        fromCorrections: corrections !== undefined,
         createdAt: now(),
       });
       if (kept === undefined) {
         return undefined;
+      }
+      if (corrections !== undefined) {
+        await options.corrections?.cite(kept.id, corrections);
       }
       const isNew = !(await options.guidelines.approvals(floorId)).some(
         ({ name }) => name === proposed.name,
@@ -347,6 +420,9 @@ export function createGuidelineProposals(
         name: proposed.name,
         contentHash,
         new: isNew,
+        ...(corrections === undefined
+          ? {}
+          : { corrections: corrections.length }),
       });
       return kept;
     },

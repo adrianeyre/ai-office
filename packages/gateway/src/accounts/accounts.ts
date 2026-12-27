@@ -816,8 +816,8 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
   };
 
   // An account is named, its credential never shown: its value is hidden.
-  const changed = (changes: readonly ConfigChange[]) =>
-    events.publish(configChanged({ scope: "gateway" }, changes));
+  const changed = (subjectId: string, changes: readonly ConfigChange[]) =>
+    events.publish(configChanged({ scope: "gateway", subjectId }, changes));
 
   const notFound = (id: string) =>
     new AiAccountError(
@@ -1313,7 +1313,9 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
       if ((await store.add(account)) === "name_taken") {
         throw nameTaken(request.name);
       }
-      await changed([settingChange("aiAccounts.added", null, account.name)]);
+      await changed(account.id, [
+        settingChange("aiAccounts.added", null, account.name),
+      ]);
       return info(account);
     },
 
@@ -1560,7 +1562,7 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
         if (updated === undefined || updated === "name_taken") {
           throw notFound(target.accountId);
         }
-        await changed([hiddenChange("aiAccounts.reauthenticated")]);
+        await changed(updated.id, [hiddenChange("aiAccounts.reauthenticated")]);
         await tellHealth(updated);
         return { account: info(updated), added: false };
       }
@@ -1589,7 +1591,9 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
       if (project !== undefined) {
         codeAssistProjects.set(id, project);
       }
-      await changed([settingChange("aiAccounts.added", null, account.name)]);
+      await changed(account.id, [
+        settingChange("aiAccounts.added", null, account.name),
+      ]);
       await tellHealth(account);
       return { account: info(account), added: true };
     },
@@ -1626,7 +1630,9 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
       if ((await store.add(account)) === "name_taken") {
         throw nameTaken(account.name);
       }
-      await changed([settingChange("aiAccounts.imported", null, account.name)]);
+      await changed(account.id, [
+        settingChange("aiAccounts.imported", null, account.name),
+      ]);
       await tellHealth(account);
       return info(account);
     },
@@ -1909,7 +1915,7 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
       }
       limited.delete(id);
       rememberWindows(updated);
-      await changed([
+      await changed(id, [
         settingChange(
           "aiAccounts.limitsReset",
           current.limitReason,
@@ -2077,6 +2083,7 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
         throw nameTaken(update.name ?? "");
       }
       await changed(
+        id,
         settingChanges(current, updated, keys, { prefix: "aiAccounts." }),
       );
       // Extra usage turned on lets it serve again at once (FR-41).
@@ -2107,7 +2114,7 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
       lastWindows.delete(id);
       refreshedAfter.delete(id);
       googleTokens.forget(id);
-      await changed([
+      await changed(id, [
         settingChange("aiAccounts.deleted", current?.name ?? id, null),
       ]);
     },

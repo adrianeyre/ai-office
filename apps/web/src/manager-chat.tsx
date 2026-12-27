@@ -31,6 +31,7 @@ import { PageHeader } from "@/components/ui/page-header.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { cn } from "@/lib/utils.ts";
 
+import { FoundMessage } from "./found-in-search.tsx";
 import { AgentLink } from "./agent-link.tsx";
 import { getJson, postJson, readApiError } from "./api.ts";
 import { AvailableSkillList, withSkillCommand } from "./available-skills.tsx";
@@ -973,10 +974,15 @@ export function ManagerChatPage({
   floorId,
   skill,
   onSkillTaken,
+  message,
+  onBack,
 }: {
   floorId: string;
   skill?: string | undefined;
   onSkillTaken?: () => void;
+  /** A message to show, as Office Search opens it. */
+  message?: number | undefined;
+  onBack?: () => void;
 }) {
   const { data: chat, isError } = useQuery(managerChatQuery(floorId));
   const { data: floor } = useQuery(floorQuery(floorId));
@@ -1056,11 +1062,21 @@ export function ManagerChatPage({
         )}
       </PageHeader>
       <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <ManagerChatPanel
-          floorId={floorId}
-          className="h-[70vh]"
-          insert={insert}
-        />
+        {message === undefined ? (
+          <ManagerChatPanel
+            floorId={floorId}
+            className="h-[70vh]"
+            insert={insert}
+          />
+        ) : (
+          <FoundMessage
+            chat="manager"
+            id={message}
+            name={chat?.manager.name ?? "The Manager"}
+            floorId={floorId}
+            onBack={() => onBack?.()}
+          />
+        )}
         <aside
           aria-labelledby={skillsId}
           className="space-y-2 lg:max-h-[70vh] lg:overflow-y-auto"

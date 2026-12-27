@@ -962,6 +962,65 @@ for (const target of [inMemory, overHttp, realApp]) {
         expect(await repo.pusherOf(changed, defaultBranch)).toBeUndefined();
       });
 
+      it("knows the issues it filed itself, and lists those changed since a time", async () => {
+        const mine = await repo.createIssue({
+          title: "Filed by the App",
+        });
+        expect(mine.byApp).toBe(true);
+        expect(Date.parse(mine.createdAt ?? "")).not.toBeNaN();
+        const since = mine.updatedAt ?? "";
+        expect(
+          (await repo.listIssues({ since })).map(({ number }) => number),
+        ).toContain(mine.number);
+        expect(
+          (await repo.listIssues({ since: "2999-01-01T00:00:00Z" })).length,
+        ).toBe(0);
+      });
+
+      it("reads the Security Alerts it may, and says which it may not or are turned off", async ({
+        skip,
+      }) => {
+        const { fake, repository: fullName } = harness;
+        if (fake === undefined) {
+          skip("Alerts cannot be raised on the real GitHub.");
+          return;
+        }
+        expect(await repo.securityAlerts("dependency")).toEqual({
+          status: "not_permitted",
+        });
+        fake.grantPermissions(fullName, {
+          vulnerability_alerts: "read",
+          security_events: "read",
+        });
+        const lodash = fake.openAlert(fullName, {
+          kind: "dependency",
+          severity: "critical",
+          fixedVersion: "4.17.21",
+        });
+        const fixed = fake.openAlert(fullName, { kind: "dependency" });
+        fake.closeAlert(fullName, "dependency", fixed.number);
+        const injection = fake.openAlert(fullName, {
+          kind: "code_scanning",
+          line: 7,
+        });
+        expect(await repo.securityAlerts("dependency")).toEqual({
+          status: "read",
+          alerts: [lodash],
+        });
+        expect(await repo.securityAlerts("code_scanning")).toEqual({
+          status: "read",
+          alerts: [injection],
+        });
+        fake.setAlertsEnabled(fullName, "dependency", false);
+        fake.setAlertsEnabled(fullName, "code_scanning", false);
+        expect(await repo.securityAlerts("dependency")).toEqual({
+          status: "turned_off",
+        });
+        expect(await repo.securityAlerts("code_scanning")).toEqual({
+          status: "turned_off",
+        });
+      });
+
       it("lists a branch's newest commits, with their parents", async () => {
         const { defaultBranch } = await repo.get();
         const base = await repo.getBranch(defaultBranch);

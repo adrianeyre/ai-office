@@ -1,5 +1,7 @@
 import {
   aiAccountLimitReasons,
+  alertKinds,
+  alertSeverities,
   backupTriggers,
   connectionTypes,
   floorSecretStages,
@@ -8,8 +10,11 @@ import {
   maxMatchReasonLength,
   issueSizes,
   maxCommandIssues,
+  maxDismissedRequests,
+  reviewerTrialStatuses,
   recurringGoalFrequencies,
   recurringGoalSkipReasons,
+  correctionRunSkipReasons,
   maxMemoryEntries,
   maxMemoryEntryLength,
   maxMemoryProposals,
@@ -577,6 +582,102 @@ const guidelineProposed = event("guideline.proposed", {
   contentHash: guidelineHash,
   /** Whether it is a new Guideline: none of that name was approved. */
   new: z.boolean(),
+  /** How many Corrections the weekly run proposed it for, if it did. */
+  corrections: count.optional(),
+});
+// The Manager's weekly run over a Floor's Corrections (Learning from
+// corrections PRD, FR-223 to FR-229): what it read and how many Guidelines it
+// proposed, each a `guideline.proposed` too; that it was skipped; or that it
+// failed. No Correction's words are in them.
+const correctionRunId = z.number().int().positive();
+const correctionsRunFinished = event("corrections.run_finished", {
+  floorId,
+  runId: correctionRunId,
+  corrections: count,
+  proposals: count,
+  tokens: count,
+});
+const correctionsRunSkipped = event("corrections.run_skipped", {
+  floorId,
+  runId: correctionRunId,
+  reason: z.enum(correctionRunSkipReasons),
+});
+const correctionsRunFailed = event("corrections.run_failed", {
+  floorId,
+  runId: correctionRunId,
+  reason: z.string().min(1).max(500),
+  tokens: count,
+});
+// The Request Inbox (Request inbox PRD, FR-359): an issue somebody else
+// opened (`from`) adopted as a new one in the Owner's words, and those the
+// Owner dismissed. Numbers only: none of the originals' text.
+const requestAdopted = event("request.adopted", {
+  floorId,
+  /** The new issue. */
+  issue,
+  url: z.url(),
+  from: issue,
+  /** Whether the reporter was told; null when the Owner chose not to. */
+  reporterTold: z.boolean().nullable(),
+});
+const requestDismissed = event("request.dismissed", {
+  floorId,
+  issues: z.array(issue).min(1).max(maxDismissedRequests),
+});
+// Reviewer Trials (Reviewer trials PRD, FR-379): one started, and ended with
+// how many of its pull requests every Model reviewed.
+const trialId = z.number().int().positive();
+const reviewerTrialStarted = event("reviewer_trial.started", {
+  floorId,
+  trialId,
+  models: z.array(z.string()).min(1),
+  knownBugs: count,
+  pullRequests: count,
+  tokenLimit: count,
+});
+const reviewerTrialEnded = event("reviewer_trial.ended", {
+  floorId,
+  trialId,
+  status: z.enum(reviewerTrialStatuses).exclude(["running"]),
+  /** The pull requests its results are of. */
+  compared: count,
+  pullRequests: count,
+  tokens: count,
+  /** Why it failed; empty otherwise. */
+  reason: z.string().max(300),
+});
+// Security Alerts (Security alerts PRD, FR-351): an issue filed for them,
+// more added to one, one whose alerts have all closed on GitHub (and
+// whether AI Office closed it too), and alerts that could not be read.
+// `subject` is the package, or the rule and file: untrusted, redacted.
+const securityAlertSubject = z.string().max(300);
+const securityAlertFiled = event("security_alert.filed", {
+  floorId,
+  issue,
+  url: z.url(),
+  severity: z.enum(alertSeverities),
+  subject: securityAlertSubject,
+  alerts: count,
+});
+const securityAlertAdded = event("security_alert.added", {
+  floorId,
+  issue,
+  url: z.url(),
+  severity: z.enum(alertSeverities),
+  subject: securityAlertSubject,
+  alerts: count,
+});
+const securityAlertSettled = event("security_alert.settled", {
+  floorId,
+  issue,
+  url: z.url(),
+  subject: securityAlertSubject,
+  closed: z.boolean(),
+});
+const securityAlertReadFailed = event("security_alert.read_failed", {
+  floorId,
+  kind: z.enum(alertKinds),
+  reason: z.string().min(1).max(500),
 });
 // A task's Guidelines were longer together than the characters a prompt
 // carries (FR-108): those left out are named, never quoted.
@@ -1490,11 +1591,18 @@ const configChangedEvent = event("config.changed", {
   ]),
   floorId: floorId.optional(),
   agentId: agentId.optional(),
+  /**
+   * Which AI Account, Combo or model mapping changed, by id, so it can be
+   * put back; absent for anything else, and in older events.
+   */
+  subjectId: z.string().min(1).optional(),
   keys: z.array(z.string().min(1)).min(1),
   /** Each key's change; absent in events from before FR-178. */
   changes: z.array(configChangeSchema).max(200).optional(),
   /** Who made them; absent in events from before FR-179. */
   by: changedBySchema.optional(),
+  /** The event whose change this put back (FR-220); absent for any other. */
+  putsBack: z.number().int().positive().optional(),
   /**
    * A Floor Secret added, changed (its value, its Stages or both) or
    * deleted (FR-195): its name and the Stages it is (or was) ticked for,
@@ -1817,6 +1925,17 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   recurringGoalRunSkipped,
   recurringGoalRunFinished,
   recurringGoalRunFailed,
+  correctionsRunFinished,
+  correctionsRunSkipped,
+  correctionsRunFailed,
+  requestAdopted,
+  requestDismissed,
+  reviewerTrialStarted,
+  reviewerTrialEnded,
+  securityAlertFiled,
+  securityAlertAdded,
+  securityAlertSettled,
+  securityAlertReadFailed,
   sweepRan,
   sandboxStarted,
   sandboxStopped,
@@ -1995,3 +2114,4 @@ export function matchesFilter(
 }
 
 export * from "./config-change.ts";
+export * from "./put-back.ts";

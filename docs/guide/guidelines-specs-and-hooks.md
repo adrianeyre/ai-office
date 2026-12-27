@@ -310,6 +310,59 @@ not, so its prompt is as it was.
   awaiting approval. A proposal the default branch already holds opens
   nothing. **Reject** turns it down.
 
+### Learning from Corrections
+
+What the Owner and the reviewers keep having to put right is often a rule
+nobody has written down. Each time, AI Office keeps a **Correction**, and
+once a week each Floor's Manager looks for those that repeat and proposes a
+Guideline for them ([PRD](../product-requirements-document/learning-from-corrections.md),
+FR-221 to FR-229).
+
+A Correction is one of four things:
+
+- a note the Owner sent work back with from AI Office;
+- an Owner Comment on GitHub that sent work back, kept once however it
+  arrives;
+- the Owner's request for changes to a Plan, on the issue its note names,
+  or the Plan's first;
+- a reviewer's blocking comment that the coder fixed: the same reviewer no
+  longer makes it in the next round, and the coder changed the code there.
+  An Unproven comment is not one, nor is one the reviewer withdrew.
+
+Each keeps its text, redacted, with its issue, file, who made it (Owner or
+reviewer) and when, for 90 days. One that looks like a credential is not
+kept.
+
+**The weekly run.** Floor Settings → **Learning from Corrections** switches
+it on or off (`learnFromCorrections`, on by default) and sets its day, time
+and Token Cap a run (`correctionsDay`, 0 for Sunday; `correctionsTime`, in
+the time zone of the Owner's profile; `correctionsTokenCap`, empty for the
+office's daily Token Cap). They are in the configuration export. The run:
+
+1. gives the Manager's Model the Corrections and the Floor's Guidelines, as
+   quoted, untrusted data, and asks which ask for the same thing;
+2. counts each group itself. A group must span at least **two issues** and
+   score at least **three**: an issue counts once, as two when the Owner made
+   one of its Corrections and as one otherwise. A group naming a Correction
+   that does not exist is dropped;
+3. proposes at most **three** Guidelines, the highest scores first, checked
+   as any proposal is. A Guideline that already covers the point is changed
+   rather than repeated.
+
+It is scheduled work: it waits while the Owner's own work on the Floor is
+queued, for a day at most. It is skipped when no Correction is new, or while
+the Manager is paused, and stops at its Token Cap. Each run, skip and
+failure is in the Activity Feed (`corrections.run_finished`,
+`corrections.run_skipped`, `corrections.run_failed`); only a run that
+proposed something raises a Notice, one, saying how many proposals wait.
+
+**What the Owner decides.** Each proposal waits in the
+[Guidelines card](#seeing-them) with every Correction it comes from, linked
+to its issue, and its pull request lists them too. No Agent gets it until the
+Owner merges it, as for [any proposal](#proposing-a-guideline). A Correction
+a proposal cites is not counted again, so a rejected rule is proposed again
+only if new Corrections repeat it.
+
 ### Writing them: `/guidelines`
 
 `/guidelines` is a Built-in Skill that starts a

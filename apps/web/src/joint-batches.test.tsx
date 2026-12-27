@@ -1,4 +1,8 @@
-import type { JointBatch, JointIssue } from "@ai-office/shared";
+import {
+  defaultFloorSettings,
+  type JointBatch,
+  type JointIssue,
+} from "@ai-office/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
@@ -23,6 +27,7 @@ import { createAppRouter } from "./router.tsx";
 // for, and none of the choices.
 
 const floorOf = (id: string, name: string) => ({
+  ...defaultFloorSettings,
   id,
   name,
   repository: `acme/${id}`,

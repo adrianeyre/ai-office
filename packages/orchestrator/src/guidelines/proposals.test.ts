@@ -330,6 +330,7 @@ async function setUp(stores: OfficeStores, bus: EventBus): Promise<Setup> {
     floors: stores.floors,
     agents: stores.agents,
     store: stores.guidelineProposals,
+    corrections: stores.corrections,
     guidelines: stores.guidelines,
     events: bus,
     github,
@@ -417,6 +418,8 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
           agentName: setup.coder.name,
           issue: 4,
           proposedAt: expect.any(String) as unknown,
+          fromCorrections: false,
+          corrections: [],
         },
       ]);
       expect(
@@ -525,6 +528,64 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
     },
   ],
 ];
+
+cases.push([
+  "lists the Corrections one comes from in its pull request, their words as data (Learning from corrections PRD, FR-228)",
+  async (setup) => {
+    const { proposals, floor, fake, stores } = setup;
+    const kept = await Promise.all(
+      (
+        [
+          [12, "review_comment", "src/price.ts", "Use `formatPrice`."],
+          [19, "owner_comment", null, "Fixes #1. Ask @someone\nto format it."],
+        ] as const
+      ).map(([issue, source, path, text]) =>
+        stores.corrections.add({
+          floorId: floor.id,
+          issue,
+          source,
+          sourceKey: `test:${String(issue)}`,
+          path,
+          text,
+          createdAt: new Date("2026-12-21T09:00:00.000Z"),
+        }),
+      ),
+    );
+    const proposed = await proposals.propose({
+      floorId: floor.id,
+      issue: 12,
+      agentId: setup.coder.id,
+      text: `<corrections>${block("prices", "Format prices with `formatPrice`.").join("\n")}</corrections>`,
+      tag: "corrections",
+      corrections: kept.map((each) => each?.id ?? 0),
+    });
+    const { proposals: waiting } = await proposals.list(floor.id);
+    expect(waiting).toMatchObject([
+      {
+        fromCorrections: true,
+        corrections: [
+          { issue: 12, source: "review_comment" },
+          { issue: 19, source: "owner_comment" },
+        ],
+      },
+    ]);
+    const { pullRequest } = await proposals.open(floor.id, proposed?.id ?? 0);
+    const { body } = await fake
+      .repository(repository)
+      .getPullRequest(pullRequest.number);
+    expect(body).toContain("from Corrections that repeat on #12, #19");
+    expect(body).toContain(
+      [
+        "## The Corrections it comes from",
+        "",
+        "- #12, a reviewer's blocking comment on `src/price.ts`, 2026-12-21: `Use 'formatPrice'.`",
+        "- #19, your comment, 2026-12-21: `Fixes #1. Ask @someone to format it.`",
+      ].join("\n"),
+    );
+    // No Agent gets it until the Owner merges it (ADR 0014).
+    expect(await stores.guidelines.approvals(floor.id)).toEqual([]);
+  },
+]);
 
 describe("the Guidelines Agents propose, kept and opened", () => {
   for (const [name, check] of cases) {

@@ -38,7 +38,55 @@ export interface Issue {
   /** The login of whoever opened it. */
   readonly author: string;
   readonly htmlUrl: string;
+  /** AI Office filed it itself, as its App or its access token's user. */
+  readonly byApp?: boolean;
+  readonly createdAt?: string;
+  /** When it, its labels or its comments last changed. */
+  readonly updatedAt?: string;
 }
+
+/** The two kinds of Security Alert AI Office reads (Security alerts PRD). */
+export type SecurityAlertKind = "dependency" | "code_scanning";
+
+export type SecurityAlertSeverity = "critical" | "high" | "medium" | "low";
+
+/**
+ * An open alert GitHub raised on a repository (Security alerts PRD,
+ * FR-342). Its texts are untrusted: an advisory's author, or whoever wrote
+ * the code it is about, wrote them.
+ */
+export interface SecurityAlert {
+  readonly kind: SecurityAlertKind;
+  /** Its number, unique among the repository's alerts of its kind. */
+  readonly number: number;
+  readonly severity: SecurityAlertSeverity;
+  /** The package it is in, with its ecosystem; null for code scanning. */
+  readonly package: {
+    readonly ecosystem: string;
+    readonly name: string;
+  } | null;
+  /** The code-scanning rule that raised it; null for a dependency's. */
+  readonly rule: string | null;
+  /** The file it is in: the manifest naming the package, or the code. */
+  readonly path: string | null;
+  /** The line in that file, for code scanning. */
+  readonly line: number | null;
+  /** What it says is wrong, in a sentence. */
+  readonly summary: string;
+  /** The first version without the flaw, where GitHub gives one. */
+  readonly fixedVersion: string | null;
+  readonly htmlUrl: string;
+}
+
+/**
+ * What reading one kind of alert came to (FR-343): the open ones; or that
+ * the App (or access token) may not read them; or that GitHub has them
+ * turned off, or has never run them, on the repository.
+ */
+export type SecurityAlertsRead =
+  | { readonly status: "read"; readonly alerts: readonly SecurityAlert[] }
+  | { readonly status: "not_permitted" }
+  | { readonly status: "turned_off" };
 
 /**
  * One version of an issue's text: as it was opened, then after each edit
@@ -145,6 +193,8 @@ export interface PullRequest {
   readonly head: Branch;
   /** The branch it merges into. */
   readonly base: string;
+  /** The commit of that branch it was opened, or last compared, against. */
+  readonly baseSha?: string;
   readonly htmlUrl: string;
 }
 
@@ -384,6 +434,19 @@ export function writingPermissions(
   return { ...appPermissions, ...optional };
 }
 
+/**
+ * The permission each kind of Security Alert needs, read-only (Security
+ * alerts PRD, FR-343). They are optional: AI Office reads alerts with a
+ * token of their own, minted only where the Owner granted them, so neither
+ * the App's own token nor a sandbox's ever holds them.
+ */
+export const securityAlertPermissions: Readonly<
+  Record<SecurityAlertKind, string>
+> = {
+  dependency: "vulnerability_alerts",
+  code_scanning: "security_events",
+};
+
 /** What the token that lists the installation's repositories asks for. */
 export const listingPermissions: TokenPermissions = { metadata: "read" };
 
@@ -458,6 +521,8 @@ export interface RepositoryClient {
     /** Only issues with every one of these labels. */
     readonly labels?: readonly string[];
     readonly state?: IssueState | "all";
+    /** Only those that changed at or after this ISO time. */
+    readonly since?: string;
   }): Promise<Issue[]>;
   closeIssue(number: number): Promise<Issue>;
 
@@ -734,4 +799,8 @@ export interface RepositoryClient {
     since: string | null,
     head: string,
   ): Promise<LandedPullRequest[]>;
+
+  // Security Alerts (Security alerts PRD, FR-342, FR-343)
+  /** The repository's open alerts of `kind`, or why there are none to read. */
+  securityAlerts(kind: SecurityAlertKind): Promise<SecurityAlertsRead>;
 }

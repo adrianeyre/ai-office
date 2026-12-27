@@ -9,7 +9,6 @@ import {
   capWarningShare,
   defaultTimeZone,
   floorErrorCodes,
-  moneyInBoth,
   moneyText,
   raisedSpendCap,
   spendCapActions,
@@ -155,11 +154,11 @@ const titled = (text: string): string =>
 const capKey = (floorId: string | null, period: CapPeriod): string =>
   JSON.stringify([floorId, period]);
 
-/** A cap as `config.changed` shows it: in both currencies. */
-const shown = (cap: SpendCapRecord | undefined): string | null =>
+/** A cap as `config.changed` records it: in both currencies. */
+const recorded = (cap: SpendCapRecord | undefined) =>
   cap === undefined
     ? null
-    : moneyInBoth(cap.amount, cap.currency, cap.limitUsd);
+    : { amount: cap.amount, currency: cap.currency, limitUsd: cap.limitUsd };
 
 /** The change of one Spend Cap, as its `config.changed` event has it. */
 export const spendCapChange = (
@@ -167,7 +166,7 @@ export const spendCapChange = (
   before: SpendCapRecord | undefined,
   after: SpendCapRecord | undefined,
 ): ConfigChange =>
-  settingChange(`spendCaps.${period}`, shown(before), shown(after));
+  settingChange(`spendCaps.${period}`, recorded(before), recorded(after));
 
 const resumeActions: Record<CapPeriod, NoticeAction> = {
   daily: { id: spendCapActions.resumeTomorrow, label: "Resume tomorrow" },

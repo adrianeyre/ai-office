@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Planned |
+| **Status** | Built: issues #117 to #119 (2026-12-26) |
 | **Label** | `prd:corrections` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

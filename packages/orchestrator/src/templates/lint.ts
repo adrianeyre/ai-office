@@ -70,8 +70,7 @@ export const readGlossary = async (
  * measured in points: "performance" and "points" are avoided only as names
  * for the Scorecard and a Size. A Role is told never to deploy or publish
  * anything, and a page is published: "deploy", "publish" and "ship" are
- * avoided only as names for a Release. Packages and components come from a
- * registry: "registry" is avoided only as a name for the MCP Catalogue.
+ * avoided only as names for a Release.
  */
 const everydayWords = new Set([
   "run",
@@ -85,7 +84,6 @@ const everydayWords = new Set([
   "deploy",
   "publish",
   "ship",
-  "registry",
 ]);
 
 /**
@@ -111,9 +109,14 @@ const everydaySenses = new Set([
 /**
  * Words the glossary avoids that a template's domain has a name with, in
  * any case, with a space or a hyphen: a design system's design tokens are
- * its colours, spacing and font sizes, never a credential.
+ * its colours, spacing and font sizes, never a credential; and a package
+ * registry is where packages are published, never the MCP Catalogue.
  */
-const everydayPhrases = ["design token"];
+const everydayPhrases = [
+  "design token",
+  "package registry",
+  "package registries",
+];
 
 /** The live systems a Floor is told it never acts on (PRD §4). */
 interface LiveSystems {

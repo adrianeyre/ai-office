@@ -73,6 +73,19 @@ export const catalogueOf =
       ({ model }) => model,
     );
 
+/** Every Model the catalogue lists, with its AI Provider. */
+export const everyModelOf =
+  (catalogue: Pick<ModelCatalogue, "list">) =>
+  async (): Promise<{ aiProvider: string; model: string }[]> => {
+    const listed = await catalogue.list();
+    return aiProviderNames.flatMap((aiProvider) =>
+      catalogueModelsOf(listed, aiProvider).models.map(({ model }) => ({
+        aiProvider,
+        model,
+      })),
+    );
+  };
+
 export function registerAiProviderRoutes(
   app: FastifyInstance,
   options: {

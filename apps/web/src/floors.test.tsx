@@ -24,6 +24,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import {
   cleanup,
   render,
+  fireEvent,
   screen,
   waitFor,
   within,
@@ -86,6 +87,11 @@ const floor = (overrides: Partial<Floor> = {}): Floor => ({
   hourlyStatusUpdates: true,
   workHours: null,
   freshStartThreshold: 85,
+  learnFromCorrections: true,
+  correctionsDay: 1,
+  correctionsTime: "09:00",
+  correctionsTokenCap: null,
+  alertSeverities: [],
   gitIdentity: null,
   createdAt: "2026-10-08T12:00:00.000Z",
   archivedAt: null,
@@ -1243,6 +1249,36 @@ describe("a Floor's own settings page", () => {
       { mostAgents: 12, spinOffFromChat: false, hourlyStatusUpdates: false },
       { mostAgents: null },
     ]);
+  });
+
+  it("switches the weekly run over Corrections off, and sets its day, time and Token Cap (Learning from corrections PRD, FR-223, FR-229)", async () => {
+    const { calls } = stubServer({ floors: [floor()] });
+    renderAt("/floor-settings/web-shop");
+    const settings = await card("Settings");
+    const learn = settings.getByLabelText<HTMLInputElement>(
+      "Propose Guidelines from Corrections that repeat",
+    );
+    expect(learn.checked).toBe(true);
+    const day = settings.getByLabelText<HTMLSelectElement>("Day");
+    expect(day.selectedOptions[0]?.textContent).toBe("Monday");
+    await userEvent.click(learn);
+    await userEvent.selectOptions(day, "Friday");
+    fireEvent.change(settings.getByLabelText("Time"), {
+      target: { value: "17:30" },
+    });
+    await userEvent.type(settings.getByLabelText("Token Cap a run"), "50000");
+    await userEvent.click(
+      settings.getByRole("button", { name: "Save settings" }),
+    );
+    await vi.waitFor(() => {
+      expect(changes(calls)).toHaveLength(1);
+    });
+    expect(changes(calls)[0]?.body).toEqual({
+      learnFromCorrections: false,
+      correctionsDay: 5,
+      correctionsTime: "17:30",
+      correctionsTokenCap: 50_000,
+    });
   });
 
   it("switches Merge Watch off beside the Merge Policy, saying when there is no CI to watch (Merge Watch PRD, FR-202, FR-206)", async () => {

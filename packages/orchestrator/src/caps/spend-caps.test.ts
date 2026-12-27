@@ -191,7 +191,7 @@ const cases: Case[] = [
             {
               key: "spendCaps.monthly",
               before: null,
-              after: "£100.00 (US$125.00)",
+              after: { amount: 100, currency: "GBP", limitUsd: 125 },
             },
           ],
         }),
@@ -508,8 +508,8 @@ const cases: Case[] = [
           changes: [
             {
               key: "spendCaps.monthly",
-              before: "£100.00 (US$125.00)",
-              after: "£200.80 (US$251.00)",
+              before: { amount: 100, currency: "GBP", limitUsd: 125 },
+              after: { amount: 200.8, currency: "GBP", limitUsd: 251 },
             },
           ],
         }),

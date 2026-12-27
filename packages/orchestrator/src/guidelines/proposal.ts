@@ -22,8 +22,12 @@ import {
 // never reaches the next Agent: only the Owner's merge of it does
 // (ADR 0014).
 
-/** The tags whose last block may end with a proposed Guideline. */
-export type ProposalTag = "handoff" | "qa-report";
+/**
+ * The tags whose last block may end with a proposed Guideline: a Handoff's,
+ * a QA report's, and a group of Corrections' in the weekly run (Learning
+ * from corrections PRD, FR-226).
+ */
+export type ProposalTag = "handoff" | "qa-report" | "corrections";
 
 /**
  * Why a `<guideline>` block was dropped:

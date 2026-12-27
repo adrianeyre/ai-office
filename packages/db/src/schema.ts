@@ -5,6 +5,7 @@ import {
   check,
   customType,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -946,6 +947,26 @@ export const floors = pgTable(
      * Fresh Start (FR-86); an Agent's own overrides it.
      */
     freshStartThreshold: integer("fresh_start_threshold").notNull().default(85),
+    /**
+     * Whether the Manager proposes Guidelines from Corrections that repeat
+     * (Learning from corrections PRD, FR-223, FR-229), once a week on this
+     * day (0 for Sunday) at this time (HH:MM), using at most this many
+     * tokens; null for the office's daily Token Cap.
+     */
+    learnFromCorrections: boolean("learn_from_corrections")
+      .notNull()
+      .default(true),
+    correctionsDay: integer("corrections_day").notNull().default(1),
+    correctionsTime: text("corrections_time").notNull().default("09:00"),
+    correctionsTokenCap: bigint("corrections_token_cap", { mode: "number" }),
+    /**
+     * The severities of Security Alert issues are filed for (Security
+     * alerts PRD, FR-344); empty files none.
+     */
+    alertSeverities: text("alert_severities")
+      .array()
+      .notNull()
+      .default(sql`'{critical,high}'`),
     /** Who the Floor's commits are by (FR-68); null uses the office's. */
     gitName: text("git_name"),
     gitEmail: text("git_email"),
@@ -995,6 +1016,14 @@ export const floors = pgTable(
     ),
     check("floors_priority", sql`${table.priority} BETWEEN 0 AND 10`),
     check(
+      "floors_corrections",
+      sql`${table.correctionsDay} BETWEEN 0 AND 6 AND ${table.correctionsTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND (${table.correctionsTokenCap} IS NULL OR ${table.correctionsTokenCap} > 0)`,
+    ),
+    check(
+      "floors_alert_severities",
+      sql`${table.alertSeverities} <@ ARRAY['critical', 'high', 'medium', 'low']`,
+    ),
+    check(
       "floors_theme",
       sql`${table.theme} IN ('office', 'stockroom', 'studio', 'editorial', 'library', 'atelier', 'observatory', 'data-centre', 'device-lab')`,
     ),
@@ -1008,6 +1037,331 @@ export const floors = pgTable(
     ),
   ],
 );
+
+// Security Alerts (Security alerts PRD, FR-342 to FR-351): the issues AI
+// Office files for GitHub's alerts, each for one package or one
+// code-scanning rule in one file (`key`), and which alert each is for.
+// `issue` is null from before it is filed until GitHub has answered, so one
+// interrupted is found again by its `id`, which its text carries, and never
+// filed twice. `settled_at` is when AI Office closed it, or said on it that
+// none of its alerts is open any more.
+export const securityAlertIssues = pgTable(
+  "security_alert_issues",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    severity: text("severity").notNull(),
+    /** The package, or the rule and file: untrusted, redacted. */
+    subject: text("subject").notNull(),
+    issue: integer("issue"),
+    url: text("url"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("security_alert_issues_floor_idx").on(table.floorId, table.key),
+    check(
+      "security_alert_issues_severity",
+      sql`${table.severity} IN ('critical', 'high', 'medium', 'low')`,
+    ),
+    check(
+      "security_alert_issues_filed",
+      sql`(${table.issue} IS NULL) = (${table.url} IS NULL)`,
+    ),
+  ],
+);
+
+// The alerts AI Office has filed an issue for, by their number on GitHub:
+// each has one row, so one issue (FR-345).
+export const securityAlerts = pgTable(
+  "security_alerts",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    /** `dependency` or `code_scanning`: each numbers its own. */
+    kind: text("kind").notNull(),
+    number: integer("number").notNull(),
+    issueId: text("issue_id")
+      .notNull()
+      .references(() => securityAlertIssues.id, { onDelete: "cascade" }),
+    /** Whether GitHub had it open when last read. */
+    open: boolean("open").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.kind, table.number] }),
+    index("security_alerts_issue_idx").on(table.issueId),
+    check(
+      "security_alerts_kind",
+      sql`${table.kind} IN ('dependency', 'code_scanning')`,
+    ),
+  ],
+);
+
+// How reading each kind of alert last went on each Floor (FR-343).
+export const securityAlertReads = pgTable(
+  "security_alert_reads",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    status: text("status").notNull(),
+    reason: text("reason").notNull().default(""),
+    readAt: timestamp("read_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.kind] }),
+    check(
+      "security_alert_reads_status",
+      sql`${table.status} IN ('working', 'not_permitted', 'turned_off', 'failed')`,
+    ),
+  ],
+);
+
+// The issues other people opened that the Owner has dealt with in the
+// Request Inbox (Request inbox PRD, FR-358; ADR 0029): adopted, as the
+// issue `adopted_as` in the Owner's own words, or dismissed (null). Only
+// numbers are kept, never the issue's text.
+export const handledRequests = pgTable(
+  "handled_requests",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    issue: integer("issue").notNull(),
+    adoptedAs: integer("adopted_as"),
+    handledAt: timestamp("handled_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.issue] }),
+    check(
+      "handled_requests_issues",
+      sql`${table.issue} > 0 AND (${table.adoptedAs} IS NULL OR ${table.adoptedAs} > 0)`,
+    ),
+  ],
+);
+
+// The pull requests with Known Bugs (Reviewer trials PRD, FR-370), as they
+// stood when they were reviewed: the commits, and the issue as the Owner had
+// approved it by then. A Reviewer Trial shows Models these, so a pull
+// request changed since is reviewed as it was. Kept while it has a Known Bug.
+export const reviewedPullRequests = pgTable(
+  "reviewed_pull_requests",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    pullRequest: integer("pull_request").notNull(),
+    title: text("title").notNull(),
+    branch: text("branch").notNull(),
+    baseSha: text("base_sha").notNull(),
+    headSha: text("head_sha").notNull(),
+    /** The issue it was for; null when none is known. */
+    issue: integer("issue"),
+    issueTitle: text("issue_title").notNull(),
+    issueBody: text("issue_body").notNull(),
+    /** When AI Office reviewed it; null when it did not. */
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.pullRequest] }),
+    check(
+      "reviewed_pull_requests_numbers",
+      sql`${table.pullRequest} > 0 AND (${table.issue} IS NULL OR ${table.issue} > 0)`,
+    ),
+  ],
+);
+
+// Known Bugs (Reviewer trials PRD, FR-370): bugs the Owner knows a past pull
+// request had. The description is redacted, and no Model is given it.
+export const knownBugs = pgTable(
+  "known_bugs",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id").notNull(),
+    pullRequest: integer("pull_request").notNull(),
+    path: text("path").notNull(),
+    /** In the file as the pull request left it. */
+    line: integer("line").notNull(),
+    description: text("description").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "known_bugs_reviewed_pull_request",
+      columns: [table.floorId, table.pullRequest],
+      foreignColumns: [
+        reviewedPullRequests.floorId,
+        reviewedPullRequests.pullRequest,
+      ],
+    }).onDelete("cascade"),
+    index("known_bugs_pull_request").on(table.floorId, table.pullRequest),
+    check("known_bugs_line", sql`${table.line} > 0`),
+  ],
+);
+
+// Reviewer Trials (Reviewer trials PRD, FR-372 to FR-378), until the Owner
+// deletes them. One runs at a time on a Floor.
+export const reviewerTrials = pgTable(
+  "reviewer_trials",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    models: text("models").array().notNull(),
+    tokenLimit: integer("token_limit").notNull(),
+    /** Known Bugs, and the pull requests they are on, when it started. */
+    knownBugs: integer("known_bugs").notNull(),
+    pullRequests: integer("pull_requests").notNull(),
+    status: text("status").notNull(),
+    /** Why it failed; empty otherwise. */
+    reason: text("reason").notNull().default(""),
+    /** Every token it used, those of an unfinished pull request included. */
+    tokensUsed: bigint("tokens_used", { mode: "number" }).notNull().default(0),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("reviewer_trials_floor").on(table.floorId, table.id),
+    uniqueIndex("reviewer_trials_one_running")
+      .on(table.floorId)
+      .where(sql`${table.status} = 'running'`),
+    check(
+      "reviewer_trials_status",
+      sql`${table.status} IN ('running', 'finished', 'out_of_tokens', 'stopped', 'interrupted', 'failed') AND (${table.status} = 'running') = (${table.endedAt} IS NULL)`,
+    ),
+    check(
+      "reviewer_trials_counts",
+      sql`cardinality(${table.models}) BETWEEN 2 AND 4 AND ${table.tokenLimit} > 0 AND ${table.tokensUsed} >= 0 AND ${table.knownBugs} > 0 AND ${table.pullRequests} > 0`,
+    ),
+  ],
+);
+
+// What each Model made of each pull request of a Reviewer Trial (FR-375,
+// FR-378). A pull request's rows are written together once every Model has
+// reviewed it, so the Models are only ever compared on the same ones.
+export const reviewerTrialReviews = pgTable(
+  "reviewer_trial_reviews",
+  {
+    trialId: bigint("trial_id", { mode: "number" })
+      .notNull()
+      .references(() => reviewerTrials.id, { onDelete: "cascade" }),
+    pullRequest: integer("pull_request").notNull(),
+    model: text("model").notNull(),
+    /** False when its answers were not verdicts, twice. */
+    readable: boolean("readable").notNull(),
+    /** The Known Bugs the pull request had, and those it caught. */
+    bugs: integer("bugs").notNull(),
+    caught: integer("caught").notNull(),
+    /** Blocking comments that caught none, as `{ path, line, body }`. */
+    wrongBlocks: jsonb("wrong_blocks").notNull(),
+    tokens: bigint("tokens", { mode: "number" }).notNull(),
+    /** Estimated, in US dollars; null when the Model has no price. */
+    cost: doublePrecision("cost"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.trialId, table.pullRequest, table.model] }),
+    check(
+      "reviewer_trial_reviews_counts",
+      sql`${table.bugs} > 0 AND ${table.caught} BETWEEN 0 AND ${table.bugs} AND ${table.tokens} >= 0`,
+    ),
+  ],
+);
+
+/** Words Postgres searches, as `tsvector`. */
+const tsvector = customType<{ data: string }>({
+  dataType: () => "tsvector",
+});
+
+// What Office Search finds (Office search PRD, FR-360 to FR-368): one row
+// for each issue, chat message, Batch's latest Plan, Notice and Guideline
+// in force, its text redacted before it is written here. It refers to what
+// it came from, so whatever deletes that, such as retention, deletes this
+// in the same transaction. Settings are not kept here: their names are in
+// the code.
+export const searchEntries = pgTable(
+  "search_entries",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    /** What it came from, such as `issue:web-shop:12` or `notice:<id>`. */
+    ref: text("ref").notNull(),
+    /** `issue`, `chat`, `plan`, `notice` or `guideline`. */
+    kind: text("kind").notNull(),
+    /** Null for the Terminal's messages and the whole Office's Notices. */
+    floorId: text("floor_id").references(() => floors.id, {
+      onDelete: "cascade",
+    }),
+    managerMessageId: bigint("manager_message_id", {
+      mode: "number",
+    }).references(() => managerChatMessages.id, { onDelete: "cascade" }),
+    directMessageId: bigint("direct_message_id", {
+      mode: "number",
+    }).references(() => directChatMessages.id, { onDelete: "cascade" }),
+    noticeId: text("notice_id").references(() => notices.id, {
+      onDelete: "cascade",
+    }),
+    batchId: bigint("batch_id", { mode: "number" }).references(
+      () => batches.id,
+      { onDelete: "cascade" },
+    ),
+    /** The version of the Plan, for `plan`. */
+    planVersion: integer("plan_version"),
+    /** Its number, for `issue`. */
+    issue: integer("issue"),
+    /** Its address on GitHub, for `issue`. */
+    url: text("url"),
+    /** The Agent of a direct chat. */
+    agentId: text("agent_id"),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    words: tsvector("words").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("search_entries_ref_unique").on(table.ref),
+    index("search_entries_words_idx").using("gin", table.words),
+    index("search_entries_floor_idx").on(table.floorId, table.kind),
+    index("search_entries_issue_idx").on(table.issue),
+    index("search_entries_manager_message_idx").on(table.managerMessageId),
+    index("search_entries_direct_message_idx").on(table.directMessageId),
+    index("search_entries_notice_idx").on(table.noticeId),
+    index("search_entries_batch_idx").on(table.batchId),
+    // The newest first, chats apart from the rest, and exact titles.
+    index("search_entries_newest_chats_idx")
+      .on(table.at)
+      .where(sql`${table.kind} = 'chat'`),
+    index("search_entries_newest_rest_idx")
+      .on(table.at)
+      .where(sql`${table.kind} <> 'chat'`),
+    index("search_entries_title_idx").using("hash", sql`lower(${table.title})`),
+    check(
+      "search_entries_source",
+      sql`(${table.kind} = 'chat') = (num_nonnulls(${table.managerMessageId}, ${table.directMessageId}) = 1) AND (${table.kind} = 'notice') = (${table.noticeId} IS NOT NULL) AND (${table.kind} = 'plan') = (${table.batchId} IS NOT NULL AND ${table.planVersion} IS NOT NULL) AND (${table.kind} = 'issue') = (${table.issue} IS NOT NULL AND ${table.url} IS NOT NULL) AND ${table.kind} IN ('issue', 'chat', 'plan', 'notice', 'guideline')`,
+    ),
+  ],
+);
+
+// How far each Floor's issues have been read from GitHub for Office Search
+// (FR-367): those changed since `read_at` are read next, and all of them
+// once a day, so one deleted on GitHub goes.
+export const searchIssueReads = pgTable("search_issue_reads", {
+  floorId: text("floor_id")
+    .primaryKey()
+    .references(() => floors.id, { onDelete: "cascade" }),
+  readAt: timestamp("read_at", { withTimezone: true }).notNull(),
+  allReadAt: timestamp("all_read_at", { withTimezone: true }).notNull(),
+});
 
 // The office Role library (PRD FR-98, ADR 0003): Roles are data, each on
 // one of the four fixed Stages. An Agent fills a Role from here; editing a
@@ -3056,6 +3410,11 @@ export const guidelineProposals = pgTable(
     agentId: text("agent_id").notNull(),
     issue: integer("issue").notNull(),
     status: text("status").notNull().default("proposed"),
+    /**
+     * Whether the weekly run proposed it from Corrections (Learning from
+     * corrections PRD, FR-226); `guideline_proposal_corrections` has them.
+     */
+    fromCorrections: boolean("from_corrections").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     pullRequest: integer("pull_request"),
@@ -3085,6 +3444,106 @@ export const guidelineProposals = pgTable(
     ),
   ],
 );
+
+// Corrections (Learning from corrections PRD, FR-221, FR-222): what the
+// Owner or a reviewer had to put right on an issue. `source` says which of
+// the four it was, and `source_key` names it, so that one that arrives twice
+// (a comment by webhook and by polling) is kept once. The text is redacted
+// before it is kept, and one that looks like a credential never is. Each
+// goes after 90 days, whatever the retention settings.
+export const corrections = pgTable(
+  "corrections",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    issue: integer("issue").notNull(),
+    source: text("source").notNull(),
+    author: text("author").notNull(),
+    sourceKey: text("source_key").notNull(),
+    /** The file it was on; null for none. */
+    path: text("path"),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("corrections_source_unique").on(table.floorId, table.sourceKey),
+    index("corrections_floor").on(table.floorId, table.id),
+    index("corrections_created").on(table.createdAt),
+    check("corrections_issue", sql`${table.issue} > 0`),
+    check(
+      "corrections_source",
+      sql`${table.source} IN ('send_back', 'owner_comment', 'plan_changes', 'review_comment') AND ${table.author} = CASE WHEN ${table.source} = 'review_comment' THEN 'reviewer' ELSE 'owner' END`,
+    ),
+    check("corrections_text", sql`length(${table.text}) BETWEEN 1 AND 4000`),
+  ],
+);
+
+// The Corrections each Guideline the weekly run proposed cites (FR-228): a
+// Correction cited by a proposal, whatever became of it, counts towards no
+// later one (FR-229). They go as their Corrections do.
+export const guidelineProposalCorrections = pgTable(
+  "guideline_proposal_corrections",
+  {
+    proposalId: bigint("proposal_id", { mode: "number" })
+      .notNull()
+      .references(() => guidelineProposals.id, { onDelete: "cascade" }),
+    correctionId: bigint("correction_id", { mode: "number" })
+      .notNull()
+      .references(() => corrections.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.proposalId, table.correctionId] }),
+    index("guideline_proposal_corrections_correction").on(table.correctionId),
+  ],
+);
+
+// Each weekly run over a Floor's Corrections (FR-223, FR-229): `running`
+// until it ends, then `finished`, `skipped` or `failed`, with why
+// (`reason`); how many Guidelines it proposed; the newest Correction it
+// read, so that a later run knows whether anything is new; and the tokens
+// it used.
+export const correctionRuns = pgTable(
+  "correction_runs",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    outcome: text("outcome").notNull(),
+    reason: text("reason").notNull().default(""),
+    proposals: integer("proposals").notNull().default(0),
+    lastCorrectionId: bigint("last_correction_id", { mode: "number" }),
+    tokens: bigint("tokens", { mode: "number" }).notNull().default(0),
+  },
+  (table) => [
+    index("correction_runs_floor").on(table.floorId, table.id),
+    check(
+      "correction_runs_outcome",
+      sql`${table.outcome} IN ('running', 'finished', 'skipped', 'failed') AND (${table.outcome} = 'running') = (${table.finishedAt} IS NULL)`,
+    ),
+    check(
+      "correction_runs_counts",
+      sql`${table.proposals} BETWEEN 0 AND 3 AND ${table.tokens} >= 0`,
+    ),
+  ],
+);
+
+// When each Floor's weekly run next comes round (FR-223); none while its
+// switch is off.
+export const correctionSchedules = pgTable("correction_schedules", {
+  floorId: text("floor_id")
+    .primaryKey()
+    .references(() => floors.id),
+  nextRunAt: timestamp("next_run_at", { withTimezone: true }).notNull(),
+});
 
 // Hooks (Guidelines, Specs and Hooks PRD, FR-118 to FR-121; ADR 0016): the
 // Owner's own rules on a Floor, kept here and made and changed only by the
