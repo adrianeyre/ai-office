@@ -94,6 +94,7 @@ import { memoryOwnerCommentStore } from "../owner-comments/store.ts";
 import { createPipeline } from "../pipeline/pipeline.ts";
 import { createQaFlow } from "../qa/qa.ts";
 import type { ContextWindowOf } from "../context/window.ts";
+import { createCodeMap } from "../code-map/code-map.ts";
 import {
   createDependentCodeFinder,
   type DependentCodeFinder,
@@ -1034,6 +1035,7 @@ export async function scenario(
                   ? createDependentCodeFinder({
                       github,
                       workDir: join(root, "dependent-code"),
+                      codeMap: createCodeMap({ store: stores.codeMap }),
                       cloneUrl: () => remote,
                     })
                   : options.dependentCode,

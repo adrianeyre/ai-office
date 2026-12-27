@@ -210,7 +210,7 @@ describe("Dependent Code in the Review Loop", () => {
       coderFiles: Object.fromEntries(
         Array.from({ length: 24 }, (_, index) => [
           `src/page-${String(index + 10)}.ts`,
-          `add("page ${String(index + 10)}");\n`,
+          `import { add } from "./basket";\nadd("page ${String(index + 10)}");\n`,
         ]),
       ),
       dependentCode: "real",
@@ -225,7 +225,7 @@ describe("Dependent Code in the Review Loop", () => {
       ([, path]) => path,
     );
     expect(given).toHaveLength(20);
-    const matched = [...prompt.matchAll(/^- (src\/page-\d+\.ts):1: add/gm)].map(
+    const matched = [...prompt.matchAll(/^- (src\/page-\d+\.ts):2: add/gm)].map(
       ([, path]) => path,
     );
     expect(matched).toHaveLength(5);

@@ -513,6 +513,7 @@ export function createReviewFlow(options: ReviewFlowOptions): ExecuteWork {
     const started = performance.now();
     const found = await options.dependentCode.find({
       repository: floor.repository,
+      floorId: floor.id,
       headSha: pullRequest.head.sha,
       files: changed.files,
       given: filesGivenWhole(changed.contents, limit),
