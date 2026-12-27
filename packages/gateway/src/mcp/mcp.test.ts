@@ -886,7 +886,7 @@ describe("MCP Servers through the Gateway", () => {
     });
     expect(fake.calls).toHaveLength(1);
     await (await at.client(laptop)).callTool("slack__read_messages", {});
-    expect(asked).toEqual(["Slack: read_messages", "Slack: read_messages"]);
+    expect(asked).toEqual(["slack__read_messages", "slack__read_messages"]);
   });
 
   it("exports servers and settings alone, and imports them paused and off", async () => {

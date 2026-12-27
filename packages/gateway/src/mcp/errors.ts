@@ -35,7 +35,7 @@ export const shownDetails = (
   redactor: Pick<Redactor, "redactText">,
   details: string,
 ): string =>
-  redactedStart(redactor, details, maxErrorDetails).replaceAll("\0", "");
+  redactedStart(redactor, details, maxErrorDetails).replaceAll("\0", "").trim();
 
 /** A call to an MCP Server, or to where it signs in, that did not work. */
 export class McpError extends Error {
@@ -64,10 +64,12 @@ export class McpError extends Error {
     );
     this.name = "McpError";
     this.kind = kind;
+    // Blank space before it stays until it is shown: without it, one that
+    // was cut would be taken for one that is whole.
     this.details =
       options.details === undefined || options.details.trim() === ""
         ? undefined
-        : options.details.trim().slice(0, maxRawDetails);
+        : options.details.trimEnd().slice(0, maxRawDetails);
     this.challenge = options.challenge;
   }
 }

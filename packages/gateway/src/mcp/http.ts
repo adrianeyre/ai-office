@@ -49,10 +49,14 @@ export async function send(
   }
 }
 
-/** Reads a body's chunks, up to `maxBytes` of it. */
+/**
+ * Reads a body's chunks, up to `maxBytes` of it. One that is larger throws,
+ * or, where its start will do, is cut at exactly that.
+ */
 async function* chunksOf(
   response: Response,
   maxBytes: number,
+  beyond: "throw" | "cut" = "throw",
 ): AsyncGenerator<Uint8Array> {
   if (response.body === null) {
     return;
@@ -71,8 +75,13 @@ async function* chunksOf(
         return;
       }
       const chunk = part.value as Uint8Array;
+      const room = maxBytes - read;
       read += chunk.byteLength;
       if (read > maxBytes) {
+        if (beyond === "cut") {
+          yield chunk.subarray(0, room);
+          return;
+        }
         throw new McpError("too_large");
       }
       yield chunk;
@@ -94,12 +103,16 @@ export async function readText(
   return Buffer.concat(chunks).toString("utf8");
 }
 
-/** The start of an error's body, for its details; never throws. */
+/**
+ * The start of an error's body, for its details; never throws. A longer one
+ * is read up to the limit, however its chunks fall: `redactedStart` knows by
+ * the length that the end may be half a credential.
+ */
 export async function readDetails(response: Response): Promise<string> {
   let text = "";
   const decoder = new TextDecoder();
   try {
-    for await (const chunk of chunksOf(response, 64 * 1024)) {
+    for await (const chunk of chunksOf(response, 64 * 1024, "cut")) {
       text += decoder.decode(chunk, { stream: true });
     }
   } catch {
