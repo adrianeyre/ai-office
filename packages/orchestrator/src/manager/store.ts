@@ -8,12 +8,14 @@ import {
   managerChatMessageKinds,
   managerChatSkillSchema,
   managerCommandSchema,
+  messageAboutSchema,
   statusUpdateHeading,
   type GrillingMessageRef,
   type ManagerChatCompaction,
   type ManagerChatMessageKind,
   type ManagerChatSkill,
   type ManagerCommand,
+  type MessageAbout,
 } from "@ai-office/shared";
 import {
   and,
@@ -65,6 +67,12 @@ export interface ChatMessageRecord {
   readonly tools: readonly ManagerChatToolUse[];
   /** The files and images the Owner attached to their message. */
   readonly attachments: readonly ChatAttachment[];
+  /**
+   * What the Manager's message is about, as the plain code that wrote it
+   * says, for its Next Steps (Manager Screen PRD, FR-492); absent for none.
+   * Never set from what a Model wrote.
+   */
+  readonly about?: MessageAbout;
   readonly createdAt: Date;
 }
 
@@ -149,6 +157,8 @@ export interface ManagerChatStore {
    * one too but tells of something else.
    */
   latestDailyReport(floorId: string): Promise<ChatMessageRecord | undefined>;
+  /** One of the Floor's messages. */
+  get(floorId: string, id: number): Promise<ChatMessageRecord | undefined>;
   /**
    * The Skills loaded by the Floor's messages from `sinceId` on, oldest
    * first: each time one was loaded.
@@ -268,6 +278,12 @@ export function memoryManagerChatStore(
           )
           .map(copy),
       ),
+    get(floorId, id) {
+      const found = messages.find(
+        (message) => message.floorId === floorId && message.id === id,
+      );
+      return Promise.resolve(found === undefined ? undefined : copy(found));
+    },
     latest: (floorId, limit, after = 0) =>
       Promise.resolve(
         messages
@@ -342,6 +358,7 @@ const recordOf = (row: Row): ChatMessageRecord => ({
   tools: managerChatToolUseSchema.array().catch([]).parse(row.tools),
   // Read beside it, from `manager_chat_attachments`.
   attachments: [],
+  ...(row.about === null ? {} : { about: messageAboutSchema.parse(row.about) }),
   createdAt: row.createdAt,
 });
 
@@ -384,6 +401,7 @@ export function databaseManagerChatStore(db: Database): ManagerChatStore {
             grillingRound: record.grilling?.round ?? null,
             compaction: record.compaction,
             tools: [...record.tools],
+            about: record.about ?? null,
             createdAt: record.createdAt,
           })
           .returning();
@@ -404,6 +422,19 @@ export function databaseManagerChatStore(db: Database): ManagerChatStore {
           ...attachment,
         })),
       };
+    },
+
+    async get(floorId, id) {
+      const rows = await db
+        .select()
+        .from(managerChatMessages)
+        .where(
+          and(
+            eq(managerChatMessages.floorId, floorId),
+            eq(managerChatMessages.id, id),
+          ),
+        );
+      return (await withAttachments(rows.map(recordOf)))[0];
     },
 
     async latest(floorId, limit, after = 0) {

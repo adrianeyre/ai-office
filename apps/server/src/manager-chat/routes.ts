@@ -142,7 +142,10 @@ const sessionBody = (session: GrillingSessionRecord): GrillingSession => ({
  * Answers a `ManagerChatError`, a `GrillingError` or a `FloorError`;
  * anything else is rethrown.
  */
-const sendChatError = (reply: FastifyReply, error: unknown): FastifyReply => {
+export const sendChatError = (
+  reply: FastifyReply,
+  error: unknown,
+): FastifyReply => {
   if (error instanceof GrillingError) {
     const body: ApiError = { error: error.code, message: error.message };
     return reply.code(grillingStatusFor[error.code]).send(body);

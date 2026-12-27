@@ -16,6 +16,7 @@ import {
   hookTriggerText,
   issuePriorityLabels,
   moneyInBoth,
+  newProductStepWords,
   previewStopReasonText,
   recurringGoalFailuresToTurnOff,
   recurringGoalSkipText,
@@ -53,6 +54,9 @@ export const eventTypeLabels: Record<EventType, string> = {
   "floor.stopped": "Floor stopped",
   "floor.continued": "Floor continued",
   "floor.renamed": "Floor renamed",
+  "new_product.started": "New product started",
+  "new_product.step_reached": "New product moved on",
+  "new_product.removed": "New product removed",
   "agent.created": "Agent added",
   "agent.removed": "Agent removed",
   "agent.status_changed": "Agent status",
@@ -212,6 +216,9 @@ export const eventTypeGroups: readonly {
       "floor.renamed",
       "floor.stopped",
       "floor.continued",
+      "new_product.started",
+      "new_product.step_reached",
+      "new_product.removed",
     ],
   },
   {
@@ -736,6 +743,14 @@ export function describeEvent(
       return `Floor "${floor(event.floorId)}" carries on working.`;
     case "floor.renamed":
       return `Floor "${event.previousName}" renamed "${event.name}".`;
+    case "new_product.started":
+      return `You started a new product, "${event.name}".`;
+    case "new_product.step_reached":
+      return event.step === "ready"
+        ? `The new product "${event.name}" is ready for its first issue.`
+        : `The new product "${event.name}" reached a new step: ${newProductStepWords[event.step].toLowerCase()}.`;
+    case "new_product.removed":
+      return `You removed the new product "${event.name}" before it was ready.`;
     case "agent.created":
       return `${event.name} joined as ${roleName(event.role)} (${event.model === "" ? event.aiProvider : `${event.aiProvider} ${event.model}`}).`;
     case "agent.removed":
@@ -870,9 +885,11 @@ export function describeEvent(
     case "batch.approved":
       return event.specSessionId !== undefined
         ? `Approved by the tasks you confirmed in the Spec of Grilling Session ${String(event.specSessionId)}: version ${String(event.planVersion)} of Batch ${String(event.batchId)}'s Plan, by ${agent(event.agentId)}.`
-        : event.messageId === undefined
-          ? `The Owner approved version ${String(event.planVersion)} of Batch ${String(event.batchId)}'s Plan, by ${agent(event.agentId)}.`
-          : `Approved by your request in Manager chat: version ${String(event.planVersion)} of Batch ${String(event.batchId)}'s Plan, by ${agent(event.agentId)}.`;
+        : event.start !== undefined
+          ? `Approved as you pressed Start: version ${String(event.planVersion)} of Batch ${String(event.batchId)}'s Plan, by ${agent(event.agentId)}. You read: “${visibleText(event.start.summary)}”`
+          : event.messageId === undefined
+            ? `The Owner approved version ${String(event.planVersion)} of Batch ${String(event.batchId)}'s Plan, by ${agent(event.agentId)}.`
+            : `Approved by your request in Manager chat: version ${String(event.planVersion)} of Batch ${String(event.batchId)}'s Plan, by ${agent(event.agentId)}.`;
     case "batch.started":
       return event.issues.length === 0
         ? `Batch ${String(event.batchId)} started; each of its issues waits for the issues it depends on.`

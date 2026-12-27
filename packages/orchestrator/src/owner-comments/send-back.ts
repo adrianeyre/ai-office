@@ -77,10 +77,12 @@ export interface SendBackInput {
   /** The comment on GitHub it came from, or that records it. */
   readonly url?: string;
   /**
-   * Only from this stage: "Send back to the coder" (FR-189) is for an
-   * issue at `needs-human`. Elsewhere nothing is sent back.
+   * Only from one of these stages: "Send back to the coder" (FR-189) is for
+   * an issue at `needs-human`. Elsewhere nothing is sent back. Naming
+   * `ready-to-merge` sends back one whose pull request waits for the Owner
+   * to merge it, from the Manager Screen (its PRD, FR-492).
    */
-  readonly onlyFrom?: PipelineStage;
+  readonly onlyFrom?: readonly PipelineStage[];
 }
 
 /** Where the issue is when there is nothing to send back. */
@@ -321,9 +323,9 @@ export function createOwnerSendBacks(
         return undefined;
       },
     );
-    if (from === "needs-human") {
+    if (from === "needs-human" || from === "ready-to-merge") {
       // The Owner has answered it: off the pull request, and its Notices.
-      if (pullRequest !== undefined) {
+      if (from === "needs-human" && pullRequest !== undefined) {
         await client
           .removeLabel(pullRequest.number, "needs-human")
           .catch(report);
@@ -388,7 +390,11 @@ export function createOwnerSendBacks(
 
   const sendBack = async (input: SendBackInput): Promise<SendBackResult> => {
     const floor = await floorOf(input.floorId);
-    const place = await placeOf(floor, input.issue);
+    const place = await placeOf(
+      floor,
+      input.issue,
+      input.onlyFrom?.includes("ready-to-merge") === true,
+    );
     if (place.kind === "settled") {
       return {
         status: "nothing_to_send_back",
@@ -399,7 +405,7 @@ export function createOwnerSendBacks(
     if (place.kind === "out") {
       return { status: "not_in_pipeline" };
     }
-    if (input.onlyFrom !== undefined && place.stage !== input.onlyFrom) {
+    if (input.onlyFrom?.includes(place.stage) === false) {
       return { status: "not_at_stage", stage: place.stage };
     }
     const text = redactor.redactText(input.instruction.text).trim();

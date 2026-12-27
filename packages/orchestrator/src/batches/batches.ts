@@ -9,9 +9,12 @@ import {
   intakeLabel,
   maxCommandIssues,
   roleName,
+  plainLine,
   sizeOfLabels,
+  type StartableIssue,
   whiteboardPath,
   type BatchGoal,
+  type BatchStart,
   type ForecastResult,
   type IntakeSettings,
   type IssueSize,
@@ -113,12 +116,13 @@ import {
   type PlanChangesRead,
 } from "./plan-changes.ts";
 import { parsePlanDraft, planPrompt, planRetryMessage } from "./prompt.ts";
-import type {
-  AcknowledgementRecord,
-  BatchRecord,
-  BatchStore,
-  PlanContent,
-  PlanRecord,
+import {
+  messageOfBatch,
+  type AcknowledgementRecord,
+  type BatchRecord,
+  type BatchStore,
+  type PlanContent,
+  type PlanRecord,
 } from "./store.ts";
 import {
   batchOutcomes,
@@ -343,6 +347,21 @@ export interface BatchOptions {
   readonly spec?: SpecBatchRequest;
   /** One Floor's part of a Joint Batch (FR-329). */
   readonly joint?: JointBatchPart;
+  /**
+   * The issues the Owner ticked on the Manager Screen (its PRD, FR-487; ADR
+   * 0034), whose summary stands as the Plan's approval, whatever the Floor's
+   * plan approval, while the Plan keeps within it.
+   */
+  readonly start?: BatchStart;
+}
+
+/** What a Batch of these issues would be, before it is made (FR-486). */
+export interface BatchPreview {
+  /** Those it would work, with the text the Owner approved, redacted. */
+  readonly issues: readonly Issue[];
+  readonly leftOut: readonly PlanLeftOut[];
+  /** The Plan AI Office's rules would draft, for its Forecast; none for no issue. */
+  readonly plan: PlanContent | undefined;
 }
 
 /** What handing the Manager a Batch did. */
@@ -380,6 +399,22 @@ export interface Batches {
     request?: ChatBatchRequest,
     options?: BatchOptions,
   ): Promise<BatchOutcome>;
+  /**
+   * What `create` would make of these issues now, starting nothing and
+   * asking no Model: the same checks, for the Manager Screen's summary.
+   */
+  preview(
+    floorId: string,
+    issues: readonly number[],
+    options?: Pick<BatchOptions, "onePullRequest">,
+  ): Promise<BatchPreview>;
+  /**
+   * The Floor's open issues, newest first, for the Owner to tick (Manager
+   * Screen PRD, FR-489): each with why it cannot be worked, by the checks
+   * `create` makes, or null. Whether its text was edited since the Owner
+   * approved it is checked once it is ticked (`preview`).
+   */
+  startable(floorId: string): Promise<StartableIssue[]>;
   /** `create`, answering what was done in words, for the Manager chat. */
   command(
     floorId: string,
@@ -515,7 +550,7 @@ interface Replanning {
 export const openPlanAction = "open_plan";
 
 /** The Batch a "Plan awaiting approval" Notice is about, from its action. */
-const batchOfNotice = (notice: NoticeRecord): number | undefined => {
+export const batchOfNotice = (notice: NoticeRecord): number | undefined => {
   const href = notice.actions.find(({ id }) => id === openPlanAction)?.href;
   const batch =
     href === undefined
@@ -2689,11 +2724,12 @@ export function createBatches(options: BatchesOptions): Batches {
 
   const callOff = async (floorId: string): Promise<StopOutcome> => {
     const floor = await floorOf(floorId);
-    // The newest under way that a chat request or `/goal` started.
+    // The newest under way that a chat request, `/goal` or a start on the
+    // Manager Screen began.
     const target = (await store.open(floor.id))
       .filter(
-        ({ status, chatMessageId }) =>
-          status === "in_progress" && chatMessageId !== null,
+        (batch) =>
+          batch.status === "in_progress" && messageOfBatch(batch) !== null,
       )
       .reduce<BatchRecord | undefined>(
         (newest, batch) =>
@@ -2946,7 +2982,7 @@ export function createBatches(options: BatchesOptions): Batches {
     batchOptions: BatchOptions = {},
   ): Promise<BatchOutcome> => {
     const onePullRequest = batchOptions.onePullRequest === true;
-    const { spec, joint } = batchOptions;
+    const { spec, joint, start } = batchOptions;
     const floor = await floorOf(floorId);
     const { manager, ...members } = await teamOf(floor, request !== undefined);
     // A Spec's issues were filed by the App as the Owner approved them.
@@ -3043,16 +3079,27 @@ export function createBatches(options: BatchesOptions): Batches {
     // (FR-115).
     // A Recurring Goal's never does (ADR 0018).
     const awaitsOwner = request?.awaitsOwner === true;
+    // So does the summary the Owner read before **Start** (ADR 0034), while
+    // the Plan keeps within it: one that adds an issue, or makes more pull
+    // requests, waits for them whatever the Floor's plan approval.
+    const withinSummary =
+      start !== undefined &&
+      planned.items.every(({ issue }) => start.issues.includes(issue)) &&
+      (onePullRequest ? 1 : planned.items.length) <= start.pullRequests;
+    const beyondSummary = start !== undefined && !withinSummary;
     const approvedAlready =
       (request !== undefined && !awaitsOwner) ||
       spec?.approved === true ||
-      joint !== undefined;
+      joint !== undefined ||
+      withinSummary;
     const { batch, plan } = await store.create(
       {
         floorId: floor.id,
         issues: issues.map(({ number }) => number),
         status:
-          awaitsOwner || (floor.planApproval && !approvedAlready)
+          awaitsOwner ||
+          beyondSummary ||
+          (floor.planApproval && !approvedAlready)
             ? "awaiting_approval"
             : "in_progress",
         agentId: manager.id,
@@ -3076,6 +3123,7 @@ export function createBatches(options: BatchesOptions): Batches {
         ),
         // A Recurring Goal's work queues behind the Owner's (FR-175).
         ...(awaitsOwner ? { scheduled: true } : {}),
+        ...(start === undefined ? {} : { start }),
       },
       onePullRequest ? oneAtATime(planned) : planned,
     );
@@ -3133,6 +3181,19 @@ export function createBatches(options: BatchesOptions): Batches {
         planVersion: plan.version,
         agentId: manager.id,
         ...(spec === undefined ? {} : { specSessionId: spec.sessionId }),
+      });
+    }
+    // And the summary the Owner started ticked issues from (ADR 0034).
+    if (withinSummary) {
+      await events.publish({
+        type: "batch.approved",
+        version: 1,
+        floorId: floor.id,
+        batchId: batch.id,
+        planVersion: plan.version,
+        agentId: manager.id,
+        messageId: start.messageId,
+        start: { choice: "existing", summary: start.summary },
       });
     }
     if (batch.status === "in_progress") {
@@ -3257,7 +3318,11 @@ export function createBatches(options: BatchesOptions): Batches {
     ];
     // A Spec's drafts the Owner edited after confirming its tasks (FR-115).
     const edited = outcome.spec?.approved === false;
-    if (batch.status === "awaiting_approval") {
+    if (batch.status === "awaiting_approval" && batch.start !== undefined) {
+      lines.push(
+        "This Plan goes beyond the summary you started, so its work starts once you approve it on the Floor's whiteboard.",
+      );
+    } else if (batch.status === "awaiting_approval") {
       lines.push(
         `${edited ? "You edited the issue drafts after confirming the Spec's tasks, so the Plan follows the Floor's plan approval. " : ""}Plan approval is on for this Floor, so work starts once you approve the Plan on the Floor's whiteboard, where you can first reorder, drop and annotate its issues, and I replan.`,
       );
@@ -3268,9 +3333,11 @@ export function createBatches(options: BatchesOptions): Batches {
           `${
             fromChat
               ? "Your request stands as the Plan's approval"
-              : outcome.spec?.approved === true
-                ? "The Spec's tasks you confirmed stand as the Plan's approval"
-                : `${edited ? "You edited the issue drafts after confirming the Spec's tasks, so the Plan follows the Floor's plan approval, and " : ""}${edited ? "plan" : "Plan"} approval is off for this Floor`
+              : batch.start !== undefined
+                ? "The summary you started stands as the Plan's approval"
+                : outcome.spec?.approved === true
+                  ? "The Spec's tasks you confirmed stand as the Plan's approval"
+                  : `${edited ? "You edited the issue drafts after confirming the Spec's tasks, so the Plan follows the Floor's plan approval, and " : ""}${edited ? "plan" : "Plan"} approval is off for this Floor`
           }, so work has started${
             started.length === 0 ? "" : ` on ${issueList(started)}`
           }.`,
@@ -3388,8 +3455,75 @@ export function createBatches(options: BatchesOptions): Batches {
     intervalMs: () => Promise.resolve(options.intervalMs ?? 60_000),
   });
 
+  const preview: Batches["preview"] = async (floorId, numbers, how = {}) => {
+    const floor = await floorOf(floorId);
+    const { manager: _, ...members } = await teamOf(floor);
+    const { issues, leftOut } = await readIssues(floor, numbers);
+    if (issues.length === 0) {
+      return { issues, leftOut, plan: undefined };
+    }
+    const team = await planTeam(
+      members,
+      floor.id,
+      issues.map(({ number }) => number),
+    );
+    const plan = withSizes(
+      planByRules(issues, team, leftOut, "it is a preview"),
+      (issue) =>
+        sizeOfLabels(
+          issues.find(({ number }) => number === issue)?.labels ?? [],
+        ),
+    );
+    return {
+      issues,
+      leftOut,
+      plan: how.onePullRequest === true ? oneAtATime(plan) : plan,
+    };
+  };
+
+  const startable: Batches["startable"] = async (floorId) => {
+    const floor = await floorOf(floorId);
+    const { ownerLogin } = await options.settings();
+    const held = await holding(floor.id);
+    const approved = new Set((await options.approved?.(floor.id)) ?? []);
+    const listed = await github.repository(floor.repository).listIssues();
+    const cannot = async (issue: Issue): Promise<string | null> => {
+      const theirs = approved.has(issue.number)
+        ? true
+        : issue.author.toLowerCase() === ownerLogin.toLowerCase() ||
+          (issue.labels.includes(intakeLabel) &&
+            (await fromOwner(github, floor, issue, ownerLogin)));
+      if (!theirs) {
+        return "Someone else opened it. Add the ai-office label to it on GitHub yourself to have it worked.";
+      }
+      const batch = held.get(issue.number);
+      if (batch !== undefined) {
+        return `It is in Batch ${String(batch)} already.`;
+      }
+      try {
+        return positionOf(issue.number, issue.labels).stage === null
+          ? null
+          : "It is being worked already.";
+      } catch (error) {
+        return reasonOf(error);
+      }
+    };
+    const issues: StartableIssue[] = [];
+    for (const issue of listed.toSorted((a, b) => b.number - a.number)) {
+      issues.push({
+        issue: issue.number,
+        title: plainLine(redactor.redactText(issue.title)),
+        url: issue.htmlUrl,
+        cannot: await cannot(issue),
+      });
+    }
+    return issues;
+  };
+
   return {
     create,
+    preview,
+    startable,
     describe,
     async command(floorId, issues, batchOptions) {
       return describe(

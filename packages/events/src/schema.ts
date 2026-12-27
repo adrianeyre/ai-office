@@ -1,4 +1,5 @@
 import {
+  startingChoices,
   aiAccountLimitReasons,
   alertKinds,
   alertSeverities,
@@ -60,6 +61,8 @@ import {
   maxProofOutput,
   maxSweepIssues,
   maxOwnerCommentEventText,
+  newProductKinds,
+  newProductSteps,
   ownerCommentActions,
   ownerCommentKinds,
   sweepOutcomes,
@@ -139,6 +142,24 @@ const floorCreated = event("floor.created", {
   template: fromTemplate.optional(),
 });
 const floorArchived = event("floor.archived", { floorId });
+/**
+ * A New Product (its PRD, FR-526): started on this Floor; one of its steps
+ * reached, `ready` the last; or removed before it was ready.
+ */
+const newProduct = {
+  floorId,
+  productId: z.string().min(1),
+  name: z.string().min(1),
+};
+const newProductStarted = event("new_product.started", {
+  ...newProduct,
+  kind: z.enum(newProductKinds),
+});
+const newProductStepReached = event("new_product.step_reached", {
+  ...newProduct,
+  step: z.enum(newProductSteps),
+});
+const newProductRemoved = event("new_product.removed", newProduct);
 /**
  * The Owner stopped everything on a Floor from the Meeting Room: its
  * running work went back in the queue, and none starts until it continues.
@@ -425,6 +446,17 @@ const batchApproved = event("batch.approved", {
    * approval (FR-115); absent for any other Batch.
    */
   specSessionId: z.number().int().positive().optional(),
+  /**
+   * The summary the Owner read before **Start** on the Manager Screen,
+   * which stands as the approval (ADR 0034), and the choice it was for;
+   * absent for any other Batch.
+   */
+  start: z
+    .object({
+      choice: z.enum(startingChoices),
+      summary: z.string().min(1).max(1000),
+    })
+    .optional(),
 });
 const batchStarted = event("batch.started", {
   floorId,
@@ -1874,6 +1906,9 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   floorStopped,
   floorContinued,
   floorRenamed,
+  newProductStarted,
+  newProductStepReached,
+  newProductRemoved,
   agentCreated,
   agentRemoved,
   agentStatusChanged,

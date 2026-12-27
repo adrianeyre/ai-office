@@ -276,12 +276,48 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # The Scaffolds of New Products (FR-521): each kind's own checks pass, on
+  # the packages its lockfile pins, as they will in a New Product's CI.
+  scaffolds:
+    name: Scaffold (${{ matrix.kind }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [web-app, api-service, library, static-site]
+    defaults:
+      run:
+        working-directory: scaffolds/${{ matrix.kind }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: scaffolds/${{ matrix.kind }}/.nvmrc
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
   # One check for the whole run, to require in a ruleset: it fails when any
   # job above failed or was cancelled. It runs no code of its own.
   ci-passed:
     name: CI passed
     if: ${{ always() }}
-    needs: [lint, typecheck, test, e2e, screenshots]
+    needs: [lint, typecheck, test, e2e, screenshots, scaffolds]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

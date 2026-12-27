@@ -13,6 +13,11 @@ export interface Installation {
   readonly account: string;
   /** Whether it covers every repository of the account or chosen ones. */
   readonly repositorySelection: "all" | "selected";
+  /**
+   * Its page on GitHub, where repositories are added to it; absent when
+   * the connection has none, as an access token does not.
+   */
+  readonly htmlUrl?: string;
 }
 
 export interface Repository {
@@ -592,6 +597,17 @@ export interface RepositoryClient {
    * lists matching refs.
    */
   listBranches(prefix?: string): Promise<Branch[]>;
+  /** Whether the repository has no commit at all, as a new one has not. */
+  isEmpty(): Promise<boolean>;
+  /**
+   * Commits one file to the default branch of an empty repository, which
+   * makes that branch. A 422 when the file is already there.
+   */
+  createFirstFile(file: {
+    readonly path: string;
+    readonly content: string;
+    readonly message: string;
+  }): Promise<void>;
   /**
    * How `head` stands against `base` (each a branch or a commit): how far
    * ahead and behind it is, where it split off, and its own commits. A 404

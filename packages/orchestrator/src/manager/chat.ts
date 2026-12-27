@@ -51,6 +51,7 @@ import {
   type ManagerChatErrorCode,
   type ManagerCommand,
   type ManagerCommandKind,
+  type MessageAbout,
   type ManagerChatToolUse,
   type Redactor,
 } from "@ai-office/shared";
@@ -391,6 +392,19 @@ export interface ManagerChat {
     floorId: string,
     text: string,
     replyTo: number,
+    /** What it is about, for its Next Steps (FR-492). */
+    about?: MessageAbout,
+  ): Promise<ChatMessageRecord>;
+  /**
+   * Keeps what the Owner started on the Manager Screen as their message,
+   * and carries it out in plain code, asking no Model what it means (ADR
+   * 0034): `work` answers what the Manager says of it. Waits for the
+   * Manager, and refuses, as `send` does.
+   */
+  carryOutStart(
+    floorId: string,
+    text: string,
+    work: (messageId: number) => Promise<CarriedOut>,
   ): Promise<ChatMessageRecord>;
   /** The Floor's Grilling Sessions, newest first (FR-82). */
   grillingSessions(floorId: string): Promise<GrillingSessionRecord[]>;
@@ -424,6 +438,12 @@ export interface ManagerChat {
   tasksChanged(floorId: string): void;
   /** Stops the replies being written, keeping why, and waits for them. */
   stop(): Promise<void>;
+}
+
+/** What carrying something out did, in words, and what it is about. */
+export interface CarriedOut {
+  readonly text: string;
+  readonly about?: MessageAbout;
 }
 
 /**
@@ -467,7 +487,7 @@ export interface ManagerChatOptions {
     command: ManagerCommand,
     /** The Owner's message that gave it. */
     messageId: number,
-  ) => Promise<string | undefined>;
+  ) => Promise<string | CarriedOut | undefined>;
   /**
    * Writes the Floor's status report in answer to the Owner's message
    * `replyTo` (with `postReport`), and returns it as kept. Without it,
@@ -522,6 +542,8 @@ export interface ManagerChatOptions {
    * `onePullRequest`, answering what it did in words. Without it, a Spec's
    * issues are filed and wait, as any session's do.
    */
+  /** Why a Floor's Spec's issues may not be started yet, if they may not. */
+  readonly holdsSpecIssues?: (floorId: string) => Promise<string | undefined>;
   readonly specBatch?: (
     floorId: string,
     spec: SpecBatchRequest,
@@ -899,6 +921,22 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
       );
     }
     return { manager, team: agents.filter((agent) => agent !== manager) };
+  };
+
+  /** The Floor and its Manager, to take a message: its chat is open. */
+  const openFor = async (floorId: string) => {
+    const floor = await floorOf(floorId);
+    if (floor.archivedAt !== null) {
+      throw new FloorError(
+        floorErrorCodes.floorArchived,
+        `The Floor "${floor.name}" is archived.`,
+      );
+    }
+    const { manager, team } = await managerOf(floor);
+    if (stopped) {
+      throw new Error("The Manager chat has stopped.");
+    }
+    return { floor, manager, team };
   };
 
   /**
@@ -1333,6 +1371,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
     const say = async (
       kind: "plan" | "progress" | "error",
       text: string,
+      about?: MessageAbout,
     ): Promise<void> => {
       await keep({
         floorId: floor.id,
@@ -1342,6 +1381,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
         replyTo: asked.id,
         agentId: manager.id,
         model: kind === "plan" ? (model ?? null) : null,
+        ...(about === undefined ? {} : { about }),
       });
     };
     let kept: Omit<NewChatMessage, "createdAt"> | undefined;
@@ -3232,6 +3272,15 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
         `"in one PR" goes only with a Spec's issues, which start their Batch as they are filed. File these with "${fileGrillingIssuesText(session.id)}", then say "complete issues … in one PR".`,
       );
     }
+    // Filing a Spec's issues starts work, which may have to wait (a New
+    // Product's setup, FR-523).
+    const held =
+      session.spec === null
+        ? undefined
+        : await options.holdsSpecIssues?.(session.floorId);
+    if (held !== undefined) {
+      return say("hint", held);
+    }
     const problem = issueDraftsProblem(drafts);
     return problem === undefined
       ? "file-issues"
@@ -3530,17 +3579,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
     after: (floorId, id) => store.after(floorId, id, historySize),
 
     async send(floorId, text, attachmentIds = []) {
-      const floor = await floorOf(floorId);
-      if (floor.archivedAt !== null) {
-        throw new FloorError(
-          floorErrorCodes.floorArchived,
-          `The Floor "${floor.name}" is archived.`,
-        );
-      }
-      const { manager, team } = await managerOf(floor);
-      if (stopped) {
-        throw new Error("The Manager chat has stopped.");
-      }
+      const { floor, manager, team } = await openFor(floorId);
       // Its attachments are checked first: a message refused for them
       // interrupts nothing. They are bound to it as it is kept.
       const attached = await attachmentsOf(floorId, attachmentIds);
@@ -3861,7 +3900,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
             return { message, reply };
           }
           const { command, understood } = reading;
-          let done: string | undefined;
+          let done: string | CarriedOut | undefined;
           try {
             done = await options.carryOut?.(floorId, command, message.id);
           } catch (error) {
@@ -3877,7 +3916,10 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
             ...answered,
             kind: "command",
             command,
-            text: `${understood} ${done ?? notYet[command.kind]}`,
+            text: `${understood} ${(typeof done === "object" ? done.text : done) ?? notYet[command.kind]}`,
+            ...(typeof done === "object" && done.about !== undefined
+              ? { about: done.about }
+              : {}),
           });
           return { message, reply };
         } finally {
@@ -3961,7 +4003,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
       });
     },
 
-    async postProgress(floorId, text, replyTo) {
+    async postProgress(floorId, text, replyTo, about) {
       const { manager } = await managerOf(await floorOf(floorId));
       return keep({
         floorId,
@@ -3971,7 +4013,56 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
         replyTo,
         agentId: manager.id,
         model: null,
+        ...(about === undefined ? {} : { about }),
       });
+    },
+
+    async carryOutStart(floorId, text, work) {
+      const { manager } = await openFor(floorId);
+      await interrupt(floorId, manager);
+      busy.set(floorId, null);
+      let message: ChatMessageRecord;
+      try {
+        message = await keepOwner({
+          floorId,
+          kind: "owner",
+          text: text.trim(),
+          command: null,
+          replyTo: null,
+          agentId: null,
+          model: null,
+        });
+      } catch (error) {
+        busy.delete(floorId);
+        throw error;
+      }
+      const started = inTheBackground(message, async () => {
+        const answered = {
+          floorId,
+          command: null,
+          replyTo: message.id,
+          agentId: manager.id,
+          model: null,
+        };
+        try {
+          const done = await work(message.id);
+          await keep({ ...answered, kind: "plan", ...done });
+        } catch (error) {
+          await keep({
+            ...answered,
+            kind: "error",
+            text: `${manager.name} could not start it: ${reasonOf(error)}`,
+          });
+        } finally {
+          busy.delete(floorId);
+        }
+      });
+      const answering = busy.get(floorId);
+      if (answering != null) {
+        // It files and starts work: a new message waits for it.
+        answering.phase = "acting";
+      }
+      return started.message;
     },
 
     async postReport(floorId, text, replyTo) {

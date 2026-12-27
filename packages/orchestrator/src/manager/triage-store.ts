@@ -63,6 +63,8 @@ export interface TriageRecord {
   readonly answers?: readonly TriageAnswer[];
   /** What it repeats, or what fixed it, while `flagged`; none otherwise. */
   readonly match?: IssueMatch | null;
+  /** What it asks the Owner, redacted, while `waiting`; none otherwise. */
+  readonly questions?: readonly string[];
   readonly triagedAt: Date;
 }
 
@@ -80,6 +82,9 @@ const copied = (record: TriageRecord): TriageRecord => ({
   ...record,
   candidates: [...record.candidates],
   answers: [...(record.answers ?? [])],
+  ...(record.questions === undefined
+    ? {}
+    : { questions: [...record.questions] }),
 });
 
 /** Keeps triage in memory: for tests. */
@@ -117,6 +122,7 @@ const toRecord = (row: TriageRow): TriageRecord => ({
   answers: row.answers as TriageAnswer[],
   match: row.match as IssueMatch | null,
   triagedAt: row.triagedAt,
+  ...(row.questions === null ? {} : { questions: row.questions as string[] }),
 });
 
 /** Keeps triage in the `issue_triage` table. */
@@ -140,6 +146,7 @@ export function databaseTriageStore(db: Database): TriageStore {
           candidates: [...record.candidates],
           answers: [...(record.answers ?? [])],
           match: record.match ?? null,
+          questions: record.questions ?? null,
         })
         .onConflictDoUpdate({
           target: [issueTriage.floorId, issueTriage.issue],
@@ -155,6 +162,7 @@ export function databaseTriageStore(db: Database): TriageStore {
             size: record.size,
             answers: [...(record.answers ?? [])],
             match: record.match ?? null,
+            questions: record.questions ?? null,
             triagedAt: record.triagedAt,
           },
         });
