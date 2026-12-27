@@ -71,6 +71,11 @@ import {
   createHookRunner,
   createScorecardRecorder,
   createRecurringGoals,
+  createCorrections,
+  createOfficeSearch,
+  createReviewerTrials,
+  createSecurityAlerts,
+  createCorrectionRuns,
   createGuidelineProposals,
   createTaskGuidelines,
   plannedFiles,
@@ -191,7 +196,7 @@ import {
 } from "@ai-office/gateway";
 import type { FastifyInstance } from "fastify";
 
-import { catalogueOf } from "./ai-providers/routes.ts";
+import { catalogueOf, everyModelOf } from "./ai-providers/routes.ts";
 import { contextWindowOf, observeModelCalls } from "./context-usage/routes.ts";
 import { createOAuthCallbacks } from "./ai-accounts/oauth-callback.ts";
 import { buildApp } from "./app.ts";
@@ -642,6 +647,7 @@ export async function startOffice(
       communications: communicationsStore,
       chatAttachments: stores.chatAttachments,
       scorecards: stores.scorecards,
+      corrections: stores.corrections,
       visualEvidence: stores.visualEvidence,
       mcpServers: mcpServerStore,
     }),
@@ -1002,6 +1008,7 @@ export async function startOffice(
     floors: stores.floors,
     agents: stores.agents,
     store: stores.guidelineProposals,
+    corrections: stores.corrections,
     guidelines: stores.guidelines,
     events,
     github,
@@ -1334,7 +1341,18 @@ export async function startOffice(
     },
     // A request may work the Floor's open issues, read with the Manager's
     // own client (ADR 0012).
-    openIssues: managerOpenIssues(github),
+    openIssues: managerOpenIssues(github, {
+      ownerLogin: async () =>
+        (await officeSettings.intakeSettings()).ownerLogin,
+      adopted: async (repository) => {
+        const floor = (await stores.floors.list()).find(
+          (each) => each.repository.toLowerCase() === repository.toLowerCase(),
+        );
+        return floor === undefined
+          ? new Set()
+          : stores.requestInbox.adopted(floor.id);
+      },
+    }),
     // With no sandbox runner (below), no work would ever run: a request
     // files and starts nothing, saying so up front (ADR 0012).
     cannotRun: () =>
@@ -1603,6 +1621,15 @@ export async function startOffice(
     () => false,
   );
   const setupToken = passwordSet ? undefined : await writeSetupToken();
+  // What a scheduled run's Agents used, as the AI Gateway counted it, from
+  // the run's start.
+  const tokensUsedBy = async (
+    agentIds: readonly string[],
+    since: Date,
+  ): Promise<number> =>
+    (await requestHistory.tokenUsage(since, new Date()))
+      .filter(({ agentId }) => agentId !== null && agentIds.includes(agentId))
+      .reduce((sum, { totals }) => sum + totals.tokens, 0);
   // Each Floor's Recurring Goals (Scorecards PRD, FR-136 to FR-141; ADR
   // 0018): on their schedules, the Manager works each one's words by the
   // chat request's path, and its Plan waits for the Owner.
@@ -1639,14 +1666,91 @@ export async function startOffice(
     events,
     timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
     officeTokenCap: async () => (await tokenCaps.officeCaps()).daily,
-    // What the run's Manager and research Contractor used, as the AI
-    // Gateway counted it, from the run's start.
-    tokensUsed: async (agentIds, since) =>
-      (await requestHistory.tokenUsage(since, new Date()))
-        .filter(({ agentId }) => agentId !== null && agentIds.includes(agentId))
-        .reduce((sum, { totals }) => sum + totals.tokens, 0),
+    tokensUsed: tokensUsedBy,
     onError: (error) => {
       logger.warn({ err: error }, "A Recurring Goal's run went wrong.");
+    },
+  });
+  // Each Floor's weekly look for Corrections that repeat (Learning from
+  // corrections PRD, FR-223 to FR-229): what its Manager proposes waits for
+  // the Owner, as any proposed Guideline does.
+  const correctionRuns = createCorrectionRuns({
+    store: stores.corrections,
+    floors: stores.floors,
+    agents: stores.agents,
+    proposals: guidelineProposals,
+    guidelines: guidelineApprovals,
+    models,
+    defaultModels: () => aiProviders.defaultModels(),
+    notices,
+    events,
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    officeTokenCap: async () => (await tokenCaps.officeCaps()).daily,
+    tokensUsed: tokensUsedBy,
+    capPaused: (agentId) => capEnforcement.isPaused(agentId),
+    ownerWorkQueued: async (floorId) =>
+      (await workQueueStore.active()).some(
+        (item) =>
+          item.floorId === floorId &&
+          item.status === "queued" &&
+          item.scheduled !== true,
+      ),
+    onError: (error) => {
+      logger.warn({ err: error }, "A weekly run over Corrections went wrong.");
+    },
+  });
+  // GitHub's Security Alerts on each Floor's repository, as issues that wait
+  // for the Owner (Security alerts PRD, FR-342).
+  const securityAlerts = createSecurityAlerts({
+    store: stores.securityAlerts,
+    floors: stores.floors,
+    github,
+    events,
+    notices,
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Security Alerts were not all dealt with; trying again in an hour.",
+      );
+    },
+  });
+  // Office Search's index of every Floor, kept up to date in the background
+  // (Office search PRD, FR-367).
+  const officeSearch = createOfficeSearch({
+    store: stores.search,
+    floors: stores.floors,
+    agents: stores.agents,
+    notices: stores.notices,
+    github,
+    guidelines: (floor) => guidelineApprovals.approved(floor),
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "Office Search's index was not brought up to date; trying again soon.",
+      );
+    },
+  });
+  // Models tried against each other on past pull requests (Reviewer trials
+  // PRD, FR-372): only the reviewers' Model client and reading GitHub.
+  const reviewerTrials = createReviewerTrials({
+    store: stores.reviewerTrials,
+    floors: stores.floors,
+    agents: stores.agents,
+    roles: stores.roles,
+    reviews: stores.reviews,
+    mergeWatch: stores.mergeWatch,
+    github,
+    events,
+    models,
+    choices: everyModelOf(modelCatalogue),
+    contextWindow,
+    estimate: (model, usage) => pricing.estimate(model, usage),
+    ownerLogin: async () => (await officeSettings.intakeSettings()).ownerLogin,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Reviewer Trial went wrong.");
     },
   });
   // Pull requests' Previews (Seeing the change PRD, ADR 0025): their own
@@ -1674,6 +1778,9 @@ export async function startOffice(
     },
   });
   const app = await buildApp({
+    securityAlerts,
+    reviewerTrials,
+    officeSearch,
     previews,
     previewSuggestions: createPreviewSuggestions({
       floors: stores.floors,
@@ -1929,6 +2036,15 @@ export async function startOffice(
     issueSize: async (floorId, issue) =>
       (await stores.triage.get(floorId, issue))?.size ?? null,
   });
+  // What the Owner and reviewers have put right (Learning from corrections
+  // PRD, FR-221): kept for each Floor's weekly run.
+  const corrections = createCorrections({
+    store: stores.corrections,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Correction could not be kept.");
+    },
+  });
   // The turns of the work Roles a Plan gives an issue (PRD FR-25 (1)): the
   // coder flow hands it from one to the next, the Review Loop sends a fix
   // to the Role it concerns, and the work queue dispatches by them.
@@ -1936,6 +2052,7 @@ export async function startOffice(
   // The Owner sends work in flight back to the coder (ADR 0022), once the
   // step running on it ends: the work queue's steps run `around` it.
   const sendBacks = createOwnerSendBacks({
+    corrections,
     floors: stores.floors,
     github,
     pipeline,
@@ -2013,6 +2130,7 @@ export async function startOffice(
                 },
               }),
               "needs-review": createReviewFlow({
+                corrections,
                 // Proofs (FR-155): each on a throwaway copy of the pull
                 // request's head, in a sandbox of the coder's image with
                 // no GitHub token, deleted afterwards, never pushed.
@@ -2353,6 +2471,7 @@ export async function startOffice(
   // dependencies are done and for Batches finished, whose Wrap-up it
   // presents. Starting work needs the GitHub App.
   const batches = createBatches({
+    corrections,
     floors: stores.floors,
     agents: workingAgents,
     github,
@@ -2370,7 +2489,12 @@ export async function startOffice(
     turns,
     settings: () => officeSettings.intakeSettings(),
     // Issues the App filed as the Owner approved them (FR-81).
-    approved: (floorId) => approvedIssues(stores.grilling, floorId),
+    // And those the Owner adopted in their own words (ADR 0029).
+    approved: async (floorId) =>
+      new Set([
+        ...(await approvedIssues(stores.grilling, floorId)),
+        ...(await stores.requestInbox.adopted(floorId)),
+      ]),
     // A replan against the Owner's request for changes files the issues
     // it splits one into, held until approval (FR-188).
     issues: managerChatIssues(github),
@@ -2516,6 +2640,7 @@ export async function startOffice(
     triage,
     // The issues a Batch holds are the Batch's to start.
     held: (floorId: string) => batches.held(floorId),
+    adopted: (floorId) => stores.requestInbox.adopted(floorId),
     // Each round reads each Floor's Guidelines (ADR 0014).
     guidelines: guidelineApprovals,
     // And the comments written since, for Owner Comments (ADR 0022).
@@ -2543,6 +2668,7 @@ export async function startOffice(
         (event.type === "issue.routed" && event.routedBy === "owner") ||
         (event.type === "owner.comment" &&
           event.action === "answered_triage") ||
+        event.type === "request.adopted" ||
         (event.type === "notice.acted_on" &&
           (event.action === triageActions.notADuplicate ||
             event.action === triageActions.notFixedYet))
@@ -2550,7 +2676,14 @@ export async function startOffice(
         intake.wake();
       }
     },
-    { types: ["issue.routed", "owner.comment", "notice.acted_on"] },
+    {
+      types: [
+        "issue.routed",
+        "owner.comment",
+        "request.adopted",
+        "notice.acted_on",
+      ],
+    },
   );
   // Published prices are refreshed at start and once a day.
   const refreshPrices = () => {
@@ -2746,6 +2879,10 @@ export async function startOffice(
     await previews.end();
     await scorecard.stop();
     await recurringGoals.stop();
+    await correctionRuns.stop();
+    await securityAlerts.stop();
+    await officeSearch.stop();
+    await reviewerTrials.stop();
     await skillSources.stop();
     capEnforcement.stop();
     workingAgents.stop();
@@ -2852,6 +2989,13 @@ export async function startOffice(
   backups.start();
   scorecard.start();
   recurringGoals.start();
+  correctionRuns.start();
+  securityAlerts.start();
+  officeSearch.start();
+  // One the last stop cut short reports what it finished.
+  await reviewerTrials.recover().catch((error: unknown) => {
+    logger.warn({ err: error }, "A Reviewer Trial cut short was not ended.");
+  });
   skillSources.start();
   await communications
     .start()

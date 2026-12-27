@@ -50,6 +50,8 @@ import {
   useNavigationPrefs,
 } from "./navigation-prefs.ts";
 import { NoticeNotifier } from "./notice-notifier.tsx";
+import { useAddressedElement } from "./found-in-search.tsx";
+import { OfficeSearch, SearchButton } from "./office-search.tsx";
 import { SignedOutError, sessionQuery } from "./session.ts";
 import { SiteFooter } from "./site-footer.tsx";
 import { SkipLink, mainContentId } from "./skip-link.tsx";
@@ -574,6 +576,12 @@ function SignedInLayout({ children }: { children?: ReactNode }) {
   const width = useNavigationPrefs((state) => state.width);
   const menuHeight = useNavigationPrefs((state) => state.menuHeight);
   const menu = useRef<HTMLDivElement>(null);
+  const [searching, setSearching] = useState(false);
+  const search = () => {
+    closeNavigation();
+    setSearching(true);
+  };
+  useAddressedElement();
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -581,16 +589,21 @@ function SignedInLayout({ children }: { children?: ReactNode }) {
       <div className="flex flex-1 flex-col md:flex-row">
         <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-background/85 px-4 py-2 backdrop-blur-md md:hidden">
           <CompanyLogo />
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-controls="navigation"
-            aria-expanded={navigationOpen}
-            aria-label={navigationOpen ? "Close navigation" : "Open navigation"}
-            onClick={toggleNavigation}
-          >
-            {navigationOpen ? <X /> : <Menu />}
-          </Button>
+          <div className="flex items-center gap-1">
+            <SearchButton collapsed onOpen={search} />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-controls="navigation"
+              aria-expanded={navigationOpen}
+              aria-label={
+                navigationOpen ? "Close navigation" : "Open navigation"
+              }
+              onClick={toggleNavigation}
+            >
+              {navigationOpen ? <X /> : <Menu />}
+            </Button>
+          </div>
         </header>
 
         {/* Sticky on wide screens: it stays put as the page scrolls. */}
@@ -637,6 +650,12 @@ function SignedInLayout({ children }: { children?: ReactNode }) {
               )}
             </Button>
           </div>
+          {/* On a phone it is in the header. */}
+          <SearchButton
+            collapsed={collapsed}
+            className="max-md:hidden"
+            onOpen={search}
+          />
           {/* Its own height, or the Owner's, scrolling within it either way. */}
           <div
             id="navigation-pages"
@@ -678,6 +697,7 @@ function SignedInLayout({ children }: { children?: ReactNode }) {
       {/* The full width of the page, under the navigation too. */}
       <SiteFooter />
       <NoticeNotifier />
+      <OfficeSearch open={searching} onOpenChange={setSearching} />
       <StartupVersionCheck />
       <ActivityIndicator />
     </div>

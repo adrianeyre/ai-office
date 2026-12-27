@@ -52,6 +52,11 @@ describe("the MCP Catalogue (FR-337)", () => {
     );
   });
 
+  it("has as many services as the guide says", () => {
+    // docs/guide/ai-gateway.md gives this number: change both together.
+    expect(mcpCatalogue).toHaveLength(328);
+  });
+
   it("has at least three services in every category, and every type", () => {
     for (const category of Object.keys(mcpCategories)) {
       expect(

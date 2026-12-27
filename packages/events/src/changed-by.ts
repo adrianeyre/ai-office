@@ -38,3 +38,17 @@ export function currentChangedBy(): () => Promise<ChangedBy> {
     }
   };
 }
+
+const putBacks = new AsyncLocalStorage<number>();
+
+/**
+ * Runs `work` as putting back the event `eventId` (Undo a settings change
+ * PRD, FR-220): each `config.changed` it publishes names that event.
+ */
+export const puttingBack = <Result>(
+  eventId: number,
+  work: () => Result,
+): Result => putBacks.run(eventId, work);
+
+/** The event being put back now, read when called; undefined for none. */
+export const currentPutBack = (): number | undefined => putBacks.getStore();

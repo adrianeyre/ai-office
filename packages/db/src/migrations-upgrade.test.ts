@@ -81,6 +81,11 @@ describe("upgrading a database from the previous release", () => {
           "0006_visual_evidence_and_previews.sql",
           "0007_backups.sql",
           "0008_merge_watch_and_later_features.sql",
+          "0009_corrections.sql",
+          "0010_security_alerts.sql",
+          "0011_request_inbox.sql",
+          "0012_office_search.sql",
+          "0013_reviewer_trials.sql",
         ],
       });
 

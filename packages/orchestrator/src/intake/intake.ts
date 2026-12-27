@@ -184,6 +184,11 @@ export interface IntakeOptions {
    */
   readonly held?: (floorId: string) => Promise<ReadonlySet<number>>;
   /**
+   * The issues the Owner adopted from the Request Inbox (ADR 0029): the
+   * App filed them, but in the Owner's words, so they are the Owner's.
+   */
+  readonly adopted?: (floorId: string) => Promise<ReadonlySet<number>>;
+  /**
    * Reads each Floor's Guidelines from its default branch every round,
    * settling which versions the Owner approved (Guidelines PRD, FR-103):
    * a Floor whose read fails still has its issues taken in.
@@ -346,8 +351,10 @@ export function createIntake(options: IntakeOptions): Intake {
         continue;
       }
       let held: ReadonlySet<number>;
+      let adopted: ReadonlySet<number>;
       try {
         held = (await options.held?.(floor.id)) ?? new Set();
+        adopted = (await options.adopted?.(floor.id)) ?? new Set();
       } catch (error) {
         report.failed.push({ floorId: floor.id, error });
         continue;
@@ -363,7 +370,10 @@ export function createIntake(options: IntakeOptions): Intake {
           if (held.has(issue.number)) {
             continue;
           }
-          if (!(await fromOwner(github, floor, issue, ownerLogin))) {
+          if (
+            !adopted.has(issue.number) &&
+            !(await fromOwner(github, floor, issue, ownerLogin))
+          ) {
             report.ignored.push({ floorId: floor.id, issue: issue.number });
             continue;
           }

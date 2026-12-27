@@ -153,6 +153,31 @@ import {
   type GuidelineProposalStore,
 } from "./guidelines/proposal-store.ts";
 import {
+  databaseCorrectionStore,
+  memoryCorrectionStore,
+  type CorrectionStore,
+} from "./corrections/store.ts";
+import {
+  databaseSecurityAlertStore,
+  memorySecurityAlertStore,
+  type SecurityAlertStore,
+} from "./security-alerts/store.ts";
+import {
+  databaseOfficeSearchStore,
+  memoryOfficeSearchStore,
+  type OfficeSearchStore,
+} from "./office-search/store.ts";
+import {
+  databaseRequestInboxStore,
+  memoryRequestInboxStore,
+  type RequestInboxStore,
+} from "./request-inbox/store.ts";
+import {
+  databaseReviewerTrialStore,
+  memoryReviewerTrialStore,
+  type ReviewerTrialStore,
+} from "./reviewer-trials/store.ts";
+import {
   databaseHookStore,
   memoryHookStore,
   type HookStore,
@@ -271,6 +296,18 @@ export interface OfficeStores {
   readonly guidelines: GuidelineStore;
   /** The Guidelines Agents proposed on each Floor, for the Owner (FR-110). */
   readonly guidelineProposals: GuidelineProposalStore;
+  /**
+   * Each Floor's Corrections, and the weekly runs that look for those that
+   * repeat (Learning from corrections PRD, FR-222, FR-223).
+   */
+  readonly corrections: CorrectionStore;
+  /** The issues filed for GitHub's Security Alerts (FR-345). */
+  readonly securityAlerts: SecurityAlertStore;
+  /** The Request Inbox's issues the Owner adopted or dismissed (FR-358). */
+  readonly requestInbox: RequestInboxStore;
+  readonly reviewerTrials: ReviewerTrialStore;
+  /** Office Search's index (Office search PRD, FR-360). */
+  readonly search: OfficeSearchStore;
   /** Each Floor's Hooks and their runs (Guidelines PRD, FR-118 to FR-121). */
   readonly hooks: HookStore;
   /** How each piece of work turned out, for the Scorecard (FR-126). */
@@ -304,7 +341,8 @@ export interface OfficeStores {
  * `notices`, `issue_token_caps`, `agent_cap_pauses`, `review_verdicts`,
  * `qa_reports`, `design_reviews`, `handoffs`, `skills`, `floor_skill_toggles`,
  * `repository_skill_reviews`, `approved_guidelines`, `guideline_changes`,
- * `guideline_proposals`, `hooks`, `hook_runs`, `hook_push_heads`,
+ * `guideline_proposals`, `corrections`, `guideline_proposal_corrections`,
+ * `correction_runs`, `correction_schedules`, `hooks`, `hook_runs`, `hook_push_heads`,
  * `scorecard_records`, `recurring_goals`, `recurring_goal_runs`,
  * `manager_chat_messages`, `grilling_sessions`, `status_updates`, `issue_triage`,
  * `dismissed_matches`, `merge_watches`, `merge_breaks`, `joint_batches`,
@@ -346,6 +384,11 @@ export const databaseStores = (db: Database): OfficeStores => ({
   repositorySkillReviews: databaseRepositorySkillReviewStore(db),
   guidelines: databaseGuidelineStore(db),
   guidelineProposals: databaseGuidelineProposalStore(db),
+  corrections: databaseCorrectionStore(db),
+  securityAlerts: databaseSecurityAlertStore(db),
+  requestInbox: databaseRequestInboxStore(db),
+  reviewerTrials: databaseReviewerTrialStore(db),
+  search: databaseOfficeSearchStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
   visualEvidence: databaseVisualEvidenceStore(db),
@@ -407,23 +450,29 @@ export function memoryStores(): OfficeStores & {
   const agents = memoryAgentStore(roles);
   // A message's attachments are bound to it as it is kept (FR-24).
   const chatAttachments = memoryChatAttachmentStore();
+  // Read by Office Search's index too.
+  const floors = memoryFloorStore(agents);
+  const managerChat = memoryManagerChatStore({ attachments: chatAttachments });
+  const directChats = memoryDirectChatStore();
+  const notices = memoryNoticeStore();
+  const batches = memoryBatchStore();
   return {
     office: memoryOfficeSettingsStore(),
     aiProviders: memoryAiProviderSettingsStore(),
-    floors: memoryFloorStore(agents),
+    floors,
     agents,
     roles,
     floorTemplates: memoryFloorTemplateStore(),
-    notices: memoryNoticeStore(),
+    notices,
     tokenCaps: memoryTokenCapStore(),
     capPauses: memoryCapPauseStore(),
     floorStops: memoryFloorStopStore(),
     reviews: memoryReviewLoopStore(),
     skills: memorySkillStore(),
-    managerChat: memoryManagerChatStore({ attachments: chatAttachments }),
+    managerChat,
     chatAttachments,
     managerChatSessions: memoryManagerChatSessionStore(),
-    directChats: memoryDirectChatStore(),
+    directChats,
     grilling: memoryGrillingStore(),
     statusUpdates: memoryStatusUpdateStore(),
     triage: memoryTriageStore(),
@@ -436,12 +485,23 @@ export function memoryStores(): OfficeStores & {
     repositorySkillReviews: memoryRepositorySkillReviewStore(),
     guidelines: memoryGuidelineStore(),
     guidelineProposals: memoryGuidelineProposalStore(),
+    corrections: memoryCorrectionStore(),
+    securityAlerts: memorySecurityAlertStore(),
+    requestInbox: memoryRequestInboxStore(),
+    reviewerTrials: memoryReviewerTrialStore(),
+    search: memoryOfficeSearchStore({
+      floors,
+      managerChat,
+      directChats,
+      notices,
+      batches,
+    }),
     hooks: memoryHookStore(),
     scorecards: memoryScorecardStore(),
     visualEvidence: memoryVisualEvidenceStore(),
     previews: memoryPreviewStore(),
     recurringGoals: memoryRecurringGoalStore(),
-    batches: memoryBatchStore(),
+    batches,
     workTurns: memoryWorkTurnsStore(),
     memory: memoryMemoryStore(),
     officeMemory,

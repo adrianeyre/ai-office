@@ -12,6 +12,7 @@ import {
   type Floor,
   type FloorSettingsUpdate,
   type MergePolicy,
+  weekdayNames,
   type PreviewSuggestion,
 } from "@ai-office/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -41,6 +42,10 @@ import { SaveAsTemplateCard } from "./floor-templates-page.tsx";
 import { GuidelinesCard } from "./guidelines-card.tsx";
 import { HooksCard } from "./hooks-card.tsx";
 import { RecurringGoalsCard } from "./recurring-goals-card.tsx";
+import { SettingsPlace } from "./found-in-search.tsx";
+import { RequestInboxCard } from "./request-inbox-card.tsx";
+import { ReviewerTrialsCard } from "./reviewer-trials-card.tsx";
+import { SecurityAlertsCard } from "./security-alerts-card.tsx";
 import {
   agentsQuery,
   floorQuery,
@@ -99,6 +104,12 @@ interface FormValues {
   spinOffFromChat: boolean;
   /** Whether it gives a Status update each hour while its Agents work. */
   hourlyStatusUpdates: boolean;
+  /** The weekly run over Corrections (FR-223, FR-227, FR-229). */
+  learnFromCorrections: boolean;
+  correctionsDay: string;
+  correctionsTime: string;
+  /** Blank uses the office's daily Token Cap. */
+  correctionsTokenCap: string;
   requiredReviewerAgentIds: string[];
   gitName: string;
   gitEmail: string;
@@ -132,6 +143,10 @@ const formValues = (floor: Floor): FormValues => ({
   mostAgentsUnlimited: floor.mostAgents === null,
   spinOffFromChat: floor.spinOffFromChat,
   hourlyStatusUpdates: floor.hourlyStatusUpdates,
+  learnFromCorrections: floor.learnFromCorrections,
+  correctionsDay: String(floor.correctionsDay),
+  correctionsTime: floor.correctionsTime,
+  correctionsTokenCap: text(floor.correctionsTokenCap),
   requiredReviewerAgentIds: [...floor.requiredReviewerAgentIds],
   gitName: floor.gitIdentity?.name ?? "",
   gitEmail: floor.gitIdentity?.email ?? "",
@@ -161,6 +176,8 @@ function settingsUpdate(
     "planApproval",
     "spinOffFromChat",
     "hourlyStatusUpdates",
+    "learnFromCorrections",
+    "correctionsTime",
   ] as const) {
     if (dirty[key] === true) {
       update[key] = values[key];
@@ -200,6 +217,12 @@ function settingsUpdate(
       : values.mostAgents.trim() === ""
         ? Number.NaN
         : Number(values.mostAgents);
+  }
+  if (dirty.correctionsDay === true) {
+    update["correctionsDay"] = Number(values.correctionsDay);
+  }
+  if (dirty.correctionsTokenCap === true) {
+    update["correctionsTokenCap"] = optionalNumber(values.correctionsTokenCap);
   }
   if (dirty.concurrencyLimit === true) {
     update["concurrencyLimit"] = optionalNumber(values.concurrencyLimit);
@@ -801,6 +824,73 @@ function SettingsForm({
         </div>
         <fieldset
           className="space-y-2 sm:col-span-2"
+          aria-describedby="floor-corrections-hint"
+        >
+          <legend className="text-sm leading-none font-medium">
+            Learning from Corrections
+          </legend>
+          <p
+            id="floor-corrections-hint"
+            className="text-xs text-muted-foreground"
+          >
+            Once a week the Manager looks for what you and the reviewers keep
+            having to put right, and proposes a Guideline for it, which waits
+            for you under Guidelines.
+          </p>
+          <div className="flex items-center gap-2">
+            <input
+              id="floor-learn-from-corrections"
+              type="checkbox"
+              className="size-4"
+              {...register("learnFromCorrections")}
+            />
+            <Label htmlFor="floor-learn-from-corrections">
+              Propose Guidelines from Corrections that repeat
+            </Label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field id="floor-corrections-day" label="Day">
+              <select
+                id="floor-corrections-day"
+                className={selectClass}
+                {...register("correctionsDay")}
+              >
+                {weekdayNames.map((day, index) => (
+                  <option key={day} value={index}>
+                    {day}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              id="floor-corrections-time"
+              label="Time"
+              hint="In your profile's time zone."
+            >
+              <Input
+                id="floor-corrections-time"
+                type="time"
+                aria-describedby="floor-corrections-time-hint"
+                {...register("correctionsTime")}
+              />
+            </Field>
+            <Field
+              id="floor-corrections-token-cap"
+              label="Token Cap a run"
+              hint="Empty uses the office's daily Token Cap."
+            >
+              <Input
+                id="floor-corrections-token-cap"
+                type="number"
+                min={1}
+                aria-describedby="floor-corrections-token-cap-hint"
+                {...register("correctionsTokenCap")}
+              />
+            </Field>
+          </div>
+        </fieldset>
+        <fieldset
+          className="space-y-2 sm:col-span-2"
           aria-describedby="floor-required-reviewers-hint"
         >
           <legend className="text-sm leading-none font-medium">
@@ -1066,8 +1156,15 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <GuidelinesCard floor={floor} />
       <HooksCard floor={floor} />
       <RecurringGoalsCard floor={floor} />
-      <FloorSkillsCard floor={floor} />
-      <FloorSecretsCard floor={floor} />
+      <RequestInboxCard floor={floor} />
+      <SecurityAlertsCard floor={floor} />
+      <ReviewerTrialsCard floor={floor} />
+      <SettingsPlace id="floor-skills">
+        <FloorSkillsCard floor={floor} />
+      </SettingsPlace>
+      <SettingsPlace id="floor-secrets">
+        <FloorSecretsCard floor={floor} />
+      </SettingsPlace>
       {!archived && <SaveAsTemplateCard floor={floor} />}
       {!archived && (
         <ArchiveSection floor={floor} csrfToken={session?.csrfToken} />

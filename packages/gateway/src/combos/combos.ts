@@ -104,8 +104,8 @@ export function createCombos(options: CombosOptions): Combos {
     return cached;
   };
 
-  const changed = (changes: readonly ConfigChange[]) =>
-    events.publish(configChanged({ scope: "gateway" }, changes));
+  const changed = (subjectId: string, changes: readonly ConfigChange[]) =>
+    events.publish(configChanged({ scope: "gateway", subjectId }, changes));
 
   const notFound = (id: string) =>
     new ComboError(comboErrorCodes.comboNotFound, `There is no Combo "${id}".`);
@@ -203,7 +203,9 @@ export function createCombos(options: CombosOptions): Combos {
         throw nameTaken(combo.name);
       }
       cached = undefined;
-      await changed([settingChange("combos.added", null, combo.name)]);
+      await changed(combo.id, [
+        settingChange("combos.added", null, combo.name),
+      ]);
       return combo;
     },
 
@@ -249,6 +251,7 @@ export function createCombos(options: CombosOptions): Combos {
         throw nameTaken(update.name ?? "");
       }
       await changed(
+        id,
         settingChanges(current, updated, keys, { prefix: "combos." }),
       );
       return updated;
@@ -261,7 +264,7 @@ export function createCombos(options: CombosOptions): Combos {
       if (!removed) {
         throw notFound(id);
       }
-      await changed([
+      await changed(id, [
         settingChange("combos.deleted", current?.name ?? id, null),
       ]);
     },

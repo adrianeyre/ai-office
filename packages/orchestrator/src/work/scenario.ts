@@ -42,6 +42,7 @@ import { createAgents } from "../agents/agents.ts";
 import type { AgentRecord } from "../agents/store.ts";
 import { whyThisWorkOf } from "../batches/why.ts";
 import { createCoderFlow } from "../coder/coder.ts";
+import { createCorrections } from "../corrections/corrections.ts";
 import {
   createDecisionModel,
   toolCallCheck,
@@ -998,7 +999,16 @@ export async function scenario(
   }
   const store = memoryWorkQueueStore(stores.floors);
   // The Owner's send-backs, applied once the step running ends (FR-184).
+  // What the Owner and reviewers have put right (Learning from corrections
+  // PRD, FR-221).
+  const corrections = createCorrections({
+    store: stores.corrections,
+    onError: (error) => {
+      throw error;
+    },
+  });
   const sendBacks = createOwnerSendBacks({
+    corrections,
     floors: stores.floors,
     github,
     pipeline,
@@ -1012,6 +1022,7 @@ export async function scenario(
     {
       "needs-work": createCoderFlow(sandboxFlow),
       "needs-review": createReviewFlow({
+        corrections,
         ...(options.proofRunner === undefined
           ? {}
           : { proofs: options.proofRunner }),

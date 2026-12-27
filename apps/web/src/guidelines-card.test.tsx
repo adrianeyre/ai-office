@@ -43,6 +43,11 @@ const floor = {
   spinOffFromChat: true,
   hourlyStatusUpdates: true,
   freshStartThreshold: 85,
+  learnFromCorrections: true,
+  correctionsDay: 1,
+  correctionsTime: "09:00",
+  correctionsTokenCap: null,
+  alertSeverities: [],
   gitIdentity: null,
   createdAt: "2026-10-01T00:00:00.000Z",
   archivedAt: null,
@@ -492,6 +497,8 @@ const proposal = (
   agentName,
   issue: 4,
   proposedAt: "2026-11-24T10:00:00.000Z",
+  fromCorrections: false,
+  corrections: [],
 });
 
 const proposedItem = async (name: string) =>
@@ -535,6 +542,59 @@ describe("the Guidelines Agents proposed, in the Floor's admin", () => {
     expect(
       within(added).getByLabelText("Proposed accessibility").textContent,
     ).toBe("+ Every image has alt text.");
+  });
+
+  it("lists every Correction behind one from the weekly run, linked to its issue, as plain text", async () => {
+    stubServer([tech], {}, [
+      {
+        ...proposal(3, "prices", "Format prices with `formatPrice`.\n", "Tony"),
+        fromCorrections: true,
+        corrections: [
+          {
+            id: 1,
+            issue: 12,
+            issueUrl: "https://github.com/adrianeyre/web-shop/issues/12",
+            source: "review_comment",
+            author: "reviewer",
+            path: "src/price.ts",
+            text: "Use the existing helper. <img src=x onerror=alert(1)>",
+            createdAt: "2026-12-21T09:00:00.000Z",
+          },
+          {
+            id: 2,
+            issue: 19,
+            issueUrl: "https://github.com/adrianeyre/web-shop/issues/19",
+            source: "owner_comment",
+            author: "owner",
+            path: null,
+            text: "formatPrice, please.",
+            createdAt: "2026-12-22T09:00:00.000Z",
+          },
+        ],
+      },
+    ]);
+    renderCard();
+    const found = await proposedItem("prices, proposed from Corrections");
+    expect(found.textContent).toContain(
+      "Proposed by Tony from Corrections that repeat, for .agents/guidelines/prices.md.",
+    );
+    const list = within(
+      within(found).getByRole("list", { name: "Corrections behind prices" }),
+    );
+    expect(
+      list.getAllByRole("link").map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "https://github.com/adrianeyre/web-shop/issues/12",
+      "https://github.com/adrianeyre/web-shop/issues/19",
+    ]);
+    const [first, second] = list.getAllByRole("listitem");
+    expect(first?.textContent).toBe(
+      "#12, a reviewer's blocking comment on src/price.ts, 21/12/2026Use the existing helper. <img src=x onerror=alert(1)>",
+    );
+    expect(first?.querySelector("img")).toBeNull();
+    expect(second?.textContent).toBe(
+      "#19, your comment, 22/12/2026formatPrice, please.",
+    );
   });
 
   it("opens one as a pull request, linking it, and rejects another", async () => {

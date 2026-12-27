@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { PageHeader } from "@/components/ui/page-header.tsx";
 import { roleLabel } from "./agents-card.tsx";
 import { DirectChatPanel } from "./direct-chat.tsx";
+import { FoundMessage } from "./found-in-search.tsx";
 import { agentsQuery, floorQuery } from "./floors.ts";
 import { ManagerChatPage } from "./manager-chat.tsx";
 
@@ -14,14 +15,19 @@ import { ManagerChatPage } from "./manager-chat.tsx";
 export function AgentChatPage({
   floorId,
   agentId,
+  message,
+  onBack,
 }: {
   floorId: string;
   agentId: string;
+  /** A message to show, as Office Search opens it. */
+  message?: number | undefined;
+  onBack?: () => void;
 }) {
   const { data: floor } = useQuery(floorQuery(floorId));
   const { data: agents, isError } = useQuery(agentsQuery(floorId));
   const agent = agents?.find(({ id }) => id === agentId);
-  if (agent?.role === "manager") {
+  if (agent?.role === "manager" && message === undefined) {
     return <ManagerChatPage floorId={floorId} />;
   }
   return (
@@ -43,13 +49,25 @@ export function AgentChatPage({
             Caps.
           </p>
         )}
-        {(isError || (agents !== undefined && agent === undefined)) && (
+        {(isError ||
+          (agents !== undefined &&
+            agent === undefined &&
+            message === undefined)) && (
           <p role="alert" className="text-sm text-destructive">
             There is no such Agent on this Floor.
           </p>
         )}
       </PageHeader>
-      {agent !== undefined && (
+      {message !== undefined && (
+        <FoundMessage
+          chat="direct"
+          id={message}
+          name={agent?.name ?? "The Agent"}
+          floorId={floorId}
+          onBack={() => onBack?.()}
+        />
+      )}
+      {agent !== undefined && message === undefined && (
         <DirectChatPanel
           place={{ kind: "agent", floorId, agentId }}
           className="h-[70vh]"

@@ -31,7 +31,7 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
 import {
@@ -838,15 +838,22 @@ function RenameFloor({ floor, onDone }: { floor: Floor; onDone: () => void }) {
 function FloorRow({ floor }: { floor: Floor }) {
   const [renaming, setRenaming] = useState(false);
   const rename = useRef<HTMLButtonElement>(null);
+  const renamed = useRef(false);
+  useEffect(() => {
+    if (!renaming && renamed.current) {
+      // Back to the button that opened it, now that it is shown again.
+      renamed.current = false;
+      rename.current?.focus();
+    }
+  }, [renaming]);
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm">
       {renaming ? (
         <RenameFloor
           floor={floor}
           onDone={() => {
+            renamed.current = true;
             setRenaming(false);
-            // Back to the button that opened it.
-            requestAnimationFrame(() => rename.current?.focus());
           }}
         />
       ) : (

@@ -58,7 +58,10 @@ export function Dialog({
       } else {
         dialog.setAttribute("open", "");
       }
-      dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+      // What the body asks to start on, or else the close button.
+      [...dialog.querySelectorAll<HTMLElement>("[data-autofocus]")]
+        .at(-1)
+        ?.focus();
     } else if (!open && dialog.open) {
       if (typeof dialog.close === "function") {
         dialog.close();

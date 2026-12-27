@@ -257,6 +257,10 @@ const cases: readonly (readonly [string, Case])[] = [
       });
       // Counted against its issue, once (FR-214).
       expect(await floor.stores.mergeWatch.blamedFor("web-shop", 4)).toBe(1);
+      // Known to have broken it, for Known Bugs (FR-371).
+      expect(
+        await floor.stores.mergeWatch.acceptedBreaks("web-shop"),
+      ).toMatchObject([{ choice: "revert" }]);
     },
   ],
   [
@@ -299,6 +303,9 @@ const cases: readonly (readonly [string, Case])[] = [
         state: "broken",
       });
       expect(await floor.stores.mergeWatch.blamedFor("web-shop", 4)).toBe(0);
+      expect(await floor.stores.mergeWatch.acceptedBreaks("web-shop")).toEqual(
+        [],
+      );
     },
   ],
   [
@@ -336,6 +343,10 @@ const cases: readonly (readonly [string, Case])[] = [
         "it fixes the broken default branch",
       );
       expect(await floor.stores.mergeWatch.blamedFor("web-shop", 4)).toBe(1);
+      // Known to have broken it, for Known Bugs (FR-371).
+      expect(
+        await floor.stores.mergeWatch.acceptedBreaks("web-shop"),
+      ).toMatchObject([{ choice: "fix" }]);
 
       const [opened] = await floor.events("merge_watch.revert_opened");
       await floor.merge(await floor.open("Right totals", { t: "2" }, fix));

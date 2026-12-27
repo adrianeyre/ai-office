@@ -276,8 +276,8 @@ it("no route restores a Backup, or gives one out", async () => {
   const routes = server
     .routeAccess()
     .map(({ method, url }) => `${method} ${url}`);
+  // An earlier version of a Skill is all that any route restores.
   expect(routes.filter((route) => /restore/i.test(route))).toEqual([
-    // A Skill's own past version, not a Backup.
     "POST /api/skills/:skillId/versions/:version/restore",
   ]);
   expect(

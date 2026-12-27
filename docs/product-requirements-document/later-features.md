@@ -14,31 +14,19 @@ Each entry has what is **settled** with the Owner and what is still **open**. Th
 
 ## 1. Security alerts
 
-Turns GitHub's dependency and code-scanning alerts on a Floor's repository into issues.
-
-- **Settled:** the most severe come first. The issues wait for the Owner to hand them over, as a Sweep's do.
-- **Open:** which severities are filed by default; how alerts are grouped into issues; what happens when an alert closes on GitHub. Reading alerts needs further GitHub App permissions, which should be optional.
+Now has its own PRD, [Security alerts](./security-alerts.md).
 
 ## 2. Request inbox
 
-Lets issues opened by other people reach Agents once the Owner has adopted them.
-
-- **Settled:** they wait in an inbox. The Owner reads one and adopts it in their own wording, and Agents see only that wording.
-- **Open:** whether adopting changes the original issue or files a new one; what the reporter is told; how to dismiss several at once. The rule that Agents work only the Owner's text (H10) stands, and any change to it needs an ADR.
+Now has its own PRD, [Request inbox](./request-inbox.md), with [ADR 0029](../architectural-decision-record/0029-the-owner-adopts-other-peoples-issues-in-their-own-words.md).
 
 ## 3. Office search
 
-One search box and keyboard shortcut for issues, chats, Plans, Notices, Guidelines and settings on every Floor.
-
-- **Settled:** its scope, above.
-- **Open:** how results are ranked; whether archived Floors are included; which keyboard shortcut. Results must hold nothing the redactor would hide.
+Now has its own PRD, [Office search](./office-search.md).
 
 ## 4. Reviewer trials
 
-Runs a reviewer Model over past pull requests whose bugs are known, and scores what it catches, what it wrongly blocks and what it costs.
-
-- **Settled:** it comes after Merge Watch, whose confirmed breaks supply known bugs.
-- **Open:** how many known bugs make a fair trial; whether the Owner can add their own; a trial's token limit. A trial posts nothing on GitHub and does not count on the Scorecard.
+Now has its own PRD, [Reviewer trials](./reviewer-trials.md).
 
 ## 5. Outside tools for Agents
 

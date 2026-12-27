@@ -56,7 +56,7 @@ Of the 19, none is in the tests of MCP Servers:
   which two Floor Templates use of packages. The browser test of the MCP
   Catalogue also fails there: "Search" names three things on its page, and a later
   step looked for Datadog under a search that rightly leaves it out. All are put
-  right here.
+  right, here and on `main` alike.
 - **The other fourteen** passed when their files were run again, but for one
   case of `fact-finding-scenario.test.ts`, which passed the time after. Most had
   timed out.
@@ -64,6 +64,10 @@ Of the 19, none is in the tests of MCP Servers:
 With those put right, a second full run here gave 9,157 passed and 4 failed
 (`design-loop`, `fact-finding-scenario`, `role-review.pen-test` and
 `sandbox/runner`). All four pass in CI.
+
+`main` was merged again at `3234940` (2.11.0). Lint, types and the 1,184 tests of
+what the merge touches pass on it, and the catalogue's new services keep to the
+two rules below.
 
 The MCP Catalogue changed two rules these fixes rest on, and both still hold.
 A server has a service's mark only at an address the catalogue's entry can make

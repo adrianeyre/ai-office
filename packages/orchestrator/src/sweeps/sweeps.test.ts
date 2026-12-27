@@ -139,7 +139,7 @@ describe("a Sweep's run", () => {
   it("files the issues labelled sweep:<name>, starts no Batch and no work, and is an Activity Feed event", async () => {
     const { github, stores, model, manager, events, said, run } = await setUp();
     // An open issue of the label already, and one of the same title asked for.
-    const earlier = github.createIssue(webShop, {
+    const earlier = await github.repository(webShop).createIssue({
       title: "Test the basket",
       body: "Filed before.",
       labels: ["sweep:test-audit"],

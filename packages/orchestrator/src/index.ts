@@ -843,6 +843,26 @@ export {
   type GuidelineProposalsOptions,
 } from "./guidelines/proposals.ts";
 export {
+  correctionText,
+  createCorrections,
+  fixedComments,
+  type Corrections,
+  type CorrectionsOptions,
+} from "./corrections/corrections.ts";
+export {
+  createCorrectionRuns,
+  type CorrectionRuns,
+  type CorrectionRunsOptions,
+} from "./corrections/weekly-run.ts";
+export {
+  databaseCorrectionStore,
+  memoryCorrectionStore,
+  type CorrectionRecord,
+  type CorrectionRunRecord,
+  type CorrectionStore,
+  type NewCorrection,
+} from "./corrections/store.ts";
+export {
   droppedProposalReasons,
   proposedGuideline,
   proposingGuidelines,
@@ -1479,6 +1499,51 @@ export {
   type FloorSecretValue,
   type SandboxStage,
 } from "./sandbox/environment.ts";
+export {
+  createSecurityAlerts,
+  maxFiledPerReading,
+  type SecurityAlerts,
+  type SecurityAlertsOptions,
+} from "./security-alerts/security-alerts.ts";
+export {
+  databaseSecurityAlertStore,
+  memorySecurityAlertStore,
+  type SecurityAlertStore,
+} from "./security-alerts/store.ts";
+export {
+  createRequestInbox,
+  isOutsideIssue,
+  RequestInboxError,
+  type RequestInboxOptions,
+  type RequestInboxService,
+} from "./request-inbox/request-inbox.ts";
+export {
+  databaseRequestInboxStore,
+  memoryRequestInboxStore,
+  type RequestInboxStore,
+} from "./request-inbox/store.ts";
+export {
+  createReviewerTrials,
+  ReviewerTrialError,
+  type ReviewerTrialsOptions,
+  type ReviewerTrialsService,
+  type TrialModel,
+} from "./reviewer-trials/reviewer-trials.ts";
+export {
+  databaseReviewerTrialStore,
+  memoryReviewerTrialStore,
+  type ReviewerTrialStore,
+} from "./reviewer-trials/store.ts";
+export {
+  createOfficeSearch,
+  type OfficeSearch,
+  type OfficeSearchOptions,
+} from "./office-search/office-search.ts";
+export {
+  databaseOfficeSearchStore,
+  memoryOfficeSearchStore,
+  type OfficeSearchStore,
+} from "./office-search/store.ts";
 export {
   collectEvidence,
   evidenceManifest,

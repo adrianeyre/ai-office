@@ -17,6 +17,7 @@ import { CreditsCard } from "./credits-card.tsx";
 import { AvailableSkillsCard } from "./available-skills.tsx";
 import { FloorsCard } from "./floors-card.tsx";
 import { GitHubConnectionsCard } from "./github-connections-card.tsx";
+import { SettingsPlace } from "./found-in-search.tsx";
 import { GitIdentityCard } from "./git-identity-card.tsx";
 import { IntakeCard } from "./intake-card.tsx";
 import { NoticeAlertsCard } from "./notice-alerts-card.tsx";
@@ -128,30 +129,70 @@ export function AdminPage() {
       description="Configuration for the whole Office. Each Floor's own settings are in Floor Settings; the AI Providers, their accounts and the AI Gateway are in AI Settings."
       comingSoon="More office settings, such as notification channels, will be set here."
     >
-      <AppearanceCard />
-      <CurrencyCard />
-      <SeasonalEventsCard />
-      <RoleLibraryCard />
-      <FloorTemplatesCard />
-      <SkillsCard />
+      <SettingsPlace id="appearance">
+        <AppearanceCard />
+      </SettingsPlace>
+      <SettingsPlace id="currency">
+        <CurrencyCard />
+      </SettingsPlace>
+      <SettingsPlace id="seasonal-events">
+        <SeasonalEventsCard />
+      </SettingsPlace>
+      <SettingsPlace id="role-library">
+        <RoleLibraryCard />
+      </SettingsPlace>
+      <SettingsPlace id="floor-templates">
+        <FloorTemplatesCard />
+      </SettingsPlace>
+      <SettingsPlace id="office-skills">
+        <SkillsCard />
+      </SettingsPlace>
       <OfficeMemoryCard />
-      <PromptBudgetCard />
-      <IntakeCard />
-      <WebhooksCard />
-      <SandboxesCard />
+      <SettingsPlace id="prompt-budgets">
+        <PromptBudgetCard />
+      </SettingsPlace>
+      <SettingsPlace id="intake">
+        <IntakeCard />
+      </SettingsPlace>
+      <SettingsPlace id="github-webhooks">
+        <WebhooksCard />
+      </SettingsPlace>
+      <SettingsPlace id="sandboxes">
+        <SandboxesCard />
+      </SettingsPlace>
       <PreviewsCard />
-      <WatchdogCard />
-      <GitIdentityCard />
-      <PromptCacheCard />
-      <RetentionCard />
-      <StorageCard />
+      <SettingsPlace id="watchdog">
+        <WatchdogCard />
+      </SettingsPlace>
+      <SettingsPlace id="git-identity">
+        <GitIdentityCard />
+      </SettingsPlace>
+      <SettingsPlace id="prompt-cache">
+        <PromptCacheCard />
+      </SettingsPlace>
+      <SettingsPlace id="retention">
+        <RetentionCard />
+      </SettingsPlace>
+      <SettingsPlace id="storage">
+        <StorageCard />
+      </SettingsPlace>
       <BackupsCard />
-      <ConfigurationCard />
-      <NoticeAlertsCard />
-      <CommunicationsCard />
-      <TotpSettings />
+      <SettingsPlace id="configuration">
+        <ConfigurationCard />
+      </SettingsPlace>
+      <SettingsPlace id="browser-notifications">
+        <NoticeAlertsCard />
+      </SettingsPlace>
+      <SettingsPlace id="communications">
+        <CommunicationsCard />
+      </SettingsPlace>
+      <SettingsPlace id="two-step-sign-in">
+        <TotpSettings />
+      </SettingsPlace>
       <CreditsCard />
-      <VersionCard />
+      <SettingsPlace id="version">
+        <VersionCard />
+      </SettingsPlace>
     </Placeholder>
   );
 }
@@ -167,8 +208,12 @@ export function FloorSettingsPage() {
         title="Floor Settings"
         description="The GitHub Apps and access tokens the Office works through, and every Floor: add one, rename or archive it, or open its own settings (its Manager, Merge Policy, Skills, memory and more)."
       />
-      <GitHubConnectionsCard />
-      <FloorsCard />
+      <SettingsPlace id="github">
+        <GitHubConnectionsCard />
+      </SettingsPlace>
+      <SettingsPlace id="floors">
+        <FloorsCard />
+      </SettingsPlace>
       <AvailableSkillsCard />
     </section>
   );

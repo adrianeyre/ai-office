@@ -1,4 +1,6 @@
 import {
+  correctionDays,
+  correctionSourceText,
   floorGuidelineListSchema,
   guidelineErrorCodes,
   guidelineProposalListSchema,
@@ -41,7 +43,9 @@ import { sessionQuery } from "./session.ts";
 // reports (FR-110, FR-111), each shown as its difference from the version
 // Agents get (whole, for a new one). No model accepts one: the Owner opens
 // it as a pull request, which the GitHub App opens for the Owner to merge,
-// or rejects it. No Agent gets it until the Owner merges it.
+// or rejects it. No Agent gets it until the Owner merges it. One the
+// Manager's weekly run proposed lists the Corrections it comes from
+// (Learning from corrections PRD, FR-228).
 
 /** `GET /api/floors/:floorId/guidelines`. */
 export const floorGuidelinesQuery = (floorId: string) =>
@@ -114,6 +118,56 @@ function Difference({ guideline }: { guideline: FloorGuideline }) {
   );
 }
 
+/** What the weekly run proposed it for (FR-228), each linked to its issue. */
+function Evidence({ proposal }: { proposal: GuidelineProposal }) {
+  const { corrections } = proposal;
+  if (corrections.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Its Corrections were made over {correctionDays} days ago, so are no
+        longer kept.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-1 text-sm">
+      <p>
+        {corrections.length === 1
+          ? "Its Correction:"
+          : `Its ${String(corrections.length)} Corrections:`}
+      </p>
+      <ul
+        aria-label={`Corrections behind ${proposal.name}`}
+        className="space-y-1"
+      >
+        {corrections.map((correction) => (
+          <li key={correction.id} className="border-l-2 pl-3">
+            <a
+              href={correction.issueUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium underline underline-offset-4"
+            >
+              #{correction.issue}
+            </a>
+            , {correctionSourceText[correction.source]}
+            {correction.path !== null && (
+              <>
+                {" "}
+                on <code className="font-mono text-xs">{correction.path}</code>
+              </>
+            )}
+            , {new Date(correction.createdAt).toLocaleDateString("en-GB")}
+            <blockquote className="break-words whitespace-pre-wrap text-muted-foreground">
+              {correction.text}
+            </blockquote>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function ProposalItem({
   floor,
   proposal,
@@ -130,7 +184,11 @@ function ProposalItem({
   onAnswer: (action: "open" | "reject", proposal: GuidelineProposal) => void;
 }) {
   const disabled = busy !== null || floor.archivedAt !== null;
-  const label = `${proposal.name}, proposed on #${String(proposal.issue)}`;
+  const label = `${proposal.name}, proposed ${
+    proposal.fromCorrections
+      ? "from Corrections"
+      : `on #${String(proposal.issue)}`
+  }`;
   return (
     <li aria-label={label} className="space-y-2 rounded-md border p-3">
       <p className="flex flex-wrap items-center gap-2">
@@ -143,8 +201,10 @@ function ProposalItem({
       </p>
       <p className="text-sm text-muted-foreground">
         Proposed by {proposal.agentName ?? "an Agent no longer on this Floor"}{" "}
-        on #{proposal.issue}, for{" "}
-        <code className="font-mono">{proposal.path}</code>
+        {proposal.fromCorrections
+          ? "from Corrections that repeat"
+          : `on #${String(proposal.issue)}`}
+        , for <code className="font-mono">{proposal.path}</code>
         {current?.approved === null || current === undefined
           ? "."
           : ", against the version Agents get:"}
@@ -154,6 +214,7 @@ function ProposalItem({
         before={current?.approved?.content ?? ""}
         after={proposal.content}
       />
+      {proposal.fromCorrections && <Evidence proposal={proposal} />}
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"

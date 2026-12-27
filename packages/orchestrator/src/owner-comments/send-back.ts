@@ -8,6 +8,7 @@ import {
 } from "@ai-office/shared";
 
 import { branchOf, type BatchBranches } from "../batches/one-pull-request.ts";
+import type { Corrections } from "../corrections/corrections.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import type { IntakeQueue } from "../intake/intake.ts";
 import type { Notices } from "../notices/notices.ts";
@@ -149,6 +150,8 @@ export interface OwnerSendBacksOptions {
   readonly turns?: Pick<WorkTurns, "get" | "sendBack">;
   /** The Batches handed over "in one PR" (ADR 0010), for their pull request. */
   readonly batchBranches?: BatchBranches;
+  /** Records what the Owner had put right (Learning from corrections PRD). */
+  readonly corrections?: Corrections;
   /** Removes credentials from what the Owner asked, before it is kept. */
   readonly redactor?: Redactor;
   readonly now?: () => Date;
@@ -286,6 +289,23 @@ export function createOwnerSendBacks(
       fromStage: from,
       appliedAt: now(),
     });
+    // It sent the work back, so it is a Correction (Learning from
+    // corrections PRD, FR-221): a comment's by its address, so one that
+    // arrives by webhook and by polling is one.
+    for (const { id, source, text, path, url, createdAt } of pending) {
+      await options.corrections?.record({
+        floorId,
+        issue: number,
+        source: source === "comment" ? "owner_comment" : "send_back",
+        sourceKey:
+          source === "comment" && url !== undefined
+            ? `comment:${url}`
+            : `send-back:${String(id)}`,
+        path: path ?? null,
+        text,
+        createdAt,
+      });
+    }
     // A fix goes to the work Role it concerns, once review has begun.
     const turns = await options.turns?.get(floor.id, number);
     if (turns?.reviewing === true) {

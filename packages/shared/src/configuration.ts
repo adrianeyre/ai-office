@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import {
+  alertSeveritiesSchema,
+  defaultAlertSeverities,
+} from "./security-alerts.ts";
+import {
   agentNameSchema,
   agentSizesSchema,
   allSizes,
@@ -8,6 +12,12 @@ import {
 } from "./agents.ts";
 import { avatarSchema } from "./avatar.ts";
 import { freshStartThresholdSchema } from "./context-usage.ts";
+import {
+  correctionsDaySchema,
+  correctionsTimeSchema,
+  defaultCorrectionsDay,
+  defaultCorrectionsTime,
+} from "./corrections-schedule.ts";
 import {
   floorTemplateFilesSchema,
   floorTemplateOriginSchema,
@@ -57,7 +67,11 @@ import {
   skillOriginSchema,
   skillSources,
 } from "./skills.ts";
-import { officeTokenCapsSchema, tokenCapsSchema } from "./token-caps.ts";
+import {
+  officeTokenCapsSchema,
+  tokenCapSchema,
+  tokenCapsSchema,
+} from "./token-caps.ts";
 
 // Configuration export and import (PRD FR-65): everything the Owner has
 // configured, as one JSON document, without a single credential: the
@@ -130,6 +144,11 @@ export const configurationFloorSchema = floorSettingsSchema
     mergeWatch: z.boolean().default(true),
     ownerOnlyPaths: ownerOnlyPathsSchema.default([]),
     changedLinesLimit: changedLinesLimitSchema.default(null),
+    learnFromCorrections: z.boolean().default(true),
+    correctionsDay: correctionsDaySchema.default(defaultCorrectionsDay),
+    correctionsTime: correctionsTimeSchema.default(defaultCorrectionsTime),
+    correctionsTokenCap: tokenCapSchema.default(null),
+    alertSeverities: alertSeveritiesSchema.default([...defaultAlertSeverities]),
     previewCommand: previewCommandSchema.default(""),
     previewPort: previewPortSchema.default(null),
     id: z

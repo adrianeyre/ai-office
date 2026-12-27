@@ -1,4 +1,4 @@
-import { agentListSchema, mcpPath } from "@ai-office/shared";
+import { agentListSchema, mcpCatalogue, mcpPath } from "@ai-office/shared";
 import { startFakeMcpServer, type FakeMcpServer } from "@ai-office/mcp-testing";
 import { standardClient } from "@ai-office/mcp-testing/standard";
 import type { Locator, Page } from "@playwright/test";
@@ -367,7 +367,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("searchbox", { name: "Search" }).fill("");
     const cards = page.getByRole("main").getByRole("listitem");
-    await expect(cards).toHaveCount(155);
+    await expect(cards).toHaveCount(mcpCatalogue.length);
     const lefts = await cards.evaluateAll((all) =>
       all.map((card) => Math.round(card.getBoundingClientRect().x)),
     );
