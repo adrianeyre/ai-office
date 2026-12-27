@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Settled with the Owner: issue #239 (2026-12-27) |
+| **Status** | Built: issue #239 (2026-12-27) |
 | **Label** | `prd:model-recommendations` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

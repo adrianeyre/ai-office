@@ -194,6 +194,11 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "Trying another Model, instructions or Skills for a coder on finished issues.",
   ),
   onFloor(
+    "model-recommendations",
+    "Model Recommendations",
+    "Cheaper Models that do an Agent's work well enough, for each Size.",
+  ),
+  onFloor(
     "bottleneck-reports",
     "Bottleneck Reports",
     "Where issues wait each week, and one suggested change.",

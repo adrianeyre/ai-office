@@ -1700,6 +1700,11 @@ export {
   type BackupStore,
 } from "./backups/store.ts";
 export {
+  createModelRecommendations,
+  ModelRecommendationError,
+  type ModelRecommendationsService,
+} from "./model-recommendations/model-recommendations.ts";
+export {
   BottleneckReportError,
   createBottleneckReports,
   type BottleneckReportsOptions,

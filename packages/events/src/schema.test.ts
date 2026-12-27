@@ -40,6 +40,7 @@ describe("officeEventSchema", () => {
         "memory",
         "merge_watch",
         "model_call",
+        "model_recommendation",
         "notice",
         "owner",
         "plan",

@@ -4,7 +4,7 @@ import {
   anyAiProvider,
   setupFor,
   type IssueSize,
-  type Setup,
+  type SizeSetup,
 } from "@ai-office/shared";
 
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
@@ -107,7 +107,7 @@ export function workingAgent(
  */
 export const withSetup = (
   agent: AgentRecord,
-  setup: Setup | undefined,
+  setup: SizeSetup | undefined,
 ): AgentRecord =>
   setup === undefined
     ? agent
@@ -116,8 +116,9 @@ export const withSetup = (
         aiProvider: setup.aiProvider,
         modelOverride: setup.model,
         effort: setup.aiProvider === agent.aiProvider ? agent.effort : null,
-        extraInstructions: setup.instructions,
-        skills: setup.skills,
+        extraInstructions: setup.instructions ?? agent.extraInstructions,
+        skills:
+          setup.skills === undefined ? (agent.skills ?? null) : setup.skills,
       };
 
 const hasSetups = ({ setups }: AgentRecord): boolean =>

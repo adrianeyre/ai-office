@@ -685,6 +685,18 @@ const bottleneckReportWritten = event("bottleneck_report.written", {
   /** How an applied suggestion turned out, when this report judged one. */
   judged: z.enum(bottleneckOutcomes).nullable(),
 });
+// Model Recommendations (their own PRD, FR-515): one the Owner approved.
+const modelRecommendationApproved = event("model_recommendation.approved", {
+  floorId,
+  agentId: z.string(),
+  size: z.enum(issueSizes),
+  /** Today's Model for that Size, and the one approved. */
+  from: z.string(),
+  to: z.string(),
+  /** What was expected: merged rate in points, and the saving in percent. */
+  points: z.number(),
+  percentCheaper: z.number(),
+});
 const bottleneckReportApplied = event("bottleneck_report.applied", {
   floorId,
   reportId,
@@ -2114,6 +2126,7 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   coderTrialEnded,
   bottleneckReportWritten,
   bottleneckReportApplied,
+  modelRecommendationApproved,
   competingAttemptsStarted,
   competingAttemptsChosen,
   competingAttemptsWorkedOnce,

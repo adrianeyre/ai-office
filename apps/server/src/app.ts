@@ -77,6 +77,7 @@ import {
   createRequestInbox,
   createCoderTrials,
   createBottleneckReports,
+  createModelRecommendations,
   createCompetitionViews,
   createCampaigns,
   createDependencyUpkeep,
@@ -247,6 +248,7 @@ import { registerHookRoutes } from "./hooks/routes.ts";
 import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
 import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
 import { registerCoderTrialRoutes } from "./coder-trials/routes.ts";
+import { registerModelRecommendationRoutes } from "./model-recommendations/routes.ts";
 import { registerBottleneckReportRoutes } from "./bottleneck-reports/routes.ts";
 import { registerCompetingAttemptRoutes } from "./competing-attempts/routes.ts";
 import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
@@ -1784,6 +1786,29 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           (await officeSettings.intakeSettings()).ownerLogin,
         now,
       }),
+  });
+  registerModelRecommendationRoutes(app, {
+    modelRecommendations: createModelRecommendations({
+      floors: stores.floors,
+      agents: stores.agents,
+      update: (floorId, agentId, changes) =>
+        agents.update(floorId, agentId, changes),
+      availability: async () => ({
+        defaults: await aiProviders.defaultModels(),
+        accounts: await aiAccounts.list(),
+      }),
+      scorecards: stores.scorecards,
+      choices: everyModelOf(modelCatalogue),
+      estimate: (model, { input, output }) =>
+        pricing.estimate(model, {
+          inputTokens: input,
+          outputTokens: output,
+          cacheReadInputTokens: null,
+          cacheCreationInputTokens: null,
+        }),
+      events,
+      now,
+    }),
   });
   registerBottleneckReportRoutes(app, {
     bottleneckReports:

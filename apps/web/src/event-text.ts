@@ -115,6 +115,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   "reviewer_trial.ended": "Reviewer Trial ended",
   "bottleneck_report.written": "Bottleneck Report written",
   "bottleneck_report.applied": "Bottleneck suggestion applied",
+  "model_recommendation.approved": "Model Recommendation approved",
   "competing_attempts.started": "Competing Attempts started",
   "competing_attempts.chosen": "Competing attempt chosen",
   "competing_attempts.worked_once": "Worked once, not competing",
@@ -323,6 +324,10 @@ export const eventTypeGroups: readonly {
   {
     label: "Reviewer trials",
     types: ["reviewer_trial.started", "reviewer_trial.ended"],
+  },
+  {
+    label: "Model Recommendations",
+    types: ["model_recommendation.approved"],
   },
   {
     label: "Bottleneck Reports",
@@ -1147,6 +1152,8 @@ export function describeEvent(
         failed: `The Coder Trial failed: ${event.reason} (${over})`,
       }[event.status];
     }
+    case "model_recommendation.approved":
+      return `The Owner approved a Model Recommendation: ${event.to} in place of ${event.from} for ${event.size} issues.`;
     case "bottleneck_report.written":
       return `The Bottleneck Report on the week of ${event.week} was written, over ${String(event.issues)} finished ${event.issues === 1 ? "issue" : "issues"}. ${event.suggestion === null ? "It suggests no change." : "It suggests one change."}`;
     case "bottleneck_report.applied":

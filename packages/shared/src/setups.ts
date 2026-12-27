@@ -22,11 +22,22 @@ export const setupSchema = z.strictObject({
 });
 export type Setup = z.infer<typeof setupSchema>;
 
+/**
+ * What an Agent uses for issues of one Size: a whole Set-up, from a Coder
+ * Trial, or a Model alone, from a Model Recommendation. What it leaves out is
+ * the Agent's own, as it is at the time.
+ */
+export const sizeSetupSchema = setupSchema.partial({
+  instructions: true,
+  skills: true,
+});
+export type SizeSetup = z.infer<typeof sizeSetupSchema>;
+
 /** Set-ups an Agent uses for issues of some Sizes, in place of its own. */
 export const agentSetupsSchema = z.strictObject({
-  small: setupSchema.optional(),
-  medium: setupSchema.optional(),
-  large: setupSchema.optional(),
+  small: sizeSetupSchema.optional(),
+  medium: sizeSetupSchema.optional(),
+  large: sizeSetupSchema.optional(),
 });
 export type AgentSetups = z.infer<typeof agentSetupsSchema>;
 
@@ -36,4 +47,4 @@ export const setupSkillsSchema = setupSchema.shape.skills;
 export const setupFor = (
   setups: AgentSetups | undefined,
   size: IssueSize | null | undefined,
-): Setup | undefined => (size == null ? undefined : setups?.[size]);
+): SizeSetup | undefined => (size == null ? undefined : setups?.[size]);

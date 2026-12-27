@@ -1498,6 +1498,35 @@ every Set-up, if a cap is reached, if you stop it, or if AI Office restarts.
 It then compares the issues every Set-up finished. An issue whose sandbox
 broke is left out for every Set-up, and is not a failure.
 
+### Model Recommendations
+
+AI Office suggests the cheapest Model that does an Agent's work of one Size well
+enough. The suggestions are in Floor Settings, under **Model Recommendations**
+([PRD](../product-requirements-document/model-recommendations.md)). They are
+sums over this Floor's Scorecard, and no Model is asked.
+
+**What it needs.** At least 20 finished issues of that Size behind today's Model
+and the other one. The other's merged rate may be at most 5 percentage points
+lower, and each merged issue must cost at least 30% less.
+
+**What it says,** for each Agent and Size:
+
+- **Recommended:** the Model, with the expected change in merged rate and cost.
+  Select **Use this Model** and confirm. Only issues of that Size change; the
+  Agent keeps its own instructions and Skills.
+- **Try it first:** a cheaper Model has fewer than 20 such issues here. Run a
+  [Coder Trial](#coder-trials) with it. This is offered for coders only.
+- **Too little evidence:** how many more finished issues are needed.
+
+**To undo it,** put `setups` back in the Activity Feed, or clear that Size in the
+Agent's settings.
+
+**How issues are counted.** An issue counts once, for the Model that used most of
+its tokens, and all its cost goes with it. So the small helper calls an agent
+tool makes with another Model are not mistaken for that Model's work. Competing
+Attempts that lost are left out. A merged rate says little of how well a reviewer
+reviews, so run a [Reviewer Trial](#reviewer-trials) before changing one.
+
 ### Competing Attempts
 
 Two or three Models can each make the first attempt at a hard issue, and only

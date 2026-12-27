@@ -794,6 +794,17 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     tokens: 1_912_400,
     reason: "",
   },
+  "model_recommendation.approved": {
+    type: "model_recommendation.approved",
+    version: 1,
+    floorId: "web-shop",
+    agentId: "agent-1",
+    size: "small",
+    from: "claude-opus-5-6",
+    to: "claude-haiku-5-5",
+    points: -3,
+    percentCheaper: 65.6,
+  },
   "bottleneck_report.written": {
     type: "bottleneck_report.written",
     version: 1,

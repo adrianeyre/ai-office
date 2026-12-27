@@ -627,6 +627,10 @@ const edits: Readonly<
         tokenCaps: { daily: 1_000, monthly: 2_000 },
         freshStartThreshold: 44,
         sizes: ["small"],
+        setups: {
+          small: { aiProvider: "Claude", model: "claude-sonnet-5-5" },
+        },
+        skills: ["tidy-code"],
         avatar: agentOf(setup, "review").avatar,
       },
     };
@@ -709,6 +713,7 @@ const notPutBack: readonly string[] = [
   "PATCH /api/floors/:floorId/campaigns/:id",
   "PATCH /api/github/connections/:connectionId",
   "PATCH /api/roles/:roleId",
+  "PATCH /api/runners/:id",
   "PATCH /api/skills/:skillId",
   "PUT /api/floors/:floorId/hooks/:id",
   "PUT /api/floors/:floorId/team/:role",

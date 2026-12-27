@@ -213,6 +213,8 @@ export function newAgentRecord(options: {
     tokenCaps: { ...(agent.tokenCaps ?? { daily: null, monthly: null }) },
     freshStartThreshold: agent.freshStartThreshold ?? null,
     sizes: [...(agent.sizes ?? allSizes)],
+    setups: {},
+    skills: null,
     createdAt: options.createdAt,
     leavingAt: null,
     contractor: null,
@@ -1333,7 +1335,17 @@ export function createAgents(options: AgentsOptions): Agents {
       await events.publish(
         configChanged(
           { scope: "agent", floorId, agentId },
-          settingChanges(current, next, changed),
+          // An Agent from before Set-ups has none, never a missing value: so
+          // it can be Put back.
+          settingChanges(
+            {
+              ...current,
+              setups: current.setups ?? {},
+              skills: current.skills ?? null,
+            },
+            next,
+            changed,
+          ),
         ),
       );
       return next;

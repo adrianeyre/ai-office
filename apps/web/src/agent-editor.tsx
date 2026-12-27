@@ -519,8 +519,9 @@ export function AgentEditor({
                   />
                   <Label htmlFor={id(`setup-${size}`)}>
                     {issueSizeLabels[size]} issues:{" "}
-                    {agent.setups?.[size]?.model}, with instructions and Skills
-                    of its own
+                    {agent.setups?.[size]?.model}
+                    {agent.setups?.[size]?.instructions !== undefined &&
+                      ", with instructions and Skills of its own"}
                   </Label>
                 </div>
               ))}

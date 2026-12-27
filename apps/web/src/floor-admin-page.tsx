@@ -52,6 +52,7 @@ import { RecurringGoalsCard } from "./recurring-goals-card.tsx";
 import { SettingsPlace } from "./found-in-search.tsx";
 import { RequestInboxCard } from "./request-inbox-card.tsx";
 import { CoderTrialsCard } from "./coder-trials-card.tsx";
+import { ModelRecommendationsCard } from "./model-recommendations-card.tsx";
 import { BottleneckReportsCard } from "./bottleneck-reports-card.tsx";
 import { ReviewerTrialsCard } from "./reviewer-trials-card.tsx";
 import { SecurityAlertsCard } from "./security-alerts-card.tsx";
@@ -1188,6 +1189,7 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <DependencyUpkeepCard floor={floor} />
       <ReviewerTrialsCard floor={floor} />
       <CoderTrialsCard floor={floor} />
+      <ModelRecommendationsCard floor={floor} />
       <BottleneckReportsCard floor={floor} />
       <CompetingAttemptsCard floor={floor} />
       <SettingsPlace id="floor-skills">

@@ -2381,8 +2381,10 @@ export {
   setupSkillsSchema,
   type AgentSetups,
   type Setup,
+  type SizeSetup,
 } from "./setups.ts";
 export * from "./coder-trials.ts";
+export * from "./model-recommendations.ts";
 export {
   extractOf,
   foundChats,
