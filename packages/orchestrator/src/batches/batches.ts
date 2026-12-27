@@ -3457,7 +3457,7 @@ export function createBatches(options: BatchesOptions): Batches {
 
   const preview: Batches["preview"] = async (floorId, numbers, how = {}) => {
     const floor = await floorOf(floorId);
-    const { manager: _, ...members } = await teamOf(floor);
+    const members = await teamOf(floor);
     const { issues, leftOut } = await readIssues(floor, numbers);
     if (issues.length === 0) {
       return { issues, leftOut, plan: undefined };

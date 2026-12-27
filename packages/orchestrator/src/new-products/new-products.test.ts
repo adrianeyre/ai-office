@@ -3,11 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { GitHubApp } from "@ai-office/github";
-import {
-  newGrillingSpec,
-  type NewProductKind,
-  type NewProductRequest,
-} from "@ai-office/shared";
+import { newGrillingSpec, type NewProductRequest } from "@ai-office/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { screenSetup, webShop } from "../manager-screen/testing.ts";
@@ -35,7 +31,7 @@ const request = (more: Partial<NewProductRequest> = {}): NewProductRequest => ({
   id: crypto.randomUUID(),
   name: "recipe-box",
   idea: "Keep my recipes, and plan the week's meals.",
-  kind: "library" as NewProductKind,
+  kind: "library",
   ...more,
 });
 
@@ -173,10 +169,9 @@ async function setUp() {
     },
     async runCI(conclusion: "success" | "failure", ref = scaffoldBranch) {
       const branch = await s.github.repository(recipeBox).getBranch(ref);
-      const run = s.github.startCI(recipeBox, branch?.sha ?? "", {
+      s.github.startCI(recipeBox, branch?.sha ?? "", {
         name: "Checks",
       });
-      void run;
       s.github.finishCI(recipeBox, branch?.sha ?? "", {
         name: "Checks",
         conclusion,
@@ -279,9 +274,15 @@ describe("from an idea to a Floor", () => {
       s.products.start("web-shop", request({ id })),
     ]);
     // It stopped after its first commit, before keeping the step.
-    const kept = await s.stores.newProducts.get(id);
+    const kept = async () => {
+      const record = await s.stores.newProducts.get(id);
+      if (record === undefined) {
+        throw new Error("The new product is gone.");
+      }
+      return record;
+    };
     await s.stores.newProducts.save({
-      ...(kept as NonNullable<typeof kept>),
+      ...(await kept()),
       step: "repository",
       floorId: null,
       sessionId: null,
@@ -295,7 +296,7 @@ describe("from an idea to a Floor", () => {
     await s.confirmSpec();
     await Promise.all([again.check(id), again.check(id)]);
     await s.stores.newProducts.save({
-      ...((await s.stores.newProducts.get(id)) as NonNullable<typeof kept>),
+      ...(await kept()),
       step: "scaffold",
       pullRequest: null,
     });

@@ -258,7 +258,7 @@ export function createNewProducts(options: NewProductsOptions): NewProducts {
       record.floorId === null
         ? undefined
         : await floorStore.get(record.floorId);
-    if (floor === undefined || floor.archivedAt !== null) {
+    if (floor?.archivedAt !== null) {
       throw new StepStopped({
         text: `The Floor of ${record.name} was archived, so it cannot be carried on. Remove it here, then start again.`,
         fix: null,
@@ -513,7 +513,7 @@ export function createNewProducts(options: NewProductsOptions): NewProducts {
     retry: boolean,
   ): Promise<NewProductRecord> => {
     let record = await store.get(id);
-    if (record === undefined || record.removedAt !== null) {
+    if (record?.removedAt !== null) {
       throw new NewProductError(
         newProductErrorCodes.notFound,
         "That new product is gone.",
@@ -648,7 +648,7 @@ export function createNewProducts(options: NewProductsOptions): NewProducts {
       // Never while a step is being done: it would make what this removes.
       await looking.get(id)?.catch(() => undefined);
       const record = await store.get(id);
-      if (record === undefined || record.removedAt !== null) {
+      if (record?.removedAt !== null) {
         throw new NewProductError(
           newProductErrorCodes.notFound,
           "That new product is gone.",
@@ -669,7 +669,7 @@ export function createNewProducts(options: NewProductsOptions): NewProducts {
       }
       if (record.floorId !== null) {
         const floor = await floorStore.get(record.floorId);
-        if (floor !== undefined && floor.archivedAt === null) {
+        if (floor?.archivedAt === null) {
           await options.floors.archive(floor.id);
         }
       }

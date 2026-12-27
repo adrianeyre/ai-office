@@ -1016,7 +1016,7 @@ describe("on a phone", () => {
       decision: waiting,
       largerScreen: {
         reason: "It changes 900 lines: read it on a larger screen.",
-      } as OpenDecisionDetail["largerScreen"],
+      },
       changes: { title: "Rewrite", files: 9, additions: 800, deletions: 100 },
     };
     await open("/floors/web-shop/manager?decision=notice:m");

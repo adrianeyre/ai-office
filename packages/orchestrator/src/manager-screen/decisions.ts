@@ -314,9 +314,7 @@ export function createOpenDecisions(
 
   const list = async (floorId: string): Promise<OpenDecision[]> => {
     const floor = await floors.get(floorId);
-    return floor === undefined || floor.archivedAt !== null
-      ? []
-      : ofFloor(floor);
+    return floor?.archivedAt === null ? ofFloor(floor) : [];
   };
 
   /** What a pull request changes, and why it needs a larger screen. */

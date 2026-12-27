@@ -427,9 +427,9 @@ export function DecisionJob({
     return <RoundJob />;
   }
   const { plan, notice, issue } = decision;
-  const changes = data?.changes ?? null;
+  const changes = data.changes;
   // On a phone, a risky merge waits for a larger screen (FR-511).
-  const heldMerge = phone ? (data?.largerScreen?.reason ?? null) : null;
+  const heldMerge = phone ? (data.largerScreen?.reason ?? null) : null;
   // The Notice has its own box for sending an issue back.
   const boxElsewhere =
     notice?.pullRequest != null &&

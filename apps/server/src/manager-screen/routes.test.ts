@@ -199,7 +199,9 @@ describe("the Manager Screen's routes", () => {
 describe("New Products' routes", () => {
   it("check the name before anything is kept, and pass retry on only when asked", async () => {
     const start = vi.fn();
-    const check = vi.fn((_id: string, _options?: { retry?: boolean }) =>
+    const check = vi.fn<
+      (id: string, options?: { retry?: boolean }) => Promise<never>
+    >(() =>
       Promise.reject(
         new NewProductError(newProductErrorCodes.notFound, "There is none."),
       ),
