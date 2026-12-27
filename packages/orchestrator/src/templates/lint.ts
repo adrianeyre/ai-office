@@ -70,10 +70,7 @@ export const readGlossary = async (
  * measured in points: "performance" and "points" are avoided only as names
  * for the Scorecard and a Size. A Role is told never to deploy or publish
  * anything, and a page is published: "deploy", "publish" and "ship" are
- * avoided only as names for a Release. A repository has a dashboard, a
- * console, a template, a sandbox, a preview, a profile, a variant and a
- * configuration of its own: those are avoided only as names for parts of
- * AI Office, such as the Manager Screen, an Environment and a Set-up.
+ * avoided only as names for a Release.
  */
 const everydayWords = new Set([
   "run",
@@ -87,14 +84,6 @@ const everydayWords = new Set([
   "deploy",
   "publish",
   "ship",
-  "dashboard",
-  "console",
-  "template",
-  "sandbox",
-  "preview",
-  "profile",
-  "variant",
-  "configuration",
 ]);
 
 /**

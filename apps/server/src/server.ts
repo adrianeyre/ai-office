@@ -1925,7 +1925,7 @@ export async function startOffice(
     defaultModels: () => aiProviders.defaultModels(),
     skills: async (floorId) =>
       (await floorSkills.list(floorId)).skills.flatMap(({ name, roles }) =>
-        roles.coder === false ? [] : [name],
+        roles.coder ? [name] : [],
       ),
     sizeOf: async (floorId, issue) =>
       (await stores.triage.get(floorId, issue))?.size ?? null,
@@ -1951,8 +1951,8 @@ export async function startOffice(
     onError: (error) => {
       logger.warn({ err: error }, "A Coder Trial went wrong.");
     },
-    // Without a network of its own a sandbox cannot be sealed.
-    ...(trialGatewayUrl === undefined || trialNetwork === undefined
+    // As for live work, there are no sandboxes without the Gateway's URL.
+    ...(trialGatewayUrl === undefined
       ? {}
       : {
           sandboxes: {
