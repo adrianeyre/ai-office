@@ -151,6 +151,8 @@ export async function startGateway(
     fetch?: GatewayOptions["fetch"];
     /** AI Office's tool-call screen, for Agents' sandboxes to ask. */
     toolCallScreen?: GatewayOptions["toolCallScreen"];
+    /** The MCP Servers callers may use. */
+    mcp?: GatewayOptions["mcp"];
     /** The Models `GET /v1/models` lists. */
     models?: GatewayOptions["models"];
   } = {},
@@ -200,6 +202,7 @@ export async function startGateway(
     ...(options.toolCallScreen === undefined
       ? {}
       : { toolCallScreen: options.toolCallScreen }),
+    ...(options.mcp === undefined ? {} : { mcp: options.mcp }),
     ...(options.models === undefined ? {} : { models: options.models }),
   });
   const url = await app.listen({ port: 0, host: "127.0.0.1" });

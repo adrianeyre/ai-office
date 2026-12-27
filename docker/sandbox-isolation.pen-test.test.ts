@@ -13,7 +13,7 @@ import {
   sandboxRelayProxy,
 } from "../packages/orchestrator/src/sandbox/environment.ts";
 import { dockerSandbox } from "../packages/orchestrator/src/sandbox/runner.ts";
-import { isForbiddenAddress } from "./sandbox-relay/relay.ts";
+import { isAllowedHost, isForbiddenAddress } from "./sandbox-relay/relay.ts";
 
 // Probe S2 (pen-testing, "Sandbox and host isolation"): what a sandbox
 // (position 3) can reach on the network. Sandboxes are containers the host's
@@ -213,6 +213,58 @@ describe("S2-1: egress from a sandbox (H2)", () => {
   });
 });
 
+describe("ADR 0033 · the sealed relay, of a Coder Trial's sandboxes, in every compose file", () => {
+  const registries = [
+    "registry.npmjs.org",
+    "registry.yarnpkg.com",
+    "pypi.org",
+    "files.pythonhosted.org",
+    "index.crates.io",
+    "static.crates.io",
+    "proxy.golang.org",
+    "sum.golang.org",
+    "rubygems.org",
+    "repo.maven.apache.org",
+  ];
+
+  it("is the sandbox relay in everything but its hosts, which are package registries whatever the office's are", () => {
+    for (const [path, file] of Object.entries(composeFiles)) {
+      const sealed = file.services["sealed-relay"];
+      const relay = file.services["sandbox-relay"];
+      const hosts = sealed?.environment?.["SANDBOX_EGRESS_HOSTS"] ?? "";
+      expect(hosts.trim().split(/\s+/), path).toEqual(registries);
+      expect(
+        {
+          ...sealed,
+          environment: { ...sealed?.environment, SANDBOX_EGRESS_HOSTS: "" },
+        },
+        path,
+      ).toEqual({
+        ...relay,
+        environment: { ...relay?.environment, SANDBOX_EGRESS_HOSTS: "" },
+      });
+    }
+  });
+
+  it("refuses GitHub, its files, the web and an address, and allows a registry", () => {
+    for (const host of [
+      "github.com",
+      "api.github.com",
+      "raw.githubusercontent.com",
+      "codeload.github.com",
+      "gitlab.com",
+      "www.google.com",
+      "web.archive.org",
+      "140.82.121.4",
+      "pypi.org.example.com",
+      "evil-pypi.org",
+    ]) {
+      expect(isAllowedHost(host, registries), host).toBe(false);
+    }
+    expect(isAllowedHost("registry.npmjs.org", registries)).toBe(true);
+  });
+});
+
 describe("S2-2: the instance metadata service on the documented EC2 set-up (H2)", () => {
   it("the documented EC2 set-up keeps sandboxes from the instance metadata service (a hop limit of 1, or a block)", () => {
     expect(ec2).toMatch(
@@ -279,7 +331,7 @@ describe("S2-3: reach into the stack (H3, H14)", () => {
       const onSandboxes = Object.entries(file.services)
         .filter(([, service]) => service.networks?.includes("sandboxes"))
         .map(([name]) => name);
-      expect(onSandboxes, path).toEqual(["sandbox-relay"]);
+      expect(onSandboxes, path).toEqual(["sandbox-relay", "sealed-relay"]);
       // And the relay forwards to the Gateway's port, and to nothing else.
       expect(
         file.services["sandbox-relay"]?.environment?.["RELAY_GATEWAY"],
@@ -488,7 +540,7 @@ describe("S2-5: one sandbox reaching another", () => {
           .filter(([, service]) => service.networks?.includes("sandboxes"))
           .map(([name]) => name),
         path,
-      ).toEqual(["sandbox-relay"]);
+      ).toEqual(["sandbox-relay", "sealed-relay"]);
     }
     const runs = (await startedTogether()).filter((args) => args[0] === "run");
     for (const run of runs) {

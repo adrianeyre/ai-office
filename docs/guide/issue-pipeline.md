@@ -599,6 +599,12 @@ each started the same way, on a network of their own, so their web
 fetches reach only those hosts too (their web search runs at the AI
 Provider, through the Gateway).
 
+A [Coder Trial](#coder-trials)'s sandboxes are joined to the **sealed
+relay** (`sealed-relay`) instead, under the same name. It is the same script
+with a fixed list of package registries, whatever `SANDBOX_EGRESS_HOSTS`
+says, so an attempt never reaches GitHub or the web
+([ADR 0033](../architectural-decision-record/0033-a-coder-trial-is-scored-by-tests-its-agent-cannot-reach.md)).
+
 **How a sandbox is started** (pen-testing S2-4). Every container AI
 Office starts for an Agent takes the same flags, `sandboxHardening` in
 `packages/orchestrator/src/sandbox/docker.ts`. That covers a task's
@@ -1346,6 +1352,60 @@ count in Analytics, that Agent's Token Caps and your AI Accounts' usage.
 **When it stops early:** if the tokens left would not cover the next pull
 request for every Model, if you stop it, if a Model can't be asked, or if AI
 Office restarts. It then compares the pull requests every Model finished.
+
+### Coder Trials
+
+A Coder Trial has two or three Set-ups (a Model, instructions and Skills) do
+the same finished issues again, and scores each by the tests that were merged
+at the time. So you can change a coder on evidence. It is in Floor Settings,
+under **Coder trials**. It needs sandboxes, and a test command on the Floor.
+
+1. **Find issues that qualify.** AI Office runs each finished issue's own
+   tests twice: on the commit it started at, where they must fail, and on the
+   merged change, where they must pass. No Model is asked. An issue qualifies
+   only if one pull request of its own closed it and added or changed tests.
+   The others are listed with the reason.
+2. **Choose the issues.** The newest are suggested, spread across Sizes. A
+   trial takes 5 to 20. With fewer than 10 its results say **Too few to
+   compare**.
+3. **Choose the Set-ups.** The first is always the live Agent's. Add one or
+   two more, and a token limit: 2,000,000 for the whole trial, unless you
+   change it.
+4. **Read the results.** For each Set-up: issues passed, in all and by Size,
+   tokens, estimated cost and time. Open an attempt to read its diff and test
+   output. If a failure was unfair, because the change was right but the tests
+   wanted a name the issue never gave, mark it. The figures show both before
+   and after.
+5. **Use this Set-up.** For all issues, or only for issues of the Sizes you
+   choose. AI Office asks you to confirm, and **Put back** undoes it. The
+   Agent's own page lists what it keeps for each Size. Nothing changes the
+   live Agent unless you do.
+
+**What an attempt is given:** the repository as it was when the work began,
+with no later commit and no remote; the issue as you had approved it then; and
+the usual coder's prompt, which says nothing of a trial. The merged tests are
+put into a separate copy only after the Agent has stopped, over any of the
+same name that it wrote.
+
+**What an attempt cannot do:** reach GitHub, the web, an MCP Server or a
+Secret of the Floor. So an Agent that relies on web search or MCP Servers does
+worse here than in its live work, under every Set-up alike. The memory and
+your Guidelines are left out too, as either may have been written about the
+very change.
+
+**What a trial cannot rule out:** package registries stay reachable, because
+the tests need their packages. If your repository publishes itself as a
+package, a later version there could hold the change.
+
+**What it touches:** nothing on GitHub, no issue, no memory, and not the
+Scorecard. Its tokens count in Analytics, in the Agent's Token Caps and in
+Spend Caps. Its start and end are in the Activity Feed.
+
+**When it waits or stops:** one trial runs at a time on a Floor, and live work
+goes first. It stops if the tokens left should not cover the next issue for
+every Set-up, if a cap is reached, if you stop it, or if AI Office restarts.
+It then compares the issues every Set-up finished. An issue whose sandbox
+broke is left out for every Set-up, and is not a failure.
 
 ### QA
 

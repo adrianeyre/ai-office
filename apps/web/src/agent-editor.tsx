@@ -65,7 +65,15 @@ interface FormValues {
   requiredReviewer: boolean;
   /** The Sizes of issues it takes (FR-133). */
   sizes: IssueSize[];
+  /** The Sizes it keeps a Set-up of their own for (Coder Trials, FR-474). */
+  setups: IssueSize[];
+  /** Whether it keeps to some of its Role's Skills, when it has only some. */
+  someSkills: boolean;
 }
+
+/** The Sizes an Agent has a Set-up of their own for. */
+const setupSizes = ({ setups }: Agent): IssueSize[] =>
+  issueSizes.filter((size) => setups?.[size] !== undefined);
 
 /** Whether `floor` requires `agent`'s approval in every review round. */
 const requires = (floor: Floor | undefined, agent: Agent): boolean =>
@@ -83,6 +91,8 @@ const formValues = (agent: Agent, floor: Floor | undefined): FormValues => ({
   freshStartThreshold: capValue(agent.freshStartThreshold),
   requiredReviewer: requires(floor, agent),
   sizes: [...agent.sizes],
+  setups: setupSizes(agent),
+  someSkills: agent.skills != null,
 });
 
 /** The Floor's required reviewers with `agent` added or taken away. */
@@ -111,7 +121,16 @@ function changesOf(agent: Agent, values: FormValues): Record<string, unknown> {
     monthly: capOf(values.monthlyTokenCap),
   };
   const sizes = issueSizes.filter((size) => values.sizes.includes(size));
+  const setups = Object.fromEntries(
+    setupSizes(agent)
+      .filter((size) => values.setups.includes(size))
+      .map((size) => [size, agent.setups?.[size]]),
+  );
   return {
+    ...(Object.keys(setups).length === setupSizes(agent).length
+      ? {}
+      : { setups }),
+    ...(agent.skills != null && !values.someSkills ? { skills: null } : {}),
     ...(sizes.join(",") === agent.sizes.join(",") ? {} : { sizes }),
     ...Object.fromEntries(
       Object.entries(next).filter(
@@ -477,6 +496,54 @@ export function AgentEditor({
                 : "Role's other Agents"}{" "}
               that take it, unless none does. Smaller issues can go to Agents on
               cheaper Models.
+            </p>
+          </fieldset>
+        )}
+        {(setupSizes(agent).length > 0 || agent.skills != null) && (
+          <fieldset
+            className="space-y-2 sm:col-span-2"
+            aria-describedby={id("setups-hint")}
+          >
+            <legend className="text-sm leading-none font-medium">
+              From a Coder Trial or a recommendation
+            </legend>
+            <div className="space-y-2 pt-2">
+              {setupSizes(agent).map((size) => (
+                <div key={size} className="flex items-center gap-2">
+                  <input
+                    id={id(`setup-${size}`)}
+                    type="checkbox"
+                    className="size-4"
+                    value={size}
+                    {...register("setups")}
+                  />
+                  <Label htmlFor={id(`setup-${size}`)}>
+                    {issueSizeLabels[size]} issues:{" "}
+                    {agent.setups?.[size]?.model}, with instructions and Skills
+                    of its own
+                  </Label>
+                </div>
+              ))}
+              {agent.skills != null && (
+                <div className="flex items-center gap-2">
+                  <input
+                    id={id("some-skills")}
+                    type="checkbox"
+                    className="size-4"
+                    {...register("someSkills")}
+                  />
+                  <Label htmlFor={id("some-skills")}>
+                    Only these Skills:{" "}
+                    {agent.skills.length === 0
+                      ? "none"
+                      : agent.skills.join(", ")}
+                  </Label>
+                </div>
+              )}
+            </div>
+            <p id={id("setups-hint")} className="text-xs text-muted-foreground">
+              Clear one for {pronouns.object} to work as the rest of this form
+              says.
             </p>
           </fieldset>
         )}

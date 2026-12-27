@@ -44,6 +44,7 @@ import { HooksCard } from "./hooks-card.tsx";
 import { RecurringGoalsCard } from "./recurring-goals-card.tsx";
 import { SettingsPlace } from "./found-in-search.tsx";
 import { RequestInboxCard } from "./request-inbox-card.tsx";
+import { CoderTrialsCard } from "./coder-trials-card.tsx";
 import { ReviewerTrialsCard } from "./reviewer-trials-card.tsx";
 import { SecurityAlertsCard } from "./security-alerts-card.tsx";
 import {
@@ -1167,6 +1168,7 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <RequestInboxCard floor={floor} />
       <SecurityAlertsCard floor={floor} />
       <ReviewerTrialsCard floor={floor} />
+      <CoderTrialsCard floor={floor} />
       <SettingsPlace id="floor-skills">
         <FloorSkillsCard floor={floor} />
       </SettingsPlace>

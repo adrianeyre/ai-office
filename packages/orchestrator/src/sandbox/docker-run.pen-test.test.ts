@@ -69,6 +69,7 @@ const args = process.argv.slice(2);
 appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + "\\n");
 if (args[0] === "run" && args.includes("-d")) process.stdout.write("0123abcd\\n");
 if (args[0] === "ps" && args.includes("label=com.docker.compose.service=sandbox-relay") && !process.env.S2_NO_RELAY) process.stdout.write("relay0123\\n");
+if (args[0] === "ps" && args.includes("label=com.docker.compose.service=sealed-relay") && !process.env.S2_NO_RELAY) process.stdout.write("sealed0123\\n");
 if (args[0] === "network" && args[1] === "ls" && args.includes("label=ai-office.sandbox-network=ai-office-sandboxes-left")) process.stdout.write("left-behind-1\\n");
 `,
   );
@@ -89,11 +90,14 @@ const calls = async (): Promise<string[][]> =>
     .map((line) => JSON.parse(line) as string[]);
 
 /** The `docker run` a task's sandbox is started with, on `network`. */
-async function sandboxRun(network = "ai-office-sandboxes"): Promise<string[]> {
+async function sandboxRun(
+  network = "ai-office-sandboxes",
+  sealed = false,
+): Promise<string[]> {
   const workspace = `${root}/runs/sbx-1`;
   const worktree = `${workspace}/.sandcastle/worktrees/ai-office-7-fix`;
   const provider = allowListed(
-    dockerSandbox({ network })(
+    dockerSandbox({ network, sealed })(
       {
         GH_TOKEN: "ghs_fake_read_only_token_for_probe",
         ANTHROPIC_BASE_URL: "http://app:3047",
@@ -404,6 +408,38 @@ describe.each(both)("S2: the docker run of %s", (_, start) => {
       expect(await callsOf("run")).toEqual([]);
       expect(await callsOf("network", "create")).toEqual([]);
     });
+  });
+});
+
+// A Coder Trial's sandbox (ADR 0033): the original change is on GitHub and
+// perhaps the web, so its network has the relay that reaches neither.
+describe("ADR 0033: a sealed sandbox's network", () => {
+  it("is joined by the sealed relay alone, in the sandbox relay's place and under its name", async () => {
+    const args = await sandboxRun("ai-office-sandboxes", true);
+    const [network = ""] = values(args, "--network");
+    expect(network).toMatch(/^ai-office-sandbox-[0-9a-f-]{36}$/);
+    const all = await calls();
+    expect(
+      all.filter((call) => call[0] === "network" && call[1] === "connect"),
+    ).toEqual([
+      ["network", "connect", "--alias", "sandbox-relay", network, "sealed0123"],
+    ]);
+    expect(
+      all.find((call) => call[0] === "network" && call[1] === "create"),
+    ).toContain("--internal");
+    expect(all.flat()).not.toContain("relay0123");
+  });
+
+  it("is never started on the ordinary relay when the sealed one is not running", async () => {
+    process.env["S2_NO_RELAY"] = "1";
+    try {
+      await expect(sandboxRun("ai-office-sandboxes", true)).rejects.toThrow(
+        /sealed relay is not running/,
+      );
+    } finally {
+      delete process.env["S2_NO_RELAY"];
+    }
+    expect((await calls()).some((args) => args[0] === "run")).toBe(false);
   });
 });
 

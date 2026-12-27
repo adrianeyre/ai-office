@@ -26,7 +26,7 @@ _Avoid_: Env var, token
 
 **Runner**:
 Another machine of the Owner's that runs sandboxes for AI Office, connecting outwards to it.
-_Avoid_: Node, worker, host, agent
+_Avoid_: Worker node, build host, remote agent
 
 ## Workers
 
@@ -136,7 +136,7 @@ _Avoid_: Migration, epic, codemod
 
 **Place**:
 A file that a Campaign's search pattern finds, and so has still to be changed.
-_Avoid_: Occurrence, hit, target
+_Avoid_: Occurrence, hit
 
 **Plan**:
 The Manager's proposal for a Batch (order, dependencies, assignments), shown on the Floor's whiteboard.
@@ -228,7 +228,7 @@ _Avoid_: Vulnerability, advisory, Notice
 
 **Dependency Upkeep**:
 A Floor's weekly pull request of tested dependency upgrades, which only the Owner merges.
-_Avoid_: Dependabot, updates, bump
+_Avoid_: Dependabot, bump
 
 **Request Inbox**:
 Where the issues other people opened on a Floor's repository wait for the Owner, unseen by Agents.
@@ -420,7 +420,7 @@ _Avoid_: Auto-tuning, optimisation, routing
 
 **Bottleneck Report**:
 A Floor's weekly account of where its issues waited, what rework cost, and at most one suggested change to a setting.
-_Avoid_: Metrics, retrospective, velocity
+_Avoid_: Retrospective, velocity
 
 **Competing Attempts**:
 Two or three Models each making a first attempt at the same issue, of which tests and one reviewer pick the best. Only that one becomes a pull request.

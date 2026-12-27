@@ -55,6 +55,7 @@ import {
   type UsageWindowReadings,
 } from "./limits/usage-windows.ts";
 import type { GatewayEndpoint, RequestLog } from "./request-log.ts";
+import { sealedBody } from "./sealed.ts";
 import {
   anthropicError,
   messagesRequestSchema,
@@ -809,6 +810,9 @@ const workOf = (
       session,
     };
   }
+  if (caller.kind === "agent" && caller.sealed !== undefined) {
+    return { ...noWork, session };
+  }
   const agentId =
     caller.kind === "agent" ? caller.agentId : communicationsAgentId;
   return {
@@ -1374,7 +1378,7 @@ export async function buildGateway(
       const startedAt = new Date();
       const start = performance.now();
       const { format: clientFormat } = endpoints[endpoint];
-      const body = Buffer.isBuffer(request.body)
+      const sent = Buffer.isBuffer(request.body)
         ? request.body
         : Buffer.alloc(0);
       const queryStart = request.url.indexOf("?");
@@ -1384,6 +1388,10 @@ export async function buildGateway(
       if (caller === undefined) {
         throw new Error("A Gateway request reached its route unchecked.");
       }
+      // A Coder Trial's attempt can have nothing looked up for it (FR-467).
+      const seal = caller.kind === "agent" ? caller.sealed : undefined;
+      const sealing = seal === undefined ? { body: sent } : sealedBody(sent);
+      const body = "body" in sealing ? sealing.body : sent;
       const who = {
         ...attribution(caller),
         ...workOf(caller, request.headers, work),
@@ -1424,6 +1432,12 @@ export async function buildGateway(
         const model = account?.model ?? requestedModel(body);
         const usage = result.usage();
         const status = completed ? result.status : 499;
+        const cost = pricing?.estimate(model, usage) ?? null;
+        // Counted as Token Caps count them.
+        seal?.record(
+          (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0),
+          cost,
+        );
         const sentHeaders: Record<string, string> = {};
         for (const [name, value] of Object.entries(reply.getHeaders())) {
           if (value !== undefined) {
@@ -1468,7 +1482,7 @@ export async function buildGateway(
             latencyMs,
             ...usage,
             upstreamRequestId: result.upstreamRequestId,
-            estimatedCostUsd: pricing?.estimate(model, usage) ?? null,
+            estimatedCostUsd: cost,
             timeToFirstByteMs:
               timing.firstByteAt === undefined
                 ? null
@@ -1498,6 +1512,7 @@ export async function buildGateway(
           });
         if (
           keepAlive !== undefined &&
+          seal === undefined &&
           keptWarm !== undefined &&
           completed &&
           status >= 200 &&
@@ -1557,6 +1572,12 @@ export async function buildGateway(
         });
         return reply.code(status).headers(headers).send(sent);
       };
+
+      const sealRefusal =
+        "refused" in sealing ? sealing.refused : seal?.refusal();
+      if (sealRefusal !== undefined) {
+        return refuse(403, sealRefusal);
+      }
 
       // A capped caller's calls run one at a time (pen-testing G1-2): this
       // one waits until the caller's call before it has been counted. An

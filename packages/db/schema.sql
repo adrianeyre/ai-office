@@ -37,6 +37,8 @@ CREATE TABLE "agents" (
 	"monthly_token_cap" bigint,
 	"fresh_start_threshold" integer,
 	"sizes" text[] DEFAULT '{small,medium,large}' NOT NULL,
+	"setups" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"skills" text[],
 	"created_at" timestamp with time zone NOT NULL,
 	"leaving_at" timestamp with time zone,
 	"removed_at" timestamp with time zone,
@@ -206,6 +208,60 @@ CREATE TABLE "batches" (
 	CONSTRAINT "batches_issues" CHECK (cardinality("batches"."issues") BETWEEN 1 AND 50),
 	CONSTRAINT "batches_started" CHECK (("batches"."status" = 'awaiting_approval') = ("batches"."started_at" IS NULL)),
 	CONSTRAINT "batches_finished" CHECK (("batches"."status" = 'finished') = ("batches"."finished_at" IS NOT NULL AND "batches"."wrap_up" IS NOT NULL))
+);
+
+CREATE TABLE "coder_trial_attempts" (
+	"trial_id" bigint NOT NULL,
+	"issue" integer NOT NULL,
+	"setup" integer NOT NULL,
+	"title" text NOT NULL,
+	"size" text,
+	"passed" boolean NOT NULL,
+	"unfair" boolean DEFAULT false NOT NULL,
+	"tokens" bigint NOT NULL,
+	"cost" double precision,
+	"milliseconds" bigint NOT NULL,
+	"diff" text NOT NULL,
+	"output" text NOT NULL,
+	CONSTRAINT "coder_trial_attempts_trial_id_issue_setup_pk" PRIMARY KEY("trial_id","issue","setup"),
+	CONSTRAINT "coder_trial_attempts_unfair" CHECK (NOT ("coder_trial_attempts"."passed" AND "coder_trial_attempts"."unfair") AND "coder_trial_attempts"."setup" BETWEEN 0 AND 2)
+);
+
+CREATE TABLE "coder_trial_checks" (
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"key" text NOT NULL,
+	"start_sha" text NOT NULL,
+	"head_sha" text NOT NULL,
+	"title" text NOT NULL,
+	"url" text NOT NULL,
+	"size" text,
+	"pull_request" integer,
+	"merged_at" timestamp with time zone NOT NULL,
+	"qualifies" boolean NOT NULL,
+	"reason" text NOT NULL,
+	"checked_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "coder_trial_checks_floor_id_issue_pk" PRIMARY KEY("floor_id","issue"),
+	CONSTRAINT "coder_trial_checks_qualifies" CHECK ("coder_trial_checks"."qualifies" = ("coder_trial_checks"."reason" = '') AND (NOT "coder_trial_checks"."qualifies" OR ("coder_trial_checks"."start_sha" <> '' AND "coder_trial_checks"."head_sha" <> '' AND "coder_trial_checks"."pull_request" IS NOT NULL)))
+);
+
+CREATE TABLE "coder_trials" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "coder_trials_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"agent_id" text NOT NULL,
+	"agent_name" text NOT NULL,
+	"setups" jsonb NOT NULL,
+	"issues" integer[] NOT NULL,
+	"left_out" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"token_limit" bigint NOT NULL,
+	"tokens_used" bigint DEFAULT 0 NOT NULL,
+	"status" text NOT NULL,
+	"reason" text DEFAULT '' NOT NULL,
+	"use" jsonb,
+	"started_at" timestamp with time zone NOT NULL,
+	"ended_at" timestamp with time zone,
+	CONSTRAINT "coder_trials_status" CHECK ("coder_trials"."status" IN ('running', 'finished', 'out_of_tokens', 'capped', 'stopped', 'interrupted', 'failed') AND ("coder_trials"."status" = 'running') = ("coder_trials"."ended_at" IS NULL)),
+	CONSTRAINT "coder_trials_counts" CHECK (cardinality("coder_trials"."issues") BETWEEN 5 AND 20 AND jsonb_array_length("coder_trials"."setups") BETWEEN 2 AND 3 AND "coder_trials"."token_limit" > 0 AND "coder_trials"."tokens_used" >= 0)
 );
 
 CREATE TABLE "communications_agent" (
@@ -1864,6 +1920,9 @@ ALTER TABLE "batch_acknowledgements" ADD CONSTRAINT "batch_acknowledgements_batc
 ALTER TABLE "batch_issues" ADD CONSTRAINT "batch_issues_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_chat_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("chat_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "coder_trial_attempts" ADD CONSTRAINT "coder_trial_attempts_trial_id_coder_trials_id_fk" FOREIGN KEY ("trial_id") REFERENCES "public"."coder_trials"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "coder_trial_checks" ADD CONSTRAINT "coder_trial_checks_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "coder_trials" ADD CONSTRAINT "coder_trials_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "connection_deliveries" ADD CONSTRAINT "connection_deliveries_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "correction_runs" ADD CONSTRAINT "correction_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "correction_schedules" ADD CONSTRAINT "correction_schedules_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
@@ -1972,6 +2031,8 @@ CREATE INDEX "ai_accounts_order_idx" ON "ai_accounts" USING btree ("priority","c
 CREATE INDEX "backups_started_at_index" ON "backups" USING btree ("started_at");
 CREATE INDEX "batches_floor_idx" ON "batches" USING btree ("floor_id","id");
 CREATE INDEX "batches_finished_idx" ON "batches" USING btree ("finished_at");
+CREATE INDEX "coder_trials_floor" ON "coder_trials" USING btree ("floor_id","id");
+CREATE UNIQUE INDEX "coder_trials_one_running" ON "coder_trials" USING btree ("floor_id") WHERE "coder_trials"."status" = 'running';
 CREATE UNIQUE INDEX "connection_deliveries_event_unique" ON "connection_deliveries" USING btree ("connection_id","event_id");
 CREATE INDEX "connection_deliveries_log_idx" ON "connection_deliveries" USING btree ("connection_id","created_at");
 CREATE INDEX "connection_deliveries_due_idx" ON "connection_deliveries" USING btree ("next_attempt_at") WHERE "connection_deliveries"."status" = 'pending';

@@ -1280,6 +1280,115 @@ export const reviewerTrialReviews = pgTable(
   ],
 );
 
+// Coder Trials (Coder Trials PRD, FR-463 to FR-476). A check of whether a
+// finished issue qualifies is kept for its two commits and the Floor's
+// commands, so that it is not run again for the same ones (FR-464).
+export const coderTrialChecks = pgTable(
+  "coder_trial_checks",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    issue: integer("issue").notNull(),
+    /** What it was a check of: both commits and the commands, hashed. */
+    key: text("key").notNull(),
+    /** Empty until they are known: an issue may not qualify without them. */
+    startSha: text("start_sha").notNull(),
+    headSha: text("head_sha").notNull(),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    size: text("size"),
+    pullRequest: integer("pull_request"),
+    mergedAt: timestamp("merged_at", { withTimezone: true }).notNull(),
+    qualifies: boolean("qualifies").notNull(),
+    reason: text("reason").notNull(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.issue] }),
+    check(
+      "coder_trial_checks_qualifies",
+      sql`${table.qualifies} = (${table.reason} = '') AND (NOT ${table.qualifies} OR (${table.startSha} <> '' AND ${table.headSha} <> '' AND ${table.pullRequest} IS NOT NULL))`,
+    ),
+  ],
+);
+
+// The trials, until the Owner deletes them. One runs at a time on a Floor.
+export const coderTrials = pgTable(
+  "coder_trials",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    /** The live coder; it may be removed since, so not a reference. */
+    agentId: text("agent_id").notNull(),
+    agentName: text("agent_name").notNull(),
+    /** As `Setup`s, the live Agent's first. */
+    setups: jsonb("setups").notNull(),
+    issues: integer("issues").array().notNull(),
+    /** Those left out for every Set-up, as `{ issue, reason }`. */
+    leftOut: jsonb("left_out")
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    tokenLimit: bigint("token_limit", { mode: "number" }).notNull(),
+    tokensUsed: bigint("tokens_used", { mode: "number" }).notNull().default(0),
+    status: text("status").notNull(),
+    reason: text("reason").notNull().default(""),
+    /** What the live Agent was given, and had before, to Put back. */
+    use: jsonb("use"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("coder_trials_floor").on(table.floorId, table.id),
+    uniqueIndex("coder_trials_one_running")
+      .on(table.floorId)
+      .where(sql`${table.status} = 'running'`),
+    check(
+      "coder_trials_status",
+      sql`${table.status} IN ('running', 'finished', 'out_of_tokens', 'capped', 'stopped', 'interrupted', 'failed') AND (${table.status} = 'running') = (${table.endedAt} IS NULL)`,
+    ),
+    check(
+      "coder_trials_counts",
+      sql`cardinality(${table.issues}) BETWEEN 5 AND 20 AND jsonb_array_length(${table.setups}) BETWEEN 2 AND 3 AND ${table.tokenLimit} > 0 AND ${table.tokensUsed} >= 0`,
+    ),
+  ],
+);
+
+// What each Set-up made of each issue. An issue's rows are written together
+// once every Set-up has finished it. Diffs and output are redacted.
+export const coderTrialAttempts = pgTable(
+  "coder_trial_attempts",
+  {
+    trialId: bigint("trial_id", { mode: "number" })
+      .notNull()
+      .references(() => coderTrials.id, { onDelete: "cascade" }),
+    issue: integer("issue").notNull(),
+    setup: integer("setup").notNull(),
+    title: text("title").notNull(),
+    size: text("size"),
+    passed: boolean("passed").notNull(),
+    /** The Owner's mark on a failure (FR-472). */
+    unfair: boolean("unfair").notNull().default(false),
+    tokens: bigint("tokens", { mode: "number" }).notNull(),
+    /** Estimated, in US dollars; null when the Model has no price. */
+    cost: doublePrecision("cost"),
+    milliseconds: bigint("milliseconds", { mode: "number" }).notNull(),
+    diff: text("diff").notNull(),
+    output: text("output").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.trialId, table.issue, table.setup] }),
+    check(
+      "coder_trial_attempts_unfair",
+      sql`NOT (${table.passed} AND ${table.unfair}) AND ${table.setup} BETWEEN 0 AND 2`,
+    ),
+  ],
+);
+
 /** Words Postgres searches, as `tsvector`. */
 const tsvector = customType<{ data: string }>({
   dataType: () => "tsvector",
@@ -1482,6 +1591,12 @@ export const agents = pgTable(
       .array()
       .notNull()
       .default(sql`'{small,medium,large}'`),
+    /** Its Set-ups by Size (Coder Trials PRD, FR-474), as `AgentSetups`. */
+    setups: jsonb("setups")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    /** The Skills it has, of its Role's; null for every one. */
+    skills: text("skills").array(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     /**
      * When the Owner removed it while it was in the middle of a task

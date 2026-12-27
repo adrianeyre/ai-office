@@ -54,6 +54,7 @@ describe("officeEventSchema", () => {
         "review",
         "role",
         "sandbox",
+        "coder_trial",
         "reviewer_trial",
         "security_alert",
         "sign_in",

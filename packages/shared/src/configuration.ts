@@ -1,3 +1,4 @@
+import { agentSetupsSchema, setupSkillsSchema } from "./setups.ts";
 import { z } from "zod";
 
 import {
@@ -131,6 +132,9 @@ export const configurationAgentSchema = z.strictObject({
    * exported before Sizes.
    */
   sizes: agentSizesSchema.default([...allSizes]),
+  /** Its Set-ups by Size and its Skills (Coder Trials PRD, FR-474). */
+  setups: agentSetupsSchema.default({}),
+  skills: setupSkillsSchema.default(null),
 });
 export type ConfigurationAgent = z.infer<typeof configurationAgentSchema>;
 

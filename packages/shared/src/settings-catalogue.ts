@@ -184,6 +184,11 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "Known Bugs, and comparing reviewer Models over them.",
   ),
   onFloor(
+    "coder-trials",
+    "Coder trials",
+    "Trying another Model, instructions or Skills for a coder on finished issues.",
+  ),
+  onFloor(
     "floor-skills",
     "Skills",
     "Which Skills this Floor's Agents may use.",

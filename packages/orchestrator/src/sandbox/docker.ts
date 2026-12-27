@@ -124,6 +124,13 @@ const removeRunning = () => {
 const relayService = "sandbox-relay";
 
 /**
+ * The compose service that takes its place, under its name, on a sealed
+ * sandbox's network (ADR 0033): the same relay, whose only hosts are package
+ * registries.
+ */
+const sealedRelayService = "sealed-relay";
+
+/**
  * The label on each sandbox's own network, whose value is the network the
  * sandbox relay is on (`SANDBOX_NETWORK`).
  */
@@ -145,7 +152,10 @@ export const dockerLines = (output: string): string[] =>
     .filter((line) => line !== "");
 
 /** The sandbox relay's container on `relayNetwork`, as compose started it. */
-async function findRelay(relayNetwork: string): Promise<string> {
+async function findRelay(
+  relayNetwork: string,
+  service: string,
+): Promise<string> {
   const [relay] = dockerLines(
     await dockerOutput([
       "ps",
@@ -153,12 +163,12 @@ async function findRelay(relayNetwork: string): Promise<string> {
       "--filter",
       `network=${relayNetwork}`,
       "--filter",
-      `label=com.docker.compose.service=${relayService}`,
+      `label=com.docker.compose.service=${service}`,
     ]),
   );
   if (relay === undefined) {
     throw new Error(
-      `The sandbox relay is not running on the Docker network ${relayNetwork}: start it with 'pnpm db:up', or with the stack under compose.`,
+      `The ${service === relayService ? "sandbox" : "sealed"} relay is not running on the Docker network ${relayNetwork}: start it with 'pnpm db:up', or with the stack under compose.`,
     );
   }
   return relay;
@@ -209,20 +219,27 @@ function sweep(relayNetwork: string, relay: string): Promise<void> {
  * A network of its own for one sandbox (pen-testing S2-5): internal, so
  * it has no route out, labelled with `relayNetwork`, and with the sandbox
  * relay found on `relayNetwork` joined to it as `sandbox-relay`. Nothing
- * else joins it but the one sandbox.
+ * else joins it but the one sandbox. A `sealed` one is joined by the sealed
+ * relay in its place, under the same name.
  */
 export async function sandboxNetwork(
   relayNetwork: string,
+  sealed = false,
 ): Promise<SandboxNetwork> {
-  const relay = await findRelay(relayNetwork);
-  await sweep(relayNetwork, relay);
+  const relay = await findRelay(
+    relayNetwork,
+    sealed ? sealedRelayService : relayService,
+  );
+  // Each relay's networks are labelled apart, as each is taken off its own.
+  const label = sealed ? `${relayNetwork}/sealed` : relayNetwork;
+  await sweep(label, relay);
   const name = `ai-office-sandbox-${randomUUID()}`;
   await dockerOutput([
     "network",
     "create",
     "--internal",
     "--label",
-    `${sandboxNetworkLabel}=${relayNetwork}`,
+    `${sandboxNetworkLabel}=${label}`,
     name,
   ]);
   try {
@@ -298,6 +315,8 @@ export function dockerProvider(options: {
     readonly readonly?: boolean;
   }[];
   readonly network?: string;
+  /** Whether its network is a sealed one (ADR 0033). */
+  readonly sealed?: boolean;
 }): SandboxProvider {
   return createBindMountSandboxProvider({
     name: "docker",
@@ -321,7 +340,7 @@ export function dockerProvider(options: {
       const own =
         options.network === undefined
           ? undefined
-          : await sandboxNetwork(options.network);
+          : await sandboxNetwork(options.network, options.sealed);
       running.set(name, () => {
         dockerNow(["rm", "--force", "--volumes", name]);
         own?.removeNow();

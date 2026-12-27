@@ -1,11 +1,14 @@
-import { anyAiProvider } from "@ai-office/shared";
+import { anyAiProvider, type IssueSize, type Setup } from "@ai-office/shared";
 import { describe, expect, it } from "vitest";
 
 import {
   resolveAiProvider,
+  withSetup,
   workingAgent,
+  workingAgentStore,
   type AvailableAiAccount,
 } from "./any-ai-provider.ts";
+import { memoryStores } from "../stores.ts";
 import type { AgentRecord } from "./store.ts";
 
 // Any AI Provider (FR-11): the AI Provider an Agent on any is given when a
@@ -157,5 +160,102 @@ describe("workingAgent", () => {
     expect(workingAgent(agent, { defaults: {}, accounts: [] }, now)).toBe(
       agent,
     );
+  });
+});
+
+describe("an Agent's Set-ups (Coder Trials PRD, FR-474)", () => {
+  const cheap: Setup = {
+    aiProvider: "ChatGPT",
+    model: "gpt-5.5-mini",
+    instructions: "Be brief.",
+    skills: ["tests"],
+  };
+  const ada = {
+    id: "ada",
+    floorId: "web-shop",
+    name: "Ada",
+    role: "coder",
+    stage: "work",
+    aiProvider: "Claude",
+    modelOverride: "claude-opus-5-5",
+    effort: "high",
+    extraInstructions: "Take care.",
+    enabled: true,
+    tokenCaps: { daily: null, monthly: null },
+    freshStartThreshold: null,
+    sizes: ["small", "medium", "large"],
+    setups: { small: cheap },
+    createdAt: now,
+    leavingAt: null,
+    contractor: null,
+  } as unknown as AgentRecord;
+
+  it("take the place of its own, but an effort only on its own AI Provider", () => {
+    expect(withSetup(ada, undefined)).toBe(ada);
+    expect(withSetup(ada, cheap)).toMatchObject({
+      aiProvider: "ChatGPT",
+      modelOverride: "gpt-5.5-mini",
+      effort: null,
+      extraInstructions: "Be brief.",
+      skills: ["tests"],
+    });
+    expect(withSetup(ada, { ...cheap, aiProvider: "Claude" }).effort).toBe(
+      "high",
+    );
+  });
+
+  it("are used while it runs an issue of that Size, and are never stored as its own", async () => {
+    const { agents } = memoryStores();
+    agents.agents.set(ada.id, ada);
+    let issue: number | undefined;
+    const sizes = new Map<number, IssueSize>([
+      [1, "small"],
+      [2, "large"],
+    ]);
+    const working = workingAgentStore({
+      store: agents,
+      availability: () => Promise.resolve({ defaults, accounts: [] }),
+      sizeOf: (_, number) => Promise.resolve(sizes.get(number) ?? null),
+      work: {
+        active: () =>
+          Promise.resolve(
+            issue === undefined
+              ? []
+              : [
+                  {
+                    floorId: "web-shop",
+                    status: "running",
+                    agentId: "ada",
+                    stage: "needs-work",
+                    issue,
+                  },
+                ],
+          ),
+      },
+    });
+    const read = async () => (await working.list("web-shop"))[0];
+    expect((await read())?.modelOverride).toBe("claude-opus-5-5");
+    issue = 2;
+    expect((await read())?.modelOverride).toBe("claude-opus-5-5");
+    issue = 1;
+    const small = await read();
+    expect(small).toMatchObject({
+      aiProvider: "ChatGPT",
+      modelOverride: "gpt-5.5-mini",
+      skills: ["tests"],
+    });
+    // Pausing it while it works keeps its own.
+    if (small !== undefined) {
+      await working.update({ ...small, enabled: false });
+    }
+    expect((await agents.list("web-shop"))[0]).toMatchObject({
+      enabled: false,
+      aiProvider: "Claude",
+      modelOverride: "claude-opus-5-5",
+      effort: "high",
+      extraInstructions: "Take care.",
+      setups: { small: cheap },
+    });
+    working.stop();
   });
 });

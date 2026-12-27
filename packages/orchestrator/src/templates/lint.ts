@@ -70,7 +70,10 @@ export const readGlossary = async (
  * measured in points: "performance" and "points" are avoided only as names
  * for the Scorecard and a Size. A Role is told never to deploy or publish
  * anything, and a page is published: "deploy", "publish" and "ship" are
- * avoided only as names for a Release.
+ * avoided only as names for a Release. A repository has a dashboard, a
+ * console, a template, a sandbox, a preview, a profile, a variant and a
+ * configuration of its own: those are avoided only as names for parts of
+ * AI Office, such as the Manager Screen, an Environment and a Set-up.
  */
 const everydayWords = new Set([
   "run",
@@ -84,13 +87,22 @@ const everydayWords = new Set([
   "deploy",
   "publish",
   "ship",
+  "dashboard",
+  "console",
+  "template",
+  "sandbox",
+  "preview",
+  "profile",
+  "variant",
+  "configuration",
 ]);
 
 /**
  * Glossary terms whose lowercase form is an everyday word too (to notice
  * something, to plan, a batch of products, a product's model, an office,
  * a garment's or an image's size, a theme's preview, a database's
- * backups, an app's or a package's release), so they are not held to their capitals.
+ * backups, an app's or a package's release, a place on a page, a marketing
+ * campaign, a test runner), so they are not held to their capitals.
  */
 const everydaySenses = new Set([
   "Notice",
@@ -104,6 +116,9 @@ const everydaySenses = new Set([
   "Preview",
   "Backup",
   "Release",
+  "Place",
+  "Campaign",
+  "Runner",
 ]);
 
 /**

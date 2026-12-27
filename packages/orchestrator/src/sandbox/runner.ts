@@ -9,9 +9,9 @@ import {
 } from "@ai-hero/sandcastle";
 import { maxStreamText, type EventBus } from "@ai-office/events";
 import type {
-  GitHubApp,
   InstallationToken,
   Repository,
+  RepositoryClient,
 } from "@ai-office/github";
 import type { AgentTool, GitIdentity, Role, Stage } from "@ai-office/shared";
 
@@ -238,8 +238,15 @@ export interface SandboxRunner {
 export type RunSandcastle = typeof sandcastleRun;
 
 export interface SandboxRunnerOptions {
-  readonly github: GitHubApp;
-  readonly events: EventBus;
+  readonly github: {
+    repository(
+      fullName: string,
+    ): Pick<
+      RepositoryClient,
+      "get" | "readOnlyToken" | "revokeToken" | "getBranch" | "listPullRequests"
+    >;
+  };
+  readonly events: Pick<EventBus, "publish">;
   /**
    * The Sandcastle sandbox provider to start with `environment`, for
    * `tool`, with `mounts` (the Agent's Skills and memory, read-only, and
@@ -322,6 +329,16 @@ export interface SandboxRunnerOptions {
   readonly setupTimeoutMs?: number;
   /** Where to clone a repository from; its GitHub page plus `.git`. */
   readonly cloneUrl?: (repository: Repository) => string;
+  /**
+   * Makes the run's repository at `into`, on the Floor's default branch, in
+   * place of cloning it from GitHub: a Coder Trial's has no remote and no
+   * later history (ADR 0033).
+   */
+  readonly makeRepository?: (
+    task: SandboxTask,
+    into: string,
+    signal: AbortSignal,
+  ) => Promise<void>;
   readonly runSandcastle?: RunSandcastle;
   /**
    * Fresh Starts (FR-86, FR-87): each session is watched, and ended when
@@ -342,6 +359,8 @@ export const dockerSandbox =
     options: {
       images?: Partial<Record<AgentTool, string>>;
       network?: string | undefined;
+      /** Joined by the sealed relay (ADR 0033). */
+      sealed?: boolean;
     } = {},
   ) =>
   (
@@ -362,6 +381,7 @@ export const dockerSandbox =
             })),
           }),
       ...(options.network === undefined ? {} : { network: options.network }),
+      ...(options.sealed === undefined ? {} : { sealed: options.sealed }),
     });
 
 const cut = (text: string): string =>
@@ -774,15 +794,19 @@ export function createSandboxRunner(
         // or no agent tool runs the AI Provider.
         toolFor(sandboxId);
         await makeWorkDir(options.workDir);
-        await cloneRepository({
-          url: options.cloneUrl?.(repository) ?? `${repository.htmlUrl}.git`,
-          token: minted.token,
-          branch: task.floor.defaultBranch,
-          // Work already pushed for the issue carries on.
-          ...(existing === undefined ? {} : { alsoFetch: branch }),
-          into: workspace,
-          signal,
-        });
+        if (options.makeRepository !== undefined) {
+          await options.makeRepository(task, workspace, signal);
+        } else {
+          await cloneRepository({
+            url: options.cloneUrl?.(repository) ?? `${repository.htmlUrl}.git`,
+            token: minted.token,
+            branch: task.floor.defaultBranch,
+            // Work already pushed for the issue carries on.
+            ...(existing === undefined ? {} : { alsoFetch: branch }),
+            into: workspace,
+            signal,
+          });
+        }
         const upstream = [
           await runGit("read the default branch", ["rev-parse", "HEAD"], {
             cwd: workspace,

@@ -218,7 +218,7 @@ const rules: readonly Rule[] = [
   { scope: "agent", key: /^(?:leaving|role)$/, to: "unsupported" },
   {
     scope: "agent",
-    key: /^(?<field>name|aiProvider|modelOverride|effort|extraInstructions|enabled|tokenCaps(?:\.(?:daily|monthly))?|freshStartThreshold|sizes|avatar)$/,
+    key: /^(?<field>name|aiProvider|modelOverride|effort|extraInstructions|enabled|tokenCaps(?:\.(?:daily|monthly))?|freshStartThreshold|sizes|setups|skills|avatar)$/,
     to: "agent",
   },
   // The Communications Agent, Google sign-in and how the Owner signs in.

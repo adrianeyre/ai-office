@@ -76,7 +76,10 @@ import {
   createReleases,
   createCorrections,
   createOfficeSearch,
+  createCoderTrials,
   createReviewerTrials,
+  createSealedAttempts,
+  createTestRunner,
   createSecurityAlerts,
   createCorrectionRuns,
   createGuidelineProposals,
@@ -148,6 +151,7 @@ import {
   type Notices,
   type PreviewHost,
   type SandboxRunner,
+  sandboxStages,
 } from "@ai-office/orchestrator";
 import {
   allowInternalHosts,
@@ -202,6 +206,7 @@ import {
   countingSpend,
   isUncounted,
   spendingSince,
+  createSealedKeys,
   type RequestHistory,
 } from "@ai-office/gateway";
 import type { FastifyInstance } from "fastify";
@@ -528,6 +533,8 @@ export async function startOffice(
     }),
     // The work queue is made further on.
     work: { active: () => workQueueStore.active() },
+    sizeOf: async (floorId, issue) =>
+      (await stores.triage.get(floorId, issue))?.size ?? null,
     floors: stores.floors,
     events,
   });
@@ -874,6 +881,12 @@ export async function startOffice(
   // Gateway before each call runs (FR-17, P1-8): each sandbox session,
   // an Agent's task or a fact found, opens its own here.
   const toolCallScreens = createToolCallScreens();
+  // The keys Coder Trials' attempts call Models with (ADR 0033).
+  const sealedKeys = createSealedKeys({
+    onKey: (key) => {
+      redactor.register(key);
+    },
+  });
   const gateway = await buildGateway({
     logger: logger.child({ component: "gateway" }),
     toolCallScreen: (request) => toolCallScreens.answer(request),
@@ -893,7 +906,7 @@ export async function startOffice(
     // A paused Agent's key, an archived Floor's and a paused
     // Communications Agent's call no model (pen-testing G1-4).
     keys: keysAtWork({
-      keys: gatewayKeys,
+      keys: sealedKeys.over(gatewayKeys),
       // An Agent on any AI Provider calls as the one it is given now.
       stores: { floors: stores.floors, agents: workingAgents },
       communicationsEnabled: async () =>
@@ -1872,6 +1885,91 @@ export async function startOffice(
       logger.warn({ err: error }, "A Reviewer Trial went wrong.");
     },
   });
+  // Set-ups of a coder tried on finished issues (Coder Trials PRD), in
+  // sandboxes that reach the Gateway and package registries alone.
+  const {
+    gatewayUrl: trialGatewayUrl,
+    network: trialNetwork,
+    workDir: trialWorkDir,
+  } = config.sandboxes;
+  const sealedSandbox = dockerSandbox({ network: trialNetwork, sealed: true });
+  const coderTrials = createCoderTrials({
+    store: stores.coderTrials,
+    floors: stores.floors,
+    agents: stores.agents,
+    update: (floorId, agentId, changes) =>
+      agents.update(floorId, agentId, changes),
+    working: workingAgents,
+    roles: stores.roles,
+    github,
+    events,
+    choices: everyModelOf(modelCatalogue),
+    defaultModels: () => aiProviders.defaultModels(),
+    skills: async (floorId) =>
+      (await floorSkills.list(floorId)).skills.flatMap(({ name, roles }) =>
+        roles.coder === false ? [] : [name],
+      ),
+    sizeOf: async (floorId, issue) =>
+      (await stores.triage.get(floorId, issue))?.size ?? null,
+    // Work for a sandbox that is waiting, or as many running as may.
+    liveWaiting: async () => {
+      const [active, { concurrencyLimit }] = await Promise.all([
+        workQueueStore.active(),
+        officeSettings.sandboxSettings(),
+      ]);
+      const live = active.filter(({ stage }) => sandboxStages.includes(stage));
+      return (
+        live.filter(({ status }) => status === "running").length >=
+          concurrencyLimit ||
+        live.some(
+          ({ status, agentId }) =>
+            status === "queued" && (agentId === null || !capPaused(agentId)),
+        )
+      );
+    },
+    capPaused,
+    ownerLogin: async () => (await officeSettings.intakeSettings()).ownerLogin,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Coder Trial went wrong.");
+    },
+    // Without a network of its own a sandbox cannot be sealed.
+    ...(trialGatewayUrl === undefined || trialNetwork === undefined
+      ? {}
+      : {
+          sandboxes: {
+            directory: join(trialWorkDir, "kept"),
+            tests: createTestRunner({
+              sandbox: () => sealedSandbox({}, "Claude Code", []),
+            }),
+            attempts: createSealedAttempts({
+              sandbox: sealedSandbox,
+              // The same as live work's, so its path says nothing.
+              workDir: join(trialWorkDir, "runs"),
+              gatewayUrl: trialGatewayUrl,
+              keys: sealedKeys,
+              keyIdOf: async (agentId) =>
+                (await gatewayKeys.agentKeyInfo(agentId))?.id,
+              isAiAccountCredential: (value) =>
+                aiAccounts.holdsCredential(value),
+              toolCallCheck: toolCallCheck(decisionModel),
+              screens: toolCallScreens,
+              skills: async (task, clone) =>
+                (
+                  await floorSkills.forSandbox(
+                    task.floor.id,
+                    task.agent.role,
+                    clone,
+                  )
+                ).skills,
+              gitIdentity: (floorId) =>
+                officeSettings.floorGitIdentity(floorId),
+              promptBudget,
+              redact: (text) => redactor.redactText(text),
+            }),
+          },
+        }),
+  });
   // Pull requests' Previews (Seeing the change PRD, ADR 0025): their own
   // containers, beside the Agents' sandboxes and not counted with them.
   const previews = createPreviews({
@@ -1899,6 +1997,7 @@ export async function startOffice(
   const app = await buildApp({
     securityAlerts,
     reviewerTrials,
+    coderTrials,
     officeSearch,
     previews,
     previewSuggestions: createPreviewSuggestions({
@@ -2074,7 +2173,13 @@ export async function startOffice(
                 "Some of the repository's Skill folders hold no usable Skill.",
               );
             }
-            return skills;
+            // An Agent may have only some of its Role's (FR-463).
+            const own = (await workingAgents.list(task.floor.id)).find(
+              ({ id }) => id === task.agent.id,
+            )?.skills;
+            return own == null
+              ? skills
+              : skills.filter(({ name }) => own.includes(name));
           },
           // The Floor Secrets ticked for the task's Stage (ADR 0023).
           floorSecrets: (floorId) => floorSecrets.values(floorId),
@@ -3028,6 +3133,7 @@ export async function startOffice(
     await securityAlerts.stop();
     await officeSearch.stop();
     await reviewerTrials.stop();
+    await coderTrials.stop();
     await skillSources.stop();
     capEnforcement.stop();
     spendCaps.stop();
@@ -3147,6 +3253,9 @@ export async function startOffice(
   // One the last stop cut short reports what it finished.
   await reviewerTrials.recover().catch((error: unknown) => {
     logger.warn({ err: error }, "A Reviewer Trial cut short was not ended.");
+  });
+  await coderTrials.recover().catch((error: unknown) => {
+    logger.warn({ err: error }, "A Coder Trial cut short was not ended.");
   });
   skillSources.start();
   await communications

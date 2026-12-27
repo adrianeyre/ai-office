@@ -76,7 +76,10 @@ export function keysAtWork(options: {
         // With its AI Provider as it is now: the Gateway serves its calls as
         // that AI Provider's agent tool only (pen-testing G1-5).
         return floor?.archivedAt === null && agent?.enabled === true
-          ? { ...caller, aiProvider: agent.aiProvider }
+          ? caller.sealed === undefined
+            ? { ...caller, aiProvider: agent.aiProvider }
+            : // A Coder Trial's attempt says which its Set-up has.
+              caller
           : undefined;
       }
       if (

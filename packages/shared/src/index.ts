@@ -2373,6 +2373,17 @@ export {
   type WrongBlock,
 } from "./reviewer-trials.ts";
 export {
+  agentSetupsSchema,
+  maxSetupInstructions,
+  maxSetupSkills,
+  setupFor,
+  setupSchema,
+  setupSkillsSchema,
+  type AgentSetups,
+  type Setup,
+} from "./setups.ts";
+export * from "./coder-trials.ts";
+export {
   extractOf,
   foundChats,
   foundConversationSchema,

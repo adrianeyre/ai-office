@@ -60,6 +60,8 @@ export const agentBody = (
     ...agent,
     model: modelOf(agent, defaults) ?? "",
     sizes: [...agent.sizes],
+    setups: agent.setups ?? {},
+    skills: agent.skills == null ? null : [...agent.skills],
     createdAt: agent.createdAt.toISOString(),
     leavingAt: agent.leavingAt?.toISOString() ?? null,
     contractor:

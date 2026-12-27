@@ -75,6 +75,7 @@ import {
   createGuidelineProposals,
   createOfficeSearch,
   createRequestInbox,
+  createCoderTrials,
   createReviewerTrials,
   createSecurityAlerts,
   createGuidelinesAdmin,
@@ -122,6 +123,7 @@ import {
   type GuidelineApprovals,
   type GuidelineProposals,
   type OfficeSearch,
+  type CoderTrialsService,
   type ReviewerTrialsService,
   type SecurityAlerts,
   type HookRunner,
@@ -231,6 +233,7 @@ import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
 import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
 import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
+import { registerCoderTrialRoutes } from "./coder-trials/routes.ts";
 import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
@@ -370,6 +373,8 @@ export interface AppOptions {
   readonly securityAlerts?: SecurityAlerts;
   /** Reviewer Trials (Reviewer trials PRD); made here when not given. */
   readonly reviewerTrials?: ReviewerTrialsService;
+  /** Set-ups tried on finished issues; none can run when absent. */
+  readonly coderTrials?: CoderTrialsService;
   /** Office Search; when absent, one over the stores that is never updated. */
   readonly officeSearch?: OfficeSearch;
   /**
@@ -1685,6 +1690,26 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           accounts: aiAccounts,
         }),
         estimate: (model, usage) => pricing.estimate(model, usage),
+        ownerLogin: async () =>
+          (await officeSettings.intakeSettings()).ownerLogin,
+        now,
+      }),
+  });
+  registerCoderTrialRoutes(app, {
+    coderTrials:
+      options.coderTrials ??
+      createCoderTrials({
+        store: stores.coderTrials,
+        floors: stores.floors,
+        agents: stores.agents,
+        update: (floorId, agentId, changes) =>
+          agents.update(floorId, agentId, changes),
+        roles: stores.roles,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        choices: everyModelOf(modelCatalogue),
+        sizeOf: async (floorId, issue) =>
+          (await stores.triage.get(floorId, issue))?.size ?? null,
         ownerLogin: async () =>
           (await officeSettings.intakeSettings()).ownerLogin,
         now,

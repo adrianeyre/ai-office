@@ -220,6 +220,8 @@ const agentOf = (agent: AgentRecord): ConfigurationAgent => ({
   tokenCaps: agent.tokenCaps,
   freshStartThreshold: agent.freshStartThreshold,
   sizes: [...agent.sizes],
+  setups: agent.setups ?? {},
+  skills: agent.skills == null ? null : [...agent.skills],
 });
 
 /** A library Role as a document has it. */

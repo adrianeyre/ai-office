@@ -78,6 +78,7 @@ const servicesWithTls = [
   "preview-relay",
   "sandbox-dir",
   "sandbox-relay",
+  "sealed-relay",
 ];
 /** The sandboxes' work directory, the same path on the host and in the app. */
 const sandboxWorkDir = "${AI_OFFICE_SANDBOX_DIR:-${HOME}/.ai-office/sandboxes}";

@@ -1581,6 +1581,20 @@ export {
   type RequestInboxStore,
 } from "./request-inbox/store.ts";
 export {
+  createCoderTrials,
+  CoderTrialError,
+  type CoderTrialSandboxes,
+  type CoderTrialsOptions,
+  type CoderTrialsService,
+} from "./coder-trials/coder-trials.ts";
+export { createTestRunner } from "./coder-trials/run-tests.ts";
+export { createSealedAttempts } from "./coder-trials/sealed-attempt.ts";
+export {
+  databaseCoderTrialStore,
+  memoryCoderTrialStore,
+  type CoderTrialStore,
+} from "./coder-trials/store.ts";
+export {
   createReviewerTrials,
   ReviewerTrialError,
   type ReviewerTrialsOptions,

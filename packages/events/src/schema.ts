@@ -11,6 +11,7 @@ import {
   issueSizes,
   maxCommandIssues,
   maxDismissedRequests,
+  coderTrialStatuses,
   reviewerTrialStatuses,
   recurringGoalFrequencies,
   recurringGoalSkipReasons,
@@ -644,6 +645,25 @@ const reviewerTrialEnded = event("reviewer_trial.ended", {
   pullRequests: count,
   tokens: count,
   /** Why it failed; empty otherwise. */
+  reason: z.string().max(300),
+});
+// Coder Trials (Coder Trials PRD, FR-476).
+const coderTrialStarted = event("coder_trial.started", {
+  floorId,
+  trialId,
+  agentId: z.string(),
+  models: z.array(z.string()).min(2),
+  issues: count,
+  tokenLimit: count,
+});
+const coderTrialEnded = event("coder_trial.ended", {
+  floorId,
+  trialId,
+  status: z.enum(coderTrialStatuses).exclude(["running"]),
+  /** The issues its results are of. */
+  compared: count,
+  issues: count,
+  tokens: count,
   reason: z.string().max(300),
 });
 // Security Alerts (Security alerts PRD, FR-351): an issue filed for them,
@@ -1932,6 +1952,8 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   requestDismissed,
   reviewerTrialStarted,
   reviewerTrialEnded,
+  coderTrialStarted,
+  coderTrialEnded,
   securityAlertFiled,
   securityAlertAdded,
   securityAlertSettled,

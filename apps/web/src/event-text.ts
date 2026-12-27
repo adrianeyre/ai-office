@@ -109,6 +109,8 @@ export const eventTypeLabels: Record<EventType, string> = {
   "corrections.run_failed": "Corrections run failed",
   "request.adopted": "Request adopted",
   "request.dismissed": "Requests dismissed",
+  "coder_trial.started": "Coder Trial started",
+  "coder_trial.ended": "Coder Trial ended",
   "reviewer_trial.started": "Reviewer Trial started",
   "reviewer_trial.ended": "Reviewer Trial ended",
   "security_alert.filed": "Security alert filed",
@@ -292,6 +294,10 @@ export const eventTypeGroups: readonly {
   {
     label: "Request inbox",
     types: ["request.adopted", "request.dismissed"],
+  },
+  {
+    label: "Coder trials",
+    types: ["coder_trial.started", "coder_trial.ended"],
   },
   {
     label: "Reviewer trials",
@@ -1056,6 +1062,19 @@ export function describeEvent(
         stopped: `The Reviewer Trial was stopped: ${over}.`,
         interrupted: `AI Office restarted during the Reviewer Trial: ${over}.`,
         failed: `The Reviewer Trial failed: ${event.reason} (${over})`,
+      }[event.status];
+    }
+    case "coder_trial.started":
+      return `A Coder Trial of ${event.models.join(", ")} started over ${String(event.issues)} finished issues, with a limit of ${event.tokenLimit.toLocaleString("en-GB")} tokens.`;
+    case "coder_trial.ended": {
+      const over = `${String(event.compared)} of ${String(event.issues)} issues compared`;
+      return {
+        finished: `The Coder Trial finished: ${over}.`,
+        out_of_tokens: `The Coder Trial reached its token limit: ${over}.`,
+        capped: `The Coder Trial reached a Token Cap or Spend Cap: ${over}.`,
+        stopped: `The Coder Trial was stopped: ${over}.`,
+        interrupted: `AI Office restarted during the Coder Trial: ${over}.`,
+        failed: `The Coder Trial failed: ${event.reason} (${over})`,
       }[event.status];
     }
     case "security_alert.filed":
