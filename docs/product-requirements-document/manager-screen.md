@@ -78,6 +78,8 @@ One screen for working with a Floor's Manager. It says what needs the Owner, off
   | **Check on progress** | nothing | the status report, with what is running, blocked and finished |
   | **Look after the code** | which Sweep, or a Release | that Sweep, or a Release to approve |
 
+  [New product from an idea](./new-product.md) adds a seventh, **Start a new product**.
+
 - **FR-485 (questions):** at most three each, with a default wherever one is sensible. Only what cannot be guessed is required.
 - **FR-486 (the summary):** it says in plain words what will happen, the Forecast when there is one, whether the pull requests will wait for the Owner, and anything left out with the reason. **Start** does exactly what it says.
 - **FR-487 (Start approves):** **Start** stands as the Plan's approval, whatever the Floor's plan approval setting. A Joint Batch's Plan and a Recurring Goal's still wait on the whiteboard. A Plan that would leave the summary (an issue added, or more pull requests) waits too.
