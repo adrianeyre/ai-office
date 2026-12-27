@@ -1,3 +1,24 @@
+## [2.17.0](https://github.com/adrianeyre/ai-office/compare/v2.16.0...v2.17.0) (2026-12-27)
+
+### Features
+
+* **code-map:** parse a repository's TypeScript and JavaScript and keep what uses what ([#242](https://github.com/adrianeyre/ai-office/issues/242)) ([3424479](https://github.com/adrianeyre/ai-office/commit/34244798876efe37954be70e6d97761d56239d3e))
+* Coder Trials, scored by the tests that were merged ([#232](https://github.com/adrianeyre/ai-office/issues/232), [#233](https://github.com/adrianeyre/ai-office/issues/233), [#234](https://github.com/adrianeyre/ai-office/issues/234), [#235](https://github.com/adrianeyre/ai-office/issues/235), [#236](https://github.com/adrianeyre/ai-office/issues/236)) ([803ee34](https://github.com/adrianeyre/ai-office/commit/803ee3427ba7752fd2b4f7bf1c084e2541ee1160))
+* Dependency Upkeep and Migration Campaigns ([#245](https://github.com/adrianeyre/ai-office/issues/245), [#246](https://github.com/adrianeyre/ai-office/issues/246)) ([6b751f2](https://github.com/adrianeyre/ai-office/commit/6b751f2381297aaa574b793f74916ddf09c7a5e2))
+* let several Models compete for a hard issue's first attempt ([#243](https://github.com/adrianeyre/ai-office/issues/243)) ([dfb8c83](https://github.com/adrianeyre/ai-office/commit/dfb8c83e15a4477f49242be8bdaed8132f157df6))
+* Model Recommendations from the Scorecard, which the Owner approves ([#239](https://github.com/adrianeyre/ai-office/issues/239)) ([78942bf](https://github.com/adrianeyre/ai-office/commit/78942bf576ae25ce2a463e04aa1632128b6326c8))
+* **orchestrator:** write a weekly Bottleneck Report, and suggest, apply and judge one change ([#240](https://github.com/adrianeyre/ai-office/issues/240)) ([8c5facc](https://github.com/adrianeyre/ai-office/commit/8c5faccfa1fda2984f8b6dfe4dfb046b09f088ca))
+* **review:** find Dependent Code with the Code Map, falling back to text ([#242](https://github.com/adrianeyre/ai-office/issues/242)) ([768bbd4](https://github.com/adrianeyre/ai-office/commit/768bbd48dca28d15b4741ac8c9c009b57101482b))
+* **runners:** run sandboxes on other machines, over a connection they open, on numbered leases ([212067c](https://github.com/adrianeyre/ai-office/commit/212067cf7b46aa06dd8eb15ea54791467e197543))
+* **server:** enrol Runners, take their connections and place sandboxes on them ([9de8913](https://github.com/adrianeyre/ai-office/commit/9de891340d8b51b04bb69313eec8c8bb6e8c1b06))
+* **web:** a Runners page to add, watch and remove machines ([cf9924b](https://github.com/adrianeyre/ai-office/commit/cf9924b87bcfe53969787c5c8322f42fb4be5caa))
+* **web:** set up Competing Attempts and see how each went ([#243](https://github.com/adrianeyre/ai-office/issues/243)) ([4d938b7](https://github.com/adrianeyre/ai-office/commit/4d938b70ca9dbb29a059c51a8218c3381851c242))
+* **web:** show a Floor's Bottleneck Reports, with Apply and Put back ([#240](https://github.com/adrianeyre/ai-office/issues/240)) ([d74501c](https://github.com/adrianeyre/ai-office/commit/d74501c59f3af03a79b5b093615ac03f3773f9b2))
+
+### Bug Fixes
+
+* **web:** say plainly when a card has nothing yet; follow the new sign-in address in a test ([722c033](https://github.com/adrianeyre/ai-office/commit/722c033635eed2dd4eba490e6a3e4fcd5c9d8376))
+
 ## [2.16.0](https://github.com/adrianeyre/ai-office/compare/v2.15.0...v2.16.0) (2026-12-27)
 
 ### Features
