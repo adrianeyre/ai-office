@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Built with issues #120 to #127 |
+| **Status** | Built: all four releases, issues #120 to #127 (2026-12-26) |
 | **Label** | `prd:capacity` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
