@@ -230,7 +230,7 @@ function Rows({
               placeholder="Name"
               autoComplete="off"
               spellCheck={false}
-              className="min-w-32 flex-1"
+              className="min-w-24 flex-1"
               value={row.name}
               onChange={(event) => {
                 change(row.key, { name: event.target.value });
@@ -242,7 +242,7 @@ function Rows({
               type={row.secret ? "password" : "text"}
               autoComplete="off"
               spellCheck={false}
-              className="min-w-32 flex-1"
+              className="min-w-24 flex-1"
               value={row.value ?? ""}
               onChange={(event) => {
                 change(row.key, { value: event.target.value });

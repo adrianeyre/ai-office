@@ -1,4 +1,9 @@
-import { agentListSchema, mcpCatalogue, mcpPath } from "@ai-office/shared";
+import {
+  agentListSchema,
+  mcpCatalogue,
+  mcpPath,
+  requestMcpAccessTool,
+} from "@ai-office/shared";
 import { startFakeMcpServer, type FakeMcpServer } from "@ai-office/mcp-testing";
 import { standardClient } from "@ai-office/mcp-testing/standard";
 import type { Locator, Page } from "@playwright/test";
@@ -69,7 +74,7 @@ async function addServer(
   page: Page,
   name: string,
   url: string,
-  auth: "Paste a token" | "Sign in at the service",
+  auth: "Paste a token" | "Sign in at the service" | "No sign-in",
 ) {
   await page.goto("/mcp-servers");
   await page.getByRole("link", { name: "Add an MCP Server" }).first().click();
@@ -261,6 +266,80 @@ test("Agents and a Manager's chat use an allowed server, seen live, asked about,
   await page.goto("/activity");
   await expect(page.getByText("read_messages").first()).toBeVisible();
   await expect(page.getByText(text)).toHaveCount(0);
+});
+
+test("an Agent asks for a server through its Manager, which the Owner accepts, and the server is sent its Advanced Configuration", async ({
+  office,
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const fake = await start({});
+  const of = await addFloor(office, page);
+  const [coder, manager] = [of("coder"), of("manager")];
+  await addServer(page, "Slack", fake.url, "No sign-in");
+  await confirmTools(page);
+
+  const open = panel(page);
+  await open.getByRole("tab", { name: "Settings" }).click();
+  await open.getByRole("button", { name: "Advanced Configuration" }).click();
+  const form = open.getByRole("form", {
+    name: "Slack's Advanced Configuration",
+  });
+  await form.getByRole("button", { name: "Add a header" }).click();
+  await form.getByLabel("Name of header 1").fill("X-Api-Key");
+  await form.getByLabel("Value of header 1").fill("e2e-advanced-key");
+  await form.getByRole("button", { name: "Add a query parameter" }).click();
+  await form.getByLabel("Name of query parameter 1").fill("region");
+  await form.getByLabel("Value of query parameter 1").fill("eu");
+  await form.getByLabel("query parameter 1 is secret").uncheck();
+  await form.getByLabel("Body", { exact: true }).selectOption("JSON");
+  await form.getByLabel("JSON body").fill('{"tenant":"office"}');
+  await prove(form);
+  await expectAccessible(page, "Advanced Configuration");
+  await form.getByRole("button", { name: /^Save/ }).click();
+  await expect(form.getByText(/^Saved\./)).toBeVisible();
+  await expect(form.getByLabel("Value of header 1")).toHaveValue("");
+  const last = fake.requests.at(-1);
+  expect(last?.headers["x-api-key"]).toBe("e2e-advanced-key");
+  expect(last?.query).toBe("?region=eu");
+  expect(JSON.parse(last?.body ?? "")).toMatchObject({ tenant: "office" });
+
+  // The coder may use nothing, so it can only ask.
+  const access = await office.agentGatewayAccess(coder.id);
+  expect(access.mcp).toBe("ask");
+  const client = await standardClient(
+    `${office.gatewayURL}${mcpPath}`,
+    access.key,
+    "modern",
+  );
+  try {
+    expect((await client.listTools()).map(({ name }) => name)).toEqual([
+      requestMcpAccessTool,
+    ]);
+    const answer = await client.callTool(requestMcpAccessTool, {
+      server: "Slack",
+      reason: "To read what the team said of the build.",
+    });
+    expect(answer.isError).toBe(false);
+  } finally {
+    await client.close();
+  }
+  await page.goto("/notices");
+  const notice = page.getByRole("listitem").filter({
+    has: page.getByRole("heading", {
+      name: `${manager.name} asks: may ${coder.name} use Slack?`,
+    }),
+  });
+  await expect(notice.getByLabel("Why it asks")).toContainText(
+    "what the team said",
+  );
+  await expect(notice.getByRole("button", { name: "Decline" })).toBeVisible();
+  await notice.getByRole("button", { name: "Accept" }).click();
+  await prove(notice);
+  await expectAccessible(page, "accepting a request");
+  await notice.getByRole("button", { name: "Confirm" }).click();
+  await expect(notice).toHaveCount(0);
+  expect((await office.agentGatewayAccess(coder.id)).mcp).toBe("use");
 });
 
 test("an app of the Owner's uses a server signed in to with OAuth, with the key that may and no other", async ({
