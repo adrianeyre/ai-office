@@ -660,7 +660,7 @@ Choose an Agent, a key or a server to light its lines and open its panel.
 #### Adding one
 
 **Add an MCP Server** opens the **MCP Catalogue** (`/mcp-servers/catalogue`):
-155 services, from Slack and Stripe to Sentry and Supabase, by category.
+328 services, from Slack and Stripe to Sentry and Supabase, by category.
 Search by name, category, type or task, or filter by category and by type,
 which is how AI Office signs in. **Docs** on each opens the service's own
 documentation of its MCP server. Choose one to see what to do there first,
