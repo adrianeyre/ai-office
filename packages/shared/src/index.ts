@@ -2487,8 +2487,10 @@ export {
 } from "./staged-rollouts.ts";
 export {
   expectedOutcomeSchema,
+  floorOutcomeChecksPath,
   outcomeActions,
   outcomeCheckSchema,
+  outcomeChecksCardId,
   outcomeErrorCodes,
   outcomeFigure,
   outcomeFiguresSchema,

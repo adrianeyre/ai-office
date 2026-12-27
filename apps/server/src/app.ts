@@ -79,6 +79,8 @@ import {
   createDeployments,
   createProductionWatch,
   createServiceTokens,
+  createOutcomeChecks,
+  createStagedRollouts,
   createSecurityAlerts,
   createGuidelinesAdmin,
   createHookRunner,
@@ -129,6 +131,8 @@ import {
   type Deployments,
   type ProductionWatch,
   type ServiceTokens,
+  type OutcomeChecks,
+  type StagedRollouts,
   type SecurityAlerts,
   type HookRunner,
   type RecurringGoals,
@@ -242,6 +246,8 @@ import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
 import { registerDeploymentRoutes } from "./deployments/routes.ts";
 import { registerProductionWatchRoutes } from "./production-watch/routes.ts";
+import { registerOutcomeRoutes } from "./outcome-checks/routes.ts";
+import { registerStagedRolloutRoutes } from "./staged-rollouts/routes.ts";
 import { registerReleaseRoutes } from "./releases/routes.ts";
 import { registerManagerChatRoutes } from "./manager-chat/routes.ts";
 import { registerMemoryRoutes } from "./memory/routes.ts";
@@ -412,6 +418,10 @@ export interface AppOptions {
    * started, or one made from `stores` in tests.
    */
   readonly productionWatch?: ProductionWatch;
+  /** Staged Rollouts (FR-506); one that starts nothing by itself otherwise. */
+  readonly stagedRollouts?: StagedRollouts;
+  /** Outcome Checks (FR-519); one that starts nothing by itself otherwise. */
+  readonly outcomeChecks?: OutcomeChecks;
   /**
    * Each Floor's AI Office branches, for the Branches page. Made from
    * `stores`, the work queue, `github` and `events` when not given.
@@ -1420,27 +1430,38 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       },
     });
   registerReleaseRoutes(app, { releases });
-  registerDeploymentRoutes(app, {
-    deployments:
-      options.deployments ??
-      createDeployments({
-        store: stores.deployments,
+  const deployments =
+    options.deployments ??
+    createDeployments({
+      store: stores.deployments,
+      floors: stores.floors,
+      github: options.github ?? createLiveGitHub(),
+      // Without Merge Watch a branch is not known to be broken.
+      mergeWatch: {
+        atHead: () => Promise.resolve(undefined),
+        status: async (floorId) => options.mergeWatch?.status(floorId),
+      },
+      notices,
+      events,
+      ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
+      now,
+      onError: (error) => {
+        app.log.warn({ err: error }, "A Deployment could not be followed.");
+      },
+    });
+  registerDeploymentRoutes(app, { deployments });
+  registerOutcomeRoutes(app, {
+    outcomes:
+      options.outcomeChecks ??
+      createOutcomeChecks({
+        store: stores.outcomes,
         floors: stores.floors,
+        grilling: stores.grilling,
+        deployments,
         github: options.github ?? createLiveGitHub(),
-        // Without Merge Watch a branch is not known to be broken.
-        mergeWatch: {
-          atHead: () => Promise.resolve(undefined),
-          status: async (floorId) => options.mergeWatch?.status(floorId),
-        },
-        notices,
         events,
-        ...(options.redactor === undefined
-          ? {}
-          : { redactor: options.redactor }),
+        notices,
         now,
-        onError: (error) => {
-          app.log.warn({ err: error }, "A Deployment could not be followed.");
-        },
       }),
   });
   const serviceTokens =
@@ -1461,6 +1482,21 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         floors: stores.floors,
         tokens: serviceTokens,
         deployments: stores.deployments,
+        github: options.github ?? createLiveGitHub(),
+        events,
+        notices,
+        fetch: ownerFetch(),
+        now,
+      }),
+  });
+  registerStagedRolloutRoutes(app, {
+    rollouts:
+      options.stagedRollouts ??
+      createStagedRollouts({
+        store: stores.rollouts,
+        floors: stores.floors,
+        tokens: serviceTokens,
+        errors: stores.productionWatch,
         github: options.github ?? createLiveGitHub(),
         events,
         notices,

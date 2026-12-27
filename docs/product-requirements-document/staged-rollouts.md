@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Agreed with the Owner on 2026-12-27 |
+| **Status** | Agreed with the Owner, and built with issue #247 (2026-12-27) |
 | **Label** | `prd:staged-rollouts` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md), and [Later features](./later-features-waves-2-to-4.md), section 11 |
@@ -60,7 +60,7 @@ Every change reaches everybody at once. When one goes wrong, everybody meets it,
 - **FR-513 (approval):** each change to a production flag starts with the signed-in Owner choosing it. No setting, chat message, issue or Model's answer can.
 - **FR-514 (what was shown):** the flag changes only from the percentage the Owner was shown to the one they chose. If it is something else in Unleash by then, nothing changes and the Owner is told.
 - **FR-515 (once):** choosing twice at once, or a restart part-way, makes one change.
-- **FR-516 (finished):** a flag at 100% files one issue to remove it, labelled `flag-removal` and never `ai-office`, so it waits for the Owner.
+- **FR-516 (finished):** a flag at 100% files one issue to remove it, labelled `flag-removal` and never `ai-office`, so it waits for the Owner. Until its last step is over, turning it off is still suggested when the figures call for it.
 - **FR-517 (events):** starting, suggesting, changing and finishing are events in the Activity Feed.
 
 ## 7. Verification

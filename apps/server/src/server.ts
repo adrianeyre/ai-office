@@ -81,6 +81,8 @@ import {
   createDeployments,
   createProductionWatch,
   createServiceTokens,
+  createOutcomeChecks,
+  createStagedRollouts,
   createSecurityAlerts,
   createCorrectionRuns,
   createGuidelineProposals,
@@ -1962,11 +1964,49 @@ export async function startOffice(
       );
     },
   });
+  // Staged Rollouts (their PRD; ADR 0035): suggests what to do with each
+  // flag, and changes one only when the Owner chooses it.
+  const stagedRollouts = createStagedRollouts({
+    store: stores.rollouts,
+    floors: stores.floors,
+    tokens: serviceTokens,
+    errors: stores.productionWatch,
+    github,
+    events,
+    notices,
+    fetch: ownerFetch(),
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Staged Rollouts could not all be followed; trying again.",
+      );
+    },
+  });
+  // Outcome Checks (their PRD): whether each Spec changed what it was to.
+  const outcomeChecks = createOutcomeChecks({
+    store: stores.outcomes,
+    floors: stores.floors,
+    grilling: stores.grilling,
+    deployments,
+    github,
+    events,
+    notices,
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Outcome Checks could not all be followed; trying again.",
+      );
+    },
+  });
   const app = await buildApp({
     securityAlerts,
     deployments,
     serviceTokens,
     productionWatch,
+    stagedRollouts,
+    outcomeChecks,
     reviewerTrials,
     officeSearch,
     previews,
@@ -2315,6 +2355,9 @@ export async function startOffice(
                 specs: (floorId, issue) =>
                   issueSpec(stores.grilling, floorId, issue),
                 whyOf,
+                // The flag a Staged Rollout puts it behind (FR-508).
+                flagFor: (floorId, issue) =>
+                  stagedRollouts.flagFor(floorId, issue),
                 roles: stores.roles,
                 turns,
                 batchBranches,
@@ -3118,6 +3161,8 @@ export async function startOffice(
     triage.stop();
     capacity.gate.stop();
     mergeFlow.stop();
+    await outcomeChecks.stop();
+    await stagedRollouts.stop();
     await productionWatch.stop();
     await deployments.stop();
     await mergeWatch.stop();
@@ -3205,6 +3250,8 @@ export async function startOffice(
   mergeWatch.start();
   deployments.start();
   productionWatch.start();
+  stagedRollouts.start();
+  outcomeChecks.start();
   statusReports.start();
   hourlyStatusUpdates.start();
   batches.start();

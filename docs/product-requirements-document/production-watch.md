@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Proposed |
+| **Status** | Built: issues #227 to #231 (2026-12-27) |
 | **Label** | `prd:production-watch` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

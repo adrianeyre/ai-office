@@ -10,4 +10,8 @@ export {
   type FakeSentry,
   type FakeSentryError,
 } from "./production-watch/fake-sentry.ts";
+export {
+  createFakeUnleash,
+  type FakeUnleash,
+} from "./staged-rollouts/fake-unleash.ts";
 export { gitBackedGitHub, gitIn } from "./sandbox/git-backed-github.ts";

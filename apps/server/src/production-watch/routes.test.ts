@@ -181,6 +181,7 @@ describe("Production Watch over the API", () => {
       { organization: "../secrets" },
       { project: "" },
       { address: "http://169.254.169.254" },
+      { address: "" },
       { token: "in the settings" },
     ]) {
       expect(

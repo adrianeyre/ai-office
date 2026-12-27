@@ -189,6 +189,16 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "The Sentry project whose new errors are filed as issues, and its limit a day.",
   ),
   onFloor(
+    "staged-rollouts",
+    "Staged Rollouts",
+    "The Unleash whose flags widen a change step by step, as you approve.",
+  ),
+  onFloor(
+    "outcome-checks",
+    "Outcome Checks",
+    "What each Spec was to change for people, and whether it did.",
+  ),
+  onFloor(
     "reviewer-trials",
     "Reviewer trials",
     "Known Bugs, and comparing reviewer Models over them.",

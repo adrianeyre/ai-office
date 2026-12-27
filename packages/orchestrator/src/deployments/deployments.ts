@@ -127,6 +127,15 @@ export interface Deployments {
   seen(floorId: string, id: string): Promise<void>;
   /** Which Environments each merged issue has reached (FR-447). */
   merged(floorId: string): Promise<MergedIssues>;
+  /**
+   * Since when all of these merged pull requests are live in production:
+   * null when any is not, or undefined on a Floor without Deployments
+   * (Outcome Checks PRD, FR-519).
+   */
+  liveSince(
+    floorId: string,
+    pullRequests: readonly number[],
+  ): Promise<Date | null | undefined>;
 }
 
 /** After this long without an end, a run is unknown (FR-442). */
@@ -1263,6 +1272,32 @@ export function createDeployments(options: DeploymentsOptions): Deployments {
     async seen(floorId, id) {
       await inTurn(floorId, () => seen(floorId, id));
       void changed(floorId);
+    },
+
+    async liveSince(floorId, pullRequests) {
+      const floor = await floorOf(floorId);
+      if (floor.deployments === null || floor.archivedAt !== null) {
+        return undefined;
+      }
+      const live = await lastSucceeded(floorId, "production");
+      if (live === undefined) {
+        return null;
+      }
+      return asking(async () => {
+        const client = github.repository(floor.repository);
+        const head = (await client.getBranch(floor.defaultBranch))?.sha;
+        if (head === undefined) {
+          return null;
+        }
+        const missing = new Set(
+          (
+            await landedBetween(client, floor.repository, live.commitSha, head)
+          ).map(({ number }) => number),
+        );
+        return pullRequests.some((number) => missing.has(number))
+          ? null
+          : (live.endedAt ?? live.createdAt);
+      });
     },
 
     async merged(floorId) {

@@ -834,6 +834,18 @@ export {
   type ProductionWatchStore,
 } from "./production-watch/store.ts";
 export {
+  createOutcomeChecks,
+  OutcomeError,
+  type OutcomeChecks,
+  type OutcomeChecksOptions,
+} from "./outcome-checks/outcome-checks.ts";
+export {
+  createStagedRollouts,
+  RolloutError,
+  type StagedRollouts,
+  type StagedRolloutsOptions,
+} from "./staged-rollouts/staged-rollouts.ts";
+export {
   createServiceTokens,
   databaseServiceTokenStore,
   memoryServiceTokenStore,

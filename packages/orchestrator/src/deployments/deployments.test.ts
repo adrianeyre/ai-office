@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { postgresTest } from "@ai-office/db/testing";
 import { createEventBus, databaseEventStore } from "@ai-office/events";
 import { GitHubError } from "@ai-office/github";
@@ -6,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { databaseStores } from "../stores.ts";
 import { deployingFloor, type DeployingFloor } from "./deploying-floor.ts";
 import { DeploymentError, isMigration } from "./deployments.ts";
+import { workflowProblems } from "./workflows.ts";
 
 let floor: DeployingFloor;
 const open: DeployingFloor[] = [];
@@ -649,6 +652,19 @@ describe("when one fails (FR-444 to FR-446)", () => {
 });
 
 describe("the workflow check (FR-436)", () => {
+  it("finds nothing missing in the guide's example, which checks out the commit it is given", () => {
+    const example = readFileSync(
+      new URL("../../../../docs/guide/examples/deploy.yml", import.meta.url),
+      "utf8",
+    );
+    expect(workflowProblems(example, ["staging", "production"])).toEqual([]);
+    expect(example).toContain("ref: ${{ inputs.commit }}");
+    // An input is never pasted into a script.
+    for (const [, script = ""] of example.matchAll(/^ *run: (.*)$/gm)) {
+      expect(script).not.toContain("${{");
+    }
+  });
+
   it("lists the workflows that can be started by hand and names what each lacks", async () => {
     await set();
     await floor.push({

@@ -519,7 +519,9 @@ it:
 1. **Requirements** (`requirements.md`): user stories ("As a …, I want
    …, so that …"), each with its Acceptance Criteria, numbered statements
    such as `R2.3 WHEN a shopper removes a saved card THE SYSTEM SHALL stop
-   offering it at checkout` (requirement 2, criterion 3). The Owner ends
+   offering it at checkout` (requirement 2, criterion 3). They may name
+   one [outcome to check](after-the-release.md#outcome-checks) once the work
+   is live, and are complete without it. The Owner ends
    it with **"confirm requirements"**.
 2. **Design** (`design.md`): its architecture, data, error handling and
    testing approach, built on the approved requirements. The Owner ends

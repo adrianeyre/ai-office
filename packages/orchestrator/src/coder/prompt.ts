@@ -22,6 +22,7 @@ import {
 import type { HandoffSummary } from "../review/store.ts";
 import { repositoryAgentFilesNote } from "../sandbox/agent-tools.ts";
 import { sharedBranchLines, type SharedBranch } from "../sandbox/branch.ts";
+import { flagLines } from "../staged-rollouts/words.ts";
 
 // The work Stage's prompt (PRD FR-19), which a coder and every other Role
 // in the work Stage are given: the issue, the Floor's settings, its Role's
@@ -157,6 +158,8 @@ export interface CoderPromptInput {
    * notes on it. None outside a Batch (FR-174).
    */
   readonly why?: WhyThisWork;
+  /** The flag its work goes behind (Staged Rollouts PRD, FR-508). */
+  readonly flag?: string;
   /** The repository's memory, redacted, if it has any (FR-53). */
   readonly memory?: string;
   /** The office-wide and Role memory mounted in its sandbox (FR-54, FR-55). */
@@ -374,6 +377,7 @@ export function coderPrompt(input: CoderPromptInput): string {
       ? []
       : ["", ...coderSpecSection(input.spec, input.budget?.spec)]),
     ...withWhyThisWork(input.why, "work", input.budget?.mergedWork),
+    ...(input.flag === undefined ? [] : flagLines(input.flag)),
     ...(input.owner === undefined || input.owner.length === 0
       ? []
       : ownerSection(input.owner)),

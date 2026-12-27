@@ -213,6 +213,16 @@ import {
   type ProductionWatchStore,
 } from "./production-watch/store.ts";
 import {
+  databaseOutcomeStore,
+  memoryOutcomeStore,
+  type OutcomeStore,
+} from "./outcome-checks/store.ts";
+import {
+  databaseRolloutStore,
+  memoryRolloutStore,
+  type RolloutStore,
+} from "./staged-rollouts/store.ts";
+import {
   databaseServiceTokenStore,
   memoryServiceTokenStore,
   type ServiceTokenStore,
@@ -359,6 +369,10 @@ export interface OfficeStores {
   readonly serviceTokens: ServiceTokenStore;
   /** The Production Errors read and filed (their PRD, FR-450 to FR-460). */
   readonly productionWatch: ProductionWatchStore;
+  /** Staged Rollouts (their PRD, FR-507). */
+  readonly rollouts: RolloutStore;
+  /** Outcome Checks (their PRD, FR-519). */
+  readonly outcomes: OutcomeStore;
   readonly batches: BatchStore;
   /** The turns of the work Roles a Plan gives an issue (FR-25 (1)). */
   readonly workTurns: WorkTurnsStore;
@@ -444,6 +458,8 @@ export const databaseStores = (db: Database): OfficeStores => ({
   deployments: databaseDeploymentStore(db),
   serviceTokens: databaseServiceTokenStore(db),
   productionWatch: databaseProductionWatchStore(db),
+  rollouts: databaseRolloutStore(db),
+  outcomes: databaseOutcomeStore(db),
   batches: databaseBatchStore(db),
   workTurns: databaseWorkTurnsStore(db),
   memory: databaseMemoryStore(db),
@@ -558,6 +574,8 @@ export function memoryStores(): OfficeStores & {
     deployments: memoryDeploymentStore(),
     serviceTokens: memoryServiceTokenStore(),
     productionWatch: memoryProductionWatchStore(),
+    rollouts: memoryRolloutStore(),
+    outcomes: memoryOutcomeStore(),
     batches,
     workTurns: memoryWorkTurnsStore(),
     memory: memoryMemoryStore(),

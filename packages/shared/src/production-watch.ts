@@ -38,6 +38,10 @@ export const serviceAddressSchema = (what: string) =>
     .max(300, { error: `Use at most 300 characters for ${what}.` })
     .refine(
       (value) => {
+        // One that is no address is refused above.
+        if (!URL.canParse(value)) {
+          return true;
+        }
         const { username, password, search, hash } = new URL(value);
         return `${username}${password}${search}${hash}` === "";
       },

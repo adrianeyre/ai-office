@@ -121,3 +121,8 @@ export const outcomeErrorCodes = {
 } as const;
 export type OutcomeErrorCode =
   (typeof outcomeErrorCodes)[keyof typeof outcomeErrorCodes];
+
+/** The id of a Floor's Outcome Checks in its settings. */
+export const outcomeChecksCardId = "outcome-checks";
+export const floorOutcomeChecksPath = (floorId: string): string =>
+  `/floor-settings/${encodeURIComponent(floorId)}#${outcomeChecksCardId}`;
