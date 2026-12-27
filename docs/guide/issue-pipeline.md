@@ -1347,6 +1347,56 @@ count in Analytics, that Agent's Token Caps and your AI Accounts' usage.
 request for every Model, if you stop it, if a Model can't be asked, or if AI
 Office restarts. It then compares the pull requests every Model finished.
 
+### Competing Attempts
+
+Two or three Models can each make the first attempt at a hard issue, and only
+the best becomes the pull request. It is off until you turn it on, in Floor
+Settings, under **Competing Attempts**
+([PRD](../product-requirements-document/competing-attempts.md)).
+
+**Turn it on.** Choose which issues compete, 2 or 3 attempts, and a different
+Model for each:
+
+- **Large issues, and those I label compete.** Large is the Size the Manager
+  gave the issue.
+- **Only issues I label compete.** AI Office adds the `compete` label to the
+  repository. It counts only when you add it yourself.
+
+**What happens:**
+
+1. The issue's coder makes each attempt, one after another, with the same
+   prompt and a sandbox and clone of its own. None is pushed.
+2. Each attempt's tests run in a fresh sandbox, on a copy of what it
+   committed. That sandbox has no Gateway Key and no GitHub token, and gets the
+   Floor Secrets ticked for work. An attempt whose tests fail is ruled out. With
+   no test command, none is, and the results say so.
+3. With two or more left, one reviewer of the Floor picks. It sees the issue and
+   each diff as A, B or C in random order, and nothing that says which Model
+   wrote which. If its answer can't be read twice, the smallest change is taken.
+4. The winner becomes the pull request and goes through review, QA and docs as
+   usual. The others are deleted once their diffs are kept. If review sends it
+   back, the coder fixes it with its own Model.
+
+**When every attempt fails its tests,** the one with the fewest failing tests
+carries on, and a Notice tells you.
+
+**What it costs.** Each attempt costs what working the issue once does, and takes
+as long. If a Token Cap or Spend Cap might not cover them all, the issue is
+worked once and the Activity Feed says why. The guess is what issues of that Size
+used on this Floor in the last 90 days, or 400,000 tokens an attempt with none.
+
+**What you see.** Under **Issues**, for each one: every attempt with its Model,
+tests, tokens and estimated cost, who chose and why, and the cost together. Open
+**Diffs and test output** to read them. They are kept for 90 days. The Scorecard
+counts attempts won and lost; a lost one is not a failure.
+
+**What does not compete:** fixes in the Review Loop, issues of a Batch that ships
+as one pull request, issues worked by several Roles in turn, and an issue whose
+branch is already on GitHub.
+
+**If AI Office stops part-way,** the attempts are thrown away and the issue is
+worked again.
+
 ### QA
 
 Work at `needs-qa` is done by the Floor's QA Agent (`createQaFlow`; PRD

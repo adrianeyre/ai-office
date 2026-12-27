@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Settled with the Owner: issue #243 (2026-12-27) |
+| **Status** | Built: issue #243 (2026-12-27) |
 | **Label** | `prd:competing-attempts` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
@@ -12,7 +12,7 @@
 
 ## 1. Summary
 
-Two or three Models try the same hard issue at once. Tests rule out failures, a reviewer who is not told which Model wrote which picks the best, and only that becomes a pull request.
+Two or three Models each try the same hard issue. Tests rule out failures, a reviewer who is not told which Model wrote which picks the best, and only that becomes a pull request.
 
 ## 2. Problem
 
@@ -42,7 +42,7 @@ On a hard issue one weak first attempt can cost many rounds of review, which cos
 ## 6. Functional requirements
 
 - **FR-537 (turning it on):** each Floor has **Competing Attempts**: off (the default), large issues, or only issues the Owner picks, with 2 or 3 attempts and the Models to use. The `compete` label picks one issue, while it is not off. Only a label the Owner added counts.
-- **FR-538 (who writes them):** the issue's coder makes each attempt with a different Model, the same prompt and instructions, and a sandbox and branch of its own on AI Office. No attempt is pushed.
+- **FR-538 (who writes them):** the issue's coder makes each attempt with a different Model, the same prompt and instructions, and a sandbox and branch of its own on AI Office. No attempt is pushed. The attempts are made one after another, so they never take more sandboxes than the Owner allows.
 - **FR-539 (caps):** Token Caps and Spend Caps apply to each attempt. They start only if what is left should cover them all, and otherwise the issue is worked once.
 - **FR-540 (tests first):** each finished attempt's tests run in a fresh sandbox with the Floor's test command. One whose tests fail is ruled out. With no test command none is ruled out, and the results say so.
 - **FR-541 (choosing):** with two or more left, one reviewer of the Floor picks. It is given the issue and each diff, as attempts A, B and C in random order, with no Model, Agent, cost or time, and with commit trailers removed. One left is chosen without asking.
