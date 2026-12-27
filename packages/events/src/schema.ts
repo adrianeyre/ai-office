@@ -11,6 +11,8 @@ import {
   issueSizes,
   maxCommandIssues,
   maxDismissedRequests,
+  bottleneckOutcomes,
+  bottleneckSuggestionKinds,
   reviewerTrialStatuses,
   recurringGoalFrequencies,
   recurringGoalSkipReasons,
@@ -645,6 +647,26 @@ const reviewerTrialEnded = event("reviewer_trial.ended", {
   tokens: count,
   /** Why it failed; empty otherwise. */
   reason: z.string().max(300),
+});
+// The Bottleneck Report (its own PRD, FR-525): a week's written, with what it
+// suggests and how an earlier suggestion turned out, and one applied.
+const reportId = z.number().int().positive();
+const bottleneckReportWritten = event("bottleneck_report.written", {
+  floorId,
+  reportId,
+  /** The Monday the week began on. */
+  week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** The issues finished in it. */
+  issues: count,
+  suggestion: z.enum(bottleneckSuggestionKinds).nullable(),
+  /** How an applied suggestion turned out, when this report judged one. */
+  judged: z.enum(bottleneckOutcomes).nullable(),
+});
+const bottleneckReportApplied = event("bottleneck_report.applied", {
+  floorId,
+  reportId,
+  /** What was changed, as a sentence. */
+  change: z.string().min(1).max(500),
 });
 // Security Alerts (Security alerts PRD, FR-351): an issue filed for them,
 // more added to one, one whose alerts have all closed on GitHub (and
@@ -1932,6 +1954,8 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   requestDismissed,
   reviewerTrialStarted,
   reviewerTrialEnded,
+  bottleneckReportWritten,
+  bottleneckReportApplied,
   securityAlertFiled,
   securityAlertAdded,
   securityAlertSettled,

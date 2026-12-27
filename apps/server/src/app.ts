@@ -75,6 +75,7 @@ import {
   createGuidelineProposals,
   createOfficeSearch,
   createRequestInbox,
+  createBottleneckReports,
   createReviewerTrials,
   createSecurityAlerts,
   createGuidelinesAdmin,
@@ -122,6 +123,7 @@ import {
   type GuidelineApprovals,
   type GuidelineProposals,
   type OfficeSearch,
+  type BottleneckReportsService,
   type ReviewerTrialsService,
   type SecurityAlerts,
   type HookRunner,
@@ -231,6 +233,7 @@ import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
 import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
 import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
+import { registerBottleneckReportRoutes } from "./bottleneck-reports/routes.ts";
 import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
@@ -370,6 +373,8 @@ export interface AppOptions {
   readonly securityAlerts?: SecurityAlerts;
   /** Reviewer Trials (Reviewer trials PRD); made here when not given. */
   readonly reviewerTrials?: ReviewerTrialsService;
+  /** Each Floor's weekly reports; made from `stores` when not given. */
+  readonly bottleneckReports?: BottleneckReportsService;
   /** Office Search; when absent, one over the stores that is never updated. */
   readonly officeSearch?: OfficeSearch;
   /**
@@ -1687,6 +1692,33 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         estimate: (model, usage) => pricing.estimate(model, usage),
         ownerLogin: async () =>
           (await officeSettings.intakeSettings()).ownerLogin,
+        now,
+      }),
+  });
+  registerBottleneckReportRoutes(app, {
+    bottleneckReports:
+      options.bottleneckReports ??
+      createBottleneckReports({
+        store: stores.bottleneckReports,
+        floors: stores.floors,
+        agents: stores.agents,
+        roles: stores.roles,
+        scorecards: stores.scorecards,
+        events,
+        notices,
+        // Reports are written by the server's own, which has the requests.
+        usage: () => Promise.resolve({ tokens: 0, estimatedCostUsd: 0 }),
+        timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+        settings: {
+          floors: createFloors({
+            store: stores.floors,
+            github: options.github,
+            events,
+            agents: stores.agents,
+            now,
+          }),
+          agents,
+        },
         now,
       }),
   });
