@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Agreed in outline; each gets its own PRD before it is built |
+| **Status** | Agreed in outline; each gets its own PRD before it is built. Built: 1, 2 and 8 |
 | **Label** | `later-feature` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
@@ -26,7 +26,7 @@ Each entry has what is **settled** with the Owner and what is still **open**. Th
 Measures what a pull request does to bundle size, page speed and accessibility.
 
 - **Settled:** it compares the pull request with the default branch, not with fixed targets. Page speed is measured several times, and only warns at first.
-- **Open:** how large a change counts; which pages are measured; when page speed may block.
+- **Built:** its open points were settled in its own PRD, [Regression Budgets](./regression-budgets.md).
 - **Relies on:** Previews.
 
 ### 2. Flaky Test Quarantine
@@ -34,7 +34,7 @@ Measures what a pull request does to bundle size, page speed and accessibility.
 Tracks tests that pass and fail on the same commit.
 
 - **Settled:** a flaky test blocks merges until the Owner approves its quarantine. AI Office proposes it with the evidence and files the fix. An Agent can never quarantine a test.
-- **Open:** how much evidence is enough; how long a quarantine lasts; how a test is skipped in each test runner.
+- **Built:** its open points were settled in its own PRD, [Flaky Test Quarantine](./flaky-test-quarantine.md).
 - **Relies on:** Merge Watch.
 
 ### 3. Model recommendations
@@ -81,7 +81,7 @@ Several Models try the same hard issue, and the best result goes on.
 An Agent uses a pull request's Preview as a careless or hostile person would.
 
 - **Settled:** its findings wait for the Owner and do not block at first. Each needs steps that reproduced it twice. It uses only the Preview, never production.
-- **Open:** how long it explores; how recordings are kept and for how long.
+- **Built:** its open points were settled in its own PRD, [Exploratory QA](./exploratory-qa.md).
 - **Relies on:** Previews.
 
 ### 9. Dependency Upkeep

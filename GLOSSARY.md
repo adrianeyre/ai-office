@@ -174,6 +174,10 @@ _Avoid_: Visual test
 A pull request's branch running for the Owner to use in their browser, at an address of its own, until it is idle or the pull request closes.
 _Avoid_: Deployment, demo
 
+**Exploratory QA**:
+The QA Agent using a pull request's app, in a container like a Preview's, as a careless or hostile person would. What breaks twice waits for the Owner and blocks nothing.
+_Avoid_: Monkey test, fuzzing, pen test
+
 **Skill**:
 A named, reusable set of instructions an Agent can follow, run by the Owner with `/skill-name` or chosen by the Manager.
 _Avoid_: Command, macro, plugin, prompt
@@ -353,6 +357,18 @@ _Avoid_: Coverage, mutation score
 **Planted Break**:
 A small fault put into a throwaway copy of a pull request's code, to see whether a test notices it.
 _Avoid_: Mutant, Known Bug (a real one), injected bug
+
+**Regression Budget**:
+How much larger, slower or less accessible than the default branch a pull request may make a Floor's product before QA sends it back.
+_Avoid_: Performance budget, target, benchmark
+
+**Flaky Test**:
+A test that both passed and failed on the same commit.
+_Avoid_: Unreliable check, intermittent failure
+
+**Quarantine**:
+A time, approved by the Owner, in which a Flaky Test's failure alone blocks no merge. It ends by itself, and an issue to fix the test is filed as it starts.
+_Avoid_: Skip, mute, allowlist
 
 **Owner-only Path**:
 A file path, set by the Owner for a Floor, that keeps any pull request changing it from being merged automatically, whatever the Merge Policy. A pull request changing more lines than the Floor's limit is held back the same way.
