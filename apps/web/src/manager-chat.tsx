@@ -1006,6 +1006,8 @@ export function ManagerChatPage({
   const skillsId = useId();
   const sessionsId = useId();
   const sessions = useChatSender(floorId);
+  // A removed Floor's Manager is deleted with it: only its words are left.
+  const removed = floor?.archivedAt != null;
   return (
     <section className="flex h-full flex-col gap-4">
       <PageHeader
@@ -1016,9 +1018,13 @@ export function ManagerChatPage({
             ) : (
               <>
                 Chat with{" "}
-                <AgentLink floorId={floorId} agentId={chat.manager.id}>
-                  {() => chat.manager.name}
-                </AgentLink>
+                {removed ? (
+                  chat.manager.name
+                ) : (
+                  <AgentLink floorId={floorId} agentId={chat.manager.id}>
+                    {() => chat.manager.name}
+                  </AgentLink>
+                )}
               </>
             )}
           </>
@@ -1029,25 +1035,23 @@ export function ManagerChatPage({
           </Link>
         }
       >
-        {chat !== undefined && (
+        {chat !== undefined && !removed && (
           <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
             The Manager of {floor?.name ?? floorId} · {chat.manager.aiProvider}{" "}
             {chat.manager.model}
           </p>
         )}
-        {chat !== undefined && (
+        {chat !== undefined && !removed && (
           <ManagerStatusLine
             floorId={floorId}
             manager={chat.manager}
             contextUsage={usageOf(chat.manager.id)}
           >
-            {floor?.archivedAt == null && (
-              <ManagerModelPicker
-                floorId={floorId}
-                managerId={chat.manager.id}
-                chatQueryKey={managerChatQuery(floorId).queryKey}
-              />
-            )}
+            <ManagerModelPicker
+              floorId={floorId}
+              managerId={chat.manager.id}
+              chatQueryKey={managerChatQuery(floorId).queryKey}
+            />
           </ManagerStatusLine>
         )}
         {isError && (
@@ -1055,7 +1059,7 @@ export function ManagerChatPage({
             There is no such Floor, or it has no Manager.
           </p>
         )}
-        {floor?.archivedAt != null && (
+        {removed && (
           <p role="note" className="rounded-md border p-3 text-sm">
             This Floor is archived: its chat can be read, but not added to.
           </p>

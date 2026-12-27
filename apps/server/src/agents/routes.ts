@@ -14,7 +14,9 @@ import {
   type Agent,
   type AgentErrorCode,
   type ApiError,
+  type DeletedAgents,
   type TeamChange,
+  type UnusedAgentList,
 } from "@ai-office/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 
@@ -26,7 +28,9 @@ import { sendFloorError } from "../floors/routes.ts";
 // team (FR-10): adding an Agent, removing one, and each Role's team size,
 // within the Floor's "most Agents". A Contractor (ADR 0004) is listed with
 // what it is there for and its one-off Role, if it has one, and the Owner
-// may keep it on the team.
+// may keep it on the team. Agents nothing uses any more, left by a removed
+// Floor or themselves removed, are listed and deleted apart; no Gateway Key
+// is ever deleted with them.
 
 const statusFor: Record<AgentErrorCode, number> = {
   [agentErrorCodes.managerExists]: 409,
@@ -238,6 +242,50 @@ export function registerAgentRoutes(
           "An Agent's config was changed.",
         );
         return (await bodiesOn(floorId))(agent);
+      } catch (error) {
+        return sendAgentError(reply, error);
+      }
+    },
+  );
+
+  app.get(
+    "/api/unused-agents",
+    { config: { access: "owner" } },
+    async (): Promise<UnusedAgentList> => ({
+      agents: (await options.agents.unused()).map(
+        ({ agent, floor, reason }) => ({
+          id: agent.id,
+          name: agent.name,
+          role: agent.role,
+          floorId: floor.id,
+          floorName: floor.name,
+          reason,
+        }),
+      ),
+    }),
+  );
+
+  app.delete(
+    "/api/unused-agents",
+    { config: { access: "owner" } },
+    async (request): Promise<DeletedAgents> => {
+      const deleted = await options.agents.deleteUnused();
+      request.log.info({ agentIds: deleted }, "Unused Agents were deleted.");
+      return { deleted };
+    },
+  );
+
+  app.delete<{ Params: Pick<AgentParams, "agentId"> }>(
+    "/api/unused-agents/:agentId",
+    { config: { access: "owner" } },
+    async (request, reply) => {
+      try {
+        const deleted = await options.agents.deleteUnused(
+          request.params.agentId,
+        );
+        request.log.info({ agentIds: deleted }, "An unused Agent was deleted.");
+        const body: DeletedAgents = { deleted };
+        return body;
       } catch (error) {
         return sendAgentError(reply, error);
       }

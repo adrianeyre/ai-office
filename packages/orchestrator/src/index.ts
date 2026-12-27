@@ -15,6 +15,7 @@ export {
   type NewContractor,
   type NewAgent,
   type TeamChange,
+  type UnusedAgent,
 } from "./agents/agents.ts";
 export {
   resolveAiProvider,

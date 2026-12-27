@@ -785,7 +785,8 @@ Agents fill it, on every Floor (leaving ones too; archived Floors' too).
 - **Delete** asks first, then deletes a Role and its Role memory on every
   Floor. It is refused, saying why, while any Agent that is not removed
   fills the Role, and for the Roles a Floor Template starts Floors with
-  (Development's coder, reviewer and QA). A removed Agent's row is kept but no longer keeps its
+  (Development's coder, reviewer and QA). A removed Agent's row is kept until it is
+  deleted in [Agent Settings](#agent-settings), but no longer keeps its
   Role in the library (`agents.role_id` is null once it is removed).
 - **A Role's Stage** is what its Agents' work goes by, so it changes only
   while no Agent fills the Role: to try a Role in another Stage, duplicate
@@ -1008,6 +1009,16 @@ another Floor (`?floor=web-shop`, `?floor=lobby`).
   instructions, enabled or paused); **Edit Ada's Avatar** opens the
   [Avatar Editor](#the-avatar-editor) (sex, skin, hair, clothes and the
   rest).
+- **Unused Agents**, wherever the page shows, lists the Agents nothing
+  uses any more, while there are any: those left by a Floor removed before
+  its Agents were deleted with it, and those removed from a Floor in use,
+  whose rows are kept until then. **Delete** deletes one, and **Delete all
+  unused Agents** every one, from the database, for good, after asking.
+  Their work, requests and Gateway Keys are kept (the keys revoked), and
+  the Owner's API keys are never touched. `GET /api/unused-agents` lists
+  them, each with why (`floor_removed` or `agent_removed`); `DELETE
+  /api/unused-agents` and `DELETE /api/unused-agents/:agentId` answer
+  `{"deleted"}`, their ids (`404 agent_not_found` for an Agent in use).
 - **In the lobby**, the receptionist, who is the Communications Agent
   (PRD FR-96), and the visitor (see
   [the lobby's people](web-app.md#the-3d-office)) each have a name and an
@@ -1114,8 +1125,11 @@ A Floor's name starts as its repository's. **Rename Floor** at the top of
 the Floor in Agent Settings (or **Name** in its Floor admin) changes it
 everywhere but the repository. **Remove Floor** beside it in General Settings'
 **Floors in use** archives it, after asking: everything its Agents and
-Manager are doing ends at once, none of it to start again, and it is
-hidden; its history is kept, and its repository can be added again.
+Manager are doing ends at once, none of it to start again, its Agents,
+the Manager too, are deleted from the database, and it is hidden. Its
+history is kept, its Manager chat can still be read, and no API key is
+deleted: each Agent's own Gateway Key is revoked. Analytics shows a
+deleted Agent by its id.
 
 ## Token accounting and Token Caps
 

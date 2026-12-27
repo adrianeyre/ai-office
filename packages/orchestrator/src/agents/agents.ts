@@ -30,6 +30,7 @@ import {
   type Random,
   type Role,
   type TokenCaps,
+  type UnusedAgentReason,
 } from "@ai-office/shared";
 
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
@@ -70,7 +71,9 @@ import type { AgentRecord, AgentStore } from "./store.ts";
 // `agent.created`, its own Gateway Key). A removed Agent that is idle goes
 // at once; one in the middle of a task is leaving: it takes no new work,
 // finishes that task, and goes when it ends (`settle`). Work is never cut
-// off. Idle Agents are removed before busy ones, the newest first. The
+// off. Idle Agents are removed before busy ones, the newest first. A
+// removed Agent's row is kept, unused, until the Owner deletes it in Agent
+// Settings; removing a Floor deletes all its Agents. The
 // Floor's required reviewers follow its reviewers: a removed one is no
 // longer required, and a Floor with reviewers always requires one.
 //
@@ -452,6 +455,16 @@ export interface NewContractor {
   readonly batchId: number | null;
 }
 
+/**
+ * An Agent nothing uses any more: its Floor was removed, or it was itself
+ * removed from a Floor in use.
+ */
+export interface UnusedAgent {
+  readonly agent: AgentRecord;
+  readonly floor: Pick<FloorRecord, "id" | "name">;
+  readonly reason: UnusedAgentReason;
+}
+
 /** What changing a Role's team size did (FR-10). */
 export interface TeamChange {
   readonly added: readonly AgentRecord[];
@@ -487,6 +500,20 @@ export interface Agents {
    * every Floor, and answers them. Run when work ends.
    */
   settle(floorId?: string): Promise<AgentRecord[]>;
+  /**
+   * Deletes every Agent of a removed (archived) Floor for good, its Manager
+   * and those removed earlier too, and answers how many. A Floor in use
+   * keeps its Agents. Gateway Keys are revoked, never deleted.
+   */
+  deleteTeam(floorId: string): Promise<number>;
+  /** The Agents nothing uses any more, on every Floor. */
+  unused(): Promise<UnusedAgent[]>;
+  /**
+   * Deletes unused Agents for good: every one, or only `agentId`, refused
+   * as `agent_not_found` unless it is unused. Answers the ids deleted.
+   * Gateway Keys are revoked, never deleted.
+   */
+  deleteUnused(agentId?: string): Promise<string[]>;
   /**
    * Gives each Agent with its Role's own name its Role's own Avatar
    * (`roleAvatars`), once in the store's life: the coders named Adrian on
@@ -675,6 +702,12 @@ export function createAgents(options: AgentsOptions): Agents {
     if (!(await store.remove(agent.floorId, agent.id, now()))) {
       return false;
     }
+    await announceRemoved(agent);
+    return true;
+  };
+
+  /** Says an Agent is gone, and ends a Contractor's one-off Role. */
+  const announceRemoved = async (agent: AgentRecord): Promise<void> => {
     await events.publish({
       type: "agent.removed",
       version: 1,
@@ -697,7 +730,53 @@ export function createAgents(options: AgentsOptions): Agents {
           : { batchId: agent.contractor.batchId }),
       });
     }
-    return true;
+  };
+
+  const unused = async (): Promise<UnusedAgent[]> => {
+    const floors = await options.floors.list({ includeArchived: true });
+    const archived = floors.filter(({ archivedAt }) => archivedAt !== null);
+    const left = (
+      await Promise.all(archived.map(({ id }) => store.list(id)))
+    ).flat();
+    return [...left, ...(await store.listRemoved())].flatMap((agent) => {
+      const on = floors.find(({ id }) => id === agent.floorId);
+      return on === undefined
+        ? []
+        : [
+            {
+              agent,
+              floor: { id: on.id, name: on.name },
+              reason:
+                on.archivedAt === null
+                  ? ("agent_removed" as const)
+                  : ("floor_removed" as const),
+            },
+          ];
+    });
+  };
+
+  /**
+   * Deletes unused Agents for good. Those not removed before are said to be
+   * removed now, which revokes their Gateway Keys, and their Floors no
+   * longer require them as reviewers.
+   */
+  const deleteForGood = async (
+    going: readonly AgentRecord[],
+  ): Promise<string[]> => {
+    const removedBefore = new Set(
+      (await store.listRemoved()).map(({ id }) => id),
+    );
+    const deleted = new Set(await store.delete(going.map(({ id }) => id)));
+    const left = going.filter(
+      ({ id }) => deleted.has(id) && !removedBefore.has(id),
+    );
+    for (const agent of left) {
+      await announceRemoved(agent);
+    }
+    for (const floorId of new Set(left.map((agent) => agent.floorId))) {
+      await keepRequiredReviewers(floorId);
+    }
+    return [...deleted];
   };
 
   /**
@@ -1107,6 +1186,31 @@ export function createAgents(options: AgentsOptions): Agents {
         settled.push(...gone);
       }
       return settled;
+    },
+
+    async deleteTeam(floorId) {
+      if ((await floor(floorId)).archivedAt === null) {
+        return 0;
+      }
+      const going = (await unused()).filter(
+        ({ agent }) => agent.floorId === floorId,
+      );
+      return (await deleteForGood(going.map(({ agent }) => agent))).length;
+    },
+
+    unused,
+
+    async deleteUnused(agentId) {
+      const going = (await unused())
+        .map(({ agent }) => agent)
+        .filter(({ id }) => agentId === undefined || id === agentId);
+      if (agentId !== undefined && going.length === 0) {
+        throw new AgentError(
+          agentErrorCodes.agentNotFound,
+          `There is no unused Agent "${agentId}".`,
+        );
+      }
+      return deleteForGood(going);
     },
 
     async update(floorId, agentId, changes) {

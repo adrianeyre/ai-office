@@ -284,6 +284,38 @@ export const teamChangeSchema = z.object({
 });
 export type TeamChange = z.infer<typeof teamChangeSchema>;
 
+/**
+ * Why nothing uses an Agent any more: its Floor was removed, or the Agent
+ * was removed from a Floor in use.
+ */
+export const unusedAgentReasons = ["floor_removed", "agent_removed"] as const;
+export type UnusedAgentReason = (typeof unusedAgentReasons)[number];
+
+/** An Agent nothing uses any more, for Agent Settings to delete. */
+export const unusedAgentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Its Role: a library Role's id, or `manager`. */
+  role: z.string(),
+  floorId: z.string(),
+  floorName: z.string(),
+  reason: z.enum(unusedAgentReasons),
+});
+export type UnusedAgent = z.infer<typeof unusedAgentSchema>;
+
+/** Every unused Agent, as `GET /api/unused-agents` answers. */
+export const unusedAgentListSchema = z.object({
+  agents: z.array(unusedAgentSchema),
+});
+export type UnusedAgentList = z.infer<typeof unusedAgentListSchema>;
+
+/**
+ * The ids of the Agents deleted for good, as `DELETE /api/unused-agents`
+ * and `DELETE /api/unused-agents/:agentId` answer.
+ */
+export const deletedAgentsSchema = z.object({ deleted: z.array(z.string()) });
+export type DeletedAgents = z.infer<typeof deletedAgentsSchema>;
+
 /** Codes in the `error` field of the Agent API's errors. */
 export const agentErrorCodes = {
   /** The Floor has its Manager: there is exactly one per Floor. */

@@ -89,6 +89,7 @@ describe("upgrading a database from the previous release", () => {
           "0014_capacity_and_forecasts.sql",
           "0015_releases.sql",
           "0016_passkeys.sql",
+          "0017_agents_deletable.sql",
         ],
       });
 
@@ -375,6 +376,38 @@ describe("upgrading a database from the previous release", () => {
         "api",
         "glm-api",
       ]);
+    },
+  );
+
+  postgresTest(
+    "keeps the Gateway Keys and work of an Agent that is deleted",
+    async ({ database }) => {
+      const { db } = database;
+      await madeByThePreviousRelease(db);
+      await addFloor(db, "web-shop", 1, 3);
+      await db.execute(sql`
+        INSERT INTO agents (id, floor_id, name, role, ai_provider, avatar,
+          created_at)
+        VALUES ('ada', 'web-shop', 'Ada', 'manager', 'Claude', '{}', now())`);
+      await db.execute(sql`
+        INSERT INTO gateway_keys (id, kind, name, agent_id, floor_id, key_hash,
+          hint, sealed_key, created_at)
+        VALUES ('key', 'agent', 'Ada', 'ada', 'web-shop', 'hash', 'aio_gk_a',
+          'aio1:sealed', now())`);
+      await db.execute(sql`
+        INSERT INTO work_queue (floor_id, issue, stage, agent_id, status,
+          created_at)
+        VALUES ('web-shop', 9, 'needs-work', 'ada', 'finished', now())`);
+
+      await applySchema(db);
+      await db.execute(sql`DELETE FROM agents`);
+
+      const keys = await db.execute(sql`SELECT id, agent_id FROM gateway_keys`);
+      expect(keys.rows).toEqual([{ id: "key", agent_id: "ada" }]);
+      const work = await db.execute(
+        sql`SELECT agent_id FROM work_queue WHERE issue = 9`,
+      );
+      expect(work.rows).toEqual([{ agent_id: "ada" }]);
     },
   );
 

@@ -497,8 +497,14 @@ const cases: Case[] = [
 
       const list = await request(setup, "GET", "/api/floors");
       expect(floorListSchema.parse(list.json()).floors).toEqual([]);
-      const one = await request(setup, "GET", "/api/floors/web-shop");
-      expect(one.json()).toEqual(archived.json());
+      // Its Agents are deleted, so it requires no reviewer any more.
+      await vi.waitFor(async () => {
+        const one = await request(setup, "GET", "/api/floors/web-shop");
+        expect(one.json()).toEqual({
+          ...(archived.json() as object),
+          requiredReviewerAgentIds: [],
+        });
+      });
 
       for (const response of [
         await request(setup, "PATCH", "/api/floors/web-shop", { roundCap: 5 }),

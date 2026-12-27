@@ -11,7 +11,16 @@ import {
   type Role,
   type Stage,
 } from "@ai-office/shared";
-import { and, asc, count, eq, isNull } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  type SQL,
+} from "drizzle-orm";
 
 import { stageIn } from "../roles/roles.ts";
 import { memoryRoleStore, type MemoryRoleStore } from "../roles/store.ts";
@@ -93,7 +102,10 @@ export type UpdateAgentResult = "updated" | "not_found" | "name_taken";
 /** An Agent a data migration changed. */
 export type MigratedAgent = Pick<AgentRecord, "id" | "floorId">;
 
-/** Where Agents live. A removed Agent is kept, but listed nowhere. */
+/**
+ * Where Agents live. A removed Agent is kept until it is deleted, but
+ * only `listRemoved` lists it.
+ */
 export interface AgentStore {
   /** A Floor's Agents, oldest first, leaving ones too; never removed ones. */
   list(floorId: string): Promise<AgentRecord[]>;
@@ -115,6 +127,13 @@ export interface AgentStore {
    * such Agent (perhaps removed already). Its name is free again.
    */
   remove(floorId: string, agentId: string, at: Date): Promise<boolean>;
+  /** The removed Agents still kept, on every Floor, oldest first. */
+  listRemoved(): Promise<AgentRecord[]>;
+  /**
+   * Deletes Agents for good, removed or not, and answers the ids of those
+   * it deleted. Their Gateway Keys, work and history are never deleted.
+   */
+  delete(agentIds: readonly string[]): Promise<string[]>;
   /**
    * Sets what a Contractor is there for, or with null makes it an ordinary
    * Agent; false when the Floor has no such Agent.
@@ -184,7 +203,7 @@ export function memoryAgentStore(
   library: Pick<MemoryRoleStore, "roles" | "oneOffFloors"> = memoryRoleStore(),
 ): MemoryAgentStore {
   const all = new Map<string, AgentRecord>();
-  /** Removed Agents' ids: kept in `agents`, listed nowhere. */
+  /** Removed Agents' ids: kept in `agents`, listed by `listRemoved` only. */
   const removed = new Set<string>();
   /** The data migrations that have run. */
   const migrated = new Set<string>();
@@ -252,6 +271,20 @@ export function memoryAgentStore(
       }
       removed.add(agentId);
       return Promise.resolve(true);
+    },
+    listRemoved: () =>
+      Promise.resolve(
+        [...all.values()]
+          .filter(({ id }) => removed.has(id))
+          .sort(byAge)
+          .map(copy),
+      ),
+    delete(agentIds) {
+      const deleted = agentIds.filter((id) => all.delete(id));
+      for (const id of deleted) {
+        removed.delete(id);
+      }
+      return Promise.resolve(deleted);
     },
     setContractor(floorId, agentId, contractor) {
       const current = all.get(agentId);
@@ -393,22 +426,35 @@ const onFloor = (floorId: string, agentId: string) =>
 
 /** Keeps Agents in the `agents` table. */
 export function databaseAgentStore(db: Database): AgentStore {
+  /** The Agents `where` picks, each with its Role's Stage as it is now. */
+  const listWhere = async (where: SQL | undefined): Promise<AgentRecord[]> => {
+    const rows = await db
+      .select({
+        agent: agents,
+        stage: roles.stage,
+        oneOffFloorId: roles.floorId,
+      })
+      .from(agents)
+      .leftJoin(roles, eq(roles.id, agents.roleId))
+      .where(where)
+      .orderBy(asc(agents.createdAt), asc(agents.id));
+    return rows.map(({ agent, stage, oneOffFloorId }) =>
+      toRecord(agent, stage, oneOffFloorId !== null),
+    );
+  };
   return {
-    async list(floorId) {
-      // Each with its Role's Stage as the library has it now.
-      const rows = await db
-        .select({
-          agent: agents,
-          stage: roles.stage,
-          oneOffFloorId: roles.floorId,
-        })
-        .from(agents)
-        .leftJoin(roles, eq(roles.id, agents.roleId))
-        .where(and(eq(agents.floorId, floorId), isNull(agents.removedAt)))
-        .orderBy(asc(agents.createdAt), asc(agents.id));
-      return rows.map(({ agent, stage, oneOffFloorId }) =>
-        toRecord(agent, stage, oneOffFloorId !== null),
-      );
+    list: (floorId) =>
+      listWhere(and(eq(agents.floorId, floorId), isNull(agents.removedAt))),
+    listRemoved: () => listWhere(isNotNull(agents.removedAt)),
+    async delete(agentIds) {
+      if (agentIds.length === 0) {
+        return [];
+      }
+      const deleted = await db
+        .delete(agents)
+        .where(inArray(agents.id, [...agentIds]))
+        .returning({ id: agents.id });
+      return deleted.map(({ id }) => id);
     },
 
     async create(agent) {

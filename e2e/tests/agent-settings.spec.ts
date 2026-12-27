@@ -7,6 +7,61 @@ import { expect, signIn, test } from "../support/office.ts";
 // they rename the Communications Agent in Agent Settings, see a Floor's
 // Agents there, and call the lift with its button.
 
+test("removing a Floor deletes its Agents, and Agent Settings deletes unused ones, never an API key", async ({
+  office,
+  page,
+}) => {
+  office.github.installRepository("adrianeyre/web-shop");
+  office.github.installRepository("adrianeyre/blog");
+  await office.setUp();
+  await signIn(page);
+  await page.getByRole("link", { name: "Floor Settings" }).click();
+  for (const name of ["web-shop", "blog"]) {
+    await page
+      .getByRole("button", { name: `Add adrianeyre/${name} as a Floor` })
+      .click();
+    await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+  }
+  const agentsOn = async (floorId: string) =>
+    (
+      (await (
+        await page.request.get(`/api/floors/${floorId}/agents`)
+      ).json()) as { agents: { id: string; name: string; role: string }[] }
+    ).agents;
+
+  // An Agent removed from a Floor in use is unused, until it is deleted.
+  const coder = (await agentsOn("web-shop")).find(
+    ({ role }) => role === "coder",
+  );
+  await page.goto(`/agent-settings?floor=web-shop&agent=${coder?.id ?? ""}`);
+  const remove = page
+    .getByRole("button", { name: `Remove ${coder?.name ?? ""}`, exact: true })
+    .first();
+  await remove.click();
+  await remove.click();
+  await page.getByRole("button", { name: "Delete all unused Agents" }).click();
+  await page
+    .getByRole("button", { name: "Yes, delete 1 unused Agent" })
+    .click();
+  await expect(page.getByText("1 unused Agent deleted.")).toBeVisible();
+
+  // A Floor removed takes all its Agents with it.
+  expect(await agentsOn("blog")).not.toEqual([]);
+  await page.goto("/floor-settings");
+  await page.getByRole("button", { name: "Remove Floor blog" }).click();
+  await page.getByRole("button", { name: "Remove blog", exact: true }).click();
+  await expect.poll(async () => (await agentsOn("blog")).length).toBe(0);
+  await page.goto("/agent-settings");
+  await expect(page.getByLabel("Floor")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Unused Agents" }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel("Floor").getByRole("option")).toHaveText([
+    "Lobby",
+    "web-shop",
+  ]);
+});
+
 test("the receptionist greets the Owner by nickname, and Agent Settings edits the lobby and a Floor", async ({
   office,
   page,

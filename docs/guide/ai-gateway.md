@@ -475,7 +475,8 @@ one client there, and one sandbox would lock every Agent out.
   [Sandboxes](issue-pipeline.md#sandboxes)). **Rotate** in
   Floor Settings' Agents table gives it a new key at once and revokes
   the old one (`POST /api/floors/:floorId/agents/:agentId/gateway-key/rotate`).
-  Removing an Agent (`agent.removed`) revokes its key. While the Agent is
+  Removing an Agent (`agent.removed`), or its Floor, revokes its key; no
+  key is ever deleted. While the Agent is
   paused, or its Floor archived, the Gateway refuses its key (`401`, "That
   Gateway Key is not in use"), so a key a sandbox held, or one taken from
   it, is no use once the Owner has stopped its Agent's work (pen-testing

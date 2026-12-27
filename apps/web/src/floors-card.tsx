@@ -658,8 +658,8 @@ function RepositoryBrowser({
 
 /**
  * Removes a Floor from use, once the Owner confirms: it is archived, so
- * its work stops and it is hidden, and its history is kept. Its
- * repository can be added as a Floor again.
+ * its work stops, its Agents are deleted and it is hidden. Its history and
+ * every API key are kept.
  */
 function RemoveFloor({ floor }: { floor: Floor }) {
   const queryClient = useQueryClient();
@@ -688,7 +688,8 @@ function RemoveFloor({ floor }: { floor: Floor }) {
   return confirming ? (
     <span className="flex flex-wrap items-center gap-2">
       <span className="text-muted-foreground">
-        Its work stops; its history is kept.
+        Its work stops and its Agents are deleted; its history and your API keys
+        are kept.
       </span>
       <Button
         size="sm"
