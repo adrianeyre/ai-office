@@ -117,6 +117,20 @@ export interface ScorecardRecorderOptions {
     issue: number,
   ) => Promise<readonly Pick<TestStrengthRecord, "result">[]>;
   /**
+   * Who won and lost the issue's Competing Attempts (its PRD, FR-646), by
+   * Model; none when absent.
+   */
+  readonly attemptsAt?: (
+    floorId: string,
+    issue: number,
+  ) => Promise<
+    readonly {
+      readonly agentId: string;
+      readonly model: string;
+      readonly won: boolean;
+    }[]
+  >;
+  /**
    * How many Production Errors the Owner said the issue's work caused
    * (Production Watch PRD, FR-459); none when absent.
    */
@@ -329,6 +343,10 @@ export function createScorecardRecorder(
     for (const { agentId } of findings) {
       workers.add(agentId);
     }
+    const competed = (await options.attemptsAt?.(floorId, issue)) ?? [];
+    for (const { agentId } of competed) {
+      workers.add(agentId);
+    }
     const info = await agentInfo(floorId, [...workers]);
     const verdicts = await reviews.verdicts(floorId, issue);
     const reports = await reviews.qaReports(floorId, issue);
@@ -382,6 +400,21 @@ export function createScorecardRecorder(
         ([, a], [, b]) =>
           b.inputTokens + b.outputTokens - (a.inputTokens + a.outputTokens),
       );
+      // A Model whose attempt lost comes last, so nothing that happened to
+      // the Agent's work since counts against it (FR-646); one the Gateway
+      // recorded nothing of still has its attempt.
+      const attempts = competed.filter((each) => each.agentId === agentId);
+      const lost = (model: string): boolean =>
+        attempts.some((each) => each.model === model && !each.won);
+      models.push(
+        ...attempts
+          .filter(({ model }) => !models.some(([served]) => served === model))
+          .map(({ model }): (typeof models)[number] => [
+            model,
+            { inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 },
+          ]),
+      );
+      models.sort(([a], [b]) => Number(lost(a)) - Number(lost(b)));
       const served =
         models.length === 0
           ? [
@@ -444,11 +477,20 @@ export function createScorecardRecorder(
             : 0,
           // The issue's own, on each of its rows, as its outcome is.
           defaultBranchBreaks: breaks,
-          // Its tests, on each Model's row: the mean counts an issue once.
+          // Its tests, on the row of each Model whose work went on: the mean
+          // counts an issue once.
           breaksNoticed:
-            agent.stage === "work" ? (strength?.noticed ?? null) : null,
+            agent.stage === "work" && !lost(model)
+              ? (strength?.noticed ?? null)
+              : null,
           breaksTried:
-            agent.stage === "work" ? (strength?.tried ?? null) : null,
+            agent.stage === "work" && !lost(model)
+              ? (strength?.tried ?? null)
+              : null,
+          attemptsWon: attempts.filter(
+            (each) => each.model === model && each.won,
+          ).length,
+          attemptsLost: lost(model) ? 1 : 0,
           productionErrors: errors,
           inputTokens: sums.inputTokens,
           outputTokens: sums.outputTokens,

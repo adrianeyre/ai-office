@@ -257,6 +257,29 @@ services:
       - sandboxes
     restart: unless-stopped
 
+  # As the real stack's: a Coder Trial's sandboxes' relay, to package
+  # registries alone, whatever PEN_TEST_SANDBOX_EGRESS_HOSTS says (ADR 0033).
+  sealed-relay:
+    image: node:26.10.0-slim@sha256:930557a230abacbc3f4fd9b8648abf8f4bee1e17cb72195dcdfb2f709bc85b33
+    user: node
+    command: ["node", "/relay/relay.ts"]
+    environment:
+      RELAY_GATEWAY: app:3047
+      SANDBOX_EGRESS_HOSTS: >-
+        registry.npmjs.org registry.yarnpkg.com pypi.org files.pythonhosted.org index.crates.io static.crates.io
+        proxy.golang.org sum.golang.org rubygems.org repo.maven.apache.org
+    volumes:
+      - ../sandbox-relay/relay.ts:/relay/relay.ts:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - default
+      - sandboxes
+    restart: unless-stopped
+
   # As the real stack's: the only way into a Preview, and out of one. Its
   # log is every connection a Preview asked for.
   preview-relay:

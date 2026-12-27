@@ -322,6 +322,7 @@ export function createRiskScorer(options: RiskScorerOptions): RiskScorer {
       return kept;
     }
     const found = await options.dependentCode.find({
+      floorId: work.floor.id,
       repository: work.floor.repository,
       headSha,
       files,

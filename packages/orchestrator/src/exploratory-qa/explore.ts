@@ -19,7 +19,7 @@ import {
 } from "./steps.ts";
 import type { NewFinding, RecordedShot } from "./store.ts";
 
-// Exploring an app (Exploratory QA PRD, FR-573 to FR-577; ADR 0038). The
+// Exploring an app (Exploratory QA PRD, FR-573 to FR-577; ADR 0041). The
 // Model is shown the page as text and names its next step; this performs
 // it, and plain code says whether something broke. What did is repeated
 // twice from the start, each time in a new browser session, and only what

@@ -5,10 +5,19 @@ import {
 } from "@ai-office/events";
 import type { CheckRunConclusion } from "@ai-office/github";
 import { createFakeGitHub, type FakeGitHub } from "@ai-office/github/testing";
-import { mergeActions, type MergePolicy } from "@ai-office/shared";
+import {
+  mergeActions,
+  mergePolicies,
+  type MergePolicy,
+} from "@ai-office/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { AgentRecord } from "../agents/store.ts";
+import { sampleMergeReason, sampleOwnerOnly } from "../campaigns/campaigns.ts";
+import {
+  upkeepMergeReason,
+  upkeepOwnerOnly,
+} from "../dependency-upkeep/dependency-upkeep.ts";
 import { createFloors } from "../floors/floors.ts";
 import { createNotices, type Notices } from "../notices/notices.ts";
 import type { NoticeRecord } from "../notices/store.ts";
@@ -61,6 +70,53 @@ afterEach(() => {
   current = undefined;
 });
 
+/** Keeps issue #1 as one Dependency Upkeep, or a Campaign, filed. */
+const recordAs = async (
+  { dependencyUpkeep, campaigns }: ReturnType<typeof memoryStores>,
+  record: "upkeep" | "sample" | "group" | undefined,
+): Promise<void> => {
+  const at = new Date("2026-10-09T11:00:00Z");
+  if (record === "upkeep") {
+    await dependencyUpkeep.start({
+      id: "week",
+      floorId: "web-shop",
+      week: "2026-10-05",
+      startedAt: at,
+    });
+    await dependencyUpkeep.update("week", { issue: 1, status: "working" });
+  } else if (record !== undefined) {
+    const { id } = await campaigns.create(
+      {
+        floorId: "web-shop",
+        name: "Rename",
+        instructions: "Rename it.",
+        pattern: "old",
+        globs: [],
+        groupSize: 10,
+        createdAt: at,
+      },
+      ["src/basket.ts"],
+    );
+    await campaigns.save(id, {
+      newGroup: {
+        number: 1,
+        marker: "one",
+        sample: record === "sample",
+        status: "working",
+        files: ["src/basket.ts"],
+        issue: 1,
+        url: null,
+        pullRequest: null,
+        pullRequestUrl: null,
+        mergeSha: null,
+        mergedAt: null,
+        reason: "",
+        createdAt: at,
+      },
+    });
+  }
+};
+
 const setUp = async (
   options: {
     readonly policy?: MergePolicy;
@@ -88,6 +144,11 @@ const setUp = async (
     /** The Floor's Owner-only Paths and changed-lines limit (FR-122). */
     readonly ownerOnlyPaths?: readonly string[];
     readonly changedLinesLimit?: number | null;
+    /**
+     * What AI Office's own records say issue #1 is: Dependency Upkeep's, or
+     * a Campaign's sample or later group.
+     */
+    readonly record?: "upkeep" | "sample" | "group";
     /** What Merge Watch says of the pull request (its PRD, FR-207). */
     readonly mergeWatch?: MergeFlowOptions["mergeWatch"];
   } = {},
@@ -179,6 +240,8 @@ const setUp = async (
     );
   }
 
+  await recordAs(stores, options.record);
+
   const notices = createNotices({ store: stores.notices, events: bus });
   let clock = Date.parse("2026-10-09T12:00:00Z");
   let waited = 0;
@@ -194,6 +257,10 @@ const setUp = async (
     ...(options.mergeWatch === undefined
       ? {}
       : { mergeWatch: options.mergeWatch }),
+    ownerOnly: [
+      upkeepOwnerOnly(stores.dependencyUpkeep),
+      sampleOwnerOnly(stores.campaigns),
+    ],
     ownerLogin: () => Promise.resolve("adrianeyre"),
     ...(options.contextWindow === undefined
       ? {}
@@ -1038,5 +1105,67 @@ describe("the work at ready-to-merge", () => {
 
     expect(await current.run()).toBe("finished");
     expect(await current.openNotices()).toEqual([]);
+  });
+});
+
+describe("what only the Owner merges, by AI Office's own records", () => {
+  // The issue has neither's own label: someone took it off, and it is held
+  // all the same.
+  const loosening = [[], [{ name: "ai-office:auto-merge" }]];
+
+  for (const [record, reason] of [
+    ["upkeep", upkeepMergeReason],
+    ["sample", sampleMergeReason],
+  ] as const) {
+    for (const policy of mergePolicies) {
+      it(`sends the ${record}'s pull request to the Owner on ${policy}, whatever its labels`, async () => {
+        for (const labels of loosening) {
+          current?.flow.stop();
+          current = await setUp({ policy, labels, record });
+          await current.approved(1);
+          current.fake.finishCI(repository, branch, { name: "test" });
+          expect(await current.run()).toBe("finished");
+          expect((await pullRequest(current)).merged).toBe(false);
+          expect(await merges(current)).toEqual([]);
+          const [notice, ...others] = await current.openNotices();
+          expect(others).toEqual([]);
+          expect(notice).toMatchObject({
+            kind: "action",
+            actions: [{ id: mergeActions.approveAndMerge }],
+          });
+          if (policy !== "send_to_me" || labels.length > 0) {
+            expect(notice?.title).toContain(reason);
+          }
+          // The Owner's own approval merges it.
+          await current.notices.act(
+            notice?.id ?? "",
+            mergeActions.approveAndMerge,
+          );
+          expect((await pullRequest(current)).merged).toBe(true);
+        }
+      });
+    }
+  }
+
+  it("counts them among the holds of the look back (Risk Score PRD, FR-434)", async () => {
+    current = await setUp({ policy: "auto_merge_up_to", record: "upkeep" });
+    const floor = await current.stores.floors.get("web-shop");
+    if (floor === undefined) {
+      throw new Error("There is no Floor.");
+    }
+    const { holds } = await current.flow.holdsOf(
+      floor,
+      [1],
+      await pullRequest(current),
+    );
+    expect(holds).toContain(upkeepMergeReason);
+  });
+
+  it("leaves a Campaign's later groups to the Merge Policy", async () => {
+    current = await setUp({ policy: "auto_merge", record: "group" });
+    await current.approved(1);
+    current.fake.finishCI(repository, branch, { name: "test" });
+    expect(await current.run()).toBe("finished");
+    expect((await pullRequest(current)).merged).toBe(true);
   });
 });

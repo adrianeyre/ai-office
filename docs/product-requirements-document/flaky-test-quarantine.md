@@ -8,7 +8,7 @@
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
 | **Outline** | [Later features: waves 2 to 4](./later-features-waves-2-to-4.md), section 2 |
-| **ADR** | [0037](../architectural-decision-record/0037-a-quarantined-tests-failure-is-ignored-not-skipped.md) |
+| **ADR** | [0040](../architectural-decision-record/0040-a-quarantined-tests-failure-is-ignored-not-skipped.md) |
 | **Glossary** | [`GLOSSARY.md`](../../GLOSSARY.md): Flaky Test, Quarantine |
 
 ## 1. Summary
@@ -25,7 +25,7 @@ Settled on 2026-12-27:
 
 - **How much evidence:** the test both passed and failed on the same commit, on at least 2 commits within 14 days.
 - **How long:** 14 days, or until its issue is closed, whichever comes first. The Owner may approve it again.
-- **How it is skipped:** it is not. The repository stays as it is, and AI Office ignores the failure, working from the test runner's own report. This is the same for every runner ([ADR 0037](../architectural-decision-record/0037-a-quarantined-tests-failure-is-ignored-not-skipped.md)).
+- **How it is skipped:** it is not. The repository stays as it is, and AI Office ignores the failure, working from the test runner's own report. This is the same for every runner ([ADR 0040](../architectural-decision-record/0040-a-quarantined-tests-failure-is-ignored-not-skipped.md)).
 - From the outline: a flaky test blocks until the Owner approves its Quarantine, and an Agent can never quarantine one.
 
 ## 4. Non-goals

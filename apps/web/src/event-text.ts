@@ -116,8 +116,28 @@ export const eventTypeLabels: Record<EventType, string> = {
   "corrections.run_failed": "Corrections run failed",
   "request.adopted": "Request adopted",
   "request.dismissed": "Requests dismissed",
+  "coder_trial.started": "Coder Trial started",
+  "coder_trial.ended": "Coder Trial ended",
   "reviewer_trial.started": "Reviewer Trial started",
   "reviewer_trial.ended": "Reviewer Trial ended",
+  "bottleneck_report.written": "Bottleneck Report written",
+  "bottleneck_report.applied": "Bottleneck suggestion applied",
+  "model_recommendation.approved": "Model Recommendation approved",
+  "competing_attempts.started": "Competing Attempts started",
+  "competing_attempts.chosen": "Competing attempt chosen",
+  "competing_attempts.worked_once": "Worked once, not competing",
+  "dependency_upkeep.filed": "Dependency upgrades filed",
+  "dependency_upkeep.nothing_to_do": "No dependency to upgrade",
+  "dependency_upkeep.skipped": "Dependency Upkeep skipped",
+  "dependency_upkeep.failed": "Dependency Upkeep failed",
+  "campaign.started": "Campaign started",
+  "campaign.sample_approved": "Campaign's sample approved",
+  "campaign.group_started": "Campaign group started",
+  "campaign.group_ended": "Campaign group ended",
+  "campaign.paused": "Campaign paused",
+  "campaign.resumed": "Campaign resumed",
+  "campaign.stopped": "Campaign stopped",
+  "campaign.ended": "Campaign ended",
   "security_alert.filed": "Security alert filed",
   "security_alert.added": "Security alert added to its issue",
   "security_alert.settled": "Security alerts closed",
@@ -221,6 +241,10 @@ export const eventTypeLabels: Record<EventType, string> = {
   "google.signed_in": "Signed in to Google",
   "google.signed_out": "Signed out of Google",
   "google.grant_revoked": "Google sign-in revoked",
+  "runner.enrolled": "Runner enrolled",
+  "runner.removed": "Runner removed",
+  "runner.connected": "Runner connected",
+  "runner.lost": "Runner lost",
   "backup.started": "Backup started",
   "backup.passed": "Backup made and tested",
   "backup.failed": "Backup failed",
@@ -330,8 +354,28 @@ export const eventTypeGroups: readonly {
     types: ["request.adopted", "request.dismissed"],
   },
   {
+    label: "Coder trials",
+    types: ["coder_trial.started", "coder_trial.ended"],
+  },
+  {
     label: "Reviewer trials",
     types: ["reviewer_trial.started", "reviewer_trial.ended"],
+  },
+  {
+    label: "Model Recommendations",
+    types: ["model_recommendation.approved"],
+  },
+  {
+    label: "Bottleneck Reports",
+    types: ["bottleneck_report.written", "bottleneck_report.applied"],
+  },
+  {
+    label: "Competing Attempts",
+    types: [
+      "competing_attempts.started",
+      "competing_attempts.chosen",
+      "competing_attempts.worked_once",
+    ],
   },
   {
     label: "Security alerts",
@@ -340,6 +384,28 @@ export const eventTypeGroups: readonly {
       "security_alert.added",
       "security_alert.settled",
       "security_alert.read_failed",
+    ],
+  },
+  {
+    label: "Dependency Upkeep",
+    types: [
+      "dependency_upkeep.filed",
+      "dependency_upkeep.nothing_to_do",
+      "dependency_upkeep.skipped",
+      "dependency_upkeep.failed",
+    ],
+  },
+  {
+    label: "Campaigns",
+    types: [
+      "campaign.started",
+      "campaign.sample_approved",
+      "campaign.group_started",
+      "campaign.group_ended",
+      "campaign.paused",
+      "campaign.resumed",
+      "campaign.stopped",
+      "campaign.ended",
     ],
   },
   {
@@ -496,6 +562,15 @@ export const eventTypeGroups: readonly {
     ],
   },
   {
+    label: "Runners",
+    types: [
+      "runner.enrolled",
+      "runner.removed",
+      "runner.connected",
+      "runner.lost",
+    ],
+  },
+  {
     label: "Backups",
     types: ["backup.started", "backup.passed", "backup.failed"],
   },
@@ -567,6 +642,12 @@ const idNames: EventNames = { agent: (agentId) => agentId };
 
 const tokens = (count: number | null): string =>
   count === null ? "?" : count.toLocaleString("en-GB");
+
+/** What a Runner had when it left goes back in the queue. */
+const wentBack = (leases: number): string =>
+  leases === 0
+    ? ""
+    : `: ${leases === 1 ? "1 piece" : `${String(leases)} pieces`} of work went back in the queue`;
 
 const percent = (share: number): string =>
   `${String(Math.round(share * 100))}%`;
@@ -1142,6 +1223,31 @@ export function describeEvent(
         failed: `The Reviewer Trial failed: ${event.reason} (${over})`,
       }[event.status];
     }
+    case "coder_trial.started":
+      return `A Coder Trial of ${event.models.join(", ")} started over ${String(event.issues)} finished issues, with a limit of ${event.tokenLimit.toLocaleString("en-GB")} tokens.`;
+    case "coder_trial.ended": {
+      const over = `${String(event.compared)} of ${String(event.issues)} issues compared`;
+      return {
+        finished: `The Coder Trial finished: ${over}.`,
+        out_of_tokens: `The Coder Trial reached its token limit: ${over}.`,
+        capped: `The Coder Trial reached a Token Cap or Spend Cap: ${over}.`,
+        stopped: `The Coder Trial was stopped: ${over}.`,
+        interrupted: `AI Office restarted during the Coder Trial: ${over}.`,
+        failed: `The Coder Trial failed: ${event.reason} (${over})`,
+      }[event.status];
+    }
+    case "model_recommendation.approved":
+      return `The Owner approved a Model Recommendation: ${event.to} in place of ${event.from} for ${event.size} issues.`;
+    case "bottleneck_report.written":
+      return `The Bottleneck Report on the week of ${event.week} was written, over ${String(event.issues)} finished ${event.issues === 1 ? "issue" : "issues"}. ${event.suggestion === null ? "It suggests no change." : "It suggests one change."}`;
+    case "bottleneck_report.applied":
+      return `The Owner applied the Bottleneck Report's suggestion: ${event.change}`;
+    case "competing_attempts.started":
+      return `${event.models.join(", ")} each began an attempt at #${String(event.issue)}. The best carries on.`;
+    case "competing_attempts.chosen":
+      return `${event.model}'s attempt at #${String(event.issue)} (${event.letter} of ${String(event.attempts)}) carries on: ${event.reason}`;
+    case "competing_attempts.worked_once":
+      return `#${String(event.issue)} is worked once, not by ${String(event.attempts)} Competing Attempts: what is left of a ${event.reason === "token_cap" ? "Token Cap" : "Spend Cap"} might not cover them all.`;
     case "security_alert.filed":
       return `Issue #${String(event.issue)} was filed for ${event.alerts === 1 ? `a ${event.severity} security alert` : `${String(event.alerts)} security alerts, the worst ${event.severity}`}: ${event.subject}. It waits for the Owner.`;
     case "security_alert.added":
@@ -1150,6 +1256,30 @@ export function describeEvent(
       return `The security alerts of issue #${String(event.issue)} have all closed on GitHub: ${event.subject}.${event.closed ? " AI Office closed the issue." : ""}`;
     case "security_alert.read_failed":
       return `${alertKindNames[event.kind].name} could not be read: ${event.reason}.`;
+    case "dependency_upkeep.filed":
+      return `Issue #${String(event.issue)} was filed for this week's ${String(event.upgrades)} dependency ${event.upgrades === 1 ? "upgrade" : "upgrades"}. ${String(event.leftOut)} left out, ${String(event.majors)} major ${event.majors === 1 ? "version" : "versions"} listed.`;
+    case "dependency_upkeep.nothing_to_do":
+      return `No dependency has an upgrade to make this week. ${String(event.leftOut)} left out, ${String(event.majors)} major ${event.majors === 1 ? "version" : "versions"} listed.`;
+    case "dependency_upkeep.skipped":
+      return `Dependency Upkeep made no pull request: the last one's issue, #${String(event.issue)}, is still open.`;
+    case "dependency_upkeep.failed":
+      return `Dependency Upkeep failed: ${event.reason}`;
+    case "campaign.started":
+      return `The Campaign “${event.name}” started, over ${String(event.places)} ${event.places === 1 ? "file" : "files"}.`;
+    case "campaign.sample_approved":
+      return `The Owner merged the sample of the Campaign “${event.name}”, PR #${String(event.pullRequest)}. The rest follow it.`;
+    case "campaign.group_started":
+      return `The Campaign “${event.name}” began ${event.sample ? "its sample" : `group ${String(event.group)}`}, ${String(event.files)} ${event.files === 1 ? "file" : "files"}, as issue #${String(event.issue)}.`;
+    case "campaign.group_ended":
+      return `Group ${String(event.group)} of the Campaign “${event.name}”, issue #${String(event.issue)}, ${event.outcome === "merged" ? "merged." : `failed: ${event.reason}`}`;
+    case "campaign.paused":
+      return `The Owner paused the Campaign “${event.name}”.`;
+    case "campaign.resumed":
+      return `The Owner resumed the Campaign “${event.name}”.`;
+    case "campaign.stopped":
+      return `The Campaign “${event.name}” stopped, as two groups failed in a row. The last: ${event.reason}`;
+    case "campaign.ended":
+      return `The Campaign “${event.name}” ${event.outcome === "finished" ? "finished" : "was ended by the Owner"}: ${String(event.done)} done, ${String(event.left)} left.`;
     case "sweep.ran": {
       const by =
         event.by === "owner" ? "the Owner ran" : "a Recurring Goal ran";
@@ -1659,6 +1789,18 @@ export function describeEvent(
           ? "1 Google Connection is"
           : `${String(event.connections)} Google Connections are`
       } failing until the Owner signs in again.`;
+    case "runner.enrolled":
+      return `The Owner enrolled the Runner ${event.name}.`;
+    case "runner.removed":
+      return `The Owner removed the Runner ${event.name}${wentBack(event.leases)}.`;
+    case "runner.connected":
+      return `The Runner ${event.name} connected.`;
+    case "runner.lost":
+      return `${
+        event.reason === "silent"
+          ? `The Runner ${event.name} was silent for too long and counts as lost`
+          : `The Runner ${event.name} stopped`
+      }${wentBack(event.leases)}.`;
     case "backup.started":
       return event.trigger === "owner"
         ? "A Backup was started by the Owner."

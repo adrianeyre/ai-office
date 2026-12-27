@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Flaky Test Quarantine (its own PRD; ADR 0037): tests that both passed and
+// Flaky Test Quarantine (its own PRD; ADR 0040): tests that both passed and
 // failed on one commit, and those the Owner let stop blocking merges for a
 // while. The server and the web app share these.
 

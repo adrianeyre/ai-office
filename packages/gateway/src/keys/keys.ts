@@ -23,6 +23,7 @@ import {
 } from "@ai-office/shared";
 import type { Encryptor } from "@ai-office/shared/crypto";
 
+import type { Seal } from "../sealed.ts";
 import type { GatewayKeyRecord, GatewayKeyStore } from "./store.ts";
 
 // Gateway Keys (PRD FR-42, FR-46; ADR 0001): every request to the AI
@@ -50,6 +51,11 @@ export type GatewayCaller =
        * pen-testing G1-5). Absent when not known: then none is.
        */
       readonly aiProvider?: string;
+      /**
+       * Set for one attempt of a Coder Trial, whose calls may look nothing
+       * up and count against no issue (`sealed.ts`).
+       */
+      readonly sealed?: Seal;
     }
   | {
       /** The Communications Agent (FR-90): Digests and reports. */

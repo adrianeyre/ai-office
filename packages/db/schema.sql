@@ -37,6 +37,8 @@ CREATE TABLE "agents" (
 	"monthly_token_cap" bigint,
 	"fresh_start_threshold" integer,
 	"sizes" text[] DEFAULT '{small,medium,large}' NOT NULL,
+	"setups" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"skills" text[],
 	"created_at" timestamp with time zone NOT NULL,
 	"leaving_at" timestamp with time zone,
 	"removed_at" timestamp with time zone,
@@ -209,6 +211,22 @@ CREATE TABLE "batches" (
 	CONSTRAINT "batches_finished" CHECK (("batches"."status" = 'finished') = ("batches"."finished_at" IS NOT NULL AND "batches"."wrap_up" IS NOT NULL))
 );
 
+CREATE TABLE "bottleneck_reports" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "bottleneck_reports_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"week" text NOT NULL,
+	"written_at" timestamp with time zone NOT NULL,
+	"figures" jsonb NOT NULL,
+	"suggestion" jsonb,
+	"no_suggestion" text NOT NULL,
+	"applied_at" timestamp with time zone,
+	"applied_event_id" bigint,
+	"applied_agent_id" text,
+	"judged_at" timestamp with time zone,
+	"verdict" jsonb,
+	CONSTRAINT "bottleneck_reports_applied" CHECK (("bottleneck_reports"."applied_at" IS NULL OR "bottleneck_reports"."suggestion" IS NOT NULL) AND ("bottleneck_reports"."judged_at" IS NULL OR "bottleneck_reports"."applied_at" IS NOT NULL))
+);
+
 CREATE TABLE "budget_results" (
 	"floor_id" text NOT NULL,
 	"issue" integer NOT NULL,
@@ -223,6 +241,137 @@ CREATE TABLE "budget_results" (
 	CONSTRAINT "budget_results_numbers" CHECK ("budget_results"."issue" > 0 AND "budget_results"."pull_request" > 0)
 );
 
+CREATE TABLE "campaign_groups" (
+	"campaign_id" bigint NOT NULL,
+	"number" integer NOT NULL,
+	"marker" text NOT NULL,
+	"sample" boolean NOT NULL,
+	"status" text NOT NULL,
+	"files" text[] NOT NULL,
+	"issue" integer,
+	"url" text,
+	"pull_request" integer,
+	"pull_request_url" text,
+	"merge_sha" text,
+	"merged_at" timestamp with time zone,
+	"reason" text DEFAULT '' NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "campaign_groups_campaign_id_number_pk" PRIMARY KEY("campaign_id","number"),
+	CONSTRAINT "campaign_groups_status" CHECK ("campaign_groups"."status" IN ('filing', 'working', 'merged', 'done', 'failed'))
+);
+
+CREATE TABLE "campaign_places" (
+	"campaign_id" bigint NOT NULL,
+	"path" text NOT NULL,
+	"state" text NOT NULL,
+	"group_number" integer,
+	"position" integer NOT NULL,
+	CONSTRAINT "campaign_places_campaign_id_path_pk" PRIMARY KEY("campaign_id","path"),
+	CONSTRAINT "campaign_places_state" CHECK ("campaign_places"."state" IN ('left', 'under_way', 'done', 'left_out', 'still_matches'))
+);
+
+CREATE TABLE "campaigns" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "campaigns_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"name" text NOT NULL,
+	"instructions" text NOT NULL,
+	"pattern" text NOT NULL,
+	"globs" text[] NOT NULL,
+	"group_size" integer NOT NULL,
+	"status" text NOT NULL,
+	"waiting" text DEFAULT '' NOT NULL,
+	"failures" integer DEFAULT 0 NOT NULL,
+	"sample_pull_request" integer,
+	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "campaigns_status" CHECK ("campaigns"."status" IN ('confirming', 'running', 'paused', 'stopped', 'finished', 'ended')),
+	CONSTRAINT "campaigns_counts" CHECK ("campaigns"."group_size" BETWEEN 1 AND 25 AND "campaigns"."failures" >= 0)
+);
+
+CREATE TABLE "code_map_changes" (
+	"floor_id" text NOT NULL,
+	"path" text NOT NULL,
+	"name" text NOT NULL,
+	"commit" text NOT NULL,
+	"changed_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "code_map_changes_floor_id_path_name_pk" PRIMARY KEY("floor_id","path","name")
+);
+
+CREATE TABLE "code_map_commits" (
+	"floor_id" text NOT NULL,
+	"commit" text NOT NULL,
+	"is_default" boolean NOT NULL,
+	"files" jsonb NOT NULL,
+	"left_out" integer NOT NULL,
+	"mapped_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "code_map_commits_floor_id_commit_pk" PRIMARY KEY("floor_id","commit"),
+	CONSTRAINT "code_map_commits_left_out" CHECK ("code_map_commits"."left_out" >= 0)
+);
+
+CREATE TABLE "code_map_files" (
+	"floor_id" text NOT NULL,
+	"blob" text NOT NULL,
+	"dialect" text NOT NULL,
+	"version" integer NOT NULL,
+	"ties" jsonb NOT NULL,
+	"uses" jsonb NOT NULL,
+	"added_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "code_map_files_floor_id_blob_dialect_version_pk" PRIMARY KEY("floor_id","blob","dialect","version")
+);
+
+CREATE TABLE "coder_trial_attempts" (
+	"trial_id" bigint NOT NULL,
+	"issue" integer NOT NULL,
+	"setup" integer NOT NULL,
+	"title" text NOT NULL,
+	"size" text,
+	"passed" boolean NOT NULL,
+	"unfair" boolean DEFAULT false NOT NULL,
+	"tokens" bigint NOT NULL,
+	"cost" double precision,
+	"milliseconds" bigint NOT NULL,
+	"diff" text NOT NULL,
+	"output" text NOT NULL,
+	CONSTRAINT "coder_trial_attempts_trial_id_issue_setup_pk" PRIMARY KEY("trial_id","issue","setup"),
+	CONSTRAINT "coder_trial_attempts_unfair" CHECK (NOT ("coder_trial_attempts"."passed" AND "coder_trial_attempts"."unfair") AND "coder_trial_attempts"."setup" BETWEEN 0 AND 2)
+);
+
+CREATE TABLE "coder_trial_checks" (
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"key" text NOT NULL,
+	"start_sha" text NOT NULL,
+	"head_sha" text NOT NULL,
+	"title" text NOT NULL,
+	"url" text NOT NULL,
+	"size" text,
+	"pull_request" integer,
+	"merged_at" timestamp with time zone NOT NULL,
+	"qualifies" boolean NOT NULL,
+	"reason" text NOT NULL,
+	"checked_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "coder_trial_checks_floor_id_issue_pk" PRIMARY KEY("floor_id","issue"),
+	CONSTRAINT "coder_trial_checks_qualifies" CHECK ("coder_trial_checks"."qualifies" = ("coder_trial_checks"."reason" = '') AND (NOT "coder_trial_checks"."qualifies" OR ("coder_trial_checks"."start_sha" <> '' AND "coder_trial_checks"."head_sha" <> '' AND "coder_trial_checks"."pull_request" IS NOT NULL)))
+);
+
+CREATE TABLE "coder_trials" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "coder_trials_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"agent_id" text NOT NULL,
+	"agent_name" text NOT NULL,
+	"setups" jsonb NOT NULL,
+	"issues" integer[] NOT NULL,
+	"left_out" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"token_limit" bigint NOT NULL,
+	"tokens_used" bigint DEFAULT 0 NOT NULL,
+	"status" text NOT NULL,
+	"reason" text DEFAULT '' NOT NULL,
+	"use" jsonb,
+	"started_at" timestamp with time zone NOT NULL,
+	"ended_at" timestamp with time zone,
+	CONSTRAINT "coder_trials_status" CHECK ("coder_trials"."status" IN ('running', 'finished', 'out_of_tokens', 'capped', 'stopped', 'interrupted', 'failed') AND ("coder_trials"."status" = 'running') = ("coder_trials"."ended_at" IS NULL)),
+	CONSTRAINT "coder_trials_counts" CHECK (cardinality("coder_trials"."issues") BETWEEN 5 AND 20 AND jsonb_array_length("coder_trials"."setups") BETWEEN 2 AND 3 AND "coder_trials"."token_limit" > 0 AND "coder_trials"."tokens_used" >= 0)
+);
+
 CREATE TABLE "communications_agent" (
 	"id" integer PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
@@ -234,6 +383,47 @@ CREATE TABLE "communications_agent" (
 	"created_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "communications_agent_single_row" CHECK ("communications_agent"."id" = 1),
 	CONSTRAINT "communications_agent_event_cursor" CHECK ("communications_agent"."event_cursor" >= 0)
+);
+
+CREATE TABLE "competing_attempts" (
+	"competition_id" bigint NOT NULL,
+	"letter" text NOT NULL,
+	"ai_provider" text NOT NULL,
+	"model" text NOT NULL,
+	"status" text NOT NULL,
+	"tests" text,
+	"failing_tests" integer,
+	"changed_lines" integer DEFAULT 0 NOT NULL,
+	"tokens" bigint DEFAULT 0 NOT NULL,
+	"cost" double precision,
+	"chosen" boolean DEFAULT false NOT NULL,
+	"problem" text DEFAULT '' NOT NULL,
+	"diff" text DEFAULT '' NOT NULL,
+	"test_output" text DEFAULT '' NOT NULL,
+	CONSTRAINT "competing_attempts_competition_id_letter_pk" PRIMARY KEY("competition_id","letter"),
+	CONSTRAINT "competing_attempts_status" CHECK ("competing_attempts"."letter" IN ('A', 'B', 'C') AND "competing_attempts"."status" IN ('running', 'finished', 'failed', 'no_change', 'not_run') AND ("competing_attempts"."tests" IS NULL OR "competing_attempts"."tests" IN ('passed', 'failed', 'could_not_run', 'no_command'))),
+	CONSTRAINT "competing_attempts_counts" CHECK ("competing_attempts"."changed_lines" >= 0 AND "competing_attempts"."tokens" >= 0 AND ("competing_attempts"."failing_tests" IS NULL OR "competing_attempts"."failing_tests" >= 0))
+);
+
+CREATE TABLE "competitions" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "competitions_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"issue_title" text NOT NULL,
+	"issue_url" text NOT NULL,
+	"size" text,
+	"agent_id" text NOT NULL,
+	"status" text NOT NULL,
+	"chosen_by" text,
+	"reviewer" text,
+	"reason" text DEFAULT '' NOT NULL,
+	"choosing_tokens" bigint DEFAULT 0 NOT NULL,
+	"choosing_cost" double precision DEFAULT 0,
+	"started_at" timestamp with time zone NOT NULL,
+	"ended_at" timestamp with time zone,
+	CONSTRAINT "competitions_status" CHECK ("competitions"."status" IN ('running', 'chosen', 'all_failed', 'nothing', 'interrupted') AND ("competitions"."status" = 'running') = ("competitions"."ended_at" IS NULL)),
+	CONSTRAINT "competitions_chosen_by" CHECK ("competitions"."chosen_by" IS NULL OR "competitions"."chosen_by" IN ('tests', 'reviewer', 'smallest', 'fewest_failures')),
+	CONSTRAINT "competitions_counts" CHECK ("competitions"."issue" > 0 AND "competitions"."choosing_tokens" >= 0 AND ("competitions"."size" IS NULL OR "competitions"."size" IN ('small', 'medium', 'large')))
 );
 
 CREATE TABLE "connection_deliveries" (
@@ -310,6 +500,32 @@ CREATE TABLE "corrections" (
 	CONSTRAINT "corrections_issue" CHECK ("corrections"."issue" > 0),
 	CONSTRAINT "corrections_source" CHECK ("corrections"."source" IN ('send_back', 'owner_comment', 'plan_changes', 'review_comment') AND "corrections"."author" = CASE WHEN "corrections"."source" = 'review_comment' THEN 'reviewer' ELSE 'owner' END),
 	CONSTRAINT "corrections_text" CHECK (length("corrections"."text") BETWEEN 1 AND 4000)
+);
+
+CREATE TABLE "dependency_upkeep_runs" (
+	"id" text PRIMARY KEY NOT NULL,
+	"floor_id" text NOT NULL,
+	"week" text NOT NULL,
+	"status" text NOT NULL,
+	"chosen" boolean DEFAULT false NOT NULL,
+	"issue" integer,
+	"url" text,
+	"pull_request" integer,
+	"upgrades" jsonb NOT NULL,
+	"left_out" jsonb NOT NULL,
+	"majors" jsonb NOT NULL,
+	"reason" text DEFAULT '' NOT NULL,
+	"started_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "dependency_upkeep_runs_status" CHECK ("dependency_upkeep_runs"."status" IN ('choosing', 'working', 'merged', 'closed', 'nothing', 'failed') AND ("dependency_upkeep_runs"."status" NOT IN ('working', 'merged', 'closed') OR "dependency_upkeep_runs"."issue" IS NOT NULL))
+);
+
+CREATE TABLE "dependency_upkeep_settings" (
+	"floor_id" text PRIMARY KEY NOT NULL,
+	"enabled" boolean NOT NULL,
+	"day" integer NOT NULL,
+	"time" text NOT NULL,
+	"next_run_at" timestamp with time zone,
+	CONSTRAINT "dependency_upkeep_settings_when" CHECK ("dependency_upkeep_settings"."day" BETWEEN 0 AND 6 AND "dependency_upkeep_settings"."enabled" = ("dependency_upkeep_settings"."next_run_at" IS NOT NULL))
 );
 
 CREATE TABLE "deployment_watches" (
@@ -569,6 +785,7 @@ CREATE TABLE "floors" (
 	"corrections_time" text DEFAULT '09:00' NOT NULL,
 	"corrections_token_cap" bigint,
 	"alert_severities" text[] DEFAULT '{critical,high}' NOT NULL,
+	"competing_attempts" jsonb DEFAULT '{"mode": "off", "attempts": 2, "models": []}' NOT NULL,
 	"deployments" jsonb,
 	"production_watch" jsonb,
 	"staged_rollouts" jsonb,
@@ -1862,6 +2079,38 @@ CREATE TABLE "rollouts" (
 	CONSTRAINT "rollouts_percent" CHECK ("rollouts"."percent" BETWEEN 0 AND 100)
 );
 
+CREATE TABLE "runner_codes" (
+	"code_hash" text PRIMARY KEY NOT NULL,
+	"name" text NOT NULL,
+	"capacity" integer NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "runner_leases" (
+	"number" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "runner_leases_number_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"runner_id" text NOT NULL,
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"agent_id" text NOT NULL,
+	"stage" text NOT NULL,
+	"started_at" timestamp with time zone NOT NULL,
+	"ended_at" timestamp with time zone,
+	"outcome" text,
+	CONSTRAINT "runner_leases_outcome" CHECK (("runner_leases"."ended_at" IS NULL) = ("runner_leases"."outcome" IS NULL) AND ("runner_leases"."outcome" IS NULL OR "runner_leases"."outcome" IN ('finished', 'lost', 'removed', 'stopped')))
+);
+
+CREATE TABLE "runners" (
+	"id" text PRIMARY KEY NOT NULL,
+	"name" text NOT NULL,
+	"key_hash" text NOT NULL,
+	"capacity" integer NOT NULL,
+	"enrolled_at" timestamp with time zone NOT NULL,
+	"last_seen_at" timestamp with time zone,
+	"online" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "runners_name" UNIQUE("name"),
+	CONSTRAINT "runners_key_hash" UNIQUE("key_hash")
+);
+
 CREATE TABLE "schema_meta" (
 	"key" text PRIMARY KEY NOT NULL,
 	"value" text NOT NULL,
@@ -1893,6 +2142,8 @@ CREATE TABLE "scorecard_records" (
 	"premise_rounds_resolved" integer DEFAULT 0 NOT NULL,
 	"owner_rounds" integer DEFAULT 0 NOT NULL,
 	"default_branch_breaks" integer DEFAULT 0 NOT NULL,
+	"attempts_won" integer DEFAULT 0 NOT NULL,
+	"attempts_lost" integer DEFAULT 0 NOT NULL,
 	"breaks_noticed" integer,
 	"breaks_tried" integer,
 	"production_errors" integer DEFAULT 0 NOT NULL,
@@ -1905,6 +2156,7 @@ CREATE TABLE "scorecard_records" (
 	CONSTRAINT "scorecard_records_outcome" CHECK ("scorecard_records"."outcome" IN ('merged', 'closed', 'handed_to_owner')),
 	CONSTRAINT "scorecard_records_stage" CHECK ("scorecard_records"."stage" IN ('work', 'review', 'qa', 'docs')),
 	CONSTRAINT "scorecard_records_size" CHECK ("scorecard_records"."size" IS NULL OR "scorecard_records"."size" IN ('small', 'medium', 'large')),
+	CONSTRAINT "scorecard_records_attempts" CHECK ("scorecard_records"."attempts_won" >= 0 AND "scorecard_records"."attempts_lost" >= 0),
 	CONSTRAINT "scorecard_records_counts" CHECK ("scorecard_records"."issue" > 0 AND ("scorecard_records"."rounds_to_approval" IS NULL OR "scorecard_records"."rounds_to_approval" > 0) AND "scorecard_records"."qa_rounds_failed" >= 0 AND "scorecard_records"."stalls" >= 0 AND "scorecard_records"."failures" >= 0 AND "scorecard_records"."rounds_reviewed" >= 0 AND "scorecard_records"."blocking_comments" >= 0 AND "scorecard_records"."unproven_comments" >= 0 AND "scorecard_records"."proofs_held" >= 0 AND "scorecard_records"."plan_findings_accepted" >= 0 AND "scorecard_records"."plan_findings_accepted" <= "scorecard_records"."plan_findings_raised" AND "scorecard_records"."premise_rounds_resolved" >= 0 AND "scorecard_records"."premise_rounds_resolved" <= "scorecard_records"."premise_rounds" AND "scorecard_records"."owner_rounds" >= 0 AND "scorecard_records"."default_branch_breaks" >= 0 AND "scorecard_records"."production_errors" >= 0 AND "scorecard_records"."input_tokens" >= 0 AND "scorecard_records"."output_tokens" >= 0 AND "scorecard_records"."estimated_cost_usd" >= 0)
 );
 
@@ -2187,11 +2439,25 @@ ALTER TABLE "batch_acknowledgements" ADD CONSTRAINT "batch_acknowledgements_batc
 ALTER TABLE "batch_issues" ADD CONSTRAINT "batch_issues_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_chat_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("chat_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "bottleneck_reports" ADD CONSTRAINT "bottleneck_reports_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "budget_results" ADD CONSTRAINT "budget_results_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "campaign_groups" ADD CONSTRAINT "campaign_groups_campaign_id_campaigns_id_fk" FOREIGN KEY ("campaign_id") REFERENCES "public"."campaigns"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "campaign_places" ADD CONSTRAINT "campaign_places_campaign_id_campaigns_id_fk" FOREIGN KEY ("campaign_id") REFERENCES "public"."campaigns"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "campaigns" ADD CONSTRAINT "campaigns_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "code_map_changes" ADD CONSTRAINT "code_map_changes_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "code_map_commits" ADD CONSTRAINT "code_map_commits_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "code_map_files" ADD CONSTRAINT "code_map_files_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "coder_trial_attempts" ADD CONSTRAINT "coder_trial_attempts_trial_id_coder_trials_id_fk" FOREIGN KEY ("trial_id") REFERENCES "public"."coder_trials"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "coder_trial_checks" ADD CONSTRAINT "coder_trial_checks_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "coder_trials" ADD CONSTRAINT "coder_trials_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "competing_attempts" ADD CONSTRAINT "competing_attempts_competition_id_competitions_id_fk" FOREIGN KEY ("competition_id") REFERENCES "public"."competitions"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "competitions" ADD CONSTRAINT "competitions_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "connection_deliveries" ADD CONSTRAINT "connection_deliveries_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "correction_runs" ADD CONSTRAINT "correction_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "correction_schedules" ADD CONSTRAINT "correction_schedules_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "corrections" ADD CONSTRAINT "corrections_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "dependency_upkeep_runs" ADD CONSTRAINT "dependency_upkeep_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "dependency_upkeep_settings" ADD CONSTRAINT "dependency_upkeep_settings_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "deployment_watches" ADD CONSTRAINT "deployment_watches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "deployments" ADD CONSTRAINT "deployments_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "design_reviews" ADD CONSTRAINT "design_reviews_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
@@ -2285,6 +2551,7 @@ ALTER TABLE "role_memory" ADD CONSTRAINT "role_memory_floor_id_floors_id_fk" FOR
 ALTER TABLE "role_memory" ADD CONSTRAINT "role_memory_role_roles_id_fk" FOREIGN KEY ("role") REFERENCES "public"."roles"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "roles" ADD CONSTRAINT "roles_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "rollouts" ADD CONSTRAINT "rollouts_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "runner_leases" ADD CONSTRAINT "runner_leases_runner_id_runners_id_fk" FOREIGN KEY ("runner_id") REFERENCES "public"."runners"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_manager_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("manager_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "search_entries" ADD CONSTRAINT "search_entries_direct_message_id_direct_chat_messages_id_fk" FOREIGN KEY ("direct_message_id") REFERENCES "public"."direct_chat_messages"("id") ON DELETE cascade ON UPDATE no action;
@@ -2319,7 +2586,18 @@ CREATE INDEX "ai_accounts_order_idx" ON "ai_accounts" USING btree ("priority","c
 CREATE INDEX "backups_started_at_index" ON "backups" USING btree ("started_at");
 CREATE INDEX "batches_floor_idx" ON "batches" USING btree ("floor_id","id");
 CREATE INDEX "batches_finished_idx" ON "batches" USING btree ("finished_at");
+CREATE UNIQUE INDEX "bottleneck_reports_week" ON "bottleneck_reports" USING btree ("floor_id","week");
 CREATE INDEX "budget_results_pull_request_idx" ON "budget_results" USING btree ("floor_id","pull_request");
+CREATE INDEX "campaign_groups_issue" ON "campaign_groups" USING btree ("issue");
+CREATE UNIQUE INDEX "campaign_groups_one_under_way" ON "campaign_groups" USING btree ("campaign_id") WHERE "campaign_groups"."status" IN ('filing', 'working', 'merged');
+CREATE INDEX "campaigns_floor" ON "campaigns" USING btree ("floor_id","id");
+CREATE UNIQUE INDEX "campaigns_one_under_way" ON "campaigns" USING btree ("floor_id") WHERE "campaigns"."status" IN ('running', 'paused', 'stopped');
+CREATE UNIQUE INDEX "code_map_commits_default" ON "code_map_commits" USING btree ("floor_id") WHERE "code_map_commits"."is_default";
+CREATE INDEX "coder_trials_floor" ON "coder_trials" USING btree ("floor_id","id");
+CREATE UNIQUE INDEX "coder_trials_one_running" ON "coder_trials" USING btree ("floor_id") WHERE "coder_trials"."status" = 'running';
+CREATE UNIQUE INDEX "competing_attempts_one_chosen" ON "competing_attempts" USING btree ("competition_id") WHERE "competing_attempts"."chosen";
+CREATE INDEX "competitions_floor" ON "competitions" USING btree ("floor_id","issue","id");
+CREATE INDEX "competitions_started_at" ON "competitions" USING btree ("started_at");
 CREATE UNIQUE INDEX "connection_deliveries_event_unique" ON "connection_deliveries" USING btree ("connection_id","event_id");
 CREATE INDEX "connection_deliveries_log_idx" ON "connection_deliveries" USING btree ("connection_id","created_at");
 CREATE INDEX "connection_deliveries_due_idx" ON "connection_deliveries" USING btree ("next_attempt_at") WHERE "connection_deliveries"."status" = 'pending';
@@ -2328,6 +2606,9 @@ CREATE INDEX "correction_runs_floor" ON "correction_runs" USING btree ("floor_id
 CREATE UNIQUE INDEX "corrections_source_unique" ON "corrections" USING btree ("floor_id","source_key");
 CREATE INDEX "corrections_floor" ON "corrections" USING btree ("floor_id","id");
 CREATE INDEX "corrections_created" ON "corrections" USING btree ("created_at");
+CREATE INDEX "dependency_upkeep_runs_floor" ON "dependency_upkeep_runs" USING btree ("floor_id","started_at");
+CREATE UNIQUE INDEX "dependency_upkeep_runs_one_a_week" ON "dependency_upkeep_runs" USING btree ("floor_id","week") WHERE "dependency_upkeep_runs"."status" NOT IN ('nothing', 'failed');
+CREATE UNIQUE INDEX "dependency_upkeep_runs_one_open" ON "dependency_upkeep_runs" USING btree ("floor_id") WHERE "dependency_upkeep_runs"."status" IN ('choosing', 'working');
 CREATE INDEX "deployments_floor_idx" ON "deployments" USING btree ("floor_id","created_at");
 CREATE UNIQUE INDEX "deployments_active_unique" ON "deployments" USING btree ("floor_id","environment") WHERE "deployments"."state" IN ('starting', 'running', 'waiting_for_github');
 CREATE UNIQUE INDEX "deployments_waiting_unique" ON "deployments" USING btree ("floor_id","environment") WHERE "deployments"."state" = 'waiting';
@@ -2405,6 +2686,7 @@ CREATE INDEX "role_memory_floor_idx" ON "role_memory" USING btree ("floor_id","r
 CREATE UNIQUE INDEX "roles_name_unique" ON "roles" USING btree ("name") WHERE "roles"."floor_id" IS NULL;
 CREATE INDEX "rollouts_floor_idx" ON "rollouts" USING btree ("floor_id");
 CREATE UNIQUE INDEX "rollouts_flag_unique" ON "rollouts" USING btree ("floor_id","flag") WHERE "rollouts"."state" IN ('off', 'rolling_out');
+CREATE INDEX "runner_leases_running" ON "runner_leases" USING btree ("runner_id") WHERE "runner_leases"."ended_at" IS NULL;
 CREATE INDEX "scorecard_records_ended_at" ON "scorecard_records" USING btree ("ended_at");
 CREATE UNIQUE INDEX "search_entries_ref_unique" ON "search_entries" USING btree ("ref");
 CREATE INDEX "search_entries_words_idx" ON "search_entries" USING gin ("words");

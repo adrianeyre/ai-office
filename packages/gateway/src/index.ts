@@ -305,3 +305,9 @@ export {
   memoryMcpServerStore,
   type McpServerStore,
 } from "./mcp/store.ts";
+export {
+  createSealedKeys,
+  type Seal,
+  type SealedKeyFor,
+  type SealedKeys,
+} from "./sealed.ts";

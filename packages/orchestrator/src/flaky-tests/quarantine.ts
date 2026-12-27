@@ -33,7 +33,7 @@ import { createAttemptReader, flakesOf, onlyTestsFailed } from "./attempts.ts";
 import type { FlakyTestRecord, FlakyTestStore } from "./store.ts";
 import { flakyIssue, flakyMarker, proposalNotice } from "./words.ts";
 
-// Flaky Test Quarantine (its PRD, FR-558 to FR-569; ADR 0037). On a Floor
+// Flaky Test Quarantine (its PRD, FR-558 to FR-569; ADR 0040). On a Floor
 // whose Owner named its test checks, AI Office reads the reports GitHub
 // Actions' runs uploaded, and keeps each test that both failed and passed
 // on one commit. Two such commits in 14 days propose a Quarantine to the

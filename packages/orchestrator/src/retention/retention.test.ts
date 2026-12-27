@@ -88,6 +88,27 @@ describe("retention's job", () => {
     });
   });
 
+  it("deletes Competing Attempts, with their diffs and test output, after 90 days (Competing attempts PRD, FR-645)", async () => {
+    const before: Date[] = [];
+    const retention = createRetention({
+      settings: () => Promise.resolve(defaultRetentionSettings),
+      targets: {
+        ...recordingTargets().targets,
+        competingAttempts: (cutoff) => {
+          before.push(cutoff);
+          return Promise.resolve(3);
+        },
+      },
+      now: () => now,
+    });
+    const report = await retention.run();
+    expect(before).toEqual([new Date(now.getTime() - 90 * day)]);
+    expect(report.deleted.at(-1)).toMatchObject({
+      rule: "competingAttempts",
+      count: 3,
+    });
+  });
+
   it("uses the periods the Owner set, read afresh each run", async () => {
     const { calls, targets } = recordingTargets();
     let settings = defaultRetentionSettings;

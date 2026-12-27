@@ -6,6 +6,7 @@ import {
   type RepositoryClient,
 } from "@ai-office/github";
 import {
+  competeLabel,
   defaultIntakeIntervalSeconds,
   intakeLabel,
   pipelineLabels,
@@ -296,6 +297,16 @@ export function createIntake(options: IntakeOptions): Intake {
         await repository.ensureLabel(label);
       }
       labelled.add(floor.id);
+    }
+    // The label that picks an issue for Competing Attempts, once the Floor
+    // has them on (its PRD, FR-637).
+    const competeKey = `${floor.id}\n${competeLabel.name}`;
+    if (
+      (floor.competingAttempts?.mode ?? "off") !== "off" &&
+      !roleLabelled.has(competeKey)
+    ) {
+      await repository.ensureLabel(competeLabel);
+      roleLabelled.add(competeKey);
     }
     // The team may have changed since: a work Role new to it gets its
     // label. A Contractor's one-off Role gets none: no label gives it work.

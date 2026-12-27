@@ -192,7 +192,7 @@ function WorkScorecard(input: ScorecardWidgetsInput) {
   return (
     <ScorecardCard
       title="Scorecard: work, QA and docs"
-      description="How the work that ended in this range turned out: issues merged, Review Loop rounds until approval, QA rounds failed, stalls and failures, Premise Rounds given and how many ended without a second stall, hand-offs to you, your hand-backs (rounds you sent back to the coder, which count toward no Round Cap), merges that broke the default branch, mean Test Strength (the share of small breaks planted in its changes that its own tests noticed, before QA added any), Production Errors you said they caused, and what each merged issue cost. Work counts toward the Model that served it."
+      description="How the work that ended in this range turned out: issues merged, Review Loop rounds until approval, QA rounds failed, stalls and failures, Premise Rounds given and how many ended without a second stall, hand-offs to you, your hand-backs (rounds you sent back to the coder, which count toward no Round Cap), merges that broke the default branch, mean Test Strength (the share of small breaks planted in its changes that its own tests noticed, before QA added any), Production Errors you said they caused, Competing Attempts won and lost (a lost one is not a failure), and what each merged issue cost. Work counts toward the Model that served it."
       fetching={isFetching}
       controls={
         <ScorecardControls
@@ -262,6 +262,8 @@ function WorkScorecard(input: ScorecardWidgetsInput) {
               "Hand-backs from you",
               "Broke the default branch",
               "Mean Test Strength",
+              "Attempts won",
+              "Attempts lost",
               "Caused a Production Error",
               "Tokens an issue",
               "Cost an issue",
@@ -282,6 +284,8 @@ function WorkScorecard(input: ScorecardWidgetsInput) {
               item.meanTestStrength === null
                 ? dash
                 : percentFormat.format(item.meanTestStrength),
+              wholeFormat.format(item.attemptsWon),
+              wholeFormat.format(item.attemptsLost),
               wholeFormat.format(item.productionErrors),
               item.tokensPerMergedIssue === null
                 ? dash

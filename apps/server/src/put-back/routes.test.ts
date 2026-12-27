@@ -21,6 +21,7 @@ import {
   comboUpdateSchema,
   currencySettingsSchema,
   decisionModelSettingsSchema,
+  dependencyUpkeepSettingsSchema,
   floorSettingsSchema,
   gatewayRetrySettingsSchema,
   intakeSettingsSchema,
@@ -82,6 +83,10 @@ interface Setup {
 async function setUp(): Promise<Setup> {
   const github = createFakeGitHub();
   github.installRepository("adrianeyre/web-shop");
+  // What Dependency Upkeep is turned on for.
+  github.pushCommit("adrianeyre/web-shop", "main", {
+    files: { "package.json": "{}" },
+  });
   const bus = createEventBus({ store: memoryEventStore() });
   const server = await buildApp({
     logger: createLogger({ level: "silent", secrets: [] }),
@@ -551,6 +556,14 @@ const edits: Readonly<
         correctionsTime: "17:30",
         correctionsTokenCap: 50_000,
         alertSeverities: ["critical", "medium"],
+        competingAttempts: {
+          mode: "large",
+          attempts: 2,
+          models: [
+            { aiProvider: "Claude", model: "claude-opus-5-6" },
+            { aiProvider: "ChatGPT", model: "gpt-5.5" },
+          ],
+        },
         freshStartThreshold: 55,
         deployments: {
           workflow: "deploy.yml",
@@ -573,6 +586,13 @@ const edits: Readonly<
       },
     };
   },
+  dependencyUpkeep: () => ({
+    method: "PUT",
+    route: "/api/floors/:floorId/dependency-upkeep/settings",
+    url: "/api/floors/web-shop/dependency-upkeep/settings",
+    read: "/api/floors/web-shop/dependency-upkeep",
+    body: { enabled: true, day: 3, time: "17:30" },
+  }),
   activities: () => ({
     method: "PUT",
     route: "/api/floors/:floorId/activities",
@@ -640,6 +660,10 @@ const edits: Readonly<
         tokenCaps: { daily: 1_000, monthly: 2_000 },
         freshStartThreshold: 44,
         sizes: ["small"],
+        setups: {
+          small: { aiProvider: "Claude", model: "claude-sonnet-5-5" },
+        },
+        skills: ["tidy-code"],
         avatar: agentOf(setup, "review").avatar,
       },
     };
@@ -696,6 +720,7 @@ const fieldsOf: Partial<Record<PutBackPage, readonly string[]>> = {
   floor: Object.keys(floorSettingsSchema.shape).filter(
     (field) => field !== "defaultBranch",
   ),
+  dependencyUpkeep: Object.keys(dependencyUpkeepSettingsSchema.shape),
   agent: Object.keys(updateAgentRequestSchema.shape),
   communicationsAgent: Object.keys(
     updateCommunicationsAgentRequestSchema.shape,
@@ -718,8 +743,10 @@ const notPutBack: readonly string[] = [
   "PATCH /api/connections/:connectionId",
   "PATCH /api/floor-templates/:templateId",
   "PATCH /api/floors/:floorId/recurring-goals/:id",
+  "PATCH /api/floors/:floorId/campaigns/:id",
   "PATCH /api/github/connections/:connectionId",
   "PATCH /api/roles/:roleId",
+  "PATCH /api/runners/:id",
   "PATCH /api/skills/:skillId",
   "PUT /api/floors/:floorId/hooks/:id",
   "PUT /api/floors/:floorId/team/:role",

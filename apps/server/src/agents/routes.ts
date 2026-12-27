@@ -60,6 +60,8 @@ export const agentBody = (
     ...agent,
     model: modelOf(agent, defaults) ?? "",
     sizes: [...agent.sizes],
+    setups: agent.setups ?? {},
+    skills: agent.skills == null ? null : [...agent.skills],
     createdAt: agent.createdAt.toISOString(),
     leavingAt: agent.leavingAt?.toISOString() ?? null,
     contractor:
@@ -79,7 +81,10 @@ export const agentBody = (
 };
 
 /** Answers an `AgentError` or a `FloorError`; anything else is rethrown. */
-const sendAgentError = (reply: FastifyReply, error: unknown): FastifyReply => {
+export const sendAgentError = (
+  reply: FastifyReply,
+  error: unknown,
+): FastifyReply => {
   if (!(error instanceof AgentError)) {
     return sendFloorError(reply, error);
   }

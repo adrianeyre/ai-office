@@ -42,7 +42,7 @@ import { explorerSystem } from "./prompt.ts";
 import type { ExplorationStore } from "./store.ts";
 import { findingIssue, findingMarker, findingsNotice } from "./words.ts";
 
-// Exploratory QA (its PRD, FR-570 to FR-579; ADR 0038). Once QA passes a
+// Exploratory QA (its PRD, FR-570 to FR-579; ADR 0041). Once QA passes a
 // pull request on a Floor whose Owner turned this on, its head is run in a
 // container of its own, as a Preview is, and the QA Agent uses it. One at a
 // time in the Office, once for each head. Nothing waits for it, and what it

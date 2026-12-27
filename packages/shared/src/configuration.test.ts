@@ -29,6 +29,8 @@ const agent = (id: string, role: "manager" | "coder" | "reviewer") => ({
   tokenCaps: { daily: null, monthly: null },
   freshStartThreshold: null,
   sizes: ["small", "medium", "large"] as ("small" | "medium" | "large")[],
+  setups: {},
+  skills: null,
 });
 
 const floor = {

@@ -1,5 +1,5 @@
--- from: ea2b4491db978c29868c4762ff96b7ab6e1c8a3a67b4a0e6d67ca4561bf9d333
--- to: c17b639e56df9c8747c47d93a6b95a1a0596c64e72f27aaef98019fd3aeb129b
+-- from: 5ff69b9d3ceb2304166a7d9548fe92e0afc192f7ad14a29130c8bee0b511a5c3
+-- to: cc954aae9c1b912b80088bfe9384e4c0a93c0dda828fbf92d29cab60ca92ed78
 -- Test Strength, the Risk Score, Regression Budgets, Flaky Test Quarantine and
 -- Exploratory QA (issues #213 to #220, #237, #238 and #244).
 --

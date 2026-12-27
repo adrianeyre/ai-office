@@ -180,10 +180,11 @@ describe("I1-10 (H17): the compose comment claims sandboxes reach only the Gatew
       /the AI Gateway as app:3047 and nothing\s+#?\s*else of the\s+#?\s*stack/,
     );
     // Where it says a sandbox reaches nothing else of the stack, the
-    // compose file bears it out: since S2-3 (#233) the sandbox relay is
-    // the only service on the sandboxes' network, and the app is not.
+    // compose file bears it out: since S2-3 (#233) only the sandbox relay,
+    // and the sealed one of Coder Trials, are on the sandboxes' network,
+    // and the app is not.
     if (flat(compose).includes("nothing else of the stack")) {
-      expect(onSandboxes).toEqual(["sandbox-relay"]);
+      expect(onSandboxes).toEqual(["sandbox-relay", "sealed-relay"]);
     }
   });
 
@@ -192,7 +193,7 @@ describe("I1-10 (H17): the compose comment claims sandboxes reach only the Gatew
     // compose file has it. S2 (#193) confirmed 3045 and 1455 answered too
     // while the app was on the network; S2-3 (#233) took it off.
     const networks = flat(compose.slice(compose.indexOf("\nnetworks:")));
-    expect(onSandboxes).toEqual(["sandbox-relay"]);
+    expect(onSandboxes).toEqual(["sandbox-relay", "sealed-relay"]);
     expect(networks).not.toMatch(
       /a sandbox reaches the AI Gateway as app:3047/,
     );

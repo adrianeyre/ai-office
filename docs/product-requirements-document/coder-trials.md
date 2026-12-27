@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Proposed |
+| **Status** | Built: issues #232 to #236 (2026-12-27) |
 | **Label** | `prd:coder-trials` |
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

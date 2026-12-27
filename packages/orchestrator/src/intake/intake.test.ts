@@ -254,6 +254,26 @@ describe("issue intake", () => {
     expect(github.labels(blog)).toEqual([]);
   });
 
+  it("makes the compete label once the Floor has Competing Attempts on (Competing attempts PRD, FR-637)", async () => {
+    const { github, floors, intake } = await setUp();
+    const competes = () =>
+      github.labels(webShop).some(({ name }) => name === "compete");
+    await intake.poll();
+    expect(competes()).toBe(false);
+    await floors.updateSettings("web-shop", {
+      competingAttempts: {
+        mode: "picked",
+        attempts: 2,
+        models: [
+          { aiProvider: "Claude", model: "one" },
+          { aiProvider: "ChatGPT", model: "two" },
+        ],
+      },
+    });
+    await intake.poll();
+    expect(competes()).toBe(true);
+  });
+
   it("makes a work Role's role:<name> label again once a webhook says it was renamed", async () => {
     const github = createFakeGitHub();
     github.installRepository(webShop);

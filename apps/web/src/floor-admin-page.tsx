@@ -20,7 +20,13 @@ import {
 } from "@ai-office/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Archive, ClipboardList, MessageSquare, Wand } from "lucide-react";
+import {
+  Archive,
+  ClipboardList,
+  Files,
+  MessageSquare,
+  Wand,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
@@ -39,6 +45,7 @@ import { LoadingMessage } from "@/components/ui/spinner.tsx";
 import { selectClass } from "@/lib/utils.ts";
 
 import { postJson, readApiError, sendJson } from "./api.ts";
+import { CompetingAttemptsCard } from "./competing-attempts-card.tsx";
 import { FloorSecretsCard } from "./floor-secrets-card.tsx";
 import { FloorSkillsCard } from "./floor-skills-card.tsx";
 import { SaveAsTemplateCard } from "./floor-templates-page.tsx";
@@ -54,12 +61,16 @@ import {
 } from "./quality-settings.tsx";
 import { FlakyTestsCard } from "./flaky-tests-card.tsx";
 import { RiskLookBack } from "./risk-look-back.tsx";
+import { CoderTrialsCard } from "./coder-trials-card.tsx";
+import { ModelRecommendationsCard } from "./model-recommendations-card.tsx";
+import { BottleneckReportsCard } from "./bottleneck-reports-card.tsx";
 import { ReviewerTrialsCard } from "./reviewer-trials-card.tsx";
 import { DeploymentsCard } from "./deployments-card.tsx";
 import { OutcomeChecksCard } from "./outcome-checks-card.tsx";
 import { ProductionWatchCard } from "./production-watch-card.tsx";
 import { StagedRolloutsCard } from "./staged-rollouts-card.tsx";
 import { SecurityAlertsCard } from "./security-alerts-card.tsx";
+import { DependencyUpkeepCard } from "./dependency-upkeep-card.tsx";
 import {
   agentsQuery,
   floorQuery,
@@ -1163,6 +1174,15 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
                 The whiteboard: Plans and Batch history
               </Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link
+                to="/floors/$floorId/campaigns"
+                params={{ floorId: floor.id }}
+              >
+                <Files aria-hidden />
+                Campaigns: one change across many files
+              </Link>
+            </Button>
           </>
         }
         description={
@@ -1241,11 +1261,16 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <RecurringGoalsCard floor={floor} />
       <RequestInboxCard floor={floor} />
       <SecurityAlertsCard floor={floor} />
+      <DependencyUpkeepCard floor={floor} />
       <DeploymentsCard key={`deployments:${floor.id}`} floor={floor} />
       <ProductionWatchCard key={`production-watch:${floor.id}`} floor={floor} />
       <StagedRolloutsCard key={`staged-rollouts:${floor.id}`} floor={floor} />
       <OutcomeChecksCard key={`outcome-checks:${floor.id}`} floor={floor} />
       <ReviewerTrialsCard floor={floor} />
+      <CoderTrialsCard floor={floor} />
+      <ModelRecommendationsCard floor={floor} />
+      <BottleneckReportsCard floor={floor} />
+      <CompetingAttemptsCard floor={floor} />
       <SettingsPlace id="floor-skills">
         <FloorSkillsCard floor={floor} />
       </SettingsPlace>

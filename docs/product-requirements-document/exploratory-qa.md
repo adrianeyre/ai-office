@@ -8,7 +8,7 @@
 | **Date** | 2026-12-27 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
 | **Outline** | [Later features: waves 2 to 4](./later-features-waves-2-to-4.md), section 8 |
-| **ADR** | [0038](../architectural-decision-record/0038-exploratory-qa-chooses-actions-and-ai-office-performs-them.md) |
+| **ADR** | [0041](../architectural-decision-record/0041-exploratory-qa-chooses-actions-and-ai-office-performs-them.md) |
 | **Glossary** | [`GLOSSARY.md`](../../GLOSSARY.md): Exploratory QA, Preview |
 
 ## 1. Summary
@@ -47,7 +47,7 @@ Settled on 2026-12-27:
 - **FR-570 (the setting):** off on every Floor until its Owner turns it on, with its time limit (5 to 60 minutes, 15 by default) and token limit (200,000 by default). It needs a QA Agent and the Start command and Port that Previews use. Floor Settings says which is missing.
 - **FR-571 (when):** once QA passes, once for each head commit, one at a time in the Office. The pull request moves on meanwhile, and nothing waits for it.
 - **FR-572 (only the Preview):** the head runs in a container of its own, as a Preview does ([ADR 0025](../architectural-decision-record/0025-previews-are-served-from-a-domain-of-their-own.md)): no Gateway Key, no GitHub token, only the Floor Secrets ticked for **Preview**, and the same network rules. The browser runs in that container and refuses every address but the app's.
-- **FR-573 (what the Agent does):** its Model reads the page as text and chooses the next step from a fixed list: open a path, click, double-click, type, press a key, go back or reload. AI Office performs it. The Agent runs no command and no code of its own ([ADR 0038](../architectural-decision-record/0038-exploratory-qa-chooses-actions-and-ai-office-performs-them.md)).
+- **FR-573 (what the Agent does):** its Model reads the page as text and chooses the next step from a fixed list: open a path, click, double-click, type, press a key, go back or reload. AI Office performs it. The Agent runs no command and no code of its own ([ADR 0041](../architectural-decision-record/0041-exploratory-qa-chooses-actions-and-ai-office-performs-them.md)).
 - **FR-574 (limits):** it stops at its time limit or its token limit, whichever comes first, and when its Agent is paused at a Token Cap. What it found by then is kept.
 - **FR-575 (what counts):** something plain code can see: an uncaught error in the page, a server error (HTTP 500 to 599), a page that crashes or stops answering, or a page left blank.
 - **FR-576 (twice):** plain code repeats the steps twice, each time in a new browser session. Only a finding seen both times is reported.

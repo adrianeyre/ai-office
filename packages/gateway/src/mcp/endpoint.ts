@@ -156,6 +156,15 @@ export function registerMcpEndpoint(
     if (caller === undefined) {
       throw new Error("An MCP request reached its route unchecked.");
     }
+    // A Coder Trial's attempt has no MCP Servers (FR-467).
+    if (caller.kind === "agent" && caller.sealed !== undefined) {
+      return refuse(
+        reply,
+        403,
+        mcpErrorCodes.invalidRequest,
+        "There are no MCP Servers here.",
+      );
+    }
     let body: unknown;
     try {
       body = JSON.parse(

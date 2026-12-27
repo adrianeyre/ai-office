@@ -275,6 +275,15 @@ async function configure(source: Office): Promise<void> {
     }),
   ).toBe("created");
   await floors.updateSettings("web-shop", {
+    // Competing attempts PRD, FR-637.
+    competingAttempts: {
+      mode: "large",
+      attempts: 2,
+      models: [
+        { aiProvider: "Claude", model: "claude-opus-5-6" },
+        { aiProvider: "ChatGPT", model: "gpt-5.5" },
+      ],
+    },
     // The Owner renamed it (FR-7); its id stays.
     name: "Storefront",
     setupCommand: "pnpm install",
@@ -387,6 +396,14 @@ async function configure(source: Office): Promise<void> {
       await stores.recurringGoals.create("web-shop", goal, at),
     ).toMatchObject({ name: goal.name });
   }
+  // Dependency Upkeep (its PRD, FR-649), turned on for one Floor.
+  await stores.dependencyUpkeep.setSettings({
+    floorId: "web-shop",
+    enabled: true,
+    day: 3,
+    time: "17:30",
+    nextRunAt: new Date("2026-10-14T16:30:00.000Z"),
+  });
   // The Owner's Hooks (FR-121): one any reviewer runs, one the coder
   // runs, turned off. Their runs are no part of the configuration.
   const migrationCheck = await stores.hooks.create(
@@ -746,6 +763,10 @@ const cases: Case[] = [
       expect(floor("web-shop")?.agents).toHaveLength(5);
       // Fresh Start thresholds (FR-86): the Floor's, and an Agent's own.
       expect(floor("web-shop")?.freshStartThreshold).toBe(90);
+      expect(floor("web-shop")?.competingAttempts).toMatchObject({
+        mode: "large",
+        models: [{ model: "claude-opus-5-6" }, { model: "gpt-5.5" }],
+      });
       // Owner-only Paths and the changed-lines limit (FR-122).
       expect(floor("web-shop")?.ownerOnlyPaths).toEqual([
         "src/auth/**",
@@ -783,6 +804,13 @@ const cases: Case[] = [
         },
       ]);
       expect(floor("blog")?.recurringGoals).toEqual([]);
+      // Dependency Upkeep's setting (its PRD, FR-649), once it was set.
+      expect(floor("web-shop")?.dependencyUpkeep).toEqual({
+        enabled: true,
+        day: 3,
+        time: "17:30",
+      });
+      expect(floor("blog")).not.toHaveProperty("dependencyUpkeep");
       expect(floor("blog")?.ownerOnlyPaths).toEqual([]);
       expect(floor("blog")?.changedLinesLimit).toBeNull();
       expect(

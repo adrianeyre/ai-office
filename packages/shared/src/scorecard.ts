@@ -107,6 +107,9 @@ export const scorecardRecordSchema = z.object({
    */
   breaksNoticed: count.nullable().default(null),
   breaksTried: count.nullable().default(null),
+  /** Its Competing Attempts chosen, and not (FR-646). */
+  attemptsWon: count.default(0),
+  attemptsLost: count.default(0),
   /** Production Errors the Owner said it caused (Production Watch, FR-459). */
   productionErrors: count.default(0),
   // What its requests on the issue used, with this Model.
@@ -180,6 +183,12 @@ export const scorecardWorkItemSchema = z.object({
    * any test; null when none was measured.
    */
   meanTestStrength: z.number().min(0).max(1).nullable().default(null),
+  /**
+   * Competing Attempts won and lost (its PRD, FR-646): a lost one is no
+   * failure, and its issue counts only for whoever carried it on.
+   */
+  attemptsWon: count.default(0),
+  attemptsLost: count.default(0),
   /** Production Errors the Owner said they caused (FR-459). */
   productionErrors: count.default(0),
   tokens: count,

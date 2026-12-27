@@ -175,6 +175,8 @@ const cases: Case[] = [
           createdAt: expect.any(Date) as unknown,
           leavingAt: null,
           sizes: ["small", "medium", "large"],
+          setups: {},
+          skills: null,
           contractor: null,
         });
         expect(agent.role === "coder" ? ["Adrian"] : agentNames).toContain(

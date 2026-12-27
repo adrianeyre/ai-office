@@ -15,6 +15,7 @@ import { createFakeGitHub, type FakeGitHub } from "@ai-office/github/testing";
 import {
   defaultQualitySettings,
   defaultAlertSeverities,
+  defaultCompetingAttempts,
   floorErrorCodes,
 } from "@ai-office/shared";
 import { describe, expect, it } from "vitest";
@@ -121,6 +122,7 @@ const cases: Case[] = [
         correctionsTime: "09:00",
         correctionsTokenCap: null,
         alertSeverities: ["critical", "high"],
+        competingAttempts: { mode: "off", attempts: 2, models: [] },
         deployments: null,
         productionWatch: null,
         stagedRollouts: null,
@@ -565,6 +567,7 @@ describe("Floors, kept in Postgres 18", () => {
         correctionsTime: "09:00",
         correctionsTokenCap: null,
         alertSeverities: [...defaultAlertSeverities],
+        competingAttempts: defaultCompetingAttempts,
         deployments: null,
         productionWatch: null,
         stagedRollouts: null,

@@ -26,6 +26,7 @@ import { useCallback, useEffect } from "react";
 import { z } from "zod";
 
 import { ActivityFeedPage } from "./activity-feed.tsx";
+import { RunnersPage } from "./runners-page.tsx";
 import { ConnectionsPage } from "./connections-page.tsx";
 import { GoogleRedirectPage } from "./google-sign-in.tsx";
 import { DocumentTitle, RouteTitle } from "./document-title.tsx";
@@ -73,6 +74,7 @@ import { PullRequestPage } from "./pull-request-page.tsx";
 import { TerminalPage } from "./terminal-page.tsx";
 import { OverviewPage, overviewSearchSchema } from "./overview-page.tsx";
 import { WhiteboardPage } from "./whiteboard.tsx";
+import { CampaignsPage } from "./campaigns-page.tsx";
 
 // Code-based routes. The setup and login pages stand alone; every other page
 // is in the app layout.
@@ -363,6 +365,35 @@ const whiteboardRoute = createRoute({
   },
 });
 
+/** The Campaigns page's search: the one whose board to show. */
+const campaignsSearchSchema = z.object({
+  campaign: z.coerce.number().int().positive().optional().catch(undefined),
+});
+
+const campaignsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/floors/$floorId/campaigns",
+  staticData: { title: "Campaigns" },
+  validateSearch: (search) => campaignsSearchSchema.parse(search),
+  component: function CampaignsRoute() {
+    const params: unknown = campaignsRoute.useParams();
+    const { floorId } = floorParamsSchema.parse(params);
+    const search: unknown = campaignsRoute.useSearch();
+    const { campaign } = campaignsSearchSchema.parse(search);
+    const navigate = campaignsRoute.useNavigate();
+    return (
+      <CampaignsPage
+        key={floorId}
+        floorId={floorId}
+        campaignId={campaign}
+        onCampaignChange={(next) => {
+          void navigate({ search: { campaign: next }, replace: true });
+        }}
+      />
+    );
+  },
+});
+
 /** Agent Settings' search: the Floor to show, or `lobby`; none for where the lift is. */
 const agentSettingsSearchSchema = z.object({
   floor: z.string().min(1).optional().catch(undefined),
@@ -543,6 +574,13 @@ const connectionsRoute = createRoute({
     const { connection } = connectionsSearchSchema.parse(search);
     return <ConnectionsPage connection={connection} />;
   },
+});
+
+const runnersRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/general-settings/runners",
+  staticData: { title: "Runners" },
+  component: RunnersPage,
 });
 
 /** What Google's redirect brings back after the consent screen (FR-91). */
@@ -980,6 +1018,7 @@ const routeTree = rootRoute.addChildren([
     apiKeysRoute,
     aiSettingsRoute,
     connectionsRoute,
+    runnersRoute,
     googleRedirectRoute,
     mcpServersRoute,
     mcpCatalogueRoute,
@@ -993,6 +1032,7 @@ const routeTree = rootRoute.addChildren([
     previewRoute,
     managerChatRoute,
     whiteboardRoute,
+    campaignsRoute,
     gatewayRoute,
     gatewayRequestRoute,
     analyticsRoute,

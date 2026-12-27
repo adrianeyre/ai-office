@@ -1,5 +1,11 @@
 import type { EventBus } from "@ai-office/events";
-import { aiProviders, anyAiProvider } from "@ai-office/shared";
+import {
+  aiProviders,
+  anyAiProvider,
+  setupFor,
+  type IssueSize,
+  type SizeSetup,
+} from "@ai-office/shared";
 
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import type { FloorStore } from "../floors/store.ts";
@@ -94,6 +100,30 @@ export function workingAgent(
         effort: null,
       };
 }
+
+/**
+ * `agent` with a Set-up in place of its own (Coder Trials PRD, FR-474). An
+ * effort means nothing to another AI Provider.
+ */
+export const withSetup = (
+  agent: AgentRecord,
+  setup: SizeSetup | undefined,
+): AgentRecord =>
+  setup === undefined
+    ? agent
+    : {
+        ...agent,
+        aiProvider: setup.aiProvider,
+        modelOverride: setup.model,
+        effort: setup.aiProvider === agent.aiProvider ? agent.effort : null,
+        extraInstructions: setup.instructions ?? agent.extraInstructions,
+        skills:
+          setup.skills === undefined ? (agent.skills ?? null) : setup.skills,
+      };
+
+const hasSetups = ({ setups }: AgentRecord): boolean =>
+  setups !== undefined && Object.keys(setups).length > 0;
+
 /** The AI Provider and Model an Agent on any AI Provider was given. */
 interface Pin {
   readonly aiProvider: string;
@@ -124,9 +154,15 @@ export interface WorkingAgentStoreOptions {
   /** The work queue, whose running work puts its Agents at work. */
   readonly work?: {
     active(): Promise<
-      readonly Pick<WorkItem, "floorId" | "status" | "agentId" | "stage">[]
+      readonly (Pick<WorkItem, "floorId" | "status" | "agentId" | "stage"> &
+        Partial<Pick<WorkItem, "issue">>)[]
     >;
   };
+  /** An issue's Size, for Agents with a Set-up for it (FR-474). */
+  readonly sizeOf?: (
+    floorId: string,
+    issue: number,
+  ) => Promise<IssueSize | null>;
   /** The Floors, for their required reviewers (FR-27). */
   readonly floors?: Pick<FloorStore, "get">;
   /**
@@ -145,7 +181,7 @@ export interface WorkingAgentStoreOptions {
  * begins, so its sandbox's agent tool, its Gateway Key and its Context
  * Usage agree throughout; its next task is given one afresh. While idle,
  * it is given one afresh at every read. Storing an Agent keeps its stored
- * AI Provider, Model and effort: the flows change other things (pausing
+ * AI Provider, Model, effort, instructions and Skills: the flows change other things (pausing
  * it, say), never those.
  */
 export function workingAgentStore(
@@ -210,10 +246,51 @@ export function workingAgentStore(
     return busy;
   };
 
+  /**
+   * The team, each Agent in the middle of an issue with its Set-up for that
+   * issue's Size, if it has one: its sandbox, its Gateway Key and its
+   * Context Usage all read it here, so they agree.
+   */
+  const withSetups = async (floorId: string): Promise<AgentRecord[]> => {
+    const team = await store.list(floorId);
+    if (
+      work === undefined ||
+      options.sizeOf === undefined ||
+      !team.some(hasSetups)
+    ) {
+      return team;
+    }
+    const floor = await floors?.get(floorId);
+    const running = (await work.active()).filter(
+      (item) => item.floorId === floorId && item.status === "running",
+    );
+    return Promise.all(
+      team.map(async (agent) => {
+        if (!hasSetups(agent)) {
+          return agent;
+        }
+        const item = running.find((each) =>
+          agentsAtWork(floor ?? { id: floorId, requiredReviewerAgentIds: [] }, [
+            each,
+          ]).has(agent.id),
+        );
+        return item?.issue === undefined
+          ? agent
+          : withSetup(
+              agent,
+              setupFor(
+                agent.setups,
+                await options.sizeOf?.(floorId, item.issue),
+              ),
+            );
+      }),
+    );
+  };
+
   return {
     ...store,
     async list(floorId) {
-      const team = await store.list(floorId);
+      const team = await withSetups(floorId);
       if (!team.some(({ aiProvider }) => aiProvider === anyAiProvider)) {
         return team;
       }
@@ -258,12 +335,15 @@ export function workingAgentStore(
         ({ id }) => id === agent.id,
       );
       return store.update(
-        stored?.aiProvider === anyAiProvider
+        stored !== undefined &&
+          (stored.aiProvider === anyAiProvider || hasSetups(stored))
           ? {
               ...agent,
               aiProvider: stored.aiProvider,
               modelOverride: stored.modelOverride,
               effort: stored.effort,
+              extraInstructions: stored.extraInstructions,
+              ...(stored.skills === undefined ? {} : { skills: stored.skills }),
             }
           : agent,
       );

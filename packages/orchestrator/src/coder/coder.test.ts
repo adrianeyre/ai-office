@@ -47,7 +47,7 @@ import { createSandboxRunner, type SandboxRunner } from "../sandbox/runner.ts";
 import { memoryStores } from "../stores.ts";
 import { createWorkQueue, type WorkQueue } from "../work/queue.ts";
 import { memoryWorkQueueStore, type WorkItem } from "../work/store.ts";
-import { createCoderFlow } from "./coder.ts";
+import { createCoderFlow, type CoderFlowOptions } from "./coder.ts";
 
 // The coder flow end to end (PRD §5 scenario 2, FR-18, FR-19, FR-21,
 // FR-68 to FR-70): the Owner labels an issue, intake queues it, the
@@ -94,6 +94,8 @@ async function setUp(
     readonly runner?: (runner: SandboxRunner) => SandboxRunner;
     /** The Batches handed over "in one PR" (ADR 0010). */
     readonly batchBranches?: BatchBranches;
+    /** Told of each issue's work as it is pushed (Dependency Upkeep). */
+    readonly delivered?: CoderFlowOptions["delivered"];
   } = {},
 ): Promise<Setup> {
   const root = await mkdtemp(join(tmpdir(), "ai-office-coder-"));
@@ -176,6 +178,9 @@ async function setUp(
       progress,
       queue: reviews,
       capPaused: (agentId) => paused.has(agentId),
+      ...(options.delivered === undefined
+        ? {}
+        : { delivered: options.delivered }),
       ...(options.batchBranches === undefined
         ? {}
         : { batchBranches: options.batchBranches }),
@@ -392,6 +397,37 @@ describe("the coder flow", () => {
         url: pull?.htmlUrl,
       }),
     );
+  });
+
+  it("tells who asked what it delivered, before its review, and goes on when they fail", async () => {
+    const told: unknown[] = [];
+    const using: { fake?: FakeGitHub } = {};
+    setup = await setUp(works, {
+      delivered: async (work) => {
+        const issue = await using.fake
+          ?.repository(repository)
+          .getIssue(work.issue);
+        told.push({
+          ...work,
+          reviewed: issue?.labels.includes("needs-review"),
+        });
+        throw new Error("It could not be written.");
+      },
+    });
+    using.fake = setup.fake;
+    await labelAnIssue(setup);
+    expect(told).toEqual([
+      {
+        floorId: "web-shop",
+        issue: 1,
+        pullRequest: 2,
+        text: "Done.",
+        reviewed: false,
+      },
+    ]);
+    expect(
+      (await setup.fake.repository(repository).getIssue(1)).labels,
+    ).toContain("needs-review");
   });
 
   it("asks the Agent with the issue, the Floor's settings and the commit rules, and no credential", async () => {

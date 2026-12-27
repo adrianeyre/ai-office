@@ -1,10 +1,12 @@
 import { agents, roles, schemaMeta, type Database } from "@ai-office/db";
 import {
+  agentSetupsSchema,
   avatarSchema,
   contractorKinds,
   sameAvatar,
   stages,
   issueSizes,
+  type AgentSetups,
   type Avatar,
   type ContractorKind,
   type IssueSize,
@@ -91,6 +93,13 @@ export interface AgentRecord {
    * all three by default.
    */
   readonly sizes: readonly IssueSize[];
+  /**
+   * Its Set-ups for issues of some Sizes (Coder Trials PRD, FR-474), which
+   * `workingAgentStore` gives it while it works one; none when absent.
+   */
+  readonly setups?: AgentSetups;
+  /** The Skills it has, of its Role's; every one when null or absent. */
+  readonly skills?: readonly string[] | null;
 }
 
 /** What adding an Agent did: added it, or found what was in the way. */
@@ -179,6 +188,8 @@ const configOf = (agent: AgentRecord) => ({
   tokenCaps: agent.tokenCaps,
   freshStartThreshold: agent.freshStartThreshold,
   sizes: [...agent.sizes],
+  setups: agent.setups ?? {},
+  skills: agent.skills == null ? null : [...agent.skills],
   avatar: agent.avatar,
 });
 
@@ -367,6 +378,8 @@ const toRecord = (
   tokenCaps: { daily: row.dailyTokenCap, monthly: row.monthlyTokenCap },
   freshStartThreshold: row.freshStartThreshold,
   sizes: issueSizes.filter((size) => row.sizes.includes(size)),
+  setups: agentSetupsSchema.parse(row.setups),
+  skills: row.skills,
   createdAt: row.createdAt,
   leavingAt: row.leavingAt,
   contractor: contractorOf(
@@ -392,6 +405,8 @@ export const agentRow = (agent: AgentRecord): typeof agents.$inferInsert => ({
   monthlyTokenCap: agent.tokenCaps.monthly,
   freshStartThreshold: agent.freshStartThreshold,
   sizes: [...agent.sizes],
+  setups: agent.setups ?? {},
+  skills: agent.skills == null ? null : [...agent.skills],
   createdAt: agent.createdAt,
   leavingAt: agent.leavingAt,
   contractorKind: agent.contractor?.kind ?? null,

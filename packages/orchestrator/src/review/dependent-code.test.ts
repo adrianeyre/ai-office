@@ -3,6 +3,8 @@ import type { AddressInfo } from "node:net";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createCodeMap } from "../code-map/code-map.ts";
+import { memoryCodeMapStore } from "../code-map/store.ts";
 import {
   formatDependentCode,
   type DependentCode,
@@ -391,4 +393,72 @@ describe("formatting Dependent Code", () => {
       shown: 1,
     });
   });
+});
+
+describe("with the Code Map", () => {
+  it("falls back to text when the map takes too long, in half the time left", async () => {
+    setup = await searchedRepository({
+      "src/use.ts": 'import { total } from "./total";\ntotal();\n',
+    });
+    const told: string[] = [];
+    const found = await setup.find(
+      { "src/total.ts": "+export function total() {}" },
+      { floorId: "web-shop" },
+      {
+        timeoutMs: 20_000,
+        codeMap: {
+          usesOf: ({ signal }) =>
+            new Promise((_, reject) => {
+              signal.addEventListener("abort", () => {
+                reject(signal.reason as Error);
+              });
+            }),
+        },
+        onFallback: (_, floorId) => told.push(floorId),
+      },
+    );
+    expect(searched(found)).toMatchObject([{ name: "total", matches: 2 }]);
+    expect(found).toMatchObject({
+      notes: [
+        "The Code Map could not be used, so every match is by text: it took too long",
+      ],
+    });
+    expect(told).toEqual(["web-shop"]);
+  }, 40_000);
+
+  it("searches as text for a name another language declares too", async () => {
+    const given = await searchedRepository({
+      "src/use.ts": 'import { total } from "./total";\ntotal();\n',
+      "tools/bill.py": "total()\n",
+      "web/page.vue": "<script>total()</script>\n",
+    });
+    setup = given;
+    const options = {
+      codeMap: createCodeMap({ store: memoryCodeMapStore() }),
+    };
+    const paths = async (patches: Readonly<Record<string, string>>) =>
+      searched(
+        await given.find(patches, { floorId: "web-shop" }, options),
+      ).flatMap(({ lines }) => lines.map(({ path }) => path));
+    expect(
+      await paths({ "src/total.ts": "+export function total() {}" }),
+    ).toEqual(["src/use.ts", "src/use.ts", "web/page.vue"]);
+    expect(
+      await paths({
+        "src/total.ts": "+export function total() {}",
+        "tools/total.py": "+def total():",
+      }),
+    ).toContain("tools/bill.py");
+    // The files, for the Risk Score, whichever way each was searched.
+    expect(
+      await given.find(
+        {
+          "src/total.ts": "+export function total() {}",
+          "src/basket.ts": "+export function basket() {}",
+        },
+        { floorId: "web-shop" },
+        options,
+      ),
+    ).toMatchObject({ files: 2 });
+  }, 60_000);
 });

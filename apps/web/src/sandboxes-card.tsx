@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 
 import { getJson, readApiError, sendJson } from "./api.ts";
+import { AppLink } from "./app-link.tsx";
 import { sessionQuery } from "./session.ts";
 
 /** The office-wide sandbox limit (`GET /api/office/sandboxes`). */
@@ -147,6 +148,10 @@ export function SandboxesCard() {
           </p>
         )}
         {settings !== undefined && <SandboxesForm settings={settings} />}
+        <p className="mt-4 text-sm">
+          <AppLink href="/general-settings/runners">Runners</AppLink>: your
+          other machines, which add to this limit.
+        </p>
       </CardContent>
     </Card>
   );

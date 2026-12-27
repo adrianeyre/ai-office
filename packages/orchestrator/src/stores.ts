@@ -193,10 +193,45 @@ import {
   type RequestInboxStore,
 } from "./request-inbox/store.ts";
 import {
+  databaseCoderTrialStore,
+  memoryCoderTrialStore,
+  type CoderTrialStore,
+} from "./coder-trials/store.ts";
+import {
+  databaseBottleneckReportStore,
+  memoryBottleneckReportStore,
+  type BottleneckReportStore,
+} from "./bottleneck-reports/store.ts";
+import {
+  databaseCodeMapStore,
+  memoryCodeMapStore,
+  type CodeMapStore,
+} from "./code-map/store.ts";
+import {
+  databaseCompetitionStore,
+  memoryCompetitionStore,
+  type CompetitionStore,
+} from "./competing-attempts/store.ts";
+import {
+  databaseCampaignStore,
+  memoryCampaignStore,
+  type CampaignStore,
+} from "./campaigns/store.ts";
+import {
+  databaseDependencyUpkeepStore,
+  memoryDependencyUpkeepStore,
+  type DependencyUpkeepStore,
+} from "./dependency-upkeep/store.ts";
+import {
   databaseReviewerTrialStore,
   memoryReviewerTrialStore,
   type ReviewerTrialStore,
 } from "./reviewer-trials/store.ts";
+import {
+  databaseRunnerStore,
+  memoryRunnerStore,
+  type RunnerStore,
+} from "./runners/store.ts";
 import {
   databaseHookStore,
   memoryHookStore,
@@ -378,6 +413,18 @@ export interface OfficeStores {
   /** The Request Inbox's issues the Owner adopted or dismissed (FR-358). */
   readonly requestInbox: RequestInboxStore;
   readonly reviewerTrials: ReviewerTrialStore;
+  readonly coderTrials: CoderTrialStore;
+  /** Each Floor's weekly Bottleneck Reports (FR-626). */
+  readonly bottleneckReports: BottleneckReportStore;
+  /** The Code Map of each Floor's repository (Code Map PRD, FR-629). */
+  readonly codeMap: CodeMapStore;
+  /** Competing Attempts and what each did (its PRD, FR-645). */
+  readonly competitions: CompetitionStore;
+  /** Each Floor's Dependency Upkeep and its runs. */
+  readonly dependencyUpkeep: DependencyUpkeepStore;
+  /** Each Floor's Campaigns, their Places and groups. */
+  readonly campaigns: CampaignStore;
+  readonly runners: RunnerStore;
   /** Office Search's index (Office search PRD, FR-360). */
   readonly search: OfficeSearchStore;
   /** Each Floor's Hooks and their runs (Guidelines PRD, FR-118 to FR-121). */
@@ -388,9 +435,9 @@ export interface OfficeStores {
   readonly visualEvidence: VisualEvidenceStore;
   /** Each pull request's Test Strength, Risk Score and Regression Budgets. */
   readonly quality: QualityStore;
-  /** Each Floor's flaky tests and their Quarantines (ADR 0037). */
+  /** Each Floor's flaky tests and their Quarantines (ADR 0040). */
   readonly flakyTests: FlakyTestStore;
-  /** What Exploratory QA found in each pull request (ADR 0038). */
+  /** What Exploratory QA found in each pull request (ADR 0041). */
   readonly explorations: ExplorationStore;
   /** Each pull request's latest Preview (Seeing the change PRD). */
   readonly previews: PreviewStore;
@@ -488,6 +535,13 @@ export const databaseStores = (db: Database): OfficeStores => ({
   securityAlerts: databaseSecurityAlertStore(db),
   requestInbox: databaseRequestInboxStore(db),
   reviewerTrials: databaseReviewerTrialStore(db),
+  coderTrials: databaseCoderTrialStore(db),
+  bottleneckReports: databaseBottleneckReportStore(db),
+  codeMap: databaseCodeMapStore(db),
+  competitions: databaseCompetitionStore(db),
+  dependencyUpkeep: databaseDependencyUpkeepStore(db),
+  campaigns: databaseCampaignStore(db),
+  runners: databaseRunnerStore(db),
   search: databaseOfficeSearchStore(db),
   hooks: databaseHookStore(db),
   scorecards: databaseScorecardStore(db),
@@ -603,6 +657,13 @@ export function memoryStores(): OfficeStores & {
     securityAlerts: memorySecurityAlertStore(),
     requestInbox: memoryRequestInboxStore(),
     reviewerTrials: memoryReviewerTrialStore(),
+    coderTrials: memoryCoderTrialStore(),
+    bottleneckReports: memoryBottleneckReportStore(),
+    codeMap: memoryCodeMapStore(),
+    competitions: memoryCompetitionStore(),
+    dependencyUpkeep: memoryDependencyUpkeepStore(),
+    campaigns: memoryCampaignStore(),
+    runners: memoryRunnerStore(),
     search: memoryOfficeSearchStore({
       floors,
       managerChat,

@@ -204,6 +204,11 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "Which severities of GitHub's alerts are filed as issues.",
   ),
   onFloor(
+    "dependency-upkeep",
+    "Dependency Upkeep",
+    "One pull request of tested upgrades a week, which you merge.",
+  ),
+  onFloor(
     "deployments",
     "Deployments",
     "The workflow and Environments this Floor deploys with.",
@@ -227,6 +232,26 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "reviewer-trials",
     "Reviewer trials",
     "Known Bugs, and comparing reviewer Models over them.",
+  ),
+  onFloor(
+    "coder-trials",
+    "Coder trials",
+    "Trying another Model, instructions or Skills for a coder on finished issues.",
+  ),
+  onFloor(
+    "model-recommendations",
+    "Model Recommendations",
+    "Cheaper Models that do an Agent's work well enough, for each Size.",
+  ),
+  onFloor(
+    "bottleneck-reports",
+    "Bottleneck Reports",
+    "Where issues wait each week, and one suggested change.",
+  ),
+  onFloor(
+    "competing-attempts",
+    "Competing Attempts",
+    "Which issues several Models each try first, and how the last ones went.",
   ),
   onFloor(
     "floor-skills",
@@ -314,6 +339,11 @@ export const officeSettingsCatalogue: readonly CataloguedSetting[] = [
     "Sandboxes",
     "How many run at once, and what each may use.",
   ),
+  {
+    name: "Runners",
+    description: "Your other machines that run sandboxes: add or remove one.",
+    path: "/general-settings/runners",
+  },
   on(
     general,
     "previews",

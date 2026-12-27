@@ -27,6 +27,8 @@ const exemptions: Readonly<Record<string, RouteAccess>> = {
   "POST /api/login": "sign-in",
   // The second step of a sign-in with TOTP on; it needs the challenge
   // cookie that a right password starts.
+  // A Runner swaps the Owner's code, which works once, for its key.
+  "POST /api/runner/enrol": "sign-in",
   "POST /api/login/totp": "sign-in",
   "POST /api/login/api-key": "sign-in",
   // Signing in with a Passkey (FR-398): the first gives a challenge, the
