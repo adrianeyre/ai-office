@@ -696,4 +696,61 @@ describe("a Backup from an older version", () => {
       });
     },
   );
+
+  // Backups those releases made themselves, with fixtures/make-backup.ts:
+  // the first that made any, and one from before the latest migrations. Add
+  // one whenever a release changes what a Backup's file holds.
+  for (const release of ["2.8.0", "2.11.1"]) {
+    postgresTest(
+      `made by AI Office ${release} is restored, and migrated by this version's own migrations`,
+      async ({ postgresServer }) => {
+        const target = await newInstall(postgresServer);
+        await disconnected(target, async () => {
+          await expect(
+            restore(
+              optionsFor(
+                target.url,
+                fileURLToPath(
+                  new URL(
+                    `fixtures/release-${release}.aiobackup`,
+                    import.meta.url,
+                  ),
+                ),
+              ),
+            ),
+          ).resolves.toMatchObject({ migrates: true, differentKey: false });
+          const started = connect(target.url);
+          try {
+            // As AI Office does as it starts: it also compares the result
+            // with a new install's schema.
+            await expect(applySchema(started.db)).resolves.toMatchObject({
+              action: "migrated",
+            });
+            const { rows } = await started.pool.query<{
+              floor: string;
+              agent: string;
+              account: string;
+              credential: string;
+            }>(
+              `SELECT f.repository AS floor, a.name AS agent,
+                 c.id AS account, c.credential
+               FROM floors f, agents a, ai_accounts c
+               WHERE a.floor_id = f.id`,
+            );
+            expect(rows).toMatchObject([{ floor: "owner/web", agent: "Ada" }]);
+            expect(
+              rows.map(({ account, credential }) =>
+                encryptor.decrypt(
+                  credential,
+                  `ai_account.credential:${account}`,
+                ),
+              ),
+            ).toEqual([accountKey]);
+          } finally {
+            await started.close();
+          }
+        });
+      },
+    );
+  }
 });

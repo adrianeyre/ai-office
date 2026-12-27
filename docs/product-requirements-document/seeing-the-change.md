@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Planned |
+| **Status** | Built: both releases, issues #128 to #133 (2026-12-26) |
 | **Label** | `prd:seeing-the-change` |
 | **Date** | 2026-12-26 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
