@@ -13,7 +13,10 @@ import type { OutcomeRecord } from "./store.ts";
 // What Outcome Checks say (their PRD, FR-519 to FR-523). A result is the
 // figure against the target, and every one says that it shows no cause.
 
-interface Floor { readonly id: string; readonly name: string }
+interface Floor {
+  readonly id: string;
+  readonly name: string;
+}
 type Said = Pick<OutcomeRecord, "title" | "outcome">;
 
 /** The figures and the target, in words: `52% before, 63% now, …`. */

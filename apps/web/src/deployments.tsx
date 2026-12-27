@@ -43,8 +43,13 @@ export const deploymentsQuery = (floorId: string) =>
   queryOptions({
     queryKey: key(floorId),
     queryFn: () => getJson(url(floorId), floorDeploymentsSchema),
-    // Where a run has got to on GitHub is in no event.
-    refetchInterval: ({ state }) => (isUnderWay(state.data) ? 15_000 : false),
+    // Where a run, or the checks on a commit, have got to is in no event.
+    refetchInterval: ({ state }) =>
+      isUnderWay(state.data)
+        ? 15_000
+        : state.data?.configured === true
+          ? 60_000
+          : false,
   });
 
 export const mergedIssuesQuery = (floorId: string) =>
@@ -60,6 +65,8 @@ export function useLiveDeployments(floorId: string): void {
       floorId,
       types: [
         ...deploymentEventTypes,
+        // A commit is ready for production.
+        "notice.raised",
         "pull_request.merged",
         "merge_watch.green",
         "merge_watch.broken",

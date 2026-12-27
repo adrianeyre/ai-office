@@ -17,6 +17,7 @@
     "@ai-office/events": "workspace:*",
     "@ai-office/github": "workspace:*",
     "@ai-office/mcp-testing": "workspace:*",
+    "@ai-office/orchestrator": "workspace:*",
     "@ai-office/server": "workspace:*",
     "@ai-office/shared": "workspace:*",
     "@axe-core/playwright": "^4.14.0",
