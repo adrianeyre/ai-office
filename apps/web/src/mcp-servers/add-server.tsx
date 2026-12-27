@@ -1,5 +1,6 @@
 import {
   addMcpServerRequestSchema,
+  isEmptyMcpAdvanced,
   mcpBlankProblem,
   mcpCatalogueUrl,
   mcpServerAddedSchema,
@@ -22,6 +23,12 @@ import { selectClass } from "@/lib/utils.ts";
 import { browser, sendJson } from "../api.ts";
 import { OwnerProofFields, useOwnerProof } from "../owner-proof.tsx";
 import { sessionQuery } from "../session.ts";
+import {
+  advancedInputOf,
+  AdvancedFields,
+  AdvancedSection,
+  emptyAdvancedDraft,
+} from "./advanced.tsx";
 import { CopyText } from "./copy-text.tsx";
 import { mcpOverviewQuery, readMcpError } from "./queries.ts";
 import { hostOf, SignInAt } from "./sign-in-at.tsx";
@@ -154,6 +161,7 @@ function AddForm({
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [details, setDetails] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [advanced, setAdvanced] = useState(emptyAdvancedDraft);
 
   const add = async () => {
     setDetails(undefined);
@@ -180,6 +188,11 @@ function AddForm({
       setProblems([`Say that you know ${signInAt}, or choose another server.`]);
       return;
     }
+    const more = advancedInputOf(advanced);
+    if ("problems" in more) {
+      setProblems(more.problems);
+      return;
+    }
     const request: AddMcpServerRequest = {
       name,
       service: entry?.id ?? null,
@@ -197,6 +210,7 @@ function AddForm({
                   : {}),
                 ...(signInAt === undefined ? {} : { signInAt }),
               },
+      ...(isEmptyMcpAdvanced(more.input) ? {} : { advanced: more.input }),
     };
     const parsed = addMcpServerRequestSchema.safeParse(request);
     if (!parsed.success) {
@@ -436,6 +450,11 @@ function AddForm({
       {auth === "oauth" && signInAt !== undefined && (
         <SignInAt host={signInAt} agreed={agreed} onAgree={setAgreed} />
       )}
+      <AdvancedSection draft={advanced}>
+        <div className="rounded-lg border p-3">
+          <AdvancedFields draft={advanced} onChange={setAdvanced} />
+        </div>
+      </AdvancedSection>
       <OwnerProofFields
         id={`${id}-proof`}
         reason="AI Office will use the service as you, so confirm it with the password you sign in with."

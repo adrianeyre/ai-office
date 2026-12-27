@@ -1,4 +1,5 @@
 import {
+  mcpAccessRequests,
   mcpCalls,
   mcpServerAccess,
   mcpServers,
@@ -45,6 +46,8 @@ export interface McpServerRecord {
   readonly refreshToken: string | null;
   readonly tokenExpiresAt: Date | null;
   readonly oauth: McpOAuth | null;
+  /** Sealed: its Advanced Configuration as JSON; null for none. */
+  readonly advanced: string | null;
   readonly paused: boolean;
   readonly protocolVersion: string | null;
   readonly state: McpStoredState;
@@ -84,6 +87,19 @@ export interface McpAccessRecord {
   readonly serverId: string;
   readonly caller: McpCallerRef;
   readonly createdAt: Date;
+}
+
+/** An Agent's request to use a server (MCP Servers PRD, §6.8). */
+export interface McpAccessRequestRecord {
+  readonly id: string;
+  readonly serverId: string;
+  readonly agentId: string;
+  readonly reason: string;
+  readonly status: "waiting" | "accepted" | "declined" | "withdrawn";
+  readonly noticeId: string | null;
+  readonly createdAt: Date;
+  readonly answeredAt: Date | null;
+  readonly answeredBy: string | null;
 }
 
 export interface McpCallRecord {
@@ -163,6 +179,25 @@ export interface McpServerStore {
     allowed: boolean,
     at: Date,
   ): Promise<boolean>;
+  /** Adds a waiting request, unless the Agent has one for that server. */
+  addAccessRequest(
+    request: McpAccessRequestRecord,
+  ): Promise<"added" | "waiting">;
+  setAccessRequestNotice(id: string, noticeId: string): Promise<void>;
+  /** Every request that waits for the Owner. */
+  waitingAccessRequests(): Promise<McpAccessRequestRecord[]>;
+  /** The Agent's last request for a server that the Owner declined. */
+  lastDeclined(
+    serverId: string,
+    agentId: string,
+  ): Promise<McpAccessRequestRecord | undefined>;
+  /** Ends a waiting request; false when it no longer waited. */
+  endAccessRequest(
+    id: string,
+    status: Exclude<McpAccessRequestRecord["status"], "waiting">,
+    at: Date,
+    by: string | null,
+  ): Promise<boolean>;
   addCall(call: McpCallRecord): Promise<void>;
   updateCall(id: string, changes: McpCallChanges): Promise<void>;
   /** A server's calls, newest first; one caller's, if given. */
@@ -174,7 +209,10 @@ export interface McpServerStore {
   callSummaries(): Promise<McpCallSummary[]>;
   /** Calls still waiting for the Owner, as left when AI Office stopped. */
   waitingCalls(): Promise<McpCallRecord[]>;
-  /** Retention: deletes calls from before `before`; how many. */
+  /**
+   * Retention: deletes calls from before `before`, and requests for access
+   * answered before it; how many.
+   */
   deleteCallsBefore(before: Date): Promise<number>;
 }
 
@@ -187,6 +225,7 @@ export function memoryMcpServerStore(): McpServerStore {
   const tools = new Map<string, McpToolRecord>();
   const access = new Map<string, McpAccessRecord>();
   const calls = new Map<string, McpCallRecord>();
+  const requests = new Map<string, McpAccessRequestRecord>();
   const toolKey = (serverId: string, name: string) => `${serverId}\0${name}`;
   const accessKey = (serverId: string, caller: McpCallerRef) =>
     `${serverId}\0${mcpCallerKey(caller)}`;
@@ -239,6 +278,11 @@ export function memoryMcpServerStore(): McpServerStore {
           access.delete(key);
         }
       }
+      for (const [key, { serverId }] of requests) {
+        if (serverId === id) {
+          requests.delete(key);
+        }
+      }
       return Promise.resolve(copy(kept));
     },
     tools: (serverId) =>
@@ -280,6 +324,54 @@ export function memoryMcpServerStore(): McpServerStore {
         access.delete(key);
       }
       return Promise.resolve(had !== allowed);
+    },
+    addAccessRequest(request) {
+      if (
+        [...requests.values()].some(
+          ({ serverId, agentId, status }) =>
+            status === "waiting" &&
+            serverId === request.serverId &&
+            agentId === request.agentId,
+        )
+      ) {
+        return Promise.resolve("waiting");
+      }
+      requests.set(request.id, copy(request));
+      return Promise.resolve("added");
+    },
+    setAccessRequestNotice(id, noticeId) {
+      const kept = requests.get(id);
+      if (kept !== undefined) {
+        requests.set(id, { ...kept, noticeId });
+      }
+      return Promise.resolve();
+    },
+    waitingAccessRequests: () =>
+      Promise.resolve(
+        [...requests.values()]
+          .filter(({ status }) => status === "waiting")
+          .map(copy),
+      ),
+    lastDeclined: (serverId, agentId) =>
+      Promise.resolve(
+        copy(
+          [...requests.values()]
+            .filter(
+              (each) =>
+                each.status === "declined" &&
+                each.serverId === serverId &&
+                each.agentId === agentId,
+            )
+            .at(-1),
+        ),
+      ),
+    endAccessRequest(id, status, at, by) {
+      const kept = requests.get(id);
+      if (kept?.status !== "waiting") {
+        return Promise.resolve(false);
+      }
+      requests.set(id, { ...kept, status, answeredAt: at, answeredBy: by });
+      return Promise.resolve(true);
     },
     addCall(call) {
       calls.set(call.id, copy(call));
@@ -337,6 +429,12 @@ export function memoryMcpServerStore(): McpServerStore {
           deleted += 1;
         }
       }
+      for (const [id, { answeredAt }] of requests) {
+        if (answeredAt !== null && answeredAt < before) {
+          requests.delete(id);
+          deleted += 1;
+        }
+      }
       return Promise.resolve(deleted);
     },
   };
@@ -356,6 +454,12 @@ const toTool = (row: typeof mcpServerTools.$inferSelect): McpToolRecord => ({
   review: row.review as McpToolReview | null,
   previous:
     row.previous === null ? null : mcpToolDefinitionSchema.parse(row.previous),
+});
+const toAccessRequest = (
+  row: typeof mcpAccessRequests.$inferSelect,
+): McpAccessRequestRecord => ({
+  ...row,
+  status: row.status as McpAccessRequestRecord["status"],
 });
 const toCall = ({
   callerKind,
@@ -532,6 +636,55 @@ export function databaseMcpServerStore(db: Database): McpServerStore {
             .returning({ id: mcpServerAccess.serverId });
       return changed.length > 0;
     },
+    async addAccessRequest(request) {
+      const added = await db
+        .insert(mcpAccessRequests)
+        .values(request)
+        .onConflictDoNothing()
+        .returning({ id: mcpAccessRequests.id });
+      return added.length > 0 ? "added" : "waiting";
+    },
+    async setAccessRequestNotice(id, noticeId) {
+      await db
+        .update(mcpAccessRequests)
+        .set({ noticeId })
+        .where(eq(mcpAccessRequests.id, id));
+    },
+    async waitingAccessRequests() {
+      const rows = await db
+        .select()
+        .from(mcpAccessRequests)
+        .where(eq(mcpAccessRequests.status, "waiting"));
+      return rows.map(toAccessRequest);
+    },
+    async lastDeclined(serverId, agentId) {
+      const [row] = await db
+        .select()
+        .from(mcpAccessRequests)
+        .where(
+          and(
+            eq(mcpAccessRequests.status, "declined"),
+            eq(mcpAccessRequests.serverId, serverId),
+            eq(mcpAccessRequests.agentId, agentId),
+          ),
+        )
+        .orderBy(desc(mcpAccessRequests.answeredAt))
+        .limit(1);
+      return row === undefined ? undefined : toAccessRequest(row);
+    },
+    async endAccessRequest(id, status, at, by) {
+      const ended = await db
+        .update(mcpAccessRequests)
+        .set({ status, answeredAt: at, answeredBy: by })
+        .where(
+          and(
+            eq(mcpAccessRequests.id, id),
+            eq(mcpAccessRequests.status, "waiting"),
+          ),
+        )
+        .returning({ id: mcpAccessRequests.id });
+      return ended.length > 0;
+    },
     async addCall({ caller, ...call }) {
       await db
         .insert(mcpCalls)
@@ -587,7 +740,10 @@ export function databaseMcpServerStore(db: Database): McpServerStore {
       const deleted = await db
         .delete(mcpCalls)
         .where(lt(mcpCalls.startedAt, before));
-      return deleted.rowCount ?? 0;
+      const requests = await db
+        .delete(mcpAccessRequests)
+        .where(lt(mcpAccessRequests.answeredAt, before));
+      return (deleted.rowCount ?? 0) + (requests.rowCount ?? 0);
     },
   };
 }

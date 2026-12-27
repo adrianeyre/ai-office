@@ -1892,7 +1892,7 @@ export const notices = pgTable(
      * MCP Server's tool would be called with (MCP Servers PRD, FR-295).
      */
     details: text("details"),
-    /** The actions it offers, as `{ id, label, href? }`, in order. */
+    /** The actions it offers, as `{ id, label, href?, … }`, in order. */
     actions: jsonb("actions")
       .notNull()
       .default(sql`'[]'`),
@@ -4875,6 +4875,11 @@ export const mcpServers = pgTable(
     tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
     /** The service's sign-in addresses, client ID and scopes; null for none. */
     oauth: jsonb("oauth"),
+    /**
+     * Sealed: its Advanced Configuration as JSON, the headers, query
+     * parameters and body its requests are sent with; null for none.
+     */
+    advanced: text("advanced"),
     paused: boolean("paused").notNull().default(false),
     /** The MCP version it last answered in; null until it has. */
     protocolVersion: text("protocol_version"),
@@ -4912,7 +4917,7 @@ export const mcpServers = pgTable(
     check("mcp_servers_auth", sql`${table.auth} IN ('none', 'token', 'oauth')`),
     check(
       "mcp_servers_sealed",
-      sql`(${table.token} IS NULL OR ${table.token} LIKE 'aio1:%') AND (${table.clientSecret} IS NULL OR ${table.clientSecret} LIKE 'aio1:%') AND (${table.accessToken} IS NULL OR ${table.accessToken} LIKE 'aio1:%') AND (${table.refreshToken} IS NULL OR ${table.refreshToken} LIKE 'aio1:%')`,
+      sql`(${table.token} IS NULL OR ${table.token} LIKE 'aio1:%') AND (${table.clientSecret} IS NULL OR ${table.clientSecret} LIKE 'aio1:%') AND (${table.accessToken} IS NULL OR ${table.accessToken} LIKE 'aio1:%') AND (${table.refreshToken} IS NULL OR ${table.refreshToken} LIKE 'aio1:%') AND (${table.advanced} IS NULL OR ${table.advanced} LIKE 'aio1:%')`,
     ),
     check(
       "mcp_servers_state",
@@ -4995,6 +5000,42 @@ export const mcpServerAccess = pgTable(
     check(
       "mcp_server_access_caller_kind",
       sql`${table.callerKind} IN ('agent', 'key')`,
+    ),
+  ],
+);
+
+// Each time an Agent asked, through its Floor's Manager, to use an MCP
+// Server (MCP Servers PRD, §6.8): `waiting` on its Notice until the Owner
+// accepts or declines it, or `withdrawn` when it no longer stands. An Agent
+// has one waiting for each server at most. One answered is kept as long as
+// the calls are, so a declined Agent does not ask again at once.
+export const mcpAccessRequests = pgTable(
+  "mcp_access_requests",
+  {
+    id: text("id").primaryKey(),
+    serverId: text("server_id")
+      .notNull()
+      .references(() => mcpServers.id, { onDelete: "cascade" }),
+    agentId: text("agent_id").notNull(),
+    /** Why, in the Agent's own words, redacted. */
+    reason: text("reason").notNull(),
+    /** `waiting`, `accepted`, `declined` or `withdrawn`. */
+    status: text("status").notNull(),
+    /** The Notice that asks the Owner; null until it is raised. */
+    noticeId: text("notice_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+    /** Which password's session answered. */
+    answeredBy: text("answered_by"),
+  },
+  (table) => [
+    uniqueIndex("mcp_access_requests_one_waiting")
+      .on(table.serverId, table.agentId)
+      .where(sql`${table.status} = 'waiting'`),
+    index("mcp_access_requests_agent_idx").on(table.agentId, table.createdAt),
+    check(
+      "mcp_access_requests_status",
+      sql`${table.status} IN ('waiting', 'accepted', 'declined', 'withdrawn') AND (${table.status} = 'waiting') = (${table.answeredAt} IS NULL)`,
     ),
   ],
 );

@@ -23,7 +23,7 @@ const agents = [
   { aiProvider: "Gemini", model: "gemini-3-pro", effort: null },
 ] as const;
 
-const started = (agent: (typeof agents)[number], mcp?: boolean) => {
+const started = (agent: (typeof agents)[number], mcp?: "use" | "ask") => {
   const { environment, provider, tool } = agentToolSetup(
     agent,
     { ...gateway, ...(mcp === undefined ? {} : { mcp }) },
@@ -39,14 +39,12 @@ const started = (agent: (typeof agents)[number], mcp?: boolean) => {
 
 describe("an Agent's agent tool and MCP Servers", () => {
   it.each(agents)(
-    "tells $aiProvider's nothing of them until its Agent is allowed one",
+    "tells $aiProvider's nothing of them while there is none to use or ask for",
     (agent) => {
-      for (const mcp of [undefined, false]) {
-        const { command, environment } = started(agent, mcp);
-        expect(`${command}${JSON.stringify(environment)}`).not.toContain(
-          "/v1/mcp",
-        );
-      }
+      const { command, environment } = started(agent);
+      expect(`${command}${JSON.stringify(environment)}`).not.toContain(
+        "/v1/mcp",
+      );
     },
   );
 
@@ -54,7 +52,7 @@ describe("an Agent's agent tool and MCP Servers", () => {
     "gives $aiProvider's the Gateway's address and its own key, and nothing else new",
     (agent) => {
       const without = started(agent);
-      const { command, environment } = started(agent, true);
+      const { command, environment } = started(agent, "use");
       expect(`${command}${JSON.stringify(environment)}`).toContain(
         "http://app:4000/v1/mcp",
       );
@@ -73,7 +71,7 @@ describe("an Agent's agent tool and MCP Servers", () => {
   it("waits longer than the Owner may take to answer", () => {
     expect(mcpToolTimeoutMs).toBeGreaterThan(mcpAskTimeoutMs);
     const [claude, codex, opencode] = agents.map((agent) =>
-      started(agent, true),
+      started(agent, "use"),
     );
     expect(claude?.command).toContain(`"timeout":${String(mcpToolTimeoutMs)}`);
     expect(codex?.command).toContain(
@@ -87,7 +85,7 @@ describe("an Agent's agent tool and MCP Servers", () => {
   });
 
   it("still reads no MCP server the repository names (P1-9)", () => {
-    const [claude, , opencode] = agents.map((agent) => started(agent, true));
+    const [claude, , opencode] = agents.map((agent) => started(agent, "use"));
     expect(claude?.command).toContain("'--strict-mcp-config'");
     expect(claude?.command).toContain("'--setting-sources' 'user'");
     expect(opencode?.environment["OPENCODE_DISABLE_PROJECT_CONFIG"]).toBe(

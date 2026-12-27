@@ -29,6 +29,7 @@ import { browser, sendDelete, sendJson } from "../api.ts";
 import { OwnerProofFields, useOwnerProof } from "../owner-proof.tsx";
 import { sessionQuery } from "../session.ts";
 import { AccessSwitches, RiskWarning } from "./access.tsx";
+import { AdvancedSettings } from "./advanced.tsx";
 import { RecentCalls } from "./calls.tsx";
 import { DocsLink } from "./docs-link.tsx";
 import { CopyText } from "./copy-text.tsx";
@@ -807,7 +808,12 @@ export function ServerPanel({
           {
             id: "settings",
             label: "Settings",
-            content: <ServerSettings key={server.name} server={server} />,
+            content: (
+              <div className="space-y-6">
+                <ServerSettings key={server.name} server={server} />
+                <AdvancedSettings key={server.id} server={server} />
+              </div>
+            ),
           },
         ]}
       />

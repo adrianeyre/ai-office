@@ -42,6 +42,7 @@ const statusFor: Record<McpServerErrorCode, number> = {
   [mcpServerErrorCodes.callerNotFound]: 404,
   [mcpServerErrorCodes.toolChanged]: 409,
   [mcpServerErrorCodes.wrongAuth]: 409,
+  [mcpServerErrorCodes.advancedInvalid]: 422,
 };
 
 /** What each change does, as a refused proof says it. */
@@ -49,6 +50,7 @@ const does = {
   add: "lets AI Office use an outside service",
   signIn: "signs AI Office in to an outside service",
   update: "lets callers use an outside service, or use more of it",
+  advanced: "changes what AI Office sends to an outside service",
   tools: "lets Agents and API keys do more with an outside service",
   access: "lets an Agent or API key use an outside service",
 };
@@ -192,7 +194,14 @@ export function registerMcpServerRoutes(
             request,
             reply,
             { currentPassword, code },
-            { does: changes.token === undefined ? does.update : does.signIn },
+            {
+              does:
+                changes.token !== undefined
+                  ? does.signIn
+                  : changes.advanced !== undefined
+                    ? does.advanced
+                    : does.update,
+            },
           ))
         ) {
           return reply;

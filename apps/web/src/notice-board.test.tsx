@@ -1,4 +1,4 @@
-import { randomAvatar, type Notice } from "@ai-office/shared";
+import { mcpAccessActions, randomAvatar, type Notice } from "@ai-office/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
@@ -157,6 +157,24 @@ function stubServer(initial: Notice[]) {
           );
         }
         const [, , , id, verb] = url.split("/");
+        const given = JSON.parse(init.body as string) as {
+          action?: string;
+          currentPassword?: string;
+        };
+        if (
+          given.action === mcpAccessActions.accept &&
+          given.currentPassword !== "correct horse"
+        ) {
+          return Promise.resolve(
+            Response.json(
+              {
+                error: "wrong_password",
+                message: "That is not your password.",
+              },
+              { status: 403 },
+            ),
+          );
+        }
         if (verb === "act" && state.failAction) {
           return Promise.resolve(
             Response.json(
@@ -531,6 +549,73 @@ describe("the Notice Board", () => {
     expect(posts.map(({ body }) => body)).toEqual([
       { action: "approve_and_merge" },
     ]);
+  });
+
+  describe("asking for an MCP Server (MCP Servers PRD, §6.8)", () => {
+    const asks = notice({
+      id: "notice-9",
+      kind: "action",
+      title: "Morgan asks: may Ada use Slack?",
+      agentId: "ada",
+      details: "Why Ada, Coder, needs it:\n\nTo read the build channel.",
+      actions: [
+        { id: mcpAccessActions.accept, label: "Accept", needsProof: true },
+        { id: mcpAccessActions.decline, label: "Decline" },
+      ],
+    });
+
+    it("is accepted only with the Owner's password", async () => {
+      const { posts } = stubServer([asks]);
+      renderAt("/notices");
+      const user = userEvent.setup();
+      const item = await itemTitled(asks.title);
+      expect(item.getByLabelText("Why it asks").textContent).toContain(
+        "To read the build channel.",
+      );
+      const accept = item.getByRole("button", { name: "Accept" });
+      await waitFor(() => {
+        expect(accept).toHaveProperty("disabled", false);
+      });
+      await user.click(accept);
+      expect(posts).toEqual([]);
+      const form = within(
+        item.getByRole("form", { name: `Accept: ${asks.title}` }),
+      );
+      const password = form.getByLabelText("Your current password");
+      await user.type(password, "wrong");
+      await user.click(form.getByRole("button", { name: "Confirm" }));
+      expect(await form.findByRole("alert")).toBeDefined();
+      await user.clear(password);
+      await user.type(password, "correct horse");
+      await user.click(form.getByRole("button", { name: "Confirm" }));
+      await waitFor(() => {
+        expect(screen.queryByRole("heading", { name: asks.title })).toBeNull();
+      });
+      expect(posts.at(-1)).toMatchObject({
+        url: "/api/notices/notice-9/act",
+        body: {
+          action: mcpAccessActions.accept,
+          currentPassword: "correct horse",
+        },
+      });
+    });
+
+    it("is declined at once", async () => {
+      const { posts } = stubServer([asks]);
+      renderAt("/notices");
+      const item = await itemTitled(asks.title);
+      const decline = item.getByRole("button", { name: "Decline" });
+      await waitFor(() => {
+        expect(decline).toHaveProperty("disabled", false);
+      });
+      await userEvent.click(decline);
+      await waitFor(() => {
+        expect(screen.queryByRole("heading", { name: asks.title })).toBeNull();
+      });
+      expect(posts.map(({ body }) => body)).toEqual([
+        { action: mcpAccessActions.decline },
+      ]);
+    });
   });
 
   it("keeps a Notice whose action failed, saying why", async () => {

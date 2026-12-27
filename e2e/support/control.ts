@@ -38,12 +38,12 @@ export interface SeededGatewayRequest {
 
 /**
  * What an Agent's sandbox, or a Manager's chat session, is given to reach
- * the Gateway with: its key, and whether it is told of the Gateway's MCP
- * address (MCP Servers PRD, FR-294).
+ * the Gateway with: its key, and what it is told of the Gateway's MCP
+ * address for (MCP Servers PRD, FR-294).
  */
 export interface AgentGatewayAccess {
   readonly key: string;
-  readonly mcp: boolean;
+  readonly mcp: "use" | "ask" | null;
 }
 
 /** What a test asks of its server. */
