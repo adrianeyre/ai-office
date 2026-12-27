@@ -957,6 +957,19 @@ CREATE TABLE "manager_decisions" (
 	CONSTRAINT "manager_decisions_trigger" CHECK ("manager_decisions"."trigger" IN ('stalled', 'failing', 'near_cap'))
 );
 
+CREATE TABLE "mcp_access_requests" (
+	"id" text PRIMARY KEY NOT NULL,
+	"server_id" text NOT NULL,
+	"agent_id" text NOT NULL,
+	"reason" text NOT NULL,
+	"status" text NOT NULL,
+	"notice_id" text,
+	"created_at" timestamp with time zone NOT NULL,
+	"answered_at" timestamp with time zone,
+	"answered_by" text,
+	CONSTRAINT "mcp_access_requests_status" CHECK ("mcp_access_requests"."status" IN ('waiting', 'accepted', 'declined', 'withdrawn') AND ("mcp_access_requests"."status" = 'waiting') = ("mcp_access_requests"."answered_at" IS NULL))
+);
+
 CREATE TABLE "mcp_calls" (
 	"id" text PRIMARY KEY NOT NULL,
 	"server_id" text NOT NULL,
@@ -1025,6 +1038,7 @@ CREATE TABLE "mcp_servers" (
 	"refresh_token" text,
 	"token_expires_at" timestamp with time zone,
 	"oauth" jsonb,
+	"advanced" text,
 	"paused" boolean DEFAULT false NOT NULL,
 	"protocol_version" text,
 	"state" text NOT NULL,
@@ -1046,7 +1060,7 @@ CREATE TABLE "mcp_servers" (
 	CONSTRAINT "mcp_servers_name" CHECK (length("mcp_servers"."name") BETWEEN 1 AND 60 AND "mcp_servers"."name" = btrim("mcp_servers"."name")),
 	CONSTRAINT "mcp_servers_slug" CHECK ("mcp_servers"."slug" ~ '^[a-z0-9_]{1,24}$'),
 	CONSTRAINT "mcp_servers_auth" CHECK ("mcp_servers"."auth" IN ('none', 'token', 'oauth')),
-	CONSTRAINT "mcp_servers_sealed" CHECK (("mcp_servers"."token" IS NULL OR "mcp_servers"."token" LIKE 'aio1:%') AND ("mcp_servers"."client_secret" IS NULL OR "mcp_servers"."client_secret" LIKE 'aio1:%') AND ("mcp_servers"."access_token" IS NULL OR "mcp_servers"."access_token" LIKE 'aio1:%') AND ("mcp_servers"."refresh_token" IS NULL OR "mcp_servers"."refresh_token" LIKE 'aio1:%')),
+	CONSTRAINT "mcp_servers_sealed" CHECK (("mcp_servers"."token" IS NULL OR "mcp_servers"."token" LIKE 'aio1:%') AND ("mcp_servers"."client_secret" IS NULL OR "mcp_servers"."client_secret" LIKE 'aio1:%') AND ("mcp_servers"."access_token" IS NULL OR "mcp_servers"."access_token" LIKE 'aio1:%') AND ("mcp_servers"."refresh_token" IS NULL OR "mcp_servers"."refresh_token" LIKE 'aio1:%') AND ("mcp_servers"."advanced" IS NULL OR "mcp_servers"."advanced" LIKE 'aio1:%')),
 	CONSTRAINT "mcp_servers_state" CHECK ("mcp_servers"."state" IN ('checking', 'working', 'slow', 'sign_in_needed', 'not_working')),
 	CONSTRAINT "mcp_servers_error" CHECK (("mcp_servers"."error_kind" IS NULL) = ("mcp_servers"."error_since" IS NULL)),
 	CONSTRAINT "mcp_servers_limits" CHECK ("mcp_servers"."calls_per_minute" > 0 AND "mcp_servers"."max_result_bytes" > 0 AND "mcp_servers"."failures" >= 0)
@@ -1897,6 +1911,7 @@ ALTER TABLE "manager_chat_messages" ADD CONSTRAINT "manager_chat_messages_reply_
 ALTER TABLE "manager_chat_messages" ADD CONSTRAINT "manager_chat_messages_grilling_session_id_grilling_sessions_id_fk" FOREIGN KEY ("grilling_session_id") REFERENCES "public"."grilling_sessions"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "manager_chat_sessions" ADD CONSTRAINT "manager_chat_sessions_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "manager_decisions" ADD CONSTRAINT "manager_decisions_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "mcp_access_requests" ADD CONSTRAINT "mcp_access_requests_server_id_mcp_servers_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."mcp_servers"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "mcp_server_access" ADD CONSTRAINT "mcp_server_access_server_id_mcp_servers_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."mcp_servers"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "mcp_server_tools" ADD CONSTRAINT "mcp_server_tools_server_id_mcp_servers_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."mcp_servers"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "memory_curations" ADD CONSTRAINT "memory_curations_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
@@ -2003,6 +2018,8 @@ CREATE INDEX "manager_chat_messages_floor_idx" ON "manager_chat_messages" USING 
 CREATE INDEX "manager_chat_messages_grilling_idx" ON "manager_chat_messages" USING btree ("grilling_session_id","id");
 CREATE UNIQUE INDEX "manager_decisions_once" ON "manager_decisions" USING btree ("floor_id","key");
 CREATE INDEX "manager_decisions_issue_idx" ON "manager_decisions" USING btree ("floor_id","issue");
+CREATE UNIQUE INDEX "mcp_access_requests_one_waiting" ON "mcp_access_requests" USING btree ("server_id","agent_id") WHERE "mcp_access_requests"."status" = 'waiting';
+CREATE INDEX "mcp_access_requests_agent_idx" ON "mcp_access_requests" USING btree ("agent_id","created_at");
 CREATE INDEX "mcp_calls_server_idx" ON "mcp_calls" USING btree ("server_id","started_at");
 CREATE INDEX "mcp_calls_caller_idx" ON "mcp_calls" USING btree ("caller_kind","caller_id","started_at");
 CREATE INDEX "mcp_calls_started_at_idx" ON "mcp_calls" USING btree ("started_at");

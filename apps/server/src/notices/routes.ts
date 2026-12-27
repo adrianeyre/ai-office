@@ -13,12 +13,14 @@ import {
 } from "@ai-office/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 
+import type { ProveOwner } from "../auth/owner-proof.ts";
 import { sendInvalidRequest } from "../auth/responses.ts";
 
 // The Notice Board's API (PRD §6.9, FR-48, FR-50), a thin adapter over the
 // orchestrator's Notices: the open Notices, all Floors' or one Floor's, and
-// dismissing one or taking one of its actions. Raising them is up to the
-// parts of AI Office that need the Owner.
+// dismissing one or taking one of its actions, some with a fresh proof of
+// the Owner (A1-3). Raising them is up to the parts of AI Office that need
+// the Owner.
 
 const statusFor: Record<NoticeErrorCode, number> = {
   [noticeErrorCodes.noticeNotFound]: 404,
@@ -57,9 +59,9 @@ interface NoticeParams {
 
 export function registerNoticeRoutes(
   app: FastifyInstance,
-  options: { readonly notices: Notices },
+  options: { readonly notices: Notices; readonly proveOwner: ProveOwner },
 ): void {
-  const { notices } = options;
+  const { notices, proveOwner } = options;
 
   app.get(
     "/api/notices",
@@ -95,13 +97,32 @@ export function registerNoticeRoutes(
       if (!parsed.success) {
         return sendInvalidRequest(reply, parsed.error);
       }
+      const { action, currentPassword, code } = parsed.data;
+      const { noticeId } = request.params;
+      let needsProof: boolean;
       try {
-        const notice = await notices.act(
-          request.params.noticeId,
-          parsed.data.action,
+        const offered = (await notices.get(noticeId)).actions.find(
+          ({ id }) => id === action,
         );
+        needsProof = offered?.needsProof === true;
+      } catch (error) {
+        return sendNoticeError(reply, error);
+      }
+      if (
+        needsProof &&
+        !(await proveOwner(
+          request,
+          reply,
+          { currentPassword, code },
+          { does: "gives an Agent more than it has" },
+        ))
+      ) {
+        return reply;
+      }
+      try {
+        const notice = await notices.act(noticeId, action);
         request.log.info(
-          { noticeId: notice.id, action: parsed.data.action },
+          { noticeId: notice.id, action },
           "A Notice was acted on.",
         );
         return noticeBody(notice);

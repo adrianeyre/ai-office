@@ -330,7 +330,7 @@ export function agentToolSetup(
   screening?: ToolCallScreening,
 ): AgentToolSetup {
   const tool = agentToolOf(agent.aiProvider);
-  const mcpGatewayUrl = access.mcp === true ? access.url : undefined;
+  const mcpGatewayUrl = access.mcp !== undefined ? access.url : undefined;
   switch (tool) {
     case "Claude Code": {
       const session =

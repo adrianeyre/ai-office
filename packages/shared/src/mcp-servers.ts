@@ -2,6 +2,10 @@ import { z } from "zod";
 
 import { ownerProofShape } from "./auth.ts";
 import { ownerUrl } from "./internal-hosts.ts";
+import {
+  mcpAdvancedInputSchema,
+  mcpShownAdvancedSchema,
+} from "./mcp-advanced.ts";
 
 // MCP Servers (MCP Servers PRD, FR-277 to FR-308; ADR 0027): outside
 // services Agents and the Owner's own tools use through the AI Gateway.
@@ -313,7 +317,8 @@ export const mcpServerUrlSchema = z
       // The address is shown, recorded and exported; a token never is.
       context.addIssue({
         code: "custom",
-        message: "Leave the token out of the address: paste it as a token.",
+        message:
+          "Leave the token out of the address: paste it as a token, or add it as a secret query parameter in Advanced Configuration.",
       });
     }
     if (url.hash !== "") {
@@ -392,12 +397,14 @@ export const addMcpServerRequestSchema = z.strictObject({
   service: z.string().min(1).max(40).nullable().default(null),
   url: mcpServerUrlSchema,
   auth: mcpNewAuthSchema,
+  /** Sent with every request, the first included (§6.7). */
+  advanced: mcpAdvancedInputSchema.optional(),
 });
 export type AddMcpServerRequest = z.input<typeof addMcpServerRequestSchema>;
 
 /**
- * The body of `PATCH /api/mcp-servers/:id`. A new token, resuming, and
- * raising a limit each need a proof (FR-290).
+ * The body of `PATCH /api/mcp-servers/:id`. A new token, resuming, raising
+ * a limit, and Advanced Configuration each need a proof (FR-290).
  */
 export const updateMcpServerRequestSchema = z
   .strictObject({
@@ -407,10 +414,12 @@ export const updateMcpServerRequestSchema = z
     callsPerMinute: mcpCallsPerMinuteSchema.optional(),
     maxResultBytes: mcpMaxResultBytesSchema.optional(),
     token: pastedSecret("token").optional(),
+    /** Its Advanced Configuration, whole: what is left out goes. */
+    advanced: mcpAdvancedInputSchema.optional(),
   })
   .refine(
-    ({ name, paused, callsPerMinute, maxResultBytes, token }) =>
-      [name, paused, callsPerMinute, maxResultBytes, token].some(
+    ({ name, paused, callsPerMinute, maxResultBytes, token, advanced }) =>
+      [name, paused, callsPerMinute, maxResultBytes, token, advanced].some(
         (value) => value !== undefined,
       ),
     { error: "Nothing to change was given." },
@@ -688,6 +697,11 @@ export type McpOverview = z.infer<typeof mcpOverviewSchema>;
 export const mcpServerDetailSchema = z.object({
   server: mcpServerSchema,
   tools: z.array(mcpToolSchema),
+  /**
+   * Its Advanced Configuration, without its secrets' values; null when it
+   * was sealed with a key AI Office no longer has.
+   */
+  advanced: mcpShownAdvancedSchema.nullable(),
 });
 export type McpServerDetail = z.infer<typeof mcpServerDetailSchema>;
 
@@ -704,6 +718,25 @@ export const mcpServerRemovedSchema = z.object({
   signIn: z.enum(["none", "withdrawn", "withdraw_there"]),
 });
 export type McpServerRemoved = z.infer<typeof mcpServerRemovedSchema>;
+
+/**
+ * The Notice's buttons when an Agent asks, through its Manager, to use an
+ * MCP Server (§6.8).
+ */
+export const mcpAccessActions = {
+  accept: "mcp_access_accept",
+  decline: "mcp_access_decline",
+} as const;
+
+/**
+ * The tool an Agent asks its Manager for access with. No server's tool can
+ * have its name: theirs all have `__` in them.
+ */
+export const requestMcpAccessTool = "request_mcp_access";
+/** The longest reason an Agent can give, in characters. */
+export const maxMcpAccessReason = 1000;
+/** How long a declined Agent may not ask for the same server again. */
+export const mcpAskAgainMs = 24 * 60 * 60_000;
 
 /** What the live stream sends the page (FR-304). */
 export const mcpLiveMessageSchema = z.discriminatedUnion("type", [
@@ -798,6 +831,8 @@ export const mcpServerErrorCodes = {
   /** A tool changed since the Owner looked. */
   toolChanged: "mcp_tool_changed",
   wrongAuth: "mcp_wrong_auth",
+  /** Its Advanced Configuration cannot be saved; `message` says why. */
+  advancedInvalid: "mcp_advanced_invalid",
 } as const;
 export type McpServerErrorCode =
   (typeof mcpServerErrorCodes)[keyof typeof mcpServerErrorCodes];

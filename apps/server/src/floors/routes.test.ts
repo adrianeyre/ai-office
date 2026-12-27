@@ -501,7 +501,7 @@ const cases: Case[] = [
       await vi.waitFor(async () => {
         const one = await request(setup, "GET", "/api/floors/web-shop");
         expect(one.json()).toEqual({
-          ...(archived.json() as object),
+          ...archived.json<object>(),
           requiredReviewerAgentIds: [],
         });
       });

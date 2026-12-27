@@ -796,9 +796,46 @@ Everything starts off: every tool, and access for every Agent and key.
   next call.
 - **An API key acts as you.** Whoever holds an allowed key uses the service
   as the account you signed in with. Give an app its own key.
+- **An Agent can ask.** See [below](#when-an-agent-asks-for-a-server).
 - **A warning** shows when one Agent can both read outside content and act
   without asking. Something it reads, such as an email, could then make it
   act. **Ask me** on what sends or changes is the safeguard.
+
+#### When an Agent asks for a server
+
+An Agent that needs a server it may not use can ask its Floor's Manager,
+who puts it to you in a Notice: who asks, for which server, and why.
+
+- **Accept** asks for your password, then turns on that Agent's switch for
+  that server. Its tools are there the next time the Agent's work starts.
+- **Decline**, or dismissing the Notice, gives nothing. The Agent cannot
+  ask for that server again for a day.
+
+Asking never gives access, and the Agent does not wait for the answer. The
+reason is the Agent's own words, and an Agent can be misled by what it
+reads, so check that the work needs the server. A Manager can also ask for
+itself, or for any Agent on its Floor: tell it in its chat.
+
+#### Advanced Configuration
+
+Some servers ask for more than MCP does, such as a key in a header of
+their own. **Advanced Configuration**, in a server's **Settings** and in
+the form that adds one, opens:
+
+- **Headers** and **Query parameters**: as many as you need, sent with
+  every request to the server. A new one is **Secret**: sealed, never shown
+  again, and redacted from what the server says. Untick it for one that is
+  not. To keep a saved secret, leave its value empty.
+- **Body**: **None** for most servers. Otherwise JSON, form data, form
+  URL-encoded, text, XML, HTML, JavaScript, YAML, GraphQL, or another
+  content type you name. Write `{{message}}` where the MCP message goes; AI
+  Office escapes it for the format. A JSON object without it has its fields
+  added to each message, whose own fields win. The text of a body is shown
+  again, so put keys in a secret row instead.
+
+Saving asks for your password, then checks the server. You cannot set the
+headers AI Office, MCP or HTTP sets, nor `Authorization` on a server AI
+Office signs in to. An exported configuration does not have any of this.
 
 #### When a tool asks
 
@@ -878,7 +915,9 @@ A web page cannot use this address, whatever the key's
 An allowed Agent's sandbox is given the Gateway's MCP address and nothing
 else new. It uses the Gateway Key it already holds, and reaches no new
 host. Claude Code, Codex and opencode each get it as a server named
-`office`. MCP servers a repository names, such as in `.mcp.json`, stay
+`office`. An Agent allowed no server gets it too, while there is one to
+ask for, and finds there only the way to ask. MCP servers a repository
+names, such as in `.mcp.json`, stay
 ignored. What a tool answers reaches the Agent marked as untrusted data,
 and an Agent's calls go through the
 [tool-call screen](#the-decision-model) like its others.

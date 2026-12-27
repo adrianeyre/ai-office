@@ -750,7 +750,7 @@ the Owner changes a period:
 | Rule | Deletes | Default | At least |
 | --- | --- | --- | --- |
 | Request and response bodies | `gateway_request_bodies`; the requests stay | 7 days | 0 days |
-| Requests and usage | `gateway_requests` (with their bodies), AI Accounts' usage-window readings (`ai_account_usage`) and calls to MCP Servers (`mcp_calls`) | 90 days | 32 days |
+| Requests and usage | `gateway_requests` (with their bodies), AI Accounts' usage-window readings (`ai_account_usage`) calls to MCP Servers (`mcp_calls`) and answered requests to use one (`mcp_access_requests`) | 90 days | 32 days |
 | Activity Feed and Notices | `events`, Notices dismissed or acted on before then, and `sign_in_events` | 365 days | 30 days |
 | Connection deliveries | Connections' finished deliveries (`connection_deliveries`); those still waiting to go stay | 90 days | 1 day |
 | Scorecard records | The Scorecard's records (`scorecard_records`), by when their work ended (Scorecards PRD, FR-127): they outlive the events and requests they were built from | 365 days | 90 days |
@@ -904,8 +904,8 @@ deletes them.
 
 **With a different `ENCRYPTION_KEY`**, it says so and asks again. Everything
 is restored but the credentials, so add each again: AI Accounts, GitHub Apps
-and access tokens, Connections, MCP Servers' sign-ins, Floor Secrets, the
-outbound proxy's password and the webhook secret. TOTP and Backups are turned off until you set them
+and access tokens, Connections, MCP Servers' sign-ins and Advanced
+Configuration, Floor Secrets, the outbound proxy's password and the webhook secret. TOTP and Backups are turned off until you set them
 up again, and each Agent gets a new Gateway Key.
 
 - **API.** `GET /api/office/backups` (the settings, when the next is due,
@@ -944,7 +944,8 @@ moved, copied or rebuilt.
   exported before these took their defaults: no Owner-only Paths, every
   Size, no Recurring Goals. The settings shown
   in AI Settings are in it as well as General Settings'.
-- **Never a credential.** AI Accounts, Gateway Keys, MCP Servers' sign-ins, the password, TOTP,
+- **Never a credential.** AI Accounts, Gateway Keys, MCP Servers' sign-ins and Advanced
+  Configuration, the password, TOTP,
   the [Backups](#backups) settings,
   [Floor Secrets](floors-and-agents.md#floor-secrets) and anything sealed
   with `ENCRYPTION_KEY` are not in it, and an import never sets them. The

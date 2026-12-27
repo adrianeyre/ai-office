@@ -1,12 +1,18 @@
 import { randomBytes } from "node:crypto";
 
 import {
+  isEmptyMcpAdvanced,
+  mcpAdvancedRows,
+  mcpAdvancedSchema,
   mcpCatalogueEntry,
   mcpCatalogueKnowsHost,
   mcpCallbackPath,
   mcpErrorWords,
   mcpServerErrorCodes,
   minimumSecretLength,
+  noMcpAdvanced,
+  redactedText,
+  type McpAdvanced,
   type McpCallbackRequest,
   type McpServerErrorCode,
 } from "@ai-office/shared";
@@ -14,6 +20,7 @@ import type { Encryptor } from "@ai-office/shared/crypto";
 
 import { pkcePair } from "../accounts/oauth.ts";
 import { scrubbed } from "../scrub.ts";
+import { secretForms } from "./advanced.ts";
 import type { McpClient, McpListedTool, McpToolResult } from "./client.ts";
 import { McpError } from "./errors.ts";
 import {
@@ -69,6 +76,7 @@ export const mcpSealedColumns = [
   "client_secret",
   "access_token",
   "refresh_token",
+  "advanced",
 ] as const;
 export type McpSealedColumn = (typeof mcpSealedColumns)[number];
 /** What each is sealed with: it opens only in its own row and column. */
@@ -94,6 +102,8 @@ const renewalsWithinMs = 2 * 60_000;
  * in use, and those it replaced while a call made with one could still run.
  */
 const heldOfAKind = 6;
+/** The same for Advanced Configuration, which holds many secrets at once. */
+const heldAdvanced = 600;
 /** The longest a token is taken to last: some services say much longer. */
 const maxTokenSeconds = 10 * 365 * 24 * 60 * 60;
 
@@ -140,7 +150,15 @@ export interface McpConnections {
     },
   ): Promise<McpToolResult>;
   /** Seals a value for a server's own column. */
-  seal(id: string, column: McpSealedColumn, value: string): string;
+  seal(
+    id: string,
+    column: Exclude<McpSealedColumn, "advanced">,
+    value: string,
+  ): string;
+  /** Seals a server's Advanced Configuration; null for an empty one. */
+  sealAdvanced(id: string, advanced: McpAdvanced): string | null;
+  /** Opens it; throws a `sealed` `McpError` when it cannot be. */
+  advancedOf(server: Pick<McpServerRecord, "id" | "advanced">): McpAdvanced;
   /** Whether the server has what it signs in with. */
   signedIn(server: McpServerRecord): boolean;
   /**
@@ -151,7 +169,13 @@ export interface McpConnections {
   prepare(
     server: Pick<
       McpServerRecord,
-      "id" | "url" | "service" | "oauth" | "clientSecret" | "protocolVersion"
+      | "id"
+      | "url"
+      | "service"
+      | "oauth"
+      | "clientSecret"
+      | "protocolVersion"
+      | "advanced"
     >,
     own: McpOwnClient,
     scopes: readonly string[] | undefined,
@@ -226,7 +250,9 @@ export function createMcpConnections(
     }
     values.push(value);
     options.onSecret?.(value);
-    while (values.length > heldOfAKind) {
+    while (
+      values.length > (column === "advanced" ? heldAdvanced : heldOfAKind)
+    ) {
       const gone = values.shift();
       if (gone !== undefined) {
         options.onSecretGone?.(gone);
@@ -254,6 +280,31 @@ export function createMcpConnections(
     }
     hold(id, column, value);
     return value;
+  };
+
+  /** What a configuration's secrets may look like in an answer. */
+  const advancedSecrets = (advanced: McpAdvanced): string[] =>
+    mcpAdvancedRows(advanced)
+      .filter(({ secret }) => secret)
+      .flatMap(({ value }) => secretForms(value));
+  const advancedOf: McpConnections["advancedOf"] = ({ id, advanced }) => {
+    if (advanced === null) {
+      return noMcpAdvanced;
+    }
+    let opened: McpAdvanced;
+    try {
+      opened = mcpAdvancedSchema.parse(
+        JSON.parse(
+          encryptor.decrypt(advanced, mcpSecretContext(id, "advanced")),
+        ),
+      );
+    } catch (error) {
+      throw new McpError("sealed", { cause: error });
+    }
+    for (const secret of advancedSecrets(opened)) {
+      hold(id, "advanced", secret);
+    }
+    return opened;
   };
 
   const tokenChanges = (id: string, tokens: McpTokens) => ({
@@ -409,11 +460,16 @@ export function createMcpConnections(
     }
   };
 
-  const targetOf = (server: McpServerRecord, token: string | undefined) => ({
+  const targetOf = (
+    server: McpServerRecord,
+    token: string | undefined,
+    advanced: McpAdvanced,
+  ) => ({
     id: server.id,
     url: server.url,
     token,
     protocolVersion: server.protocolVersion,
+    advanced,
   });
 
   /**
@@ -458,15 +514,16 @@ export function createMcpConnections(
   /** Asks a server, and gives its answer with what is `secret` taken out. */
   const asking = async <Result, Clean>(
     server: McpServerRecord,
-    work: (token: string | undefined) => Promise<Result>,
+    work: (token: string | undefined, advanced: McpAdvanced) => Promise<Result>,
     clean: (result: Result, secrets: readonly string[]) => Clean,
   ): Promise<Clean> => {
-    const sent: string[] = [];
+    const advanced = advancedOf(server);
+    const sent: string[] = advancedSecrets(advanced);
     const result = await as(server, (token) => {
       if (token !== undefined) {
         sent.push(token);
       }
-      return work(token);
+      return work(token, advanced);
     });
     return clean(result, secretsOf(server, sent));
   };
@@ -477,9 +534,29 @@ export function createMcpConnections(
       return value;
     }
     const text = JSON.stringify(value);
-    return secrets.some((secret) => text.includes(secret))
-      ? (JSON.parse(scrubbed(text, secrets)) as Value)
-      : value;
+    if (!secrets.some((secret) => text.includes(secret))) {
+      return value;
+    }
+    // Text by text: a secret may be a word such as `true`, which is JSON's
+    // own too, and taken out of that would leave something else.
+    return JSON.parse(text, (_key, each: unknown) => {
+      if (typeof each === "string") {
+        return scrubbed(each, secrets);
+      }
+      if (typeof each === "number") {
+        return secrets.some((secret) => String(each).includes(secret))
+          ? redactedText
+          : each;
+      }
+      return typeof each === "object" && each !== null && !Array.isArray(each)
+        ? Object.fromEntries(
+            Object.entries(each).map(([name, given]: [string, unknown]) => [
+              scrubbed(name, secrets),
+              given,
+            ]),
+          )
+        : each;
+    }) as Value;
   };
 
   return {
@@ -488,7 +565,8 @@ export function createMcpConnections(
     listTools: (server) =>
       asking(
         server,
-        (token) => client.listTools(targetOf(server, token)),
+        (token, advanced) =>
+          client.listTools(targetOf(server, token, advanced)),
         ({ tools, protocolVersion }, secrets) => ({
           protocolVersion,
           tools: without(
@@ -505,8 +583,8 @@ export function createMcpConnections(
     callTool: (server, call) =>
       asking(
         server,
-        (token) =>
-          client.callTool(targetOf(server, token), {
+        (token, advanced) =>
+          client.callTool(targetOf(server, token, advanced), {
             ...call,
             maxResultBytes: server.maxResultBytes,
           }),
@@ -514,6 +592,20 @@ export function createMcpConnections(
       ),
 
     seal,
+
+    sealAdvanced(id, advanced) {
+      for (const secret of advancedSecrets(advanced)) {
+        hold(id, "advanced", secret);
+      }
+      return isEmptyMcpAdvanced(advanced)
+        ? null
+        : encryptor.encrypt(
+            JSON.stringify(advanced),
+            mcpSecretContext(id, "advanced"),
+          );
+    },
+
+    advancedOf,
 
     signedIn: (server) =>
       server.auth === "none" ||
@@ -527,6 +619,7 @@ export function createMcpConnections(
           url: server.url,
           token: undefined,
           protocolVersion: server.protocolVersion,
+          advanced: advancedOf(server),
         });
       } catch (error) {
         // Refused is what it should be, and says where to sign in.

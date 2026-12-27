@@ -89,7 +89,8 @@ describe("upgrading a database from the previous release", () => {
           "0014_capacity_and_forecasts.sql",
           "0015_releases.sql",
           "0016_passkeys.sql",
-          "0017_agents_deletable.sql",
+          "0017_mcp_access_requests_and_advanced.sql",
+          "0018_agents_deletable.sql",
         ],
       });
 

@@ -95,7 +95,7 @@ const run = async (request: ControlRequest): Promise<ControlResult> => {
       if (access === undefined) {
         throw new Error(`${request.agentId} has no Gateway Key.`);
       }
-      return { key: access.key, mcp: access.mcp === true };
+      return { key: access.key, mcp: access.mcp ?? null };
     }
     case "recordGatewayRequests":
       for (const seeded of request.requests) {

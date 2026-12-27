@@ -21,12 +21,18 @@ import {
   mcpSlowMs,
   mcpToolActs,
   mcpToolReads,
+  mergedMcpAdvanced,
+  noMcpAdvanced,
+  shownMcpAdvanced,
   suggestedMcpSetting,
   defaultMcpCallsPerMinute,
   defaultMcpMaxResultBytes,
   type AddMcpServerRequest,
   type ConfigurationMcpServer,
   type McpAccess,
+  type McpAdvanced,
+  type McpAdvancedInput,
+  type McpAuthKind,
   type McpCall,
   type McpCaller,
   type McpCallerRef,
@@ -94,7 +100,8 @@ export interface McpServers {
     request: Omit<AddMcpServerRequest, "currentPassword" | "code">,
   ): Promise<{ readonly server: McpServer; readonly signInUrl: string | null }>;
   /**
-   * Changes a server's name, limits, token, or whether it is paused.
+   * Changes a server's name, limits, token, Advanced Configuration, or
+   * whether it is paused.
    */
   update(
     id: string,
@@ -497,6 +504,55 @@ export function createMcpServers(options: McpServersOptions): McpServers {
     return server ?? found(id).then(() => one(id));
   };
 
+  /** What is kept of a server's; null when it cannot be opened. */
+  const keptAdvanced = (server: McpServerRecord): McpAdvanced | null => {
+    try {
+      return connections.advancedOf(server);
+    } catch (error) {
+      if (error instanceof McpError) {
+        return null;
+      }
+      throw error;
+    }
+  };
+  const shownAdvanced = (
+    server: McpServerRecord,
+  ): McpServerDetail["advanced"] => {
+    const kept = keptAdvanced(server);
+    return kept === null ? null : shownMcpAdvanced(kept);
+  };
+  /** AI Office's own sign-in goes in the header a row would set. */
+  const checkAuthorization = (
+    { headers }: Pick<McpAdvanced, "headers">,
+    auth: McpAuthKind,
+  ): void => {
+    if (
+      auth !== "none" &&
+      headers.some(({ name }) => name.toLowerCase() === "authorization")
+    ) {
+      throw new McpServerError(
+        mcpServerErrorCodes.advancedInvalid,
+        "AI Office signs in with the Authorization header here, so leave it out of Advanced Configuration.",
+      );
+    }
+  };
+  /** `input` over what was `kept`, ready to seal. */
+  const newAdvanced = (
+    input: McpAdvancedInput,
+    kept: McpAdvanced,
+    auth: McpAuthKind,
+  ): McpAdvanced => {
+    const merged = mergedMcpAdvanced(input, kept, randomUUID);
+    if ("missing" in merged) {
+      throw new McpServerError(
+        mcpServerErrorCodes.advancedInvalid,
+        `Give ${merged.missing} a value: none is saved for it.`,
+      );
+    }
+    checkAuthorization(merged.advanced, auth);
+    return merged.advanced;
+  };
+
   const toolInfo = (tool: McpToolRecord): McpTool => ({
     name: tool.name,
     ...definitionOf(tool),
@@ -511,6 +567,7 @@ export function createMcpServers(options: McpServersOptions): McpServers {
     return {
       server,
       tools: tools.filter(({ present }) => present).map(toolInfo),
+      advanced: shownAdvanced(await found(id)),
     };
   };
 
@@ -862,6 +919,7 @@ export function createMcpServers(options: McpServersOptions): McpServers {
       refreshToken: null,
       tokenExpiresAt: null,
       oauth: null,
+      advanced: null,
       paused: false,
       protocolVersion: null,
       state: "checking",
@@ -967,10 +1025,12 @@ export function createMcpServers(options: McpServersOptions): McpServers {
     server: McpServerRecord,
     changes: Pick<
       UpdateMcpServerRequest,
-      "paused" | "token" | "callsPerMinute" | "maxResultBytes"
+      "paused" | "token" | "callsPerMinute" | "maxResultBytes" | "advanced"
     >,
   ): boolean =>
     changes.token !== undefined ||
+    // It can hold credentials, and says what the server is sent.
+    changes.advanced !== undefined ||
     (changes.paused === false && server.paused) ||
     (changes.callsPerMinute ?? 0) > server.callsPerMinute ||
     (changes.maxResultBytes ?? 0) > server.maxResultBytes;
@@ -1010,6 +1070,13 @@ export function createMcpServers(options: McpServersOptions): McpServers {
         service,
         url: new URL(url).href,
         auth: auth.kind,
+        advanced:
+          request.advanced === undefined
+            ? null
+            : connections.sealAdvanced(
+                id,
+                newAdvanced(request.advanced, noMcpAdvanced, auth.kind),
+              ),
       });
       if (auth.kind === "oauth") {
         let prepared;
@@ -1020,6 +1087,7 @@ export function createMcpServers(options: McpServersOptions): McpServers {
             options.scopesFor?.(service),
           );
         } catch (error) {
+          connections.forget(id);
           throw notUsable(error, name);
         }
         const { clientSecret } = prepared;
@@ -1077,7 +1145,8 @@ export function createMcpServers(options: McpServersOptions): McpServers {
       if (!proved && loosensServer(server, request)) {
         throw new Error("An MCP Server was loosened without a proof.");
       }
-      const { name, paused, callsPerMinute, maxResultBytes, token } = request;
+      const { name, paused, callsPerMinute, maxResultBytes, token, advanced } =
+        request;
       const changes: ConfigChange[] = [];
       const saved: {
         -readonly [Key in keyof McpServerChanges]: McpServerChanges[Key];
@@ -1113,6 +1182,22 @@ export function createMcpServers(options: McpServersOptions): McpServers {
         client.forget(id);
         changes.push(hiddenChange(`${server.name}.token`));
       }
+      if (advanced !== undefined) {
+        saved.advanced = connections.sealAdvanced(
+          id,
+          newAdvanced(
+            advanced,
+            keptAdvanced(server) ?? noMcpAdvanced,
+            saved.auth ?? server.auth,
+          ),
+        );
+        saved.failures = 0;
+        client.forget(id);
+        // Its rows may each be a credential, so none is recorded.
+        changes.push(hiddenChange(`${server.name}.advanced.credentials`));
+      } else if (saved.auth !== undefined) {
+        checkAuthorization(keptAdvanced(server) ?? noMcpAdvanced, saved.auth);
+      }
       if (paused !== undefined && paused !== server.paused) {
         saved.paused = paused;
         saved.stateSince = now();
@@ -1141,9 +1226,12 @@ export function createMcpServers(options: McpServersOptions): McpServers {
       }
       await record(changes);
       changed(id);
-      // Resume checks the server first (FR-282), as a new token does.
+      // Resume checks the server first (FR-282), as a new token does, and a
+      // new Advanced Configuration.
       if (
-        (saved.paused === false || token !== undefined) &&
+        (saved.paused === false ||
+          token !== undefined ||
+          advanced !== undefined) &&
         connections.signedIn(await found(id))
       ) {
         await checkNow(id);
@@ -1152,6 +1240,10 @@ export function createMcpServers(options: McpServersOptions): McpServers {
     },
 
     async remove(id) {
+      // They go with it, so their Notices are found first.
+      const asked = (await store.waitingAccessRequests()).filter(
+        ({ serverId }) => serverId === id,
+      );
       const server = await inTurn(id, async () => {
         await found(id);
         return store.remove(id);
@@ -1166,6 +1258,9 @@ export function createMcpServers(options: McpServersOptions): McpServers {
       raisedAt.delete(id);
       await closeNotice(server.noticeId);
       await closeNotice(server.toolsNoticeId);
+      for (const { noticeId } of asked) {
+        await closeNotice(noticeId);
+      }
       await events.publish({
         type: "mcp_server.removed",
         version: 1,
@@ -1302,6 +1397,23 @@ export function createMcpServers(options: McpServersOptions): McpServers {
         }
         if (!allowed) {
           restrict(server.id);
+        }
+        if (allowed && ref.kind === "agent") {
+          // Given here, it need not be asked for any more.
+          for (const request of await store.waitingAccessRequests()) {
+            if (
+              request.serverId === server.id &&
+              request.agentId === ref.id &&
+              (await store.endAccessRequest(
+                request.id,
+                "accepted",
+                now(),
+                null,
+              ))
+            ) {
+              await closeNotice(request.noticeId);
+            }
+          }
         }
         await record(
           [

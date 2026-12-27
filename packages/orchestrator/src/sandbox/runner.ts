@@ -940,7 +940,7 @@ export function createSandboxRunner(
               // An Agent waiting for the Owner to allow a tool is silent.
               idleTimeoutSeconds:
                 (options.idleTimeoutSeconds ?? 600) +
-                (gateway.mcp === true ? mcpToolTimeoutMs / 1000 : 0),
+                (gateway.mcp === "use" ? mcpToolTimeoutMs / 1000 : 0),
               signal: AbortSignal.any([signal, ending.signal]),
             });
           } catch (error) {
