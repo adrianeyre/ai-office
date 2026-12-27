@@ -30,6 +30,8 @@ const openByIntent: Readonly<Record<string, string>> = {
   "POST /api/setup": "setup",
   // FR-2: the login page's API, and its other ways in.
   "POST /api/login": "sign-in",
+  // A Runner swaps the Owner's code, which works once, for its key.
+  "POST /api/runner/enrol": "sign-in",
   "POST /api/login/totp": "sign-in",
   "POST /api/login/api-key": "sign-in",
   // FR-398: a Passkey's challenge, and the challenge signed.

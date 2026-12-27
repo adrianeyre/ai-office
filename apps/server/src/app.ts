@@ -76,6 +76,7 @@ import {
   createOfficeSearch,
   createRequestInbox,
   createReviewerTrials,
+  createRunners,
   createSecurityAlerts,
   createGuidelinesAdmin,
   createHookRunner,
@@ -123,6 +124,7 @@ import {
   type GuidelineProposals,
   type OfficeSearch,
   type ReviewerTrialsService,
+  type Runners,
   type SecurityAlerts,
   type HookRunner,
   type RecurringGoals,
@@ -232,6 +234,8 @@ import { registerHookRoutes } from "./hooks/routes.ts";
 import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
 import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
 import { registerReviewerTrialRoutes } from "./reviewer-trials/routes.ts";
+import { createRunnerDoor } from "./runners/door.ts";
+import { registerRunnerRoutes } from "./runners/routes.ts";
 import { registerSecurityAlertRoutes } from "./security-alerts/routes.ts";
 import { registerRecurringGoalRoutes } from "./recurring-goals/routes.ts";
 import { registerReleaseRoutes } from "./releases/routes.ts";
@@ -370,6 +374,8 @@ export interface AppOptions {
   readonly securityAlerts?: SecurityAlerts;
   /** Reviewer Trials (Reviewer trials PRD); made here when not given. */
   readonly reviewerTrials?: ReviewerTrialsService;
+  /** The Owner's Runners (ADR 0037); made here, taking no connection, when not given. */
+  readonly runners?: Runners;
   /** Office Search; when absent, one over the stores that is never updated. */
   readonly officeSearch?: OfficeSearch;
   /**
@@ -688,6 +694,30 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
             options.logger.error({ err: error }, "A Preview was not opened.");
           },
         });
+  // Runners connect at a path of their own, and guesses at their keys and
+  // codes are limited apart from sign-ins.
+  const runnerGuesses = createLoginLimiter({
+    ...defaultLoginLimits,
+    ...options.auth.loginLimits,
+    now: options.auth.now ?? (() => new Date()),
+  });
+  const runnerDoor =
+    options.runners === undefined
+      ? undefined
+      : createRunnerDoor({
+          runners: options.runners,
+          guesses: runnerGuesses,
+          clientAddress: (request) => {
+            believeProxy(request);
+            return clientAddress(request);
+          },
+          onError: (error) => {
+            options.logger.warn(
+              { err: error },
+              "A Runner's connection failed.",
+            );
+          },
+        });
   const app = Fastify({
     loggerInstance: options.logger,
     // Runs on every request before anything reads it, the request's own log
@@ -697,7 +727,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       believeProxy(request);
       return request.url ?? "/";
     },
-    ...(options.gateway === undefined && door === undefined
+    ...(options.gateway === undefined &&
+    door === undefined &&
+    runnerDoor === undefined
       ? {}
       : {
           // The Gateway's `/v1` requests never reach `rewriteUrl` or the
@@ -727,6 +759,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
               }
             },
             door,
+            runnerDoor,
           ),
         }),
     ...(trust === undefined ? {} : { trustProxy: trust }),
@@ -1667,6 +1700,22 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     options.pricing ??
     createPricing({ store: memoryModelPriceStore(), events, now });
   registerPricingRoutes(app, { pricing });
+  registerRunnerRoutes(app, {
+    runners:
+      options.runners ??
+      createRunners({
+        store: stores.runners,
+        events,
+        notices,
+        ownCapacity: () => Promise.resolve(Infinity),
+        revokeKey: () => Promise.resolve(),
+        requeue: () => Promise.resolve(),
+        gateway: (stream) => stream.destroy(),
+        now,
+      }),
+    proveOwner,
+    guesses: runnerGuesses,
+  });
   registerReviewerTrialRoutes(app, {
     reviewerTrials:
       options.reviewerTrials ??
@@ -1776,6 +1825,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // Preview's WebSocket, would keep it waiting.
   app.addHook("preClose", (done) => {
     door?.close();
+    runnerDoor?.close();
     done();
   });
   app.addHook("onClose", (_instance, done) => {

@@ -77,6 +77,9 @@ import {
   createCorrections,
   createOfficeSearch,
   createReviewerTrials,
+  createRunners,
+  placedSandbox,
+  requeueLeasedWork,
   createSecurityAlerts,
   createCorrectionRuns,
   createGuidelineProposals,
@@ -236,6 +239,7 @@ import { createOfficeMcp } from "./mcp-servers/mcp-servers.ts";
 import { resealWithCurrentKey } from "./reseal.ts";
 import { appVersion } from "./backups/app-version.ts";
 import { retentionTargets } from "./retention.ts";
+import { gatewayPipe } from "./runners/gateway.ts";
 import type { VersionCheckOptions } from "./version/routes.ts";
 
 /** Where this process reaches its own AI Gateway, listening on `host`. */
@@ -1896,9 +1900,43 @@ export async function startOffice(
       logger.warn({ err: error }, what);
     },
   });
+  // The Owner's other machines (Remote sandbox runners PRD, ADR 0037),
+  // which run sandboxes too, each over the one connection it opened. Work
+  // on one that is lost, removed or stopped is stopped as the watchdog
+  // stops it, and goes back in the queue.
+  const runners = createRunners({
+    store: stores.runners,
+    events,
+    notices,
+    ownCapacity: async () =>
+      (await officeSettings.sandboxSettings()).concurrencyLimit,
+    revokeKey: async ({ agentId, floorId }) => {
+      const agent = (await stores.agents.list(floorId)).find(
+        ({ id }) => id === agentId,
+      );
+      if (agent !== undefined) {
+        await gatewayKeys.issueAgentKey(agent);
+      }
+    },
+    requeue: requeueLeasedWork({
+      store: workQueueStore,
+      queue: () => workQueue,
+      onError: (error) => {
+        logger.warn({ err: error }, "A Runner's work was not queued again.");
+      },
+    }),
+    // A sandbox's calls, on the Gateway's own port as every sandbox's are.
+    gateway: gatewayPipe(
+      ownGatewayUrl(config.gateway.host, config.gateway.port),
+    ),
+    onError: (error) => {
+      logger.warn({ err: error }, "A Runner went wrong.");
+    },
+  });
   const app = await buildApp({
     securityAlerts,
     reviewerTrials,
+    runners,
     officeSearch,
     previews,
     previewSuggestions: createPreviewSuggestions({
@@ -2038,8 +2076,15 @@ export async function startOffice(
       : createSandboxRunner({
           github,
           events,
-          // On the Docker network the Gateway is reachable on, if set.
-          sandbox: dockerSandbox({ network }),
+          // On the Docker network the Gateway is reachable on, if set; here
+          // or on a Runner.
+          sandbox: placedSandbox({
+            own: dockerSandbox({ network }),
+            runners,
+            onError: (error) => {
+              logger.warn({ err: error }, "A Runner's sandbox went wrong.");
+            },
+          }),
           // The Gateway's URL and the Agent's own Gateway Key; never an
           // AI Account's credential (ADR 0001), which is checked for.
           gateway: async (agent) => {
@@ -2498,8 +2543,10 @@ export async function startOffice(
     store: workQueueStore,
     agents: workingAgents,
     events,
+    // This machine's, and as many as the Runners connected now add.
     limit: async () =>
-      (await officeSettings.sandboxSettings()).concurrencyLimit,
+      (await officeSettings.sandboxSettings()).concurrencyLimit +
+      runners.extraCapacity(),
     ...(execute === undefined ? {} : { execute: sendBacks.around(execute) }),
     pausedAgents,
     stoppedFloors: () => floorStops.stopped(),
@@ -2558,6 +2605,8 @@ export async function startOffice(
         "ai_account.limit_changed",
         "ai_account.token_health",
         "ai_account.window_refreshed",
+        // More room for sandboxes.
+        "runner.connected",
       ],
     },
   );
@@ -3048,6 +3097,9 @@ export async function startOffice(
     await statusReports.stop();
     await hourlyStatusUpdates.stop();
     await communications.stop();
+    // Its leases end as AI Office stops; their work is queued again as it
+    // starts, as all that was running is.
+    await runners.stop();
     await workQueue.stop();
     await progress.stop();
     await gateway.close();
@@ -3068,6 +3120,10 @@ export async function startOffice(
   });
 
   try {
+    // The leases of an earlier life end before a Runner can connect.
+    await runners.start().catch((error: unknown) => {
+      logger.warn({ err: error }, "The Runners could not be read.");
+    });
     // Before the Gateway serves anything. Until they are read, it serves
     // nothing billed by use.
     await spendCaps.start().catch((error: unknown) => {
