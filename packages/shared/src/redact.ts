@@ -84,10 +84,12 @@ export const credentialPatterns: readonly CredentialPattern[] = [
   {
     // JWTs, the shape of most OAuth access and ID tokens.
     name: "JWT",
-    // The header's length is bounded, so text that only begins like many of
-    // them is not read to its end for each.
+    // Looked for once in each run of its characters, and only in one the
+    // rest of a JWT follows: text that only begins like many of them is not
+    // read to its end for each.
     pattern:
-      /\beyJ[A-Za-z0-9_-]{8,4000}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+      /(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8})([A-Za-z0-9_-]*?)\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
+    replace: keepPrefix,
   },
   {
     name: "Authorization header value",

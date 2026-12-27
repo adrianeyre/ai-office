@@ -806,8 +806,8 @@ exact inputs. **Allow once** runs that one call with those inputs.
 **Refuse** tells the caller. After 10 minutes, or if AI Office restarts,
 the caller is told it was not answered. Inputs that hold what looks like a
 credential are refused without asking, since a Notice never shows one.
-Removing the access, or pausing or
-removing the server, refuses the calls that wait.
+Removing the access, or pausing or removing the server, refuses the calls
+that wait. Inputs nested more than 64 deep are refused for any tool.
 
 #### When something breaks
 

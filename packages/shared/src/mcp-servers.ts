@@ -254,8 +254,9 @@ export const mcpServerNameSchema = z
   .max(maxMcpServerNameLength, {
     error: `Use at most ${String(maxMcpServerNameLength)} characters for the name.`,
   })
-  // It is shown in Notices and given to Agents: one line of plain text.
-  .regex(/^[^\p{Cc}\p{Cf}\u2028\u2029]*$/u, {
+  // It is shown in Notices and given to Agents: one line of plain text, with
+  // nothing unseen in it that would make two names look the same.
+  .refine((name) => !/[\n\t]/.test(name) && visibleText(name) === name, {
     error: "A name is one line of plain text.",
   });
 
@@ -805,13 +806,14 @@ export type McpServerErrorCode =
  * Text of a server's or a caller's as the Owner reads it: what cannot be
  * seen (control and formatting characters, such as those that reverse the
  * reading order, and every space but the usual one) is written out, so what
- * the Owner reads is all there is.
+ * the Owner reads is all there is. A few characters are drawn as a blank
+ * though Unicode does not say so, and are named one by one.
  */
 export const visibleText = (text: string): string =>
   text.replaceAll(
     // An emoji's own variation selector is left: it changes how the emoji
     // looks, and nothing is hidden by it.
-    /(?![\n\t ]|(?<=\p{Extended_Pictographic})\ufe0f)[\p{Cc}\p{Cf}\p{Cn}\p{Co}\p{Cs}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/gu,
+    /(?![\n\t ]|(?<=\p{Extended_Pictographic})\ufe0f)(?:[\p{Cc}\p{Cf}\p{Cn}\p{Co}\p{Cs}\p{Z}\p{Default_Ignorable_Code_Point}\u2800\u{13441}\u{13442}\u{1d159}]|\u{16fe4})/gu,
     (character) => {
       const code = (character.codePointAt(0) ?? 0).toString(16);
       return `\\u${code.length > 4 ? `{${code}}` : code.padStart(4, "0")}`;

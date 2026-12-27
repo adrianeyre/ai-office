@@ -274,6 +274,25 @@ Findings that confirmed no hypothesis above (the [triage runbook](../pen-testing
 | W1-6 | #299 | medium | Approve and merge merged whatever the branch held when clicked | `a579b6a` |
 | I1-11 | #321 | low | The version check accepted and showed any answer | `8558a06` |
 
+After the round, M1 probed MCP Servers, a feature newer than this register ([assessment](../pen-testing/assessments/M1.md)). Its fourteen findings were fixed and retested on 2026-12-26. Each was fixed with its finding, so there are no remediation issues.
+
+| Finding | Issue | Severity | What it was | Fixed by, on 2026-12-26 |
+|---|---|---|---|---|
+| M1-1 | #167 | high | One call's inputs could stall AI Office | `8eacb20` and `a765fb7` |
+| M1-2 | #168 | high | A hostile sign-in could fill the redactor until AI Office stopped | `8eacb20` |
+| M1-3 | #169 | high | A stolen session could swap a server for a look-alike | `8eacb20` |
+| M1-4 | #170 | medium | A server's renewed token came back in a result | `8eacb20` and `a765fb7` |
+| M1-5 | #171 | medium | A call held by the screen was not checked again | `8eacb20` |
+| M1-6 | #172 | medium | A stolen session could resume a server and raise its limits | `8eacb20` |
+| M1-7 | #173 | medium | The Owner allowed inputs they were not shown whole | `8eacb20` |
+| M1-8 | #174 | medium | Some hidden characters were not written out | `8eacb20` and `a765fb7` |
+| M1-9 | #175 | medium | A server could fill the database and the Notice Board | `8eacb20` |
+| M1-10 | #176 | low | A credential cut in half by a limit was shown | `8eacb20` and `a765fb7` |
+| M1-11 | #177 | low | A tool's own name was said in AI Office's voice | `8eacb20` and `a765fb7` |
+| M1-12 | #178 | low | Calls made at once passed the limit on questions | `8eacb20` |
+| M1-13 | #179 | low | A server could send the Owner to another service to sign in | `8eacb20` |
+| M1-14 | #180 | low | One bad tool stopped all from being listed | `8eacb20` |
+
 ### Confirm, don't re-test
 
 The following read as sound. The round confirms each still holds at the pinned commit and moves on.

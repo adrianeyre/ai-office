@@ -13,7 +13,6 @@ import {
   visibleText,
 } from "@ai-office/shared";
 
-import { scrubbed } from "../scrub.ts";
 import type { McpToolResult } from "./client.ts";
 import type { McpConnections } from "./connections.ts";
 import { McpError, redactedStart } from "./errors.ts";
@@ -133,6 +132,25 @@ export const maxAskedInputs = 100_000;
 const maxWaitingPerCaller = 10;
 /** The largest inputs sent on, in characters. */
 const maxInputs = 4 * 1024 * 1024;
+/**
+ * How deep inputs may nest. Laid out for the Owner, each level is indented
+ * further, so deep ones grow with the square of their length.
+ */
+const maxInputDepth = 64;
+
+/** Whether `value` nests deeper than inputs may; however deep, it ends. */
+function nestsTooDeep(value: unknown): boolean {
+  let level: unknown[] = [value];
+  for (let depth = 0; level.length > 0; depth += 1) {
+    if (depth > maxInputDepth) {
+      return true;
+    }
+    level = level.flatMap((each): unknown[] =>
+      typeof each === "object" && each !== null ? Object.values(each) : [],
+    );
+  }
+  return false;
+}
 
 const textOf = (value: unknown, otherwise = ""): string =>
   typeof value === "string" ? value : otherwise;
@@ -303,21 +321,6 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
     };
   };
 
-  /** What a tool answered, with nothing of the server's sign-in in it. */
-  const cleaned = (
-    server: McpServerRecord,
-    result: McpToolResult,
-  ): McpToolResult => {
-    const secrets = connections
-      .secretsOf(server)
-      .flatMap((secret) => [secret, JSON.stringify(secret).slice(1, -1)])
-      .filter((secret) => secret.length >= 4);
-    const text = JSON.stringify(result);
-    return secrets.some((secret) => text.includes(secret))
-      ? (JSON.parse(scrubbed(text, secrets)) as McpToolResult)
-      : result;
-  };
-
   /** Sends the call on, once, and says how it went. */
   const forward = async (
     caller: McpCallingAs,
@@ -341,10 +344,11 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
         .catch((error: unknown) => {
           options.onError?.(error, "An MCP Server's state was not saved.");
         });
-      const clean = cleaned(server, result);
       return {
         result:
-          caller.ref.kind === "agent" ? asUntrusted(server.name, clean) : clean,
+          caller.ref.kind === "agent"
+            ? asUntrusted(server.name, result)
+            : result,
         changes: {
           outcome: result.isError ? "tool_error" : "ok",
           durationMs,
@@ -570,7 +574,9 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
           ? tooMany(server).result
           : undefined;
       }
-      const inputs = JSON.stringify(args);
+      // Too deep, they cannot even be written as JSON.
+      const tooDeep = nestsTooDeep(args);
+      const inputs = tooDeep ? "" : JSON.stringify(args);
       const id = newId();
       const startedAt = now();
       const call: McpCallRecord = {
@@ -629,6 +635,11 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
           ending = tooMany(server);
         } else if (server.paused) {
           ending = paused(server);
+        } else if (tooDeep) {
+          ending = refused(
+            "inputs_too_large",
+            "Those inputs are nested too deeply to send. Send them flatter.",
+          );
         } else if (inputs.length > maxInputs) {
           ending = refused(
             "inputs_too_large",
@@ -731,7 +742,8 @@ export function createMcpCalls(options: McpCallsOptions): McpCalls {
       const reason = await options.screen({
         agentId: caller.ref.id,
         floorId: caller.floorId,
-        name: `${server.name}: ${tool.name}`,
+        // It says this name in why it stopped a call, so not the server's.
+        name: mcpOfferedName(server.slug, tool.name),
         args: inputs,
       });
       if (reason !== undefined) {
