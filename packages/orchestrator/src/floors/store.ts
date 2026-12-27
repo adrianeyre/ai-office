@@ -82,6 +82,9 @@ export function memoryFloorStore(
     competingAttempts: structuredClone(
       floor.competingAttempts ?? defaultCompetingAttempts,
     ),
+    deployments: structuredClone(floor.deployments),
+    productionWatch: structuredClone(floor.productionWatch),
+    stagedRollouts: structuredClone(floor.stagedRollouts),
   });
   return {
     floors: all,
@@ -175,6 +178,9 @@ const toRecord = (row: FloorRow): FloorRecord => ({
   competingAttempts: competingAttemptsSettingsSchema.parse(
     row.competingAttempts,
   ),
+  deployments: row.deployments,
+  productionWatch: row.productionWatch,
+  stagedRollouts: row.stagedRollouts,
   gitIdentity:
     row.gitName === null || row.gitEmail === null
       ? null

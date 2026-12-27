@@ -5,7 +5,7 @@ import {
   approve,
   gitIn,
   scenarioRepository,
-} from "@ai-office/orchestrator/testing";
+} from "@ai-office/orchestrator/testing/sandboxes";
 import { enrol, RefusedError } from "@ai-office/runner";
 import { runnersSchema, type Runner } from "@ai-office/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";

@@ -1,0 +1,54 @@
+# An example of a workflow that AI Office can deploy with. Copy it to
+# .github/workflows/deploy.yml on your default branch, and put your own
+# commands in the last step. The guide is docs/guide/deployments.md.
+name: Deploy
+
+# AI Office finds the run it started by the Deployment's id in this title.
+run-name: Deploy ${{ inputs.environment }} ${{ inputs.deployment_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit to deploy, in full
+        required: true
+        type: string
+      environment:
+        description: The GitHub Environment to deploy to
+        required: true
+        type: choice
+        options: [staging, production]
+      deployment_id:
+        description: AI Office's id for the Deployment
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One at a time for each Environment, and none is stopped part-way.
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Gives the job this Environment's secrets, and its protection rules.
+    environment: ${{ inputs.environment }}
+    steps:
+      # The commit AI Office asked for, not the branch's newest.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      # Inputs reach a script as variables, never pasted into it.
+      - name: Check the commit
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: test "$(git rev-parse HEAD)" = "$COMMIT"
+      - name: Deploy
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: echo "Put the commands that deploy to $ENVIRONMENT here."

@@ -44,6 +44,6 @@ Monday".
 
 - Nobody has looked at the card in a browser, or run the report on a real
   Floor's history.
-- **The migration's number.** It is `0020`, because Coder Trials takes `0019`.
+- **The migration's number.** It is `0021` as merged, after `main`'s `0019` and Coder Trials.
   On this branch alone the chain has a gap, so its test fails until both are
-  merged and the hashes in `0020` are worked out again.
+  merged and the hashes in `0021` are worked out again.

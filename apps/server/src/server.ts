@@ -93,6 +93,12 @@ import {
   createRunners,
   placedSandbox,
   requeueLeasedWork,
+  causeComments,
+  createDeployments,
+  createProductionWatch,
+  createServiceTokens,
+  createOutcomeChecks,
+  createStagedRollouts,
   createSecurityAlerts,
   createCorrectionRuns,
   createGuidelineProposals,
@@ -189,6 +195,7 @@ import {
 } from "@ai-office/shared";
 import { pino } from "pino";
 import { createEncryptor } from "@ai-office/shared/crypto";
+import { ownerFetch } from "@ai-office/shared/internal-hosts-guard";
 import {
   buildGateway,
   createAgentWork,
@@ -1375,6 +1382,9 @@ export async function startOffice(
     defaultBranchBreaks: (floorId, issue) =>
       stores.mergeWatch.blamedFor(floorId, issue),
     attemptsAt: attemptOutcomes(stores.competitions),
+    // So does each Production Error the Owner says its work caused (FR-459).
+    productionErrors: (floorId, issue) =>
+      productionWatch.causedBy(floorId, issue),
     github,
     onError: (error) => {
       logger.warn(
@@ -2116,8 +2126,107 @@ export async function startOffice(
       logger.warn({ err: error }, "A Runner went wrong.");
     },
   });
+  // Deployments (their PRD; ADR 0031): staging after a merge that Merge
+  // Watch sees green, production and rollbacks as the Owner approves them.
+  const deployments = createDeployments({
+    store: stores.deployments,
+    floors: stores.floors,
+    github,
+    mergeWatch: {
+      atHead: (floorId, settled) => mergeWatch.atHead(floorId, settled),
+      status: (floorId) => mergeWatch.status(floorId),
+    },
+    notices,
+    events,
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Deployments could not be followed; trying again.",
+      );
+    },
+  });
+  // The Floors' Sentry and Unleash tokens, sealed; each is redacted from
+  // the moment this process holds it.
+  const serviceTokens = createServiceTokens({
+    store: stores.serviceTokens,
+    floors: stores.floors,
+    encryptor,
+    events,
+    onSecret: (value) => {
+      redactor.register(value);
+    },
+    onUnreadable: ({ floorId, service }, error) => {
+      logger.warn(
+        { err: error, floorId, service },
+        "A Floor's token opens with neither ENCRYPTION_KEY nor RETIRED_ENCRYPTION_KEYS: it is not used. Give it again in Floor settings.",
+      );
+    },
+  });
+  // Production Watch (its PRD; ADR 0032): the errors in each Floor's Sentry
+  // project, read every five minutes and filed as issues that wait.
+  const productionWatch = createProductionWatch({
+    store: stores.productionWatch,
+    floors: stores.floors,
+    tokens: serviceTokens,
+    deployments: stores.deployments,
+    github,
+    events,
+    notices,
+    fetch: ownerFetch(),
+    onConfirmed: (floorId, issue, errors) =>
+      stores.scorecards.setProductionErrors(floorId, issue, errors),
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's production errors could not all be followed; trying again.",
+      );
+    },
+  });
+  // Staged Rollouts (their PRD; ADR 0035): suggests what to do with each
+  // flag, and changes one only when the Owner chooses it.
+  const stagedRollouts = createStagedRollouts({
+    store: stores.rollouts,
+    floors: stores.floors,
+    tokens: serviceTokens,
+    errors: stores.productionWatch,
+    github,
+    events,
+    notices,
+    fetch: ownerFetch(),
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Staged Rollouts could not all be followed; trying again.",
+      );
+    },
+  });
+  // Outcome Checks (their PRD): whether each Spec changed what it was to.
+  const outcomeChecks = createOutcomeChecks({
+    store: stores.outcomes,
+    floors: stores.floors,
+    grilling: stores.grilling,
+    deployments,
+    github,
+    events,
+    notices,
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's Outcome Checks could not all be followed; trying again.",
+      );
+    },
+  });
   const app = await buildApp({
     securityAlerts,
+    deployments,
+    serviceTokens,
+    productionWatch,
+    stagedRollouts,
+    outcomeChecks,
     reviewerTrials,
     coderTrials,
     bottleneckReports,
@@ -2221,6 +2330,11 @@ export async function startOffice(
         changed: (floorId: string) => {
           mergeWatch.changed(floorId);
           codeMapRefresh.changed();
+        },
+      },
+      deployments: {
+        changed: (floorId: string) => {
+          deployments.changed(floorId);
         },
       },
       ownerComments: {
@@ -2537,6 +2651,9 @@ export async function startOffice(
                 specs: (floorId, issue) =>
                   issueSpec(stores.grilling, floorId, issue),
                 whyOf,
+                // The flag a Staged Rollout puts it behind (FR-508).
+                flagFor: (floorId, issue) =>
+                  stagedRollouts.flagFor(floorId, issue),
                 roles: stores.roles,
                 turns,
                 batchBranches,
@@ -3069,6 +3186,7 @@ export async function startOffice(
       inFlight: sendBacks.inFlight,
       settled: sendBacks.settled,
     }),
+    productionErrors: causeComments(productionWatch),
     // A one-pull-request Batch's pull request is for the issue being
     // worked on its branch: the last to start.
     batchIssue: async (floorId: string, batchId: number) => {
@@ -3358,6 +3476,10 @@ export async function startOffice(
     triage.stop();
     capacity.gate.stop();
     mergeFlow.stop();
+    await outcomeChecks.stop();
+    await stagedRollouts.stop();
+    await productionWatch.stop();
+    await deployments.stop();
     await mergeWatch.stop();
     await codeMapRefresh.stop();
     await watchdog?.stop();
@@ -3450,6 +3572,10 @@ export async function startOffice(
   watchdog?.start();
   mergeWatch.start();
   codeMapRefresh.start();
+  deployments.start();
+  productionWatch.start();
+  stagedRollouts.start();
+  outcomeChecks.start();
   statusReports.start();
   hourlyStatusUpdates.start();
   batches.start();

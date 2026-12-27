@@ -393,6 +393,34 @@ export interface LandedPullRequest {
   readonly htmlUrl: string;
 }
 
+/** A pull request merged into the default branch lately, and when. */
+export interface RecentlyMerged extends LandedPullRequest {
+  /** When it merged, as an ISO time. */
+  readonly mergedAt: string;
+  /** The commit its merge made. */
+  readonly mergeSha: string;
+}
+
+/**
+ * One run of a GitHub Actions workflow (Deployments PRD, FR-442). GitHub
+ * says no more of the inputs it was started with than its title does, when
+ * the workflow's `run-name` holds them.
+ */
+export interface WorkflowRun {
+  readonly id: number;
+  /** Its title: the workflow's `run-name`, filled in. */
+  readonly title: string;
+  /**
+   * `waiting` while a protection rule of its GitHub Environment holds it,
+   * such as a reviewer who has not approved it.
+   */
+  readonly status: "queued" | "in_progress" | "waiting" | "completed";
+  /** GitHub's word for how it ended, such as `success`; null until then. */
+  readonly conclusion: string | null;
+  readonly createdAt: string;
+  readonly htmlUrl: string;
+}
+
 /** What an installation token may do, by permission (`contents`, …). */
 export type TokenPermissions = Readonly<Record<string, "read" | "write">>;
 
@@ -420,7 +448,8 @@ export const optionalPermissions = ["workflows", "actions"] as const;
  * and comments: `appPermissions`, and the optional permissions only when
  * the Owner granted them, as the setup guide offers: **Workflows**, so
  * Agents may change CI (W1-2), and **Actions**, so a failed check on the
- * default branch may be re-run (Merge Watch PRD, FR-204). Nothing else the
+ * default branch may be re-run (Merge Watch PRD, FR-204) and the workflow
+ * the Owner chose may deploy (ADR 0031). Nothing else the
  * installation was granted is asked for.
  */
 export function writingPermissions(
@@ -799,6 +828,36 @@ export interface RepositoryClient {
     since: string | null,
     head: string,
   ): Promise<LandedPullRequest[]>;
+
+  /**
+   * The pull requests merged into the default branch at or after `since`,
+   * oldest merge first.
+   */
+  pullRequestsMergedSince(since: Date): Promise<RecentlyMerged[]>;
+
+  // Workflows (Deployments PRD, FR-436, FR-437, FR-442; ADR 0031)
+  /**
+   * Whether the connection may start workflows: **Actions: read and write**
+   * on a GitHub App. Undefined for an access token, which does not say.
+   */
+  mayRunWorkflows(): Promise<boolean | undefined>;
+  /**
+   * Starts the workflow in `.github/workflows/<file>` by
+   * `workflow_dispatch`, from the branch `ref`: a 403 or 404 when the
+   * connection may not, and a 422 when the workflow has no such trigger or
+   * input.
+   */
+  runWorkflow(
+    file: string,
+    options: {
+      readonly ref: string;
+      readonly inputs: Readonly<Record<string, string>>;
+    },
+  ): Promise<void>;
+  /** Its runs begun by `workflow_dispatch` since `since`, newest first. */
+  workflowRuns(file: string, since: Date): Promise<WorkflowRun[]>;
+  /** One run, as it is now. */
+  workflowRun(id: number): Promise<WorkflowRun>;
 
   // Security Alerts (Security alerts PRD, FR-342, FR-343)
   /** The repository's open alerts of `kind`, or why there are none to read. */

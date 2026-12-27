@@ -36,7 +36,7 @@ worked again.
 - **Kept for 90 days (FR-645):** `retention.test.ts`; `store.test.ts`.
 - **The setting** is exported and imported (`configuration.test.ts`) and can be
   put back (`put-back/routes.test.ts`).
-- **The migration** `0022_competing_attempts.sql`: `migrations.test.ts` and
+- **The migration** `0023_competing_attempts.sql`: `migrations.test.ts` and
   `migrations-upgrade.test.ts`.
 
 ## Not verified

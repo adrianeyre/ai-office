@@ -418,6 +418,10 @@ what was asked:
   is longer than GitHub gives, the comment is ignored. It is never read
   as it stands.
 
+On a [Production Error](after-the-release.md#production-watch)'s issue,
+`@ai-office caused by #31` and `@ai-office cause unknown` keep your word on
+what caused it, and steer nothing.
+
 **What is ignored.** Anything else, and these in particular:
 
 - comments by anyone but the Owner login, collaborators included, even
@@ -2108,6 +2112,9 @@ Every step is in the Activity Feed (`merge_watch.broken`, `.check_rerun`,
 `.rerun_finished`, `.merge_held`, `.revert_opened`, `.chosen` and
 `.green`). The [Scorecard](ai-gateway.md#the-scorecard) counts a break
 only when it is certain.
+
+A green default branch can go on to staging by itself, and to production when
+you approve it: see [Deployments](deployments.md).
 
 ### The Manager's watchdog
 

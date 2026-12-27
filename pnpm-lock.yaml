@@ -478,6 +478,9 @@ importers:
       '@ai-office/mcp-testing':
         specifier: workspace:*
         version: link:../packages/mcp-testing
+      '@ai-office/orchestrator':
+        specifier: workspace:*
+        version: link:../packages/orchestrator
       '@ai-office/server':
         specifier: workspace:*
         version: link:../apps/server
@@ -687,6 +690,9 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^26.6.6

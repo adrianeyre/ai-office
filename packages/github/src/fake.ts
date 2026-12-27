@@ -34,6 +34,8 @@ import type {
   SecurityAlert,
   SecurityAlertKind,
   SecurityAlertsRead,
+  RecentlyMerged,
+  WorkflowRun,
   TokenPermissions,
 } from "./types.ts";
 import {
@@ -311,6 +313,15 @@ export interface FakeGitHub extends GitHubApp {
     },
   ): void;
 
+  /** The runs of its workflows, oldest first, with what each was given. */
+  workflowRunsOn(fullName: string): FakeWorkflowRun[];
+  /** GitHub Actions moves a run on, or ends it with a conclusion. */
+  moveWorkflowRun(
+    fullName: string,
+    id: number,
+    to: { readonly status: WorkflowRun["status"] } | { conclusion: string },
+  ): void;
+
   /**
    * The Owner grants the App more permissions on `fullName`'s installation,
    * which accepts them: such as **Workflows**, or anything granted by
@@ -399,6 +410,13 @@ export interface FakeGitHub extends GitHubApp {
   revokeToken(token: string): void;
 }
 
+/** A workflow's run, with the file, branch and inputs it was started with. */
+export interface FakeWorkflowRun extends WorkflowRun {
+  readonly file: string;
+  readonly ref: string;
+  readonly inputs: Readonly<Record<string, string>>;
+}
+
 interface PullState {
   readonly head: string;
   headSha: string;
@@ -413,6 +431,7 @@ interface PullState {
   mergeSha?: string;
   /** What it changed, as it was when it merged. */
   mergedFiles?: PullRequestFile[];
+  mergedAt?: string;
   /** The commits its merge brought into its base, the merge's own too. */
   brought: ReadonlySet<string>;
   readonly reviews: ReviewRecord[];
@@ -499,6 +518,8 @@ interface RepositoryState {
   readonly checkOutputs: Map<number, CheckOutput>;
   /** Each protected branch's required checks, by branch. */
   readonly requiredChecks: Map<string, readonly string[]>;
+  /** The runs of its workflows, oldest first. */
+  readonly workflowRuns: FakeWorkflowRun[];
   readonly alerts: { readonly alert: SecurityAlert; open: boolean }[];
   /** The kinds of alert turned off. */
   readonly alertsOff: Set<SecurityAlertKind>;
@@ -1132,6 +1153,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     issue.pull.merged = true;
     issue.pull.mergedBy = actor;
     issue.pull.mergeSha = merged;
+    issue.pull.mergedAt = repo.history.get(merged)?.authoredAt ?? stamp();
     issue.pull.brought = new Set(
       [...ancestry(repo, merged)].filter((each) => !onBase.has(each)),
     );
@@ -1243,6 +1265,24 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
     };
     return true;
   };
+
+  const mayUseActions = (
+    state: RepositoryState,
+    level: "read" | "write",
+  ): void => {
+    if (!grants(grantedTo(state.installationId), "actions", level)) {
+      throw new GitHubError(403, "Resource not accessible by integration");
+    }
+  };
+
+  const toWorkflowRun = (run: FakeWorkflowRun): WorkflowRun => ({
+    id: run.id,
+    title: run.title,
+    status: run.status,
+    conclusion: run.conclusion,
+    createdAt: run.createdAt,
+    htmlUrl: run.htmlUrl,
+  });
 
   const mintToken = (
     installationId: number,
@@ -1867,6 +1907,104 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
             .sort((a, b) => a.number - b.number);
         }),
 
+      pullRequestsMergedSince: (since) =>
+        run(() => {
+          const repo = state();
+          return [...repo.issues.values()]
+            .flatMap(({ number, title, body, pull }): RecentlyMerged[] =>
+              pull?.mergedAt === undefined ||
+              pull.mergeSha === undefined ||
+              pull.base !== repo.repository.defaultBranch ||
+              Date.parse(pull.mergedAt) < since.getTime()
+                ? []
+                : [
+                    {
+                      number,
+                      title,
+                      body,
+                      htmlUrl: htmlUrl(repo, `pull/${String(number)}`),
+                      mergedAt: pull.mergedAt,
+                      mergeSha: pull.mergeSha,
+                    },
+                  ],
+            )
+            .sort((a, b) => a.mergedAt.localeCompare(b.mergedAt));
+        }),
+
+      mayRunWorkflows: () =>
+        run(() =>
+          grants(grantedTo(state().installationId), "actions", "write"),
+        ),
+      runWorkflow: (file, { ref, inputs }) =>
+        run(() => {
+          const repo = state();
+          mayUseActions(repo, "write");
+          const text = treeOf(repo, ref).get(`.github/workflows/${file}`);
+          if (text === undefined) {
+            throw notFound(`workflow ${file}`);
+          }
+          if (!text.includes("workflow_dispatch")) {
+            throw unprocessable(
+              "Workflow does not have 'workflow_dispatch' trigger",
+            );
+          }
+          const unexpected = Object.keys(inputs).filter(
+            (name) => !new RegExp(`^\\s+${name}:`, "m").test(text),
+          );
+          if (unexpected.length > 0) {
+            throw unprocessable(
+              `Unexpected inputs provided: ${JSON.stringify(unexpected)}`,
+            );
+          }
+          // As GitHub fills in `run-name`, or else names it after the file's.
+          const name =
+            /^run-name:\s*(.+)$/m.exec(text)?.[1] ??
+            /^name:\s*(.+)$/m.exec(text)?.[1] ??
+            file;
+          const runId = id();
+          repo.workflowRuns.push({
+            id: runId,
+            title: name
+              .replaceAll(/^["']|["']$/g, "")
+              .replaceAll(
+                /\$\{\{\s*inputs\.([\w-]+)\s*\}\}/g,
+                (_all, input: string) => inputs[input] ?? "",
+              ),
+            status: "queued",
+            conclusion: null,
+            createdAt: now().toISOString(),
+            htmlUrl: `${repo.repository.htmlUrl}/actions/runs/${String(runId)}`,
+            file,
+            ref,
+            inputs: { ...inputs },
+          });
+        }),
+      workflowRuns: (file, since) =>
+        run(() => {
+          const repo = state();
+          mayUseActions(repo, "read");
+          return repo.workflowRuns
+            .filter(
+              (each) =>
+                each.file === file &&
+                // GitHub compares whole seconds.
+                Date.parse(each.createdAt) >=
+                  Math.floor(since.getTime() / 1000) * 1000,
+            )
+            .map(toWorkflowRun)
+            .reverse();
+        }),
+      workflowRun: (runId) =>
+        run(() => {
+          const repo = state();
+          mayUseActions(repo, "read");
+          const found = repo.workflowRuns.find((each) => each.id === runId);
+          if (found === undefined) {
+            throw notFound(`workflow run ${String(runId)}`);
+          }
+          return toWorkflowRun(found);
+        }),
+
       securityAlerts: (kind) =>
         run((): SecurityAlertsRead => {
           const repo = state();
@@ -1946,6 +2084,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         releases: new Map(),
         checkOutputs: new Map(),
         requiredChecks: new Map(),
+        workflowRuns: [],
         alerts: [],
         alertsOff: new Set(),
         activity: [],
@@ -2217,6 +2356,22 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         ...(state.statuses.get(sha) ?? []),
         { ...status, url: null },
       ]);
+    },
+
+    workflowRunsOn(fullName) {
+      return stateOf(fullName).workflowRuns.map((run) => ({ ...run }));
+    },
+    moveWorkflowRun(fullName, runId, to) {
+      const { workflowRuns } = stateOf(fullName);
+      const index = workflowRuns.findIndex((run) => run.id === runId);
+      const run = workflowRuns[index];
+      if (run === undefined) {
+        throw notFound(`workflow run ${String(runId)}`);
+      }
+      workflowRuns[index] =
+        "status" in to
+          ? { ...run, status: to.status }
+          : { ...run, status: "completed", conclusion: to.conclusion };
     },
 
     grantPermissions(fullName, permissions) {

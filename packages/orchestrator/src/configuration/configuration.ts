@@ -211,6 +211,9 @@ const settingsOf = (
   correctionsTokenCap: floor.correctionsTokenCap,
   alertSeverities: [...floor.alertSeverities],
   competingAttempts: floor.competingAttempts ?? defaultCompetingAttempts,
+  deployments: floor.deployments,
+  productionWatch: floor.productionWatch,
+  stagedRollouts: floor.stagedRollouts,
   gitIdentity: floor.gitIdentity,
 });
 

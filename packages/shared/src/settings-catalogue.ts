@@ -184,6 +184,26 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "One pull request of tested upgrades a week, which you merge.",
   ),
   onFloor(
+    "deployments",
+    "Deployments",
+    "The workflow and Environments this Floor deploys with.",
+  ),
+  onFloor(
+    "production-watch",
+    "Production Watch",
+    "The Sentry project whose new errors are filed as issues, and its limit a day.",
+  ),
+  onFloor(
+    "staged-rollouts",
+    "Staged Rollouts",
+    "The Unleash whose flags widen a change step by step, as you approve.",
+  ),
+  onFloor(
+    "outcome-checks",
+    "Outcome Checks",
+    "What each Spec was to change for people, and whether it did.",
+  ),
+  onFloor(
     "reviewer-trials",
     "Reviewer trials",
     "Known Bugs, and comparing reviewer Models over them.",

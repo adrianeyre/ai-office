@@ -26,7 +26,7 @@ import {
   scenario,
   type Scenario,
   type ScenarioOptions,
-} from "@ai-office/orchestrator/testing";
+} from "@ai-office/orchestrator/testing/sandboxes";
 import { enrol, startRunner, type RunningRunner } from "@ai-office/runner";
 import { runnerCodeSchema, type NewRunner } from "@ai-office/shared";
 import type { FastifyInstance } from "fastify";

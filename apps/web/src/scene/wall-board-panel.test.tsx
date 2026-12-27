@@ -263,7 +263,18 @@ beforeEach(() => {
                   ? Response.json(server.usage)
                   : url === "/api/floors/web-shop/agents"
                     ? Response.json({ agents: team })
-                    : Response.json({}, { status: 404 }),
+                    : url === "/api/floors/web-shop/deployments"
+                      ? Response.json({
+                          configured: false,
+                          environments: [],
+                          ready: null,
+                          notReady: null,
+                          rollback: null,
+                          rolledBack: null,
+                          recent: [],
+                          problem: null,
+                        })
+                      : Response.json({}, { status: 404 }),
       );
     }),
   );

@@ -549,6 +549,23 @@ const edits: Readonly<
           ],
         },
         freshStartThreshold: 55,
+        deployments: {
+          workflow: "deploy.yml",
+          production: "live",
+          staging: null,
+        },
+        productionWatch: {
+          address: "https://sentry.io",
+          organization: "acme",
+          project: "web-shop",
+          environment: "production",
+          dailyLimit: 7,
+        },
+        stagedRollouts: {
+          address: "https://unleash.example.com",
+          project: "default",
+          environment: "production",
+        },
         gitIdentity: { name: "Shop Bot", email: "shop@example.com" },
       },
     };
@@ -719,6 +736,7 @@ const notPutBack: readonly string[] = [
   "PUT /api/floors/:floorId/team/:role",
   "PUT /api/memory/office",
   "PUT /api/floors/:floorId/grilling-sessions/:sessionId/issues",
+  "PUT /api/floors/:floorId/production-watch/errors/:id/cause",
   // Unsupported: the Owner's credentials and ways to sign in.
   "PATCH /api/gateway-keys/:keyId",
   "PUT /api/owner-passwords/:passwordId",
@@ -726,6 +744,7 @@ const notPutBack: readonly string[] = [
   "PUT /api/gateway-keys/:keyId/profile",
   "PUT /api/google/client",
   "PUT /api/office/backups/settings",
+  "PUT /api/floors/:floorId/service-tokens/:service",
   // Unsupported: what the Owner's accounts elsewhere are opened to.
   "PATCH /api/mcp-servers/:serverId",
   "PUT /api/mcp-servers/:serverId/tools",

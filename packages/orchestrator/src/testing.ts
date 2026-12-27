@@ -5,17 +5,13 @@ export {
   type FakePreview,
   type FakePreviewHost,
 } from "./previews/fake-host.ts";
+export {
+  createFakeSentry,
+  type FakeSentry,
+  type FakeSentryError,
+} from "./production-watch/fake-sentry.ts";
+export {
+  createFakeUnleash,
+  type FakeUnleash,
+} from "./staged-rollouts/fake-unleash.ts";
 export { gitBackedGitHub, gitIn } from "./sandbox/git-backed-github.ts";
-export {
-  createFakeSandbox,
-  say,
-  type FakeSandbox,
-} from "./sandbox/fake-sandbox.ts";
-export {
-  approve,
-  repository as scenarioRepository,
-  scenario,
-  type Scenario,
-  type ScenarioOptions,
-} from "./work/scenario.ts";
-export { copiedSandbox } from "./runners/copied-sandbox.ts";

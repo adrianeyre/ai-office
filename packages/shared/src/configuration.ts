@@ -1,6 +1,9 @@
 import { agentSetupsSchema, setupSkillsSchema } from "./setups.ts";
 import { z } from "zod";
 
+import { deploymentSettingsSchema } from "./deployments.ts";
+import { productionWatchChoiceSchema } from "./production-watch.ts";
+import { stagedRolloutChoiceSchema } from "./staged-rollouts.ts";
 import {
   competingAttemptsSettingsSchema,
   defaultCompetingAttempts,
@@ -178,6 +181,9 @@ export const configurationFloorSchema = floorSettingsSchema
     competingAttempts: competingAttemptsSettingsSchema.default(
       defaultCompetingAttempts,
     ),
+    deployments: deploymentSettingsSchema.default(null),
+    productionWatch: productionWatchChoiceSchema.default(null),
+    stagedRollouts: stagedRolloutChoiceSchema.default(null),
     previewCommand: previewCommandSchema.default(""),
     previewPort: previewPortSchema.default(null),
     id: z

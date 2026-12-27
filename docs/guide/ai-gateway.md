@@ -366,7 +366,10 @@ an Agent.
   the single [Suspect](issue-pipeline.md#merge-watch) and the Owner merged
   its revert or asked for the fix. Several Suspects, or **Leave it to
   me**, count nothing. One break counts once, and a Batch's one pull
-  request counts on its first issue alone. Records kept before these
+  request counts on its first issue alone. It keeps how many
+  [Production Errors](after-the-release.md#production-watch) the Owner said
+  that it **caused**, each counted once however often it comes back; a
+  suspicion counts none. Records kept before these
   counts existed count none. A piece of work that ends again (handed to
   the Owner, then merged) is recorded afresh, in place of what it had.
 - **Kept on its own.** The records have their own retention rule,
@@ -382,7 +385,7 @@ an Agent.
     Owner, Premise Rounds given and those that ended without a second
     stall, hand-backs from the Owner (the rounds the Owner sent back to
     the coder, which count toward no Round Cap), merges that broke the
-    default branch, [Competing Attempts](issue-pipeline.md#competing-attempts)
+    default branch, Production Errors caused, [Competing Attempts](issue-pipeline.md#competing-attempts)
     won and lost (a lost one is not a failure, but its tokens count), and
     tokens and estimated cost per merged issue. An issue's own
     course (its outcome, rounds and QA) counts once in a group however

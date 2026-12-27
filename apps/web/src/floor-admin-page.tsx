@@ -55,6 +55,10 @@ import { CoderTrialsCard } from "./coder-trials-card.tsx";
 import { ModelRecommendationsCard } from "./model-recommendations-card.tsx";
 import { BottleneckReportsCard } from "./bottleneck-reports-card.tsx";
 import { ReviewerTrialsCard } from "./reviewer-trials-card.tsx";
+import { DeploymentsCard } from "./deployments-card.tsx";
+import { OutcomeChecksCard } from "./outcome-checks-card.tsx";
+import { ProductionWatchCard } from "./production-watch-card.tsx";
+import { StagedRolloutsCard } from "./staged-rollouts-card.tsx";
 import { SecurityAlertsCard } from "./security-alerts-card.tsx";
 import { DependencyUpkeepCard } from "./dependency-upkeep-card.tsx";
 import {
@@ -1187,6 +1191,10 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <RequestInboxCard floor={floor} />
       <SecurityAlertsCard floor={floor} />
       <DependencyUpkeepCard floor={floor} />
+      <DeploymentsCard key={`deployments:${floor.id}`} floor={floor} />
+      <ProductionWatchCard key={`production-watch:${floor.id}`} floor={floor} />
+      <StagedRolloutsCard key={`staged-rollouts:${floor.id}`} floor={floor} />
+      <OutcomeChecksCard key={`outcome-checks:${floor.id}`} floor={floor} />
       <ReviewerTrialsCard floor={floor} />
       <CoderTrialsCard floor={floor} />
       <ModelRecommendationsCard floor={floor} />

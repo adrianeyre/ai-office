@@ -7,6 +7,7 @@ import type {
   WebhookComment,
 } from "@ai-office/github";
 import {
+  causeIn,
   createRedactor,
   intakeLabel,
   isOwnerNoteFromAiOffice,
@@ -14,6 +15,7 @@ import {
   maxOwnerCommentEventText,
   officeBranchOf,
   ownerCommentText,
+  productionErrorLabel,
   type IntakeSettings,
   type OwnerCommentAction,
   type OwnerCommentKind,
@@ -145,6 +147,20 @@ export interface OwnerCommentsOptions {
     floorId: string,
     batchId: number,
   ) => Promise<number | undefined>;
+  /**
+   * The issues filed for Production Errors, on which the Owner may say
+   * which pull request caused one, in the pipeline or not (Production Watch
+   * PRD, FR-459).
+   */
+  readonly productionErrors?: {
+    isFiled(floorId: string, issue: number): Promise<boolean>;
+    /** Keeps the Owner's word, and answers what to reply. */
+    confirm(
+      floorId: string,
+      issue: number,
+      pullRequest: number | null,
+    ): Promise<string>;
+  };
   /** What an Owner Comment does; `recordOwnerComment` unless given. */
   readonly handler?: OwnerCommentHandler;
   /** Redacts the comment's text in its event; the default patterns otherwise. */
@@ -277,6 +293,41 @@ export function createOwnerComments(
       : undefined;
   };
 
+  /** The Owner's word on what caused a Production Error. */
+  const actOnCause = async (
+    floor: FloorRecord,
+    found: Found,
+    pullRequest: number | null,
+  ): Promise<OwnerCommentResult> => {
+    if (
+      !(await store.claim(
+        {
+          floorId: floor.id,
+          kind: found.kind,
+          commentId: found.id,
+          issue: found.on,
+        },
+        now(),
+      ))
+    ) {
+      return { status: "ignored", reason: "repeated" };
+    }
+    const repository = github.repository(floor.repository);
+    // As for any other: one that cannot be given stops nothing.
+    await repository.react(found.nodeId, "eyes").catch((error: unknown) => {
+      options.onError?.(error, floor.id);
+    });
+    const reply = await options.productionErrors?.confirm(
+      floor.id,
+      found.on,
+      pullRequest,
+    );
+    if (reply !== undefined) {
+      await repository.createComment(found.on, reply);
+    }
+    return { status: "acted", issue: found.on, action: "recorded" };
+  };
+
   const act = async (
     floor: FloorRecord,
     found: Found,
@@ -300,6 +351,13 @@ export function createOwnerComments(
     const text = ownerCommentText(body);
     if (text === undefined) {
       return { status: "ignored", reason: "no_prefix" };
+    }
+    const cause = found.onPullRequest ? undefined : causeIn(text);
+    if (
+      cause !== undefined &&
+      (await options.productionErrors?.isFiled(floor.id, found.on)) === true
+    ) {
+      return actOnCause(floor, found, cause);
     }
     const repository = github.repository(floor.repository);
     let number = found.on;
@@ -430,6 +488,16 @@ export function createOwnerComments(
             (await options.triage?.get(floor.id, issue.number))?.status ===
               "waiting")
         ) {
+          inPipeline.add(issue.number);
+        }
+      }
+      // Those filed for Production Errors that changed, open or closed.
+      if (floor.productionWatch !== null) {
+        for (const issue of await repository.listIssues({
+          labels: [productionErrorLabel.name],
+          state: "all",
+          since,
+        })) {
           inPipeline.add(issue.number);
         }
       }

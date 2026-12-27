@@ -7,6 +7,7 @@ export {
   type FakeGitHubOptions,
   type FakeLabel,
   type FakeTokenScope,
+  type FakeWorkflowRun,
 } from "./fake.ts";
 export {
   createAppKeys,
