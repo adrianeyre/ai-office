@@ -141,6 +141,9 @@ interface FormValues {
   correctionsTime: string;
   /** Blank uses the office's daily Token Cap. */
   correctionsTokenCap: string;
+  /** The same run's Skill Proposals (Skill Proposals PRD, FR-764). */
+  skillProposals: boolean;
+  skillProposalsTokenCap: string;
   requiredReviewerAgentIds: string[];
   gitName: string;
   gitEmail: string;
@@ -180,6 +183,8 @@ const formValues = (floor: Floor): FormValues => ({
   correctionsDay: String(floor.correctionsDay),
   correctionsTime: floor.correctionsTime,
   correctionsTokenCap: text(floor.correctionsTokenCap),
+  skillProposals: floor.skillProposals,
+  skillProposalsTokenCap: text(floor.skillProposalsTokenCap),
   requiredReviewerAgentIds: [...floor.requiredReviewerAgentIds],
   gitName: floor.gitIdentity?.name ?? "",
   gitEmail: floor.gitIdentity?.email ?? "",
@@ -212,6 +217,7 @@ function settingsUpdate(
     "hourlyStatusUpdates",
     "learnFromCorrections",
     "correctionsTime",
+    "skillProposals",
   ] as const) {
     if (dirty[key] === true) {
       update[key] = values[key];
@@ -259,6 +265,11 @@ function settingsUpdate(
   }
   if (dirty.correctionsTokenCap === true) {
     update["correctionsTokenCap"] = optionalNumber(values.correctionsTokenCap);
+  }
+  if (dirty.skillProposalsTokenCap === true) {
+    update["skillProposalsTokenCap"] = optionalNumber(
+      values.skillProposalsTokenCap,
+    );
   }
   if (dirty.concurrencyLimit === true) {
     update["concurrencyLimit"] = optionalNumber(values.concurrencyLimit);
@@ -969,6 +980,49 @@ function SettingsForm({
                 min={1}
                 aria-describedby="floor-corrections-token-cap-hint"
                 {...register("correctionsTokenCap")}
+              />
+            </Field>
+          </div>
+        </fieldset>
+        <fieldset
+          className="space-y-2 sm:col-span-2"
+          aria-describedby="floor-skill-proposals-hint"
+        >
+          <legend className="text-sm leading-none font-medium">
+            Skill Proposals
+          </legend>
+          <p
+            id="floor-skill-proposals-hint"
+            className="text-xs text-muted-foreground"
+          >
+            On the same day and at the same time, the Manager looks for steps
+            the Agents took again on three or more merged issues, and proposes
+            at most one Skill for them, which waits for you under Skills. It is
+            a Paid Feature, so it also has to be on in General Settings.
+          </p>
+          <div className="flex items-center gap-2">
+            <input
+              id="floor-skill-proposals"
+              type="checkbox"
+              className="size-4"
+              {...register("skillProposals")}
+            />
+            <Label htmlFor="floor-skill-proposals">
+              Propose Skills from steps that repeat
+            </Label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field
+              id="floor-skill-proposals-token-cap"
+              label="Skill Proposals Token Cap a run"
+              hint="Its own, apart from Corrections. Empty uses the office's daily Token Cap."
+            >
+              <Input
+                id="floor-skill-proposals-token-cap"
+                type="number"
+                min={1}
+                aria-describedby="floor-skill-proposals-token-cap-hint"
+                {...register("skillProposalsTokenCap")}
               />
             </Field>
           </div>

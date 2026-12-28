@@ -229,6 +229,8 @@ export const configurationFloorSchema = floorSettingsSchema
     correctionsDay: correctionsDaySchema.default(defaultCorrectionsDay),
     correctionsTime: correctionsTimeSchema.default(defaultCorrectionsTime),
     correctionsTokenCap: tokenCapSchema.default(null),
+    skillProposals: z.boolean().default(false),
+    skillProposalsTokenCap: tokenCapSchema.default(null),
     alertSeverities: alertSeveritiesSchema.default([...defaultAlertSeverities]),
     competingAttempts: competingAttemptsSettingsSchema.default(
       defaultCompetingAttempts,

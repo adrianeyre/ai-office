@@ -14,7 +14,10 @@ export function LineDifference({
 }) {
   const lines = lineDiff(before, after);
   return (
+    // Long lines scroll, so the keyboard has to reach it (WCAG 2.1.1).
     <pre
+      role="region"
+      tabIndex={0}
       aria-label={label}
       className="max-h-96 overflow-auto rounded bg-muted p-3 font-mono text-xs whitespace-pre"
     >

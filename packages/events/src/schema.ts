@@ -25,6 +25,7 @@ import {
   recurringGoalFrequencies,
   recurringGoalSkipReasons,
   correctionRunSkipReasons,
+  skillProposalSkipReasons,
   maxMemoryEntries,
   maxMemoryEntryLength,
   maxMemoryProposals,
@@ -654,6 +655,53 @@ const correctionsRunFailed = event("corrections.run_failed", {
   runId: correctionRunId,
   reason: z.string().min(1).max(500),
   tokens: count,
+});
+// Skill Proposals (their PRD, FR-765): what the weekly run's second part
+// read and whether it proposed a Skill; that it was skipped, or failed; and
+// each proposal, by the Skill's name and never its text, until the Owner
+// opened it as a pull request or rejected it.
+const proposedSkillName = z.string().min(1).max(64);
+const skillProposalRunFinished = event("skill_proposal.run_finished", {
+  floorId,
+  runId: correctionRunId,
+  /** How many merged issues it read. */
+  issues: count,
+  proposed: z.boolean(),
+  /** How many Skills that repeat were dropped by its checks (FR-761). */
+  dropped: count,
+  tokens: count,
+});
+const skillProposalRunSkipped = event("skill_proposal.run_skipped", {
+  floorId,
+  runId: correctionRunId,
+  reason: z.enum(skillProposalSkipReasons),
+});
+const skillProposalRunFailed = event("skill_proposal.run_failed", {
+  floorId,
+  runId: correctionRunId,
+  reason: z.string().min(1).max(500),
+  tokens: count,
+});
+const skillProposed = event("skill_proposal.proposed", {
+  floorId,
+  /** The Manager. */
+  agentId,
+  name: proposedSkillName,
+  /** Whether it is a new Skill, rather than a change to one. */
+  new: z.boolean(),
+  /** The merged issues it came from. */
+  issues: z.array(issue).min(1).max(100),
+});
+const skillProposalOpened = event("skill_proposal.opened", {
+  floorId,
+  name: proposedSkillName,
+  pullRequest: issue,
+  url: z.url(),
+});
+const skillProposalRejected = event("skill_proposal.rejected", {
+  floorId,
+  name: proposedSkillName,
+  issues: z.array(issue).min(1).max(100),
 });
 // The Request Inbox (Request inbox PRD, FR-359): an issue somebody else
 // opened (`from`) adopted as a new one in the Owner's words, and those the
@@ -2364,6 +2412,12 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   correctionsRunFinished,
   correctionsRunSkipped,
   correctionsRunFailed,
+  skillProposalRunFinished,
+  skillProposalRunSkipped,
+  skillProposalRunFailed,
+  skillProposed,
+  skillProposalOpened,
+  skillProposalRejected,
   requestAdopted,
   requestDismissed,
   reviewerTrialStarted,

@@ -169,6 +169,11 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "A weekly run proposes Guidelines from your Corrections: its day, time and tokens.",
   ),
   onFloor(
+    "floor-skill-proposals",
+    "Skill Proposals",
+    "The weekly run proposes a Skill from steps Agents repeat on merged issues: its switch and tokens.",
+  ),
+  onFloor(
     "floor-work-hours",
     "Work Hours",
     "When this Floor's Agents may start work.",

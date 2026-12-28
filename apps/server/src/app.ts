@@ -75,6 +75,7 @@ import {
   createFloorSkills,
   createGuidelineApprovals,
   createGuidelineProposals,
+  createSkillProposals,
   createOfficeSearch,
   createRequestInbox,
   createCoderTrials,
@@ -140,6 +141,7 @@ import {
   type ModelClient,
   type GuidelineApprovals,
   type GuidelineProposals,
+  type SkillProposals,
   type OfficeSearch,
   type CoderTrialsService,
   type BottleneckReportsService,
@@ -267,6 +269,7 @@ import { registerAnalyticsRoutes } from "./analytics/routes.ts";
 import { registerDirectChatRoutes } from "./direct-chats/routes.ts";
 import { directChatUsageOf } from "./direct-chats/usage.ts";
 import { registerGuidelineRoutes } from "./guidelines/routes.ts";
+import { registerSkillProposalRoutes } from "./skill-proposals/routes.ts";
 import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
 import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
@@ -434,6 +437,11 @@ export interface AppOptions {
    * or rejects (Guidelines PRD, FR-110); made here when not given.
    */
   readonly guidelineProposals?: GuidelineProposals;
+  /**
+   * The Skills the weekly run proposed (Skill Proposals PRD, FR-762). The
+   * server passes its own; without it, one is made from `stores`.
+   */
+  readonly skillProposals?: SkillProposals;
   /** Files issues for Security Alerts; made here, not started, when not given. */
   readonly securityAlerts?: SecurityAlerts;
   /** Reviewer Trials (Reviewer trials PRD); made here when not given. */
@@ -1317,6 +1325,28 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
       now,
     });
+  // The Skills the weekly run proposed, in the Floor's Skills card (FR-762).
+  registerSkillProposalRoutes(app, {
+    proposals:
+      options.skillProposals ??
+      createSkillProposals({
+        floors: stores.floors,
+        agents: stores.agents,
+        store: stores.skillProposals,
+        events,
+        github: options.github ?? {
+          installations: noGitHub,
+          repositories: noGitHub,
+          repository: () => {
+            throw new GitHubNotConfiguredError();
+          },
+        },
+        gitIdentity: (floorId) => officeSettings.floorGitIdentity(floorId),
+        defaultModels,
+        scratchDir: tmpdir(),
+        now,
+      }),
+  });
   registerGuidelineRoutes(app, {
     proposals: guidelineProposals,
     guidelines: createGuidelinesAdmin({

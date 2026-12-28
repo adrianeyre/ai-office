@@ -68,6 +68,8 @@ const webShop = {
   correctionsDay: 1,
   correctionsTime: "09:00",
   correctionsTokenCap: null,
+  skillProposals: false,
+  skillProposalsTokenCap: null,
   alertSeverities: [],
   deployments: null,
   productionWatch: null,

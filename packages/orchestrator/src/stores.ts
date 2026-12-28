@@ -238,6 +238,11 @@ import {
   type HookStore,
 } from "./hooks/store.ts";
 import {
+  databaseSkillProposalStore,
+  memorySkillProposalStore,
+  type SkillProposalStore,
+} from "./skill-proposals/store.ts";
+import {
   databasePaidFeatureStore,
   memoryPaidFeatureStore,
   type PaidFeatureStore,
@@ -411,6 +416,8 @@ export interface OfficeStores {
    * repeat (Learning from corrections PRD, FR-222, FR-223).
    */
   readonly corrections: CorrectionStore;
+  /** The Skills the weekly run proposed, and the runs that look for them. */
+  readonly skillProposals: SkillProposalStore;
   /** What was started and chosen on the Manager Screen (its PRD). */
   readonly managerScreen: ManagerScreenStore;
   /** The products being set up from an idea (New Products PRD). */
@@ -538,6 +545,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   guidelines: databaseGuidelineStore(db),
   guidelineProposals: databaseGuidelineProposalStore(db),
   corrections: databaseCorrectionStore(db),
+  skillProposals: databaseSkillProposalStore(db),
   managerScreen: databaseManagerScreenStore(db),
   newProducts: databaseNewProductStore(db),
   securityAlerts: databaseSecurityAlertStore(db),
@@ -661,6 +669,7 @@ export function memoryStores(): OfficeStores & {
     guidelines: memoryGuidelineStore(),
     guidelineProposals: memoryGuidelineProposalStore(),
     corrections: memoryCorrectionStore(),
+    skillProposals: memorySkillProposalStore(),
     managerScreen: memoryManagerScreenStore(),
     newProducts: memoryNewProductStore(),
     securityAlerts: memorySecurityAlertStore(),

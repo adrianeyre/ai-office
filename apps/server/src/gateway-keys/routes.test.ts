@@ -746,6 +746,8 @@ const cases: Case[] = [
           correctionsDay: 1,
           correctionsTime: "09:00",
           correctionsTokenCap: null,
+          skillProposals: false,
+          skillProposalsTokenCap: null,
           alertSeverities: ["critical", "high"],
           deployments: null,
           productionWatch: null,
