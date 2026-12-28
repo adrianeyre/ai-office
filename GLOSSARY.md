@@ -282,6 +282,10 @@ _Avoid_: AI console, playground
 How full an Agent's working context is: the share of its Model's context window its latest model call used.
 _Avoid_: Context percent, memory usage, token usage
 
+**Brief Output**:
+What an Agent reads of a long run of the Floor's own commands: its errors, start and end, chosen by fixed rules. The whole output is kept in a file in the sandbox.
+_Avoid_: Summary, truncated output, log
+
 **Fresh Start**:
 Ending an Agent's session and beginning a new one on the same work, carrying only a structured summary the Agent wrote for itself.
 _Avoid_: Reset, clear, restart
