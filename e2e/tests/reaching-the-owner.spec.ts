@@ -46,7 +46,7 @@ test("Paid Features start off, and need a limit and what each depends on", async
   await signIn(page);
   await page.getByRole("link", { name: "General Settings" }).click();
   const list = page.getByRole("list", { name: "Paid Features" });
-  await expect(list.getByRole("listitem")).toHaveCount(6);
+  await expect(list.locator("> li")).toHaveCount(5);
   await expect(
     list.getByText(/Connect Twilio first, under Connections/).first(),
   ).toBeVisible();

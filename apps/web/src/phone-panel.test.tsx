@@ -113,6 +113,12 @@ function renderPage(start: PhoneInfo) {
           codeExpiresAt: null,
         };
       } else if (url === `${base}/pin`) {
+        if (body["pin"] === "123456") {
+          return json(
+            { error: "invalid_request", problems: ["That PIN is too easy."] },
+            400,
+          );
+        }
         info = { ...info, pinSet: true, onlyTells: null };
       } else if (url === base && method === "PATCH") {
         info = { ...info, ...body };
@@ -183,6 +189,13 @@ describe("the Owner's phone", () => {
     ).toBeTruthy();
     const pin = phone.getByLabelText<HTMLInputElement>("Phone PIN");
     expect(pin.type).toBe("password");
+    // Refused, the page says why.
+    await user.type(pin, "123456");
+    await user.click(phone.getByRole("button", { name: "Set the PIN" }));
+    expect((await phone.findByRole("alert")).textContent).toBe(
+      "That PIN is too easy.",
+    );
+    await user.clear(pin);
     await user.type(pin, "482913");
     await user.click(phone.getByRole("button", { name: "Set the PIN" }));
     await phone.findByRole("button", { name: "Change the PIN" });
@@ -190,9 +203,11 @@ describe("the Owner's phone", () => {
       phone.getByLabelText<HTMLInputElement>("A new Phone PIN").value,
     ).toBe("");
     expect(phone.getByText(/Calls can ask you a question/)).toBeTruthy();
-    expect(sent).toEqual([
-      { method: "PUT", url: "/pin", body: { pin: "482913" } },
-    ]);
+    expect(sent.at(-1)).toEqual({
+      method: "PUT",
+      url: "/pin",
+      body: { pin: "482913" },
+    });
   });
 
   it("ticks nothing at first, and saves what may ring", async () => {

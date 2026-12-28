@@ -61,7 +61,8 @@ export function TelegramLinkPanel({ connection }: { connection: Connection }) {
     try {
       const response = await request();
       if (!response.ok) {
-        setProblem((await readApiError(response)).message ?? fallback);
+        const { problems, message } = await readApiError(response);
+        setProblem(problems?.join(" ") ?? message ?? fallback);
         return;
       }
       setCode(undefined);
