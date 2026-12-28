@@ -1,0 +1,689 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 342B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/alpine:3.22
+#2 DONE 0.2s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [1/4] FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+#4 resolve docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f 0.0s done
+#4 CACHED
+
+#5 [2/4] RUN for i in $(seq 1 400); do echo "unpacking part $i of 400"; done
+#5 0.090 unpacking part 1 of 400
+#5 0.090 unpacking part 2 of 400
+#5 0.090 unpacking part 3 of 400
+#5 0.090 unpacking part 4 of 400
+#5 0.090 unpacking part 5 of 400
+#5 0.090 unpacking part 6 of 400
+#5 0.090 unpacking part 7 of 400
+#5 0.090 unpacking part 8 of 400
+#5 0.090 unpacking part 9 of 400
+#5 0.090 unpacking part 10 of 400
+#5 0.090 unpacking part 11 of 400
+#5 0.090 unpacking part 12 of 400
+#5 0.090 unpacking part 13 of 400
+#5 0.090 unpacking part 14 of 400
+#5 0.090 unpacking part 15 of 400
+#5 0.090 unpacking part 16 of 400
+#5 0.090 unpacking part 17 of 400
+#5 0.090 unpacking part 18 of 400
+#5 0.090 unpacking part 19 of 400
+#5 0.090 unpacking part 20 of 400
+#5 0.090 unpacking part 21 of 400
+#5 0.090 unpacking part 22 of 400
+#5 0.090 unpacking part 23 of 400
+#5 0.090 unpacking part 24 of 400
+#5 0.090 unpacking part 25 of 400
+#5 0.090 unpacking part 26 of 400
+#5 0.090 unpacking part 27 of 400
+#5 0.090 unpacking part 28 of 400
+#5 0.090 unpacking part 29 of 400
+#5 0.090 unpacking part 30 of 400
+#5 0.090 unpacking part 31 of 400
+#5 0.090 unpacking part 32 of 400
+#5 0.090 unpacking part 33 of 400
+#5 0.090 unpacking part 34 of 400
+#5 0.090 unpacking part 35 of 400
+#5 0.090 unpacking part 36 of 400
+#5 0.090 unpacking part 37 of 400
+#5 0.090 unpacking part 38 of 400
+#5 0.090 unpacking part 39 of 400
+#5 0.090 unpacking part 40 of 400
+#5 0.090 unpacking part 41 of 400
+#5 0.090 unpacking part 42 of 400
+#5 0.090 unpacking part 43 of 400
+#5 0.090 unpacking part 44 of 400
+#5 0.090 unpacking part 45 of 400
+#5 0.090 unpacking part 46 of 400
+#5 0.090 unpacking part 47 of 400
+#5 0.090 unpacking part 48 of 400
+#5 0.090 unpacking part 49 of 400
+#5 0.090 unpacking part 50 of 400
+#5 0.090 unpacking part 51 of 400
+#5 0.090 unpacking part 52 of 400
+#5 0.090 unpacking part 53 of 400
+#5 0.090 unpacking part 54 of 400
+#5 0.090 unpacking part 55 of 400
+#5 0.090 unpacking part 56 of 400
+#5 0.090 unpacking part 57 of 400
+#5 0.090 unpacking part 58 of 400
+#5 0.090 unpacking part 59 of 400
+#5 0.090 unpacking part 60 of 400
+#5 0.090 unpacking part 61 of 400
+#5 0.090 unpacking part 62 of 400
+#5 0.090 unpacking part 63 of 400
+#5 0.090 unpacking part 64 of 400
+#5 0.090 unpacking part 65 of 400
+#5 0.090 unpacking part 66 of 400
+#5 0.090 unpacking part 67 of 400
+#5 0.090 unpacking part 68 of 400
+#5 0.090 unpacking part 69 of 400
+#5 0.090 unpacking part 70 of 400
+#5 0.090 unpacking part 71 of 400
+#5 0.090 unpacking part 72 of 400
+#5 0.090 unpacking part 73 of 400
+#5 0.090 unpacking part 74 of 400
+#5 0.090 unpacking part 75 of 400
+#5 0.090 unpacking part 76 of 400
+#5 0.090 unpacking part 77 of 400
+#5 0.090 unpacking part 78 of 400
+#5 0.090 unpacking part 79 of 400
+#5 0.090 unpacking part 80 of 400
+#5 0.090 unpacking part 81 of 400
+#5 0.090 unpacking part 82 of 400
+#5 0.090 unpacking part 83 of 400
+#5 0.090 unpacking part 84 of 400
+#5 0.090 unpacking part 85 of 400
+#5 0.090 unpacking part 86 of 400
+#5 0.091 unpacking part 87 of 400
+#5 0.091 unpacking part 88 of 400
+#5 0.091 unpacking part 89 of 400
+#5 0.091 unpacking part 90 of 400
+#5 0.091 unpacking part 91 of 400
+#5 0.091 unpacking part 92 of 400
+#5 0.091 unpacking part 93 of 400
+#5 0.091 unpacking part 94 of 400
+#5 0.091 unpacking part 95 of 400
+#5 0.091 unpacking part 96 of 400
+#5 0.091 unpacking part 97 of 400
+#5 0.091 unpacking part 98 of 400
+#5 0.091 unpacking part 99 of 400
+#5 0.091 unpacking part 100 of 400
+#5 0.091 unpacking part 101 of 400
+#5 0.091 unpacking part 102 of 400
+#5 0.091 unpacking part 103 of 400
+#5 0.091 unpacking part 104 of 400
+#5 0.091 unpacking part 105 of 400
+#5 0.091 unpacking part 106 of 400
+#5 0.091 unpacking part 107 of 400
+#5 0.091 unpacking part 108 of 400
+#5 0.091 unpacking part 109 of 400
+#5 0.091 unpacking part 110 of 400
+#5 0.091 unpacking part 111 of 400
+#5 0.091 unpacking part 112 of 400
+#5 0.091 unpacking part 113 of 400
+#5 0.091 unpacking part 114 of 400
+#5 0.091 unpacking part 115 of 400
+#5 0.091 unpacking part 116 of 400
+#5 0.091 unpacking part 117 of 400
+#5 0.091 unpacking part 118 of 400
+#5 0.091 unpacking part 119 of 400
+#5 0.091 unpacking part 120 of 400
+#5 0.091 unpacking part 121 of 400
+#5 0.091 unpacking part 122 of 400
+#5 0.091 unpacking part 123 of 400
+#5 0.091 unpacking part 124 of 400
+#5 0.091 unpacking part 125 of 400
+#5 0.091 unpacking part 126 of 400
+#5 0.091 unpacking part 127 of 400
+#5 0.091 unpacking part 128 of 400
+#5 0.091 unpacking part 129 of 400
+#5 0.091 unpacking part 130 of 400
+#5 0.091 unpacking part 131 of 400
+#5 0.091 unpacking part 132 of 400
+#5 0.091 unpacking part 133 of 400
+#5 0.091 unpacking part 134 of 400
+#5 0.091 unpacking part 135 of 400
+#5 0.091 unpacking part 136 of 400
+#5 0.091 unpacking part 137 of 400
+#5 0.091 unpacking part 138 of 400
+#5 0.091 unpacking part 139 of 400
+#5 0.091 unpacking part 140 of 400
+#5 0.091 unpacking part 141 of 400
+#5 0.091 unpacking part 142 of 400
+#5 0.091 unpacking part 143 of 400
+#5 0.091 unpacking part 144 of 400
+#5 0.091 unpacking part 145 of 400
+#5 0.091 unpacking part 146 of 400
+#5 0.091 unpacking part 147 of 400
+#5 0.091 unpacking part 148 of 400
+#5 0.091 unpacking part 149 of 400
+#5 0.091 unpacking part 150 of 400
+#5 0.091 unpacking part 151 of 400
+#5 0.091 unpacking part 152 of 400
+#5 0.091 unpacking part 153 of 400
+#5 0.091 unpacking part 154 of 400
+#5 0.091 unpacking part 155 of 400
+#5 0.091 unpacking part 156 of 400
+#5 0.091 unpacking part 157 of 400
+#5 0.091 unpacking part 158 of 400
+#5 0.091 unpacking part 159 of 400
+#5 0.091 unpacking part 160 of 400
+#5 0.091 unpacking part 161 of 400
+#5 0.091 unpacking part 162 of 400
+#5 0.091 unpacking part 163 of 400
+#5 0.091 unpacking part 164 of 400
+#5 0.091 unpacking part 165 of 400
+#5 0.091 unpacking part 166 of 400
+#5 0.091 unpacking part 167 of 400
+#5 0.091 unpacking part 168 of 400
+#5 0.091 unpacking part 169 of 400
+#5 0.091 unpacking part 170 of 400
+#5 0.091 unpacking part 171 of 400
+#5 0.091 unpacking part 172 of 400
+#5 0.091 unpacking part 173 of 400
+#5 0.091 unpacking part 174 of 400
+#5 0.091 unpacking part 175 of 400
+#5 0.091 unpacking part 176 of 400
+#5 0.091 unpacking part 177 of 400
+#5 0.091 unpacking part 178 of 400
+#5 0.091 unpacking part 179 of 400
+#5 0.091 unpacking part 180 of 400
+#5 0.091 unpacking part 181 of 400
+#5 0.091 unpacking part 182 of 400
+#5 0.091 unpacking part 183 of 400
+#5 0.091 unpacking part 184 of 400
+#5 0.091 unpacking part 185 of 400
+#5 0.091 unpacking part 186 of 400
+#5 0.091 unpacking part 187 of 400
+#5 0.091 unpacking part 188 of 400
+#5 0.091 unpacking part 189 of 400
+#5 0.091 unpacking part 190 of 400
+#5 0.091 unpacking part 191 of 400
+#5 0.091 unpacking part 192 of 400
+#5 0.091 unpacking part 193 of 400
+#5 0.091 unpacking part 194 of 400
+#5 0.091 unpacking part 195 of 400
+#5 0.091 unpacking part 196 of 400
+#5 0.091 unpacking part 197 of 400
+#5 0.091 unpacking part 198 of 400
+#5 0.091 unpacking part 199 of 400
+#5 0.091 unpacking part 200 of 400
+#5 0.091 unpacking part 201 of 400
+#5 0.091 unpacking part 202 of 400
+#5 0.091 unpacking part 203 of 400
+#5 0.091 unpacking part 204 of 400
+#5 0.091 unpacking part 205 of 400
+#5 0.091 unpacking part 206 of 400
+#5 0.091 unpacking part 207 of 400
+#5 0.091 unpacking part 208 of 400
+#5 0.091 unpacking part 209 of 400
+#5 0.091 unpacking part 210 of 400
+#5 0.091 unpacking part 211 of 400
+#5 0.091 unpacking part 212 of 400
+#5 0.091 unpacking part 213 of 400
+#5 0.091 unpacking part 214 of 400
+#5 0.091 unpacking part 215 of 400
+#5 0.091 unpacking part 216 of 400
+#5 0.091 unpacking part 217 of 400
+#5 0.091 unpacking part 218 of 400
+#5 0.091 unpacking part 219 of 400
+#5 0.091 unpacking part 220 of 400
+#5 0.091 unpacking part 221 of 400
+#5 0.091 unpacking part 222 of 400
+#5 0.091 unpacking part 223 of 400
+#5 0.091 unpacking part 224 of 400
+#5 0.091 unpacking part 225 of 400
+#5 0.091 unpacking part 226 of 400
+#5 0.091 unpacking part 227 of 400
+#5 0.091 unpacking part 228 of 400
+#5 0.091 unpacking part 229 of 400
+#5 0.091 unpacking part 230 of 400
+#5 0.091 unpacking part 231 of 400
+#5 0.091 unpacking part 232 of 400
+#5 0.091 unpacking part 233 of 400
+#5 0.091 unpacking part 234 of 400
+#5 0.091 unpacking part 235 of 400
+#5 0.091 unpacking part 236 of 400
+#5 0.091 unpacking part 237 of 400
+#5 0.091 unpacking part 238 of 400
+#5 0.091 unpacking part 239 of 400
+#5 0.091 unpacking part 240 of 400
+#5 0.091 unpacking part 241 of 400
+#5 0.091 unpacking part 242 of 400
+#5 0.091 unpacking part 243 of 400
+#5 0.091 unpacking part 244 of 400
+#5 0.091 unpacking part 245 of 400
+#5 0.091 unpacking part 246 of 400
+#5 0.091 unpacking part 247 of 400
+#5 0.091 unpacking part 248 of 400
+#5 0.091 unpacking part 249 of 400
+#5 0.091 unpacking part 250 of 400
+#5 0.091 unpacking part 251 of 400
+#5 0.091 unpacking part 252 of 400
+#5 0.091 unpacking part 253 of 400
+#5 0.091 unpacking part 254 of 400
+#5 0.091 unpacking part 255 of 400
+#5 0.091 unpacking part 256 of 400
+#5 0.091 unpacking part 257 of 400
+#5 0.091 unpacking part 258 of 400
+#5 0.091 unpacking part 259 of 400
+#5 0.091 unpacking part 260 of 400
+#5 0.091 unpacking part 261 of 400
+#5 0.091 unpacking part 262 of 400
+#5 0.091 unpacking part 263 of 400
+#5 0.091 unpacking part 264 of 400
+#5 0.091 unpacking part 265 of 400
+#5 0.091 unpacking part 266 of 400
+#5 0.091 unpacking part 267 of 400
+#5 0.091 unpacking part 268 of 400
+#5 0.091 unpacking part 269 of 400
+#5 0.091 unpacking part 270 of 400
+#5 0.091 unpacking part 271 of 400
+#5 0.091 unpacking part 272 of 400
+#5 0.091 unpacking part 273 of 400
+#5 0.091 unpacking part 274 of 400
+#5 0.091 unpacking part 275 of 400
+#5 0.091 unpacking part 276 of 400
+#5 0.091 unpacking part 277 of 400
+#5 0.091 unpacking part 278 of 400
+#5 0.091 unpacking part 279 of 400
+#5 0.091 unpacking part 280 of 400
+#5 0.091 unpacking part 281 of 400
+#5 0.091 unpacking part 282 of 400
+#5 0.091 unpacking part 283 of 400
+#5 0.091 unpacking part 284 of 400
+#5 0.091 unpacking part 285 of 400
+#5 0.091 unpacking part 286 of 400
+#5 0.091 unpacking part 287 of 400
+#5 0.091 unpacking part 288 of 400
+#5 0.091 unpacking part 289 of 400
+#5 0.091 unpacking part 290 of 400
+#5 0.091 unpacking part 291 of 400
+#5 0.091 unpacking part 292 of 400
+#5 0.091 unpacking part 293 of 400
+#5 0.091 unpacking part 294 of 400
+#5 0.091 unpacking part 295 of 400
+#5 0.091 unpacking part 296 of 400
+#5 0.091 unpacking part 297 of 400
+#5 0.091 unpacking part 298 of 400
+#5 0.091 unpacking part 299 of 400
+#5 0.091 unpacking part 300 of 400
+#5 0.091 unpacking part 301 of 400
+#5 0.091 unpacking part 302 of 400
+#5 0.091 unpacking part 303 of 400
+#5 0.091 unpacking part 304 of 400
+#5 0.091 unpacking part 305 of 400
+#5 0.091 unpacking part 306 of 400
+#5 0.091 unpacking part 307 of 400
+#5 0.091 unpacking part 308 of 400
+#5 0.091 unpacking part 309 of 400
+#5 0.091 unpacking part 310 of 400
+#5 0.091 unpacking part 311 of 400
+#5 0.091 unpacking part 312 of 400
+#5 0.091 unpacking part 313 of 400
+#5 0.091 unpacking part 314 of 400
+#5 0.091 unpacking part 315 of 400
+#5 0.091 unpacking part 316 of 400
+#5 0.091 unpacking part 317 of 400
+#5 0.091 unpacking part 318 of 400
+#5 0.091 unpacking part 319 of 400
+#5 0.091 unpacking part 320 of 400
+#5 0.091 unpacking part 321 of 400
+#5 0.091 unpacking part 322 of 400
+#5 0.091 unpacking part 323 of 400
+#5 0.091 unpacking part 324 of 400
+#5 0.091 unpacking part 325 of 400
+#5 0.091 unpacking part 326 of 400
+#5 0.091 unpacking part 327 of 400
+#5 0.091 unpacking part 328 of 400
+#5 0.091 unpacking part 329 of 400
+#5 0.091 unpacking part 330 of 400
+#5 0.091 unpacking part 331 of 400
+#5 0.091 unpacking part 332 of 400
+#5 0.091 unpacking part 333 of 400
+#5 0.091 unpacking part 334 of 400
+#5 0.091 unpacking part 335 of 400
+#5 0.091 unpacking part 336 of 400
+#5 0.091 unpacking part 337 of 400
+#5 0.091 unpacking part 338 of 400
+#5 0.091 unpacking part 339 of 400
+#5 0.091 unpacking part 340 of 400
+#5 0.091 unpacking part 341 of 400
+#5 0.091 unpacking part 342 of 400
+#5 0.091 unpacking part 343 of 400
+#5 0.091 unpacking part 344 of 400
+#5 0.091 unpacking part 345 of 400
+#5 0.091 unpacking part 346 of 400
+#5 0.091 unpacking part 347 of 400
+#5 0.091 unpacking part 348 of 400
+#5 0.091 unpacking part 349 of 400
+#5 0.091 unpacking part 350 of 400
+#5 0.091 unpacking part 351 of 400
+#5 0.091 unpacking part 352 of 400
+#5 0.091 unpacking part 353 of 400
+#5 0.091 unpacking part 354 of 400
+#5 0.091 unpacking part 355 of 400
+#5 0.091 unpacking part 356 of 400
+#5 0.091 unpacking part 357 of 400
+#5 0.091 unpacking part 358 of 400
+#5 0.091 unpacking part 359 of 400
+#5 0.091 unpacking part 360 of 400
+#5 0.091 unpacking part 361 of 400
+#5 0.091 unpacking part 362 of 400
+#5 0.091 unpacking part 363 of 400
+#5 0.091 unpacking part 364 of 400
+#5 0.091 unpacking part 365 of 400
+#5 0.091 unpacking part 366 of 400
+#5 0.091 unpacking part 367 of 400
+#5 0.091 unpacking part 368 of 400
+#5 0.091 unpacking part 369 of 400
+#5 0.091 unpacking part 370 of 400
+#5 0.091 unpacking part 371 of 400
+#5 0.091 unpacking part 372 of 400
+#5 0.091 unpacking part 373 of 400
+#5 0.091 unpacking part 374 of 400
+#5 0.091 unpacking part 375 of 400
+#5 0.091 unpacking part 376 of 400
+#5 0.091 unpacking part 377 of 400
+#5 0.091 unpacking part 378 of 400
+#5 0.091 unpacking part 379 of 400
+#5 0.091 unpacking part 380 of 400
+#5 0.091 unpacking part 381 of 400
+#5 0.091 unpacking part 382 of 400
+#5 0.091 unpacking part 383 of 400
+#5 0.091 unpacking part 384 of 400
+#5 0.091 unpacking part 385 of 400
+#5 0.091 unpacking part 386 of 400
+#5 0.091 unpacking part 387 of 400
+#5 0.091 unpacking part 388 of 400
+#5 0.091 unpacking part 389 of 400
+#5 0.091 unpacking part 390 of 400
+#5 0.091 unpacking part 391 of 400
+#5 0.091 unpacking part 392 of 400
+#5 0.091 unpacking part 393 of 400
+#5 0.091 unpacking part 394 of 400
+#5 0.091 unpacking part 395 of 400
+#5 0.091 unpacking part 396 of 400
+#5 0.091 unpacking part 397 of 400
+#5 0.091 unpacking part 398 of 400
+#5 0.091 unpacking part 399 of 400
+#5 0.091 unpacking part 400 of 400
+#5 DONE 0.1s
+
+#6 [3/4] RUN for i in $(seq 1 150); do echo "compiling object $i"; done; echo "cart.c:41: undefined reference to vat_rate"; if [ "$OK" = "" ] && [ ! -f /ok ]; then true; fi
+#6 0.114 compiling object 1
+#6 0.114 compiling object 2
+#6 0.114 compiling object 3
+#6 0.114 compiling object 4
+#6 0.114 compiling object 5
+#6 0.114 compiling object 6
+#6 0.114 compiling object 7
+#6 0.114 compiling object 8
+#6 0.114 compiling object 9
+#6 0.114 compiling object 10
+#6 0.114 compiling object 11
+#6 0.114 compiling object 12
+#6 0.114 compiling object 13
+#6 0.114 compiling object 14
+#6 0.114 compiling object 15
+#6 0.114 compiling object 16
+#6 0.114 compiling object 17
+#6 0.114 compiling object 18
+#6 0.114 compiling object 19
+#6 0.114 compiling object 20
+#6 0.114 compiling object 21
+#6 0.114 compiling object 22
+#6 0.114 compiling object 23
+#6 0.114 compiling object 24
+#6 0.114 compiling object 25
+#6 0.114 compiling object 26
+#6 0.114 compiling object 27
+#6 0.114 compiling object 28
+#6 0.114 compiling object 29
+#6 0.114 compiling object 30
+#6 0.114 compiling object 31
+#6 0.114 compiling object 32
+#6 0.114 compiling object 33
+#6 0.114 compiling object 34
+#6 0.114 compiling object 35
+#6 0.114 compiling object 36
+#6 0.114 compiling object 37
+#6 0.114 compiling object 38
+#6 0.114 compiling object 39
+#6 0.114 compiling object 40
+#6 0.114 compiling object 41
+#6 0.114 compiling object 42
+#6 0.114 compiling object 43
+#6 0.114 compiling object 44
+#6 0.114 compiling object 45
+#6 0.114 compiling object 46
+#6 0.114 compiling object 47
+#6 0.114 compiling object 48
+#6 0.114 compiling object 49
+#6 0.114 compiling object 50
+#6 0.114 compiling object 51
+#6 0.114 compiling object 52
+#6 0.114 compiling object 53
+#6 0.114 compiling object 54
+#6 0.114 compiling object 55
+#6 0.114 compiling object 56
+#6 0.114 compiling object 57
+#6 0.114 compiling object 58
+#6 0.114 compiling object 59
+#6 0.114 compiling object 60
+#6 0.114 compiling object 61
+#6 0.114 compiling object 62
+#6 0.114 compiling object 63
+#6 0.114 compiling object 64
+#6 0.114 compiling object 65
+#6 0.114 compiling object 66
+#6 0.114 compiling object 67
+#6 0.114 compiling object 68
+#6 0.114 compiling object 69
+#6 0.114 compiling object 70
+#6 0.114 compiling object 71
+#6 0.114 compiling object 72
+#6 0.114 compiling object 73
+#6 0.114 compiling object 74
+#6 0.114 compiling object 75
+#6 0.114 compiling object 76
+#6 0.114 compiling object 77
+#6 0.114 compiling object 78
+#6 0.114 compiling object 79
+#6 0.114 compiling object 80
+#6 0.114 compiling object 81
+#6 0.114 compiling object 82
+#6 0.114 compiling object 83
+#6 0.114 compiling object 84
+#6 0.114 compiling object 85
+#6 0.114 compiling object 86
+#6 0.114 compiling object 87
+#6 0.114 compiling object 88
+#6 0.114 compiling object 89
+#6 0.114 compiling object 90
+#6 0.114 compiling object 91
+#6 0.114 compiling object 92
+#6 0.114 compiling object 93
+#6 0.114 compiling object 94
+#6 0.114 compiling object 95
+#6 0.114 compiling object 96
+#6 0.114 compiling object 97
+#6 0.114 compiling object 98
+#6 0.114 compiling object 99
+#6 0.114 compiling object 100
+#6 0.114 compiling object 101
+#6 0.114 compiling object 102
+#6 0.114 compiling object 103
+#6 0.114 compiling object 104
+#6 0.114 compiling object 105
+#6 0.114 compiling object 106
+#6 0.114 compiling object 107
+#6 0.114 compiling object 108
+#6 0.114 compiling object 109
+#6 0.114 compiling object 110
+#6 0.114 compiling object 111
+#6 0.114 compiling object 112
+#6 0.114 compiling object 113
+#6 0.114 compiling object 114
+#6 0.114 compiling object 115
+#6 0.114 compiling object 116
+#6 0.114 compiling object 117
+#6 0.114 compiling object 118
+#6 0.114 compiling object 119
+#6 0.114 compiling object 120
+#6 0.114 compiling object 121
+#6 0.114 compiling object 122
+#6 0.114 compiling object 123
+#6 0.114 compiling object 124
+#6 0.114 compiling object 125
+#6 0.114 compiling object 126
+#6 0.114 compiling object 127
+#6 0.114 compiling object 128
+#6 0.114 compiling object 129
+#6 0.114 compiling object 130
+#6 0.114 compiling object 131
+#6 0.114 compiling object 132
+#6 0.114 compiling object 133
+#6 0.114 compiling object 134
+#6 0.114 compiling object 135
+#6 0.114 compiling object 136
+#6 0.114 compiling object 137
+#6 0.114 compiling object 138
+#6 0.114 compiling object 139
+#6 0.114 compiling object 140
+#6 0.114 compiling object 141
+#6 0.114 compiling object 142
+#6 0.114 compiling object 143
+#6 0.114 compiling object 144
+#6 0.114 compiling object 145
+#6 0.114 compiling object 146
+#6 0.114 compiling object 147
+#6 0.114 compiling object 148
+#6 0.114 compiling object 149
+#6 0.114 compiling object 150
+#6 0.114 cart.c:41: undefined reference to vat_rate
+#6 DONE 0.1s
+
+#7 [4/4] RUN for i in $(seq 1 100); do echo "linking $i"; done
+#7 0.098 linking 1
+#7 0.098 linking 2
+#7 0.098 linking 3
+#7 0.098 linking 4
+#7 0.098 linking 5
+#7 0.098 linking 6
+#7 0.098 linking 7
+#7 0.098 linking 8
+#7 0.098 linking 9
+#7 0.098 linking 10
+#7 0.098 linking 11
+#7 0.098 linking 12
+#7 0.098 linking 13
+#7 0.098 linking 14
+#7 0.098 linking 15
+#7 0.098 linking 16
+#7 0.098 linking 17
+#7 0.098 linking 18
+#7 0.098 linking 19
+#7 0.098 linking 20
+#7 0.098 linking 21
+#7 0.098 linking 22
+#7 0.098 linking 23
+#7 0.098 linking 24
+#7 0.098 linking 25
+#7 0.098 linking 26
+#7 0.098 linking 27
+#7 0.098 linking 28
+#7 0.098 linking 29
+#7 0.098 linking 30
+#7 0.098 linking 31
+#7 0.098 linking 32
+#7 0.098 linking 33
+#7 0.098 linking 34
+#7 0.098 linking 35
+#7 0.098 linking 36
+#7 0.098 linking 37
+#7 0.098 linking 38
+#7 0.098 linking 39
+#7 0.098 linking 40
+#7 0.098 linking 41
+#7 0.098 linking 42
+#7 0.098 linking 43
+#7 0.098 linking 44
+#7 0.098 linking 45
+#7 0.098 linking 46
+#7 0.098 linking 47
+#7 0.098 linking 48
+#7 0.098 linking 49
+#7 0.098 linking 50
+#7 0.098 linking 51
+#7 0.098 linking 52
+#7 0.098 linking 53
+#7 0.098 linking 54
+#7 0.098 linking 55
+#7 0.098 linking 56
+#7 0.098 linking 57
+#7 0.098 linking 58
+#7 0.098 linking 59
+#7 0.098 linking 60
+#7 0.098 linking 61
+#7 0.098 linking 62
+#7 0.098 linking 63
+#7 0.098 linking 64
+#7 0.098 linking 65
+#7 0.098 linking 66
+#7 0.098 linking 67
+#7 0.098 linking 68
+#7 0.098 linking 69
+#7 0.098 linking 70
+#7 0.098 linking 71
+#7 0.098 linking 72
+#7 0.098 linking 73
+#7 0.098 linking 74
+#7 0.098 linking 75
+#7 0.098 linking 76
+#7 0.098 linking 77
+#7 0.098 linking 78
+#7 0.098 linking 79
+#7 0.098 linking 80
+#7 0.098 linking 81
+#7 0.098 linking 82
+#7 0.098 linking 83
+#7 0.098 linking 84
+#7 0.098 linking 85
+#7 0.098 linking 86
+#7 0.098 linking 87
+#7 0.098 linking 88
+#7 0.098 linking 89
+#7 0.098 linking 90
+#7 0.098 linking 91
+#7 0.098 linking 92
+#7 0.098 linking 93
+#7 0.098 linking 94
+#7 0.098 linking 95
+#7 0.098 linking 96
+#7 0.098 linking 97
+#7 0.098 linking 98
+#7 0.098 linking 99
+#7 0.099 linking 100
+#7 DONE 0.1s
+
+#8 exporting to image
+#8 exporting layers 0.1s done
+#8 exporting manifest sha256:0ed8410d61088d5d9ae1cc99bea4dca8bfb3eef23685880c66d8d7e933bcc797 done
+#8 exporting config sha256:3bee2244a2b48f911cfb113e01233cf93532eacdaa1dd10ee6144013d7556903 done
+#8 exporting attestation manifest sha256:b2bce73ba65491e315a8e86ef62cc55ef3f576ed2eb767dda9fb93f681ae8727 done
+#8 exporting manifest list sha256:d2c3f24e231d3cafafa7f89fa6a488a4784a1f2de6d2544b0a616e18e0e3ecb1 done
+#8 naming to moby-dangling@sha256:d2c3f24e231d3cafafa7f89fa6a488a4784a1f2de6d2544b0a616e18e0e3ecb1 done
+#8 unpacking to moby-dangling@sha256:d2c3f24e231d3cafafa7f89fa6a488a4784a1f2de6d2544b0a616e18e0e3ecb1
+#8 unpacking to moby-dangling@sha256:d2c3f24e231d3cafafa7f89fa6a488a4784a1f2de6d2544b0a616e18e0e3ecb1 0.1s done
+#8 DONE 0.2s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/n6sb84x6ba1vnmsdhnk6qqm4i

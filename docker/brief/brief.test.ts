@@ -90,6 +90,27 @@ describe("what is shown of an output", () => {
     },
   );
 
+  it.each([
+    ["vitest", "Tests  468 passed (468)"],
+    ["jest", "468 passed, 468 total"],
+    ["pytest", "399 passed, 1 deselected in "],
+    ["go", "PASS"],
+    ["typescript", "/ts/m99.ts"],
+    ["docker", "DONE"],
+  ])(
+    "gives the end of %s's passing output, and no failure in it",
+    async (name, end) => {
+      const sample = await readFile(
+        join(import.meta.dirname, "samples", `${name}-passing.txt`),
+        "utf8",
+      );
+      const shown = shortened(sample);
+      expect(shown).toContain(end);
+      expect(shown).not.toMatch(/adds VAT|adds_vat|AddsVat|TS2322/);
+      expect(shown.length).toBeLessThan(sample.length / 2);
+    },
+  );
+
   it("is all of it up to 200 lines and 16,000 characters (FR-780)", () => {
     expect(shorten(`${manyLines(200).join("\n")}\n`, file)).toBeUndefined();
     expect(shorten("x".repeat(16_000), file)).toBeUndefined();
