@@ -52,6 +52,7 @@ export type PutBackPage =
   | "retries"
   | "sandboxes"
   | "seasonalEvents"
+  | "toolSearch"
   | "usageThrottling"
   | "watchdog"
   | "webhooks";
@@ -104,6 +105,7 @@ const rules: readonly Rule[] = [
   { scope: "office", key: /^backups\./, to: "unsupported" },
   { scope: "office", key: /^tokenCaps\.(?<field>.+)$/, to: "officeTokenCaps" },
   { scope: "office", key: /^(?<field>headroomCheck)$/, to: "headroomCheck" },
+  { scope: "office", key: /^(?<field>lookUpTools)$/, to: "toolSearch" },
   { scope: "office", key: /^spendCaps\.(?<field>.+)$/, to: "officeSpendCaps" },
   { scope: "office", key: /^retention\.(?<field>.+)$/, to: "retention" },
   { scope: "office", key: /^promptBudget\.(?<field>.+)$/, to: "promptBudget" },

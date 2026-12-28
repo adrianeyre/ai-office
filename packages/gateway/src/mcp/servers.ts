@@ -59,7 +59,7 @@ import {
   type McpOwnClient,
 } from "./connections.ts";
 import { McpError, fetchError, shownDetails } from "./errors.ts";
-import { offeredOnce } from "./offered.ts";
+import { offeredOnce, usableToolTokens } from "./offered.ts";
 import type {
   McpCallRecord,
   McpCallSummary,
@@ -68,6 +68,7 @@ import type {
   McpServerStore,
   McpToolRecord,
 } from "./store.ts";
+import { givenTo, type McpToolSearcher } from "./tool-search.ts";
 
 // MCP Servers (MCP Servers PRD; ADR 0027): the servers the Owner added,
 // their tools' settings, who may use them, and whether each works. What a
@@ -176,6 +177,13 @@ export interface McpServersOptions {
   readonly notices: McpNotices;
   /** Every Agent and API key, able or not, in the order to show them. */
   readonly callers: () => Promise<readonly McpCaller[]>;
+  /**
+   * How each caller's tools may be looked up (Tool search PRD), read once
+   * for them all; without it, every tool is given whole.
+   */
+  readonly searchers?: () => Promise<
+    (caller: McpCallerRef) => McpToolSearcher | undefined
+  >;
   /** The scopes a catalogue entry signs in with; undefined for the server's own. */
   readonly scopesFor?: (
     service: string | null,
@@ -437,6 +445,7 @@ export function createMcpServers(options: McpServersOptions): McpServers {
         off: count("off"),
         review: offered.filter(({ review }) => review !== null).length,
       },
+      toolTokens: usableToolTokens(server, tools),
       reads: offered.some(mcpToolReads),
       actsWithoutAsking: offered.some(mcpToolActs),
       access: access.map(({ caller, createdAt }) => {
@@ -1042,10 +1051,39 @@ export function createMcpServers(options: McpServersOptions): McpServers {
 
   return {
     async overview() {
-      const { servers, callers } = await shown();
+      const [{ servers, callers }, searcherOf] = await Promise.all([
+        shown(),
+        options.searchers?.() ?? Promise.resolve(() => undefined),
+      ]);
       return {
         servers,
         callers: [...callers],
+        given: callers.flatMap((caller) => {
+          const mine = servers.filter(({ access }) =>
+            access.some(
+              (each) => mcpCallerKey(each.caller) === mcpCallerKey(caller),
+            ),
+          );
+          if (mine.length === 0 || caller.unable !== null) {
+            return [];
+          }
+          const { kind, id } = caller;
+          // A paused server's are not given at all.
+          const open = mine.filter(({ state }) => state !== "paused");
+          const tokens = open.reduce((sum, each) => sum + each.toolTokens, 0);
+          return [
+            {
+              caller: { kind, id },
+              tools: open.reduce(
+                (sum, { toolCounts }) =>
+                  sum + toolCounts.allow + toolCounts.ask,
+                0,
+              ),
+              tokens,
+              given: givenTo(searcherOf({ kind, id }), tokens),
+            },
+          ];
+        }),
         callbackUrl: connections.callbackUrl,
       };
     },

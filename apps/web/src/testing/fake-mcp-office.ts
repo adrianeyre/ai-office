@@ -1,4 +1,5 @@
 import {
+  aboutToolTokens,
   defaultMcpCallsPerMinute,
   defaultMcpMaxResultBytes,
   loosensMcpTool,
@@ -12,6 +13,7 @@ import {
   mcpToolActs,
   mcpToolReads,
   suggestedMcpSetting,
+  toolsGiven,
   type AddMcpServerRequest,
   type McpAdvanced,
   type McpAdvancedInput,
@@ -143,6 +145,14 @@ export function createFakeMcpOffice() {
         off: of("off"),
         review: tools.filter(({ review }) => review !== null).length,
       },
+      toolTokens: tools
+        .filter(({ setting }) => setting !== "off")
+        .reduce(
+          (sum, tool) =>
+            sum +
+            aboutToolTokens({ ...tool, description: tool.description ?? "" }),
+          0,
+        ),
       reads: tools.some(mcpToolReads),
       actsWithoutAsking: tools.some(mcpToolActs),
     };
@@ -212,6 +222,7 @@ export function createFakeMcpOffice() {
           callsPerMinute: defaultMcpCallsPerMinute,
           maxResultBytes: defaultMcpMaxResultBytes,
           toolCounts: { allow: 0, ask: 0, off: 0, review: 0 },
+          toolTokens: 0,
           reads: false,
           actsWithoutAsking: false,
           access: (given.access ?? []).map(({ kind, id: callerId }) => ({
@@ -426,6 +437,32 @@ export function createFakeMcpOffice() {
         .map(({ server }) => server)
         .toSorted((a, b) => a.name.localeCompare(b.name)),
       callers,
+      given: callers.flatMap(({ kind, id: callerId }) => {
+        const caller = { kind, id: callerId };
+        const allowed = servers.filter(({ server }) =>
+          server.access.some(
+            (given) => mcpCallerKey(given.caller) === mcpCallerKey(caller),
+          ),
+        );
+        const tokens = allowed.reduce(
+          (sum, { server }) => sum + server.toolTokens,
+          0,
+        );
+        return allowed.length === 0
+          ? []
+          : [
+              {
+                caller,
+                tools: allowed.reduce(
+                  (sum, { server }) =>
+                    sum + server.toolCounts.allow + server.toolCounts.ask,
+                  0,
+                ),
+                tokens,
+                given: toolsGiven(tokens),
+              },
+            ];
+      }),
       callbackUrl: "https://office.example/mcp-servers/callback",
     }),
 

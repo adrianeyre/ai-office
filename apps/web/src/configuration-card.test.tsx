@@ -21,6 +21,7 @@ const configuration: Configuration = {
     intake: { ownerLogin: "adrianeyre", intervalSeconds: 60 },
     sandboxes: { concurrencyLimit: 3 },
     headroom: { headroomCheck: true },
+    toolSearch: { lookUpTools: true },
     requestBodies: { store: true },
     loadBalancing: { strategy: "session", sessionWindowMinutes: 300 },
     retries: {

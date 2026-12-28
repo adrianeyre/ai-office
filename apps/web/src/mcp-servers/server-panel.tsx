@@ -1,4 +1,5 @@
 import {
+  mcpCallerKey,
   mcpErrorWords,
   mcpFixOf,
   mcpCatalogueEntry,
@@ -35,6 +36,7 @@ import { DocsLink } from "./docs-link.tsx";
 import { CopyText } from "./copy-text.tsx";
 import {
   StateBadge,
+  aboutTokensText,
   callerAbout,
   faultText,
   namesText,
@@ -548,6 +550,15 @@ export function ServerPanel({
     !paused && (fix === "sign_in" || fix === "replace_token");
   const signInLabel =
     server.auth === "token" ? "Replace the token" : "Sign in again";
+  /** Those allowed it with tools to use, and how each is given them. */
+  const givenTo = overview.given.filter(
+    ({ caller, tools }) =>
+      tools > 0 &&
+      server.access.some(
+        (access) => mcpCallerKey(access.caller) === mcpCallerKey(caller),
+      ),
+  );
+  const lookedUp = givenTo.filter(({ given }) => given === "looked_up").length;
   const review =
     server.toolCounts.review > 0
       ? ` (${String(server.toolCounts.review)} to review)`
@@ -580,6 +591,12 @@ export function ServerPanel({
             `, last answered in ${tookText(server.latencyMs)}`}
         </span>
       </div>
+      <p className="text-sm">
+        Describing its tools takes {aboutTokensText(server.toolTokens)}
+        {givenTo.length > 0 &&
+          `. Of the ${String(givenTo.length)} who may use it, ${String(lookedUp)} ${lookedUp === 1 ? "looks" : "look"} tools up and ${String(givenTo.length - lookedUp)} ${givenTo.length - lookedUp === 1 ? "is" : "are"} given them whole`}
+        .
+      </p>
       {error !== null && words !== undefined && !paused && (
         <div
           role="group"

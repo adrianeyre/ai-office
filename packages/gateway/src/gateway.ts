@@ -86,6 +86,7 @@ import {
 import {
   OpenAiStreamUsageReader,
   usageFromOpenAiBody,
+  usageFromResponses,
 } from "./translate/openai-usage.ts";
 import {
   compactToMessages,
@@ -101,6 +102,15 @@ import {
   codeAssistToChat,
 } from "./translate/gemini.ts";
 import { SseReader } from "./translate/sse.ts";
+import {
+  mayTakeToolSearch,
+  refusesToolSearch,
+  restoredStream,
+  toolSearchIn,
+  withoutSearchBetas,
+  withToolsWhole,
+  type ResponsesAnswer,
+} from "./tool-search.ts";
 import {
   SpendRefusedError,
   type GatewaySpendCaps,
@@ -1117,6 +1127,34 @@ function codeAssistPlanFor(
   };
 }
 
+/**
+ * A Responses request's plan when its tools were made whole (FR-769): the
+ * answer's calls are put back as the ones its client knows.
+ */
+function restoredPlan(plan: Plan, answer: ResponsesAnswer): Plan {
+  const { upstreamPath, body } = plan;
+  return plan.kind === "translate"
+    ? {
+        ...plan,
+        whole: (upstream) => {
+          const { body: response, usage } = plan.whole(upstream);
+          return { body: answer.whole(response), usage };
+        },
+        stream: () => restoredStream(answer, plan.stream()),
+      }
+    : {
+        kind: "translate",
+        upstreamPath,
+        body,
+        streamed: true,
+        whole: (upstream) => ({
+          body: answer.whole(upstream),
+          usage: usageFromResponses(upstream["usage"]),
+        }),
+        stream: () => restoredStream(answer, undefined),
+      };
+}
+
 /** The schema an OpenAI-format endpoint's requests are checked against. */
 const openAiSchemas = {
   chat_completions: chatRequestSchema,
@@ -1209,6 +1247,12 @@ export async function buildGateway(
   // Who presented each request's Gateway Key, checked as the request
   // arrives (an `onRequest` hook), before its body is read.
   const callers = new WeakMap<FastifyRequest, GatewayCaller>();
+  /**
+   * The AI Accounts, each with a Model, that refused a tool search: they
+   * are given the tools whole from then on (FR-769). Kept in memory, so
+   * each is asked again after a restart.
+   */
+  const givenWhole = new Set<string>();
   /**
    * Whether a caller's key may be used from a web page on `origin` (ADR
    * 0013): only an Owner tool's, as its Browser access says; never an
@@ -1761,6 +1805,13 @@ export async function buildGateway(
         | undefined;
       /** The last answer that was not good enough, while trying others. */
       let lastFailure: typeof final;
+      /** A refusal its tool search may be the cause of, sent again whole. */
+      let refusedSearch:
+        | {
+            readonly searchKey: string;
+            readonly failure: NonNullable<typeof final>;
+          }
+        | undefined;
 
       for (let attempt = 1; ; attempt += 1) {
         let chosen: ChosenAccount | undefined;
@@ -1865,19 +1916,32 @@ export async function buildGateway(
         account = chosen;
         const accountFormat = chosen.apiFormat ?? "anthropic";
 
+        // What an agent tool sends to look its tools up goes unchanged to
+        // an account that takes it, and with those tools whole to one that
+        // does not (FR-769).
+        const named =
+          chosen.model === undefined ? body : withModel(body, chosen.model);
+        const toolSearch = toolSearchIn(endpoint, named);
+        const searchKey = `${chosen.id ?? chosen.name} ${requestedModel(named) ?? ""}`;
+        const whole =
+          toolSearch !== undefined &&
+          (accountFormat !== clientFormat ||
+            !mayTakeToolSearch(toolSearch) ||
+            givenWhole.has(searchKey))
+            ? withToolsWhole(toolSearch)
+            : undefined;
+
         let route: Plan;
         try {
-          route = planFor(
-            endpoint,
-            accountFormat,
-            chosen.model === undefined ? body : withModel(body, chosen.model),
-            {
-              now: now(),
-              ...(chosen.codeAssistProject === undefined
-                ? {}
-                : { codeAssistProject: chosen.codeAssistProject }),
-            },
-          );
+          route = planFor(endpoint, accountFormat, whole?.body ?? named, {
+            now: now(),
+            ...(chosen.codeAssistProject === undefined
+              ? {}
+              : { codeAssistProject: chosen.codeAssistProject }),
+          });
+          if (whole?.answer !== undefined && endpoint === "responses") {
+            route = restoredPlan(route, whole.answer);
+          }
           if (accountFormat === "anthropic") {
             route = {
               ...route,
@@ -1897,7 +1961,9 @@ export async function buildGateway(
 
         const headers =
           route.kind === "passthrough"
-            ? forwardedHeaders(request.headers)
+            ? whole === undefined
+              ? forwardedHeaders(request.headers)
+              : withoutSearchBetas(forwardedHeaders(request.headers))
             : {
                 "content-type": "application/json",
                 accept: route.streamed
@@ -2078,6 +2144,31 @@ export async function buildGateway(
             headers: upstream.headers,
           }),
         };
+        if (outcome.kind === "refused" && toolSearch !== undefined) {
+          if (
+            whole === undefined &&
+            refusesToolSearch(upstream.status, text, sent.url)
+          ) {
+            // It does not take the tool search: the same account is sent the
+            // same request with its tools whole, as is every one after it.
+            request.log.info(
+              { account: chosen.name, status: upstream.status },
+              "An AI Account refused a tool search; sending its tools whole.",
+            );
+            givenWhole.add(searchKey);
+            refusedSearch = { searchKey, failure };
+            tried.pop();
+            attempt -= 1;
+            continue;
+          }
+          if (refusedSearch?.searchKey === searchKey) {
+            // Refused whole too, so it was not the tool search.
+            givenWhole.delete(searchKey);
+            void tellOutcome(chosen, outcome, request.log, upstream.headers);
+            final = refusedSearch.failure;
+            break;
+          }
+        }
         if (outcome.kind === "refused") {
           void tellOutcome(chosen, outcome, request.log, upstream.headers);
           final = failure;

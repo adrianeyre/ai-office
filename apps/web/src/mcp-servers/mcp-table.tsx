@@ -17,8 +17,10 @@ import {
   CallerIcon,
   ServiceIcon,
   StateBadge,
+  aboutTokensText,
   callerAbout,
   faultText,
+  givenText,
   namesText,
   tookText,
   whenText,
@@ -132,6 +134,7 @@ export function McpTable({
                 3,
               );
               const tools = `${String(allow)} allow, ${String(ask)} ask, ${String(off)} off${review > 0 ? `, ${String(review)} to review` : ""}`;
+              const takes = `${aboutTokensText(server.toolTokens)} to describe`;
               return (
                 <Fragment key={server.id}>
                   <tr data-server-row={server.id}>
@@ -157,7 +160,7 @@ export function McpTable({
                         </span>
                       </Opener>
                       <span className="mt-1 block text-xs text-muted-foreground md:hidden">
-                        {tools}. Used by {who}.
+                        {tools}, {takes}. Used by {who}.
                       </span>
                     </th>
                     <td className={cell}>
@@ -168,7 +171,12 @@ export function McpTable({
                         </span>
                       )}
                     </td>
-                    <td className={`${cell} ${wide}`}>{tools}</td>
+                    <td className={`${cell} ${wide}`}>
+                      {tools}
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {takes}
+                      </span>
+                    </td>
                     <td className={`${cell} ${wide}`}>{who}</td>
                     <td className={`${cell} ${wide} whitespace-nowrap`}>
                       {server.lastCheckedAt === null
@@ -233,6 +241,7 @@ export function McpTable({
                   mayUse(server, caller),
                 );
                 const faults = faultsOf(caller, allowed);
+                const given = givenText(overview, caller);
                 return (
                   <Fragment key={key}>
                     <tr data-caller-row={key}>
@@ -269,6 +278,11 @@ export function McpTable({
                                 allowed.map(({ name }) => name),
                                 5,
                               )}
+                        {given !== undefined && (
+                          <span className="mt-1 block text-xs text-muted-foreground">
+                            {given}
+                          </span>
+                        )}
                         {faults.map((fault) => (
                           <span
                             key={fault}

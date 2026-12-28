@@ -326,6 +326,7 @@ export function createConfiguration(
         ...(await stores.tokenCaps.officeCaps()),
       },
       headroom: await settings.headroomSettings(),
+      toolSearch: await settings.toolSearchSettings(),
       spendCaps: spendCapsOf(await stores.spendCaps.caps(), null),
       spendUnpricedModels: await stores.spendCaps.unpricedModels(),
       retention: await settings.retentionSettings(),
@@ -565,6 +566,7 @@ export function createConfiguration(
         );
       },
       headroom: () => settings.setHeadroomSettings(next.headroom),
+      toolSearch: () => settings.setToolSearchSettings(next.toolSearch),
       spendUnpricedModels: async () => {
         await stores.spendCaps.setUnpricedModels(
           next.spendUnpricedModels,
