@@ -741,7 +741,8 @@ Each phase is useful on its own and complete when its exit criteria pass.
 | **21. Waves 2 to 4** | [Fourteen later features](./later-features-waves-2-to-4.md), agreed in outline, each with its own PRD before it is built. Seven have theirs: [Model recommendations](./model-recommendations.md), the [Bottleneck Report](./bottleneck-report.md), the [Code Map](./code-map.md), [Competing Attempts](./competing-attempts.md), [Dependency Upkeep](./dependency-upkeep.md), [Migration Campaigns](./migration-campaigns.md) and [remote sandbox runners](./remote-runners.md) | §5 scenarios of each PRD pass |
 | **22. Reaching the Owner** | In this order, each with its own PRD: [Doctor](./doctor.md), [Paid Features](./paid-features.md), [Telegram](./telegram.md), [Texts and calls](./texts-and-calls.md), [Dictation](./dictation.md), [Webhook Hooks](./webhook-hooks.md) and [Skill Proposals](./skill-proposals.md) | §5 scenarios of each PRD pass |
 | **23. Fewer tokens** | Each with its own PRD: [Tool search](./tool-search.md), and [Brief Output](./brief-output.md), which is measured before the Owner decides whether to build it | §5 scenarios of each PRD pass |
-| **24. Future** | Agents operating live business systems (store admin, ads, customer email), creating repositories from a template, approving from outside AI Office, multiple users, signed commits, 3D on phones | — |
+| **24. The Issues page** | Its own PRD, [The Issues page](./issues-page.md): every issue with who is on it, across Floors, and the Owner's choice of Agent. Needs no other phase, so it may be built at any point | §5 scenarios of that PRD pass |
+| **25. Future** | Agents operating live business systems (store admin, ads, customer email), creating repositories from a template, approving from outside AI Office, multiple users, signed commits, 3D on phones | — |
 
 ## 11. Risks
 
