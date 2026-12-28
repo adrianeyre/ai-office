@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Built ([verification](../verification/issues-260-to-277.md#telegram)); the trial with a real bot (§7) is still to be done |
+| **Status** | Built ([verification](../verification/issues-260-to-277.md#telegram)); tested only against a fake Telegram, as the Owner decided on 2026-12-28 not to do the trial with a real bot (§7) |
 | **Label** | `prd:telegram` |
 | **Date** | 2026-12-28 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
