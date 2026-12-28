@@ -6839,6 +6839,7 @@ export const phoneTexts = pgTable("phone_texts", {
     .notNull()
     .references(() => connections.id, { onDelete: "cascade" }),
   sid: text("sid").notNull(),
+  /** Empty for the code that confirms a number while Texts are off. */
   useId: text("use_id").notNull(),
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
 });

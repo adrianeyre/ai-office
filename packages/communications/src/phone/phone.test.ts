@@ -368,6 +368,22 @@ const cases: Case[] = [
     },
   ],
   [
+    "sends the code while Texts are off, uncounted, and logs what it cost (FR-738)",
+    async (stores) => {
+      const s = await setUp(stores);
+      s.on.texts = false;
+      await s.phone.setNumber(s.id, fakeOwnerNumber);
+      const [text] = s.fake.texts;
+      if (text !== undefined) {
+        text.price = "-0.0400";
+      }
+      await s.look();
+      expect(s.uses.size).toBe(0);
+      expect((await s.deliveries())[0]?.costUsd).toBe(0.04);
+      expect(await stores.phone.texts()).toEqual([]);
+    },
+  ],
+  [
     "drops a code after ten minutes, or five wrong tries, and sends five an hour",
     async (stores) => {
       const s = await setUp(stores);

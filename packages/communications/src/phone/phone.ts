@@ -1205,7 +1205,7 @@ export function createPhone(options: PhoneOptions): Phone {
                 return undefined;
               });
       if (usd !== undefined) {
-        if (of.useId !== null) {
+        if (of.useId !== null && of.useId !== "") {
           await paid.settle(of.useId, usd);
         }
         if (of.deliveryId !== null) {
@@ -1325,16 +1325,26 @@ export function createPhone(options: PhoneOptions): Phone {
         // Texts on it counts against their limit as any other does.
         let sid: string;
         try {
-          sid = (await paid.isOn("texts"))
-            ? await sendText(
-                connectionId,
-                deliveryId,
-                account,
-                number,
-                body,
-                settings.textPriceUsd,
-              )
-            : (await api.text(account, number, body)).sid;
+          if (await paid.isOn("texts")) {
+            sid = await sendText(
+              connectionId,
+              deliveryId,
+              account,
+              number,
+              body,
+              settings.textPriceUsd,
+            );
+          } else {
+            ({ sid } = await api.text(account, number, body));
+            // Nothing was counted for it, but the log has its cost.
+            await store.addText({
+              deliveryId,
+              connectionId,
+              sid,
+              useId: "",
+              sentAt: new Date(at),
+            });
+          }
         } catch (error) {
           throw error instanceof DeliverySkippedError
             ? notReady(error.message)
