@@ -100,6 +100,7 @@ describe("upgrading a database from the previous release", () => {
           "0025_dependency_upkeep.sql",
           "0026_migration_campaigns.sql",
           "0027_runners.sql",
+          "0028_test_strength_risk_score_and_quality.sql",
         ],
       });
 
@@ -445,6 +446,44 @@ describe("upgrading a database from the previous release", () => {
         sql`SELECT id, passkey_id FROM sessions`,
       );
       expect(kept.rows).toEqual([{ id: "before", passkey_id: null }]);
+    },
+  );
+
+  postgresTest(
+    "leaves every Floor as it was: the new features off, its policy kept, and no Test Strength on past work",
+    async ({ database }) => {
+      const { db } = database;
+      await madeByThePreviousRelease(db);
+      await addFloor(db, "web-shop", 1, 3);
+      await db.execute(
+        sql`UPDATE floors SET merge_policy = 'auto_merge' WHERE id = 'web-shop'`,
+      );
+
+      await applySchema(db);
+
+      const floors = await db.execute(sql`
+        SELECT merge_policy, merge_up_to, test_strength, test_strength_minutes,
+          regression_budgets, budget_speed_blocks, flaky_checks,
+          exploratory_qa
+        FROM floors WHERE id = 'web-shop'`);
+      expect(floors.rows).toEqual([
+        {
+          merge_policy: "auto_merge",
+          merge_up_to: "low",
+          test_strength: "off",
+          test_strength_minutes: 15,
+          regression_budgets: false,
+          budget_speed_blocks: false,
+          flaky_checks: [],
+          exploratory_qa: false,
+        },
+      ]);
+      await db.execute(
+        sql`UPDATE floors SET merge_policy = 'auto_merge_up_to'`,
+      );
+      await expect(
+        db.execute(sql`UPDATE floors SET merge_up_to = 'high'`),
+      ).rejects.toThrow();
     },
   );
 

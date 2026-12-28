@@ -1,3 +1,4 @@
+import { defaultQualitySettings } from "@ai-office/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
@@ -506,6 +507,7 @@ describe("the app layout", () => {
       mergeWatch: true,
       ownerOnlyPaths: [],
       changedLinesLimit: null,
+      ...defaultQualitySettings,
       previewCommand: "",
       previewPort: null,
       tokenCaps: { daily: null, monthly: null },

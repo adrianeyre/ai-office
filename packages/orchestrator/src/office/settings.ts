@@ -767,6 +767,7 @@ export function databaseOfficeSettingsStore(db: Database): OfficeSettingsStore {
             officeSettings.retentionConnectionDeliveriesDays,
           scorecardDays: officeSettings.retentionScorecardDays,
           visualEvidenceDays: officeSettings.retentionVisualEvidenceDays,
+          explorationsDays: officeSettings.retentionExplorationsDays,
         })
         .from(officeSettings)
         .where(eq(officeSettings.id, 1));
@@ -787,6 +788,7 @@ export function databaseOfficeSettingsStore(db: Database): OfficeSettingsStore {
         retentionConnectionDeliveriesDays: settings.connectionDeliveriesDays,
         retentionScorecardDays: settings.scorecardDays,
         retentionVisualEvidenceDays: settings.visualEvidenceDays,
+        retentionExplorationsDays: settings.explorationsDays,
         updatedAt: at,
       };
       await db

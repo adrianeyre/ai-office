@@ -15,6 +15,7 @@ import { isScript } from "../code-map/facts.ts";
 import { blobTexts } from "../code-map/git.ts";
 import { ParseError } from "../code-map/parser.ts";
 import { runGit } from "../git/command.ts";
+import { testPath } from "../test-strength/paths.ts";
 import { changedNames, type ChangedName } from "./dependent-names.ts";
 
 // Dependent Code (PRD FR-196 to FR-201): lines elsewhere in the repository
@@ -89,6 +90,11 @@ export type DependentCode =
       readonly status: "searched";
       /** Every name searched for, in the order to show them. */
       readonly names: readonly DependentName[];
+      /**
+       * How many other files use any of them, for the Risk Score (its PRD,
+       * FR-426); none when absent.
+       */
+      readonly files?: number;
       /**
        * What a reader should know of how it was searched, such as why the
        * Code Map was not used: AI Office's own words, nothing quoted.
@@ -179,8 +185,6 @@ const cutAt = (text: string, limit: number): string =>
 const onOneLine = (text: string): string =>
   text.replaceAll(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
 
-const testPath =
-  /(?:^|\/)(?:tests?|__tests__|__mocks__|specs?|e2e|testdata|fixtures)\/|[._-](?:test|spec)s?\.[^/]+$|(?:^|\/)test_[^/]*\.py$|(?:^|\/)conftest\.py$|Tests?\.java$/;
 const proseFile = /\.(?:md|mdx|markdown|rst|adoc|txt)$/i;
 const importLine =
   /^(?:import\b|from\s+\S+\s+import\b|export\s+(?:type\s+)?[{*].*\bfrom\b|(?:pub(?:\([^)]*\))?\s+)?use\s|(?:const|let|var)\s.*=\s*require\()/;
@@ -276,6 +280,12 @@ async function grep(
   return found;
 }
 
+/** What uses the names, and in which files, shown or not. */
+interface Found {
+  readonly names: DependentName[];
+  readonly files: ReadonlySet<string>;
+}
+
 /**
  * The lines at `head` that use each of `names`, in the order to show them:
  * in every file, or in those `only` matches.
@@ -286,14 +296,16 @@ async function search(
   request: DependentCodeRequest,
   signal: AbortSignal,
   only: readonly string[] = [],
-): Promise<DependentName[]> {
+): Promise<Found> {
   const places = new Map<string, Set<string>>(
     names.map(({ name }) => [name, new Set()]),
   );
+  const files = new Set<string>();
   for (const { path, line, text } of (
     await grep(clone, "--only-matching", names, request, signal, only)
   ).flat()) {
     places.get(text)?.add(placeOf(path, line));
+    files.add(path);
   }
   const matchesOf = (name: string): number => places.get(name)?.size ?? 0;
   const few = names.filter(({ name }) => {
@@ -333,7 +345,7 @@ async function search(
       }
     }
   }
-  return names
+  const found = names
     .map(({ name, removed }): DependentName => ({
       name,
       removed,
@@ -347,6 +359,7 @@ async function search(
               .slice(0, maxNameLines),
     }))
     .sort(inOrder);
+  return { names: found, files };
 }
 
 /** Removed names first, then those with the fewest matches. */
@@ -366,7 +379,7 @@ async function mapped(
   names: readonly ChangedName[],
   request: DependentCodeRequest & { readonly floorId: string },
   signal: AbortSignal,
-): Promise<{ readonly names: DependentName[]; readonly leftOut: number }> {
+): Promise<Found & { readonly leftOut: number }> {
   const wanted = new Set(names.map(({ name }) => name));
   const { symbols, blobs, leftOut } = await codeMap.usesOf({
     floorId: request.floorId,
@@ -381,12 +394,8 @@ async function mapped(
         : [],
     ),
   });
-  const embedded = new Map(
-    (await search(clone, names, request, signal, embedding)).map((found) => [
-      found.name,
-      found,
-    ]),
-  );
+  const inText = await search(clone, names, request, signal, embedding);
+  const embedded = new Map(inText.names.map((found) => [found.name, found]));
   const given = new Set(request.given);
   /** Each name's places, once each, however many files declare it. */
   const placesOf = (own: readonly SymbolUses[]) => {
@@ -456,6 +465,10 @@ async function mapped(
   };
   return {
     leftOut,
+    files: new Set([
+      ...found.flatMap(({ places }) => places.map(({ path }) => path)),
+      ...inText.files,
+    ]),
     names: found.map((each): DependentName => {
       const matches = matchesOf(each);
       return {
@@ -524,7 +537,7 @@ export function createDependentCodeFinder(
     request: DependentCodeRequest,
     signal: AbortSignal,
     timeLeftMs: number,
-  ): Promise<{ names: DependentName[]; notes: string[] }> => {
+  ): Promise<Found & { notes: string[] }> => {
     const { floorId } = request;
     // A name also declared in another language is matched by text.
     const others = new Set(
@@ -538,7 +551,7 @@ export function createDependentCodeFinder(
       floorId === undefined ||
       scripts.length === 0
     ) {
-      return { names: await search(clone, names, request, signal), notes: [] };
+      return { ...(await search(clone, names, request, signal)), notes: [] };
     }
     const limit = AbortSignal.timeout(Math.max(0, Math.floor(timeLeftMs / 2)));
     try {
@@ -550,13 +563,13 @@ export function createDependentCodeFinder(
         AbortSignal.any([signal, limit]),
       );
       const text = names.filter(({ name }) => others.has(name));
+      const byText =
+        text.length === 0
+          ? undefined
+          : await search(clone, text, request, signal);
       return {
-        names: [
-          ...found.names,
-          ...(text.length === 0
-            ? []
-            : await search(clone, text, request, signal)),
-        ].sort(inOrder),
+        names: [...found.names, ...(byText?.names ?? [])].sort(inOrder),
+        files: new Set([...found.files, ...(byText?.files ?? [])]),
         notes:
           found.leftOut === 0
             ? []
@@ -573,7 +586,7 @@ export function createDependentCodeFinder(
           ? `a file could not be parsed, as ${error.problem}`
           : "it failed";
       return {
-        names: await search(clone, names, request, signal),
+        ...(await search(clone, names, request, signal)),
         notes: [
           `The Code Map could not be used, so every match is by text: ${why}`,
         ],
@@ -585,7 +598,7 @@ export function createDependentCodeFinder(
       request.signal.throwIfAborted();
       const names = changedNames(request.files);
       if (names.length === 0) {
-        return { status: "searched", names: [] };
+        return { status: "searched", names: [], files: 0 };
       }
       const timeout = AbortSignal.timeout(timeoutMs);
       const started = performance.now();
@@ -634,6 +647,7 @@ export function createDependentCodeFinder(
         return {
           status: "searched",
           names: found.names.map(shown),
+          files: found.files.size,
           ...(found.notes.length === 0 ? {} : { notes: found.notes }),
         };
       } catch (error) {

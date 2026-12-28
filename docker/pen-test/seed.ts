@@ -25,6 +25,7 @@ import {
   type AddAiAccountRequest,
   type Random,
   type Role,
+  type MergePolicy,
 } from "../../packages/shared/src/index.ts";
 
 import { newAgentRecord } from "../../packages/orchestrator/src/agents/agents.ts";
@@ -153,7 +154,7 @@ function teamFor(
 export interface SeededFloor {
   readonly id: string;
   readonly repository: string;
-  readonly mergePolicy: "auto_merge" | "send_to_me";
+  readonly mergePolicy: MergePolicy;
   /** Each Agent on the Floor, by Role and Stage. */
   readonly agents: readonly {
     readonly id: string;

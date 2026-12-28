@@ -2,6 +2,7 @@ import { specCriterionId, type QaResult } from "@ai-office/shared";
 
 import { withoutProposals } from "../memory/memory.ts";
 import { maxHandoffPart } from "../review/handoff.ts";
+import { excusesOf } from "../test-strength/report.ts";
 
 // The QA Agent's report (PRD FR-28): it ends its run with a `<qa-report>`
 // block, saying whether its checks pass, what it found, and for a failure
@@ -44,7 +45,47 @@ export interface QaReport {
    * that failed (FR-151): only when it was asked to follow one.
    */
   readonly verification?: QaVerification;
+  /**
+   * The Planted Breaks QA says no test could notice, by id, with why (Test
+   * Strength PRD, FR-422): only when it was given some.
+   */
+  readonly excuses?: ReadonlyMap<string, string>;
+  /**
+   * What AI Office's own checks fail the round for, whatever the Agent
+   * found: Test Strength where it is required, and Regression Budgets.
+   */
+  readonly failures?: readonly QaFailure[];
 }
+
+/** One of AI Office's own checks failing a round of QA. */
+export interface QaFailure {
+  /** What fails, as a sentence. */
+  readonly what: string;
+  /** Each thing to put right, naming its place. */
+  readonly causes: readonly string[];
+}
+
+/** The report, failed for what AI Office's own checks found, if anything. */
+export const withFailures = (
+  report: QaReport,
+  failures: readonly QaFailure[],
+): QaReport =>
+  failures.length === 0 ? report : { ...report, result: "fail", failures };
+
+/** What a failed round is recorded as finding, and how to see it. */
+export const recordedFinding = ({
+  summary,
+  steps,
+  failures = [],
+}: QaReport): Pick<QaReport, "summary" | "steps"> => ({
+  summary: [summary, ...failures.map(({ what }) => what)].join(" "),
+  steps: [
+    ...(steps === "" ? [] : [steps]),
+    ...failures.map(({ what, causes }) =>
+      [what, ...causes.map((cause) => `- ${cause}`)].join("\n"),
+    ),
+  ].join("\n\n"),
+});
 
 /** What QA said of the repository's `verify` Skill (FR-151). */
 export interface QaVerification {
@@ -147,6 +188,7 @@ export function parseQaReport(
   text: string | null,
   criteria?: readonly string[],
   verifySkill = false,
+  breakIds: ReadonlySet<string> = new Set(),
 ): QaReport | undefined {
   const blocks = [
     ...(text ?? "").matchAll(/<qa-report>([\s\S]*?)<\/qa-report>/gi),
@@ -157,16 +199,21 @@ export function parseQaReport(
   }
   const block = withoutProposals(last);
   const found: Partial<
-    Record<"result" | "summary" | "criteria" | "verification" | "steps", string>
+    Record<
+      "result" | "summary" | "criteria" | "verification" | "breaks" | "steps",
+      string
+    >
   > = {};
   let current: keyof typeof found | undefined;
   // `Criteria:` is a part only of the report on an issue from a Spec, and
-  // `Verification:` only where QA was asked to follow a verify Skill.
+  // `Verification:` only where QA was asked to follow a verify Skill, and
+  // `Breaks:` only where it was given breaks no test noticed.
   const names = [
     "result",
     "summary",
     ...(criteria === undefined ? [] : ["criteria"]),
     ...(verifySkill ? ["verification"] : []),
+    ...(breakIds.size > 0 ? ["breaks"] : []),
     "steps",
   ].join("|");
   const parts = new RegExp(`^\\s*[-*]?\\s*(${names})\\s*:\\s*(.*)$`, "i");
@@ -204,6 +251,9 @@ export function parseQaReport(
     ...(fared === undefined ? {} : { criteria: fared }),
     ...(verifySkill
       ? { verification: verificationOf(found.verification ?? "") }
+      : {}),
+    ...(breakIds.size > 0
+      ? { excuses: excusesOf(found.breaks ?? "", breakIds) }
       : {}),
   };
 }

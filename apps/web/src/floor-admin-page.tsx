@@ -7,11 +7,14 @@ import {
   mergePolicies,
   maxRoundCap,
   mergePolicyLabels,
+  mergeUpToScores,
+  riskScoreLabels,
   notWatchedText,
   previewSuggestionSchema,
   type Floor,
   type FloorSettingsUpdate,
   type MergePolicy,
+  type MergeUpToScore,
   weekdayNames,
   type PreviewSuggestion,
 } from "@ai-office/shared";
@@ -51,6 +54,13 @@ import { HooksCard } from "./hooks-card.tsx";
 import { RecurringGoalsCard } from "./recurring-goals-card.tsx";
 import { SettingsPlace } from "./found-in-search.tsx";
 import { RequestInboxCard } from "./request-inbox-card.tsx";
+import {
+  ExploratoryQaCard,
+  RegressionBudgetsCard,
+  TestStrengthCard,
+} from "./quality-settings.tsx";
+import { FlakyTestsCard } from "./flaky-tests-card.tsx";
+import { RiskLookBack } from "./risk-look-back.tsx";
 import { CoderTrialsCard } from "./coder-trials-card.tsx";
 import { ModelRecommendationsCard } from "./model-recommendations-card.tsx";
 import { BottleneckReportsCard } from "./bottleneck-reports-card.tsx";
@@ -97,6 +107,10 @@ interface FormValues {
   previewCommand: string;
   previewPort: string;
   mergePolicy: MergePolicy;
+  /** The highest Risk Score merged automatically (Risk Score PRD, FR-431). */
+  mergeUpTo: MergeUpToScore;
+  /** Paths that make a Risk Score High (FR-429): one glob a line. */
+  sensitivePaths: string;
   roundCap: string;
   /** Whether a stalled Review Loop goes to the Owner early (FR-28). */
   stallDetection: boolean;
@@ -143,6 +157,8 @@ const formValues = (floor: Floor): FormValues => ({
   previewCommand: floor.previewCommand,
   previewPort: text(floor.previewPort),
   mergePolicy: floor.mergePolicy,
+  mergeUpTo: floor.mergeUpTo,
+  sensitivePaths: floor.sensitivePaths.join("\n"),
   roundCap: String(floor.roundCap),
   stallDetection: floor.stallDetection,
   proofsRequired: floor.proofsRequired,
@@ -187,6 +203,7 @@ function settingsUpdate(
     "testCommand",
     "previewCommand",
     "mergePolicy",
+    "mergeUpTo",
     "stallDetection",
     "proofsRequired",
     "mergeWatch",
@@ -209,11 +226,13 @@ function settingsUpdate(
   if (dirty.priority === true) {
     update["priority"] = Number(values.priority);
   }
-  if (dirty.ownerOnlyPaths === true) {
-    update["ownerOnlyPaths"] = values.ownerOnlyPaths
-      .split("\n")
-      .map((path) => path.trim())
-      .filter((path) => path !== "");
+  for (const key of ["ownerOnlyPaths", "sensitivePaths"] as const) {
+    if (dirty[key] === true) {
+      update[key] = values[key]
+        .split("\n")
+        .map((path) => path.trim())
+        .filter((path) => path !== "");
+    }
   }
   if (dirty.changedLinesLimit === true) {
     update["changedLinesLimit"] = optionalNumber(values.changedLinesLimit);
@@ -378,6 +397,8 @@ function SettingsForm({
     formState: { dirtyFields, isDirty, isSubmitting },
   } = useForm<FormValues>({ defaultValues: formValues(floor) });
   const unlimited = useWatch({ control, name: "mostAgentsUnlimited" });
+  const upTo =
+    useWatch({ control, name: "mergePolicy" }) === "auto_merge_up_to";
   // Removing or adding a reviewer may change who is required: the form
   // follows, unless the Owner is changing them.
   const required = floor.requiredReviewerAgentIds.join(",");
@@ -546,6 +567,32 @@ function SettingsForm({
               </option>
             ))}
           </select>
+          {upTo && (
+            <div className="space-y-2">
+              <Label htmlFor="floor-merge-up-to">
+                Merge automatically up to
+              </Label>
+              <select
+                id="floor-merge-up-to"
+                className={selectClass}
+                aria-describedby="floor-merge-up-to-hint"
+                {...register("mergeUpTo")}
+              >
+                {mergeUpToScores.map((score) => (
+                  <option key={score} value={score}>
+                    {riskScoreLabels[score]}
+                  </option>
+                ))}
+              </select>
+              <p
+                id="floor-merge-up-to-hint"
+                className="text-xs text-muted-foreground"
+              >
+                One that scores above it goes to you with the reasons. Every
+                other check on an automatic merge applies whatever the score.
+              </p>
+            </div>
+          )}
         </Field>
         <div className="space-y-1 self-end pb-2">
           <div className="flex items-center gap-2">
@@ -570,6 +617,7 @@ function SettingsForm({
             <p className="text-xs font-medium">{watchText}</p>
           )}
         </div>
+        {!archived && <RiskLookBack floorId={floor.id} />}
         <Field
           id="floor-round-cap"
           label="Round Cap"
@@ -655,6 +703,25 @@ function SettingsForm({
             One glob a line, from the top of the repository, whatever its case.
             A pull request changing a matching file is never merged
             automatically: it goes to you, whatever its labels say.
+          </p>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="floor-sensitive-paths">Sensitive paths</Label>
+          <textarea
+            id="floor-sensitive-paths"
+            rows={3}
+            spellCheck={false}
+            className="w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-sm"
+            aria-describedby="floor-sensitive-paths-hint"
+            {...register("sensitivePaths")}
+          />
+          <p
+            id="floor-sensitive-paths-hint"
+            className="text-xs text-muted-foreground"
+          >
+            One glob a line, whatever its case: sign-in, payments, secrets,
+            database migrations and deployment. A pull request changing a
+            matching file has a High Risk Score, and nothing else changes.
           </p>
         </div>
         <Field
@@ -1185,6 +1252,10 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <SettingsPlace id="floor-spend-caps">
         <FloorSpendCapsCard floor={floor} />
       </SettingsPlace>
+      <TestStrengthCard key={`strength:${floor.id}`} floor={floor} />
+      <RegressionBudgetsCard key={`budgets:${floor.id}`} floor={floor} />
+      <ExploratoryQaCard key={`exploratory:${floor.id}`} floor={floor} />
+      <FlakyTestsCard key={`flaky:${floor.id}`} floor={floor} />
       <GuidelinesCard floor={floor} />
       <HooksCard floor={floor} />
       <RecurringGoalsCard floor={floor} />

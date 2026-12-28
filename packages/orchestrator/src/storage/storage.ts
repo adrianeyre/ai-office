@@ -7,6 +7,7 @@ import {
   events,
   gatewayRequestBodies,
   gatewayRequests,
+  exploratoryFindings,
   scorecardRecords,
   signInEvents,
   visualEvidence,
@@ -19,6 +20,8 @@ import {
   type StorageUsage,
 } from "@ai-office/shared";
 import { count, eq, lt, min, sql } from "drizzle-orm";
+
+import { deleteFindingsDecidedBefore } from "../exploratory-qa/store.ts";
 
 // Storage (PRD §7, FR-65): how much of the database each kind of history
 // takes, and deleting what is older than a time, so the Owner can free
@@ -61,6 +64,11 @@ const tables: Record<StorageCategory, string | readonly string[]> = {
   connection_deliveries: "connection_deliveries",
   scorecards: "scorecard_records",
   visual_evidence: ["visual_evidence", "visual_evidence_images"],
+  explorations: [
+    "explorations",
+    "exploratory_findings",
+    "exploratory_recordings",
+  ],
 };
 
 const bytesOf = async (db: Database, table: string): Promise<number> => {
@@ -116,6 +124,14 @@ const countsOf = async (
         return db
           .select({ rows: count(), oldest: min(visualEvidence.createdAt) })
           .from(visualEvidence);
+      case "explorations":
+        // By when the Owner decided: those waiting have no time to go by.
+        return db
+          .select({
+            rows: count(),
+            oldest: min(exploratoryFindings.decidedAt),
+          })
+          .from(exploratoryFindings);
     }
   })();
   return { rows: row?.rows ?? 0, oldest: row?.oldest ?? null };
@@ -190,6 +206,8 @@ export function databaseStorageStore(db: Database): StorageStore {
             .where(lt(visualEvidence.createdAt, before));
           return deleted.rowCount ?? 0;
         }
+        case "explorations":
+          return deleteFindingsDecidedBefore(db, before);
       }
     },
   };

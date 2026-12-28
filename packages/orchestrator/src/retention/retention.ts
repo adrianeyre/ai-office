@@ -40,6 +40,11 @@ export interface RetentionTargets {
    */
   visualEvidence?(before: Date): Promise<number>;
   /**
+   * Exploratory QA's findings the Owner decided before `before`, with
+   * their recordings (its PRD, FR-577); none deleted when absent.
+   */
+  explorations?(before: Date): Promise<number>;
+  /**
    * Manager chat attachments uploaded before `before` and never sent
    * (FR-24); sent ones stay with their messages. Run a day back, always.
    */
@@ -121,6 +126,7 @@ const targetOf: Readonly<
   connectionDeliveriesDays: "connectionDeliveries",
   scorecardDays: "scorecards",
   visualEvidenceDays: "visualEvidence",
+  explorationsDays: "explorations",
 };
 
 export function createRetention(options: RetentionOptions): Retention {

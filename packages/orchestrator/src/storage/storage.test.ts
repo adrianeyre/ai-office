@@ -4,6 +4,8 @@ import {
   connectionDeliveries,
   connections,
   events,
+  explorations,
+  exploratoryFindings,
   gatewayRequestBodies,
   gatewayRequests,
   floors,
@@ -145,6 +147,30 @@ describe("storage, in Postgres 18", () => {
           createdAt,
         })),
       );
+      // Exploratory QA's findings (its PRD, FR-577), by when the Owner
+      // decided them.
+      await db.insert(explorations).values({
+        id: "exploration",
+        floorId: "web-shop",
+        issue: 1,
+        pullRequest: 9,
+        headSha: "c0ffee1",
+        outcome: "finished",
+        startedAt: old,
+        endedAt: old,
+      });
+      await db.insert(exploratoryFindings).values(
+        [old, recent].map((decidedAt, position) => ({
+          id: `finding-${String(position)}`,
+          explorationId: "exploration",
+          position,
+          title: "A server error",
+          observed: "HTTP 500",
+          steps: ["Open /"],
+          state: "dismissed",
+          decidedAt,
+        })),
+      );
       const storage = databaseStorageStore(db);
 
       const usage = await storage.usage();
@@ -164,6 +190,7 @@ describe("storage, in Postgres 18", () => {
       expect(await storage.prune("connection_deliveries", cutoff)).toBe(1);
       expect(await storage.prune("scorecards", cutoff)).toBe(1);
       expect(await storage.prune("visual_evidence", cutoff)).toBe(1);
+      expect(await storage.prune("explorations", cutoff)).toBe(1);
       // The request whose body went stays, until its own turn.
       expect(
         (await storage.usage()).categories.find(

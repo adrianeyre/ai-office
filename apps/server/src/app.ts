@@ -157,6 +157,7 @@ import {
   type Notices,
   type OfficeStores,
   type OwnerSendBacks,
+  type LookBack,
   type Previews,
   type PreviewSuggestions,
   type SharedMemory,
@@ -227,6 +228,11 @@ import { registerEventHistory } from "./events/history.ts";
 import { registerEventStream } from "./events/stream.ts";
 import { registerFloorTemplateRoutes } from "./floor-templates/routes.ts";
 import { registerEvidenceRoutes } from "./evidence/routes.ts";
+import {
+  registerQualityRoutes,
+  type FindingChoices,
+  type QuarantineChoices,
+} from "./quality/routes.ts";
 import { createPreviewDoor } from "./previews/door.ts";
 import { registerPreviewRoutes } from "./previews/routes.ts";
 import { registerBranchRoutes } from "./branches/routes.ts";
@@ -382,6 +388,17 @@ export interface AppOptions {
    * without them (in tests) there is nowhere to run one.
    */
   readonly previews?: Previews;
+  /** How merged pull requests would have scored (Risk Score PRD, FR-434). */
+  readonly lookBack?: LookBack;
+  /**
+   * The Owner's choices on flaky tests (Flaky Test Quarantine PRD, FR-563);
+   * those kept are only listed without it.
+   */
+  readonly quarantine?: QuarantineChoices;
+  /** What the Owner decides of Exploratory QA's findings; none without GitHub. */
+  readonly exploratoryQa?: FindingChoices;
+  /** Scores a Floor's waiting pull requests with a new head (FR-425). */
+  readonly rescore?: (floorId: string) => Promise<void>;
   /** The Manager's suggestions of Floors' Start commands (FR-257). */
   readonly previewSuggestions?: PreviewSuggestions;
   /**
@@ -1053,6 +1070,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       skills: stores.skills,
       templates: () => floorTemplates.enabled(),
       aiAccountProviders,
+      speedMeasured: (floorId) => stores.quality.speedMeasured(floorId),
       now,
     }),
   });
@@ -1816,6 +1834,18 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     evidence: stores.visualEvidence,
     floors: stores.floors,
     github: options.github,
+  });
+  // What it measured of each (Test Strength, Risk Score, Regression Budgets
+  // and Exploratory QA PRDs), and the look back over merged ones.
+  registerQualityRoutes(app, {
+    floors: stores.floors,
+    quality: stores.quality,
+    explorations: stores.explorations,
+    lookBack: options.lookBack,
+    rescore: options.rescore,
+    flakyTests: stores.flakyTests,
+    quarantine: options.quarantine,
+    exploratoryQa: options.exploratoryQa,
   });
   registerPreviewRoutes(app, {
     previews:

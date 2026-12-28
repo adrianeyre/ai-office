@@ -29,12 +29,20 @@ import {
   defaultCorrectionsTime,
 } from "./corrections-schedule.ts";
 import {
+  defaultExploratoryMinutes,
+  defaultExploratoryTokens,
+  exploratoryMinutesSchema,
+  exploratoryTokensSchema,
+} from "./exploratory-qa.ts";
+import { flakyChecksSchema } from "./flaky-tests.ts";
+import {
   floorTemplateFilesSchema,
   floorTemplateOriginSchema,
   ownerFloorTemplateSources,
 } from "./floor-template-library.ts";
 import {
   changedLinesLimitSchema,
+  defaultFloorSettings,
   floorSettingsSchema,
   defaultMostAgents,
   mostAgentsSchema,
@@ -68,7 +76,22 @@ import {
 } from "./previews.ts";
 import { modelNameSchema, modelPriceSchema } from "./pricing.ts";
 import { promptCacheSettingsSchema } from "./prompt-cache.ts";
+import {
+  budgetBuildCommandSchema,
+  budgetBuildOutputSchema,
+  budgetPagesSchema,
+  bundleKbSchema,
+  bundlePercentSchema,
+  defaultBudgetPages,
+  defaultBundleKb,
+  defaultBundlePercent,
+} from "./regression-budgets.ts";
 import { retentionSettingsSchema } from "./retention.ts";
+import {
+  defaultSensitivePaths,
+  mergeUpToSchema,
+  sensitivePathsSchema,
+} from "./risk-score.ts";
 import { createRoleRequestSchema } from "./role-library.ts";
 import { managerRole, roleIdSchema } from "./roles.ts";
 import { sandboxSettingsSchema } from "./sandboxes.ts";
@@ -79,6 +102,11 @@ import {
   skillSources,
 } from "./skills.ts";
 import { configurationSpendCapSchema } from "./spend-caps.ts";
+import {
+  defaultTestStrengthMinutes,
+  testStrengthMinutesSchema,
+  testStrengthSettingSchema,
+} from "./test-strength.ts";
 import {
   officeTokenCapsSchema,
   tokenCapSchema,
@@ -173,6 +201,29 @@ export const configurationFloorSchema = floorSettingsSchema
     mergeWatch: z.boolean().default(true),
     ownerOnlyPaths: ownerOnlyPathsSchema.default([]),
     changedLinesLimit: changedLinesLimitSchema.default(null),
+    mergeUpTo: mergeUpToSchema.default(defaultFloorSettings.mergeUpTo),
+    sensitivePaths: sensitivePathsSchema.default([...defaultSensitivePaths]),
+    testStrength: testStrengthSettingSchema.default(
+      defaultFloorSettings.testStrength,
+    ),
+    testStrengthMinutes: testStrengthMinutesSchema.default(
+      defaultTestStrengthMinutes,
+    ),
+    regressionBudgets: z.boolean().default(false),
+    budgetBuildCommand: budgetBuildCommandSchema.default(""),
+    budgetBuildOutput: budgetBuildOutputSchema.default(""),
+    budgetPages: budgetPagesSchema.default([...defaultBudgetPages]),
+    budgetBundlePercent: bundlePercentSchema.default(defaultBundlePercent),
+    budgetBundleKb: bundleKbSchema.default(defaultBundleKb),
+    budgetSpeedBlocks: z.boolean().default(false),
+    flakyChecks: flakyChecksSchema.default([]),
+    exploratoryQa: z.boolean().default(false),
+    exploratoryMinutes: exploratoryMinutesSchema.default(
+      defaultExploratoryMinutes,
+    ),
+    exploratoryTokens: exploratoryTokensSchema.default(
+      defaultExploratoryTokens,
+    ),
     learnFromCorrections: z.boolean().default(true),
     correctionsDay: correctionsDaySchema.default(defaultCorrectionsDay),
     correctionsTime: correctionsTimeSchema.default(defaultCorrectionsTime),

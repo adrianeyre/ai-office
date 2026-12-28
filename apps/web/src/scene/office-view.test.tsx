@@ -1,6 +1,7 @@
 import type { OfficeEvent } from "@ai-office/events/schema";
 import type { StreamedEvent } from "@ai-office/events/stream";
 import {
+  defaultQualitySettings,
   builtInRole,
   defaultCommunicationsAgentAvatar,
   defaultLobbyCast,
@@ -244,6 +245,7 @@ const floor = (id: string, name: string) => ({
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   previewCommand: "",
   previewPort: null,
   tokenCaps: { daily: null, monthly: null },

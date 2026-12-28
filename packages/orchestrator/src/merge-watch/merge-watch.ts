@@ -14,6 +14,7 @@ import {
   type Redactor,
 } from "@ai-office/shared";
 
+import type { Quarantine } from "../flaky-tests/quarantine.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import { pushRevert, RevertConflictError } from "../git/revert.ts";
 import { pickUpIssue, type IntakeQueue } from "../intake/intake.ts";
@@ -101,6 +102,11 @@ export interface MergeWatchOptions {
     issue: number,
     breaks: number,
   ) => Promise<void>;
+  /**
+   * Which failed checks are only of tests the Owner put in Quarantine
+   * (Flaky Test Quarantine PRD, FR-566): they break nothing.
+   */
+  readonly quarantine?: Pick<Quarantine, "allow">;
   readonly redactor?: Redactor;
   /** How often each Floor is looked at; a minute otherwise. */
   readonly intervalMs?: number;
@@ -233,7 +239,11 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
         now().getTime() - Date.parse(rerun.at) < rerunStartMs
           ? new Set(rerun.checks.map(({ runId }) => runId))
           : new Set<number>();
-      const results = resultsOf(await client.listCheckRuns(sha), waiting);
+      const listed = await client.listCheckRuns(sha);
+      const { runs } = (await options.quarantine?.allow(floor, listed)) ?? {
+        runs: listed,
+      };
+      const results = resultsOf(runs, waiting);
       const states = [...results.values()].map(({ state }) => state);
       if (sha !== head && !states.includes("running")) {
         remembered.set(key(sha), {
@@ -1073,9 +1083,27 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
         event.floorId !== undefined
       ) {
         void changed(event.floorId);
+      } else if (
+        event.type === "flaky_test.quarantined" ||
+        event.type === "flaky_test.quarantine_ended"
+      ) {
+        // What is ignored has changed, on commits that finished too.
+        for (const key of remembered.keys()) {
+          if (key.startsWith(`${event.floorId}/`)) {
+            remembered.delete(key);
+          }
+        }
+        void changed(event.floorId);
       }
     },
-    { types: ["pull_request.merged", "config.changed"] },
+    {
+      types: [
+        "pull_request.merged",
+        "config.changed",
+        "flaky_test.quarantined",
+        "flaky_test.quarantine_ended",
+      ],
+    },
   );
 
   return {

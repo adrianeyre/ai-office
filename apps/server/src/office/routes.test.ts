@@ -459,6 +459,7 @@ const cases: Case[] = [
         connectionDeliveriesDays: 90,
         scorecardDays: 365,
         visualEvidenceDays: 30,
+        explorationsDays: 30,
       });
       const chosen = {
         requestBodiesDays: 3,
@@ -467,6 +468,7 @@ const cases: Case[] = [
         connectionDeliveriesDays: 30,
         scorecardDays: 180,
         visualEvidenceDays: 14,
+        explorationsDays: 14,
       };
       const set = await request(setup, "PUT", "/api/office/retention", chosen);
       expect(set.statusCode).toBe(200);
@@ -487,6 +489,7 @@ const cases: Case[] = [
             "retention.connectionDeliveriesDays",
             "retention.scorecardDays",
             "retention.visualEvidenceDays",
+            "retention.explorationsDays",
           ],
         }),
       );
@@ -1101,6 +1104,7 @@ const cases: Case[] = [
         "connection_deliveries",
         "scorecards",
         "visual_evidence",
+        "explorations",
       ]);
 
       const pruned = await request(setup, "POST", "/api/office/storage/prune", {
@@ -1127,7 +1131,7 @@ const cases: Case[] = [
         ],
         [
           { category: "everything", olderThanDays: 90 },
-          "Choose what to delete: activity, request_bodies, requests, usage_history, sign_ins, connection_deliveries, scorecards, visual_evidence.",
+          "Choose what to delete: activity, request_bodies, requests, usage_history, sign_ins, connection_deliveries, scorecards, visual_evidence, explorations.",
         ],
         [
           { category: "activity", olderThanDays: 1.5 },

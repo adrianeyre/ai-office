@@ -1,4 +1,5 @@
 import {
+  defaultQualitySettings,
   grillingSessionSummarySchema,
   randomAvatar,
   type Agent,
@@ -90,6 +91,7 @@ const floor = {
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   previewCommand: "",
   previewPort: null,
   tokenCaps: { daily: null, monthly: null },

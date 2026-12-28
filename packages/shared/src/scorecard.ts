@@ -100,6 +100,13 @@ export const scorecardRecordSchema = z.object({
   ownerRounds: count.default(0),
   /** How often its merge broke the default branch (Merge Watch, FR-214). */
   defaultBranchBreaks: count.default(0),
+  /**
+   * As a work Agent (Test Strength PRD, FR-424): of the Planted Breaks
+   * tried in its work, those its tests noticed before QA added any. Null
+   * when they were not measured.
+   */
+  breaksNoticed: count.nullable().default(null),
+  breaksTried: count.nullable().default(null),
   /** Its Competing Attempts chosen, and not (FR-646). */
   attemptsWon: count.default(0),
   attemptsLost: count.default(0),
@@ -171,6 +178,11 @@ export const scorecardWorkItemSchema = z.object({
   ownerRounds: count.default(0),
   /** Times its merges broke the default branch (Merge Watch, FR-214). */
   defaultBranchBreaks: count.default(0),
+  /**
+   * Its work's mean Test Strength (FR-424), from 0 to 1, before QA added
+   * any test; null when none was measured.
+   */
+  meanTestStrength: z.number().min(0).max(1).nullable().default(null),
   /**
    * Competing Attempts won and lost (its PRD, FR-646): a lost one is no
    * failure, and its issue counts only for whoever carried it on.

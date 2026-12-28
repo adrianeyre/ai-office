@@ -1102,6 +1102,7 @@ for (const target of [inMemory, overHttp, realApp]) {
 
           // Actions was not granted.
           expect(await repo.rerunFailedChecks([failed.id])).toEqual([]);
+          await rejectsWith(repo.workflowJob(failed.id), 403);
           fake.grantPermissions(harness.repository, { actions: "write" });
           const granted = harness.reconnect?.() ?? repo;
           expect(
@@ -1110,6 +1111,69 @@ for (const target of [inMemory, overHttp, realApp]) {
           const [rerun] = await granted.listCheckRuns(defaultBranch);
           expect(rerun).toMatchObject({ name: "test", status: "in_progress" });
           expect(rerun?.id).not.toBe(failed.id);
+        },
+      );
+
+      it.runIf(target.scenario === true)(
+        "reads GitHub Actions' runs, their jobs and what they uploaded, once Actions is granted",
+        async () => {
+          const { fake } = harness;
+          if (fake === undefined) {
+            throw new Error("The target has no scenario API.");
+          }
+          const { defaultBranch } = await repo.get();
+          const before = new Date(Date.now() - 60_000);
+          const zip = new Uint8Array([0x50, 0x4b, 0x05, 0x06, 0xff]);
+          const failed = fake.finishCI(harness.repository, defaultBranch, {
+            name: "unit",
+            conclusion: "failure",
+            steps: [
+              { name: "Install", conclusion: "success" },
+              { name: "Test", conclusion: "failure" },
+            ],
+            artifacts: { report: zip },
+          });
+          fake.grantPermissions(harness.repository, { actions: "write" });
+          const granted = harness.reconnect?.() ?? repo;
+          const job = await granted.workflowJob(failed.id);
+          expect(job).toMatchObject({
+            id: failed.id,
+            attempt: 1,
+            name: "unit",
+            conclusion: "failure",
+            steps: [
+              { name: "Install", conclusion: "success" },
+              { name: "Test", conclusion: "failure" },
+            ],
+          });
+          await granted.rerunFailedChecks([failed.id]);
+          expect(
+            (await granted.listWorkflowJobs(job.runId)).map(
+              ({ attempt, conclusion }) => [attempt, conclusion],
+            ),
+          ).toEqual([
+            [1, "failure"],
+            [2, null],
+          ]);
+          const [run] = await granted.listWorkflowRuns(before);
+          expect(run).toMatchObject({
+            id: job.runId,
+            headSha: failed.headSha,
+            attempt: 2,
+            completed: false,
+          });
+          const [artifact] = await granted.listArtifacts(job.runId);
+          expect(artifact).toMatchObject({
+            name: "report",
+            bytes: 5,
+            expired: false,
+          });
+          expect(await granted.downloadArtifact(artifact?.id ?? 0)).toEqual(
+            zip,
+          );
+          expect(
+            await granted.listWorkflowRuns(new Date(Date.now() + 3_600_000)),
+          ).toEqual([]);
         },
       );
 

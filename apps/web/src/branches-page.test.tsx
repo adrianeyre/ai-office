@@ -1,4 +1,5 @@
 import {
+  defaultQualitySettings,
   randomAvatar,
   type BranchLane,
   type FloorBranches,
@@ -39,6 +40,7 @@ const floor = (id: string, name: string) => ({
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   previewCommand: "",
   previewPort: null,
   tokenCaps: { daily: null, monthly: null },

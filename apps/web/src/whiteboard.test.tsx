@@ -1,4 +1,5 @@
 import {
+  defaultQualitySettings,
   builtInRole,
   randomAvatar,
   type BatchDetail,
@@ -49,6 +50,7 @@ const floor = {
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   previewCommand: "",
   previewPort: null,
   tokenCaps: { daily: null, monthly: null },

@@ -873,7 +873,10 @@ export const floors = pgTable(
     previewCommand: text("preview_command").notNull().default(""),
     /** The port the Start command serves on; null until it is set. */
     previewPort: integer("preview_port"),
-    /** `send_to_me` (the default) or `auto_merge` (FR-29). */
+    /**
+     * `send_to_me` (the default), `auto_merge` (FR-29) or, up to
+     * `merge_up_to`, `auto_merge_up_to` (Risk Score PRD, FR-431).
+     */
     mergePolicy: text("merge_policy").notNull().default("send_to_me"),
     /** The most rounds of its Review Loops (FR-28), from 1 to 100. */
     roundCap: integer("round_cap").notNull().default(10),
@@ -907,6 +910,49 @@ export const floors = pgTable(
      * automatically (FR-122); null for no limit.
      */
     changedLinesLimit: integer("changed_lines_limit"),
+    /** The highest Risk Score merged under `auto_merge_up_to` (FR-431). */
+    mergeUpTo: text("merge_up_to").notNull().default("low"),
+    /** Globs that make a pull request's Risk Score High (FR-429). */
+    sensitivePaths: text("sensitive_paths")
+      .array()
+      .notNull()
+      .default(
+        // `defaultSensitivePaths` in `@ai-office/shared`; a test compares them.
+        sql`'{**/auth/**,**/auth.*,**/*login*,**/*signin*,**/*sign-in*,**/*session*,**/*password*,**/*permission*,**/billing/**,**/payment*/**,**/*payment*,**/*checkout*,**/.env*,**/*secret*,**/*credential*,**/crypto/**,**/migrations/**,**/schema.sql,**/deploy*/**,**/*deploy*,**/terraform/**,**/k8s/**,**/helm/**,**/dockerfile*,**/docker-compose*}'`,
+      ),
+    /** `off`, `report` or `required` (Test Strength PRD, FR-423). */
+    testStrength: text("test_strength").notNull().default("off"),
+    /** How long measuring it may take (FR-419). */
+    testStrengthMinutes: integer("test_strength_minutes").notNull().default(15),
+    /**
+     * Regression Budgets (their PRD, FR-546 to FR-553): whether they are
+     * measured, how the bundle is built and where to, the pages, and the
+     * limits. A slower page only warns until the Owner lets it block.
+     */
+    regressionBudgets: boolean("regression_budgets").notNull().default(false),
+    budgetBuildCommand: text("budget_build_command").notNull().default(""),
+    budgetBuildOutput: text("budget_build_output").notNull().default(""),
+    budgetPages: text("budget_pages")
+      .array()
+      .notNull()
+      .default(sql`'{/}'`),
+    budgetBundlePercent: doublePrecision("budget_bundle_percent")
+      .notNull()
+      .default(5),
+    budgetBundleKb: integer("budget_bundle_kb").notNull().default(10),
+    budgetSpeedBlocks: boolean("budget_speed_blocks").notNull().default(false),
+    /**
+     * The CI checks that run its tests (Flaky Test Quarantine PRD,
+     * FR-558); none looks for no flaky test.
+     */
+    flakyChecks: text("flaky_checks")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    /** Exploratory QA (its PRD, FR-570), and its limits. */
+    exploratoryQa: boolean("exploratory_qa").notNull().default(false),
+    exploratoryMinutes: integer("exploratory_minutes").notNull().default(15),
+    exploratoryTokens: integer("exploratory_tokens").notNull().default(200_000),
     /** Token Cap overrides (FR-32); null uses the office's. */
     dailyTokenCap: bigint("daily_token_cap", { mode: "number" }),
     monthlyTokenCap: bigint("monthly_token_cap", { mode: "number" }),
@@ -1027,7 +1073,20 @@ export const floors = pgTable(
     check("floors_id_slug", sql`${table.id} ~ '^[a-z0-9][a-z0-9-]*$'`),
     check(
       "floors_merge_policy",
-      sql`${table.mergePolicy} IN ('send_to_me', 'auto_merge')`,
+      sql`${table.mergePolicy} IN ('send_to_me', 'auto_merge', 'auto_merge_up_to')`,
+    ),
+    check("floors_merge_up_to", sql`${table.mergeUpTo} IN ('low', 'medium')`),
+    check(
+      "floors_test_strength",
+      sql`${table.testStrength} IN ('off', 'report', 'required') AND ${table.testStrengthMinutes} BETWEEN 5 AND 60`,
+    ),
+    check(
+      "floors_regression_budgets",
+      sql`cardinality(${table.budgetPages}) BETWEEN 1 AND 10 AND ${table.budgetBundlePercent} BETWEEN 0 AND 100 AND ${table.budgetBundleKb} >= 0`,
+    ),
+    check(
+      "floors_exploratory_qa",
+      sql`${table.exploratoryMinutes} BETWEEN 5 AND 60 AND ${table.exploratoryTokens} BETWEEN 10000 AND 5000000`,
     ),
     check(
       "floors_round_cap",
@@ -1811,6 +1870,11 @@ export const officeSettings = pgTable(
     /** Visual Evidence (Seeing the change PRD, FR-256): 30. */
     retentionVisualEvidenceDays: integer("retention_visual_evidence_days"),
     /**
+     * Days Exploratory QA's findings and recordings are kept once decided
+     * (its PRD, FR-577).
+     */
+    retentionExplorationsDays: integer("retention_explorations_days"),
+    /**
      * Whether the GitHub App's webhooks are taken (FR-8); null for the
      * default, off. Intake's polling carries on either way.
      */
@@ -1908,7 +1972,7 @@ export const officeSettings = pgTable(
     ),
     check(
       "office_settings_retention",
-      sql`(${table.retentionRequestBodiesDays} IS NULL OR ${table.retentionRequestBodiesDays} BETWEEN 0 AND 3650) AND (${table.retentionRequestMetadataDays} IS NULL OR ${table.retentionRequestMetadataDays} BETWEEN 32 AND 3650) AND (${table.retentionActivityDays} IS NULL OR ${table.retentionActivityDays} BETWEEN 30 AND 3650) AND (${table.retentionConnectionDeliveriesDays} IS NULL OR ${table.retentionConnectionDeliveriesDays} BETWEEN 1 AND 3650) AND (${table.retentionScorecardDays} IS NULL OR ${table.retentionScorecardDays} BETWEEN 90 AND 3650) AND (${table.retentionVisualEvidenceDays} IS NULL OR ${table.retentionVisualEvidenceDays} BETWEEN 1 AND 3650)`,
+      sql`(${table.retentionRequestBodiesDays} IS NULL OR ${table.retentionRequestBodiesDays} BETWEEN 0 AND 3650) AND (${table.retentionRequestMetadataDays} IS NULL OR ${table.retentionRequestMetadataDays} BETWEEN 32 AND 3650) AND (${table.retentionActivityDays} IS NULL OR ${table.retentionActivityDays} BETWEEN 30 AND 3650) AND (${table.retentionConnectionDeliveriesDays} IS NULL OR ${table.retentionConnectionDeliveriesDays} BETWEEN 1 AND 3650) AND (${table.retentionScorecardDays} IS NULL OR ${table.retentionScorecardDays} BETWEEN 90 AND 3650) AND (${table.retentionVisualEvidenceDays} IS NULL OR ${table.retentionVisualEvidenceDays} BETWEEN 1 AND 3650) AND (${table.retentionExplorationsDays} IS NULL OR ${table.retentionExplorationsDays} BETWEEN 1 AND 3650)`,
     ),
     check(
       "office_settings_github_webhook_secret_sealed",
@@ -4559,6 +4623,13 @@ export const scorecardRecords = pgTable(
     attemptsWon: integer("attempts_won").notNull().default(0),
     attemptsLost: integer("attempts_lost").notNull().default(0),
     /**
+     * The issue's Test Strength in its first round measured, before QA added
+     * any test (Test Strength PRD, FR-424): the Planted Breaks noticed, out
+     * of those tried; null when none was measured.
+     */
+    breaksNoticed: integer("breaks_noticed"),
+    breaksTried: integer("breaks_tried"),
+    /**
      * How many Production Errors the Owner said its pull request caused
      * (Production Watch PRD, FR-459).
      */
@@ -4579,6 +4650,10 @@ export const scorecardRecords = pgTable(
       columns: [table.floorId, table.issue, table.agentId, table.model],
     }),
     index("scorecard_records_ended_at").on(table.endedAt),
+    check(
+      "scorecard_records_test_strength",
+      sql`(${table.breaksNoticed} IS NULL) = (${table.breaksTried} IS NULL) AND (${table.breaksTried} IS NULL OR (${table.breaksTried} > 0 AND ${table.breaksNoticed} BETWEEN 0 AND ${table.breaksTried}))`,
+    ),
     check(
       "scorecard_records_outcome",
       sql`${table.outcome} IN ('merged', 'closed', 'handed_to_owner')`,
@@ -4671,6 +4746,262 @@ export const mergeBreaks = pgTable(
     check(
       "merge_breaks_fix_issue",
       sql`${table.fixIssue} IS NULL OR ${table.fixIssue} > 0`,
+    ),
+  ],
+);
+
+// Test Strength (its own PRD, FR-413 to FR-424): what each round of QA
+// measured of an issue's changed lines. `head_sha` is the commit measured,
+// before QA added any test; `checked_sha` has QA's tests, which the gaps
+// filled were checked on.
+export const testStrengths = pgTable(
+  "test_strengths",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    issue: integer("issue").notNull(),
+    pullRequest: integer("pull_request").notNull(),
+    round: integer("round").notNull(),
+    headSha: text("head_sha").notNull(),
+    checkedSha: text("checked_sha").notNull(),
+    /** As `@ai-office/shared`'s `testStrengthResultSchema` has it. */
+    result: jsonb("result").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("test_strengths_one_per_round").on(
+      table.floorId,
+      table.issue,
+      table.round,
+    ),
+    index("test_strengths_pull_request_idx").on(
+      table.floorId,
+      table.pullRequest,
+    ),
+    check(
+      "test_strengths_numbers",
+      sql`${table.issue} > 0 AND ${table.pullRequest} > 0 AND ${table.round} > 0`,
+    ),
+  ],
+);
+
+// Risk Scores (their own PRD, FR-425 to FR-430; ADR 0030): one for each
+// head commit a pull request had as it was ready to merge, with the rules
+// that decided it and what they were given.
+export const riskScores = pgTable(
+  "risk_scores",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    pullRequest: integer("pull_request").notNull(),
+    headSha: text("head_sha").notNull(),
+    score: text("score").notNull(),
+    /** As `riskReasonSchema` has them. */
+    reasons: jsonb("reasons").notNull(),
+    rulesVersion: integer("rules_version").notNull(),
+    /** What was measured, for the look back (FR-434). */
+    inputs: jsonb("inputs").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.pullRequest, table.headSha] }),
+    check(
+      "risk_scores_score",
+      sql`${table.score} IN ('low', 'medium', 'high')`,
+    ),
+    check("risk_scores_pull_request", sql`${table.pullRequest} > 0`),
+  ],
+);
+
+// Regression Budgets (their own PRD, FR-555): one result for each head,
+// commit compared with and settings, so the same three are never measured
+// twice and an unchanged commit keeps its verdict.
+export const budgetResults = pgTable(
+  "budget_results",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    issue: integer("issue").notNull(),
+    pullRequest: integer("pull_request").notNull(),
+    headSha: text("head_sha").notNull(),
+    baseSha: text("base_sha").notNull(),
+    /** A hash of the settings it was measured with. */
+    settings: text("settings").notNull(),
+    /** As `budgetFindingSchema` has them. */
+    findings: jsonb("findings").notNull(),
+    /** Whether its page speed was measured (FR-553). */
+    speedMeasured: boolean("speed_measured").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [
+        table.floorId,
+        table.issue,
+        table.headSha,
+        table.baseSha,
+        table.settings,
+      ],
+    }),
+    index("budget_results_pull_request_idx").on(
+      table.floorId,
+      table.pullRequest,
+    ),
+    check(
+      "budget_results_numbers",
+      sql`${table.issue} > 0 AND ${table.pullRequest} > 0`,
+    ),
+  ],
+);
+
+// Flaky tests (Flaky Test Quarantine PRD, FR-560 to FR-569; ADR 0040): each
+// test seen both passing and failing on one commit, and its Quarantine.
+// Only the Owner's signed-in requests set one in Quarantine.
+export const flakyTests = pgTable(
+  "flaky_tests",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    /** The test's file and full name, as its runner's report has them. */
+    name: text("name").notNull(),
+    /** `suspected`, `proposed`, `quarantined`, `ended` or `declined`. */
+    state: text("state").notNull(),
+    noticeId: text("notice_id"),
+    /** The issue filed to fix it, as its Quarantine began. */
+    issue: integer("issue"),
+    issueUrl: text("issue_url"),
+    quarantinedAt: timestamp("quarantined_at", { withTimezone: true }),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    /** `expired`, `fix_merged` or `owner`. */
+    endReason: text("end_reason"),
+    /** Evidence up to here was decided on already. */
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("flaky_tests_one_each").on(table.floorId, table.name),
+    check(
+      "flaky_tests_state",
+      sql`${table.state} IN ('suspected', 'proposed', 'quarantined', 'ended', 'declined')`,
+    ),
+    check(
+      "flaky_tests_quarantine",
+      sql`${table.state} <> 'quarantined' OR (${table.quarantinedAt} IS NOT NULL AND ${table.endsAt} IS NOT NULL)`,
+    ),
+    check(
+      "flaky_tests_end_reason",
+      sql`${table.endReason} IS NULL OR ${table.endReason} IN ('expired', 'fix_merged', 'owner')`,
+    ),
+  ],
+);
+
+/** Each commit a test both passed and failed on, with both runs. */
+export const flakyTestEvidence = pgTable(
+  "flaky_test_evidence",
+  {
+    flakyTestId: text("flaky_test_id")
+      .notNull()
+      .references(() => flakyTests.id, { onDelete: "cascade" }),
+    sha: text("sha").notNull(),
+    failedUrl: text("failed_url").notNull(),
+    passedUrl: text("passed_url").notNull(),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.flakyTestId, table.sha] })],
+);
+
+// Exploratory QA (its own PRD, FR-570 to FR-579; ADR 0041): each
+// exploration of a pull request's head, what it found, and a screenshot
+// after each step that reproduced it.
+export const explorations = pgTable(
+  "explorations",
+  {
+    id: text("id").primaryKey(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    issue: integer("issue").notNull(),
+    pullRequest: integer("pull_request").notNull(),
+    headSha: text("head_sha").notNull(),
+    /** `running`, `finished`, `time_limit`, `token_limit` or `failed`. */
+    outcome: text("outcome").notNull(),
+    reason: text("reason").notNull().default(""),
+    tokens: integer("tokens").notNull().default(0),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("explorations_one_per_head").on(
+      table.floorId,
+      table.pullRequest,
+      table.headSha,
+    ),
+    check(
+      "explorations_outcome",
+      sql`${table.outcome} IN ('running', 'finished', 'time_limit', 'token_limit', 'failed')`,
+    ),
+    check(
+      "explorations_numbers",
+      sql`${table.issue} > 0 AND ${table.pullRequest} > 0 AND ${table.tokens} >= 0`,
+    ),
+  ],
+);
+
+export const exploratoryFindings = pgTable(
+  "exploratory_findings",
+  {
+    id: text("id").primaryKey(),
+    explorationId: text("exploration_id")
+      .notNull()
+      .references(() => explorations.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    title: text("title").notNull(),
+    observed: text("observed").notNull(),
+    steps: text("steps").array().notNull(),
+    /** `waiting`, `accepted` or `dismissed`. */
+    state: text("state").notNull().default("waiting"),
+    issue: integer("issue"),
+    issueUrl: text("issue_url"),
+    /** When the Owner decided: its recording is kept for a while after. */
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("exploratory_findings_exploration_idx").on(table.explorationId),
+    check(
+      "exploratory_findings_state",
+      sql`${table.state} IN ('waiting', 'accepted', 'dismissed') AND (${table.state} = 'waiting') = (${table.decidedAt} IS NULL)`,
+    ),
+  ],
+);
+
+/** A finding's recording: a screenshot after each step (FR-577). */
+export const exploratoryRecordings = pgTable(
+  "exploratory_recordings",
+  {
+    id: text("id").primaryKey(),
+    findingId: text("finding_id")
+      .notNull()
+      .references(() => exploratoryFindings.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    mediaType: text("media_type").notNull(),
+    content: bytea("content").notNull(),
+  },
+  (table) => [
+    index("exploratory_recordings_finding_idx").on(table.findingId),
+    check(
+      "exploratory_recordings_media_type",
+      sql`${table.mediaType} IN ('image/png', 'image/jpeg', 'image/webp')`,
+    ),
+    check(
+      "exploratory_recordings_size",
+      sql`octet_length(${table.content}) BETWEEN 1 AND 4194304`,
     ),
   ],
 );

@@ -94,6 +94,8 @@ async function setUp(
     planCheckOf: (_floorId, issue) => Promise.resolve(planChecks.get(issue)),
     defaultBranchBreaks: (floorId, issue) =>
       stores.mergeWatch.blamedFor(floorId, issue),
+    testStrengths: (floorId, issue) =>
+      stores.quality.testStrengths(floorId, issue),
     attemptsAt: attemptOutcomes(stores.competitions),
     productionErrors: (_floorId, issue) =>
       Promise.resolve(caused.get(issue) ?? 0),
@@ -278,6 +280,8 @@ const cases: Case[] = [
         premiseRoundsResolved: 0,
         ownerRounds: 0,
         defaultBranchBreaks: 0,
+        breaksNoticed: null,
+        breaksTried: null,
         attemptsWon: 0,
         attemptsLost: 0,
         productionErrors: 0,
@@ -394,6 +398,26 @@ const cases: Case[] = [
         stage: "needs-work",
         fromAgentId: coder.id,
       });
+      await stores.quality.recordTestStrength({
+        floorId: "web-shop",
+        issue: 4,
+        pullRequest: 5,
+        round: 1,
+        headSha: "a".repeat(40),
+        checkedSha: "a".repeat(40),
+        result: {
+          outcome: "measured",
+          reason: "",
+          noticed: 6,
+          tried: 10,
+          notCompiled: 0,
+          notTried: 0,
+          gaps: [],
+          languages: [],
+          rulesVersion: 1,
+        },
+        createdAt: current.clock.now,
+      });
       const used = (model: string, inputTokens: number, cost: number) => ({
         agentId: coder.id,
         model,
@@ -413,6 +437,16 @@ const cases: Case[] = [
         floor: (floorId: string) => floorId,
         role: (role: string) => role,
       };
+      // The tests are those of the attempt carried on, B's.
+      expect(
+        Object.fromEntries(
+          recorded.map(({ model, breaksTried }) => [model, breaksTried]),
+        ),
+      ).toEqual({
+        "gpt-5.5": 10,
+        "claude-opus-5-6": null,
+        "claude-haiku-5-5": null,
+      });
       const byModel = scorecardOf(recorded, "model", names).work;
       expect(
         byModel
@@ -846,6 +880,57 @@ const cases: Case[] = [
   ],
 
   [
+    "records the first round's Test Strength on the coder's rows alone, before QA added any test (Test Strength PRD, FR-424)",
+    async (stores, bus) => {
+      current = await setUp(stores, bus);
+      for (const event of worked(current, 4)) {
+        await current.publish(event);
+      }
+      const measured = {
+        floorId: "web-shop",
+        issue: 4,
+        pullRequest: 5,
+        headSha: "a".repeat(40),
+        checkedSha: "a".repeat(40),
+        createdAt: current.clock.now,
+      };
+      const result = {
+        reason: "",
+        notCompiled: 0,
+        notTried: 0,
+        gaps: [],
+        languages: [],
+        rulesVersion: 1,
+      };
+      // Not measured, then 6 of 10, then 10 of 10 with QA's own tests.
+      for (const [round, outcome, noticed, tried] of [
+        [1, "not_measured", 0, 0],
+        [2, "measured", 6, 10],
+        [3, "measured", 10, 10],
+      ] as const) {
+        await stores.quality.recordTestStrength({
+          ...measured,
+          round,
+          result: { ...result, outcome, noticed, tried },
+        });
+      }
+      await current.publish(merged(4));
+      expect(
+        (await current.recorded()).map(
+          ({ stage, breaksNoticed, breaksTried }) => [
+            stage,
+            breaksNoticed,
+            breaksTried,
+          ],
+        ),
+      ).toEqual([
+        ["work", 6, 10],
+        ["review", null, null],
+      ]);
+    },
+  ],
+
+  [
     "counts a Production Error the Owner says it caused, on each of the issue's rows, and keeps it when recorded afresh (Production Watch PRD, FR-459)",
     async (stores, bus) => {
       current = await setUp(stores, bus);
@@ -1096,6 +1181,7 @@ describe("adding the records up", () => {
         premiseRoundsResolved: 1,
         ownerRounds: 0,
         defaultBranchBreaks: 0,
+        meanTestStrength: null,
         attemptsWon: 0,
         attemptsLost: 0,
         productionErrors: 0,
@@ -1151,6 +1237,30 @@ describe("adding the records up", () => {
       ["medium", 1],
       ["large", 0],
     ]);
+  });
+
+  it("means the Test Strength of each issue measured, once whatever its rows (Test Strength PRD, FR-424)", () => {
+    // Issue 1 noticed 9 of 10, and issue 2 half of 30; issue 3 was not
+    // measured, so counts for nothing.
+    const measured = rows.map((each) =>
+      each.stage !== "work" || each.issue > 2
+        ? each
+        : {
+            ...each,
+            breaksNoticed: each.issue === 1 ? 9 : 15,
+            breaksTried: each.issue === 1 ? 10 : 30,
+          },
+    );
+    expect(
+      scorecardOf(measured, "floor", names).work.map(
+        ({ meanTestStrength }) => meanTestStrength,
+      ),
+    ).toEqual([0.7]);
+    expect(
+      scorecardOf(rows, "floor", names).work.map(
+        ({ meanTestStrength }) => meanTestStrength,
+      ),
+    ).toEqual([null]);
   });
 
   it("counts a Production Error once for each it is broken down by (Production Watch PRD, FR-459)", () => {

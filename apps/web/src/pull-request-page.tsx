@@ -6,11 +6,13 @@ import { PageHeader } from "@/components/ui/page-header.tsx";
 import { floorQuery } from "./floors.ts";
 import { ReachedEnvironments, useLiveDeployments } from "./deployments.tsx";
 import { OpenPreview } from "./preview.tsx";
+import { PullRequestQualityView } from "./pull-request-quality.tsx";
 import { evidenceQuery, VisualEvidenceView } from "./visual-evidence.tsx";
 
 // AI Office's own page about a pull request (Seeing the change PRD,
 // FR-255): where the App's comments link for its screenshots, behind the
-// Owner's sign-in, and where its Preview is.
+// Owner's sign-in, where its Preview is, and what AI Office measured of it:
+// its Risk Score, Test Strength, Regression Budgets and Exploratory QA.
 
 export function PullRequestPage({
   floorId,
@@ -50,6 +52,7 @@ export function PullRequestPage({
       {data !== undefined && known?.open !== false && (
         <OpenPreview floorId={floorId} pullRequest={pullRequest} />
       )}
+      <PullRequestQualityView floorId={floorId} pullRequest={pullRequest} />
       <ReachedEnvironments floorId={floorId} pullRequest={pullRequest} />
       <VisualEvidenceView
         floorId={floorId}

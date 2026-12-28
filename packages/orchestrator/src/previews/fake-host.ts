@@ -1,7 +1,12 @@
 import { createServer, type Server } from "node:http";
 import { connect, type AddressInfo, type Socket } from "node:net";
 
-import type { PreviewContainer, PreviewHost, PreviewRun } from "./container.ts";
+import {
+  spawnProgram,
+  type PreviewContainer,
+  type PreviewHost,
+  type PreviewRun,
+} from "./container.ts";
 
 // For tests: runs Previews without Docker. Each "container" is a small HTTP
 // server in this process, which answers as the test says, and records what
@@ -79,6 +84,7 @@ export function fakePreviewHost(
           // A port nothing listens on, for one that does not answer.
           return connect(answers ? port : 1, "127.0.0.1");
         },
+        run: ([file = "", ...args]) => spawnProgram(file, args),
         output: () => output,
         exited,
         remove: () => {

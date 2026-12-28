@@ -13,6 +13,7 @@ import type {
   RetentionTargets,
   ScorecardStore,
   VisualEvidenceStore,
+  ExplorationStore,
 } from "@ai-office/orchestrator";
 
 import type { AuthStore } from "./auth/store.ts";
@@ -37,6 +38,8 @@ export interface RetentionStores {
   readonly competitions?: Pick<CompetitionStore, "deleteBefore">;
   /** Visual Evidence (Seeing the change PRD, FR-256). */
   readonly visualEvidence?: Pick<VisualEvidenceStore, "deleteBefore">;
+  /** What Exploratory QA found, once decided (its PRD, FR-577). */
+  readonly explorations?: Pick<ExplorationStore, "deleteDecidedBefore">;
   /** Calls to MCP Servers (MCP Servers PRD, FR-298). */
   readonly mcpServers?: Pick<McpServerStore, "deleteCallsBefore">;
 }
@@ -47,6 +50,7 @@ export function retentionTargets(stores: RetentionStores): RetentionTargets {
   const corrections = stores.corrections;
   const competitions = stores.competitions;
   const visualEvidence = stores.visualEvidence;
+  const explorations = stores.explorations;
   return {
     // Bodies first, by their own (shorter) period; the requests stay.
     requestBodies: (before) => stores.requests.deleteBodiesBefore(before),
@@ -79,6 +83,13 @@ export function retentionTargets(stores: RetentionStores): RetentionTargets {
       ? {}
       : {
           visualEvidence: (before: Date) => visualEvidence.deleteBefore(before),
+        }),
+    // Exploratory QA's findings, by when the Owner decided them.
+    ...(explorations === undefined
+      ? {}
+      : {
+          explorations: (before: Date) =>
+            explorations.deleteDecidedBefore(before),
         }),
     // Manager chat attachments never sent, after a day.
     ...(attachments === undefined

@@ -57,6 +57,9 @@ import {
   createChatRepositoryFiles,
   createChatRequests,
   createSandboxProofRunner,
+  createBudgetMeter,
+  createTestStrengthMeter,
+  createThrowawayCopies,
   createSweeps,
   createVerificationSkill,
   createChatTasks,
@@ -118,6 +121,10 @@ import {
   createCodeMap,
   createCodeMapRefresh,
   createDependentCodeFinder,
+  createLookBack,
+  createExploratoryQa,
+  createQuarantine,
+  createRiskScorer,
   createReviewFlow,
   renameRetiredLabels,
   createFloorSkills,
@@ -694,6 +701,7 @@ export async function startOffice(
       corrections: stores.corrections,
       competitions: stores.competitions,
       visualEvidence: stores.visualEvidence,
+      explorations: stores.explorations,
       mcpServers: mcpServerStore,
     }),
     onReport: ({ deleted, failed }) => {
@@ -1384,6 +1392,9 @@ export async function startOffice(
     // A break of the default branch counts, once (Merge Watch PRD, FR-214).
     defaultBranchBreaks: (floorId, issue) =>
       stores.mergeWatch.blamedFor(floorId, issue),
+    // What the coder's own tests noticed (Test Strength PRD, FR-424).
+    testStrengths: (floorId, issue) =>
+      stores.quality.testStrengths(floorId, issue),
     attemptsAt: attemptOutcomes(stores.competitions),
     // So does each Production Error the Owner says its work caused (FR-459).
     productionErrors: (floorId, issue) =>
@@ -2082,6 +2093,11 @@ export async function startOffice(
   });
   // Pull requests' Previews (Seeing the change PRD, ADR 0025): their own
   // containers, beside the Agents' sandboxes and not counted with them.
+  const previewHost =
+    options.previewHost ??
+    (config.sandboxes.gatewayUrl === undefined
+      ? undefined
+      : dockerPreviews(config.previews));
   const previews = createPreviews({
     store: stores.previews,
     floors: stores.floors,
@@ -2091,17 +2107,37 @@ export async function startOffice(
     officeUrl: config.publicUrl,
     // Under compose the port is PUBLIC_URL's; outside it, the server's own.
     localPort: config.publishedAddress === undefined ? config.port : undefined,
-    host:
-      options.previewHost ??
-      (config.sandboxes.gatewayUrl === undefined
-        ? undefined
-        : dockerPreviews(config.previews)),
+    host: previewHost,
     floorSecrets: (floorId) => floorSecrets.values(floorId),
     isAiAccountCredential: (value) => aiAccounts.holdsCredential(value),
     workDir: join(config.sandboxes.workDir, "previews"),
     redactor,
     onError: (error, what) => {
       logger.warn({ err: error }, what);
+    },
+  });
+  // Exploratory QA (its PRD; ADR 0041): once QA passes, its Agent uses the
+  // head's app in a container of its own. Nothing waits for it.
+  const exploratoryQa = createExploratoryQa({
+    store: stores.explorations,
+    floors: stores.floors,
+    agents: workingAgents,
+    reviews: stores.reviews,
+    github,
+    events,
+    notices,
+    models,
+    defaultModels: () => aiProviders.defaultModels(),
+    host: previewHost,
+    floorSecrets: (floorId) => floorSecrets.values(floorId),
+    isAiAccountCredential: (value) => aiAccounts.holdsCredential(value),
+    capped: (agentId) => capEnforcement.isPaused(agentId),
+    stopped: (floorId) => floorStops.stoppedAt(floorId) !== undefined,
+    officeUrl: config.publicUrl,
+    workDir: join(config.sandboxes.workDir, "explorations"),
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn({ err: error, floorId }, "Exploratory QA went wrong.");
     },
   });
   // The Owner's other machines (Remote sandbox runners PRD, ADR 0039),
@@ -2232,6 +2268,7 @@ export async function startOffice(
     },
   });
   const app = await buildApp({
+    exploratoryQa,
     securityAlerts,
     deployments,
     serviceTokens,
@@ -2358,6 +2395,7 @@ export async function startOffice(
       merge: {
         ciChanged: (floorId: string) => {
           mergeFlow.ciChanged(floorId);
+          quarantine.changed(floorId);
         },
       },
       mergeWatch: {
@@ -2376,6 +2414,27 @@ export async function startOffice(
       },
     },
     mergeWatch: { status: (floorId) => mergeWatch.status(floorId) },
+    // The look back beside the Merge Policy (Risk Score PRD, FR-434): the
+    // flow it asks is made below.
+    lookBack: createLookBack({
+      github,
+      events,
+      reviews: stores.reviews,
+      quality: stores.quality,
+      scorecards: stores.scorecards,
+      issueSize: async (floorId, issue) =>
+        (await stores.triage.get(floorId, issue))?.size ?? null,
+      mergeWatch: stores.mergeWatch,
+      batchBranches: createBatchBranches(stores.batches),
+      holdsOf: (...args) => mergeFlow.holdsOf(...args),
+    }),
+    rescore: (floorId) => mergeFlow.rescore(floorId),
+    quarantine: {
+      tests: (floorId) => quarantine.tests(floorId),
+      quarantine: (floorId, id) => quarantine.quarantine(floorId, id),
+      keepBlocking: (floorId, id) => quarantine.keepBlocking(floorId, id),
+      end: (floorId, id) => quarantine.end(floorId, id),
+    },
     jointBatches,
     webDistDir: config.webDistDir,
     ...(config.trustProxy === undefined
@@ -2499,6 +2558,23 @@ export async function startOffice(
   // The Batches handed over "in one PR" (ADR 0010): every Stage works
   // their issues on the Batch's one branch, into its one pull request.
   const batchBranches = createBatchBranches(stores.batches);
+  // Flaky tests (Flaky Test Quarantine PRD; ADR 0040): found in the reports
+  // GitHub Actions' runs upload. The Merge Policy and Merge Watch ignore the
+  // failure of those the Owner put in Quarantine.
+  const quarantine = createQuarantine({
+    store: stores.flakyTests,
+    floors: stores.floors,
+    github,
+    notices,
+    events,
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's test reports could not be read; trying again.",
+      );
+    },
+  });
   // Merge Watch (its PRD; ADR 0024) reads the checks on each Floor's
   // default branch after every change to it. While one is broken it tells
   // the Owner, prepares a revert and holds automatic merges.
@@ -2514,6 +2590,7 @@ export async function startOffice(
     scratchDir: config.sandboxes.workDir,
     onBlamed: (floorId, issue, breaks) =>
       stores.scorecards.setDefaultBranchBreaks(floorId, issue, breaks),
+    quarantine,
     redactor,
     onError: (error, floorId) => {
       logger.warn(
@@ -2538,6 +2615,35 @@ export async function startOffice(
       );
     },
   });
+  const issueSize = async (floorId: string, issue: number) =>
+    (await stores.triage.get(floorId, issue))?.size ?? null;
+  // Dependent Code (FR-196 to FR-201): searched for once a round of review,
+  // and once a head for its Risk Score, over a temporary clone.
+  const dependentCode = createDependentCodeFinder({
+    github,
+    workDir: join(config.sandboxes.workDir, "dependent-code"),
+    codeMap,
+    redactor,
+    onFallback: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "The Code Map could not be used for a review: its Dependent Code was matched by text.",
+      );
+    },
+  });
+  // Each pull request's Risk Score (its PRD, FR-425): fixed rules, on every
+  // Floor. Only the third Merge Policy asks it.
+  const riskScorer = createRiskScorer({
+    github,
+    events,
+    reviews: stores.reviews,
+    quality: stores.quality,
+    scorecards: stores.scorecards,
+    agents: stores.agents,
+    issueSize,
+    usage: (floorId, issue) => requestStore.issueUsage(floorId, issue),
+    dependentCode,
+  });
   // The Merge Policy (PRD FR-29) at ready-to-merge, and the "Approve and
   // merge" action of the Notices it raises: the GitHub App merges.
   const mergeFlow = createMergeFlow({
@@ -2550,6 +2656,7 @@ export async function startOffice(
     batches: stores.batches,
     batchBranches,
     mergeWatch,
+    quarantine,
     // What only the Owner merges, ahead of every Merge Policy and label.
     ownerOnly: [dependencyUpkeep.ownerOnly, campaigns.ownerOnly],
     pipeline,
@@ -2560,8 +2667,11 @@ export async function startOffice(
     defaultModels: () => aiProviders.defaultModels(),
     contextWindow,
     // The reviewers that take the issue's Size (Scorecards PRD, FR-133).
-    issueSize: async (floorId, issue) =>
-      (await stores.triage.get(floorId, issue))?.size ?? null,
+    issueSize,
+    risk: riskScorer,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Risk Score could not be worked out.");
+    },
   });
   // What the Owner and reviewers have put right (Learning from corrections
   // PRD, FR-221): kept for each Floor's weekly run.
@@ -2609,6 +2719,18 @@ export async function startOffice(
     whyThisWorkOf(stores.batches, redactor, sendBacks.sentBackSince),
     jointBatches,
   );
+  // Throwaway copies of a pull request's commits, for plain code to run the
+  // Floor's tests in (Test Strength PRD, FR-417): the coder's image, with
+  // no GitHub token, Git remote or Floor Secret, deleted afterwards.
+  const copies =
+    gatewayUrl === undefined
+      ? undefined
+      : createThrowawayCopies({
+          github,
+          sandbox: (environment) =>
+            dockerSandbox({ network })(environment, "Claude Code"),
+          workDir: join(workDir, "copies"),
+        });
   // Several Models' attempts at a hard issue (Competing attempts PRD, ADR
   // 0038), of which one becomes its pull request. Each is tested in a
   // sandbox without a Gateway Key or a GitHub token.
@@ -2719,20 +2841,7 @@ export async function startOffice(
                         workDir: join(workDir, "proofs"),
                       }),
                     }),
-                // Dependent Code (FR-196 to FR-201): searched for once a
-                // round, over a temporary clone.
-                dependentCode: createDependentCodeFinder({
-                  github,
-                  workDir: join(workDir, "dependent-code"),
-                  codeMap,
-                  redactor,
-                  onFallback: (error, floorId) => {
-                    logger.warn(
-                      { err: error, floorId },
-                      "The Code Map could not be used for a review: its Dependent Code was matched by text.",
-                    );
-                  },
-                }),
+                dependentCode,
                 floors: stores.floors,
                 agents: workingAgents,
                 issueSize: async (floorId, issue) =>
@@ -2773,6 +2882,21 @@ export async function startOffice(
               }),
               // QA (PRD FR-28) checks what the reviewers approved, in a sandbox.
               "needs-qa": createQaFlow({
+                // Test Strength (its PRD, FR-417), where a Floor turned it
+                // on: on a throwaway copy, as a Proof runs.
+                ...(copies === undefined
+                  ? {}
+                  : {
+                      testStrength: {
+                        meter: createTestStrengthMeter({ github, copies }),
+                        store: stores.quality,
+                      },
+                      regressionBudgets: createBudgetMeter({
+                        github,
+                        copies,
+                        store: stores.quality,
+                      }),
+                    }),
                 // QA follows the repository's own verify Skill (FR-151):
                 // one the Owner reviewed, never an office Skill of its name.
                 verifySkill: repositoryVerifySkill(floorSkills),
@@ -3549,6 +3673,7 @@ export async function startOffice(
     guidelineApprovals.stop();
     taskGuidelines.stop();
     stopHooks();
+    await exploratoryQa.stop();
     await previews.end();
     await scorecard.stop();
     await recurringGoals.stop();
@@ -3582,6 +3707,7 @@ export async function startOffice(
     await productionWatch.stop();
     await deployments.stop();
     await mergeWatch.stop();
+    await quarantine.stop();
     await codeMapRefresh.stop();
     await watchdog?.stop();
     await statusReports.stop();
@@ -3672,6 +3798,10 @@ export async function startOffice(
   settle();
   watchdog?.start();
   mergeWatch.start();
+  quarantine.start();
+  await exploratoryQa.start().catch((error: unknown) => {
+    logger.warn({ err: error }, "Exploratory QA did not start.");
+  });
   codeMapRefresh.start();
   deployments.start();
   productionWatch.start();

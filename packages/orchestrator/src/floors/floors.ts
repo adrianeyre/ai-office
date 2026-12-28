@@ -11,9 +11,11 @@ import {
   builtInRoles,
   defaultFloorSettings,
   defaultFloorTheme,
+  designerRole,
   developmentTemplateId,
   developmentTemplateRef,
   floorErrorCodes,
+  qualityRefusal,
   sameFloorName,
   skillFilesInOrder,
   type FloorSettings,
@@ -143,6 +145,11 @@ export interface FloorsOptions {
    * suggested AI Provider needs (FR-98); every one when absent.
    */
   readonly aiAccountProviders?: () => Promise<ReadonlySet<string>>;
+  /**
+   * How many of a Floor's pull requests had their page speed measured,
+   * which letting it block needs (Regression Budgets PRD, FR-553).
+   */
+  readonly speedMeasured?: (floorId: string) => Promise<number>;
   readonly now?: () => Date;
   /** Picks new Agents' names and Avatars. */
   readonly random?: Random;
@@ -627,6 +634,29 @@ export function createFloors(options: FloorsOptions): Floors {
             floorErrorCodes.branchNotFound,
             `${floor.repository} has no branch "${branch}".`,
           );
+        }
+      }
+      if (
+        [
+          "testStrength",
+          "regressionBudgets",
+          "budgetSpeedBlocks",
+          "exploratoryQa",
+        ].some((key) => keys.includes(key))
+      ) {
+        const refusal = qualityRefusal(
+          floor,
+          { ...floor, ...changes },
+          {
+            qaAgent: ((await options.agents?.list(id)) ?? []).some(
+              ({ role, stage, leavingAt }) =>
+                stage === "qa" && role !== designerRole && leavingAt === null,
+            ),
+            speedMeasured: (await options.speedMeasured?.(id)) ?? 0,
+          },
+        );
+        if (refusal !== undefined) {
+          throw new FloorError(floorErrorCodes.settingNeedsMore, refusal);
         }
       }
       const updated = await store.update(id, changes);

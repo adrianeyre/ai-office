@@ -678,6 +678,12 @@ importers:
       '@ai-office/shared':
         specifier: workspace:*
         version: link:../shared
+      '@babel/parser':
+        specifier: ^7.29.14
+        version: 7.29.14
+      axe-core:
+        specifier: ^4.14.0
+        version: 4.14.0
       drizzle-orm:
         specifier: ~0.45.4
         version: 0.45.4(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)

@@ -69,7 +69,19 @@ import {
   ownerRounds,
 } from "../review/owner-rounds.ts";
 import type { ReviewLoopStore } from "../review/store.ts";
+import type { QualityStore } from "../quality/store.ts";
 import type { SandboxRun, SandboxRunner } from "../sandbox/runner.ts";
+import type { TestStrengthMeter } from "../test-strength/measure.ts";
+import {
+  requiredGaps,
+  settled,
+  testStrengthComment,
+} from "../test-strength/report.ts";
+import type { BudgetMeter } from "../regression-budgets/measure.ts";
+import {
+  budgetFailures,
+  budgetsComment,
+} from "../regression-budgets/report.ts";
 import type { ExecuteWork } from "../work/queue.ts";
 import type { WorkItem } from "../work/store.ts";
 import {
@@ -81,7 +93,14 @@ import {
 import { askAgain } from "./ask-again.ts";
 import { qaFailedHandoff, qaPassedHandoff } from "./handoff.ts";
 import { qaPrompt, qaReportFormFor } from "./prompt.ts";
-import { parseQaReport, type QaCriterion, type QaReport } from "./report.ts";
+import {
+  parseQaReport,
+  recordedFinding,
+  withFailures,
+  type QaCriterion,
+  type QaFailure,
+  type QaReport,
+} from "./report.ts";
 
 // The QA flow (PRD FR-19, FR-28; §5 scenario 4): work queued at `needs-qa`
 // is done by the Floor's QA Agent in a sandbox on the pull request's
@@ -120,6 +139,17 @@ import { parseQaReport, type QaCriterion, type QaReport } from "./report.ts";
 // A criterion without a test fails, and so does the round: the issue goes
 // back to the coder, naming it. An issue filed from no Spec is checked as
 // it was.
+//
+// On a Floor that measures Test Strength (its own PRD), the Floor's tests
+// are first run on a throwaway copy with each Planted Break in place. QA is
+// given those no test noticed, to fill with tests; once its tests are
+// pushed, plain code runs them on the real code and on each break. What is
+// left is in QA's comment. Where the Floor requires it, a gap neither
+// filled nor excused fails the round, as QA failing does.
+//
+// On a Floor with Regression Budgets (their own PRD), the head as the coder
+// left it is also built and served beside the commit it was made from. One
+// over its budget fails the round in the same way, naming the cause.
 
 export interface QaFlowOptions {
   /**
@@ -160,6 +190,19 @@ export interface QaFlowOptions {
    * none are asked for.
    */
   readonly evidence?: VisualEvidenceKeeper;
+  /**
+   * Measures Test Strength, on the Floors that turned it on (its PRD,
+   * FR-413 to FR-424). Without it, QA is as it was.
+   */
+  readonly testStrength?: {
+    readonly meter: TestStrengthMeter;
+    readonly store: Pick<QualityStore, "recordTestStrength">;
+  };
+  /**
+   * Measures the Regression Budgets, on the Floors that turned them on
+   * (their PRD, FR-546 to FR-557). Without it, none are.
+   */
+  readonly regressionBudgets?: BudgetMeter;
   /** Where the next stage's work, or the coder's fix, is queued. */
   readonly queue?: IntakeQueue;
   /** Keeps the issue told of the Agent's progress (FR-21), if given. */
@@ -297,7 +340,16 @@ export function qaCommentOf(
           "",
           `Tests added: ${String(added)} ${added === 1 ? "commit" : "commits"} on this branch.`,
         ]),
-    ...(report.result === "pass"
+    ...(report.failures ?? []).flatMap(({ what, causes }) => [
+      "",
+      `**${what}**`,
+      ...(causes.length === 0
+        ? []
+        : ["", ...causes.map((cause) => `- ${cause}`)]),
+    ]),
+    // The Agent's own checks may have passed.
+    ...(report.result === "pass" ||
+    (report.failures !== undefined && report.steps === "")
       ? []
       : [
           "",
@@ -644,12 +696,49 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
     // The repository's own verify Skill, which QA follows (FR-151).
     const verifySkill =
       (await options.verifySkill?.(floor.id).catch(() => false)) === true;
+    /** The issue's own part of a Batch's shared branch. */
+    const since = batch === undefined ? undefined : baseOf(batch, issue.number);
+    // Test Strength, on the head as the coder left it (FR-413).
+    const tested =
+      options.testStrength !== undefined &&
+      floor.testStrength !== "off" &&
+      floor.testCommand.trim() !== ""
+        ? {
+            ...options.testStrength,
+            work: {
+              floor,
+              pullRequest,
+              branch,
+              ...(since === undefined ? {} : { since }),
+              headSha: pullRequest.head.sha,
+              signal,
+            },
+          }
+        : undefined;
     // Its report, with each criterion's result for an issue from a Spec,
     // and whether it followed the verify Skill, where there is one.
+    let breakIds: ReadonlySet<string> = new Set();
     const parse = (text: string | null): QaReport | undefined =>
-      parseQaReport(text, spec?.criteria, verifySkill);
+      parseQaReport(text, spec?.criteria, verifySkill, breakIds);
     let run: SandboxRun | undefined;
     try {
+      const measured = await tested?.meter.measure(tested.work);
+      const unnoticed = measured?.unnoticed ?? [];
+      breakIds = new Set(unnoticed.map(({ id }) => id));
+      const measuredBudgets = floor.regressionBudgets
+        ? await options.regressionBudgets?.measure({
+            floor,
+            issue: issue.number,
+            pullRequest,
+            branch,
+            headSha: pullRequest.head.sha,
+            signal,
+          })
+        : undefined;
+      const budgets =
+        measuredBudgets === undefined
+          ? undefined
+          : redactor.redact(measuredBudgets);
       run = await options.runner.run({
         floor: {
           id: floor.id,
@@ -689,6 +778,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
           ...(why === undefined ? {} : { why }),
           ...(verifySkill ? { verifySkill } : {}),
           ...(options.evidence === undefined ? {} : { takesScreenshots: true }),
+          ...(unnoticed.length === 0 ? {} : { unnoticedBreaks: unnoticed }),
           ...(memory === undefined ? {} : { memory }),
           ...(agentMemory === undefined ? {} : { agentMemory }),
           ...(budget === undefined ? {} : { budget }),
@@ -729,7 +819,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
         return await pausedAt(floor, agent, issue.number, progress);
       }
       // A run that ends without its report is asked for it once more.
-      const found =
+      const reported =
         parse(run.lastText) ??
         (await askAgain({
           models: options.models,
@@ -738,12 +828,12 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
           issue: issue.number,
           pullRequest: pullRequest.number,
           tag: "qa-report",
-          form: qaReportFormFor(spec, verifySkill),
+          form: qaReportFormFor(spec, verifySkill, breakIds.size > 0),
           lastText: run.lastText,
           parse,
           signal,
         }));
-      if (found === undefined) {
+      if (reported === undefined) {
         throw new AgentBlockedError(
           `${agent.name} gave no QA result on PR #${String(pullRequest.number)}, even when asked again.`,
         );
@@ -752,6 +842,34 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
       const published = await push();
       const added = published?.commits.length ?? 0;
       const headSha = published?.sha ?? pullRequest.head.sha;
+      const failures: QaFailure[] = [];
+      // What became of each break no test noticed: filled only when plain
+      // code sees a test of QA's notice it (FR-421), whatever QA says.
+      const strength =
+        tested === undefined || measured === undefined
+          ? undefined
+          : settled(
+              measured.result,
+              await tested.meter.check({
+                ...tested.work,
+                checkedSha: headSha,
+                breaks: unnoticed,
+              }),
+              reported.excuses ?? new Map(),
+            );
+      if (strength !== undefined && floor.testStrength === "required") {
+        const gaps = requiredGaps(strength);
+        if (gaps.length > 0) {
+          failures.push({
+            what: `This Floor requires Test Strength, and no test notices ${gaps.length === 1 ? "this break" : `these ${String(gaps.length)} breaks`}: add a test that does, or change the code so that one can.`,
+            causes: gaps,
+          });
+        }
+      }
+      if (budgets !== undefined) {
+        failures.push(...budgetFailures(budgets));
+      }
+      const found = withFailures(reported, failures);
       // The screens it captured, which never decide the round (FR-252).
       const screenshots =
         (await options.evidence?.keep({
@@ -762,8 +880,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
           takenBy: "qa",
           run,
           defaultBranch: floor.defaultBranch,
-          since:
-            batch === undefined ? null : (baseOf(batch, issue.number) ?? null),
+          since: since ?? null,
           headSha,
         })) ?? [];
       const comment = await client.createComment(
@@ -776,6 +893,8 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
               found,
               added,
             ),
+            ...(strength === undefined ? [] : testStrengthComment(strength)),
+            ...(budgets === undefined ? [] : budgetsComment(budgets)),
             ...screenshots,
           ].join("\n"),
         ),
@@ -788,8 +907,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
         agentId: agent.id,
         headSha,
         result: found.result,
-        summary: found.summary,
-        steps: found.steps,
+        ...recordedFinding(found),
         commentUrl: comment.htmlUrl,
         createdAt: now(),
       });
@@ -804,6 +922,52 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
         result: found.result,
         url: comment.htmlUrl,
       });
+      if (strength !== undefined) {
+        const gapsIn = (state: "filled" | "excused" | "unnoticed"): number =>
+          strength.gaps.filter((gap) => gap.state === state).length;
+        await tested?.store.recordTestStrength({
+          floorId: floor.id,
+          issue: issue.number,
+          pullRequest: pullRequest.number,
+          round,
+          headSha: pullRequest.head.sha,
+          checkedSha: headSha,
+          result: redactor.redact(strength),
+          createdAt: now(),
+        });
+        await events.publish({
+          type: "test_strength.measured",
+          version: 1,
+          floorId: floor.id,
+          agentId: agent.id,
+          issue: issue.number,
+          pullRequest: pullRequest.number,
+          round,
+          outcome: strength.outcome,
+          reason: strength.reason,
+          noticed: strength.noticed,
+          tried: strength.tried,
+          filled: gapsIn("filled"),
+          excused: gapsIn("excused"),
+          left: gapsIn("unnoticed"),
+        });
+      }
+      if (budgets !== undefined) {
+        await events.publish({
+          type: "regression_budgets.measured",
+          version: 1,
+          floorId: floor.id,
+          agentId: agent.id,
+          issue: issue.number,
+          pullRequest: pullRequest.number,
+          headSha: budgets.headSha,
+          findings: budgets.findings.map(({ kind, verdict, text }) => ({
+            kind,
+            verdict,
+            text,
+          })),
+        });
+      }
       await keepProposals(
         options.memory,
         {

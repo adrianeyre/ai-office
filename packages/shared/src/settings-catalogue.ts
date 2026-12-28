@@ -54,6 +54,31 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "What happens to a pull request that passes its Review Loop.",
   ),
   onFloor(
+    "floor-sensitive-paths",
+    "Sensitive paths",
+    "Files whose changes make a pull request's Risk Score High.",
+  ),
+  onFloor(
+    "floor-test-strength",
+    "Test Strength",
+    "Plants small breaks in changed lines to see whether the tests notice.",
+  ),
+  onFloor(
+    "floor-regression-budgets",
+    "Regression Budgets",
+    "Limits on bundle size, new accessibility problems and page speed.",
+  ),
+  onFloor(
+    "floor-exploratory-qa",
+    "Exploratory QA",
+    "The QA Agent uses a pull request's app as a careless person would.",
+  ),
+  onFloor(
+    "floor-flaky-tests",
+    "Flaky tests",
+    "Tests that fail at random, and their Quarantines.",
+  ),
+  onFloor(
     "floor-merge-watch",
     "Merge Watch",
     "Reads the default branch's checks after every merge, and holds automatic merges while it is broken.",

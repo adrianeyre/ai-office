@@ -1,7 +1,7 @@
 import type { OfficeEvent } from "@ai-office/events/schema";
 import { changedByToken, eventTypes } from "@ai-office/events/schema";
 import type { StreamedEvent } from "@ai-office/events/stream";
-import { randomAvatar } from "@ai-office/shared";
+import { defaultQualitySettings, randomAvatar } from "@ai-office/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
@@ -135,6 +135,7 @@ const floor = (id: string) => ({
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   previewCommand: "",
   previewPort: null,
   tokenCaps: { daily: null, monthly: null },

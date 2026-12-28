@@ -1133,7 +1133,7 @@ describe("what only the Owner merges, by AI Office's own records", () => {
             kind: "action",
             actions: [{ id: mergeActions.approveAndMerge }],
           });
-          if (policy === "auto_merge" || labels.length > 0) {
+          if (policy !== "send_to_me" || labels.length > 0) {
             expect(notice?.title).toContain(reason);
           }
           // The Owner's own approval merges it.
@@ -1146,6 +1146,20 @@ describe("what only the Owner merges, by AI Office's own records", () => {
       });
     }
   }
+
+  it("counts them among the holds of the look back (Risk Score PRD, FR-434)", async () => {
+    current = await setUp({ policy: "auto_merge_up_to", record: "upkeep" });
+    const floor = await current.stores.floors.get("web-shop");
+    if (floor === undefined) {
+      throw new Error("There is no Floor.");
+    }
+    const { holds } = await current.flow.holdsOf(
+      floor,
+      [1],
+      await pullRequest(current),
+    );
+    expect(holds).toContain(upkeepMergeReason);
+  });
 
   it("leaves a Campaign's later groups to the Merge Policy", async () => {
     current = await setUp({ policy: "auto_merge", record: "group" });

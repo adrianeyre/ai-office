@@ -1,4 +1,5 @@
 import {
+  defaultQualitySettings,
   builtInRoles,
   randomAvatar,
   type LibraryRole,
@@ -35,6 +36,7 @@ const floor = {
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   previewCommand: "",
   previewPort: null,
   tokenCaps: { daily: null, monthly: null },

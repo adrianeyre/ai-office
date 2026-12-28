@@ -15,6 +15,7 @@ import {
   type WorkQueueStore,
 } from "@ai-office/orchestrator";
 import {
+  defaultQualitySettings,
   floorErrorCodes,
   floorListSchema,
   floorSchema,
@@ -191,6 +192,7 @@ const cases: Case[] = [
         stallDetection: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
+        ...defaultQualitySettings,
         previewCommand: "",
         previewPort: null,
         tokenCaps: { daily: null, monthly: null },

@@ -26,6 +26,7 @@ import { usePhoneView } from "./phone-view.ts";
 import { noticesKey, noticesQuery, useLiveNotices } from "./notices.ts";
 import { SendBackToCoder, useAtNeedsHuman } from "./send-back-to-coder.tsx";
 import { OwnerProofFields, useOwnerProof } from "./owner-proof.tsx";
+import { RiskScoreView } from "./pull-request-quality.tsx";
 import { sessionQuery } from "./session.ts";
 import { VisualEvidenceView } from "./visual-evidence.tsx";
 import { brokenBranch, wallBoardQuery } from "./wall-board.ts";
@@ -309,6 +310,10 @@ export function NoticeItem({
             ))}
           </ul>
         </div>
+      )}
+      {/* Its Risk Score and why, on every Floor (Risk Score PRD, FR-434). */}
+      {preview !== null && approve !== undefined && (
+        <RiskScoreView {...preview} />
       )}
       {/* What it changes, before and after, beside what it asks. */}
       {notice.kind === "action" &&

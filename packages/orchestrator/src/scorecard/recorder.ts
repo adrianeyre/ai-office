@@ -6,6 +6,7 @@ import {
   type PlanCheck,
   type ScorecardOutcome,
   type Stage,
+  type TestStrengthRecord,
 } from "@ai-office/shared";
 
 import type { AgentStore } from "../agents/store.ts";
@@ -51,6 +52,9 @@ import type { ScorecardEntry, ScorecardStore } from "./store.ts";
 // - whether its merge broke the default branch (Merge Watch PRD, FR-214):
 //   counted later, when the Owner merges its revert or asks for the fix,
 //   on the rows recorded when it merged.
+// - for work Agents (Test Strength PRD, FR-424), the Planted Breaks its
+//   tests noticed out of those tried, from the first round of QA that
+//   measured it: before QA had added any test.
 //
 // A piece of work that ends again (handed to the Owner, then merged) is
 // recorded afresh, in place of what it had.
@@ -104,6 +108,14 @@ export interface ScorecardRecorderOptions {
     floorId: string,
     issue: number,
   ) => Promise<number>;
+  /**
+   * Each round's Test Strength (its PRD, FR-424), oldest first; not
+   * recorded when absent.
+   */
+  readonly testStrengths?: (
+    floorId: string,
+    issue: number,
+  ) => Promise<readonly Pick<TestStrengthRecord, "result">[]>;
   /**
    * Who won and lost the issue's Competing Attempts (its PRD, FR-646), by
    * Model; none when absent.
@@ -344,6 +356,10 @@ export function createScorecardRecorder(
       ({ result }) => result === "fail",
     ).length;
     const breaks = (await options.defaultBranchBreaks?.(floorId, issue)) ?? 0;
+    // Later rounds' heads hold tests QA added: the first measured does not.
+    const strength = (await options.testStrengths?.(floorId, issue))?.find(
+      ({ result }) => result.outcome === "measured" && result.tried > 0,
+    )?.result;
     const errors = (await options.productionErrors?.(floorId, issue)) ?? 0;
     const size = (await options.sizeOf?.(floorId, issue)) ?? null;
 
@@ -461,6 +477,16 @@ export function createScorecardRecorder(
             : 0,
           // The issue's own, on each of its rows, as its outcome is.
           defaultBranchBreaks: breaks,
+          // Its tests, on the row of each Model whose work went on: the mean
+          // counts an issue once.
+          breaksNoticed:
+            agent.stage === "work" && !lost(model)
+              ? (strength?.noticed ?? null)
+              : null,
+          breaksTried:
+            agent.stage === "work" && !lost(model)
+              ? (strength?.tried ?? null)
+              : null,
           attemptsWon: attempts.filter(
             (each) => each.model === model && each.won,
           ).length,

@@ -15,3 +15,11 @@ export {
   type FakeUnleash,
 } from "./staged-rollouts/fake-unleash.ts";
 export { gitBackedGitHub, gitIn } from "./sandbox/git-backed-github.ts";
+export {
+  pagesOf,
+  pagesScript,
+  scriptCommand,
+} from "./regression-budgets/scripts.ts";
+export { containerBrowser } from "./exploratory-qa/browser.ts";
+export { explore } from "./exploratory-qa/explore.ts";
+export { spawnProgram, type PreviewContainer } from "./previews/container.ts";

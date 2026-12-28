@@ -42,6 +42,7 @@ const configuration: Configuration = {
       connectionDeliveriesDays: 90,
       scorecardDays: 365,
       visualEvidenceDays: 30,
+      explorationsDays: 30,
     },
     previews: { domain: null, limit: 1 },
   },

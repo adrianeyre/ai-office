@@ -33,6 +33,7 @@ const statusFor: Record<FloorErrorCode, number> = {
   [floorErrorCodes.floorNameTaken]: 409,
   [floorErrorCodes.branchNotFound]: 422,
   [floorErrorCodes.notAReviewer]: 422,
+  [floorErrorCodes.settingNeedsMore]: 422,
   [floorErrorCodes.templateNotFound]: 422,
   [floorErrorCodes.templateRoleNameTaken]: 409,
 };

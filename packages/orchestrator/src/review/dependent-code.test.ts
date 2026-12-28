@@ -247,7 +247,7 @@ describe("finding Dependent Code", () => {
         {},
         { cloneUrl: () => "/nowhere" },
       ),
-    ).toEqual({ status: "searched", names: [] });
+    ).toEqual({ status: "searched", names: [], files: 0 });
     expect(setup.minted).toEqual([]);
     expect(await setup.left()).toEqual([]);
   });
@@ -449,5 +449,16 @@ describe("with the Code Map", () => {
         "tools/total.py": "+def total():",
       }),
     ).toContain("tools/bill.py");
+    // The files, for the Risk Score, whichever way each was searched.
+    expect(
+      await given.find(
+        {
+          "src/total.ts": "+export function total() {}",
+          "src/basket.ts": "+export function basket() {}",
+        },
+        { floorId: "web-shop" },
+        options,
+      ),
+    ).toMatchObject({ files: 2 });
   }, 60_000);
 });

@@ -1,3 +1,4 @@
+import { defaultQualitySettings } from "@ai-office/shared";
 import type { Floor, SpendCaps, SpendCapUse } from "@ai-office/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -33,6 +34,7 @@ const webShop: Floor = {
   proofsRequired: false,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
+  ...defaultQualitySettings,
   tokenCaps: { daily: null, monthly: null },
   concurrencyLimit: null,
   priority: 0,

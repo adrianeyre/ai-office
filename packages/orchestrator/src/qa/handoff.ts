@@ -47,6 +47,18 @@ const failedCriteria = (report: QaReport): string => {
     .join("");
 };
 
+/**
+ * What AI Office's own checks failed the round for, each cause on a line
+ * of its own: never cut, so the coder is told of every one.
+ */
+const failuresOf = ({ failures = [] }: QaReport): string =>
+  failures
+    .map(
+      ({ what, causes }) =>
+        `\n\n${[what, ...causes.map((cause) => `- ${cause}`)].join("\n")}`,
+    )
+    .join("");
+
 /** QA's Handoff back to the coder, when its checks fail. */
 export function qaFailedHandoff(input: {
   readonly round: number;
@@ -62,9 +74,9 @@ export function qaFailedHandoff(input: {
     changed: part(
       `QA round ${String(round)} of ${String(roundCap)}: ${qa} found it failing. ${report.summary}`,
     ),
-    check: part(
+    check: `${part(
       `Fix what fails, and only that.${failedCriteria(report)} To reproduce: ${report.steps === "" ? "see what QA found." : report.steps}`,
-    ),
+    )}${failuresOf(report)}`,
     risks: part(
       `${left === 1 ? "One round of QA is left: if it still fails, the pull request goes to the Owner." : `${String(left)} rounds of QA are left before the pull request goes to the Owner.`}${tests(added)}${added === 0 ? "" : " Keep them."}`,
     ),

@@ -1,4 +1,5 @@
 import {
+  defaultQualitySettings,
   noTokens,
   randomAvatar,
   type OfficeTokenUsage,
@@ -92,6 +93,7 @@ function stubServer() {
                 mergeWatch: true,
                 ownerOnlyPaths: [],
                 changedLinesLimit: null,
+                ...defaultQualitySettings,
                 previewCommand: "",
                 previewPort: null,
                 tokenCaps: { daily: null, monthly: null },

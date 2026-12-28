@@ -13,6 +13,7 @@ import {
 } from "@ai-office/github";
 import { createFakeGitHub, type FakeGitHub } from "@ai-office/github/testing";
 import {
+  defaultQualitySettings,
   defaultAlertSeverities,
   defaultCompetingAttempts,
   floorErrorCodes,
@@ -31,6 +32,7 @@ import {
   memoryFloorStore,
   type FloorStore,
 } from "./store.ts";
+import { memoryStores } from "../stores.ts";
 
 // Floors against the fake GitHub (PRD FR-6, FR-7, FR-9). Every case runs
 // twice: with the Floors in memory, and in Postgres 18.
@@ -99,6 +101,7 @@ const cases: Case[] = [
         mergeWatch: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
+        ...defaultQualitySettings,
         previewCommand: "",
         previewPort: null,
         tokenCaps: { daily: null, monthly: null },
@@ -175,6 +178,30 @@ const cases: Case[] = [
           floorId: null,
         },
       ]);
+    },
+  ],
+  [
+    "turns Test Strength on only with a QA Agent and a Test command, at Report only first (Test Strength PRD, FR-423)",
+    async ({ floors }) => {
+      await floors.add("adrianeyre/web-shop");
+      const refused = await refusal(
+        floors.updateSettings("web-shop", { testStrength: "report" }),
+      );
+      expect(refused.code).toBe(floorErrorCodes.settingNeedsMore);
+      expect(refused.message).toBe(
+        "Test Strength needs a QA Agent and a Test command.",
+      );
+      // The rest of the change is refused with it.
+      await refusal(
+        floors.updateSettings("web-shop", {
+          testCommand: "pnpm test",
+          testStrength: "required",
+        }),
+      );
+      expect(await floors.get("web-shop")).toMatchObject({
+        testCommand: "",
+        testStrength: "off",
+      });
     },
   ],
   [
@@ -522,6 +549,7 @@ describe("Floors, kept in Postgres 18", () => {
         mergeWatch: true,
         ownerOnlyPaths: [],
         changedLinesLimit: null,
+        ...defaultQualitySettings,
         previewCommand: "",
         previewPort: null,
         tokenCaps: { daily: null, monthly: null },
@@ -711,6 +739,38 @@ const savedCases: [name: string, run: (setup: SavedSetup) => Promise<void>][] =
       },
     ],
   ];
+
+describe("a Floor with a QA Agent", () => {
+  it("turns Test Strength on at Report only, then to Required", async () => {
+    const stores = memoryStores();
+    const github = createFakeGitHub();
+    github.installRepository("adrianeyre/web-shop");
+    const floors = createFloors({
+      store: stores.floors,
+      agents: stores.agents,
+      github,
+      events: createEventBus({ store: memoryEventStore() }),
+    });
+    await floors.add("adrianeyre/web-shop");
+    const straight = await refusal(
+      floors.updateSettings("web-shop", {
+        testCommand: "pnpm test",
+        testStrength: "required",
+      }),
+    );
+    expect(straight.message).toBe(
+      "Test Strength starts at Report only. Choose Required after that.",
+    );
+    await floors.updateSettings("web-shop", {
+      testCommand: "pnpm test",
+      testStrength: "report",
+    });
+    const floor = await floors.updateSettings("web-shop", {
+      testStrength: "required",
+    });
+    expect(floor.testStrength).toBe("required");
+  });
+});
 
 describe("the repositories saved", () => {
   for (const [name, run] of savedCases) {

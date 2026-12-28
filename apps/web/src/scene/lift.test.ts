@@ -1,4 +1,8 @@
-import type { Floor, Notice } from "@ai-office/shared";
+import {
+  defaultQualitySettings,
+  type Floor,
+  type Notice,
+} from "@ai-office/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { destination } from "./camera-rig.ts";
@@ -40,6 +44,7 @@ const floor = (id: string, name: string, archivedAt: string | null = null) =>
     mergeWatch: true,
     ownerOnlyPaths: [],
     changedLinesLimit: null,
+    ...defaultQualitySettings,
     previewCommand: "",
     previewPort: null,
     tokenCaps: { daily: null, monthly: null },

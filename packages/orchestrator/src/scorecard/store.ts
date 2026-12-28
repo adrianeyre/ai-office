@@ -62,6 +62,13 @@ export interface ScorecardEntry {
    */
   readonly defaultBranchBreaks?: number;
   /**
+   * As a work Agent (Test Strength PRD, FR-424): the Planted Breaks its
+   * tests noticed, and those tried, before QA added any test. Null or
+   * absent when not measured.
+   */
+  readonly breaksNoticed?: number | null;
+  readonly breaksTried?: number | null;
+  /**
    * Its Competing Attempts at the issue chosen, and not (its PRD, FR-646).
    * None when absent.
    */
@@ -199,6 +206,8 @@ const toEntry = (row: Row): ScorecardEntry => ({
   premiseRoundsResolved: row.premiseRoundsResolved,
   ownerRounds: row.ownerRounds,
   defaultBranchBreaks: row.defaultBranchBreaks,
+  breaksNoticed: row.breaksNoticed,
+  breaksTried: row.breaksTried,
   attemptsWon: row.attemptsWon,
   attemptsLost: row.attemptsLost,
   productionErrors: row.productionErrors,

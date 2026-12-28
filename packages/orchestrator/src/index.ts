@@ -486,6 +486,13 @@ export {
   type JointBatchStore,
 } from "./joint-batches/store.ts";
 export {
+  createQuarantine,
+  FlakyTestError,
+  type IgnoredCheck,
+  type Quarantine,
+  type QuarantineOptions,
+} from "./flaky-tests/quarantine.ts";
+export {
   createMergeWatch,
   type MergeWatch,
   type MergeWatchOptions,
@@ -1707,6 +1714,25 @@ export {
   type VisualEvidenceStore,
 } from "./evidence/store.ts";
 export {
+  databaseExplorationStore,
+  memoryExplorationStore,
+  type ExplorationRecord,
+  type ExplorationStore,
+  type NewFinding,
+  type RecordedShot,
+} from "./exploratory-qa/store.ts";
+export {
+  databaseFlakyTestStore,
+  memoryFlakyTestStore,
+  type FlakyTestRecord,
+  type FlakyTestStore,
+} from "./flaky-tests/store.ts";
+export {
+  databaseQualityStore,
+  memoryQualityStore,
+  type QualityStore,
+} from "./quality/store.ts";
+export {
   dockerPreviews,
   maxPreviewOutput,
   previewAlias,
@@ -1768,6 +1794,32 @@ export {
   type BackupSettingsRecord,
   type BackupStore,
 } from "./backups/store.ts";
+export {
+  createThrowawayCopies,
+  NoCopyError,
+  type CopyRun,
+  type ThrowawayCopies,
+  type ThrowawayCopiesOptions,
+  type ThrowawayCopy,
+} from "./sandbox/throwaway.ts";
+export {
+  createTestStrengthMeter,
+  type TestStrengthMeter,
+  type TestStrengthMeterOptions,
+} from "./test-strength/measure.ts";
+export {
+  createBudgetMeter,
+  type BudgetMeter,
+} from "./regression-budgets/measure.ts";
+export { createRiskScorer, type RiskScorer } from "./merge/risk-scorer.ts";
+export { riskOf, type RiskInputs } from "./merge/risk.ts";
+export { createLookBack, type LookBack } from "./merge/past-risks.ts";
+export {
+  createExploratoryQa,
+  ExploratoryQaError,
+  type ExploratoryQa,
+  type OpenExplorerBrowser,
+} from "./exploratory-qa/exploratory-qa.ts";
 export {
   createModelRecommendations,
   ModelRecommendationError,

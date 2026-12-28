@@ -32,6 +32,25 @@ export const sendNoPullRequest = (reply: FastifyReply): FastifyReply => {
   return reply.code(404).send(body);
 };
 
+/** Sends a screenshot as the image it was checked to be, and as no page. */
+export const sendImage = (
+  reply: FastifyReply,
+  image: { readonly mediaType: string; readonly content: Buffer },
+): FastifyReply =>
+  reply
+    .header("content-type", image.mediaType)
+    .header("content-disposition", "inline")
+    .header("x-content-type-options", "nosniff")
+    .header(
+      "content-security-policy",
+      "default-src 'none'; img-src 'self'; sandbox",
+    )
+    .header("cross-origin-resource-policy", "same-origin")
+    // Its id is its own, so it never changes; a browser may keep it, and
+    // nothing between.
+    .header("cache-control", "private, max-age=3600")
+    .send(image.content);
+
 export function registerEvidenceRoutes(
   app: FastifyInstance,
   options: {
@@ -90,21 +109,7 @@ export function registerEvidenceRoutes(
         };
         return reply.code(404).send(body);
       }
-      return (
-        reply
-          .header("content-type", image.mediaType)
-          .header("content-disposition", "inline")
-          .header("x-content-type-options", "nosniff")
-          .header(
-            "content-security-policy",
-            "default-src 'none'; img-src 'self'; sandbox",
-          )
-          .header("cross-origin-resource-policy", "same-origin")
-          // Its id is its own, so it never changes; a browser may keep it,
-          // and nothing between.
-          .header("cache-control", "private, max-age=3600")
-          .send(image.content)
-      );
+      return sendImage(reply, image);
     },
   );
 }
