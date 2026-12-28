@@ -1130,6 +1130,10 @@ export const connectionErrorCodes = {
   telegramLinked: "telegram_already_linked",
   /** The account to link is not the one that sent the code. */
   telegramNotOffered: "telegram_not_offered",
+  /** The code for the Owner's number is wrong, used or too old. */
+  phoneCodeWrong: "phone_code_wrong",
+  /** Something is needed first, or too many were asked for. */
+  phoneNotReady: "phone_not_ready",
 } as const;
 export type ConnectionErrorCode =
   (typeof connectionErrorCodes)[keyof typeof connectionErrorCodes];

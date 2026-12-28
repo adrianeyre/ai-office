@@ -63,6 +63,7 @@ import { getJson, readApiError, sendDelete, sendJson } from "./api.ts";
 import { floorsQuery } from "./floors.ts";
 import { GoogleSignInCard } from "./google-sign-in.tsx";
 import { sessionQuery } from "./session.ts";
+import { PhonePanel } from "./phone-panel.tsx";
 import { TelegramLinkPanel } from "./telegram-link.tsx";
 
 // Communications in the office admin (PRD FR-90, FR-93): the
@@ -109,6 +110,14 @@ const when = (iso: string): string => new Date(iso).toLocaleString();
 
 /** How a delivery went, in a few words. */
 export function deliveryOutcome(delivery: ConnectionDelivery): string {
+  const cost =
+    delivery.costUsd === null
+      ? ""
+      : `, cost US$${String(Math.round(delivery.costUsd * 1e5) / 1e5)}`;
+  return `${outcomeOf(delivery)}${cost}`;
+}
+
+function outcomeOf(delivery: ConnectionDelivery): string {
   const what = delivery.test ? "Test" : messageKindNames[delivery.message.kind];
   switch (delivery.status) {
     case "delivered":
@@ -1121,6 +1130,7 @@ function ConnectionItem({
       {connection.type === "telegram" && (
         <TelegramLinkPanel connection={connection} />
       )}
+      {connection.type === "twilio" && <PhonePanel connection={connection} />}
       <div>
         <Button
           size="sm"

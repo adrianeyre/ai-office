@@ -21,8 +21,7 @@ export interface PhoneOutlet {
   /**
    * Sends `body` to the Owner's confirmed number, once the Paid Feature,
    * its limit and the day's number of texts allow it; throws a
-   * `DeliverySkippedError` when they do not. A test may place a call
-   * instead, as the Owner chose.
+   * `DeliverySkippedError` when they do not.
    */
   text(
     account: TwilioCredentials,

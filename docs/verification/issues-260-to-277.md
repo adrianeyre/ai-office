@@ -74,6 +74,50 @@ Test files, for short:
 
 ## Texts and calls
 
+Test files, for short:
+
+- **CT**: `packages/communications/src/phone/phone.test.ts`, texts and calls
+  against a fake Twilio, every case in memory and on PostgreSQL
+- **CS**: `packages/orchestrator/src/outside/phone-scenario.test.ts`, a fake
+  Twilio on one side and a Floor's real triage, Notices and GitHub on the
+  other, in memory and on PostgreSQL
+- **CP**: `apps/server/src/connections/phone-routes.pen-test.test.ts`, on
+  the real app
+- **CW**: `apps/web/src/phone-panel.test.tsx`
+- **TP**: as for Telegram
+
+| Criterion | Held by |
+| --- | --- |
+| #267 AC1 | CT "counts a number only once its code is entered, and keeps it sealed"; CP "is kept only as a slow hash, never logged or shown…"; CW "confirms a number with the code sent to it, and shows only its last three digits"; `apps/server/src/reseal.test.ts` |
+| #267 AC2 | CT "counts a number only once…", "drops a code after ten minutes, or five wrong tries, and sends five an hour" |
+| #267 AC3 | CT "texts a title, its Floor and a link, and logs what it cost"; its rules are every Connection's (`packages/communications/src/communications.test.ts`) |
+| #267 AC4 | CT "sends no text with the switch off, at the monthly limit or past the day's number" |
+| #267 AC5 | CT "texts a title…", "only tells without a public address…", for a call; CW "shows what a call cost" |
+| #267 AC6 | PM, as for #260 AC7 |
+| #268 AC1 | CT "rings for nothing until a kind is ticked"; CW "ticks nothing at first, and saves what may ring" |
+| #268 AC2 | CT "rings after the wait, for what still waits, all in one call", "never rings in quiet hours, and rings when they end if it still waits", "follows the clocks when they change in quiet hours" |
+| #268 AC3 | CT "counts second tries towards the day's calls", "sends no text with the switch off…" |
+| #268 AC4 | CT "tries once more after five minutes, then never again for that Notice" |
+| #268 AC5 | CT "only tells without a public address, by the Floor and the kind alone" |
+| #269 AC1 | CP "refuses unsigned, altered, replayed and unknown requests alike, and reaches nothing", "refuses every request once the call has ended…", "stops listening to a sender…"; CT "is what Twilio's documentation gives for its example" |
+| #269 AC2 | CP "is asked for before anything about the work is said" |
+| #269 AC3 | CP "is kept only as a slow hash, never logged or shown, and refuses the obvious", "is changed only when signed in…" |
+| #269 AC4 | CP "ends the call at the third wrong one, tells the Owner, and rings no more" |
+| #269 AC5 | CP "a call from … only tells, by Floor and kind, and settings say why"; CT "needs a public HTTPS address" |
+| #269 AC6 | CP |
+| #270 AC1 | CT "asks after the PIN, reads the answer back and gives it on 1", "leaves a question on 3, on silence and on no key…" |
+| #270 AC2 | CS "takes an answer by phone as the same answer AI Office would, marked and redacted" |
+| #270 AC3 | CT "changes nothing that was answered meanwhile, and says so" |
+| #270 AC4 | CT "tells of a question over 500 characters, and does not ask it" |
+| #270 AC5 | CS "approves nothing, whatever is said or pressed for it"; TP |
+| #271 AC1 | [Texts and calls](../guide/reaching-the-owner.md#texts-and-calls) |
+| #271 AC2, AC3 | **Not done.** Scenarios 1, 2 and 4 need the Owner's own phone and Twilio account, and a public address |
+
+Also held: a question whose text carries call instructions is read out and
+followed by nothing (CS "reads out call instructions in a question's text,
+and follows none"), and a restart in the middle of a call carries it on (CT
+"carries on with a call after a restart, and gives what was accepted once").
+
 ## Dictation
 
 ## Webhook Hooks

@@ -252,6 +252,8 @@ describe("re-sealing with a new ENCRYPTION_KEY (pen-testing G1-9)", () => {
       "apps/server/src/reseal.ts", // every column above, sealed again
       "packages/communications/src/communications.ts", // connections.credentials
       "packages/communications/src/google.ts", // google_sign_in.*
+      "packages/communications/src/phone/phone.ts", // phone_settings.number, phone_calls.heard
+      "packages/communications/src/telegram/telegram.ts", // telegram_messages.text
       "packages/gateway/src/accounts/accounts.ts", // ai_accounts.*
       "packages/gateway/src/history/history.ts", // gateway_request_bodies.*
       "packages/gateway/src/keys/keys.ts", // gateway_keys.sealed_key

@@ -6831,6 +6831,18 @@ export const phoneWaits = pgTable(
   ],
 );
 
+// Each text whose price Twilio has not given yet (FR-737, FR-738): kept
+// until it has, so that a restart does not leave the estimate standing.
+export const phoneTexts = pgTable("phone_texts", {
+  deliveryId: text("delivery_id").primaryKey(),
+  connectionId: text("connection_id")
+    .notNull()
+    .references(() => connections.id, { onDelete: "cascade" }),
+  sid: text("sid").notNull(),
+  useId: text("use_id").notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+});
+
 // Each call AI Office placed (FR-729 to FR-736). `address_hash` is of the
 // address made for it, `step` of how many of Twilio's requests it took, so a
 // request sent again is refused; `heard` is an answer not accepted yet,

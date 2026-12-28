@@ -1,5 +1,5 @@
 -- from: cc954aae9c1b912b80088bfe9384e4c0a93c0dda828fbf92d29cab60ca92ed78
--- to: 178ce444f8ef1aa2ddf260c1f9edd0be44bfc29c491a2b4c45f7dab18a58f21d
+-- to: 6fda1d987a86b05fb9680c7946088d0449104618362b232ecbaf6241f3426a17
 -- Paid Features, Telegram, Texts and calls, Dictation, Webhook Hooks and
 -- Skill Proposals (issues #260 to #277).
 --
@@ -149,6 +149,14 @@ CREATE TABLE "phone_settings" (
 	CONSTRAINT "phone_settings_prices" CHECK (("phone_settings"."text_price_usd" IS NULL OR "phone_settings"."text_price_usd" > 0) AND ("phone_settings"."call_minute_price_usd" IS NULL OR "phone_settings"."call_minute_price_usd" > 0))
 );
 
+CREATE TABLE "phone_texts" (
+	"delivery_id" text PRIMARY KEY NOT NULL,
+	"connection_id" text NOT NULL,
+	"sid" text NOT NULL,
+	"use_id" text NOT NULL,
+	"sent_at" timestamp with time zone NOT NULL
+);
+
 CREATE TABLE "phone_waits" (
 	"notice_id" text PRIMARY KEY NOT NULL,
 	"kind" text NOT NULL,
@@ -243,6 +251,7 @@ ALTER TABLE "hook_webhook_signatures" ADD CONSTRAINT "hook_webhook_signatures_ho
 ALTER TABLE "hook_webhooks" ADD CONSTRAINT "hook_webhooks_hook_id_hooks_id_fk" FOREIGN KEY ("hook_id") REFERENCES "public"."hooks"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "phone_calls" ADD CONSTRAINT "phone_calls_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "phone_settings" ADD CONSTRAINT "phone_settings_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "phone_texts" ADD CONSTRAINT "phone_texts_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "phone_waits" ADD CONSTRAINT "phone_waits_notice_id_notices_id_fk" FOREIGN KEY ("notice_id") REFERENCES "public"."notices"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "skill_proposal_issues" ADD CONSTRAINT "skill_proposal_issues_proposal_id_skill_proposals_id_fk" FOREIGN KEY ("proposal_id") REFERENCES "public"."skill_proposals"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "skill_proposal_runs" ADD CONSTRAINT "skill_proposal_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;

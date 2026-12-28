@@ -9,6 +9,7 @@ import {
   aiAccountLimitReasonLabels,
   alertKindNames,
   connectionTypeNames,
+  callResultText,
   telegramDidText,
   contextUsageText,
   dayName,
@@ -248,6 +249,10 @@ export const eventTypeLabels: Record<EventType, string> = {
   "telegram.linked": "Telegram linked",
   "telegram.unlinked": "Telegram unlinked",
   "telegram.message_acted": "Telegram message",
+  "phone.number_confirmed": "Number confirmed",
+  "phone.number_removed": "Number removed",
+  "phone.pin_set": "Phone PIN set",
+  "phone.call_ended": "Call ended",
   "google.signed_in": "Signed in to Google",
   "google.signed_out": "Signed out of Google",
   "google.grant_revoked": "Google sign-in revoked",
@@ -569,6 +574,10 @@ export const eventTypeGroups: readonly {
       "telegram.linked",
       "telegram.unlinked",
       "telegram.message_acted",
+      "phone.number_confirmed",
+      "phone.number_removed",
+      "phone.pin_set",
+      "phone.call_ended",
       "google.signed_in",
       "google.signed_out",
       "google.grant_revoked",
@@ -1797,6 +1806,14 @@ export function describeEvent(
         : `Connection "${event.name}" is failing: ${String(event.failures)} deliveries in a row failed.`;
     case "connection.recovered":
       return `Connection "${event.name}" recovered: a delivery arrived.`;
+    case "phone.number_confirmed":
+      return "The Owner's number was confirmed: AI Office may text and ring it.";
+    case "phone.number_removed":
+      return "The Owner's number was removed: nothing is texted or rung.";
+    case "phone.pin_set":
+      return "The Phone PIN was set.";
+    case "phone.call_ended":
+      return `AI Office rang the Owner: ${callResultText[event.result]}.`;
     case "telegram.linked":
       return "A Telegram account was linked: its messages reach the Managers.";
     case "telegram.unlinked":

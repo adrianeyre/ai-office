@@ -1,6 +1,8 @@
 import {
   connectionCredentialsContext,
   googleSealContext,
+  phoneHeardContext,
+  phoneNumberContext,
   telegramMessageContext,
 } from "@ai-office/communications";
 import type { Database } from "@ai-office/db";
@@ -150,6 +152,18 @@ export const sealedColumns: readonly SealedColumn[] = [
     key: "update_id",
     column: "text",
     context: telegramMessageContext,
+  },
+  {
+    table: "phone_settings",
+    key: "connection_id",
+    column: "number",
+    context: phoneNumberContext,
+  },
+  {
+    table: "phone_calls",
+    key: "id",
+    column: "heard",
+    context: phoneHeardContext,
   },
   {
     table: "floor_secrets",

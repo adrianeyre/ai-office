@@ -129,6 +129,114 @@ never what it said. The words are in the Manager chat.
 
 ## Texts and calls
 
+AI Office can text you, or ring you when something still waits. A call can
+ask you a question and take your answer, so that the work goes on. It only
+ever texts and rings one number: yours. **Nothing can be approved by phone.**
+([ADR 0043](../architectural-decision-record/0043-ai-office-places-the-call-and-a-pin-comes-before-the-question.md))
+
+### Setting it up
+
+1. At [Twilio](https://www.twilio.com), open an account and buy a number
+   that can send texts and place calls. A trial account can only reach
+   numbers you have verified with Twilio.
+2. **General Settings → Connections → Add a Connection → Texts and calls:
+   Twilio**: paste the Account SID, the auth token and that number. The
+   token is stored encrypted and never shown again.
+3. Under **Your phone**, enter your own mobile number with its country, such
+   as `+44…`, and press **Text me a code**. The number counts once you enter
+   the code: it works for 10 minutes and five tries. From then on the page
+   shows only the number's last three digits.
+4. Enter the **price of a text** and of **a minute's call**, from Twilio's
+   price list for your country, in US dollars. AI Office counts these first
+   and corrects them once Twilio says what it charged.
+5. Set a **Phone PIN** of 6 digits, if a call may ask you things. Obvious
+   ones, such as 111111 and 123456, are refused.
+6. **General Settings → Paid Features**: give Texts and Calls their shared
+   monthly limit, and turn on either or both.
+7. **Send test** sends one text. **Place a test call** rings you once, and
+   checks your PIN if one is asked for.
+
+### Texts
+
+Texts follow the Connection's own rules: triggers, Floors, quiet hours and
+detail level. Each has a title, its Floor and a link, and nothing more. You
+cannot reply to one: AI Office takes no texts and no calls from anybody, as
+a number is easily faked.
+
+### When it rings
+
+Nothing rings until you tick what may, under **Ring me for**:
+
+| Kind | Rings for |
+| --- | --- |
+| Failed production Deployments | One that failed, was cancelled or whose end is not known |
+| New Production Errors | A new error [Production Watch](after-the-release.md#production-watch) files. AI Office raises an action Notice for each while this is ticked and Calls are on |
+| Questions that hold work up | Triage's and the Manager's questions about an issue. Grilling rounds are too long for a call |
+| Every other action Notice | Anything else that needs you |
+
+- **It waits first**: 15 minutes, or 0 to 240 as you set. What you deal with
+  before then never rings.
+- **Never in quiet hours**, even those that let action Notices through. What
+  still waits when they end rings then.
+- **At most 5 calls and 20 texts a day** at first. A second try counts. What
+  is due at the same time shares one call.
+- **Not answered, or no PIN entered**: it rings once more, 5 minutes later.
+  Then that Notice never rings again.
+- A Notice already over a day old when AI Office first sees that it may ring
+  does not.
+
+### What a call says
+
+When AI Office has a public address and you have set a PIN, the call says
+only **"This is AI Office. Please enter your PIN."** That is all that
+voicemail, or anybody else who picks up, can hear. Three wrong PINs end the
+call and put an action Notice on the Notice Board; it does not ring again.
+
+After the PIN it names the Floor and the kind of each thing that waits, and
+then asks each question:
+
+1. It reads out the Floor's name and the question. Say your answer.
+2. It reads back what it heard. Press **1** to give that answer, **2** to
+   say it again, or **3** to leave it waiting. Nothing counts before 1.
+3. Your answer counts as the same answer given in AI Office. The comment on
+   GitHub says that it was given by phone. If the question was answered
+   meanwhile, nothing is changed and the call says so.
+
+A question over 500 characters is not read out: the call tells you to open
+AI Office. A call lasts at most 5 minutes.
+
+**Without a public HTTPS address** (`PUBLIC_URL`), or without a PIN, a call
+only tells: it names the Floor and the kind of Notice, and hangs up. It asks
+for no PIN, so voicemail may record that much. The page says which it is,
+and why.
+
+### What it cannot do
+
+Approve a Plan, a merge, a deployment, a release or a tool call, or change a
+setting. No key and no words do, and the part of AI Office that takes calls
+has no way to. "Approve it", said on a call, is only ever the answer to the
+question that was asked.
+
+### What it costs, and what is kept
+
+- Twilio charges you for the number each month, for each text, and for each
+  minute of a call. It may charge separately for turning your speech into
+  text; that is not in the price it gives for the call, so AI Office does not
+  count it.
+- **Texts and Calls stop at their monthly limit.** A call is counted as its
+  full 5 minutes until Twilio gives its price, so one that could pass the
+  limit is not placed. The code that confirms your number is the one text
+  sent while Texts are off, as you ask for it yourself.
+- **Show recent deliveries** has each text and call, what came of it and what
+  it cost. It never has what was said, nor your PIN. AI Office asks Twilio
+  for no recording, but Twilio carries the call, so it handles your PIN and
+  your words. Use the PIN for nothing else.
+- Twilio's requests are believed only when signed with your auth token, for a
+  call that is going on, at an address made for that call alone. Changing the
+  token at Twilio stops them until you connect the account again.
+
+**If you lose your phone**, press **Remove it** under your number.
+
 ## Dictation
 
 ## Hooks a webhook runs

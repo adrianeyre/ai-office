@@ -6,6 +6,9 @@ import {
   createCommunications,
   createTelegram,
   createTelegramApi,
+  createPhone,
+  createTwilioApi,
+  databasePhoneStore,
   databaseTelegramStore,
   createGoogleAuth,
   databaseCommunicationsStore,
@@ -144,6 +147,7 @@ import {
   promptBudgetOf,
   createToolCallScreens,
   createOutsideOffice,
+  isFailedDeploymentNotice,
   createStatusReports,
   createStatusUpdates,
   createHourlyStatusUpdates,
@@ -250,6 +254,7 @@ import {
 } from "@ai-office/gateway";
 import type { FastifyInstance } from "fastify";
 
+import { hashPassword, verifyPassword } from "./auth/password.ts";
 import { catalogueOf, everyModelOf } from "./ai-providers/routes.ts";
 import { contextWindowOf, observeModelCalls } from "./context-usage/routes.ts";
 import { createOAuthCallbacks } from "./ai-accounts/oauth-callback.ts";
@@ -1778,6 +1783,7 @@ export async function startOffice(
         refusal: () => telegram.outlet.refusal(),
         outgoing: (delivery) => telegram.outlet.outgoing(delivery),
       },
+      phone: { text: (...args) => phone.outlet.text(...args) },
     }),
     google,
     publicUrl: config.publicUrl,
@@ -1871,6 +1877,46 @@ export async function startOffice(
         : connectionPath(connectionId);
     },
   });
+  // Texts and calls (their PRD, FR-720 to FR-738; ADR 0043): AI Office
+  // rings the Owner's one number, and takes only Twilio's signed requests
+  // about a call that is going. They too get no more than the above.
+  const phone = createPhone({
+    store: databasePhoneStore(database.db),
+    connections: communicationsStore,
+    api: createTwilioApi(),
+    office: outsideOffice,
+    notices: {
+      open: () => notices.open(),
+      raise: (notice) => notices.raise(notice),
+    },
+    isFailedDeployment: (notice) =>
+      isFailedDeploymentNotice(stores.deployments, notice),
+    floorName: async (floorId) => (await stores.floors.get(floorId))?.name,
+    paid: paidFeatures,
+    pins: { hash: hashPassword, verify: verifyPassword },
+    encryptor,
+    events,
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    usdPer: usdPerIn(async () =>
+      officeRate(await officeSettings.currencySettings(), exchangeRates),
+    ),
+    publicUrl: config.publicUrl,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A text or a call could not be handled.");
+    },
+  });
+  for (const feature of ["texts", "calls"] as const) {
+    paidFeatures.register(feature, {
+      needs: () => phone.needs(feature),
+      connectionPath: async () => {
+        const connectionId = await phone.connectionId();
+        return connectionId === undefined
+          ? undefined
+          : connectionPath(connectionId);
+      },
+    });
+  }
   paidFeatures.onSwitch((feature) => {
     if (feature === "telegram") {
       telegram.wake();
@@ -2393,6 +2439,7 @@ export async function startOffice(
     oauthCallbacks,
     communications,
     telegram,
+    phone,
     google,
     publicUrl: config.publicUrl,
     checkDatabase: () => ping(database.pool),
@@ -3807,6 +3854,7 @@ export async function startOffice(
     await statusReports.stop();
     await hourlyStatusUpdates.stop();
     await telegram.stop();
+    await phone.stop();
     await communications.stop();
     // Its leases end as AI Office stops; their work is queued again as it
     // starts, as all that was running is.
@@ -3904,6 +3952,7 @@ export async function startOffice(
   outcomeChecks.start();
   statusReports.start();
   telegram.start();
+  phone.start();
   hourlyStatusUpdates.start();
   batches.start();
   await jointBatches.start().catch((error: unknown) => {

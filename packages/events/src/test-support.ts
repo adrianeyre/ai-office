@@ -1732,6 +1732,27 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     did: "answered_question",
     floorId: "web-shop",
   },
+  "phone.number_confirmed": {
+    type: "phone.number_confirmed",
+    version: 1,
+    connectionId: "connection-1",
+  },
+  "phone.number_removed": {
+    type: "phone.number_removed",
+    version: 1,
+    connectionId: "connection-1",
+  },
+  "phone.pin_set": {
+    type: "phone.pin_set",
+    version: 1,
+    connectionId: "connection-1",
+  },
+  "phone.call_ended": {
+    type: "phone.call_ended",
+    version: 1,
+    connectionId: "connection-1",
+    result: "answered",
+  },
   "connection.delivery_expired": {
     type: "connection.delivery_expired",
     version: 1,

@@ -35,6 +35,8 @@ const statusFor: Record<ConnectionErrorCode, number> = {
   [connectionErrorCodes.serviceRefused]: 502,
   [connectionErrorCodes.telegramLinked]: 409,
   [connectionErrorCodes.telegramNotOffered]: 409,
+  [connectionErrorCodes.phoneCodeWrong]: 409,
+  [connectionErrorCodes.phoneNotReady]: 409,
 };
 
 const iso = (date: Date | null): string | null => date?.toISOString() ?? null;

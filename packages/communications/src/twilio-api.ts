@@ -11,6 +11,14 @@ import {
 // Twilio sends back is repeated in an error, as it may hold a telephone
 // number, which AI Office never logs. No recording is ever asked for.
 
+/** Twilio never answered, so it may have been sent, and may cost money. */
+export class TwilioSilentError extends DeliveryError {
+  constructor(error: unknown) {
+    super(unreachable("Twilio", error).message, { cause: error });
+    this.name = "TwilioSilentError";
+  }
+}
+
 /** Whose account it is, and the number it sends from. */
 export type TwilioAccount = TwilioCredentials;
 
@@ -91,7 +99,7 @@ export function createTwilioApi(options: TwilioApiOptions = {}): TwilioApi {
         },
       );
     } catch (error) {
-      throw unreachable("Twilio", error);
+      throw new TwilioSilentError(error);
     }
     const answer = (await response.json().catch(() => ({}))) as Record<
       string,

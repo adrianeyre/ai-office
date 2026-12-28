@@ -10,7 +10,7 @@ import {
 import { exampleEvents } from "./test-support.ts";
 
 describe("officeEventSchema", () => {
-  it("covers Floor, Agent, Contractor, Correction run, issue, Manager decision, Batch, Joint Batch, Merge Watch, Deployment, Staged Rollout, Outcome Check, Production Watch, Production Error, Plan Check, Sweep, Status update, memory, Guideline, sandbox, Grilling Session fact-finding, documents and issues, Security Alert, Request Inbox, Reviewer Trial, repository, branch, pull request, review, QA, design review, Visual Evidence, Test Strength, Regression Budgets, flaky test, exploration, Preview, Handoff, model call, New Product, Notice, Owner Comment, refused push, cap, AI Account, config, Connection, Telegram, Google sign-in, Backup, Runner, MCP Server, Skill, Role, Floor Template, sign-in and Gateway Key events", () => {
+  it("covers Floor, Agent, Contractor, Correction run, issue, Manager decision, Batch, Joint Batch, Merge Watch, Deployment, Staged Rollout, Outcome Check, Production Watch, Production Error, Plan Check, Sweep, Status update, memory, Guideline, sandbox, Grilling Session fact-finding, documents and issues, Security Alert, Request Inbox, Reviewer Trial, repository, branch, pull request, review, QA, design review, Visual Evidence, Test Strength, Regression Budgets, flaky test, exploration, Preview, Handoff, model call, New Product, Notice, Owner Comment, refused push, cap, AI Account, config, Connection, Telegram, Texts and calls, Google sign-in, Backup, Runner, MCP Server, Skill, Role, Floor Template, sign-in and Gateway Key events", () => {
     const families = new Set(eventTypes.map((type) => type.split(".")[0]));
     expect([...families].sort()).toEqual(
       [
@@ -48,6 +48,7 @@ describe("officeEventSchema", () => {
         "notice",
         "outcome",
         "owner",
+        "phone",
         "plan",
         "preview",
         "production_error",

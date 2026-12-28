@@ -74,6 +74,27 @@ export {
   type TelegramUpdate,
 } from "./telegram-api.ts";
 export {
+  callStates,
+  databasePhoneStore,
+  memoryPhoneStore,
+  type PhoneCallRecord,
+  type PhoneSettingsRecord,
+  type PhoneStore,
+} from "./phone/store.ts";
+export {
+  createPhone,
+  phoneHeardContext,
+  phoneNumberContext,
+  whyNotPublic,
+  type Phone,
+  type PhoneNotice,
+  type PhoneOptions,
+  type PhonePaid,
+  type PhoneView,
+  type TwilioAnswer,
+  type TwilioRequest,
+} from "./phone/phone.ts";
+export {
   createTwilioApi,
   longestCallSeconds,
   type TwilioAccount,

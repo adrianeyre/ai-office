@@ -1623,6 +1623,25 @@ export {
   type TelegramLink,
 } from "./telegram.ts";
 export {
+  callKindNames,
+  callKinds,
+  callResults,
+  callResultText,
+  isObviousPin,
+  phoneCallPath,
+  phoneCodeRequestSchema,
+  phoneInfoSchema,
+  phoneNumberRequestSchema,
+  phonePinLength,
+  phonePinRequestSchema,
+  phoneSettingsRequestSchema,
+  suggestedCallKinds,
+  type CallKind,
+  type CallResult,
+  type PhoneInfo,
+  type PhoneSettingsRequest,
+} from "./phone.ts";
+export {
   googleClientRequestSchema,
   googleErrorCodes,
   googleRedirectPath,

@@ -1967,4 +1967,5 @@ export {
   createOutsideOffice,
   type OutsideOfficeOptions,
 } from "./outside/office.ts";
+export { isFailedDeploymentNotice } from "./outside/failed-deployment.ts";
 export { readOutside } from "./outside/needs-office.ts";

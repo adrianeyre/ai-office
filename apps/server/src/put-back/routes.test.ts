@@ -763,6 +763,10 @@ const notPutBack: readonly string[] = [
   "PUT /api/office/backups/settings",
   // Unsupported: turning on what costs money is the Owner's to do again.
   "PUT /api/office/paid-features/:feature",
+  // Unsupported: the same, and whom AI Office rings, and with what PIN.
+  "PATCH /api/connections/:connectionId/phone",
+  "PUT /api/connections/:connectionId/phone/number",
+  "PUT /api/connections/:connectionId/phone/pin",
   "PUT /api/floors/:floorId/service-tokens/:service",
   // Unsupported: what the Owner's accounts elsewhere are opened to.
   "PATCH /api/mcp-servers/:serverId",

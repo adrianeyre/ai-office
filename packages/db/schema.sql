@@ -1871,6 +1871,14 @@ CREATE TABLE "phone_settings" (
 	CONSTRAINT "phone_settings_prices" CHECK (("phone_settings"."text_price_usd" IS NULL OR "phone_settings"."text_price_usd" > 0) AND ("phone_settings"."call_minute_price_usd" IS NULL OR "phone_settings"."call_minute_price_usd" > 0))
 );
 
+CREATE TABLE "phone_texts" (
+	"delivery_id" text PRIMARY KEY NOT NULL,
+	"connection_id" text NOT NULL,
+	"sid" text NOT NULL,
+	"use_id" text NOT NULL,
+	"sent_at" timestamp with time zone NOT NULL
+);
+
 CREATE TABLE "phone_waits" (
 	"notice_id" text PRIMARY KEY NOT NULL,
 	"kind" text NOT NULL,
@@ -2742,6 +2750,7 @@ ALTER TABLE "owner_send_backs" ADD CONSTRAINT "owner_send_backs_floor_id_floors_
 ALTER TABLE "passkeys" ADD CONSTRAINT "passkeys_password_id_owner_passwords_id_fk" FOREIGN KEY ("password_id") REFERENCES "public"."owner_passwords"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "phone_calls" ADD CONSTRAINT "phone_calls_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "phone_settings" ADD CONSTRAINT "phone_settings_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "phone_texts" ADD CONSTRAINT "phone_texts_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "phone_waits" ADD CONSTRAINT "phone_waits_notice_id_notices_id_fk" FOREIGN KEY ("notice_id") REFERENCES "public"."notices"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "plans" ADD CONSTRAINT "plans_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "previews" ADD CONSTRAINT "previews_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;

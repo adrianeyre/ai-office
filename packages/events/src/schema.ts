@@ -11,6 +11,7 @@ import {
   outcomeResults,
   backupTriggers,
   connectionTypes,
+  callResults,
   telegramDids,
   floorSecretStages,
   issueMatchKinds,
@@ -2116,6 +2117,16 @@ const telegramMessageActed = event("telegram.message_acted", {
   did: z.enum(telegramDids),
   floorId: z.string().min(1).optional(),
 });
+// Texts and calls (their PRD, FR-721, FR-722, FR-738): the Owner's number
+// confirmed or removed, the Phone PIN set, and what a call came to. Never
+// the number, the PIN or what was said.
+const phoneNumberConfirmed = event("phone.number_confirmed", { connectionId });
+const phoneNumberRemoved = event("phone.number_removed", { connectionId });
+const phonePinSet = event("phone.pin_set", { connectionId });
+const phoneCallEnded = event("phone.call_ended", {
+  connectionId,
+  result: z.enum(callResults),
+});
 
 // Google sign-in (PRD FR-91): the Owner signs in to one Google account for
 // the Google Connections, granting the scopes their services need; and
@@ -2490,6 +2501,10 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   telegramLinked,
   telegramUnlinked,
   telegramMessageActed,
+  phoneNumberConfirmed,
+  phoneNumberRemoved,
+  phonePinSet,
+  phoneCallEnded,
   googleSignedIn,
   googleSignedOut,
   googleGrantRevoked,

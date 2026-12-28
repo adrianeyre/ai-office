@@ -12,6 +12,7 @@ import {
   defaultTransports,
   memoryCommunicationsStore,
   type Communications,
+  type Phone,
   type Telegram,
   type GoogleAuth,
 } from "@ai-office/communications";
@@ -223,6 +224,10 @@ import {
 } from "./joint-batches/routes.ts";
 import { registerGoogleRoutes } from "./connections/google-routes.ts";
 import { registerConnectionRoutes } from "./connections/routes.ts";
+import {
+  registerPhoneRoutes,
+  registerTwilioRoutes,
+} from "./connections/phone-routes.ts";
 import { registerTelegramRoutes } from "./connections/telegram-routes.ts";
 import {
   contextWindowOf,
@@ -705,6 +710,11 @@ export interface AppOptions {
    * passes its own; without it (in tests) there is none to link.
    */
   readonly telegram?: Telegram;
+  /**
+   * Texts and calls (their PRD, FR-720 to FR-738). The server starts it;
+   * without one, Twilio's requests are refused.
+   */
+  readonly phone?: Phone;
   /**
    * Google sign-in for the Google Connections (FR-91). The server passes
    * its own, kept beside the Connections; without it (in tests) one is
@@ -1202,6 +1212,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       }),
   });
   registerTelegramRoutes(app, { telegram: options.telegram });
+  registerPhoneRoutes(app, { phone: options.phone });
+  await registerTwilioRoutes(app, { phone: options.phone, now });
   const requestHistory =
     options.requestHistory ??
     createRequestHistory({

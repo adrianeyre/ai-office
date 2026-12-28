@@ -43,6 +43,10 @@ const exemptions: Readonly<Record<string, RouteAccess>> = {
   // session either, so each is believed only when signed with that Hook's own
   // secret, and an address nobody has is the same 404 as an off Hook's.
   "POST /api/hooks/:address": "public",
+  // Twilio's requests about a call AI Office placed (FR-735, ADR 0043): each
+  // is believed only when signed with the account's secret, for a call going
+  // on, at that call's own address. Every other is the same refusal.
+  "POST /api/phone/calls/:address/:step": "public",
 };
 
 /**
