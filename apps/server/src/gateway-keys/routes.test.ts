@@ -732,6 +732,7 @@ const cases: Case[] = [
           ...defaultQualitySettings,
           previewCommand: "",
           previewPort: null,
+          briefOutput: false,
           tokenCaps: { daily: null, monthly: null },
           concurrencyLimit: null,
           priority: 0,

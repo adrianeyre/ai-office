@@ -74,6 +74,11 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "The QA Agent uses a pull request's app as a careless person would.",
   ),
   onFloor(
+    "floor-brief-output",
+    "Brief Output",
+    "Shows Agents what matters of a long test run, and keeps the whole.",
+  ),
+  onFloor(
     "floor-flaky-tests",
     "Flaky tests",
     "Tests that fail at random, and their Quarantines.",

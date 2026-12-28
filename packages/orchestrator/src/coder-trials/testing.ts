@@ -301,6 +301,7 @@ export async function setUpTrials(
       floors: stores.floors,
       agents: stores.agents,
       update: (floorId, id, changes) => agents.update(floorId, id, changes),
+      updateFloor: (floorId, update) => floors.updateSettings(floorId, update),
       roles: stores.roles,
       github: { repository: () => github },
       cloneUrl: () => remote,

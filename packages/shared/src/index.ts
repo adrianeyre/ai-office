@@ -2420,6 +2420,7 @@ export * from "./regression-budgets.ts";
 export * from "./flaky-tests.ts";
 export * from "./exploratory-qa.ts";
 export * from "./quality.ts";
+export * from "./brief-output.ts";
 export {
   bottleneckFiguresSchema,
   bottleneckOutcomes,

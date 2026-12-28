@@ -1,5 +1,6 @@
 import { sandboxScreenshotsDirectory } from "@ai-office/shared";
 
+import { briefLines, setupLine } from "../brief-output/prompt.ts";
 import { command, commitRules, quotedIn } from "../coder/prompt.ts";
 import { withWhyThisWork, type WhyThisWork } from "../batches/why.ts";
 import { agentTrailer, type TrailerAgent } from "../git/identity.ts";
@@ -45,6 +46,8 @@ export interface DesignPromptInput {
     readonly repository: string;
     readonly defaultBranch: string;
     readonly setupCommand: string;
+    /** Whether its commands are given through `brief` (FR-785). */
+    readonly briefOutput?: boolean;
   };
   readonly agent: TrailerAgent & { readonly extraInstructions: string };
   readonly issue: {
@@ -109,7 +112,6 @@ export function designPrompt(input: DesignPromptInput): string {
   const base = floor.defaultBranch;
   // On a shared branch, this issue's own work is what came after its base.
   const since = input.shared?.since ?? base;
-  const setup = floor.setupCommand.trim();
   const extra = agent.extraInstructions.trim();
 
   return [
@@ -166,9 +168,8 @@ export function designPrompt(input: DesignPromptInput): string {
     "",
     `- You are on the pull request's branch, \`${branch}\`, made from \`${base}\`. Stay on it.`,
     ...(input.shared === undefined ? [] : sharedBranchLines(input.shared)),
-    setup === ""
-      ? "- The repository has no setup command."
-      : `- The setup command has already run:${command(setup)}`,
+    setupLine(floor),
+    ...briefLines(floor),
     repositoryAgentFilesNote,
     "- Commit the fixes you make. Work that is not committed is lost.",
     "- AI Office pushes your branch. Never push, open a pull request or merge, and never change Git's remotes, author or committer.",

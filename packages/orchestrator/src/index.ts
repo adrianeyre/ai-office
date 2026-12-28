@@ -1728,6 +1728,12 @@ export {
   type FlakyTestStore,
 } from "./flaky-tests/store.ts";
 export {
+  databaseBriefOutputStore,
+  memoryBriefOutputStore,
+  type BriefOutputStore,
+} from "./brief-output/store.ts";
+export { type BriefUses } from "./brief-output/watch.ts";
+export {
   databaseQualityStore,
   memoryQualityStore,
   type QualityStore,

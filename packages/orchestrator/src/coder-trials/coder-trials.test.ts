@@ -78,8 +78,9 @@ const scenario1 = async (s: TrialSetUp) => {
       model: liveModel,
       instructions: "Keep it short.",
       skills: null,
+      briefOutput: false,
     },
-    cheapSetup,
+    { ...cheapSetup, briefOutput: false },
   ]);
   expect(trial.results[0]?.cost).toBeCloseTo(0.6);
   expect(trial.results[1]?.cost).toBeCloseTo(0.12);
@@ -375,6 +376,74 @@ describe("a Coder Trial", () => {
     await expect(s.trials.putBack("web-shop", trial.id)).rejects.toMatchObject({
       code: coderTrialErrorCodes.cannotUse,
     });
+  });
+
+  it("compares Brief Output on with off, which Use turns on for the Floor and Put back turns off (Brief Output PRD, FR-787)", async () => {
+    const s = await setUp({ finished: 5 });
+    await s.check();
+    const issues = await numbers(s);
+    const same = {
+      aiProvider: "Claude",
+      model: liveModel,
+      instructions: "Keep it short.",
+      skills: null,
+    };
+    // Neither says so of itself: a Set-up is the live one but for this.
+    await expect(s.trial(issues, { setups: [same] })).rejects.toMatchObject({
+      code: coderTrialErrorCodes.cannotStart,
+    });
+    const throughBrief: boolean[] = [];
+    s.coder = async ({ prompt, seal, solve }) => {
+      const brief = prompt.includes("`brief -c '");
+      throughBrief.push(brief);
+      seal.record(brief ? 600 : 1000, brief ? 0.06 : 0.1);
+      await solve();
+    };
+    const trial = await s.trial(issues, {
+      setups: [{ ...same, briefOutput: true }],
+    });
+    expect(throughBrief).toEqual(issues.flatMap(() => [false, true]));
+    expect(trial.setups.map(({ briefOutput }) => briefOutput)).toEqual([
+      false,
+      true,
+    ]);
+    // Issues passed, tokens and cost for each.
+    expect(trial.results).toMatchObject([
+      { setup: 0, passed: 5, issues: 5, tokens: 5000 },
+      { setup: 1, passed: 5, issues: 5, tokens: 3000 },
+    ]);
+    expect(trial.results[0]?.cost).toBeCloseTo(0.5);
+    expect(trial.results[1]?.cost).toBeCloseTo(0.3);
+    // The hidden tests are run by AI Office, as they are: all they print is
+    // kept.
+    const { output } = await s.trials.attempt(
+      "web-shop",
+      trial.id,
+      issues[0] ?? 0,
+      1,
+    );
+    expect(output).not.toContain("[brief:");
+
+    const isOn = async () =>
+      (await s.stores.floors.get("web-shop"))?.briefOutput;
+    // It is the Floor's, so not for some Sizes only.
+    await expect(
+      s.trials.use("web-shop", trial.id, { setup: 1, sizes: ["small"] }),
+    ).rejects.toThrow("which is for the whole Floor");
+    expect(await isOn()).toBe(false);
+    await s.trials.use("web-shop", trial.id, { setup: 1, sizes: null });
+    expect(await isOn()).toBe(true);
+    // Said in the Activity Feed as any setting is.
+    expect(typesOf(s)).toContain("config.changed");
+    await s.trials.putBack("web-shop", trial.id);
+    expect(await isOn()).toBe(false);
+
+    // Changed since by the Owner, it is not put back over.
+    await s.trials.use("web-shop", trial.id, { setup: 1, sizes: null });
+    await s.stores.floors.update("web-shop", { briefOutput: false });
+    await expect(s.trials.putBack("web-shop", trial.id)).rejects.toThrow(
+      "Brief Output has been changed since",
+    );
   });
 
   it("refuses what it cannot run", async () => {

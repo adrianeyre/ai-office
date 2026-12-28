@@ -182,6 +182,50 @@ afterEach(async () => {
 });
 
 describe("the sandbox runner", () => {
+  it("counts what Brief Output did in a run that gives commands through it, however it ends (its PRD, FR-786)", async () => {
+    const note =
+      "[brief: 900 lines, 24,000 characters; 100 lines, 4,000 characters shown. The whole output is in /tmp/brief-aB3xYz/output.txt]";
+    const agent: FakeAgent = async (context) => {
+      context.print(bash("brief -c 'pnpm test'"));
+      context.print({
+        type: "user",
+        message: {
+          content: [{ type: "tool_result", tool_use_id: "t1", content: note }],
+        },
+      });
+      await works(context);
+    };
+    const kept: unknown[] = [];
+    const onBriefUses = (floorId: string, uses: unknown) => {
+      kept.push([floorId, uses]);
+      return Promise.reject(new Error("It could not be kept."));
+    };
+    setup = await setUp(agent, { onBriefUses });
+    const uses = {
+      shortened: 1,
+      tokensSaved: 5_000,
+      opened: 0,
+      // `works` runs the tests without it.
+      runAgain: 1,
+    };
+    await setup.runner.run({ ...setup.task, brief: ["pnpm test"] });
+    expect(kept).toEqual([["web-shop", uses]]);
+    // Off, nothing is looked for.
+    await setup.runner.run(setup.task);
+    expect(kept).toHaveLength(1);
+    await rm(setup.root, { recursive: true, force: true });
+
+    setup = await setUp(
+      async (context) => {
+        await agent(context);
+        throw new Error("It broke.");
+      },
+      { onBriefUses },
+    );
+    await refusal(setup.runner.run({ ...setup.task, brief: ["pnpm test"] }));
+    expect(kept).toHaveLength(2);
+  });
+
   it("gives the sandbox only the allow-listed environment", async () => {
     // What its GitHub token may do, while the sandbox runs.
     const scopes: unknown[] = [];

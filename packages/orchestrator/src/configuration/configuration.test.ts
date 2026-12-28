@@ -123,6 +123,7 @@ const gates: Partial<FloorSettings> = {
   budgetBundlePercent: 8,
   budgetBundleKb: 20,
   flakyChecks: ["test"],
+  briefOutput: true,
   exploratoryQa: true,
   exploratoryMinutes: 20,
   exploratoryTokens: 300_000,
@@ -753,6 +754,7 @@ const cases: Case[] = [
         testStrength: "off",
         regressionBudgets: false,
         flakyChecks: [],
+        briefOutput: false,
         exploratoryQa: false,
       });
       expect(floor("blog")).toMatchObject({
