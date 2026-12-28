@@ -2,6 +2,7 @@ import {
   defaultQualitySettings,
   issueErrorCodes,
   type AgentChoices,
+  type Floor,
   type IssueDetail,
   type IssueList,
   type IssueListRequest,
@@ -29,7 +30,7 @@ import { issueAgent, issueList, issueRow } from "./test-support.ts";
 // The Issues page (its PRD, FR-788 to FR-815) against a stubbed server, with
 // the live event stream driven by the test.
 
-const floor = (id: string, name: string) => ({
+const floor = (id: string, name: string): Floor => ({
   id,
   name,
   repository: `example/${id}`,
@@ -43,6 +44,7 @@ const floor = (id: string, name: string) => ({
   roundCap: 3,
   stallDetection: true,
   proofsRequired: false,
+  briefOutput: false,
   mergeWatch: true,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
