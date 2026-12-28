@@ -158,6 +158,9 @@ old key, so keep it as long as you keep them.
 pnpm dev
 ```
 
+If it does not start, `node doctor.js` says what is wrong and how to fix it
+(see [Doctor](#doctor-when-something-is-wrong)).
+
 `pnpm dev` first starts the development Postgres and waits for it to be ready
 (`pnpm db:up`). It then applies the database schema (`pnpm db:schema`,
 which reads `DATABASE_URL` from `.env`). If either step
@@ -395,6 +398,62 @@ Compose is installed. With
 copy of the stack up and down, checking health, that `/v1` answers on the
 app's port (a `401` without a key), that the app has `git` and the Docker
 CLI, and that data survives a restart.
+
+## Doctor: when something is wrong
+
+Doctor checks an AI Office installation and says how to fix what is wrong
+([PRD](../product-requirements-document/doctor.md)). It changes nothing, calls
+no Model, and works when AI Office will not start, before `pnpm install` too:
+
+```bash
+node doctor.js            # from the clone, for pnpm dev and docker compose alike
+node doctor.js --json     # the same results, for scripts
+```
+
+`pnpm run doctor` runs it too, but pnpm may first install the packages that are
+missing. `pnpm doctor`, without `run`, is pnpm's own command and checks pnpm.
+
+Without `--dev` or `--compose` it checks AI Office as docker compose runs it
+when Docker has compose's AI Office, and as `pnpm dev` runs it otherwise.
+
+Each check is one of these:
+
+| Result | Meaning |
+| --- | --- |
+| **OK** | Nothing to do. |
+| **Warning** | AI Office runs, but something needs your attention. It says what to do. |
+| **Problem** | Something will not work until it is fixed. It says what to do. |
+| **Skipped** | It could not be checked, and it says what it was waiting for, such as Docker or the database. |
+
+It exits with 1 when there is a Problem, and with 0 otherwise.
+
+It checks:
+
+- **The machine:** Node, pnpm, Docker, the sandbox images, free disk space, and
+  whether AI Office's port is free or is AI Office's.
+- **`.env`:** each required setting is there and has the right shape. A setting
+  it does not know is a Warning.
+- **The database:** it can be reached, and its schema is this version's.
+- **What AI Office uses:** the server's health, the GitHub App's sign-in, each
+  AI Account's last known state, Connections that are failing, and the last
+  Backup. GitHub is asked about the App; the rest is read from what AI Office
+  keeps already.
+
+It never prints a secret, or part of one: only that it is missing or has the
+wrong shape.
+
+## Measuring what commands' output costs
+
+`pnpm measure:output` says how much of what coders are sent is what commands
+printed, how much of that came from each Floor's own setup and test commands,
+and how often it was sent again
+([Brief Output PRD](../product-requirements-document/brief-output.md), FR-776).
+Under docker compose, run `docker compose run --rm app pnpm measure:output`.
+
+It reads the coders' requests on merged issues that AI Office still has, so it
+needs request body storage on in AI Settings, and requests that
+[retention](#retention) has not deleted. It writes nothing. It prints figures
+alone, with no output, issue or Floor named, and says what it could not measure.
 
 ## Running the server
 

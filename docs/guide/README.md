@@ -9,7 +9,7 @@ and getting started.
 | [Developing AI Office](development.md) | Requirements, every `pnpm` command, the tests, the end-to-end and scene screenshot tests, and working on AI Office with Sandcastle. |
 | [Roles, Stages and Floor Templates](roles-and-templates.md) | An overview of the Role library, the four Stages and the built-in and the Owner's own Floor Templates. |
 | [Screenshots](screenshots.md) | Every page of AI Office, as `pnpm screenshots` takes it. |
-| [Running AI Office](running.md) | Running AI Office in development, with docker compose, redeploying with `pnpm redeploy`, the server's first run and sign-in, freeing storage, retention, daily Backups and `pnpm restore`, and configuration export and import. |
+| [Running AI Office](running.md) | Running AI Office in development, with docker compose, redeploying with `pnpm redeploy`, the server's first run and sign-in, freeing storage, retention, daily Backups and `pnpm restore`, and configuration export and import, and Doctor, which says what is wrong with an installation. |
 | [The AI Gateway](ai-gateway.md) | The built-in AI Gateway: its endpoints, prices, Spend Caps, analytics, request history, Gateway Keys, MCP Servers, AI Accounts, the outbound proxy, the Decision Model and AI Providers. |
 | [Floors and Agents](floors-and-agents.md) | Floors and Floor Templates, Agents and their editors, the Role library, Work Hours, Token Caps and the Git identity. |
 | [The issue pipeline](issue-pipeline.md) | From issue to merged pull request: intake, triage, the Headroom Check, sandboxes, reviews, QA, the designer, docs, the Merge Policy and the Manager's watchdog. |

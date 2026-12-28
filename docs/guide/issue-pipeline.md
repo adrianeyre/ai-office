@@ -733,6 +733,8 @@ Each has:
 - Chromium, with fonts, and `playwright-core` to drive it, for the
   screenshots QA and designers take
   ([Visual Evidence](#visual-evidence));
+- `brief`, which runs a command and shows what matters of a long output
+  ([Brief Output](#brief-output));
 - a non-root `agent` user, with the UID and GID of the user that runs AI
   Office, so files an Agent writes in the bind-mounted worktree belong
   to that user (Sandcastle refuses to start an image built for another
@@ -747,6 +749,9 @@ pnpm sandbox:build                        # all three, as the user that runs AI 
 pnpm sandbox:build codex opencode         # only those named
 AGENT_UID=1000 AGENT_GID=1000 pnpm sandbox:build   # for compose's `node` user, before `docker compose up`
 ```
+
+`brief` is the same in all three, from `docker/brief`, which the build script
+gives each build as a second context (`--build-context brief=docker/brief`).
 
 Each build is tagged as `sandboxImages` (in `@ai-office/orchestrator`)
 names it, the tag `dockerSandbox()` runs for that agent tool. A tool's
@@ -763,6 +768,46 @@ session, on a read-only clone of the Floor's repository (see
 or else its image on Docker). It also fails when a Dockerfile changes
 without a new tag version. With `AI_OFFICE_SANDBOX_IMAGE_E2E=1` it
 builds each image and runs its tool's `--version` as `agent`.
+
+### Brief Output
+
+A test run can print thousands of lines to say that one test failed, and an
+Agent is sent them again with every call that follows. With **Brief Output** on,
+Agents run the Floor's own setup and test commands through `brief`, which shows
+what matters
+([PRD](../product-requirements-document/brief-output.md),
+[ADR 0045](../architectural-decision-record/0045-long-output-is-shortened-in-the-sandbox-and-kept-whole-beside-it.md)).
+It is off at first. Turn it on for a Floor in Floor Settings, under **Brief
+Output**.
+
+**What the Agent sees:**
+
+- An output of at most 200 lines and 16,000 characters is printed as it is.
+- Of a longer one: the first 20 lines, the last 80, and each line that looks
+  like an error, a failure or a warning, with 3 lines either side. Fixed rules
+  choose them; no Model is asked.
+- Each gap says how many lines it leaves out. The end says how many there were,
+  how many are shown, and the file with all of them.
+
+**What stays the same:**
+
+- The command runs once, unchanged, and `brief` exits with its exit code.
+- Nothing is lost. The whole output, up to 50 MB, is in a file outside the
+  clone. Only that sandbox can read it, and it goes when the sandbox does.
+- If shortening fails, the output is printed as it is.
+- An Agent may run any command without `brief`, and its prompt says so.
+- AI Office's own runs, such as Proofs, Test Strength and a Coder Trial's hidden
+  tests, keep their whole output.
+
+**What it saved** is on the same card: about how many tokens, and how often an
+Agent opened the whole output or ran the command again without `brief`. If those
+last two are high, it is hiding what Agents need. The tokens are an estimate, at
+four characters a token, and each output is counted once.
+
+To see whether it helps before turning it on, compare it in a
+[Coder Trial](#coder-trials). The switch is in the
+[configuration export](running.md#configuration-export-and-import), and each
+change to it is in the Activity Feed, where **Put back** undoes it.
 
 ### The work queue
 
@@ -1450,7 +1495,8 @@ Office restarts. It then compares the pull requests every Model finished.
 
 ### Coder Trials
 
-A Coder Trial has two or three Set-ups (a Model, instructions and Skills) do
+A Coder Trial has two or three Set-ups (a Model, instructions, Skills, and
+whether [Brief Output](#brief-output) is on) do
 the same finished issues again, and scores each by the tests that were merged
 at the time. So you can change a coder on evidence. It is in Floor Settings,
 under **Coder trials**. It needs sandboxes, and a test command on the Floor.
@@ -1475,6 +1521,11 @@ under **Coder trials**. It needs sandboxes, and a test command on the Floor.
    choose. AI Office asks you to confirm, and **Put back** undoes it. The
    Agent's own page lists what it keeps for each Size. Nothing changes the
    live Agent unless you do.
+
+**Brief Output belongs to the Floor,** not to one Agent or Size. So using a
+Set-up that differs in it changes it for every Agent on the Floor, and only when
+you use the Set-up for all issues. The confirmation says so, and **Put back**
+undoes both. The hidden tests' own output is kept whole under every Set-up.
 
 **What an attempt is given:** the repository as it was when the work began,
 with no later commit and no remote; the issue as you had approved it then; and
