@@ -11,6 +11,7 @@ import {
   noTokens,
   type AnalyticsBucket,
   type GatewayRequestFilter,
+  type PaidFeature,
   type TokenTotals,
   type TokenUsageRow,
 } from "@ai-office/shared";
@@ -671,6 +672,9 @@ const toStored = (row: Row): StoredRequest => ({
   responseHeaders: headers(row.responseHeaders),
   keepAlive: row.keepAlive,
   billedByUse: row.billedByUse,
+  // Stored only as one of them.
+  paidFeature: row.paidFeature as PaidFeature | null,
+  audioSeconds: row.audioSeconds,
 });
 
 /** The SQL conditions a filter means. */

@@ -67,7 +67,9 @@ import {
   publishingGrillingStore,
   createNotices,
   createOfficeSettings,
+  createPaidFeatures,
   createSpendCaps,
+  type PaidFeatures,
   type SpendCapService,
   createTokenCaps,
   createFloorSkills,
@@ -250,10 +252,15 @@ import { registerSendBackRoutes } from "./send-back/routes.ts";
 import { registerConfigurationRoutes } from "./configuration/routes.ts";
 import { registerPricingRoutes } from "./pricing/routes.ts";
 import { registerPutBackRoute } from "./put-back/routes.ts";
-import { officeRate, type ExchangeRates } from "./office/exchange-rates.ts";
+import {
+  officeRate,
+  usdPerIn,
+  type ExchangeRates,
+} from "./office/exchange-rates.ts";
 import { registerOfficeRoutes } from "./office/routes.ts";
 import { registerBackupRoutes } from "./backups/routes.ts";
 import { registerStorageRoutes } from "./storage/routes.ts";
+import { registerPaidFeatureRoutes } from "./paid-features/routes.ts";
 import { registerSpendCapRoutes } from "./spend-caps/routes.ts";
 import { registerTokenCapRoutes } from "./token-caps/routes.ts";
 import { registerAnalyticsRoutes } from "./analytics/routes.ts";
@@ -664,6 +671,12 @@ export interface AppOptions {
    * in `stores` and nothing is spent.
    */
   readonly spendCaps?: SpendCapService;
+  /**
+   * Paid Features (their PRD, FR-696 to FR-704). The server passes its own,
+   * which its AI Gateway asks; without them (in tests) they are kept in
+   * `stores`.
+   */
+  readonly paidFeatures?: PaidFeatures;
   /**
    * The Floors where the Owner stopped everything. The server passes its
    * own, which interrupt its work queue's work; without them (in tests)
@@ -1769,6 +1782,24 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       now,
     }),
   });
+  const paidFeatures =
+    options.paidFeatures ??
+    createPaidFeatures({
+      store: stores.paidFeatures,
+      notices,
+      events,
+      timeZone,
+      usdPer: usdPerIn(async () =>
+        officeRate(
+          await officeSettings.currencySettings(),
+          options.exchangeRates ?? {
+            current: () => Promise.resolve(undefined),
+          },
+        ),
+      ),
+      publicUrl: officeUrl,
+      now,
+    });
   // Spend Caps and what was spent against them (Capacity and forecasts
   // PRD, FR-249).
   registerSpendCapRoutes(app, {
@@ -1792,6 +1823,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         now,
       }),
   });
+  // The features that can cost money: each one's switch and limit, and what
+  // it used this month (Paid Features PRD, FR-703).
+  registerPaidFeatureRoutes(app, { paidFeatures });
   // Each Floor's wall board (FR-50, FR-57): its issues in progress and its
   // queues, from the work queue, the Review Loop and the events, and what
   // the Office shows of each Agent (FR-62).

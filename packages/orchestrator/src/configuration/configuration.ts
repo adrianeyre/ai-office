@@ -328,6 +328,10 @@ export function createConfiguration(
       headroom: await settings.headroomSettings(),
       spendCaps: spendCapsOf(await stores.spendCaps.caps(), null),
       spendUnpricedModels: await stores.spendCaps.unpricedModels(),
+      paidFeaturesOn: (await stores.paidFeatures.features())
+        .filter(({ enabled }) => enabled)
+        .map(({ feature }) => feature)
+        .sort(),
       retention: await settings.retentionSettings(),
       previews: await settings.previewSettings(),
     };
@@ -536,7 +540,7 @@ export function createConfiguration(
     spendCapSteps(null, next.spendCaps);
     const groups: Readonly<
       Record<
-        Exclude<keyof ConfigurationOffice, "spendCaps">,
+        Exclude<keyof ConfigurationOffice, "spendCaps" | "paidFeaturesOn">,
         () => Promise<unknown>
       >
     > = {
@@ -603,6 +607,34 @@ export function createConfiguration(
       if (fields.length > 0) {
         step("office", key, "change", fields, groups[key]);
       }
+    }
+
+    // Paid Features (their PRD, FR-697): never turned on by an import, which
+    // could cost money. Their card says which ones it had on.
+    const paid = await stores.paidFeatures.features();
+    const wereOn = next.paidFeaturesOn.filter(
+      (feature) =>
+        !paid.some(
+          (each) =>
+            each.feature === feature && (each.enabled || each.importedOn),
+        ),
+    );
+    if (wereOn.length > 0) {
+      step(
+        "office",
+        "paidFeatures",
+        "change",
+        wereOn,
+        async () => {
+          for (const feature of wereOn) {
+            await stores.paidFeatures.putFeature(
+              { feature, enabled: false, importedOn: true },
+              now(),
+            );
+          }
+        },
+        "They stay off, as they can cost money. Turn on the ones you want in General Settings, under Paid Features.",
+      );
     }
 
     // AI Providers' default Models (FR-15). The model catalogue may not

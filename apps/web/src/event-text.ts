@@ -21,6 +21,12 @@ import {
   recurringGoalFailuresToTurnOff,
   recurringGoalSkipText,
   correctionRunSkipText,
+  paidFeatureGroupName,
+  paidFeatureGroups,
+  paidFeatureNames,
+  paidFeatures,
+  type PaidFeature,
+  type PaidFeatureGroup,
   reviewVerdictLabels,
   roleName,
   shortSha,
@@ -730,6 +736,15 @@ export const settingName = (key: string): string => {
   const spend = /^spendCaps\.(daily|monthly)$/.exec(key);
   if (spend !== null) {
     return `${spend[1] ?? ""} Spend Cap`;
+  }
+  const paid = /^paidFeatures\.(.+)\.(enabled|limit)$/.exec(key);
+  if (paid !== null) {
+    const [, of = "", what] = paid;
+    return what === "limit"
+      ? `Monthly limit of ${paidFeatureGroups.some((group) => group === of) ? paidFeatureGroupName(of as PaidFeatureGroup) : of}`
+      : paidFeatures.some((feature) => feature === of)
+        ? paidFeatureNames[of as PaidFeature]
+        : of;
   }
   return key === "spendCaps.unpricedModels"
     ? "Models with no price under Spend Caps"

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { deploymentSettingsSchema } from "./deployments.ts";
 import { productionWatchChoiceSchema } from "./production-watch.ts";
 import { stagedRolloutChoiceSchema } from "./staged-rollouts.ts";
+import { paidFeatures } from "./paid-features.ts";
 import {
   competingAttemptsSettingsSchema,
   defaultCompetingAttempts,
@@ -397,6 +398,11 @@ export const configurationOfficeSchema = z.strictObject({
   spendCaps: spendCapsSchema,
   /** Whether Models with no known price may be used under them (FR-247). */
   spendUnpricedModels: z.boolean().default(false),
+  /**
+   * The Paid Features that were on (their PRD, FR-697). An import never
+   * turns one on: it says which were.
+   */
+  paidFeaturesOn: z.array(z.enum(paidFeatures)).default([]),
   retention: retentionSettingsSchema,
   /** Previews (FR-260, FR-261); off in a document from before them. */
   previews: previewSettingsSchema.default({

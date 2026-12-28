@@ -238,6 +238,11 @@ import {
   type HookStore,
 } from "./hooks/store.ts";
 import {
+  databasePaidFeatureStore,
+  memoryPaidFeatureStore,
+  type PaidFeatureStore,
+} from "./paid-features/store.ts";
+import {
   databasePreviewStore,
   memoryPreviewStore,
   type PreviewStore,
@@ -364,6 +369,8 @@ export interface OfficeStores {
   readonly tokenCaps: TokenCapStore;
   readonly capPauses: CapPauseStore;
   readonly spendCaps: SpendCapStore;
+  /** The switches, limits and use of Paid Features. */
+  readonly paidFeatures: PaidFeatureStore;
   /** The Floors where the Owner stopped everything. */
   readonly floorStops: FloorStopStore;
   readonly reviews: ReviewLoopStore;
@@ -510,6 +517,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   tokenCaps: databaseTokenCapStore(db),
   capPauses: databaseCapPauseStore(db),
   spendCaps: databaseSpendCapStore(db),
+  paidFeatures: databasePaidFeatureStore(db),
   floorStops: databaseFloorStopStore(db),
   reviews: databaseReviewLoopStore(db),
   skills: databaseSkillStore(db),
@@ -632,6 +640,7 @@ export function memoryStores(): OfficeStores & {
     tokenCaps: memoryTokenCapStore(),
     capPauses: memoryCapPauseStore(),
     spendCaps: memorySpendCapStore(),
+    paidFeatures: memoryPaidFeatureStore(),
     floorStops: memoryFloorStopStore(),
     reviews: memoryReviewLoopStore(),
     skills: memorySkillStore(),

@@ -12,6 +12,7 @@ import {
   type AgentTool,
   type GatewayRetrySettings,
   type KeyTokenCaps,
+  type PaidFeature,
   type PromptCacheTtl,
 } from "@ai-office/shared";
 import { ownerFetch } from "@ai-office/shared/internal-hosts-guard";
@@ -405,6 +406,12 @@ export interface GatewayOptions {
    */
   readonly work?: Pick<AgentWork, "of">;
   /**
+   * Paid Features (their PRD, FR-698): asked before each call made for one,
+   * and told what it used before the feature's next call goes. Without it,
+   * a call made for one is refused.
+   */
+  readonly paidFeatures?: GatewayPaidFeatures;
+  /**
    * The TTL given to every prompt-cache breakpoint of a request to
    * Anthropic's Messages API (§6.8), asked as each request arrives; as
    * the caller sent it by default.
@@ -495,6 +502,19 @@ export function modelList(
       owned_by: model.aiProvider,
     })),
   };
+}
+
+/** What the Gateway asks of Paid Features. */
+export interface GatewayPaidFeatures {
+  /** Why the feature may not make a call now; undefined when it may. */
+  refusal(
+    feature: PaidFeature,
+  ): Promise<{ readonly message: string } | undefined>;
+  /** Counts what one of its calls used. */
+  count(
+    feature: PaidFeature,
+    use: { readonly at: Date; readonly tokens: number; readonly usd: number },
+  ): Promise<void>;
 }
 
 /** An Agent's call, as Token Caps see it. */
@@ -1153,6 +1173,7 @@ export async function buildGateway(
     spendCaps,
     keepAlive,
     work,
+    paidFeatures,
   } = options;
   const storeBodies = options.storeBodies ?? (() => false);
   const promptCacheTtl =
@@ -1468,6 +1489,23 @@ export async function buildGateway(
           },
           "A Gateway request finished.",
         );
+        const { paidFeature } = who;
+        const counted =
+          paidFeature === undefined || paidFeatures === undefined
+            ? Promise.resolve()
+            : paidFeatures
+                .count(paidFeature, {
+                  at: startedAt,
+                  // As Token Caps count them.
+                  tokens: (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0),
+                  usd: cost ?? 0,
+                })
+                .catch((error: unknown) => {
+                  request.log.error(
+                    { err: error },
+                    "A Paid Feature's use could not be counted.",
+                  );
+                });
         void requestLog
           .record({
             startedAt,
@@ -1507,12 +1545,15 @@ export async function buildGateway(
               "Could not record a Gateway request.",
             );
           })
+          .then(() => counted)
           .finally(() => {
             endTurn?.();
           });
         if (
           keepAlive !== undefined &&
           seal === undefined &&
+          // A Paid Feature spends nothing it was not asked to.
+          paidFeature === undefined &&
           keptWarm !== undefined &&
           completed &&
           status >= 200 &&
@@ -1593,13 +1634,26 @@ export async function buildGateway(
                 !unlimited(caller.tokenCaps)
               ? `owner_tool:${caller.name}`
               : undefined;
-      if (capped !== undefined) {
+      const { paidFeature: feature } = who;
+      if (capped !== undefined || feature !== undefined) {
         const waiting = { gone: false };
         const leave = () => {
           waiting.gone = true;
         };
         reply.raw.once("close", leave);
-        const end = await takeTurn(capped);
+        const endOwn =
+          capped === undefined ? undefined : await takeTurn(capped);
+        // A Paid Feature's calls run one at a time too, whichever Agents
+        // make them, so it stops within one call of its limit. Its turn is
+        // taken holding the Agent's, never the other way round.
+        const endFeature =
+          feature === undefined
+            ? undefined
+            : await takeTurn(`paid_feature:${feature}`);
+        const end = () => {
+          endFeature?.();
+          endOwn?.();
+        };
         reply.raw.off("close", leave);
         if (waiting.gone) {
           // The caller went while it waited: nothing was sent anywhere.
@@ -1615,6 +1669,31 @@ export async function buildGateway(
             }
           });
         });
+      }
+
+      // A Paid Feature that is off, or at its limit, makes no call (Paid
+      // Features PRD, FR-698), whoever asked for it and however. Nor does
+      // one whose switch cannot be read.
+      if (who.paidFeature !== undefined) {
+        let refusal: { readonly message: string } | undefined;
+        try {
+          refusal =
+            paidFeatures === undefined
+              ? { message: "Paid Features are not available here." }
+              : await paidFeatures.refusal(who.paidFeature);
+        } catch (error) {
+          request.log.error({ err: error }, "Paid Features could not be read.");
+          return refuse(503, "The AI Gateway could not check Paid Features.");
+        }
+        if (refusal !== undefined) {
+          request.log.info(
+            { endpoint, agentId: who.agentId, paidFeature: who.paidFeature },
+            "A Paid Feature's call was refused.",
+          );
+          return refuse(403, refusal.message, null, {
+            [refusalHeader]: "paid_feature",
+          });
+        }
       }
 
       // An Agent at its Token Cap is refused before anything else (FR-33),

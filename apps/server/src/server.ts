@@ -142,6 +142,7 @@ import {
   createStatusReports,
   createStatusUpdates,
   createHourlyStatusUpdates,
+  createPaidFeatures,
   createSpendCaps,
   createTokenCaps,
   createDuplicateCheck,
@@ -200,6 +201,7 @@ import {
   leastUsedWindowMs,
   triageActions,
   watchdogLimitsFor,
+  type PaidFeature,
   type OutboundProxy,
   type PromptCacheTtl,
 } from "@ai-office/shared";
@@ -251,6 +253,7 @@ import {
   createExchangeRates,
   officeCostFormat,
   officeRate,
+  usdPerIn,
   type ExchangeRates,
 } from "./office/exchange-rates.ts";
 import { writeSetupToken } from "./auth/setup-token.ts";
@@ -508,7 +511,11 @@ export async function startOffice(
   const agentWork = createAgentWork();
   const openWork = (
     agentId: string,
-    work: { readonly issue?: number; readonly pullRequest?: number },
+    work: {
+      readonly issue?: number;
+      readonly pullRequest?: number;
+      readonly paidFeature?: PaidFeature;
+    },
   ) => agentWork.open(agentId, work);
   // Every caller presents a Gateway Key (FR-46): each Agent its own, and
   // the Owner's tools theirs. Keys are registered with the redactor too.
@@ -825,6 +832,21 @@ export async function startOffice(
       });
     }
   });
+  // Paid Features (their PRD, FR-696 to FR-704): each one's switch and
+  // monthly limit, asked just before a Model call, a text or a call of its.
+  const paidFeatures = createPaidFeatures({
+    store: stores.paidFeatures,
+    notices,
+    events,
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    usdPer: usdPerIn(async () =>
+      officeRate(await officeSettings.currencySettings(), exchangeRates),
+    ),
+    publicUrl: config.publicUrl,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Paid Feature's Notice failed.");
+    },
+  });
   // Work waits for an Agent paused at either kind of cap.
   const capPaused = (agentId: string) =>
     capEnforcement.isPaused(agentId) || spendCaps.isPaused(agentId);
@@ -960,6 +982,7 @@ export async function startOffice(
     ownerToolCapCheck: (ownerTool, keyCaps) =>
       ownerToolCapRefusal(tokenCaps, ownerTool, keyCaps),
     spendCaps,
+    paidFeatures,
     work: agentWork,
     keepAlive,
     fetch: upstream.fetch,
@@ -2371,6 +2394,7 @@ export async function startOffice(
     workingAgents,
     capPaused,
     capacity,
+    paidFeatures,
     spendCaps,
     githubConnections,
     floorSecrets,

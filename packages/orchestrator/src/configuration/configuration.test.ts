@@ -1589,3 +1589,48 @@ describe("configuration export and import, into Postgres 18", () => {
     );
   }
 });
+
+describe("Paid Features in a configuration (their PRD, FR-697)", () => {
+  it("are exported as on, and never turned on by an import, which says which were", async () => {
+    const from = office(
+      memoryStores(),
+      createEventBus({ store: memoryEventStore() }),
+    );
+    for (const feature of ["texts", "telegram"] as const) {
+      await from.stores.paidFeatures.putFeature(
+        { feature, enabled: true, importedOn: false },
+        new Date(),
+      );
+    }
+    const exported = await from.configuration.export();
+    expect(exported.office.paidFeaturesOn).toEqual(["telegram", "texts"]);
+
+    const to = office(
+      memoryStores(),
+      createEventBus({ store: memoryEventStore() }),
+    );
+    await to.stores.paidFeatures.putFeature(
+      { feature: "texts", enabled: true, importedOn: false },
+      new Date(),
+    );
+    const { changes } = (await to.configuration.import(exported)) ?? {
+      changes: [],
+    };
+    expect(changes).toContainEqual(
+      expect.objectContaining({
+        area: "office",
+        subject: "paidFeatures",
+        fields: ["telegram"],
+        note: expect.stringContaining("They stay off") as string,
+      }),
+    );
+    expect(await to.stores.paidFeatures.features()).toEqual(
+      expect.arrayContaining([
+        { feature: "telegram", enabled: false, importedOn: true },
+        { feature: "texts", enabled: true, importedOn: false },
+      ]),
+    );
+    // Imported again, there is nothing left to say.
+    expect((await to.configuration.preview(exported)).changes).toEqual([]);
+  });
+});

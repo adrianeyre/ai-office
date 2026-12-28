@@ -31,6 +31,7 @@ import { BackupsCard } from "./backups-card.tsx";
 import { RetentionCard } from "./retention-card.tsx";
 import type { InspectTarget } from "./scene/inspectable.ts";
 import { OfficeView } from "./scene/office-view.tsx";
+import { PaidFeaturesCard } from "./paid-features-card.tsx";
 import { PreviewsCard } from "./previews-card.tsx";
 import { SandboxesCard } from "./sandboxes-card.tsx";
 import { SeasonalEventsCard } from "./seasonal-events-card.tsx";
@@ -134,6 +135,9 @@ export function AdminPage() {
       </SettingsPlace>
       <SettingsPlace id="currency">
         <CurrencyCard />
+      </SettingsPlace>
+      <SettingsPlace id="paid-features">
+        <PaidFeaturesCard />
       </SettingsPlace>
       <SettingsPlace id="seasonal-events">
         <SeasonalEventsCard />

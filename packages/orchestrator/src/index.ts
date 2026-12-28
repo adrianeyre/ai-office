@@ -68,6 +68,18 @@ export {
   type RoleLibraryOptions,
   type RoleWithUsage,
 } from "./roles/library.ts";
+export {
+  createPaidFeatures,
+  PaidFeatureError,
+  type PaidFeatureRefusal,
+  type PaidFeatures,
+  type PaidFeaturesOptions,
+} from "./paid-features/paid-features.ts";
+export {
+  databasePaidFeatureStore,
+  memoryPaidFeatureStore,
+  type PaidFeatureStore,
+} from "./paid-features/store.ts";
 export { FloorError } from "./floors/errors.ts";
 export {
   createFloorStops,

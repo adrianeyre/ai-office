@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 
+import type { PaidFeature } from "@ai-office/shared";
+
 // What an Agent's model calls count against (FR-32, FR-42; pen-testing
 // G1-1): the issue and pull request AI Office gave its work, never ones a
 // call names. A sandbox's code can send any header, or none, so the
@@ -11,6 +13,8 @@ import { randomBytes } from "node:crypto";
 //   judgement, a Fresh Start's summary) opens its work (`open`) and sends
 //   the token it is given as `x-ai-office-work`. The token is good for
 //   that Agent alone, and only until the call is done.
+// Work also says which Paid Feature it is for, if any (Paid Features PRD,
+// FR-698), so that feature's switch and limit are checked before each call.
 // Any other call counts against no issue: its Agent's own cap, its
 // Floor's or the office's.
 
@@ -18,12 +22,15 @@ import { randomBytes } from "node:crypto";
 export interface CallWork {
   readonly issue: number | null;
   readonly pullRequest: number | null;
+  /** The Paid Feature it is for; absent for none. */
+  readonly paidFeature?: PaidFeature;
 }
 
 /** Work AI Office gives an Agent: its issue, and its pull request if any. */
 export interface GivenWork {
   readonly issue?: number | undefined;
   readonly pullRequest?: number | undefined;
+  readonly paidFeature?: PaidFeature | undefined;
 }
 
 /** Work opened for AI Office's own call, until it is closed. */
@@ -53,6 +60,7 @@ export const noWork: CallWork = { issue: null, pullRequest: null };
 const callWork = (work: GivenWork): CallWork => ({
   issue: work.issue ?? null,
   pullRequest: work.pullRequest ?? null,
+  ...(work.paidFeature === undefined ? {} : { paidFeature: work.paidFeature }),
 });
 
 export function createAgentWork(): AgentWork {

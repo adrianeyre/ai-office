@@ -251,11 +251,20 @@ export const gatewayKeys = pgTable(
      * off, as every key is until it is set.
      */
     browserAccess: jsonb("browser_access"),
+    /**
+     * Whether an Owner tool's key may use the transcription endpoint
+     * (Dictation PRD, FR-742); no key may until the Owner allows it.
+     */
+    transcription: boolean("transcription").notNull().default(false),
   },
   (table) => [
     check(
       "gateway_keys_browser_access",
       sql`${table.browserAccess} IS NULL OR ${table.kind} = 'owner_tool'`,
+    ),
+    check(
+      "gateway_keys_transcription",
+      sql`NOT ${table.transcription} OR ${table.kind} = 'owner_tool'`,
     ),
     check(
       "gateway_keys_access",
@@ -315,6 +324,11 @@ export const modelPrices = pgTable(
     output: doublePrecision("output").notNull(),
     cacheWrite: doublePrecision("cache_write").notNull(),
     cacheRead: doublePrecision("cache_read").notNull(),
+    /**
+     * US dollars a minute of audio, for a transcription Model billed by the
+     * minute (Dictation PRD, FR-743); null for one billed by tokens.
+     */
+    audioMinute: doublePrecision("audio_minute"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -325,7 +339,7 @@ export const modelPrices = pgTable(
     ),
     check(
       "model_prices_not_negative",
-      sql`${table.input} >= 0 AND ${table.output} >= 0 AND ${table.cacheWrite} >= 0 AND ${table.cacheRead} >= 0`,
+      sql`${table.input} >= 0 AND ${table.output} >= 0 AND ${table.cacheWrite} >= 0 AND ${table.cacheRead} >= 0 AND (${table.audioMinute} IS NULL OR ${table.audioMinute} >= 0)`,
     ),
   ],
 );
@@ -519,6 +533,10 @@ export const gatewayRequests = pgTable(
      * forecasts PRD, FR-245): its cost counts against Spend Caps.
      */
     billedByUse: boolean("billed_by_use").notNull().default(false),
+    /** The Paid Feature it was for (Paid Features PRD, FR-698), if any. */
+    paidFeature: text("paid_feature"),
+    /** How long its audio was, for a transcription (FR-743). */
+    audioSeconds: doublePrecision("audio_seconds"),
   },
   (table) => [
     index("gateway_requests_started_at_idx").on(table.startedAt),
@@ -1009,6 +1027,15 @@ export const floors = pgTable(
     correctionsTime: text("corrections_time").notNull().default("09:00"),
     correctionsTokenCap: bigint("corrections_token_cap", { mode: "number" }),
     /**
+     * Whether the weekly run also proposes Skills from what repeats on merged
+     * issues (Skill Proposals PRD, FR-764), and the Token Cap of that part of
+     * a run; null for the office's daily one.
+     */
+    skillProposals: boolean("skill_proposals").notNull().default(false),
+    skillProposalsTokenCap: bigint("skill_proposals_token_cap", {
+      mode: "number",
+    }),
+    /**
      * The severities of Security Alert issues are filed for (Security
      * alerts PRD, FR-344); empty files none.
      */
@@ -1116,6 +1143,10 @@ export const floors = pgTable(
     check(
       "floors_corrections",
       sql`${table.correctionsDay} BETWEEN 0 AND 6 AND ${table.correctionsTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND (${table.correctionsTokenCap} IS NULL OR ${table.correctionsTokenCap} > 0)`,
+    ),
+    check(
+      "floors_skill_proposals",
+      sql`${table.skillProposalsTokenCap} IS NULL OR ${table.skillProposalsTokenCap} > 0`,
     ),
     check(
       "floors_alert_severities",
@@ -1771,6 +1802,8 @@ export const officeSettings = pgTable(
     previewDomain: text("preview_domain"),
     /** How many Previews may run at once (FR-260); null for 1. */
     previewLimit: integer("preview_limit"),
+    /** The Model Dictation uses (FR-742); null until the Owner picks one. */
+    dictationModel: text("dictation_model"),
     /**
      * Whether the AI Gateway keeps request and response bodies, encrypted
      * (FR-44, §7); null for the default, on.
@@ -2896,9 +2929,18 @@ export const managerChatMessages = pgTable(
      * says, for its Next Steps (Manager Screen PRD, FR-492).
      */
     about: jsonb("about"),
+    /**
+     * Where the Owner sent it from, when not from AI Office (ADR 0042):
+     * `telegram` or `phone`.
+     */
+    via: text("via"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (table) => [
+    check(
+      "manager_chat_messages_via",
+      sql`${table.via} IS NULL OR (${table.via} IN ('telegram', 'phone') AND ${table.kind} = 'owner')`,
+    ),
     index("manager_chat_messages_floor_idx").on(table.floorId, table.id),
     index("manager_chat_messages_grilling_idx").on(
       table.grillingSessionId,
@@ -3819,7 +3861,7 @@ export const hooks = pgTable(
     ),
     check(
       "hooks_trigger",
-      sql`${table.trigger} IN ('stage', 'pull_request_opened', 'push', 'wrap_up', 'spec_filed', 'run_now') AND (${table.trigger} = 'stage') = (${table.stage} IS NOT NULL)`,
+      sql`${table.trigger} IN ('stage', 'pull_request_opened', 'push', 'wrap_up', 'spec_filed', 'run_now', 'webhook') AND (${table.trigger} = 'stage') = (${table.stage} IS NOT NULL)`,
     ),
     check(
       "hooks_stage",
@@ -3882,6 +3924,63 @@ export const hookRuns = pgTable(
     check(
       "hook_runs_result",
       sql`${table.result} IS NULL OR length(${table.result}) <= 8000`,
+    ),
+  ],
+);
+
+// Where a Hook started by a webhook is posted to (Webhook Hooks PRD, FR-747
+// to FR-756; ADR 0044): its own random `address`, the secret its sender
+// signs with, sealed, and the header the signature comes in. It keeps when
+// the last delivery came and why the last refused one was, never a body.
+export const hookWebhooks = pgTable(
+  "hook_webhooks",
+  {
+    hookId: bigint("hook_id", { mode: "number" })
+      .primaryKey()
+      .references(() => hooks.id, { onDelete: "cascade" }),
+    address: text("address").notNull().unique(),
+    /** Sealed with ENCRYPTION_KEY. */
+    secret: text("secret").notNull(),
+    header: text("header").notNull(),
+    lastDeliveryAt: timestamp("last_delivery_at", { withTimezone: true }),
+    lastRefusedAt: timestamp("last_refused_at", { withTimezone: true }),
+    lastRefusedReason: text("last_refused_reason"),
+    /** When its last info Notice was raised, and the runs since (FR-754). */
+    lastNoticeAt: timestamp("last_notice_at", { withTimezone: true }),
+    runsSinceNotice: integer("runs_since_notice").notNull().default(0),
+  },
+  (table) => [
+    check(
+      "hook_webhooks_address",
+      sql`${table.address} ~ '^[A-Za-z0-9_-]{32,64}$'`,
+    ),
+    check("hook_webhooks_secret", sql`${table.secret} LIKE 'aio1:%'`),
+    check("hook_webhooks_header", sql`${table.header} ~ '^[a-z0-9-]{1,100}$'`),
+    check(
+      "hook_webhooks_refused",
+      sql`(${table.lastRefusedAt} IS NULL) = (${table.lastRefusedReason} IS NULL)`,
+    ),
+    check("hook_webhooks_runs", sql`${table.runsSinceNotice} >= 0`),
+  ],
+);
+
+// The signatures each webhook Hook took in the last 24 hours (FR-751): one
+// seen again starts nothing. Kept as a SHA-256 of the signature.
+export const hookWebhookSignatures = pgTable(
+  "hook_webhook_signatures",
+  {
+    hookId: bigint("hook_id", { mode: "number" })
+      .notNull()
+      .references(() => hooks.id, { onDelete: "cascade" }),
+    signature: text("signature").notNull(),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.hookId, table.signature] }),
+    index("hook_webhook_signatures_seen").on(table.seenAt),
+    check(
+      "hook_webhook_signatures_signature",
+      sql`${table.signature} ~ '^[0-9a-f]{64}$'`,
     ),
   ],
 );
@@ -4411,8 +4510,8 @@ export const connections = pgTable(
     id: text("id").primaryKey(),
     name: text("name").notNull(),
     /**
-     * A notification channel (`webhook`, `slack`, `email`, `ntfy` or
-     * `pushover`) or a publishing destination (`confluence`, `notion`,
+     * A notification channel (`webhook`, `slack`, `email`, `ntfy`,
+     * `pushover`, `telegram` or `twilio`) or a publishing destination (`confluence`, `notion`,
      * `google_sheets`, `google_docs`, `google_slides`, `google_drive` or
      * `google_calendar`).
      */
@@ -4442,8 +4541,16 @@ export const connections = pgTable(
     uniqueIndex("connections_name_unique").on(table.name),
     check(
       "connections_type",
-      sql`${table.type} IN ('webhook', 'slack', 'email', 'ntfy', 'pushover', 'confluence', 'notion', 'google_sheets', 'google_docs', 'google_slides', 'google_drive', 'google_calendar')`,
+      sql`${table.type} IN ('webhook', 'slack', 'email', 'ntfy', 'pushover', 'confluence', 'notion', 'google_sheets', 'google_docs', 'google_slides', 'google_drive', 'google_calendar', 'telegram', 'twilio')`,
     ),
+    // One bot and one telephone account: the Owner has one Linked Chat and
+    // one number (ADR 0042, ADR 0043).
+    uniqueIndex("connections_one_telegram")
+      .on(table.type)
+      .where(sql`${table.type} = 'telegram'`),
+    uniqueIndex("connections_one_twilio")
+      .on(table.type)
+      .where(sql`${table.type} = 'twilio'`),
     check(
       "connections_detail_level",
       sql`${table.detailLevel} IN ('links_only', 'titles_and_summaries')`,
@@ -4510,8 +4617,9 @@ export const connectionDeliveries = pgTable(
     test: boolean("test").notNull().default(false),
     message: jsonb("message").notNull(),
     /**
-     * `pending`, `delivered`, `failed` (given up) or `summarised` (by a
-     * Digest, instead of being sent after quiet hours).
+     * `pending`, `delivered`, `failed` (given up), `summarised` (by a
+     * Digest, instead of being sent after quiet hours) or `skipped` (its
+     * Paid Feature was off or at its limit: Paid Features PRD, FR-698).
      */
     status: text("status").notNull().default("pending"),
     attempts: integer("attempts").notNull().default(0),
@@ -4522,6 +4630,10 @@ export const connectionDeliveries = pgTable(
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
     /** Why its last attempt failed, redacted. */
     error: text("error"),
+    /** What a text or call cost, in US dollars (Texts and calls PRD, FR-738). */
+    costUsd: doublePrecision("cost_usd"),
+    /** The service's own id for it, to ask its price by. */
+    externalId: text("external_id"),
   },
   (table) => [
     uniqueIndex("connection_deliveries_event_unique").on(
@@ -4537,7 +4649,7 @@ export const connectionDeliveries = pgTable(
       .where(sql`${table.status} = 'pending'`),
     check(
       "connection_deliveries_status",
-      sql`${table.status} IN ('pending', 'delivered', 'failed', 'summarised')`,
+      sql`${table.status} IN ('pending', 'delivered', 'failed', 'summarised', 'skipped')`,
     ),
     check(
       "connection_deliveries_pending",
@@ -4553,6 +4665,10 @@ export const connectionDeliveries = pgTable(
       sql`NOT ${table.test} OR ${table.eventId} IS NULL`,
     ),
     check("connection_deliveries_attempts", sql`${table.attempts} >= 0`),
+    check(
+      "connection_deliveries_cost",
+      sql`${table.costUsd} IS NULL OR ${table.costUsd} >= 0`,
+    ),
   ],
 );
 
@@ -6448,5 +6564,403 @@ export const outcomeChecks = pgTable(
       "outcome_checks_result",
       sql`(${table.state} = 'done') = (${table.result} IS NOT NULL) AND (${table.result} IS NULL OR ${table.result} IN ('met', 'missed', 'cant_tell'))`,
     ),
+  ],
+);
+
+// Paid Features (their PRD, FR-696 to FR-704): the optional features that can
+// cost money, each off until the Owner turns it on. `imported_on` says that
+// the last configuration imported had it on, which never turns it on here.
+const paidFeatureNames = sql.raw(
+  "'telegram', 'texts', 'calls', 'dictation', 'webhook_hooks', 'skill_proposals'",
+);
+
+export const paidFeatures = pgTable(
+  "paid_features",
+  {
+    feature: text("feature").primaryKey(),
+    enabled: boolean("enabled").notNull().default(false),
+    importedOn: boolean("imported_on").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    check(
+      "paid_features_feature",
+      sql`${table.feature} IN (${paidFeatureNames})`,
+    ),
+  ],
+);
+
+// Each Paid Feature's monthly limit (FR-699): `texts_and_calls` is Texts' and
+// Calls' together. In tokens, or in money, as the Owner gave it and in US
+// dollars at that day's rate. `warned_month` and `warned_percent` say which
+// Notice was last raised (FR-704), so each comes once a month.
+export const paidFeatureLimits = pgTable(
+  "paid_feature_limits",
+  {
+    group: text("limit_group").primaryKey(),
+    tokens: bigint("tokens", { mode: "number" }),
+    amount: doublePrecision("amount"),
+    currency: text("currency"),
+    usd: doublePrecision("usd"),
+    warnedMonth: text("warned_month"),
+    warnedPercent: integer("warned_percent").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    check(
+      "paid_feature_limits_group",
+      sql`${table.group} IN ('telegram', 'texts_and_calls', 'dictation', 'webhook_hooks', 'skill_proposals')`,
+    ),
+    check(
+      "paid_feature_limits_limit",
+      sql`(${table.tokens} IS NOT NULL AND ${table.tokens} > 0 AND ${table.usd} IS NULL AND ${table.amount} IS NULL AND ${table.currency} IS NULL) OR (${table.tokens} IS NULL AND ${table.usd} > 0 AND ${table.amount} > 0 AND ${table.currency} IS NOT NULL)`,
+    ),
+    check(
+      "paid_feature_limits_warned",
+      sql`${table.warnedPercent} IN (0, 80, 100) AND (${table.warnedMonth} IS NULL OR ${table.warnedMonth} ~ '^[0-9]{4}-[0-9]{2}$')`,
+    ),
+  ],
+);
+
+// What each Paid Feature used (FR-701): a text or a call at its estimated
+// cost before it is sent, corrected once the provider gives the price, and
+// each Model call as the AI Gateway records it. Kept 70 days, longer than
+// any month.
+export const paidFeatureUses = pgTable(
+  "paid_feature_uses",
+  {
+    id: text("id").primaryKey(),
+    feature: text("feature").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    tokens: bigint("tokens", { mode: "number" }).notNull().default(0),
+    usd: doublePrecision("usd").notNull().default(0),
+    /** Whether `usd` is still an estimate. */
+    estimated: boolean("estimated").notNull().default(false),
+  },
+  (table) => [
+    index("paid_feature_uses_feature_at").on(table.feature, table.at),
+    check(
+      "paid_feature_uses_feature",
+      sql`${table.feature} IN (${paidFeatureNames})`,
+    ),
+    check(
+      "paid_feature_uses_amounts",
+      sql`${table.tokens} >= 0 AND ${table.usd} >= 0`,
+    ),
+  ],
+);
+
+// The Owner's Telegram bot (Telegram PRD, FR-705 to FR-719; ADR 0042), beside
+// its Connection, which holds its token: the code to link with, as a hash;
+// the account offered, then linked; the Floor it talks to; and which update
+// is asked for next. Only `linked_user_id` in `linked_chat_id` is ever read.
+export const telegramBots = pgTable(
+  "telegram_bots",
+  {
+    connectionId: text("connection_id")
+      .primaryKey()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    nextUpdateId: bigint("next_update_id", { mode: "number" })
+      .notNull()
+      .default(0),
+    /** Messages dropped unread: not from the linked account (FR-707). */
+    ignored: integer("ignored").notNull().default(0),
+    codeHash: text("code_hash"),
+    codeExpiresAt: timestamp("code_expires_at", { withTimezone: true }),
+    codeTries: integer("code_tries").notNull().default(0),
+    offeredUserId: text("offered_user_id"),
+    offeredChatId: text("offered_chat_id"),
+    offeredName: text("offered_name"),
+    linkedUserId: text("linked_user_id"),
+    linkedChatId: text("linked_chat_id"),
+    linkedName: text("linked_name"),
+    linkedAt: timestamp("linked_at", { withTimezone: true }),
+    floorId: text("floor_id").references(() => floors.id),
+  },
+  (table) => [
+    check(
+      "telegram_bots_code",
+      sql`(${table.codeHash} IS NULL) = (${table.codeExpiresAt} IS NULL) AND ${table.codeTries} >= 0 AND ${table.ignored} >= 0`,
+    ),
+    check(
+      "telegram_bots_offered",
+      sql`(${table.offeredUserId} IS NULL) = (${table.offeredChatId} IS NULL) AND (${table.offeredUserId} IS NULL) = (${table.offeredName} IS NULL)`,
+    ),
+    check(
+      "telegram_bots_linked",
+      sql`(${table.linkedUserId} IS NULL) = (${table.linkedChatId} IS NULL) AND (${table.linkedUserId} IS NULL) = (${table.linkedAt} IS NULL) AND (${table.linkedUserId} IS NULL) = (${table.linkedName} IS NULL)`,
+    ),
+  ],
+);
+
+// The linked account's messages (FR-709): each kept, sealed, before Telegram
+// is told it was read, so a restart neither loses one nor acts on it twice.
+// Its text goes once it is acted on; the row stays a while, to know it by.
+export const telegramMessages = pgTable(
+  "telegram_messages",
+  {
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    updateId: bigint("update_id", { mode: "number" }).notNull(),
+    /** `received`, `acting` or `done`. */
+    state: text("state").notNull(),
+    /** Sealed with ENCRYPTION_KEY; null once acted on. */
+    text: text("text"),
+    /** The bot's message it replies to, if any. */
+    replyTo: bigint("reply_to", { mode: "number" }),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+    /** Whether it reached a Model, for the hourly limit (FR-718). */
+    reachedModel: boolean("reached_model").notNull().default(false),
+    /** The Manager chat's message it became, whose reply is owed. */
+    chatMessageId: bigint("chat_message_id", { mode: "number" }).references(
+      () => managerChatMessages.id,
+      { onDelete: "set null" },
+    ),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.updateId] }),
+    index("telegram_messages_chat").on(table.chatMessageId),
+    check(
+      "telegram_messages_state",
+      sql`${table.state} IN ('received', 'acting', 'done') AND (${table.state} = 'done' OR ${table.text} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// What the bot asked (FR-712, FR-713), by its message's id, so a reply to it
+// answers that question on the Floor that asked, whatever Floor is chosen.
+// `subject` is the Open Decision or round; `fingerprint` tells whether it is
+// still the same question.
+export const telegramQuestions = pgTable(
+  "telegram_questions",
+  {
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    messageId: bigint("message_id", { mode: "number" }).notNull(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    subject: text("subject").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    askedAt: timestamp("asked_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.connectionId, table.messageId] }),
+    index("telegram_questions_subject").on(
+      table.connectionId,
+      table.floorId,
+      table.subject,
+      table.fingerprint,
+    ),
+  ],
+);
+
+// Texts and calls (their PRD, FR-720 to FR-738; ADR 0043), one row beside the
+// Twilio Connection: the Owner's number, sealed, and the code that confirms
+// it; the Phone PIN, as a hash; which kinds of Notice may ring, after how
+// long, and how often a day; and what a text and a minute's call cost.
+export const phoneSettings = pgTable(
+  "phone_settings",
+  {
+    connectionId: text("connection_id")
+      .primaryKey()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    number: text("number"),
+    /** The number's last three digits, all of it that is ever shown. */
+    numberHint: text("number_hint"),
+    numberConfirmedAt: timestamp("number_confirmed_at", {
+      withTimezone: true,
+    }),
+    codeHash: text("code_hash"),
+    codeExpiresAt: timestamp("code_expires_at", { withTimezone: true }),
+    codeTries: integer("code_tries").notNull().default(0),
+    pinHash: text("pin_hash"),
+    callKinds: text("call_kinds").array().notNull().default([]),
+    waitMinutes: integer("wait_minutes").notNull().default(15),
+    callsPerDay: integer("calls_per_day").notNull().default(5),
+    textsPerDay: integer("texts_per_day").notNull().default(20),
+    textPriceUsd: doublePrecision("text_price_usd"),
+    callMinutePriceUsd: doublePrecision("call_minute_price_usd"),
+  },
+  (table) => [
+    check(
+      "phone_settings_number",
+      sql`(${table.number} IS NULL) = (${table.numberHint} IS NULL) AND (${table.number} IS NULL OR (${table.number} LIKE 'aio1:%' AND ${table.numberHint} ~ '^[0-9]{3}$')) AND (${table.numberConfirmedAt} IS NULL OR ${table.number} IS NOT NULL)`,
+    ),
+    check(
+      "phone_settings_code",
+      sql`(${table.codeHash} IS NULL) = (${table.codeExpiresAt} IS NULL) AND ${table.codeTries} >= 0`,
+    ),
+    check(
+      "phone_settings_kinds",
+      sql`${table.callKinds} <@ ARRAY['failed_deployments', 'production_errors', 'questions', 'other_actions']`,
+    ),
+    check(
+      "phone_settings_limits",
+      sql`${table.waitMinutes} BETWEEN 0 AND 240 AND ${table.callsPerDay} BETWEEN 0 AND 50 AND ${table.textsPerDay} BETWEEN 0 AND 200`,
+    ),
+    check(
+      "phone_settings_prices",
+      sql`(${table.textPriceUsd} IS NULL OR ${table.textPriceUsd} > 0) AND (${table.callMinutePriceUsd} IS NULL OR ${table.callMinutePriceUsd} > 0)`,
+    ),
+  ],
+);
+
+// The Notices that may ring the Owner (FR-725 to FR-728): when each is due,
+// how often it rang, and whether it is finished with. One never rings again
+// after its second call.
+export const phoneWaits = pgTable(
+  "phone_waits",
+  {
+    noticeId: text("notice_id")
+      .primaryKey()
+      .references(() => notices.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    calls: integer("calls").notNull().default(0),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("phone_waits_due")
+      .on(table.dueAt)
+      .where(sql`${table.doneAt} IS NULL`),
+    check("phone_waits_calls", sql`${table.calls} BETWEEN 0 AND 2`),
+  ],
+);
+
+// Each call AI Office placed (FR-729 to FR-736). `address_hash` is of the
+// address made for it, `step` of how many of Twilio's requests it took, so a
+// request sent again is refused; `heard` is an answer not accepted yet,
+// sealed, gone when the call ends. Never the PIN, nor what was said.
+export const phoneCalls = pgTable(
+  "phone_calls",
+  {
+    id: text("id").primaryKey(),
+    connectionId: text("connection_id")
+      .notNull()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    addressHash: text("address_hash").notNull().unique(),
+    sid: text("sid"),
+    noticeIds: text("notice_ids").array().notNull(),
+    /** Whether it may ask, or only tells (FR-736). */
+    asks: boolean("asks").notNull(),
+    state: text("state").notNull(),
+    step: integer("step").notNull().default(0),
+    pinTries: integer("pin_tries").notNull().default(0),
+    pinPassed: boolean("pin_passed").notNull().default(false),
+    /** The question being asked: its Floor, issue and what it asked. */
+    question: jsonb("question"),
+    heard: text("heard"),
+    result: text("result"),
+    useId: text("use_id"),
+    deliveryId: text("delivery_id"),
+    placedAt: timestamp("placed_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("phone_calls_placed").on(table.placedAt),
+    uniqueIndex("phone_calls_one_going")
+      .on(table.connectionId)
+      .where(sql`${table.endedAt} IS NULL`),
+    check(
+      "phone_calls_state",
+      sql`${table.state} IN ('placed', 'pin', 'asking', 'confirming', 'ended') AND (${table.state} = 'ended') = (${table.endedAt} IS NOT NULL)`,
+    ),
+    check(
+      "phone_calls_counts",
+      sql`${table.step} >= 0 AND ${table.pinTries} BETWEEN 0 AND 3`,
+    ),
+    check(
+      "phone_calls_heard",
+      sql`${table.heard} IS NULL OR (${table.heard} LIKE 'aio1:%' AND ${table.pinPassed} AND ${table.endedAt} IS NULL)`,
+    ),
+  ],
+);
+
+// The weekly run's second part (Skill Proposals PRD, FR-757 to FR-765), as
+// `correction_runs` is its first's: each run's outcome, and its tokens.
+export const skillProposalRuns = pgTable(
+  "skill_proposal_runs",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    outcome: text("outcome").notNull(),
+    reason: text("reason").notNull().default(""),
+    proposed: boolean("proposed").notNull().default(false),
+    tokens: bigint("tokens", { mode: "number" }).notNull().default(0),
+  },
+  (table) => [
+    index("skill_proposal_runs_floor").on(table.floorId, table.id),
+    check(
+      "skill_proposal_runs_outcome",
+      sql`${table.outcome} IN ('running', 'finished', 'skipped', 'failed') AND (${table.outcome} = 'running') = (${table.finishedAt} IS NULL)`,
+    ),
+    check("skill_proposal_runs_tokens", sql`${table.tokens} >= 0`),
+  ],
+);
+
+// Skill Proposals (FR-760 to FR-763): one `SKILL.md` under `.agents/skills/`,
+// new or changed, which waits (`proposed`) until the Owner opens it as a pull
+// request (`opened`) or rejects it, with the merged issues it came from.
+export const skillProposals = pgTable(
+  "skill_proposals",
+  {
+    id: bigint("id", { mode: "number" })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id),
+    name: text("name").notNull(),
+    description: text("description").notNull(),
+    content: text("content").notNull(),
+    /** The Skill's text it changes, as it was read; null for a new one. */
+    before: text("before"),
+    status: text("status").notNull().default("proposed"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    pullRequest: integer("pull_request"),
+    url: text("url"),
+  },
+  (table) => [
+    index("skill_proposals_floor").on(table.floorId, table.status),
+    uniqueIndex("skill_proposals_waiting")
+      .on(table.floorId, table.name)
+      .where(sql`${table.status} = 'proposed'`),
+    check(
+      "skill_proposals_name",
+      sql`${table.name} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(${table.name}) <= 64`,
+    ),
+    check(
+      "skill_proposals_content",
+      sql`length(${table.content}) BETWEEN 1 AND 20000`,
+    ),
+    check(
+      "skill_proposals_status",
+      sql`${table.status} IN ('proposed', 'opened', 'rejected') AND (${table.status} = 'proposed') = (${table.decidedAt} IS NULL) AND (${table.status} = 'opened') = (${table.pullRequest} IS NOT NULL AND ${table.url} IS NOT NULL)`,
+    ),
+  ],
+);
+
+export const skillProposalIssues = pgTable(
+  "skill_proposal_issues",
+  {
+    proposalId: bigint("proposal_id", { mode: "number" })
+      .notNull()
+      .references(() => skillProposals.id, { onDelete: "cascade" }),
+    issue: integer("issue").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.proposalId, table.issue] }),
+    check("skill_proposal_issues_issue", sql`${table.issue} > 0`),
   ],
 );

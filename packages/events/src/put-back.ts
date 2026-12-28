@@ -102,6 +102,9 @@ const rules: readonly Rule[] = [
   // Where a copy of everything goes needs a fresh proof of the Owner (Backups
   // PRD), which only its own page asks for.
   { scope: "office", key: /^backups\./, to: "unsupported" },
+  // Turning one on can cost money and needs a limit (Paid Features PRD,
+  // FR-699), which only its own card asks for.
+  { scope: "office", key: /^paidFeatures\./, to: "unsupported" },
   { scope: "office", key: /^tokenCaps\.(?<field>.+)$/, to: "officeTokenCaps" },
   { scope: "office", key: /^(?<field>headroomCheck)$/, to: "headroomCheck" },
   { scope: "office", key: /^spendCaps\.(?<field>.+)$/, to: "officeSpendCaps" },

@@ -287,6 +287,12 @@ export const officeSettingsCatalogue: readonly CataloguedSetting[] = [
   on(general, "currency", "Currency", "What estimated costs are shown in."),
   on(
     general,
+    "paid-features",
+    "Paid Features",
+    "The features that can cost money: each one's switch and monthly limit.",
+  ),
+  on(
+    general,
     "seasonal-events",
     "Seasonal events",
     "Decorations in the Office through the year.",

@@ -35,6 +35,7 @@ const configuration: Configuration = {
     tokenCaps: { daily: 5_000_000, monthly: 100_000_000 },
     spendCaps: [],
     spendUnpricedModels: false,
+    paidFeaturesOn: [],
     retention: {
       requestBodiesDays: 7,
       requestMetadataDays: 90,
