@@ -1,3 +1,9 @@
+## [2.21.1](https://github.com/adrianeyre/ai-office/compare/v2.21.0...v2.21.1) (2026-12-28)
+
+### Performance Improvements
+
+* **issues:** sort 10,000 titles with one collator ([7dbb837](https://github.com/adrianeyre/ai-office/commit/7dbb83753d023bc551b341e4c3fc407ac9f36b75))
+
 ## [2.21.0](https://github.com/adrianeyre/ai-office/compare/v2.20.0...v2.21.0) (2026-12-28)
 
 ### Features

@@ -212,6 +212,10 @@ export function groupOrder(a: Placed, b: Placed): number {
   }
 }
 
+// One for every comparison: `localeCompare` would make its own each time,
+// which 10,000 titles notice (FR-796).
+const inWords = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+
 /** What a column sorts by; null comes last, whichever way it sorts. */
 export type SortKey = string | number | null;
 
@@ -226,9 +230,6 @@ export const compareKeys = (
   const order =
     typeof a === "number" && typeof b === "number"
       ? a - b
-      : String(a).localeCompare(String(b), "en", {
-          sensitivity: "base",
-          numeric: true,
-        });
+      : inWords.compare(String(a), String(b));
   return descending ? -order : order;
 };
