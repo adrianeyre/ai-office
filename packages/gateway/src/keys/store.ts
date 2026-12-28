@@ -50,6 +50,11 @@ export interface GatewayKeyRecord {
    * (ADR 0013); absent is off.
    */
   readonly browserAccess?: KeyBrowserAccess | undefined;
+  /**
+   * Whether an Owner tool's key looks its MCP tools up when there are many
+   * (FR-774); absent is off.
+   */
+  readonly lookUpTools?: boolean | undefined;
 }
 
 export interface GatewayKeyStore {
@@ -96,6 +101,7 @@ export interface GatewayKeyStore {
       readonly tokenCaps?: KeyTokenCaps | undefined;
       readonly aiProviders?: KeyAiProviders | undefined;
       readonly browserAccess?: KeyBrowserAccess | undefined;
+      readonly lookUpTools?: boolean | undefined;
     },
   ): Promise<GatewayKeyRecord | "name_taken" | undefined>;
 }

@@ -875,6 +875,12 @@ export async function startOffice(
     fetch: upstream.fetch,
     publicUrl: config.publicUrl,
     redactor,
+    toolSearch: {
+      on: async () => (await officeSettings.toolSearchSettings()).lookUpTools,
+      agents: workingAgents,
+      defaultModels: () => aiProviders.defaultModels(),
+      contextWindow,
+    },
     // An Agent's call is screened like any of its tool calls (FR-296):
     // by AI Office's rules, and the Decision Model while it is on.
     screen: async ({ agentId, floorId, name, args }) => {
@@ -916,7 +922,16 @@ export async function startOffice(
     ]);
     return key === undefined
       ? undefined
-      : { url, key, ...(serves === null ? {} : { mcp: serves }) };
+      : {
+          url,
+          key,
+          ...(serves === null
+            ? {}
+            : {
+                mcp: serves,
+                lookUpTools: serves === "use" && (await mcp.looksUp(agentId)),
+              }),
+        };
   };
   // AI Office's tool-call screen, which Agents' sandboxes ask through the
   // Gateway before each call runs (FR-17, P1-8): each sandbox session,

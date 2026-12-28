@@ -2246,6 +2246,7 @@ export {
   mcpLivePath,
   mcpMaxResultBytesSchema,
   mcpNewAuthSchema,
+  mcpGivenSchema,
   mcpOverviewSchema,
   mcpPath,
   mcpRefusalNames,
@@ -2293,6 +2294,7 @@ export {
   type McpFix,
   type McpLiveMessage,
   type McpNewAuth,
+  type McpGiven,
   type McpOverview,
   type McpRefusal,
   type McpServer,
@@ -2771,3 +2773,17 @@ export {
   type IssuesPlace,
   type WorkState,
 } from "./issues.ts";
+export {
+  aboutToolTokens,
+  assumedContextWindow,
+  defaultToolSearchSettings,
+  findToolsTool,
+  maxFoundTools,
+  toolsGiven,
+  toolsGivenAs,
+  toolSearchLabel,
+  toolSearchSettingsSchema,
+  useToolTool,
+  type ToolsGivenAs,
+  type ToolSearchSettings,
+} from "./tool-search.ts";

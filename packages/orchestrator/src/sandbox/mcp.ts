@@ -44,9 +44,14 @@ export const claudeOfficeMcp = (gatewayUrl: string) => ({
 /**
  * Codex's configuration overrides for it (`-c`). Its calls are approved
  * here because the Gateway decides them: a tool that needs the Owner asks
- * the Owner.
+ * the Owner. Codex looks every MCP tool up, however few there are, unless
+ * told to leave none for later: so it is, but for `lookUpTools` (Tool
+ * search PRD, FR-768).
  */
-export const codexOfficeMcp = (gatewayUrl: string): string[] => {
+export const codexOfficeMcp = (
+  gatewayUrl: string,
+  lookUpTools: boolean,
+): string[] => {
   const server = `mcp_servers.${officeMcpServer}`;
   return [
     `${server}.url="${mcpUrl(gatewayUrl)}"`,
@@ -54,6 +59,7 @@ export const codexOfficeMcp = (gatewayUrl: string): string[] => {
     `${server}.default_tools_approval_mode="approve"`,
     `${server}.startup_timeout_sec=${String(mcpListTimeoutMs / 1000)}`,
     `${server}.tool_timeout_sec=${String(mcpToolTimeoutMs / 1000)}`,
+    ...(lookUpTools ? [] : [`${server}.omit_tools_from=["deferred"]`]),
   ];
 };
 

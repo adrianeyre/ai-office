@@ -388,6 +388,7 @@ describe("a Floor's wall board panel", () => {
       ["Screenshots", "/floors/web-shop/pull-requests/12"],
       ["Open preview", "/floors/web-shop/pull-requests/12/preview"],
       ["#9", issueUrl(9)],
+      ["All issues", "/issues?floor=web-shop"],
     ]);
     // Each stage in its colour, from the palette.
     expect(inProgress.getByText("Review").className).toContain(

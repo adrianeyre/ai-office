@@ -1,4 +1,6 @@
 import {
+  findToolsTool,
+  useToolTool,
   effortsOf,
   maxChatToolUses,
   type ManagerChatToolUse,
@@ -81,6 +83,9 @@ export const claudeSessionTools = [
   "WebFetch",
 ] as const;
 
+/** Claude Code's tool that looks other tools up (Tool search PRD, FR-767). */
+const claudeToolSearch = "ToolSearch";
+
 /**
  * What Claude Code may use without asking: everything else is denied
  * (`dontAsk`). Its file tools read the clone, its working directory, and
@@ -151,6 +156,8 @@ export interface SessionCommand {
    * told of the Gateway's MCP address.
    */
   readonly mcpGatewayUrl?: string;
+  /** Whether the tool looks the Gateway's tools up (Tool search PRD). */
+  readonly lookUpTools?: boolean;
 }
 
 /** The effort, if the Manager's AI Provider takes it. */
@@ -165,6 +172,11 @@ const effortOf = (command: SessionCommand): string | undefined =>
 export function claudeSessionArgs(command: SessionCommand): string[] {
   const effort = claudeEfforts.find((level) => level === effortOf(command));
   const { session } = command;
+  // Not among its tools, every MCP tool would be described at once.
+  const search =
+    command.mcpGatewayUrl !== undefined && command.lookUpTools === true
+      ? [claudeToolSearch]
+      : [];
   return [
     "--print",
     "--verbose",
@@ -177,9 +189,10 @@ export function claudeSessionArgs(command: SessionCommand): string[] {
     "--system-prompt",
     command.system,
     "--tools",
-    claudeSessionTools.join(","),
+    [...claudeSessionTools, ...search].join(","),
     "--allowedTools",
     ...claudeAllowedTools,
+    ...search,
     // Every tool the Gateway lists: it decides each call itself.
     ...(command.mcpGatewayUrl === undefined ? [] : [`mcp__${officeMcpServer}`]),
     "--disallowedTools",
@@ -230,7 +243,7 @@ export function codexSessionArgs(
       `mcp_servers.${repositoryToolsServer}.args=${JSON.stringify(repositoryToolsCommand.args)}`,
       ...(command.mcpGatewayUrl === undefined
         ? []
-        : codexOfficeMcp(command.mcpGatewayUrl)),
+        : codexOfficeMcp(command.mcpGatewayUrl, command.lookUpTools === true)),
       ...codexProviderConfig(baseUrl),
       ...(effort === undefined ? [] : [`model_reasoning_effort="${effort}"`]),
     ].flatMap((value) => ["-c", value]),
@@ -305,6 +318,8 @@ export function claudeToolSummary(
       return toolUse(name, `${stringOf(input["pattern"]) ?? ""}${where}`);
     case "WebSearch":
       return toolUse(name, stringOf(input["query"]) ?? "");
+    case claudeToolSearch:
+      return toolUse("Find tools", stringOf(input["query"]) ?? "");
     case "WebFetch":
       return toolUse(name, stringOf(input["url"]) ?? "");
     case "Bash":
@@ -316,7 +331,10 @@ export function claudeToolSummary(
             input,
           )
         : name.startsWith(`mcp__${officeMcpServer}__`)
-          ? officeToolSummary(name.slice(`mcp__${officeMcpServer}__`.length))
+          ? officeToolSummary(
+              name.slice(`mcp__${officeMcpServer}__`.length),
+              input,
+            )
           : toolUse(name, path === undefined ? "" : repositoryPath(path));
   }
 }
@@ -325,7 +343,16 @@ export function claudeToolSummary(
  * An MCP Server's tool, by its server: `slack__send_message`. What it was
  * used with is in the server's history, redacted, and not here.
  */
-const officeToolSummary = (tool: string): ManagerChatToolUse => {
+const officeToolSummary = (
+  called: string,
+  input: Readonly<Record<string, unknown>>,
+): ManagerChatToolUse => {
+  // Through the Gateway's own search, the tool it names (FR-772).
+  const tool =
+    called === useToolTool ? (stringOf(input["name"]) ?? called) : called;
+  if (tool === findToolsTool) {
+    return toolUse("Find tools", stringOf(input["words"]) ?? "");
+  }
   const [server = "", ...rest] = tool.split("__");
   return rest.length === 0
     ? toolUse(tool, "")
@@ -443,25 +470,24 @@ export function codexSessionEvent(text: string): SessionEvent {
         return {
           tools: [toolUse("WebSearch", stringOf(item["query"]) ?? "")],
         };
-      case "mcp_tool_call":
+      case "mcp_tool_call": {
+        const args =
+          typeof item["arguments"] === "object" && item["arguments"] !== null
+            ? (item["arguments"] as Record<string, unknown>)
+            : {};
         return {
           tools: [
             item["server"] === repositoryToolsServer
-              ? repositoryToolSummary(
-                  stringOf(item["tool"]) ?? "",
-                  typeof item["arguments"] === "object" &&
-                    item["arguments"] !== null
-                    ? (item["arguments"] as Record<string, unknown>)
-                    : {},
-                )
+              ? repositoryToolSummary(stringOf(item["tool"]) ?? "", args)
               : item["server"] === officeMcpServer
-                ? officeToolSummary(stringOf(item["tool"]) ?? "Tool")
+                ? officeToolSummary(stringOf(item["tool"]) ?? "Tool", args)
                 : toolUse(
                     stringOf(item["tool"]) ?? "Tool",
                     stringOf(item["server"]) ?? "",
                   ),
           ],
         };
+      }
       case "file_change": {
         const changes = Array.isArray(item["changes"]) ? item["changes"] : [];
         return {

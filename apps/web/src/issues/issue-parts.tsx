@@ -83,7 +83,12 @@ export function IssueLinks({
   className?: string;
 }) {
   const { liveView, pullRequest, preview, branch, plan, notices } = row.links;
-  const about = <span className="sr-only"> of issue #{String(row.issue)}</span>;
+  const about = (
+    <>
+      {" "}
+      <span className="sr-only">of issue #{String(row.issue)}</span>
+    </>
+  );
   const links: [string, ReactNode][] = [];
   if (pullRequest !== null) {
     links.push(
@@ -206,7 +211,12 @@ export function ChooseButtons({
   if (!mayChoose(row)) {
     return null;
   }
-  const about = {" "}<span className="sr-only">for #{String(row.issue)}</span>;
+  const about = (
+    <>
+      {" "}
+      <span className="sr-only">for #{String(row.issue)}</span>
+    </>
+  );
   return (
     <div className="flex flex-wrap gap-1.5">
       <Button type="button" size="sm" variant="outline" onClick={onPick}>

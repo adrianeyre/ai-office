@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Asked for by the Owner; the details are proposed; not built |
+| **Status** | Built: issues #279 to #281 (2026-12-28) |
 | **Label** | `prd:tool-search` |
 | **Date** | 2026-12-28 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

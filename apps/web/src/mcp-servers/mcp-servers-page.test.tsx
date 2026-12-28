@@ -768,6 +768,38 @@ describe("the MCP Servers page", () => {
     ).toHaveProperty("checked", true);
   });
 
+  it("shows about how many tokens tools take, and how each Agent is given them (FR-766)", async () => {
+    stubMedia((query) => query.includes("max-width: 599px"));
+    const { office, ids, callers } = smallMcpOffice();
+    const slack = office.servers.find(({ server }) => server.id === ids.slack);
+    if (slack !== undefined) {
+      slack.server = { ...slack.server, toolTokens: 23_456 };
+    }
+    const { user } = show(office);
+    const table = await screen.findByTestId("mcp-table");
+    const row = (selector: string) => table.querySelector(selector);
+    expect(row(`[data-server-row="${ids.slack}"]`)?.textContent).toContain(
+      "about 23,456 tokens to describe",
+    );
+    expect(
+      row(`[data-caller-row="${mcpCallerKey(callers.ada)}"]`)?.textContent,
+    ).toMatch(/\d+ tools, about 2\d,\d{3} tokens, looked up when needed/);
+    expect(table.textContent).toContain("given whole");
+    await user.click(
+      within(table).getByRole("button", { name: "Slack's details" }),
+    );
+    expect(
+      within(table).getByText(/Describing its tools takes about 23,456 tokens/)
+        .textContent,
+    ).toMatch(/Of the \d+ who may use it, \d+ looks? tools up/);
+    await user.click(
+      within(table).getByRole("button", { name: "Ada's MCP Servers" }),
+    );
+    expect(
+      within(table).getByText(/^Its tools: .*looked up when needed\.$/),
+    ).toBeDefined();
+  });
+
   it("finds names, collapses Floors, and moves among the nodes with the arrows", async () => {
     const { office } = smallMcpOffice();
     const { user } = show(office);

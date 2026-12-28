@@ -1,5 +1,5 @@
--- from: cc954aae9c1b912b80088bfe9384e4c0a93c0dda828fbf92d29cab60ca92ed78
--- to: 4607d06658ed7ccb68e1c20b06c1072ed9f2077f79ab9f1459d02b577bac9a77
+-- from: 3e0d98916a388d0efa319aefc29dcdd268ce47b41662fdf05683205752aa87b5
+-- to: 39647726dd449971492ebcd8fed49123abc2620977d30334d916242bb67f6f47
 -- The Issues page (its PRD, #287, #291): AI Office's own copy of each Floor's
 -- issues with how far they have been read, and the Agent the Owner chose for
 -- an issue. All start empty: the issues are read from GitHub at the next

@@ -1,14 +1,17 @@
 import {
   mcpErrorKinds,
   mcpErrorWords,
+  mcpCallerKey,
   mcpCatalogueEntry,
   mcpRefusalNames,
   mcpServerStateNames,
   type McpAccess,
   type McpCall,
   type McpCaller,
+  type McpCallerRef,
   type McpCategory,
   type McpErrorKind,
+  type McpOverview,
   type McpServer,
   type McpServerState,
 } from "@ai-office/shared";
@@ -48,6 +51,8 @@ import {
 
 import { Badge, type BadgeTone } from "@/components/ui/badge.tsx";
 import { cn } from "@/lib/utils.ts";
+
+import { formatTokens } from "../token-caps.tsx";
 
 // How servers, callers and states look on the MCP Servers page: each state
 // has its own colour, icon and words (FR-299), so none is told by its
@@ -236,6 +241,23 @@ export const tookText = (ms: number): string =>
 
 export const plural = (count: number, one: string, many = `${one}s`): string =>
   `${String(count)} ${count === 1 ? one : many}`;
+
+/** "about 12,300 tokens": what describing tools takes (Tool search PRD). */
+export const aboutTokensText = (tokens: number): string =>
+  `about ${formatTokens(tokens)} ${tokens === 1 ? "token" : "tokens"}`;
+
+/** How a caller is given its tools, or undefined where it may use none. */
+export function givenText(
+  overview: McpOverview,
+  caller: McpCallerRef,
+): string | undefined {
+  const given = overview.given.find(
+    (each) => mcpCallerKey(each.caller) === mcpCallerKey(caller),
+  );
+  return given === undefined || given.tools === 0
+    ? undefined
+    : `${plural(given.tools, "tool")}, ${aboutTokensText(given.tokens)}, ${given.given === "looked_up" ? "looked up when needed" : "given whole"}`;
+}
 
 /** "Ada", "Ada and Grace", "Ada, Grace and 3 more". */
 export function namesText(names: readonly string[], most = 4): string {

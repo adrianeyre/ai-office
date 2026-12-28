@@ -134,6 +134,8 @@ export function codexOverrides(
   effort: string | undefined,
   /** The Gateway's URL, for an Agent allowed an MCP Server (FR-294). */
   mcpGatewayUrl?: string,
+  /** Whether Codex looks the Gateway's tools up (FR-768). */
+  lookUpTools = false,
 ): string {
   const provider = `model_providers.${codexProviderId}`;
   const headers = Object.entries({
@@ -153,7 +155,9 @@ export function codexOverrides(
       `${provider}.env_http_headers={ ${headers} }`,
       ...(effort === undefined ? [] : [`model_reasoning_effort="${effort}"`]),
       ...codexRepositoryConfig,
-      ...(mcpGatewayUrl === undefined ? [] : codexOfficeMcp(mcpGatewayUrl)),
+      ...(mcpGatewayUrl === undefined
+        ? []
+        : codexOfficeMcp(mcpGatewayUrl, lookUpTools)),
     ].map((override) => `-c ${shellQuote(override)}`),
     // The URL from the sandbox's environment, as the shell expands it.
     `-c "${provider}.base_url=\\"$OPENAI_BASE_URL\\""`,
@@ -164,10 +168,11 @@ export function codexOverrides(
 function codexTool(
   agent: ToolAgent,
   mcpGatewayUrl: string | undefined,
+  lookUpTools: boolean | undefined,
 ): AgentProvider {
   // The effort goes in the overrides: Sandcastle's own takes no `minimal`.
   const inner = codex(agent.model, { captureSessions: false });
-  const overrides = codexOverrides(effortOf(agent), mcpGatewayUrl);
+  const overrides = codexOverrides(effortOf(agent), mcpGatewayUrl, lookUpTools);
   return {
     ...inner,
     buildPrintCommand: (options) => {
@@ -350,7 +355,7 @@ export function agentToolSetup(
       return {
         tool,
         environment: codexModelEnvironment(access, attribution),
-        provider: codexTool(agent, mcpGatewayUrl),
+        provider: codexTool(agent, mcpGatewayUrl, access.lookUpTools),
         screensBeforeCalls: false,
       };
     case "opencode":

@@ -381,6 +381,7 @@ describe("the app layout", () => {
       "/general-settings",
       "/overview",
       "/",
+      "/issues",
       "/notices",
       "/activity",
       "/terminal",
