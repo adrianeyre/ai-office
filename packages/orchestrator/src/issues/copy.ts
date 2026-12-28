@@ -31,10 +31,11 @@ export interface IssueCopy {
   /** Why a Floor's last reading failed; undefined when it did not. */
   problem(floorId: string): string | undefined;
   /**
-   * Has a Floor's changes read soon, as a webhook asks, or the one issue it
-   * names: one deleted on GitHub is among no changes.
+   * Has a Floor's changes read soon, as a webhook asks. One deleted on GitHub,
+   * or moved to another repository, is among no changes: when one is `gone`,
+   * every issue is read, to see which.
    */
-  trigger(floorId: string, issue?: number): void;
+  trigger(floorId: string, how?: { readonly gone?: boolean }): void;
   start(): void;
   stop(): Promise<void>;
 }
@@ -178,13 +179,14 @@ export function createIssueCopy(options: IssueCopyOptions): IssueCopy {
     return next;
   };
 
-  const readFloor = (floor: FloorRecord): Promise<void> =>
+  const readFloor = (floor: FloorRecord, whole: boolean): Promise<void> =>
     inTurn(floor.id, async () => {
       const at = now();
       try {
         const reads = await store.reads(floor.id);
         const owner = await options.ownerLogin();
         const all =
+          whole ||
           reads === undefined ||
           at.getTime() - reads.allReadAt.getTime() >= allEveryMs ||
           (readFor.has(floor.id) && readFor.get(floor.id) !== owner);
@@ -244,7 +246,7 @@ export function createIssueCopy(options: IssueCopyOptions): IssueCopy {
     redactedAt = revision;
   };
 
-  const refresh = async (floorId?: string): Promise<void> => {
+  const refresh = async (floorId?: string, whole = false): Promise<void> => {
     await redactAgain().catch((error: unknown) => options.onError?.(error));
     const each = (await floors.list()).filter(
       ({ id }) => floorId === undefined || id === floorId,
@@ -254,7 +256,7 @@ export function createIssueCopy(options: IssueCopyOptions): IssueCopy {
     await Promise.all(
       Array.from({ length: 4 }, async () => {
         for (let next = waiting.shift(); next; next = waiting.shift()) {
-          await readFloor(next);
+          await readFloor(next, whole);
         }
       }),
     );
@@ -317,15 +319,13 @@ export function createIssueCopy(options: IssueCopyOptions): IssueCopy {
 
   let unsubscribe: (() => void) | undefined;
   return {
-    refresh,
+    refresh: (floorId) => refresh(floorId),
     refreshIssue,
     problem: (floorId) => problems.get(floorId),
-    trigger(floorId, issue) {
-      if (issue === undefined) {
-        readSoon(floorId, () => refresh(floorId));
-      } else {
-        issueSoon(floorId, issue);
-      }
+    trigger(floorId, { gone = false } = {}) {
+      readSoon(gone ? `${floorId}, all` : floorId, () =>
+        refresh(floorId, gone),
+      );
     },
     start() {
       if (running) {

@@ -48,8 +48,6 @@ export interface WebhookPayload {
   readonly repository?: string;
   /** The label a `labeled`, `unlabeled` or `label` event is about. */
   readonly label?: string;
-  /** The number of the issue an `issues` event is about. */
-  readonly issue?: number;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -90,13 +88,10 @@ export function parseWebhookPayload(
   const action = stringAt(parsed, "action");
   const repository = stringAt(parsed, "repository", "full_name");
   const label = stringAt(parsed, "label", "name");
-  const about = parsed["issue"];
-  const issue = isRecord(about) ? about["number"] : undefined;
   return {
     ...(action === undefined ? {} : { action }),
     ...(repository === undefined ? {} : { repository }),
     ...(label === undefined ? {} : { label }),
-    ...(Number.isSafeInteger(issue) ? { issue: issue as number } : {}),
   };
 }
 

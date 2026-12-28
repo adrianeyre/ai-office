@@ -66,12 +66,23 @@ async function setUp(
   const ran: { issue: number; agentId: string | null }[] = [];
   const running = new Map<number, (outcome: "finished" | "requeued") => void>();
   const capped: string[] = [];
+  // What holds work whoever it is for: how many sandboxes may run, and the
+  // gate that Work Hours and the Headroom Check are.
+  const limits = { sandboxes: 3, held: false, looks: 0 };
   const makeQueue = (): WorkQueue =>
     createWorkQueue({
       store: work,
       agents: stores.agents,
       events,
-      limit: () => Promise.resolve(3),
+      limit: () => {
+        limits.looks += 1;
+        return Promise.resolve(limits.sandboxes);
+      },
+      gate: () => ({
+        check: () => Promise.resolve(limits.held ? "wait" : "start"),
+        started: () => Promise.resolve(),
+        end: () => Promise.resolve(),
+      }),
       pausedAgents: () => capped,
       assignedAgent: (item) => lookup.of(item),
       execute: (item, signal) =>
@@ -134,6 +145,7 @@ async function setUp(
     elsewhere,
     ran,
     capped,
+    limits,
     turns,
     handOver,
     giveIssue,
@@ -317,6 +329,46 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
         type: "issue.agent_choice_removed",
         by: "owner",
       });
+      await setup.queue().stop();
+    },
+  ],
+  [
+    "starts nothing past the sandbox limit, Work Hours or the Headroom Check",
+    async (setup) => {
+      const { ada, ben, assigned, limits } = setup;
+      // Two looks for work: the first has ended once the second begins.
+      const looked = async () => {
+        for (let look = 0; look < 2; look += 1) {
+          const before = limits.looks;
+          setup.queue().wake();
+          await vi.waitFor(() => {
+            expect(limits.looks).toBeGreaterThan(before);
+          });
+        }
+      };
+      const [first, second] = [
+        setup.open(["needs-work"]),
+        setup.open(["needs-work"]),
+      ];
+      limits.sandboxes = 1;
+      await setup.enqueue(first);
+      await setup.ranAs([[first, ada]]);
+      // Ben is free, and there is no sandbox for them.
+      await assigned.choose("web-shop", second, ben.id);
+      await setup.enqueue(second);
+      await looked();
+      expect(setup.ran).toHaveLength(1);
+      // Now there is one, and the gate holds what has not started.
+      limits.held = true;
+      limits.sandboxes = 3;
+      await looked();
+      expect(setup.ran).toHaveLength(1);
+      limits.held = false;
+      setup.queue().wake();
+      await setup.ranAs([
+        [first, ada],
+        [second, ben],
+      ]);
       await setup.queue().stop();
     },
   ],

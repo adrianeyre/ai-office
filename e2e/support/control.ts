@@ -54,6 +54,11 @@ export type ControlRequest =
   | { readonly command: "pollIntake" }
   /** The tasks Agents were given so far, oldest first. */
   | { readonly command: "sandboxTasks" }
+  /**
+   * From now on each task runs until its work is handed over, or the server
+   * stops, rather than failing at once.
+   */
+  | { readonly command: "holdSandboxes" }
   /** The prompt an Agent's latest task on an issue was given. */
   | {
       readonly command: "sandboxPrompt";

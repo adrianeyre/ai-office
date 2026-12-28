@@ -452,7 +452,10 @@ export function IssuesPage({ place, choose, onPlace }: IssuesPageProps) {
       ? rowKey({ floorId: picking.floorId, issue: picking.issues[0] ?? 0 })
       : undefined,
   );
-  const groups = steady ?? data?.groups;
+  // What is looked for is not in every group: only those it is in are shown.
+  const groups = (steady ?? data?.groups)?.filter(
+    ({ count, issues }) => !looking || count > 0 || issues.length > 0,
+  );
 
   const [ticked, setTicked] = useState<Ticked>();
   const [busy, setBusy] = useState<string>();
@@ -666,7 +669,13 @@ export function IssuesPage({ place, choose, onPlace }: IssuesPageProps) {
           onFocus={onFocus}
           onBlur={onBlur}
         >
+          {groups?.length === 0 && (
+            <p className="rounded-xl border bg-card p-4 text-sm">
+              No issue matches. Search for something else, or clear the filters.
+            </p>
+          )}
           {listProps !== undefined &&
+            listProps.groups.length > 0 &&
             (phone ? (
               <IssueCards {...listProps} />
             ) : (

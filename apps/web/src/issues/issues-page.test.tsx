@@ -448,6 +448,18 @@ describe("the Issues page", () => {
     expect(screen.getByLabelText<HTMLSelectElement>("Label").value).toBe("1.0");
   });
 
+  it("shows only the groups that what is looked for is in, and says when it is in none", async () => {
+    const { state } = stubServer();
+    state.list = () => issueList([fresh]);
+    renderAt("/issues?floor=web-shop&q=checkout");
+    await group(/^Not started/);
+    expect(screen.queryByRole("button", { name: /^Working now/ })).toBeNull();
+    state.list = () => issueList([]);
+    cleanup();
+    renderAt("/issues?floor=web-shop&q=nothing");
+    expect(await screen.findByText(/^No issue matches/)).toBeTruthy();
+  });
+
   it("remembers the last Floor in this browser, and that it was All Floors", async () => {
     stubServer();
     const router = renderAt("/issues");

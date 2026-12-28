@@ -10,7 +10,7 @@ import {
   type IssueSort,
   type IssuesPlace,
 } from "@ai-office/shared";
-import { Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -217,7 +217,7 @@ export function Filters({
       />
       <Choice
         label="Sort by"
-        any="As they should be taken"
+        any="Default order"
         value={place.sort}
         options={issueSorts.map((value) => ({
           value,
@@ -238,8 +238,12 @@ export function Filters({
   let shown: ReactNode = selects;
   if (phone) {
     shown = (
-      <details>
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+          <ChevronDown
+            aria-hidden
+            className="size-4 shrink-0 -rotate-90 group-open:rotate-0"
+          />
           Filters and order{count > 0 ? ` (${String(count)} set)` : ""}
         </summary>
         {selects}

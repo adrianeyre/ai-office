@@ -325,7 +325,10 @@ export function createGitHubWebhooks(options: {
         });
       }
       if (delivery.event === "issues") {
-        targets.issues?.trigger(floor.id, payload.issue);
+        targets.issues?.trigger(floor.id, {
+          gone:
+            payload.action === "deleted" || payload.action === "transferred",
+        });
       }
       // Started, not waited for: GitHub wants its answer within seconds.
       for (const action of started) {
