@@ -11,8 +11,10 @@ import { AccessSwitches, RiskWarning, Warning, mayUse } from "./access.tsx";
 import { RecentCalls } from "./calls.tsx";
 import {
   StateBadge,
+  aboutTokensText,
   callerAbout,
   faultText,
+  givenText,
   placeWords,
   plural,
   whenText,
@@ -75,7 +77,7 @@ function CallerSwitches({
                 <>
                   {server.toolCounts.allow + server.toolCounts.ask === 0
                     ? "Every tool is off"
-                    : `${plural(server.toolCounts.allow, "tool")} allowed, ${String(server.toolCounts.ask)} asked about`}
+                    : `${plural(server.toolCounts.allow, "tool")} allowed, ${String(server.toolCounts.ask)} asked about, ${aboutTokensText(server.toolTokens)}`}
                   {access !== undefined && access.lastCallAt !== null
                     ? `. ${plural(access.calls, "call")}, last ${whenText(access.lastCallAt)}`
                     : ""}
@@ -98,6 +100,7 @@ export function CallerPanel({
   overview: McpOverview;
 }) {
   const allowed = overview.servers.filter((server) => mayUse(server, caller));
+  const given = givenText(overview, caller);
   const faults = allowed.flatMap((server) => {
     const fault = accessOf(server, caller)?.fault;
     return fault == null ? [] : [{ server, fault }];
@@ -113,6 +116,7 @@ export function CallerPanel({
           : ""}
         .
       </p>
+      {given !== undefined && <p className="text-sm">Its tools: {given}.</p>}
       {caller.unable !== null && (
         <Warning>
           {caller.name} cannot use tools: {caller.unable}

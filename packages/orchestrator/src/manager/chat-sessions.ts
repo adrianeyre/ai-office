@@ -449,7 +449,12 @@ export function dockerSessionTool(
           effort: run.effort,
           system: run.system,
           session: run.session,
-          ...(access.mcp !== undefined ? { mcpGatewayUrl: access.url } : {}),
+          ...(access.mcp !== undefined
+            ? {
+                mcpGatewayUrl: access.url,
+                lookUpTools: access.lookUpTools === true,
+              }
+            : {}),
         };
         const lines = options.run({
           tool: run.tool,

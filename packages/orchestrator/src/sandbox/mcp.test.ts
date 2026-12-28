@@ -7,7 +7,7 @@ import {
   readSessionTurn,
 } from "../models/agent-tool-session.ts";
 import { agentToolSetup } from "./agent-tools.ts";
-import { sandboxEnvironmentKeys } from "./environment.ts";
+import { claudeToolSearchKey, sandboxEnvironmentKeys } from "./environment.ts";
 import { mcpToolTimeoutMs } from "./mcp.ts";
 import { createToolCallScreens } from "./tool-call-screens.ts";
 
@@ -63,7 +63,11 @@ describe("an Agent's agent tool and MCP Servers", () => {
       );
       for (const [name, value] of added) {
         expect(sandboxEnvironmentKeys).toContain(name);
-        expect(value).toContain(key);
+        if (name === claudeToolSearchKey) {
+          expect(["true", "false"]).toContain(value);
+        } else {
+          expect(value).toContain(key);
+        }
       }
     },
   );
@@ -114,6 +118,67 @@ describe("an Agent's agent tool and MCP Servers", () => {
     expect(await ask("mcp__office__slack__send_message", null)).toHaveProperty(
       "hookSpecificOutput",
     );
+  });
+});
+
+describe("an Agent's agent tool and looking tools up (FR-767, FR-768)", () => {
+  const setUp = (agent: (typeof agents)[number], lookUpTools?: boolean) => {
+    const { environment, provider } = agentToolSetup(
+      agent,
+      {
+        ...gateway,
+        mcp: "use",
+        ...(lookUpTools === undefined ? {} : { lookUpTools }),
+      },
+      { issue: 4, session: "sbx-1" },
+      { beforeCalls: true },
+    );
+    const { command } = provider.buildPrintCommand({
+      prompt: "Work the issue.",
+      dangerouslySkipPermissions: true,
+    });
+    return { environment, command };
+  };
+  const [claude, codex, opencode] = agents;
+
+  it("has Claude Code look them up only when AI Office says to", () => {
+    expect(setUp(claude, true).environment[claudeToolSearchKey]).toBe("true");
+    for (const off of [false, undefined]) {
+      expect(setUp(claude, off).environment[claudeToolSearchKey]).toBe("false");
+    }
+  });
+
+  it("has Codex given them whole unless AI Office says to look them up", () => {
+    const whole = "omit_tools_from";
+    expect(setUp(codex, true).command).not.toContain(whole);
+    expect(setUp(codex, false).command).toContain(whole);
+    expect(setUp(codex).command).toContain(whole);
+  });
+
+  it("tells opencode nothing: the Gateway decides what it lists", () => {
+    expect(setUp(opencode, true)).toEqual(setUp(opencode, false));
+  });
+
+  it("has a Manager's sessions do the same", () => {
+    const command = {
+      model: "claude-opus-5-5",
+      aiProvider: "Claude",
+      effort: null,
+      system: "You are the Manager.",
+      session: { resume: false, id: null },
+      mcpGatewayUrl: gateway.url,
+    } as const;
+    expect(
+      claudeSessionArgs({ ...command, lookUpTools: true }).join(" "),
+    ).toContain("ToolSearch");
+    expect(claudeSessionArgs(command).join(" ")).not.toContain("ToolSearch");
+    const asCodex = { ...command, aiProvider: "ChatGPT", model: "gpt-5.5" };
+    const args = (lookUpTools: boolean) =>
+      codexSessionArgs({ ...asCodex, lookUpTools }, "http://app:4000/v1").join(
+        " ",
+      );
+    expect(args(true)).not.toContain("omit_tools_from");
+    expect(args(false)).toContain("omit_tools_from");
   });
 });
 

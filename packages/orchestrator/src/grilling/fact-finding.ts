@@ -22,6 +22,7 @@ import {
 
 import { runGit } from "../git/command.ts";
 import { agentToolSetup, type ToolAgent } from "../sandbox/agent-tools.ts";
+import { calledTool } from "../sandbox/tool-search.ts";
 import { cloneRepository } from "../sandbox/clone.ts";
 import {
   allowListed,
@@ -258,9 +259,9 @@ export function createSandboxFactFinder(
           said = `${said}${event.message}\n`;
         } else if (event.type === "toolCall") {
           screening.push(
-            judge({ name: event.name, args: event.formattedArgs }).catch(
-              () => undefined,
-            ),
+            judge(
+              calledTool({ name: event.name, args: event.formattedArgs }),
+            ).catch(() => undefined),
           );
         }
       };

@@ -226,6 +226,7 @@ const cases: Case[] = [
           "tokenCaps",
           "aiProviders",
           "browserAccess",
+          "lookUpTools",
         ].sort(),
       );
       expect(gatewayKey).toMatchObject({
@@ -446,6 +447,31 @@ const cases: Case[] = [
       }
       const back = await request(setup, "PATCH", url, { aiProviders: null });
       expect(back.json()).toMatchObject({ aiProviders: null });
+    },
+  ],
+  [
+    "has an Owner tool's key look its tools up only once that is turned on for it (FR-774)",
+    async (setup) => {
+      const { gatewayKey } = createdGatewayKeySchema.parse(
+        (
+          await request(setup, "POST", "/api/gateway-keys", { name: "Editor" })
+        ).json(),
+      );
+      expect(gatewayKey.lookUpTools).toBe(false);
+      const url = `/api/gateway-keys/${gatewayKey.id}`;
+      const kept = async () =>
+        gatewayKeyListSchema
+          .parse((await request(setup, "GET", "/api/gateway-keys")).json())
+          .keys.find(({ id }) => id === gatewayKey.id)?.lookUpTools;
+      for (const lookUpTools of [true, false]) {
+        const set = await request(setup, "PATCH", url, { lookUpTools });
+        expect(set.statusCode).toBe(200);
+        expect(set.json()).toMatchObject({ lookUpTools });
+        expect(await kept()).toBe(lookUpTools);
+      }
+      expect(
+        (await request(setup, "PATCH", url, { lookUpTools: "yes" })).statusCode,
+      ).toBe(400);
     },
   ],
   [

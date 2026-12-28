@@ -293,6 +293,12 @@ export {
   type McpCallsOptions,
 } from "./mcp/calls.ts";
 export {
+  createMcpToolSearch,
+  type McpToolSearch,
+  type McpToolSearcher,
+  type McpToolsGiven,
+} from "./mcp/tool-search.ts";
+export {
   createMcpAccessRequests,
   withAccessRequests,
   type McpAccessQuestion,

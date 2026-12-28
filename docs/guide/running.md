@@ -988,7 +988,7 @@ moved, copied or rebuilt.
 - **What is in it:** the office's settings (Git identity, intake,
   sandboxes, body storage, load balancing, retries, usage throttling, the
   prompt-cache TTL, Token Caps, [Spend Caps](ai-gateway.md#spend-caps) (at
-  their limits in US dollars, whatever the rate now), the [Headroom Check](issue-pipeline.md#the-headroom-check) retention and [Previews](issue-pipeline.md#previews)), each AI Provider's default
+  their limits in US dollars, whatever the rate now), the [Headroom Check](issue-pipeline.md#the-headroom-check), whether [tools are looked up](ai-gateway.md#looking-tools-up-when-there-are-many), retention and [Previews](issue-pipeline.md#previews)), each AI Provider's default
   Model, the Owner's Model prices, the [MCP Servers](ai-gateway.md#mcp-servers)
   with their tools' settings, the office-wide memory, the Skill
   library with each Skill's files, the Role library (every Role, built in,

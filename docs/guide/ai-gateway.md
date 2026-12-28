@@ -594,7 +594,7 @@ one client there, and one sandbox would lock every Agent out.
   [Owner tools' caps](floors-and-agents.md#owner-tools-caps)), with
   today's and this month's use beside them, choose its **AI Providers**
   (see [A key's AI Providers](#a-keys-ai-providers)) and its **Browser
-  access** (see [Browser access](#browser-access)), be **disabled** (the Gateway and sign-in refuse
+  access** (see [Browser access](#browser-access)), [look its MCP tools up](#looking-tools-up-when-there-are-many), be **disabled** (the Gateway and sign-in refuse
   it, and its web sessions end, until it is **enabled** again) and be
   revoked. An Agent's key keeps its Agent's name, is always enabled and
   only calls models.
@@ -806,6 +806,55 @@ Everything starts off: every tool, and access for every Agent and key.
   without asking. Something it reads, such as an email, could then make it
   act. **Ask me** on what sends or changes is the safeguard.
 
+#### Looking tools up when there are many
+
+Every Model call describes every tool an Agent may use. Many tools cost
+tokens each time and fill the Agent's context window, so it looks them up
+instead ([PRD](../product-requirements-document/tool-search.md)).
+
+- **What they cost.** The MCP Servers page says about how many tokens each
+  server's tools take to describe, and for each Agent and API key, how many
+  tools it may use, about how many tokens they take, and whether it is
+  **given whole** or has them **looked up when needed**. A token is taken
+  to be four characters.
+- **When.** Tools are looked up once they take a tenth of the context
+  window of the Agent's Model, or 20,000 tokens where that is not known.
+  Below that they are given whole.
+- **Finding is not permission.** Every call is checked as it is made: a
+  tool you turn off after an Agent found it is refused. **Ask me**, the
+  tool-call screen, the limits and the records are the same either way.
+- **The switch.** AI Settings' **Tool search** card has **Look tools up
+  when there are many**, on at first. Turn it off and each Agent is given
+  every tool whole from its next session; one already running goes on as it
+  began. API: `GET` and `PUT /api/office/tool-search` with
+  `{"lookUpTools": true}`.
+- **An API key** is given every tool whole, since its client may search for
+  itself, as Claude Code does. For one that does not, turn on **Look tools
+  up when there are many** in the key's settings in
+  [API Key Management](#api-key-management).
+
+Each agent tool does it its own way:
+
+| Agent tool | How it looks tools up |
+| --- | --- |
+| **Claude Code** | Its own search. AI Office sets `ENABLE_TOOL_SEARCH`. |
+| **Codex** | Its own search, for the Models it has one for (GPT-5.5 and later). It would look tools up however few there are, so AI Office has it leave its search out (`omit_tools_from`) below the size above. |
+| **Codex** with any other Model, **opencode** | It has none, so the AI Gateway's search stands in. |
+
+The Gateway's search lists two tools in place of them all:
+
+- **`find_tools`** takes a few words, or a tool's name, and gives up to 8 of
+  the tools the caller may use now, with their inputs. It matches words in
+  names and descriptions, an exact name first, and asks no Model. Its own
+  description names the tools, and describes none.
+- **`use_tool`** takes a tool's name and its inputs. It is that tool's call
+  in every way: you are asked about, and the records show, the real tool.
+
+A search the agent tool makes for itself passes through the Gateway
+unchanged to an AI Account that takes it. One that does not, or another
+format, is sent the same request with the tools whole, so a session can
+move between AI Accounts part-way.
+
 #### When an Agent asks for a server
 
 An Agent that needs a server it may not use can ask its Floor's Manager,
@@ -895,7 +944,9 @@ its Gateway Key:
 - **Header:** `Authorization: Bearer aio_gk_…`
 
 It lists only the tools that key may use now, each named with its server,
-such as `gmail__search_threads`. For example:
+such as `gmail__search_threads`. A key set to
+[look tools up](#looking-tools-up-when-there-are-many) may be listed two
+that find and use the rest. For example:
 
 ```bash
 # Claude Code
@@ -925,7 +976,8 @@ ask for, and finds there only the way to ask. MCP servers a repository
 names, such as in `.mcp.json`, stay
 ignored. What a tool answers reaches the Agent marked as untrusted data,
 and an Agent's calls go through the
-[tool-call screen](#the-decision-model) like its others.
+[tool-call screen](#the-decision-model) like its others. With many tools
+it [looks them up](#looking-tools-up-when-there-are-many).
 
 ### AI Accounts
 

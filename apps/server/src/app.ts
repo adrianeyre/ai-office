@@ -238,6 +238,7 @@ import { registerPreviewRoutes } from "./previews/routes.ts";
 import { registerBranchRoutes } from "./branches/routes.ts";
 import { registerFloorRoutes } from "./floors/routes.ts";
 import { registerCapacityRoutes } from "./capacity/routes.ts";
+import { registerToolSearchRoutes } from "./tool-search/routes.ts";
 import { registerWorkingNowRoutes } from "./working-now/routes.ts";
 import { fromPreviewBody, gatewayEntry } from "./gateway-entry.ts";
 import { keepAgentKeys } from "./gateway-keys/agent-keys.ts";
@@ -1725,6 +1726,14 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       gatewayKeys,
       fetch: ownerFetch(),
       publicUrl: options.publicUrl ?? "http://localhost:3046",
+      toolSearch: {
+        on: async () => (await officeSettings.toolSearchSettings()).lookUpTools,
+        agents: stores.agents,
+        defaultModels,
+        contextWindow: contextWindowOf(modelCatalogue, {
+          accounts: aiAccounts,
+        }),
+      },
       ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
       now,
     });
@@ -2095,6 +2104,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     events,
     ...(options.capacity === undefined ? {} : { capacity: options.capacity }),
   });
+  registerToolSearchRoutes(app, { settings: officeSettings });
   registerCapacityRoutes(app, {
     settings: officeSettings,
     floors: stores.floors,

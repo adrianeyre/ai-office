@@ -239,6 +239,7 @@ const edits: Readonly<
     body: { daily: 2_000_000, monthly: 30_000_000 },
   }),
   headroomCheck: put("/api/office/headroom-check", { headroomCheck: false }),
+  toolSearch: put("/api/office/tool-search", { lookUpTools: false }),
   officeSpendCaps: async (setup) => {
     await ok(setup, "PUT", "/api/office/spend-caps", {
       daily: { amount: 10, currency: "USD" },

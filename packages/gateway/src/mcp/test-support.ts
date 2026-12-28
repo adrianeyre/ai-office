@@ -23,8 +23,13 @@ import { encryptorFromKey } from "@ai-office/shared/crypto";
 import { ownerFetch } from "@ai-office/shared/internal-hosts-guard";
 import pino from "pino";
 
-import { buildGateway, staticAccounts } from "../gateway.ts";
+import {
+  buildGateway,
+  staticAccounts,
+  type AccountSource,
+} from "../gateway.ts";
 import type { GatewayCaller } from "../keys/keys.ts";
+import { createMcpToolSearch, type McpToolSearcher } from "./tool-search.ts";
 import { memoryRequestLog } from "../request-log.ts";
 import { createMcpCalls, type McpCallsOptions } from "./calls.ts";
 import { createMcpClient } from "./client.ts";
@@ -77,7 +82,7 @@ const agentKey = (caller: McpCaller): GatewayCaller => ({
 
 /** What each caller's Gateway Key is, in tests. */
 export const keyOf = ({ id }: Pick<McpCallerRef, "id">): string =>
-  `aio_gk_${id}`;
+  `aio_gk_${id.padEnd(24, "0")}`;
 
 export interface NoticeUp {
   readonly id: string;
@@ -95,6 +100,12 @@ export async function mcpOffice(
     readonly servers?: Partial<McpServersOptions>;
     readonly listTimeoutMs?: number;
     readonly callTimeoutMs?: number;
+    /** Where Model calls are served from; nowhere by default. */
+    readonly accounts?: AccountSource;
+    /** How each caller's tools may be looked up; none are by default. */
+    readonly searcher?: (caller: McpCallerRef) => McpToolSearcher | undefined;
+    /** The address the Gateway listens at, for a container to reach. */
+    readonly host?: string;
   } = {},
 ) {
   allowInternalHosts(["127.0.0.1"]);
@@ -134,6 +145,7 @@ export async function mcpOffice(
   const errors: unknown[] = [];
   const logged: string[] = [];
   const now = options.now === undefined ? {} : { now: options.now };
+  const searcher = options.searcher ?? (() => undefined);
   const build = () => {
     const fetchTo = ownerFetch();
     const client = createMcpClient({
@@ -171,10 +183,11 @@ export async function mcpOffice(
       },
       callers: () => Promise.resolve(callers),
       onError: (error) => errors.push(error),
+      searchers: () => Promise.resolve(searcher),
       ...now,
       ...options.servers,
     });
-    const calls = createMcpCalls({
+    const serverCalls = createMcpCalls({
       store,
       servers,
       connections,
@@ -198,9 +211,13 @@ export async function mcpOffice(
       onError: (error) => errors.push(error),
       ...now,
     });
-    return { servers, calls, connections };
+    const toolSearch = createMcpToolSearch({
+      calls: serverCalls,
+      searcher: (caller) => Promise.resolve(searcher(caller)),
+    });
+    return { servers, calls: toolSearch.calls, toolSearch, connections };
   };
-  const { servers, calls, connections } = build();
+  const { servers, calls, toolSearch, connections } = build();
   const live: McpLiveMessage[] = [];
   servers.watch((message) => live.push(message));
 
@@ -224,7 +241,7 @@ export async function mcpOffice(
   ]);
   const gateway = await buildGateway({
     logger: pino({ level: "debug" }, { write: (line) => logged.push(line) }),
-    accounts: staticAccounts(undefined),
+    accounts: options.accounts ?? staticAccounts(undefined),
     keys: {
       authenticate: (key) =>
         Promise.resolve(revoked.has(key) ? undefined : keys.get(key)),
@@ -233,7 +250,7 @@ export async function mcpOffice(
     requestLog: memoryRequestLog(),
     mcp: { calls, version: "1.2.3" },
   });
-  await gateway.listen({ port: 0, host: "127.0.0.1" });
+  await gateway.listen({ port: 0, host: options.host ?? "127.0.0.1" });
   const { port } = gateway.server.address() as AddressInfo;
   const url = `http://127.0.0.1:${String(port)}/v1/mcp`;
 
@@ -246,6 +263,7 @@ export async function mcpOffice(
     store,
     servers,
     calls,
+    toolSearch,
     connections,
     events,
     notices,

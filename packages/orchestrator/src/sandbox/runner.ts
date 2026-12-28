@@ -59,6 +59,7 @@ import {
 } from "./environment.ts";
 import { guardSandcastleGit } from "./sandcastle-git.ts";
 import type { ToolCallScreens } from "./tool-call-screens.ts";
+import { calledTool } from "./tool-search.ts";
 import { mcpToolTimeoutMs } from "./mcp.ts";
 import { makeWorkDir } from "./work-dir.ts";
 
@@ -710,15 +711,19 @@ export function createSandboxRunner(
           }
           stream({ type: "sandbox.text", text: cut(event.message) });
         } else if (event.type === "toolCall") {
+          const call = calledTool({
+            name: event.name,
+            args: event.formattedArgs,
+          });
           if (!fromLines) {
-            record(`▸ ${event.name} ${event.formattedArgs}`);
+            record(`▸ ${call.name} ${call.args}`);
           }
           stream({
             type: "sandbox.tool_call",
-            name: event.name,
-            args: cut(event.formattedArgs),
+            name: call.name,
+            args: cut(call.args),
           });
-          screen(event.name, event.formattedArgs);
+          screen(call.name, call.args);
         } else {
           brief?.read(event.line);
           usage = resultUsage(event.line) ?? usage;

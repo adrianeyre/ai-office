@@ -10,6 +10,7 @@ import {
 import {
   defaultAutoRefreshSettings,
   defaultHeadroomSettings,
+  defaultToolSearchSettings,
   defaultComboSettings,
   defaultDecisionModelSettings,
   defaultGatewayRetrySettings,
@@ -36,6 +37,7 @@ import {
   floorErrorCodes,
   type AutoRefreshSettings,
   type HeadroomSettings,
+  type ToolSearchSettings,
   type ComboSettings,
   type DecisionModelSettings,
   retentionRules,
@@ -142,6 +144,9 @@ export interface OfficeSettingsStore {
   /** Whether the Headroom Check is on; undefined until the Owner chooses. */
   headroomCheck(): Promise<boolean | undefined>;
   setHeadroomCheck(enabled: boolean, at: Date): Promise<void>;
+  /** Whether tools are looked up; undefined until the Owner chooses. */
+  lookUpTools(): Promise<boolean | undefined>;
+  setLookUpTools(enabled: boolean, at: Date): Promise<void>;
   gatewayAutoRefresh(): Promise<boolean | undefined>;
   setGatewayAutoRefresh(enabled: boolean, at: Date): Promise<void>;
   /** Whether Combos are on; undefined if never set. */
@@ -222,6 +227,7 @@ export function memoryOfficeSettingsStore(): OfficeSettingsStore {
   let throttling: Partial<UsageThrottlingSettings> = {};
   let cacheTtl: Exclude<PromptCacheTtl, "as_sent"> | undefined;
   let headroomCheck: boolean | undefined;
+  let lookUpTools: boolean | undefined;
   let autoRefresh: boolean | undefined;
   let combos: boolean | undefined;
   let keepAlive: Partial<PromptCacheKeepAliveSettings> = {};
@@ -288,6 +294,11 @@ export function memoryOfficeSettingsStore(): OfficeSettingsStore {
     headroomCheck: () => Promise.resolve(headroomCheck),
     setHeadroomCheck(enabled) {
       headroomCheck = enabled;
+      return Promise.resolve();
+    },
+    lookUpTools: () => Promise.resolve(lookUpTools),
+    setLookUpTools(enabled) {
+      lookUpTools = enabled;
       return Promise.resolve();
     },
     gatewayAutoRefresh: () => Promise.resolve(autoRefresh),
@@ -632,6 +643,20 @@ export function databaseOfficeSettingsStore(db: Database): OfficeSettingsStore {
         .from(officeSettings)
         .where(eq(officeSettings.id, 1));
       return row?.enabled ?? undefined;
+    },
+    async lookUpTools() {
+      const [row] = await db
+        .select({ enabled: officeSettings.lookUpTools })
+        .from(officeSettings)
+        .where(eq(officeSettings.id, 1));
+      return row?.enabled ?? undefined;
+    },
+    async setLookUpTools(enabled, at) {
+      const values = { lookUpTools: enabled, updatedAt: at };
+      await db
+        .insert(officeSettings)
+        .values({ id: 1, ...values })
+        .onConflictDoUpdate({ target: officeSettings.id, set: values });
     },
     async setHeadroomCheck(enabled, at) {
       const values = { headroomCheck: enabled, updatedAt: at };
@@ -1039,6 +1064,15 @@ export interface OfficeSettings {
   headroomSettings(): Promise<HeadroomSettings>;
   /** Turns the Headroom Check on or off, recording that it changed. */
   setHeadroomSettings(settings: HeadroomSettings): Promise<HeadroomSettings>;
+  /**
+   * Whether Agents look their MCP tools up when there are many (Tool search
+   * PRD, FR-774): on until the Owner turns it off.
+   */
+  toolSearchSettings(): Promise<ToolSearchSettings>;
+  /** Turns it on or off, recording that it changed. */
+  setToolSearchSettings(
+    settings: ToolSearchSettings,
+  ): Promise<ToolSearchSettings>;
   /** Whether the Gateway auto-refreshes usage windows (FR-39): off until set. */
   autoRefreshSettings(): Promise<AutoRefreshSettings>;
   /** Turns auto-refresh on or off, recording that it changed. */
@@ -1397,6 +1431,27 @@ export function createOfficeSettings(options: {
           (await store.headroomCheck()) ??
           defaultHeadroomSettings.headroomCheck,
       };
+    },
+
+    async toolSearchSettings() {
+      return {
+        lookUpTools:
+          (await store.lookUpTools()) ?? defaultToolSearchSettings.lookUpTools,
+      };
+    },
+
+    async setToolSearchSettings({ lookUpTools }) {
+      const current =
+        (await store.lookUpTools()) ?? defaultToolSearchSettings.lookUpTools;
+      await store.setLookUpTools(lookUpTools, now());
+      if (current !== lookUpTools) {
+        await events.publish(
+          configChanged({ scope: "office" }, [
+            settingChange("lookUpTools", current, lookUpTools),
+          ]),
+        );
+      }
+      return { lookUpTools };
     },
 
     async setHeadroomSettings({ headroomCheck }) {

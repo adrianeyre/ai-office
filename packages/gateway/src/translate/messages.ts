@@ -62,6 +62,16 @@ export function messagesToChat(
       typeof message.content === "string"
         ? [{ type: "text", text: message.content }]
         : message.content;
+    if (message.role === "system") {
+      messages.push({
+        role: "system",
+        content: blocks
+          .filter((block) => block.type === "text")
+          .map((block) => block.text)
+          .join("\n\n"),
+      });
+      return;
+    }
     if (message.role === "assistant") {
       const text = blocks
         .filter((block) => block.type === "text")
