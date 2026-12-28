@@ -252,6 +252,21 @@ export function freshStartPrompt(
   ].join("\n");
 }
 
+/**
+ * The prompt of a session that carries on after one was stopped to hand
+ * its work over and that could not be saved (Issues page PRD, FR-810).
+ */
+export function carryOnPrompt(prompt: string): string {
+  const note =
+    "## Carrying on\n\nYour session on this issue was stopped for a moment. This is a new session on the same branch, in the same clone: the commits you made are on it already, and what you had not committed is there too. Read the branch's commits and its changes, then carry on from there; do not start again.\n";
+  const body = prompt.trimEnd();
+  if (body.includes(note.trimEnd())) {
+    return prompt;
+  }
+  const at = ownersSection(body);
+  return `${body.slice(0, at)}\n\n${note}${body.slice(at)}`;
+}
+
 const retryMessage = (problem: string): string =>
   `That summary could not be used: ${problem} Answer with only the JSON object, with the keys done, inProgress, nextSteps, decisions and filesTouched, each an array of strings.`;
 

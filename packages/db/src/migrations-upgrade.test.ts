@@ -103,7 +103,8 @@ describe("upgrading a database from the previous release", () => {
           "0028_test_strength_risk_score_and_quality.sql",
           "0029_tool_search.sql",
           "0030_brief_output.sql",
-          "0031_reaching_the_owner.sql",
+          "0031_issues_page_and_assigned_agents.sql",
+          "0032_reaching_the_owner.sql",
         ],
       });
 
@@ -531,6 +532,38 @@ describe("upgrading a database from the previous release", () => {
         sql`SELECT issue, production_errors FROM scorecard_records`,
       );
       expect(records.rows).toEqual([{ issue: 4, production_errors: 0 }]);
+    },
+  );
+
+  postgresTest(
+    "leaves every Floor's issues to be read, and none with an Agent the Owner chose",
+    async ({ database }) => {
+      const { db } = database;
+      await madeByThePreviousRelease(db);
+      await addFloor(db, "web-shop", 1, 3);
+
+      await applySchema(db);
+
+      for (const table of [
+        "floor_issues",
+        "floor_issue_reads",
+        "assigned_agents",
+      ]) {
+        const kept = await db.execute(sql.raw(`SELECT * FROM ${table}`));
+        expect(kept.rows, table).toEqual([]);
+      }
+      await expect(
+        db.execute(
+          sql`INSERT INTO assigned_agents (floor_id, issue, stage, agent_id, chosen_at) VALUES ('web-shop', 4, 'review', 'ada', now())`,
+        ),
+      ).rejects.toThrow();
+      // A Floor removed takes its issues and choices with it.
+      await db.execute(
+        sql`INSERT INTO assigned_agents (floor_id, issue, stage, agent_id, chosen_at) VALUES ('web-shop', 4, 'work', 'ada', now())`,
+      );
+      await db.execute(sql`DELETE FROM floors WHERE id = 'web-shop'`);
+      const left = await db.execute(sql`SELECT * FROM assigned_agents`);
+      expect(left.rows).toEqual([]);
     },
   );
 

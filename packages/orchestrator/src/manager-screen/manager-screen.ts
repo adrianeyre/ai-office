@@ -30,6 +30,7 @@ import {
 
 import { modelOf } from "../agents/agents.ts";
 import type { AgentStore } from "../agents/store.ts";
+import type { AssignedAgents } from "../assigned-agents/assigned-agents.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import type { Batches } from "../batches/batches.ts";
 import type { BatchStore } from "../batches/store.ts";
@@ -80,6 +81,8 @@ export interface ManagerScreenOptions {
   readonly forecasts?: Pick<Forecasts, "ofBatch">;
   readonly grilling: Pick<GrillingStore, "active" | "get">;
   readonly notices: Pick<Notices, "open" | "act">;
+  /** Checks the Agent the Owner chose for the issues they start (FR-808). */
+  readonly assignedAgents?: Pick<AssignedAgents, "coder">;
   readonly triage: Pick<Triage, "answer">;
   readonly triageStore: Pick<TriageStore, "get">;
   readonly sendBacks: Pick<OwnerSendBacks, "sendBack">;
@@ -281,7 +284,16 @@ export function createManagerScreen(
         options.onError?.(error);
       }
     }
+    const coder =
+      answers.agentId === undefined
+        ? undefined
+        : ((await options.assignedAgents?.coder(
+            floor.id,
+            answers.agentId,
+            preview.issues.map(({ number }) => number),
+          )) ?? { refused: "No Agent can be chosen here." });
     return {
+      ...(coder === undefined ? {} : { coder }),
       issues: preview.issues,
       leftOut: preview.leftOut,
       forecast,
@@ -316,7 +328,10 @@ export function createManagerScreen(
       return startMessage(answers) ?? null;
     }
     // With plan approval on, the typed command waits on the whiteboard.
-    return floor.planApproval || ticked === undefined
+    // No command names an Agent.
+    return floor.planApproval ||
+      ticked === undefined ||
+      answers.agentId !== undefined
       ? null
       : completeIssuesCommand(
           ticked.issues.map(({ number }) => number),
@@ -400,9 +415,13 @@ export function createManagerScreen(
               pullRequests: summary.pullRequests ?? issues.length,
               summary: summaryInWords(summary),
             };
+            const coder = ticked?.coder;
             const outcome = await batches.create(floorId, issues, undefined, {
               onePullRequest,
               start: approved,
+              ...(coder === undefined || "refused" in coder
+                ? {}
+                : { agent: coder.agent }),
             });
             return {
               text: await batches.describe(floorId, outcome),

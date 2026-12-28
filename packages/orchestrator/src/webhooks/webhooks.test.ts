@@ -706,4 +706,35 @@ describe("comment deliveries (Owner Comments, ADR 0022)", () => {
     }
     expect(received).toEqual([]);
   });
+
+  it("has the Issues page's copy read again for any change to an issue, and whole when one is gone", async () => {
+    const stores = memoryStores();
+    const bus = createEventBus({ store: memoryEventStore() });
+    await setUp(stores, bus);
+    const asked: unknown[] = [];
+    const webhooks = createGitHubWebhooks({
+      store: stores.office,
+      floors: stores.floors,
+      encryptor,
+      events: bus,
+      targets: {
+        issues: {
+          trigger: (floorId, how) => {
+            asked.push([floorId, how?.gone]);
+          },
+        },
+      },
+    });
+    await webhooks.setSettings({ enabled: true, secret });
+    for (const action of ["edited", "closed", "deleted"]) {
+      await webhooks.receive(
+        delivery("issues", { ...labelled(4), action }, secret),
+      );
+    }
+    expect(asked).toEqual([
+      ["web-shop", false],
+      ["web-shop", false],
+      ["web-shop", true],
+    ]);
+  });
 });

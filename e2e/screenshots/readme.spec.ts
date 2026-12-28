@@ -9,6 +9,8 @@ import {
 import type { Page } from "@playwright/test";
 
 import { testAction } from "../support/control.ts";
+import { settled } from "../support/accessibility.ts";
+import { putToWork } from "../support/issues.ts";
 import { expect, signIn, test } from "../support/office.ts";
 
 // Takes the README's screenshots: the Office and one of its Floors, given a Floor, Notices, an
@@ -288,4 +290,35 @@ test("the README's screenshots", async ({ office, page }) => {
     .click();
   await expect(page.getByTestId("screen-job")).toContainText("PR #14");
   await shoot(page, "manager-screen-phone");
+});
+
+test("the Issues page's screenshots", async ({ office, page }) => {
+  const [, ben] = await putToWork(office, page);
+  const row = (issue: number) =>
+    page.locator(`[data-issue="web-shop:${String(issue)}"]`);
+  await page.goto("/issues?floor=web-shop");
+  await expect(row(1)).toBeVisible();
+  await expect(row(2)).toBeVisible();
+  await shoot(page, "issues");
+
+  await row(1)
+    .getByRole("button", { name: /^Choose the Agent/ })
+    .click();
+  await expect(
+    page.getByRole("button", { name: `Choose ${ben.name}` }),
+  ).toBeVisible();
+  await settled(page);
+  await shoot(page, "issues-agent-picker");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/issues?floor=web-shop&issue=web-shop:1");
+  await expect(
+    page.getByRole("heading", { name: "What happened" }),
+  ).toBeVisible();
+  await shoot(page, "issues-panel");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/issues?floor=web-shop");
+  await expect(row(1)).toBeVisible();
+  await shoot(page, "issues-phone");
 });

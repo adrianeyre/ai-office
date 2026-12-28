@@ -148,6 +148,13 @@ export interface WatchdogOptions {
     floorId: string,
     issue: number,
   ) => Promise<IssueSize | null>;
+  /**
+   * The Agent the Owner chose for a piece of work, if any (Issues page PRD,
+   * FR-806): it is tried again with the same one, never given to another.
+   */
+  readonly assignedAgent?: (
+    work: Pick<WorkItem, "floorId" | "issue" | "stage" | "role">,
+  ) => Promise<string | null>;
   readonly limits?: Partial<WatchdogLimits>;
   /**
    * The Owner's time limits (General Settings), read at each check: work
@@ -488,6 +495,10 @@ export function createWatchdog(options: WatchdogOptions): Watchdog {
 
   // What the watchdog spots, Floor by Floor.
 
+  /** Whether the Owner chose who does this work: it moves to no one else. */
+  const isAssigned = async (item: WorkItem): Promise<boolean> =>
+    ((await options.assignedAgent?.(item)) ?? null) !== null;
+
   /** Running work with no progress past the stall timeout. */
   const stalls = async (
     floor: FloorRecord,
@@ -553,15 +564,17 @@ export function createWatchdog(options: WatchdogOptions): Watchdog {
         continue;
       }
       const reason = `${whose} on it at ${item.stage} showed no progress for ${plural(minutes, "minute")}`;
-      const other = freeAgent(
-        item.stage,
-        team,
-        active,
-        [...paused(), ...chosen],
-        item.agentId,
-        workRoleOf(team, item),
-        (await options.issueSize?.(floor.id, item.issue)) ?? null,
-      );
+      const other = (await isAssigned(item))
+        ? null
+        : freeAgent(
+            item.stage,
+            team,
+            active,
+            [...paused(), ...chosen],
+            item.agentId,
+            workRoleOf(team, item),
+            (await options.issueSize?.(floor.id, item.issue)) ?? null,
+          );
       if (other !== null) {
         chosen.push(other);
       }
@@ -674,15 +687,17 @@ export function createWatchdog(options: WatchdogOptions): Watchdog {
       const reason = `its work at ${latest.stage} failed${
         failed === 1 ? "" : ` ${plural(failed, "time")} in a row`
       }`;
-      const other = freeAgent(
-        latest.stage,
-        team,
-        active,
-        [...paused(), ...chosen],
-        latest.agentId,
-        workRoleOf(team, latest),
-        (await options.issueSize?.(floor.id, latest.issue)) ?? null,
-      );
+      const other = (await isAssigned(latest))
+        ? null
+        : freeAgent(
+            latest.stage,
+            team,
+            active,
+            [...paused(), ...chosen],
+            latest.agentId,
+            workRoleOf(team, latest),
+            (await options.issueSize?.(floor.id, latest.issue)) ?? null,
+          );
       if (other !== null) {
         chosen.push(other);
       }

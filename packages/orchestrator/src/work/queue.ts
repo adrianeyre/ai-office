@@ -42,6 +42,11 @@ import {
 // queue work for an Agent it names, and stop running work that has
 // stalled, to queue it again (for another Agent) or end it.
 //
+// The Agent the Owner chose for an issue, its Assigned Agent, keeps its work
+// (Issues page PRD, FR-806): it is queued for that Agent whatever the Plan,
+// the dispatch rules or the watchdog say, and waits for it, through a
+// restart too, while another is free.
+//
 // The Owner's work comes first (Steering work in flight PRD, FR-175,
 // FR-176): work on an issue of a Batch a Recurring Goal's run proposed is
 // scheduled work, read as it is queued, even once the Owner approved its
@@ -185,6 +190,15 @@ export interface WorkQueueOptions {
     floorId: string,
     issue: number,
   ) => Promise<IssueSize | null>;
+  /**
+   * The Agent the Owner chose for a piece of work, its Assigned Agent
+   * (Issues page PRD, FR-806), if any: the work is that Agent's, and waits
+   * while the Agent cannot take it, whoever else is free. Read as work is
+   * queued and each time work is looked for.
+   */
+  readonly assignedAgent?: (
+    work: Pick<WorkItem, "floorId" | "issue" | "stage" | "role">,
+  ) => Promise<string | null>;
   /** How often to look for work that can start, besides each change. */
   readonly pollMs?: number;
   readonly now?: () => Date;
@@ -263,6 +277,37 @@ export function createWorkQueue(options: WorkQueueOptions): WorkQueue {
   ): Promise<IssueSize | null> =>
     (await options.issueSize?.(floorId, issue)) ?? null;
 
+  /** The Agent the Owner chose for a piece of work; null for none. */
+  const assignedTo = async (
+    work: Pick<WorkItem, "floorId" | "issue" | "stage" | "role">,
+  ): Promise<string | null> =>
+    sandboxStageAt(work.stage) === undefined
+      ? null
+      : ((await options.assignedAgent?.(work)) ?? null);
+
+  /** Whether the Agent a piece of sandbox work is for takes work now. */
+  const canTake = async (item: WorkItem): Promise<boolean> => {
+    if (item.agentId === null || sandboxStageAt(item.stage) === undefined) {
+      return true;
+    }
+    const agent = (await options.agents.list(item.floorId)).find(
+      ({ id }) => id === item.agentId,
+    );
+    return agent !== undefined && takesWork(agent);
+  };
+
+  /** Moves queued work to the Agent the Owner chose for it, if it differs. */
+  const giveToAssigned = async (
+    item: WorkItem,
+    chosen: string,
+  ): Promise<void> => {
+    if (await store.reassign(item.id, item.agentId, chosen)) {
+      await assigned(item.floorId, item.issue, chosen);
+      await emitQueueLength(item.floorId, item.agentId);
+      await emitQueueLength(item.floorId, chosen);
+    }
+  };
+
   /** The Agent the Manager dispatches new work to. */
   const assign = async (work: QueuedWork): Promise<string | null> =>
     chooseAgent(
@@ -281,7 +326,26 @@ export function createWorkQueue(options: WorkQueueOptions): WorkQueue {
    * starts for them.
    */
   const balance = async (): Promise<string[]> => {
-    const active = await store.active();
+    let active = await store.active();
+    // First, what the Owner chose an Agent for goes to that Agent.
+    const chosen = new Set<number>();
+    let moved = false;
+    for (const item of active) {
+      if (item.status !== "queued") {
+        continue;
+      }
+      const to = await assignedTo(item);
+      if (to !== null) {
+        chosen.add(item.id);
+        if (to !== item.agentId) {
+          await giveToAssigned(item, to);
+          moved = true;
+        }
+      }
+    }
+    if (moved) {
+      active = await store.active();
+    }
     const floorIds = new Set(
       active
         .filter(
@@ -334,6 +398,7 @@ export function createWorkQueue(options: WorkQueueOptions): WorkQueue {
         paused(),
         (issue) => roles.get(issue),
         (issue) => sizes.get(issue),
+        ({ id }) => chosen.has(id),
       );
       for (const move of moves) {
         if (!(await store.reassign(move.id, move.from, move.to))) {
@@ -379,10 +444,19 @@ export function createWorkQueue(options: WorkQueueOptions): WorkQueue {
         `Work at ${work.stage} is no Agent's to do, so it is not queued.`,
       );
     }
+    const named = roleOfWork(work);
     const agentId =
       sandboxStageAt(work.stage) === undefined
         ? null
-        : (work.agentId ?? (await assign(work)));
+        : // The Owner's choice first, then a Plan's, then the Manager's.
+          ((await assignedTo({
+            floorId: work.floorId,
+            issue: work.issue,
+            stage: work.stage,
+            ...(named === undefined ? {} : { role: named }),
+          })) ??
+          work.agentId ??
+          (await assign(work)));
     const priority =
       (await options.issuePriority?.(work.floorId, work.issue)) ??
       defaultIssuePriority;
@@ -526,7 +600,7 @@ export function createWorkQueue(options: WorkQueueOptions): WorkQueue {
             now(),
             held,
             stopped,
-            only === undefined ? undefined : { only },
+            only === undefined ? { skip: waiting } : { only },
           );
           if (item === undefined) {
             if (only === undefined) {
@@ -542,6 +616,23 @@ export function createWorkQueue(options: WorkQueueOptions): WorkQueue {
           // paused reviewer must do. Put it back, and look again.
           if (paused().some((id) => !held.includes(id))) {
             await store.unclaim(item.id);
+            continue;
+          }
+          // The Owner chose another Agent while the claim looked: it is
+          // that Agent's, and the next search starts it.
+          const chosen = await assignedTo(item);
+          if (chosen !== null && chosen !== item.agentId) {
+            await store.unclaim(item.id);
+            await giveToAssigned(item, chosen);
+            waiting.push(item.id);
+            again = true;
+            continue;
+          }
+          // Queued since this search looked at the teams, for an Agent who
+          // is paused, leaving or gone: it waits for the next.
+          if (!(await canTake(item))) {
+            await store.unclaim(item.id);
+            waiting.push(item.id);
             continue;
           }
           await pass?.started(item);

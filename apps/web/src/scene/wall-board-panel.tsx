@@ -1,4 +1,5 @@
 import {
+  issuesPath,
   notWatchedText,
   pullRequestPath,
   stageNames,
@@ -428,6 +429,9 @@ export function FloorWallBoardPanel({
             ))}
           </ul>
         )}
+        <PageLink href={issuesPath({ floorId })} navigate={navigate}>
+          All issues
+        </PageLink>
       </Part>
 
       {board.data !== undefined && (

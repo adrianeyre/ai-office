@@ -106,6 +106,8 @@ export interface Previews {
   /** The domain in force; null while Previews are off. */
   domain(): string | null;
   status(floorId: string, pullRequest: number): Promise<PreviewStatus>;
+  /** Whether the pull request has one the Owner can open now. */
+  isRunning(floorId: string, pullRequest: number): boolean;
   /** Starts one at the pull request's head, unless one is live. */
   start(floorId: string, pullRequest: number): Promise<PreviewStatus>;
   stop(floorId: string, pullRequest: number): Promise<PreviewStatus>;
@@ -610,6 +612,7 @@ export function createPreviews(options: PreviewsOptions): Previews {
         }
         return startNow(floorId, number);
       }),
+    isRunning: (floorId, number) => liveOf(floorId, number)?.running === true,
     async link(floorId, number) {
       await readSettings();
       const live = liveOf(floorId, number);

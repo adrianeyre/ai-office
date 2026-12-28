@@ -151,6 +151,7 @@ describe("the app layout", () => {
     ).toEqual([
       ["Office", "/"],
       ["Overview", "/overview"],
+      ["Issues", "/issues"],
       ["Notices", "/notices"],
       ["Activity", "/activity"],
       ["Terminal", "/terminal"],
@@ -348,9 +349,9 @@ describe("the app layout", () => {
         .map((link) => link.textContent);
     within(nav).getByRole("link", { name: "Office" }).focus();
     await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
-    expect(labels().slice(0, 3)).toEqual(["Overview", "Office", "Notices"]);
+    expect(labels().slice(0, 3)).toEqual(["Overview", "Office", "Issues"]);
     expect(within(nav).getByRole("status").textContent).toBe(
-      "Office moved to place 2 of 14.",
+      "Office moved to place 2 of 15.",
     );
 
     const admin = within(nav).getByRole("link", {
@@ -380,6 +381,7 @@ describe("the app layout", () => {
       "/general-settings",
       "/overview",
       "/",
+      "/issues",
       "/notices",
       "/activity",
       "/terminal",

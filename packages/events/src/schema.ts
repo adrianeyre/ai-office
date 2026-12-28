@@ -308,6 +308,40 @@ const issueRouted = event("issue.routed", {
   routedBy: z.enum(routeJudges),
 });
 const issueAssigned = event("issue.assigned", { floorId, issue, agentId });
+
+// The Agent the Owner chooses for an issue (Issues page PRD, FR-813): each
+// choice, change and removal is the Owner's own, never the Manager's.
+const assignedFor = z.enum(["work", "qa", "docs"]);
+const issueAgentChosen = event("issue.agent_chosen", {
+  floorId,
+  issue,
+  agentId,
+  /** The Stage it is for. */
+  stage: assignedFor,
+  /** Whom the Owner had chosen before, or whose work was handed over. */
+  fromAgentId: agentId.optional(),
+  /** Work under way was saved, and goes on with this Agent (FR-810). */
+  handedOver: z.boolean(),
+  by: z.literal("owner"),
+});
+const issueAgentChoiceRemoved = event("issue.agent_choice_removed", {
+  floorId,
+  issue,
+  /** Who was chosen: from now on the Manager chooses (FR-811). */
+  agentId,
+  stage: assignedFor,
+  by: z.literal("owner"),
+});
+
+// What AI Office's copy of a Floor's issues saw change on GitHub (Issues
+// page PRD, FR-797, FR-800).
+const issueClosed = event("issue.closed", { floorId, issue, url: z.url() });
+const issueReopened = event("issue.reopened", { floorId, issue, url: z.url() });
+const repositoryIssuesChanged = event("repository.issues_changed", {
+  floorId,
+  /** How many issues were new, changed or gone. */
+  changed: z.number().int().positive(),
+});
 const issueLabelChanged = event("issue.label_changed", {
   floorId,
   issue,
@@ -1170,12 +1204,16 @@ const sandboxStopped = event("sandbox.stopped", {
   agentId,
   issue,
   sandboxId: z.string().min(1),
-  /** `fresh_start`: ended for a Fresh Start, a new session following. */
+  /**
+   * `fresh_start`: ended for a Fresh Start, a new session following;
+   * `handed_over`: ended for the Owner to give the work to another Agent.
+   */
   outcome: z.enum([
     "finished",
     "failed",
     "cancelled",
     "timed_out",
+    "handed_over",
     "fresh_start",
   ]),
   exitCode: z.number().int().nullable(),
@@ -2391,6 +2429,11 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   issueFlagged,
   issueRouted,
   issueAssigned,
+  issueAgentChosen,
+  issueAgentChoiceRemoved,
+  issueClosed,
+  issueReopened,
+  repositoryIssuesChanged,
   issueLabelChanged,
   managerDecision,
   managerActionRefused,

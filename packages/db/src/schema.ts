@@ -1612,6 +1612,89 @@ export const searchIssueReads = pgTable("search_issue_reads", {
   allReadAt: timestamp("all_read_at", { withTimezone: true }).notNull(),
 });
 
+// Each Floor's issues as GitHub last had them (Issues page PRD, FR-791,
+// FR-795, FR-797, FR-798): AI Office's own copy, so that the list opens,
+// searches and filters without GitHub. Its texts are redacted before they
+// are kept, and no Agent is ever given them. `words` holds the number, the
+// title and the description, as Office Search matches words.
+export const floorIssues = pgTable(
+  "floor_issues",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    issue: integer("issue").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    url: text("url").notNull(),
+    /** `open` or `closed`. */
+    state: text("state").notNull(),
+    labels: text("labels").array().notNull(),
+    /** The login of whoever opened it. */
+    author: text("author").notNull(),
+    /**
+     * Another person's: AI Office did not file it, and the Owner neither
+     * opened it nor labelled it `ai-office` themselves.
+     */
+    outside: boolean("outside").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    /** When GitHub last saw it change. */
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull(),
+    words: tsvector("words").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.floorId, table.issue] }),
+    index("floor_issues_words_idx").using("gin", table.words),
+    check("floor_issues_issue", sql`${table.issue} > 0`),
+    check("floor_issues_state", sql`${table.state} IN ('open', 'closed')`),
+  ],
+);
+
+// How far each Floor's issues have been read from GitHub for that copy
+// (FR-797): those changed since `read_at` are read next, and all of them
+// once a day, so one deleted on GitHub goes.
+export const floorIssueReads = pgTable("floor_issue_reads", {
+  floorId: text("floor_id")
+    .primaryKey()
+    .references(() => floors.id, { onDelete: "cascade" }),
+  readAt: timestamp("read_at", { withTimezone: true }).notNull(),
+  allReadAt: timestamp("all_read_at", { withTimezone: true }).notNull(),
+});
+
+// The Agent the Owner chose for an issue at a Stage (Issues page PRD,
+// FR-804, FR-806): its Assigned Agent, which keeps the work even when
+// another is free. No row means the Manager chooses. The Agent's id
+// outlasts the Agent, so that the Owner is asked who takes the work over.
+export const assignedAgents = pgTable(
+  "assigned_agents",
+  {
+    floorId: text("floor_id")
+      .notNull()
+      .references(() => floors.id, { onDelete: "cascade" }),
+    issue: integer("issue").notNull(),
+    /** The Stage it is for: `work`, `qa` or `docs`. */
+    stage: text("stage").notNull(),
+    /**
+     * The work Role whose turn it stands in for, on an issue several work
+     * Roles take turns on; empty for every other.
+     */
+    turnRole: text("turn_role").notNull().default(""),
+    agentId: text("agent_id").notNull(),
+    chosenAt: timestamp("chosen_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.floorId, table.issue, table.stage, table.turnRole],
+    }),
+    index("assigned_agents_agent_idx").on(table.agentId),
+    check("assigned_agents_issue", sql`${table.issue} > 0`),
+    check(
+      "assigned_agents_stage",
+      sql`${table.stage} IN ('work', 'qa', 'docs')`,
+    ),
+  ],
+);
+
 // The office Role library (PRD FR-98, ADR 0003): Roles are data, each on
 // one of the four fixed Stages. An Agent fills a Role from here; editing a
 // Role changes every Agent with it. The schema (src/schema-extras.sql) seeds the

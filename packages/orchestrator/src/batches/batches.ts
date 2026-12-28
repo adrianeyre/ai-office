@@ -25,6 +25,7 @@ import {
   type PlanEdit,
   type PlanFiled,
   type PlanRevision,
+  type PlanItem,
   type PlanLeftOut,
   type Redactor,
   type TokenUsageRow,
@@ -36,6 +37,11 @@ import {
 
 import { modelOf } from "../agents/agents.ts";
 import type { AgentRecord, AgentStore } from "../agents/store.ts";
+import type {
+  AssignedAgents,
+  PlanCoders,
+} from "../assigned-agents/assigned-agents.ts";
+import type { AssignedLookup } from "../assigned-agents/lookup.ts";
 import type { Corrections } from "../corrections/corrections.ts";
 import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import { FloorError } from "../floors/errors.ts";
@@ -87,6 +93,8 @@ import {
 import { oneAtATime, onePullRequestLine } from "./one-pull-request.ts";
 import { batchGoalOf } from "./why.ts";
 import {
+  givenBack,
+  givenTo,
   changedOrder,
   planByRules,
   planFromDraft,
@@ -356,6 +364,11 @@ export interface BatchOptions {
    * plan approval, while the Plan keeps within it.
    */
   readonly start?: BatchStart;
+  /**
+   * The Agent the Owner named for its issues as they started them (Issues
+   * page PRD, FR-808): their Assigned Agent from now on.
+   */
+  readonly agent?: Pick<AgentRecord, "id" | "role">;
 }
 
 /** What a Batch of these issues would be, before it is made (FR-486). */
@@ -426,6 +439,8 @@ export interface Batches {
   ): Promise<string>;
   /** What `create` did, in the Manager chat's words: the Plan, and what started. */
   describe(floorId: string, outcome: BatchOutcome): Promise<string>;
+  /** `PlanCoders`: changes one issue's coder in a Plan awaiting approval. */
+  giveIssue: PlanCoders["giveIssue"];
   /**
    * Keeps the Owner's edits to a Batch's Plan awaiting approval (FR-25.3),
    * which the Manager replans as the next version.
@@ -593,6 +608,15 @@ export interface BatchesOptions {
    * work Roles, which a Plan may give issues in turn.
    */
   readonly triage?: Triage;
+  /**
+   * The Agents the Owner chose for issues (Issues page PRD, FR-808, FR-809):
+   * a Plan's coder for an issue is the one they chose, and `keep` records
+   * the one they named as they started ticked issues.
+   */
+  readonly assigned?: {
+    forPlan: AssignedLookup["forPlan"];
+    keep: AssignedAgents["keepForStart"];
+  };
   /** Where an issue's work Roles take their turns, as it starts (FR-25 (1)). */
   readonly turns?: Pick<WorkTurns, "plan">;
   /** The Owner's login, whose issues alone may be worked. */
@@ -1310,13 +1334,26 @@ export function createBatches(options: BatchesOptions): Batches {
           (await options.settings()).ownerLogin,
         );
         const roles = item.roles ?? [];
+        // The Owner chose who works it: that Agent's Role is settled too.
+        const given = await options.assigned?.forPlan(
+          floor.id,
+          item.issue,
+          roles,
+        );
+        const givenRole =
+          given == null || roles.length > 0
+            ? undefined
+            : (await options.agents.list(floor.id)).find(
+                ({ id }) => id === given,
+              )?.role;
+        const planned = givenRole === undefined ? roles : [givenRole];
         if (
           options.triage !== undefined &&
           !(
             await options.triage.check(
               floor,
               issue,
-              roles.length === 0 ? {} : { planned: roles },
+              planned.length === 0 ? {} : { planned },
             )
           ).proceed
         ) {
@@ -1334,7 +1371,7 @@ export function createBatches(options: BatchesOptions): Batches {
           },
           floor,
           issue,
-          item.agentId ?? undefined,
+          given ?? item.agentId ?? undefined,
         );
         await store.markStarted(batch.id, item.issue, now(), base);
         startedNow.push(issue);
@@ -1461,15 +1498,99 @@ export function createBatches(options: BatchesOptions): Batches {
   /** The next version of a Batch's Plan, whose issues keep their Sizes. */
   const addVersion: BatchStore["addPlan"] = async (batchId, plan, ...rest) => {
     const items = (await store.latestPlan(batchId))?.items ?? [];
+    const floorId = (await store.get(batchId))?.floorId;
     return store.addPlan(
       batchId,
       withSizes(
-        plan,
+        floorId === undefined ? plan : await withChosen(floorId, plan),
         (issue) => items.find((item) => item.issue === issue)?.size,
       ),
       ...rest,
     );
   };
+
+  /** The Plan with each issue the Owner chose an Agent for given to them. */
+  const withChosen = async (
+    floorId: string,
+    plan: PlanContent,
+  ): Promise<PlanContent> => {
+    if (options.assigned === undefined) {
+      return plan;
+    }
+    const team = await options.agents.list(floorId);
+    const items: PlanItem[] = [];
+    for (const item of plan.items) {
+      const agentId = await options.assigned.forPlan(
+        floorId,
+        item.issue,
+        item.roles ?? [],
+      );
+      const agent = team.find(({ id }) => id === agentId);
+      items.push(agent === undefined ? item : givenTo(item, agent));
+    }
+    return { ...plan, items };
+  };
+
+  /**
+   * Gives one issue of a Plan awaiting approval to another coder, as its
+   * next version; nothing else in it changes, and it still waits (Issues
+   * page PRD, FR-809).
+   */
+  const giveIssue: Batches["giveIssue"] = (floorId, batchId, issue, agentId) =>
+    onBatch(batchId, async () => {
+      const floor = await floorOf(floorId);
+      const batch = await store.get(batchId);
+      const plan = await store.latestPlan(batchId);
+      const item = plan?.items.find((each) => each.issue === issue);
+      if (
+        batch?.floorId !== floorId ||
+        plan === undefined ||
+        item === undefined ||
+        batch.status !== "awaiting_approval"
+      ) {
+        throw new BatchError(
+          batchErrorCodes.notAwaitingApproval,
+          `#${String(issue)} is in no Plan that waits for approval any more.`,
+        );
+      }
+      const { manager, ...members } = await teamOf(floor, true);
+      const agent = members.agents.find(({ id }) => id === agentId);
+      const given =
+        agentId === null
+          ? givenBack(item, await planTeam(members, floorId, [issue]))
+          : agent === undefined
+            ? undefined
+            : givenTo(item, agent);
+      if (given === undefined) {
+        throw new BatchError(
+          batchErrorCodes.invalidPlanEdit,
+          "That Agent is not on this Floor.",
+        );
+      }
+      const changed = await store.addPlan(
+        batchId,
+        {
+          ...plan,
+          items: plan.items.map((each) =>
+            each.issue === issue ? given : each,
+          ),
+          editedFrom: plan.version,
+        },
+        manager.id,
+        now(),
+      );
+      await events.publish({
+        type: "batch.planned",
+        version: 1,
+        floorId,
+        batchId,
+        planVersion: changed.version,
+        agentId: manager.id,
+        draftedBy: changed.draftedBy,
+        issues: changed.items.map((each) => each.issue),
+        editedFrom: plan.version,
+      });
+    });
 
   /**
    * Keeps the Forecast of a Batch whose work is about to start, for its
@@ -3074,9 +3195,17 @@ export function createBatches(options: BatchesOptions): Batches {
       joint === undefined
         ? await planCheck(floor, manager, issues, team, leftOut, drafted.plan)
         : undefined;
-    const planned = withSizes(checked?.plan ?? drafted.plan, (issue) =>
+    const sized = withSizes(checked?.plan ?? drafted.plan, (issue) =>
       sizeOfLabels(issues.find(({ number }) => number === issue)?.labels ?? []),
     );
+    const { agent: chosen } = batchOptions;
+    const planned =
+      chosen === undefined
+        ? await withChosen(floor.id, sized)
+        : {
+            ...sized,
+            items: sized.items.map((item) => givenTo(item, chosen)),
+          };
     // The chat request stands as the Plan's approval (ADR 0004), as do a
     // Spec's confirmed tasks, unless the Owner edited its drafts since
     // (FR-115).
@@ -3133,6 +3262,12 @@ export function createBatches(options: BatchesOptions): Batches {
       },
       onePullRequest ? oneAtATime(planned) : planned,
     );
+    // Kept before any of its work is queued, which goes by it (FR-806).
+    if (chosen !== undefined) {
+      for (const { issue, roles } of plan.items) {
+        await options.assigned?.keep(floor.id, issue, chosen, roles ?? []);
+      }
+    }
     await events.publish({
       type: "batch.planned",
       version: 1,
@@ -3537,6 +3672,7 @@ export function createBatches(options: BatchesOptions): Batches {
         await create(floorId, issues, undefined, batchOptions),
       );
     },
+    giveIssue,
     edit,
     requestChanges,
     approve,

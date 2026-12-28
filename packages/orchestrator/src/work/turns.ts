@@ -238,6 +238,39 @@ export interface WorkTurns {
     issue: number,
     paths: readonly string[],
   ): Promise<{ role: string; clear: boolean } | undefined>;
+  /**
+   * The Owner gives the turn under way to `role`, as they chose an Agent in
+   * it (Issues page PRD, FR-805): it takes the place of the Role whose turn
+   * it is, and of its own other turn, so each Role still takes one. Does
+   * nothing for an issue with no turns.
+   */
+  give(floorId: string, issue: number, role: string): Promise<void>;
+}
+
+/** `record` with the turn under way given to `role`, as `give` says. */
+export function withTurnGiven(
+  record: WorkTurnsRecord,
+  role: string,
+  at: Date,
+): WorkTurnsRecord {
+  const before = record.roles[record.turn];
+  if (before === undefined || before === role) {
+    return record;
+  }
+  const roles = record.roles.flatMap((each, index) =>
+    index === record.turn ? [role] : each === role ? [] : [each],
+  );
+  const { [before]: changed = [], ...files } = record.files;
+  return {
+    ...record,
+    roles,
+    turn: roles.indexOf(role),
+    files: {
+      ...files,
+      [role]: [...new Set([...(files[role] ?? []), ...changed])],
+    },
+    updatedAt: at,
+  };
 }
 
 export function createWorkTurns(options: {
@@ -293,6 +326,13 @@ export function createWorkTurns(options: {
         updatedAt: now(),
       });
       return fix;
+    },
+
+    async give(floorId, issue, role) {
+      const record = await store.get(floorId, issue);
+      if (record !== undefined) {
+        await store.put(withTurnGiven(record, role, now()));
+      }
     },
   };
 }

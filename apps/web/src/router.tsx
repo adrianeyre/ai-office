@@ -3,12 +3,15 @@ import {
   analyticsDimensions,
   gatewayEndpoints,
   googleRedirectPath,
+  issuesPath,
+  issuesPlaceOf,
   mcpCallbackPath,
   mcpCategories,
   mcpSignInTypes,
   scorecardDimensions,
   skillNamePattern,
   startingChoices,
+  type IssuesPlace,
   type McpCategory,
   type McpSignInType,
 } from "@ai-office/shared";
@@ -22,7 +25,7 @@ import {
   useRouterState,
   type RouterHistory,
 } from "@tanstack/react-router";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { z } from "zod";
 
 import { ActivityFeedPage } from "./activity-feed.tsx";
@@ -48,6 +51,7 @@ import {
 } from "./gateway-requests.tsx";
 import { AppLayout } from "./layout.tsx";
 import { LoginPage } from "./login-page.tsx";
+import { IssuesPage } from "./issues/issues-page.tsx";
 import { DecisionsPage } from "./manager-screen/decisions-page.tsx";
 import { ManagerChatPage } from "./manager-screen/page.tsx";
 import { NoticeBoardPage } from "./notice-board.tsx";
@@ -300,6 +304,11 @@ const managerChatSearchSchema = z.object({
   // One number alone is read from the address as a number.
   issues: z
     .union([z.string().max(1000), z.number().transform(String)])
+    .optional()
+    .catch(undefined),
+  // The Agent chosen for those issues, on the Issues page.
+  agent: z
+    .union([z.string().min(1).max(200), z.number().transform(String)])
     .optional()
     .catch(undefined),
   session: z.coerce.number().int().positive().optional().catch(undefined),
@@ -999,6 +1008,42 @@ const branchesRoute = createRoute({
   },
 });
 
+const issuesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/issues",
+  staticData: { title: "Issues" },
+  // Whatever is wrong in it is left out when it is read, not from it.
+  validateSearch: (search: Record<string, unknown>) => search,
+  component: function IssuesRoute() {
+    const search: unknown = issuesRoute.useSearch();
+    const query = z.record(z.string(), z.unknown()).parse(search);
+    const asked = JSON.stringify(query);
+    const place = useMemo(
+      () => issuesPlaceOf(JSON.parse(asked) as Record<string, unknown>),
+      [asked],
+    );
+    const { history } = useRouter();
+    const onPlace = useCallback(
+      (next: IssuesPlace, options: { readonly replace?: boolean } = {}) => {
+        const path = issuesPath(next);
+        if (options.replace === true) {
+          history.replace(path);
+        } else {
+          history.push(path);
+        }
+      },
+      [history],
+    );
+    return (
+      <IssuesPage
+        place={place}
+        choose={query["choose"] !== undefined}
+        onPlace={onPlace}
+      />
+    );
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
@@ -1008,6 +1053,7 @@ const routeTree = rootRoute.addChildren([
     decisionsRoute,
     activityRoute,
     workingNowRoute,
+    issuesRoute,
     terminalRoute,
     adminRoute,
     oldAdminRoute,

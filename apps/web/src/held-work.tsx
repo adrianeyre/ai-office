@@ -1,5 +1,6 @@
 import {
   heldText,
+  issueMarkHeader,
   openingText,
   type FloorWallBoard,
   type HeldWork,
@@ -24,11 +25,17 @@ export function StartAnyway({
   floorId,
   what,
   name,
+  mark,
+  onAnswered,
 }: {
   floorId: string;
   what: { readonly issue: number } | { readonly batchId: number };
   /** What it starts, for its accessible name: "#7", "Batch 3". */
   name: string;
+  /** What the page read of the issue: refused once it no longer holds. */
+  mark?: string | undefined;
+  /** Called once it is started, or with why it was refused, to say it there. */
+  onAnswered?: ((problem?: string) => void) | undefined;
 }) {
   const queryClient = useQueryClient();
   const { data: session } = useQuery(sessionQuery);
@@ -53,15 +60,21 @@ export function StartAnyway({
       }/start-anyway`,
       {},
       session?.csrfToken,
+      mark === undefined ? {} : { [issueMarkHeader]: mark },
     );
     setPending(false);
     if (!response.ok) {
-      setProblem(
-        (await readApiError(response)).message ?? "That did not work.",
-      );
+      const refused =
+        (await readApiError(response)).message ?? "That did not work.";
+      if (onAnswered === undefined) {
+        setProblem(refused);
+      } else {
+        onAnswered(refused);
+      }
       return;
     }
     setDone(true);
+    onAnswered?.();
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["floors", floorId] }),
       queryClient.invalidateQueries({ queryKey: ["working-now"] }),

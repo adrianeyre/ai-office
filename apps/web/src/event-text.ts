@@ -83,6 +83,11 @@ export const eventTypeLabels: Record<EventType, string> = {
   "issue.flagged": "Issue flagged",
   "issue.routed": "Issue routed",
   "issue.assigned": "Issue assigned",
+  "issue.agent_chosen": "Agent chosen",
+  "issue.agent_choice_removed": "Agent choice removed",
+  "issue.closed": "Issue closed",
+  "issue.reopened": "Issue reopened",
+  "repository.issues_changed": "Issues changed on GitHub",
   "issue.label_changed": "Stage changed",
   "manager.decision": "Manager decision",
   "manager.action_refused": "Manager refused",
@@ -319,6 +324,11 @@ export const eventTypeGroups: readonly {
       "issue.routed",
       "owner.comment",
       "issue.assigned",
+      "issue.agent_chosen",
+      "issue.agent_choice_removed",
+      "issue.closed",
+      "issue.reopened",
+      "repository.issues_changed",
       "issue.label_changed",
       "grilling.issue_filed",
       "handoff",
@@ -1026,6 +1036,20 @@ export function describeEvent(
       }: ${ownerCommentDone[event.action]}. "${event.text}"`;
     case "issue.assigned":
       return `#${String(event.issue)} assigned to ${agent(event.agentId)}.`;
+    case "issue.agent_chosen":
+      return `You gave #${String(event.issue)} to ${agent(event.agentId)}${
+        event.handedOver && event.fromAgentId !== undefined
+          ? `, who goes on from ${agent(event.fromAgentId)}'s work`
+          : ""
+      }.`;
+    case "issue.agent_choice_removed":
+      return `You let the Manager choose who works #${String(event.issue)}, not ${agent(event.agentId)} alone.`;
+    case "issue.closed":
+      return `#${String(event.issue)} was closed.`;
+    case "issue.reopened":
+      return `#${String(event.issue)} was opened again.`;
+    case "repository.issues_changed":
+      return `${String(event.changed)} ${event.changed === 1 ? "issue" : "issues"} changed on GitHub.`;
     case "issue.label_changed":
       return `#${String(event.issue)} moved from ${stage(event.from)} to ${stage(event.to)}${
         event.agentId === undefined ? "" : ` by ${agent(event.agentId)}`
@@ -1419,6 +1443,7 @@ export function describeEvent(
           cancelled: "was cancelled",
           timed_out: "timed out",
           fresh_start: "stopped for a Fresh Start",
+          handed_over: "stopped, to give its work to another Agent",
         }[event.outcome]
       }.`;
     case "grilling.session_changed": {

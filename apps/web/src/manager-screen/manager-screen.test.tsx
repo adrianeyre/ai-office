@@ -496,6 +496,57 @@ describe.each(screenViews)("the Manager Screen, %s", (view) => {
     });
   });
 
+  it("opens the summary at once for issues given to a chosen Agent, and starts them with it", async () => {
+    answers["/starts/summary"] = () =>
+      Response.json(
+        summary({
+          agent: {
+            id: "ada",
+            name: "Ada",
+            warnings: ["Ada takes only small issues, and #4 is large."],
+          },
+        }),
+      );
+    answers["/starts"] = () =>
+      Response.json(
+        {
+          start: { id: "x", choice: "existing", messageId: 2, command: null },
+          already: false,
+        },
+        { status: 201 },
+      );
+    const { user } = await open(
+      "/floors/web-shop/manager?start=existing&issues=3,4&agent=ada",
+    );
+    expect(
+      await screen.findByRole("heading", { name: "What will happen" }),
+    ).toBeTruthy();
+    expect(screen.getByTestId("screen-job").textContent).toContain(
+      "Ada works on them, one at a time: your choice.",
+    );
+    expect(
+      screen.getByText("Ada takes only small issues, and #4 is large."),
+    ).toBeTruthy();
+    const given = {
+      choice: "existing",
+      issues: [3, 4],
+      onePullRequest: true,
+      agentId: "ada",
+    };
+    // It only looked: nothing starts until the Owner says so.
+    expect(posts).toEqual([
+      { url: "/starts/summary", method: "POST", body: { answers: given } },
+    ]);
+    await press(user, "Start");
+    expect(
+      await screen.findByText("Started. The Agents take the issues in turn."),
+    ).toBeTruthy();
+    expect(posts.at(-1)).toMatchObject({
+      url: "/starts",
+      body: { digest: "digest-1", answers: given },
+    });
+  });
+
   it("after a lost connection Start sends the same id, and after a change shows what is true now", async () => {
     answers["/starts/summary"] = () => Response.json(summary());
     answers["/starts"] = () => Promise.reject(new TypeError("Failed to fetch"));

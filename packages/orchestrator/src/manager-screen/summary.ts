@@ -14,6 +14,8 @@ import {
 
 import type { PlanLeftOut } from "@ai-office/shared";
 
+import type { AgentRecord } from "../agents/store.ts";
+
 // What will happen, in plain words, before **Start** (Manager Screen PRD,
 // FR-486): written by plain code from the Owner's answers and what AI Office
 // knows, never by a Model. An issue's title is only ever a title in the list
@@ -33,6 +35,14 @@ export interface TickedIssues {
   readonly mergePolicy: MergePolicy;
   /** Those of them the Manager wrote for a chat request (ADR 0034). */
   readonly written: readonly number[];
+  /** The coder the Owner named for them, or why that Agent cannot be. */
+  readonly coder?:
+    | {
+        readonly agent: Pick<AgentRecord, "id" | "name" | "role">;
+        readonly warnings: readonly string[];
+      }
+    | { readonly refused: string }
+    | undefined;
 }
 
 /** Whether the pull requests of ticked issues wait for the Owner (FR-488). */
@@ -122,6 +132,9 @@ export function startSummary(
           forecast: null,
         };
         const numbers = issues.map(({ number }) => number);
+        const coder = ticked?.coder;
+        const named =
+          coder === undefined || "refused" in coder ? undefined : coder;
         const pullRequests = answers.onePullRequest ? 1 : numbers.length;
         return {
           ...base,
@@ -134,7 +147,13 @@ export function startSummary(
                     : answers.onePullRequest
                       ? "in one pull request"
                       : "with a pull request for each"
-                }.`,
+                }.${
+                  named === undefined
+                    ? ""
+                    : numbers.length === 1
+                      ? ` ${plainLine(named.agent.name, 80)} works on it, and it waits if ${plainLine(named.agent.name, 80)} is busy.`
+                      : ` ${plainLine(named.agent.name, 80)} works on them, one at a time.`
+                }`,
           issues: issues.map(({ number, title }) => ({
             issue: number,
             title: plainLine(title),
@@ -146,8 +165,20 @@ export function startSummary(
               ? null
               : mergingWords(ticked, answers.onePullRequest),
           leftOut: leftOut.map(({ issue, reason }) => ({ issue, reason })),
+          ...(named === undefined
+            ? {}
+            : {
+                agent: {
+                  id: named.agent.id,
+                  name: named.agent.name,
+                  warnings: [...named.warnings],
+                },
+              }),
           blocked:
             blocked ??
+            (coder !== undefined && "refused" in coder
+              ? { reason: coder.refused, fix: null }
+              : null) ??
             (numbers.length === 0
               ? {
                   reason:

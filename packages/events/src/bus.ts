@@ -9,7 +9,7 @@ import {
   type OfficeEvent,
   type StoredEvent,
 } from "./schema.ts";
-import type { EventHistoryQuery, EventStore } from "./store.ts";
+import type { EventHistoryQuery, EventStore, LatestOfIssues } from "./store.ts";
 
 // The in-process event bus (PRD §8). Publishing an event validates it,
 // redacts it (PRD FR-5: central redaction on the bus), appends it to the
@@ -40,6 +40,8 @@ export interface EventBus {
   ): Promise<StoredEvent[]>;
   /** Stored events newest first, a page at a time: the Activity Feed. */
   history(query: EventHistoryQuery): Promise<StoredEvent[]>;
+  /** The newest event of each type about each of a Floor's issues. */
+  latestOfIssues(query: LatestOfIssues): Promise<StoredEvent[]>;
 }
 
 export interface EventBusOptions {
@@ -129,6 +131,10 @@ export function createEventBus(options: EventBusOptions): EventBus {
 
     history(query) {
       return store.history(query);
+    },
+
+    latestOfIssues(query) {
+      return store.latestOfIssues(query);
     },
   };
 }

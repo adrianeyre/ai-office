@@ -57,6 +57,7 @@ describe("the cookie policy", () => {
         panelLayoutKey,
         "ai-office:navigation-menu-height",
         "ai-office:branches-floor",
+        "ai-office:issues-floor",
         versionCheckedOnKey,
         "ai-office:still-sign-in",
       ].sort(),

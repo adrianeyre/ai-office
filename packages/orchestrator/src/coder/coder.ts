@@ -77,6 +77,7 @@ import { proofOutput } from "../review/proofs.ts";
 import { designRoundCap } from "../design/caps.ts";
 import { designChangesHandoff } from "../design/handoff.ts";
 import type { SandboxRun, SandboxRunner } from "../sandbox/runner.ts";
+import type { HandOvers, SandboxHandOver } from "../work/hand-over.ts";
 import type { ExecuteWork } from "../work/queue.ts";
 import type { WorkItem } from "../work/store.ts";
 import {
@@ -149,6 +150,11 @@ export interface CoderFlowOptions {
   readonly notices: Notices;
   readonly events: EventBus;
   readonly runner: SandboxRunner;
+  /**
+   * Lets the Owner give the work to another Agent while a session runs
+   * (Issues page PRD, FR-810); it cannot be handed over without it.
+   */
+  readonly handOvers?: Pick<HandOvers, "offer">;
   /** Who a Floor's commits are by (FR-68). */
   readonly gitIdentity: (floorId: string) => Promise<GitIdentity>;
   /** Each AI Provider's default Model, for commits' `Agent:` trailers. */
@@ -380,6 +386,18 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
   };
 
   const pushRun = createPushRun(options);
+  // Saving work to hand it over: a push refused then changes nothing, so
+  // the issue is not handed to the Owner for it (FR-810).
+  const saveRun = createPushRun({
+    github,
+    events,
+    gitIdentity: options.gitIdentity,
+    scratchDir: options.scratchDir,
+    ...(options.pushUrl === undefined ? {} : { pushUrl: options.pushUrl }),
+    ...(options.floorSecrets === undefined
+      ? {}
+      : { floorSecrets: options.floorSecrets }),
+  });
   const push = (
     floor: FloorRecord,
     agent: AgentRecord,
@@ -972,6 +990,30 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
     return "requeued";
   };
 
+  /**
+   * The work's end once the Owner gave it to another Agent (FR-810): the
+   * issue is let go, and the work goes back in the queue, for that Agent.
+   */
+  const handedOver = async (
+    floor: FloorRecord,
+    agent: AgentRecord,
+    issue: number,
+    progress: ProgressComment | undefined,
+  ): Promise<"requeued"> => {
+    await pipeline
+      .position(floor, issue)
+      .then(({ held }) =>
+        held ? pipeline.release(floor, issue, agent.id) : undefined,
+      )
+      .catch(report);
+    void progress?.finish({
+      outcome: "paused",
+      reason: `you gave ${agent.name}'s work to another Agent, who goes on from it`,
+    });
+    await status(floor, agent, issue, "idle").catch(report);
+    return "requeued";
+  };
+
   return async (work: WorkItem, signal: AbortSignal) => {
     if (work.stage !== "needs-work") {
       throw new Error(`The coder flow works needs-work, not ${work.stage}.`);
@@ -1093,7 +1135,11 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
     const flag = await options.flagFor?.(floor.id, issue.number);
     const gitIdentity = await options.gitIdentity(floor.id);
     /** The work, by `by`'s Model; each run is in a clone of its own. */
-    const workBy = (by: TrailerAgent, effort: string | null) =>
+    const workBy = (
+      by: TrailerAgent,
+      effort: string | null,
+      handOver?: SandboxHandOver,
+    ) =>
       options.runner.run({
         floor: {
           id: floor.id,
@@ -1148,6 +1194,7 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
         ...(budget === undefined ? {} : { skillsBudget: budget.skills }),
         gitIdentity,
         signal,
+        ...(handOver === undefined ? {} : { handOver }),
       });
     let run: SandboxRun | undefined;
     try {
@@ -1177,7 +1224,28 @@ export function createCoderFlow(options: CoderFlowOptions): ExecuteWork {
           })
         : undefined;
       if (carriesOn === undefined) {
-        run = await workBy(trailer, agent.effort);
+        const offered = options.handOvers?.offer(work.id, async (kept) => {
+          if (kept.commits.length > 0) {
+            const files = await changedFiles(kept, signal);
+            await refuseSecrets(agent, kept, files, signal);
+            await saveRun({
+              floor,
+              agentId: agent.id,
+              trailer: by,
+              issue: issue.number,
+              run: kept,
+              signal,
+            });
+          }
+        });
+        try {
+          run = await workBy(trailer, agent.effort, offered);
+        } finally {
+          offered?.close();
+        }
+        if (run.handedOver === true) {
+          return await handedOver(floor, agent, issue.number, progress);
+        }
       } else {
         // From here it is the coder's work as any run is, by its Model.
         run = carriesOn.run;

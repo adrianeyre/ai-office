@@ -449,8 +449,9 @@ the Manager**, the Manager and the meeting table in the 3D Office, its
   update**, **Stop everything** and past Grilling Sessions.
 - **Address.** `?skill=<name>` puts a Skill in the box, `?message=<id>`
   shows a message, `?decision=<id>` opens one Open Decision,
-  `?start=existing&issues=3,5` opens a form and `?session=<id>` an ended
-  session. Each is taken once and cleared.
+  `?start=existing&issues=3,5` opens a form (with `&agent=<id>`, its summary
+  naming the Agent you chose) and `?session=<id>` an ended session. Each is
+  taken once and cleared.
 - **API.** `GET /api/floors/:floorId/manager-screen` (choices, decisions,
   Next Steps, work under way), `/startable-issues` and `/progress`; `POST
   /starts/summary`, `/starts` (`{ id, digest, answers }`) and

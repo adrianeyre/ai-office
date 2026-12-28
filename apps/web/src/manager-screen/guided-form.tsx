@@ -18,11 +18,20 @@ import {
   type StartSummary,
 } from "@ai-office/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState, type ReactNode, type RefObject } from "react";
+import { TriangleAlert } from "lucide-react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 
+import { useAgentName } from "../agent-link.tsx";
 import {
   floorUrl,
   planDocumentsQuery,
@@ -361,6 +370,32 @@ function IssuePicker({
   );
 }
 
+/** The Agent the Owner chose for the issues, and a way to undo it. */
+function ChosenAgent({
+  floorId,
+  agentId,
+}: {
+  floorId: string;
+  agentId: string;
+}) {
+  const name = useAgentName(floorId, agentId);
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm">
+      {name ?? "The Agent you chose"} works on them, one at a time: your choice.
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          changeAnswers(floorId, "existing", { agentId: null });
+        }}
+      >
+        Let the Manager choose
+      </Button>
+    </p>
+  );
+}
+
 /** The PRDs and ADRs written already, to make issues from. */
 function DocumentPicker({
   labelledBy,
@@ -436,6 +471,9 @@ function toStartAnswers(
       ? {
           issues: [...answers.existing.issues],
           onePullRequest: answers.existing.onePullRequest,
+          ...(answers.existing.agentId === null
+            ? {}
+            : { agentId: answers.existing.agentId }),
         }
       : choice === "idea"
         ? {
@@ -481,23 +519,28 @@ function questionsOf(
       ];
     }
     case "existing": {
-      const { issues, search, onePullRequest } = answers.existing;
+      const { issues, search, onePullRequest, agentId } = answers.existing;
       return [
         {
           id: "issues",
           label: "Which issues should they work on?",
           problem: issues.length === 0 ? "Tick at least one issue." : undefined,
           body: (labelledBy, describedBy) => (
-            <IssuePicker
-              {...{ labelledBy, describedBy, search }}
-              ticked={issues}
-              onTicked={(ticked) => {
-                changeAnswers(floorId, "existing", { issues: ticked });
-              }}
-              onSearch={(value) => {
-                changeAnswers(floorId, "existing", { search: value });
-              }}
-            />
+            <>
+              {agentId !== null && (
+                <ChosenAgent floorId={floorId} agentId={agentId} />
+              )}
+              <IssuePicker
+                {...{ labelledBy, describedBy, search }}
+                ticked={issues}
+                onTicked={(ticked) => {
+                  changeAnswers(floorId, "existing", { issues: ticked });
+                }}
+                onSearch={(value) => {
+                  changeAnswers(floorId, "existing", { search: value });
+                }}
+              />
+            </>
           ),
         },
         pullRequestQuestion(onePullRequest, (one) => {
@@ -651,6 +694,24 @@ export function Summary({ summary }: { summary: StartSummary }) {
   return (
     <div className="space-y-3 text-sm">
       <p className="text-base font-medium">{summary.headline}</p>
+      {summary.agent !== undefined && (
+        <div className="space-y-1">
+          <p>
+            <strong className="font-medium">{summary.agent.name}</strong> works
+            on {issues.length === 1 ? "it" : "them, one at a time"}: your
+            choice.
+          </p>
+          {summary.agent.warnings.map((warning) => (
+            <p key={warning} className="flex items-start gap-1.5">
+              <TriangleAlert
+                aria-hidden
+                className="mt-0.5 size-4 shrink-0 text-tone-warning-foreground"
+              />
+              {warning}
+            </p>
+          ))}
+        </div>
+      )}
       {issues.length > 0 && (
         <ul aria-label="The issues" className="list-disc space-y-1 pl-5">
           {issues.map(({ issue, title }) => (
@@ -712,7 +773,7 @@ const startedText: Readonly<Record<FormChoice, string>> = {
 /** One Starting Choice's form, its summary and its **Start**. */
 export function GuidedForm({ choice }: { choice: FormChoice }) {
   const { floorId, phone } = useScreenContext();
-  const { answers, at, ready } = useFloorScreen(floorId);
+  const { answers, at, ready, summarise: asked } = useFloorScreen(floorId);
   const sender = useScreenSender(floorId);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -748,6 +809,20 @@ export function GuidedForm({ choice }: { choice: FormChoice }) {
       setProblem(sent.message);
     }
   };
+  // Asked for with everything chosen already: its summary opens at once.
+  const askedFor = useEffectEvent(() => {
+    changeScreen(floorId, { summarise: null });
+    void summarise();
+  });
+  useEffect(() => {
+    if (asked !== choice || !sender.ready) {
+      return;
+    }
+    const soon = setTimeout(askedFor, 0);
+    return () => {
+      clearTimeout(soon);
+    };
+  }, [asked, choice, sender.ready]);
   const start = async () => {
     if (shown === undefined) {
       return;

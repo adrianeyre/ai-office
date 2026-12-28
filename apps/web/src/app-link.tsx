@@ -10,10 +10,16 @@ import { cn } from "@/lib/utils.ts";
 export function AppLink({
   href,
   className,
+  id,
+  current,
   children,
 }: {
   href: string;
-  className?: string;
+  className?: string | undefined;
+  /** To give it the focus back. */
+  id?: string | undefined;
+  /** It opens what is open beside it now. */
+  current?: boolean | undefined;
   children: ReactNode;
 }) {
   // Undefined outside the router, whatever its type says.
@@ -22,6 +28,8 @@ export function AppLink({
   return (
     <a
       href={href}
+      id={id}
+      aria-current={current === true ? "true" : undefined}
       className={cn(
         "inline-flex items-center gap-1 underline underline-offset-4",
         className,

@@ -46,6 +46,7 @@ import type {
 import { maxHandoffPart, parseHandoff } from "../review/handoff.ts";
 import type { HandoffSummary, ReviewLoopStore } from "../review/store.ts";
 import type { SandboxRun, SandboxRunner } from "../sandbox/runner.ts";
+import type { HandOvers } from "../work/hand-over.ts";
 import type { ExecuteWork } from "../work/queue.ts";
 import type { WorkItem } from "../work/store.ts";
 import { docsPrompt } from "./prompt.ts";
@@ -75,6 +76,11 @@ export interface DocsFlowOptions {
   readonly notices: Notices;
   readonly events: EventBus;
   readonly runner: SandboxRunner;
+  /**
+   * Lets the Owner give the work to another Agent while a session runs
+   * (Issues page PRD, FR-810); it cannot be handed over without it.
+   */
+  readonly handOvers?: Pick<HandOvers, "offer">;
   /** Who a Floor's commits are by (FR-68). */
   readonly gitIdentity: (floorId: string) => Promise<GitIdentity>;
   /** Each AI Provider's default Model, for commits' `Agent:` trailers. */
@@ -194,6 +200,18 @@ export function createDocsFlow(options: DocsFlowOptions): ExecuteWork {
   const { floors, github, pipeline, notices, events, reviews } = options;
   const now = options.now ?? (() => new Date());
   const pushRun = createPushRun(options);
+  // Saving work to hand it over: a push refused then changes nothing, so
+  // the issue is not handed to the Owner for it (FR-810).
+  const saveRun = createPushRun({
+    github,
+    events,
+    gitIdentity: options.gitIdentity,
+    scratchDir: options.scratchDir,
+    ...(options.pushUrl === undefined ? {} : { pushUrl: options.pushUrl }),
+    ...(options.floorSecrets === undefined
+      ? {}
+      : { floorSecrets: options.floorSecrets }),
+  });
   const report = (error: unknown): void => {
     options.onError?.(error);
   };
@@ -259,6 +277,25 @@ export function createDocsFlow(options: DocsFlowOptions): ExecuteWork {
     await letGo(floor, issue, agent);
     void progress?.finish({ outcome: "paused", reason });
     await status(floor, agent, issue, pauseStatus(pause), reason).catch(report);
+    return "requeued";
+  };
+
+  /**
+   * The work's end once the Owner gave it to another Agent (FR-810): the
+   * issue is let go, and the work goes back in the queue, for that Agent.
+   */
+  const handedOver = async (
+    floor: FloorRecord,
+    agent: AgentRecord,
+    issue: number,
+    progress: ProgressComment | undefined,
+  ): Promise<"requeued"> => {
+    await letGo(floor, issue, agent);
+    void progress?.finish({
+      outcome: "paused",
+      reason: `you gave ${agent.name}'s work to another Agent, who goes on from it`,
+    });
+    await status(floor, agent, issue, "idle").catch(report);
     return "requeued";
   };
 
@@ -369,56 +406,74 @@ export function createDocsFlow(options: DocsFlowOptions): ExecuteWork {
     const why = await options.whyOf?.(floor.id, issue.number);
     let run: SandboxRun | undefined;
     try {
-      run = await options.runner.run({
-        floor: {
-          id: floor.id,
-          repository: floor.repository,
-          defaultBranch: floor.defaultBranch,
-          setupCommand: floor.setupCommand,
-        },
-        brief: briefCommands(floor),
-        agent: {
-          id: agent.id,
-          role: agent.role,
-          aiProvider: agent.aiProvider,
-          model: trailer.model,
-          effort: agent.effort,
-        },
-        issue: { number: issue.number, title: issue.title },
-        branch,
-        stage: "docs",
-        prompt: docsPrompt({
-          role,
-          floor,
-          agent: { ...trailer, extraInstructions: agent.extraInstructions },
-          issue,
-          branch,
-          ...(batch === undefined
-            ? {}
-            : {
-                shared: {
-                  batchId: batch.batchId,
-                  since: baseOf(batch, issue.number) ?? null,
-                },
-              }),
-          pullRequest: pullRequest.number,
-          ...(handed === undefined ? {} : { handoff: handed.summary }),
-          ...(why === undefined ? {} : { why }),
-          ...(guidelines === undefined ? {} : { guidelines }),
-          ...(memory === undefined ? {} : { memory }),
-          ...(agentMemory === undefined ? {} : { agentMemory }),
-          ...(budget === undefined ? {} : { budget }),
-        }),
-        ...(agentMemory === undefined
-          ? {}
-          : { memory: memoryFiles(agentMemoryWithin(agentMemory, budget)) }),
-        ...(guidelines === undefined
-          ? {}
-          : { guidelines: guidelineFiles(guidelines) }),
-        ...(budget === undefined ? {} : { skillsBudget: budget.skills }),
-        gitIdentity: await options.gitIdentity(floor.id),
-        signal,
+      const offered = options.handOvers?.offer(work.id, async (kept) => {
+        if (kept.commits.length > 0) {
+          await saveRun({
+            floor,
+            agentId: agent.id,
+            trailer,
+            issue: issue.number,
+            run: kept,
+            signal,
+          });
+        }
       });
+      run = await options.runner
+        .run({
+          floor: {
+            id: floor.id,
+            repository: floor.repository,
+            defaultBranch: floor.defaultBranch,
+            setupCommand: floor.setupCommand,
+          },
+          brief: briefCommands(floor),
+          agent: {
+            id: agent.id,
+            role: agent.role,
+            aiProvider: agent.aiProvider,
+            model: trailer.model,
+            effort: agent.effort,
+          },
+          issue: { number: issue.number, title: issue.title },
+          branch,
+          stage: "docs",
+          prompt: docsPrompt({
+            role,
+            floor,
+            agent: { ...trailer, extraInstructions: agent.extraInstructions },
+            issue,
+            branch,
+            ...(batch === undefined
+              ? {}
+              : {
+                  shared: {
+                    batchId: batch.batchId,
+                    since: baseOf(batch, issue.number) ?? null,
+                  },
+                }),
+            pullRequest: pullRequest.number,
+            ...(handed === undefined ? {} : { handoff: handed.summary }),
+            ...(why === undefined ? {} : { why }),
+            ...(guidelines === undefined ? {} : { guidelines }),
+            ...(memory === undefined ? {} : { memory }),
+            ...(agentMemory === undefined ? {} : { agentMemory }),
+            ...(budget === undefined ? {} : { budget }),
+          }),
+          ...(agentMemory === undefined
+            ? {}
+            : { memory: memoryFiles(agentMemoryWithin(agentMemory, budget)) }),
+          ...(guidelines === undefined
+            ? {}
+            : { guidelines: guidelineFiles(guidelines) }),
+          ...(budget === undefined ? {} : { skillsBudget: budget.skills }),
+          gitIdentity: await options.gitIdentity(floor.id),
+          signal,
+          ...(offered === undefined ? {} : { handOver: offered }),
+        })
+        .finally(() => offered?.close());
+      if (run.handedOver === true) {
+        return await handedOver(floor, agent, issue.number, progress);
+      }
       // What it documented goes on the pull request's branch.
       const published =
         run.commits.length === 0

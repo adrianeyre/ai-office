@@ -1993,3 +1993,42 @@ export {
 } from "./outside/office.ts";
 export { isFailedDeploymentNotice } from "./outside/failed-deployment.ts";
 export { readOutside } from "./outside/needs-office.ts";
+export {
+  databaseAssignedAgentStore,
+  memoryAssignedAgentStore,
+  type AssignedAgentRecord,
+  type AssignedAgentStore,
+  type AssignedStage,
+} from "./assigned-agents/store.ts";
+export {
+  createAssignedLookup,
+  type AssignedLookup,
+} from "./assigned-agents/lookup.ts";
+export {
+  AssignedAgentError,
+  createAssignedAgents,
+  type AssignedAgents,
+  type AssignedAgentsOptions,
+} from "./assigned-agents/assigned-agents.ts";
+export { createHandOvers, type HandOvers } from "./work/hand-over.ts";
+export {
+  databaseIssueCopyStore,
+  memoryIssueCopyStore,
+  type CopiedIssue,
+  type IssueCopyStore,
+} from "./issues/store.ts";
+export {
+  createIssueCopy,
+  type IssueCopy,
+  type IssueCopyOptions,
+} from "./issues/copy.ts";
+export {
+  createIssues,
+  IssuesError,
+  type Issues,
+  type IssuesOptions,
+} from "./issues/issues.ts";
+export {
+  createOpenDecisions,
+  type OpenDecisions,
+} from "./manager-screen/decisions.ts";

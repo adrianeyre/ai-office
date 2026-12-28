@@ -241,7 +241,8 @@ question that was asked.
 
 A microphone beside the boxes you write in turns what you say into text. It
 is by the message box of a Manager chat, by your own answer to each question
-of a Grilling Session, and by the answer to an Open Decision about an issue.
+of a Grilling Session, and by the answer to an Open Decision about an issue,
+on the Manager Screen or the Issues page.
 
 ### Set it up
 
