@@ -10,6 +10,7 @@ import {
   floorErrorCodes,
   releaseErrorCodes,
   releaseTag,
+  type DeploymentSettings,
   type PublishedRelease,
   type Redactor,
   type ReleaseApproval,
@@ -18,6 +19,7 @@ import {
   type ReleaseProposal,
 } from "@ai-office/shared";
 
+import { withoutDeployments } from "../deployments/checks.ts";
 import { FloorError } from "../floors/errors.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import { latestRuns, outcome, runFailed } from "../merge/gate.ts";
@@ -110,12 +112,16 @@ const unreadChecks: ReleaseChecks = {
 export async function checksOn(
   client: RepositoryClient,
   sha: string,
+  /** The Floor's: its workflow's own runs are no checks of the commit. */
+  deployments: DeploymentSettings | null,
 ): Promise<ReleaseChecks> {
   const [runs, statuses] = await Promise.all([
     client.listCheckRuns(sha),
     client.listCommitStatuses(sha),
   ]);
-  const latest = latestRuns(runs);
+  const latest = latestRuns(
+    await withoutDeployments(client, deployments, sha, runs),
+  );
   const failed = [
     ...latest.filter(runFailed).map(({ name, conclusion, htmlUrl }) => ({
       name,
@@ -392,7 +398,7 @@ export function createReleases(options: ReleasesOptions): Releases {
     if (tagged !== undefined) {
       throw taken(version, tagged);
     }
-    const reading = checksOn(client, proposal.commitSha);
+    const reading = checksOn(client, proposal.commitSha, floor.deployments);
     const { problems, state: checked } = await (approval.releaseAnyway
       ? reading.catch(() => unreadChecks)
       : reading);
@@ -540,6 +546,7 @@ export function createReleases(options: ReleasesOptions): Releases {
         checks: await checksOn(
           github.repository(proposal.repository),
           proposal.commitSha,
+          floor.deployments,
         ).catch(() => unreadChecks),
         createdAt: proposal.createdAt.toISOString(),
       };

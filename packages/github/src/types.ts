@@ -927,8 +927,14 @@ export interface RepositoryClient {
       readonly inputs: Readonly<Record<string, string>>;
     },
   ): Promise<void>;
-  /** Its runs begun by `workflow_dispatch` since `since`, newest first. */
-  workflowRuns(file: string, since: Date): Promise<WorkflowRun[]>;
+  /**
+   * Its runs begun by `workflow_dispatch`, newest first: those since a time,
+   * those whose branch was at a commit, or both. At most a hundred.
+   */
+  workflowRuns(
+    file: string,
+    filter: { readonly since?: Date; readonly headSha?: string },
+  ): Promise<WorkflowRun[]>;
   /** One run, as it is now. */
   workflowRun(id: number): Promise<WorkflowRun>;
 

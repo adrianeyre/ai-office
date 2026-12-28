@@ -1579,10 +1579,14 @@ export async function serveFakeGitHub(
     "/actions/workflows/:file/runs",
     "actions",
     async ({ repo, params, query }) => {
-      const runs = await repo.workflowRuns(
-        params[0] ?? "",
-        new Date(query.get("created")?.replace(/^>=/, "") ?? 0),
-      );
+      const created = query.get("created");
+      const headSha = query.get("head_sha");
+      const runs = await repo.workflowRuns(params[0] ?? "", {
+        ...(created === null
+          ? {}
+          : { since: new Date(created.replace(/^>=/, "")) }),
+        ...(headSha === null ? {} : { headSha }),
+      });
       return {
         body: {
           total_count: runs.length,

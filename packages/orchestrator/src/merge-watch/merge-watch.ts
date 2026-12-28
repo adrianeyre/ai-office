@@ -14,6 +14,7 @@ import {
   type Redactor,
 } from "@ai-office/shared";
 
+import { withoutDeployments } from "../deployments/checks.ts";
 import type { Quarantine } from "../flaky-tests/quarantine.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import { pushRevert, RevertConflictError } from "../git/revert.ts";
@@ -239,7 +240,12 @@ export function createMergeWatch(options: MergeWatchOptions): MergeWatch {
         now().getTime() - Date.parse(rerun.at) < rerunStartMs
           ? new Set(rerun.checks.map(({ runId }) => runId))
           : new Set<number>();
-      const listed = await client.listCheckRuns(sha);
+      const listed = await withoutDeployments(
+        client,
+        floor.deployments,
+        sha,
+        await client.listCheckRuns(sha),
+      );
       const { runs } = (await options.quarantine?.allow(floor, listed)) ?? {
         runs: listed,
       };

@@ -428,6 +428,8 @@ export interface FakeGitHub extends GitHubApp {
 export interface FakeWorkflowRun extends WorkflowRun {
   readonly file: string;
   readonly ref: string;
+  /** The branch's commit when it was started. */
+  readonly headSha: string;
   readonly inputs: Readonly<Record<string, string>>;
 }
 
@@ -2165,7 +2167,26 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
             /^name:\s*(.+)$/m.exec(text)?.[1] ??
             file;
           const runId = id();
+          const headSha = resolveRef(repo, ref);
+          const jobId = id();
+          // Its job is a check on the branch's newest commit, as on GitHub.
+          repo.checkRuns.push({
+            id: jobId,
+            name: "deploy",
+            status: "in_progress",
+            conclusion: null,
+            headSha,
+            htmlUrl: `${repo.repository.htmlUrl}/actions/runs/${String(runId)}/job/${String(jobId)}`,
+            app: actionsAppSlug,
+          });
+          repo.actionsRuns.push({
+            id: runId,
+            headSha,
+            jobs: [startedJob(jobId, runId, 1, "deploy")],
+            artifacts: [],
+          });
           repo.workflowRuns.push({
+            headSha,
             id: runId,
             title: name
               .replaceAll(/^["']|["']$/g, "")
@@ -2182,7 +2203,7 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
             inputs: { ...inputs },
           });
         }),
-      workflowRuns: (file, since) =>
+      workflowRuns: (file, { since, headSha }) =>
         run(() => {
           const repo = state();
           mayUseActions(repo, "read");
@@ -2190,9 +2211,11 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
             .filter(
               (each) =>
                 each.file === file &&
+                (headSha === undefined || each.headSha === headSha) &&
                 // GitHub compares whole seconds.
-                Date.parse(each.createdAt) >=
-                  Math.floor(since.getTime() / 1000) * 1000,
+                (since === undefined ||
+                  Date.parse(each.createdAt) >=
+                    Math.floor(since.getTime() / 1000) * 1000),
             )
             .map(toWorkflowRun)
             .reverse();
@@ -2572,7 +2595,8 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
       return stateOf(fullName).workflowRuns.map((run) => ({ ...run }));
     },
     moveWorkflowRun(fullName, runId, to) {
-      const { workflowRuns } = stateOf(fullName);
+      const state = stateOf(fullName);
+      const { workflowRuns } = state;
       const index = workflowRuns.findIndex((run) => run.id === runId);
       const run = workflowRuns[index];
       if (run === undefined) {
@@ -2582,6 +2606,15 @@ export function createFakeGitHub(options: FakeGitHubOptions = {}): FakeGitHub {
         "status" in to
           ? { ...run, status: to.status }
           : { ...run, status: "completed", conclusion: to.conclusion };
+      const check = state.checkRuns.findIndex(({ htmlUrl }) =>
+        htmlUrl.startsWith(`${run.htmlUrl}/job/`),
+      );
+      const job = state.checkRuns[check];
+      if ("conclusion" in to && job !== undefined) {
+        const conclusion = to.conclusion as CheckRunConclusion;
+        state.checkRuns[check] = { ...job, status: "completed", conclusion };
+        finishJob(state, job.id, conclusion, [], {});
+      }
     },
 
     grantPermissions(fullName, permissions) {
