@@ -21,6 +21,7 @@ import {
   comboUpdateSchema,
   currencySettingsSchema,
   decisionModelSettingsSchema,
+  dictationSettingsSchema,
   dependencyUpkeepSettingsSchema,
   floorSettingsSchema,
   gatewayRetrySettingsSchema,
@@ -294,6 +295,7 @@ const edits: Readonly<
     model: "typesafe/jev-1.13",
     summaries: true,
   }),
+  dictation: put("/api/office/dictation", { model: "whisper-1" }, ["model"]),
   ownerProfile: put("/api/office/profile", {
     forename: "Ada",
     surname: "Lovelace",
@@ -707,6 +709,7 @@ const fieldsOf: Partial<Record<PutBackPage, readonly string[]>> = {
   retention: Object.keys(retentionSettingsSchema.shape),
   promptBudget: Object.keys(promptBudgetSettingsSchema.shape),
   decisionModel: Object.keys(decisionModelSettingsSchema.shape),
+  dictation: Object.keys(dictationSettingsSchema.shape),
   ownerProfile: Object.keys(ownerProfileSchema.shape),
   watchdog: Object.keys(watchdogSettingsSchema.shape),
   currency: Object.keys(currencySettingsSchema.shape),

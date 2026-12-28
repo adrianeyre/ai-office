@@ -63,6 +63,7 @@ const toPrice = (row: Row): StoredPrice => ({
     output: row.output,
     cacheWrite: row.cacheWrite,
     cacheRead: row.cacheRead,
+    ...(row.audioMinute === null ? {} : { audioMinute: row.audioMinute }),
   },
   updatedAt: row.updatedAt,
 });
@@ -71,6 +72,7 @@ const toRow = (price: StoredPrice) => ({
   model: price.model,
   source: price.source,
   ...price.price,
+  audioMinute: price.price.audioMinute ?? null,
   updatedAt: price.updatedAt,
 });
 

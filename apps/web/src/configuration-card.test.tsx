@@ -22,6 +22,7 @@ const configuration: Configuration = {
     sandboxes: { concurrencyLimit: 3 },
     headroom: { headroomCheck: true },
     toolSearch: { lookUpTools: true },
+    dictationModel: null,
     requestBodies: { store: true },
     loadBalancing: { strategy: "session", sessionWindowMinutes: 300 },
     retries: {

@@ -415,6 +415,8 @@ export const configurationOfficeSchema = z.strictObject({
    */
   paidFeaturesOn: z.array(z.enum(paidFeatures)).default([]),
   retention: retentionSettingsSchema,
+  /** The Model Dictation uses (its PRD, FR-744), if one is chosen. */
+  dictationModel: modelNameSchema.nullable().default(null),
   /** Previews (FR-260, FR-261); off in a document from before them. */
   previews: previewSettingsSchema.default({
     domain: null,

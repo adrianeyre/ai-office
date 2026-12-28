@@ -324,6 +324,12 @@ import {
   registerVersionRoutes,
   type VersionCheckOptions,
 } from "./version/routes.ts";
+import {
+  createDictation,
+  DictationError,
+  type Dictation,
+} from "./dictation/dictation.ts";
+import { registerDictationRoutes } from "./dictation/routes.ts";
 import { registerGitHubConnectionRoutes } from "./github-connections/routes.ts";
 import { createDeliveryLimiter } from "./webhooks/delivery-limiter.ts";
 import { registerWebhookRoutes } from "./webhooks/routes.ts";
@@ -695,6 +701,11 @@ export interface AppOptions {
    * `stores`.
    */
   readonly paidFeatures?: PaidFeatures;
+  /**
+   * Dictation (its PRD, FR-739). The server passes its own, which asks its
+   * AI Gateway; without it (in tests) no recording is turned into text.
+   */
+  readonly dictation?: Dictation;
   /**
    * The Floors where the Owner stopped everything. The server passes its
    * own, which interrupt its work queue's work; without them (in tests)
@@ -1999,6 +2010,22 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     options.pricing ??
     createPricing({ store: memoryModelPriceStore(), events, now });
   registerPricingRoutes(app, { pricing });
+  // Dictation (its PRD): what the Owner says, turned into text.
+  await registerDictationRoutes(app, {
+    dictation:
+      options.dictation ??
+      createDictation({
+        settings: officeSettings,
+        paidFeatures,
+        pricing,
+        floors: stores.floors,
+        agents: stores.agents,
+        transcribe: () =>
+          Promise.reject(
+            new DictationError(502, "The AI Gateway is not running here."),
+          ),
+      }),
+  });
   registerRunnerRoutes(app, {
     runners:
       options.runners ??

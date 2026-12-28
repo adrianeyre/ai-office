@@ -55,6 +55,11 @@ export interface GatewayKeyRecord {
    * (FR-774); absent is off.
    */
   readonly lookUpTools?: boolean | undefined;
+  /**
+   * Whether an Owner tool's key may turn speech into text (Dictation PRD,
+   * FR-742); absent is no.
+   */
+  readonly transcription?: boolean | undefined;
 }
 
 export interface GatewayKeyStore {
@@ -102,6 +107,7 @@ export interface GatewayKeyStore {
       readonly aiProviders?: KeyAiProviders | undefined;
       readonly browserAccess?: KeyBrowserAccess | undefined;
       readonly lookUpTools?: boolean | undefined;
+      readonly transcription?: boolean | undefined;
     },
   ): Promise<GatewayKeyRecord | "name_taken" | undefined>;
 }

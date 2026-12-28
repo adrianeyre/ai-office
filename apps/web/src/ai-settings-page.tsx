@@ -4,6 +4,7 @@ import { AiProvidersCard } from "./ai-providers-card.tsx";
 import { AutoRefreshCard } from "./auto-refresh-card.tsx";
 import { CombosCard } from "./combos-card.tsx";
 import { DecisionModelCard } from "./decision-model-card.tsx";
+import { DictationCard } from "./dictation/dictation-card.tsx";
 import { SettingsPlace } from "./found-in-search.tsx";
 import { GatewayKeysCard } from "./gateway-keys-card.tsx";
 import { HeadroomCheckCard } from "./headroom-check-card.tsx";
@@ -55,6 +56,9 @@ export function AiSettingsPage({
       </SettingsPlace>
       <SettingsPlace id="decision-model">
         <DecisionModelCard />
+      </SettingsPlace>
+      <SettingsPlace id="dictation">
+        <DictationCard />
       </SettingsPlace>
       <SettingsPlace id="load-balancing">
         <LoadBalancingCard />

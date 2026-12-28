@@ -390,6 +390,8 @@ export {
   apiKeyProviders,
   importOAuthLoginRequestSchema,
   kindServes,
+  transcriptionApiOf,
+  type TranscriptionApi,
   awsCredentialsSchema,
   awsRegionSchema,
   cloudPlatforms,
@@ -2051,6 +2053,20 @@ export {
   type SkillProposalSkipReason,
   type SkillProposalStatus,
 } from "./skill-proposals.ts";
+export {
+  dictatedSchema,
+  dictationErrorCodes,
+  dictationPath,
+  dictationSchema,
+  dictationSettingsSchema,
+  maxDictationBytes,
+  maxDictationSeconds,
+  maxTranscriptionBytes,
+  maxTranscriptionSeconds,
+  suggestedDictationModels,
+  type Dictation,
+  type DictationSettings,
+} from "./dictation.ts";
 export {
   paidFeatureCosts,
   paidFeatureGroupName,

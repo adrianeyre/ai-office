@@ -27,6 +27,7 @@ export type PutBackPage =
   | "currency"
   | "decisionModel"
   | "dependencyUpkeep"
+  | "dictation"
   | "floor"
   | "floorSecret"
   | "floorSkill"
@@ -117,6 +118,7 @@ const rules: readonly Rule[] = [
     key: /^decisionModel\.(?<field>.+)$/,
     to: "decisionModel",
   },
+  { scope: "office", key: /^dictation\.(?<field>model)$/, to: "dictation" },
   { scope: "office", key: /^ownerProfile\.(?<field>.+)$/, to: "ownerProfile" },
   { scope: "office", key: /^seasonalEvents$/, to: "seasonalEvents" },
   { scope: "office", key: /^watchdog\.(?<field>.+)$/, to: "watchdog" },

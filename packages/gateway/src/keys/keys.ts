@@ -89,6 +89,11 @@ export type GatewayCaller =
        * absent, as the Terminal's is, for off.
        */
       readonly lookUpTools?: true;
+      /**
+       * Whether the key may turn speech into text (Dictation PRD, FR-742);
+       * absent, as the Terminal's is, for no.
+       */
+      readonly transcription?: boolean;
     };
 
 /** How the Gateway tells who is calling. */
@@ -137,7 +142,7 @@ export interface GatewayKeys extends GatewayKeyAuthenticator {
   /**
    * Sets an Owner tool's key's name, access, whether it is enabled, its
    * own Token Caps, the AI Providers it may use, its Browser access and
-   * whether it looks tools up.
+   * whether it looks tools up, and whether it may turn speech into text.
    */
   update(
     id: string,
@@ -149,6 +154,7 @@ export interface GatewayKeys extends GatewayKeyAuthenticator {
       readonly aiProviders?: KeyAiProviders | undefined;
       readonly browserAccess?: KeyBrowserAccess | undefined;
       readonly lookUpTools?: boolean | undefined;
+      readonly transcription?: boolean | undefined;
     },
   ): Promise<GatewayKeyInfo>;
   /**
@@ -251,6 +257,7 @@ export const gatewayKeyInfo = (key: GatewayKeyRecord): GatewayKeyInfo => ({
     ? {}
     : { browserAccess: key.browserAccess }),
   lookUpTools: key.lookUpTools ?? false,
+  ...(key.transcription === true ? { transcription: true } : {}),
 });
 
 /** Whether a key in use lets a page in a browser use it at all. */
@@ -436,6 +443,7 @@ export function createGatewayKeys(options: GatewayKeysOptions): GatewayKeys {
             ...(found.lookUpTools === true
               ? { lookUpTools: true as const }
               : {}),
+            ...(found.transcription === true ? { transcription: true } : {}),
           };
     },
 

@@ -181,6 +181,7 @@ describe("the request list", () => {
       pullRequest: null,
       upstreamRequestId: "req_1",
       keepAlive: false,
+      audioSeconds: null,
     });
 
     const ids = async (query: string) =>

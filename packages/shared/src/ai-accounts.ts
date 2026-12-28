@@ -97,6 +97,7 @@ export const aiAccountKinds = [
     apiPath: "/v1",
     servesOnly: null,
     signIn: null,
+    transcription: { path: "/stt", dialect: "grok" },
   },
   {
     aiProvider: "Grok",
@@ -133,6 +134,7 @@ export const aiAccountKinds = [
     servesOnly: null,
     signIn: null,
     serves: ["chat_completions", "messages"],
+    transcription: { path: "/chat/completions", dialect: "gemini" },
   },
   {
     // A Google AI Pro or Ultra plan (or Gemini Code Assist's free tier),
@@ -223,6 +225,7 @@ export const aiAccountKinds = [
     serves: ["chat_completions", "responses", "messages", "systemone"],
     // Its list is paged, 500 to a page unless asked for up to 1000.
     modelsPath: "/models?limit=1000",
+    transcription: { path: "/audio/transcriptions", dialect: "openai" },
   },
   {
     // DeepSeek's API has no /v1 in its paths.
@@ -268,6 +271,12 @@ export const aiAccountKinds = [
       { model: "glm-4.7", displayName: "GLM-4.7", contextWindow: null },
       { model: "glm-4.6", displayName: "GLM-4.6", contextWindow: null },
     ],
+    transcription: {
+      path: "/audio/transcriptions",
+      dialect: "openai",
+      formats: ["wav", "mp3"],
+      maxSeconds: 30,
+    },
   },
   {
     aiProvider: "Minimax",
@@ -337,6 +346,7 @@ export const aiAccountKinds = [
     servesOnly: null,
     signIn: null,
     serves: ["chat_completions", "messages"],
+    transcription: { path: "/chat/completions", dialect: "qwen" },
   },
   {
     // The Owner's own Ollama server, through its OpenAI-compatible API.
@@ -349,6 +359,11 @@ export const aiAccountKinds = [
     servesOnly: null,
     signIn: null,
     serves: ["chat_completions", "messages"],
+    transcription: {
+      path: "/audio/transcriptions",
+      dialect: "openai",
+      formats: ["wav"],
+    },
   },
   {
     // Ollama's cloud Models at ollama.com, with an Ollama API key.
@@ -393,6 +408,7 @@ export const aiAccountKinds = [
     signIn: null,
     serves: ["chat_completions", "responses", "messages"],
     anyModel: true,
+    transcription: { path: "/audio/transcriptions", dialect: "openai" },
   },
 ] as const satisfies readonly {
   aiProvider: (typeof aiProviders)[number];
@@ -417,6 +433,8 @@ export const aiAccountKinds = [
   documentedModels?: readonly DocumentedModel[];
   /** The cloud platform it reaches Claude through, in a region. */
   platform?: CloudPlatform;
+  /** How it turns speech into text, for a kind with a Model that does. */
+  transcription?: TranscriptionApi;
   /** Its AI Provider offers extra usage past the plan's limits (FR-41). */
   extraUsage?: true;
   /** It is sent any Model asked of it, whoever's it is by name. */
@@ -424,6 +442,27 @@ export const aiAccountKinds = [
   /** Its key goes as a bearer token too, besides Anthropic's `x-api-key`. */
   bearerToo?: true;
 }[];
+
+/**
+ * How an AI Provider turns speech into text (Dictation PRD, FR-742): in
+ * OpenAI's format, xAI's own, or by its chat Models hearing the audio
+ * (Gemini's and Qwen's).
+ */
+export interface TranscriptionApi {
+  /** Where it is, after `apiPath`. */
+  readonly path: string;
+  readonly dialect: "openai" | "grok" | "gemini" | "qwen";
+  /** The sound files it takes; every one the AI Gateway does, if absent. */
+  readonly formats?: readonly ("wav" | "mp3" | "flac" | "ogg")[];
+  /** The longest it takes; the AI Gateway's own limit, if absent. */
+  readonly maxSeconds?: number;
+}
+
+/** How an account of `kind` turns speech into text; undefined if none can. */
+export const transcriptionApiOf = (
+  kind: AiAccountKind,
+): TranscriptionApi | undefined =>
+  "transcription" in kind ? kind.transcription : undefined;
 
 /** A Model an AI Provider documents, for a kind whose API lists none. */
 export interface DocumentedModel {
@@ -436,15 +475,18 @@ export interface DocumentedModel {
 /**
  * Whether an account of `kind` can serve a request to `endpoint`: one that
  * names none serves every endpoint but the Decision Model's (`systemone`,
- * FR-17), which only a kind naming it answers.
+ * FR-17), which only a kind naming it answers, and transcriptions, which
+ * only a kind that says how it makes them does.
  */
 export const kindServes = (
   kind: AiAccountKind,
   endpoint: GatewayEndpointName,
 ): boolean =>
-  "serves" in kind
-    ? (kind.serves as readonly GatewayEndpointName[]).includes(endpoint)
-    : endpoint !== "systemone";
+  endpoint === "transcriptions"
+    ? "transcription" in kind
+    : "serves" in kind
+      ? (kind.serves as readonly GatewayEndpointName[]).includes(endpoint)
+      : endpoint !== "systemone";
 export type AiAccountKind = (typeof aiAccountKinds)[number];
 
 /** The cloud platforms Claude is reached through (FR-35). */

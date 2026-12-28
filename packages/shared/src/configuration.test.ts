@@ -107,6 +107,7 @@ const configuration: Configuration = {
       { period: "monthly", amount: 100, currency: "GBP", limitUsd: 125 },
     ],
     spendUnpricedModels: true,
+    dictationModel: "whisper-1",
     paidFeaturesOn: ["telegram"],
     retention: defaultRetentionSettings,
     previews: { domain: null, limit: 1 },

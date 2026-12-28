@@ -449,6 +449,12 @@ export const officeSettingsCatalogue: readonly CataloguedSetting[] = [
   ),
   on(
     ai,
+    "dictation",
+    "Dictation",
+    "The Model that turns what you say into text.",
+  ),
+  on(
+    ai,
     "load-balancing",
     "Load balancing",
     "How requests are shared between AI Accounts.",

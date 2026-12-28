@@ -245,6 +245,7 @@ const gatewayKey = (
   aiProviders: null,
   browserAccess: { mode: "off" },
   lookUpTools: false,
+  transcription: false,
   ...overrides,
 });
 

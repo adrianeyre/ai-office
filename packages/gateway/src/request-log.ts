@@ -11,7 +11,8 @@ export type GatewayEndpoint =
   | "chat_completions"
   | "responses"
   | "responses_compact"
-  | "systemone";
+  | "systemone"
+  | "transcriptions";
 
 /** One request through the AI Gateway, as `gateway_requests` stores it. */
 export interface GatewayRequestRecord extends Usage {

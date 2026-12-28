@@ -41,10 +41,20 @@ export function readPricingTable(
 
 /**
  * The estimated cost of `usage` at `price`, in US dollars: each token type
- * at its own price. Null when the usage has no counts at all (an error, or
- * token counting).
+ * at its own price, or for a Model billed by the minute, `audioSeconds` at
+ * its. Null when the usage has no counts at all (an error, or token
+ * counting), or no length for a Model billed by it.
  */
-export function estimateCost(price: ModelPrice, usage: Usage): number | null {
+export function estimateCost(
+  price: ModelPrice,
+  usage: Usage,
+  audioSeconds?: number,
+): number | null {
+  if (price.audioMinute != null) {
+    return audioSeconds === undefined
+      ? null
+      : Math.round((audioSeconds / 60) * price.audioMinute * 1e8) / 1e8;
+  }
   const counts = [
     [usage.inputTokens, price.input],
     [usage.outputTokens, price.output],
@@ -109,7 +119,12 @@ export interface RefreshReport {
 /** What the Gateway asks of pricing: a cost for each request. */
 export interface CostEstimator {
   /** The cost of `usage` with `model`; null when either is unknown. */
-  estimate(model: string | null, usage: Usage): number | null;
+  estimate(
+    model: string | null,
+    usage: Usage,
+    /** How long its audio was, for a transcription (FR-743). */
+    audioSeconds?: number,
+  ): number | null;
 }
 
 export interface Pricing extends CostEstimator {
@@ -117,6 +132,8 @@ export interface Pricing extends CostEstimator {
   load(): Promise<void>;
   /** Whether a Model has a price, so what it costs can be counted. */
   hasPrice(model: string | null): boolean;
+  /** A Model's price in use; undefined when none is known. */
+  priceOf(model: string): ModelPrice | undefined;
   /** Every Model with a price, by name. */
   list(): PriceInfo[];
   /** Sets the Owner's price for a Model, which wins over every other. */
@@ -157,8 +174,17 @@ export function createPricing(options: PricingOptions): Pricing {
 
   const info = (model: string): PriceInfo | undefined => {
     const override = overrides.get(model);
-    const fromSource = published.get(model);
     const fromTable = table[model];
+    const listed = published.get(model);
+    // An AI Provider's list prices tokens only, so what the table says a
+    // minute of audio costs stands.
+    const fromSource =
+      listed !== undefined && fromTable?.audioMinute != null
+        ? {
+            ...listed,
+            price: { ...listed.price, audioMinute: fromTable.audioMinute },
+          }
+        : listed;
     const standard = fromSource?.price ?? fromTable ?? null;
     if (override !== undefined) {
       return {
@@ -207,12 +233,15 @@ export function createPricing(options: PricingOptions): Pricing {
       }
     },
 
-    estimate(model, usage) {
+    estimate(model, usage, audioSeconds) {
       const found = model === null ? undefined : info(model);
-      return found === undefined ? null : estimateCost(found.price, usage);
+      return found === undefined
+        ? null
+        : estimateCost(found.price, usage, audioSeconds);
     },
 
     hasPrice: (model) => model !== null && info(model) !== undefined,
+    priceOf: (model) => info(model)?.price,
 
     list() {
       const models = new Set([

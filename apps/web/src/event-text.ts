@@ -780,6 +780,9 @@ export const settingName = (key: string): string => {
         ? paidFeatureNames[of as PaidFeature]
         : of;
   }
+  if (key === "dictation.model") {
+    return "Dictation Model";
+  }
   return key === "spendCaps.unpricedModels"
     ? "Models with no price under Spend Caps"
     : key;

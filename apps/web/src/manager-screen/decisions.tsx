@@ -5,11 +5,12 @@ import {
 } from "@ai-office/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
 import { cn } from "@/lib/utils.ts";
 
+import { useDictation } from "../dictation/dictation.tsx";
 import { NoticeItem } from "../notice-board.tsx";
 import { useAtNeedsHuman } from "../send-back-to-coder.tsx";
 import { TextQuestion } from "./guided-form.tsx";
@@ -304,6 +305,13 @@ function AnswerIssue({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const { issue } = decision;
+  const box = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation({
+    floorId: decision.floorId,
+    box,
+    what: "your answer",
+    onText: setText,
+  });
   if (issue?.answer == null) {
     return null;
   }
@@ -357,12 +365,15 @@ function AnswerIssue({
         It is posted on GitHub, and work on the issue goes on.
       </p>
       <TextQuestion
+        box={box}
         labelledBy={id}
         describedBy={`${id}-help`}
         maxLength={2000}
         value={text}
         onChange={setText}
       />
+      {dictation.button}
+      {dictation.status}
       <Button
         type="submit"
         size="sm"

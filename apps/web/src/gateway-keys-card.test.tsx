@@ -40,6 +40,7 @@ const ownerToolKey = (name: string, id: string): GatewayKey => ({
   aiProviders: null,
   browserAccess: { mode: "off" },
   lookUpTools: false,
+  transcription: false,
 });
 
 const adaKey: GatewayKey = {
@@ -59,6 +60,7 @@ const adaKey: GatewayKey = {
   aiProviders: null,
   browserAccess: { mode: "off" },
   lookUpTools: false,
+  transcription: false,
 };
 
 const session = {

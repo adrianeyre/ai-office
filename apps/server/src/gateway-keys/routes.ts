@@ -56,6 +56,7 @@ export const gatewayKeyBody = (key: GatewayKeyInfo): GatewayKey => ({
   aiProviders: key.aiProviders ?? null,
   browserAccess: key.browserAccess ?? noBrowserAccess,
   lookUpTools: key.lookUpTools ?? false,
+  transcription: key.transcription ?? false,
 });
 
 /** Answers a `GatewayKeyError` with its status; anything else is rethrown. */
@@ -79,7 +80,8 @@ export function registerGatewayKeyRoutes(
     readonly usage?: () => Promise<KeyUsage[]>;
     /**
      * Checks a fresh proof of the Owner (A1-3), which a key that signs in
-     * needs: one with UI access, made, given it, or enabled again.
+     * needs: one with UI access, made, given it, or enabled again; and so
+     * does one allowed to turn speech into text.
      */
     readonly proveOwner: ProveOwner;
   },
@@ -166,7 +168,9 @@ export function registerGatewayKeyRoutes(
       }
       const { currentPassword, code, ...changes } = parsed.data;
       // A change after which the key signs in where it did not: UI access
-      // given to an enabled key, or a key with UI access enabled again.
+      // given to an enabled key, or a key with UI access enabled again; or
+      // turns speech into text, which costs money, where it did not
+      // (Dictation PRD, FR-742).
       const current = (await keys.list()).find(
         ({ id }) => id === request.params.keyId,
       );
@@ -175,12 +179,18 @@ export function registerGatewayKeyRoutes(
           access?: string | undefined;
           enabled?: boolean | undefined;
         }) => key.access === "proxy_and_ui" && key.enabled !== false;
+        const transcribes = (key: {
+          transcription?: boolean | undefined;
+          enabled?: boolean | undefined;
+        }) => key.transcription === true && key.enabled !== false;
+        const next = {
+          access: changes.access ?? current.access,
+          enabled: changes.enabled ?? current.enabled,
+          transcription: changes.transcription ?? current.transcription,
+        };
         const widens =
-          !signsIn(current) &&
-          signsIn({
-            access: changes.access ?? current.access,
-            enabled: changes.enabled ?? current.enabled,
-          });
+          (!signsIn(current) && signsIn(next)) ||
+          (!transcribes(current) && transcribes(next));
         if (
           widens &&
           !(await options.proveOwner(request, reply, {

@@ -336,6 +336,7 @@ export function createConfiguration(
         .map(({ feature }) => feature)
         .sort(),
       retention: await settings.retentionSettings(),
+      dictationModel: (await settings.dictationSettings()).model,
       previews: await settings.previewSettings(),
     };
   };
@@ -587,6 +588,8 @@ export function createConfiguration(
         ]);
       },
       retention: () => settings.setRetentionSettings(next.retention),
+      dictationModel: () =>
+        settings.setDictationSettings({ model: next.dictationModel }),
       previews: () => settings.setPreviewSettings(next.previews),
     };
     const domainProblem =

@@ -139,6 +139,8 @@ export {
   type GatewayKeyRecord,
   type GatewayKeyStore,
 } from "./keys/store.ts";
+export { audioOf } from "./transcription/audio.ts";
+export { transcriptionsPath } from "./transcription/endpoint.ts";
 export {
   createPricing,
   estimateCost,

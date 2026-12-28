@@ -33,6 +33,7 @@ import { selectClass } from "@/lib/utils.ts";
 
 import { Meter } from "./analytics-charts.tsx";
 import { getJson, readApiError, sendJson } from "./api.ts";
+import { dictationQuery } from "./dictation/dictation.tsx";
 import {
   currencyQuery,
   formatMoney,
@@ -221,6 +222,8 @@ function FeatureForm({ view, money }: { view: PaidFeatureView; money: Money }) {
         reset(formValues(now, money));
       }
       queryClient.setQueryData(paidFeaturesQuery.queryKey, updated);
+      // Whether its microphone shows hangs on its switch and limit.
+      void queryClient.invalidateQueries(dictationQuery);
     } finally {
       setSending(false);
     }
@@ -381,6 +384,7 @@ function Features({ all, money }: { all: PaidFeatures; money: Money }) {
       paidFeaturesQuery.queryKey,
       paidFeaturesSchema.parse(await response.json()),
     );
+    void queryClient.invalidateQueries(dictationQuery);
     setProblem("");
     setSaid("Every Paid Feature is off. Their settings are kept.");
   };

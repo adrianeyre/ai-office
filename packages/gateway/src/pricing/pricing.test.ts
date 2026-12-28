@@ -7,7 +7,11 @@ import {
   memoryEventStore,
   type EventBus,
 } from "@ai-office/events";
-import { aiAccountKindOf, type ModelPrice } from "@ai-office/shared";
+import {
+  aiAccountKindOf,
+  suggestedDictationModels,
+  type ModelPrice,
+} from "@ai-office/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { memoryRequestLog } from "../request-log.ts";
@@ -76,6 +80,21 @@ describe("estimating a cost", () => {
     ).toBe(0.0022196);
   });
 
+  it("prices a Model billed by the minute by how long its audio was, not by tokens", () => {
+    const whisper: ModelPrice = {
+      input: 0,
+      output: 0,
+      cacheWrite: 0,
+      cacheRead: 0,
+      audioMinute: 0.006,
+    };
+    expect(estimateCost(whisper, usage({}), 30)).toBe(0.003);
+    expect(estimateCost(whisper, usage({ inputTokens: 5000 }), 60)).toBe(0.006);
+    expect(estimateCost(whisper, usage({ inputTokens: 5000 }))).toBeNull();
+    // One billed by tokens is not billed for its length too.
+    expect(estimateCost(opus, usage({ inputTokens: 1_000_000 }), 60)).toBe(4);
+  });
+
   it("is null when nothing was counted, and counts a missing type as none", () => {
     expect(estimateCost(opus, usage({}))).toBeNull();
     expect(estimateCost(opus, usage({ outputTokens: 0 }))).toBe(0);
@@ -100,13 +119,31 @@ describe("the pricing table", () => {
       ]),
     );
     expect(table["claude-opus-5-5"]).toEqual(opus);
-    for (const price of Object.values(table)) {
-      expect(Object.keys(price).sort()).toEqual(
-        ["cacheRead", "cacheWrite", "input", "output"].sort(),
-      );
+    for (const [model, price] of Object.entries(table)) {
+      expect(
+        Object.keys(price)
+          // Only a Model billed by the minute has this (Dictation PRD).
+          .filter((each) => each !== "audioMinute")
+          .sort(),
+      ).toEqual(["cacheRead", "cacheWrite", "input", "output"].sort());
       // Cache reads cost less than input, and writes at least as much.
-      expect(price.cacheRead).toBeLessThan(price.input);
+      // One that turns speech into text has no cache: its tokens, if they
+      // cost anything, cost the same however they are counted.
+      if (/transcri|whisper|asr|stt/.test(model)) {
+        expect(price.cacheRead).toBe(price.input);
+      } else {
+        expect(price.cacheRead).toBeLessThan(price.input);
+      }
       expect(price.cacheWrite).toBeGreaterThanOrEqual(price.input);
+    }
+  });
+
+  it("prices every Model suggested for Dictation, but one that says it needs a price", () => {
+    const table = readPricingTable();
+    for (const { model, from } of suggestedDictationModels) {
+      expect(table[model] === undefined, model).toBe(
+        from.includes("give it a price"),
+      );
     }
   });
 
