@@ -555,6 +555,8 @@ const edits: Readonly<
         correctionsDay: 5,
         correctionsTime: "17:30",
         correctionsTokenCap: 50_000,
+        skillProposals: true,
+        skillProposalsTokenCap: 40_000,
         alertSeverities: ["critical", "medium"],
         competingAttempts: {
           mode: "large",

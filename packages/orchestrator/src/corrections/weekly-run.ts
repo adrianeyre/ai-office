@@ -14,8 +14,10 @@ import type { DefaultModels } from "../ai-providers/ai-providers.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import type { GuidelineApprovals } from "../guidelines/approval.ts";
 import type { GuidelineProposals } from "../guidelines/proposals.ts";
-import type { ModelClient, ModelMessage } from "../models/client.ts";
+import type { ModelClient } from "../models/client.ts";
 import type { Notices } from "../notices/notices.ts";
+import type { SkillProposalRuns } from "../skill-proposals/run.ts";
+import { askManager, reasonOf, RunFailure } from "./ask.ts";
 import {
   correctionsPrompt,
   maxCorrectionsRead,
@@ -44,18 +46,15 @@ import type { CorrectionRecord, CorrectionStore } from "./store.ts";
 //   waiting, opened or rejected, is never read again, so a rejected rule is
 //   proposed again only when new Corrections repeat it.
 // - A run that proposed any raises one info Notice; no other run raises any.
+// - **Its second part** looks for steps that repeat (Skill Proposals PRD,
+//   FR-757): at the same day and time, on a Floor that has it on, whether or
+//   not Corrections are read there. Neither part can stop the other.
 
 /** How often due runs are looked for. */
 export const correctionRunPollMs = 60_000;
 
 /** The longest a due run waits for the Owner's queued work. */
 const longestWaitMs = 24 * 60 * 60 * 1000;
-/** The most tokens one answer of the Manager's may use. */
-const maxAnswerTokens = 8192;
-/** How many times the Model is asked before the run fails. */
-const maxAsks = 2;
-/** Characters a token holds, at the least, to count a prompt before it is sent. */
-const charactersPerToken = 3;
 /** How many runs back the last one that read Corrections is looked for. */
 const recentRuns = 60;
 
@@ -89,6 +88,8 @@ export interface CorrectionRunsOptions {
    * A due run waits for them (Capacity and forecasts PRD, FR-237).
    */
   readonly opensAt?: (floorId: string) => Promise<Date | undefined>;
+  /** The run's second part, which proposes Skills. */
+  readonly skillProposals?: Pick<SkillProposalRuns, "wanted" | "run">;
   readonly now?: () => Date;
   readonly pollMs?: number;
   readonly onError?: (error: unknown) => void;
@@ -102,15 +103,6 @@ export interface CorrectionRuns {
   stop(): Promise<void>;
 }
 
-/** A run that failed, and why, as a phrase. */
-class RunFailure extends Error {}
-
-const reasonOf = (error: unknown): string =>
-  (error instanceof Error ? error.message : String(error))
-    .replaceAll(/\s+/g, " ")
-    .trim()
-    .slice(0, 500);
-
 export function createCorrectionRuns(
   options: CorrectionRunsOptions,
 ): CorrectionRuns {
@@ -118,59 +110,6 @@ export function createCorrectionRuns(
   const now = options.now ?? (() => new Date());
   const report = (error: unknown) => options.onError?.(error);
   const running = new Set<string>();
-
-  /** Asks the Manager's Model for its groups, within the run's Token Cap. */
-  const ask = async (input: {
-    readonly manager: AgentRecord;
-    readonly model: string;
-    readonly prompt: { readonly system: string; readonly user: string };
-    readonly cap: number;
-    readonly used: () => Promise<number>;
-  }): Promise<CorrectionGroup[]> => {
-    const { manager, model, prompt, cap } = input;
-    let messages: ModelMessage[] = [{ role: "user", content: prompt.user }];
-    for (let asked = 0; asked < maxAsks; asked += 1) {
-      const characters = messages.reduce(
-        (sum, { content }) => sum + content.length,
-        prompt.system.length,
-      );
-      const left =
-        cap - (await input.used()) - Math.ceil(characters / charactersPerToken);
-      if (left <= 0) {
-        throw new RunFailure(
-          `it reached its Token Cap of ${cap.toLocaleString("en-GB")} tokens`,
-        );
-      }
-      let text: string;
-      try {
-        ({ text } = await options.models.complete({
-          agentId: manager.id,
-          model,
-          system: prompt.system,
-          messages,
-          maxTokens: Math.min(maxAnswerTokens, left),
-        }));
-      } catch (error) {
-        throw new RunFailure(
-          `${manager.name} could not be asked: ${reasonOf(error)}`,
-        );
-      }
-      const groups = parseGroups(text);
-      if (groups !== undefined) {
-        return groups;
-      }
-      messages = [
-        ...messages,
-        { role: "assistant", content: text === "" ? "(nothing)" : text },
-        {
-          role: "user",
-          content:
-            "That could not be read. Answer with <group> blocks as described, or <nothing-repeats/>, and nothing else.",
-        },
-      ];
-    }
-    throw new RunFailure(`${manager.name} gave no answer that could be read`);
-  };
 
   /** Proposes a Guideline for each group that repeats, three at most. */
   const propose = async (input: {
@@ -277,7 +216,8 @@ export function createCorrectionRuns(
       let proposals = 0;
       if (correctionScore(corrections).repeats) {
         const guidelines = await options.guidelines.approved(floor);
-        const groups = await ask({
+        const groups = await askManager({
+          models: options.models,
           manager,
           model,
           prompt: correctionsPrompt({
@@ -288,6 +228,8 @@ export function createCorrectionRuns(
           }),
           cap: floor.correctionsTokenCap ?? (await options.officeTokenCap()),
           used,
+          parse: parseGroups,
+          block: "<group>",
         });
         proposals = await propose({
           floor,
@@ -358,7 +300,8 @@ export function createCorrectionRuns(
       return;
     }
     const planned = await store.nextRun(floor.id);
-    if (!floor.learnFromCorrections) {
+    const skills = (await options.skillProposals?.wanted(floor)) === true;
+    if (!floor.learnFromCorrections && !skills) {
       if (planned !== undefined) {
         await store.setNextRun(floor.id, undefined);
       }
@@ -391,7 +334,12 @@ export function createCorrectionRuns(
     try {
       // The next one is counted from now, whatever this one does.
       await store.setNextRun(floor.id, next);
-      await execute(floor);
+      if (floor.learnFromCorrections) {
+        await execute(floor).catch(report);
+      }
+      if (skills) {
+        await options.skillProposals?.run(floor);
+      }
     } finally {
       running.delete(floor.id);
     }

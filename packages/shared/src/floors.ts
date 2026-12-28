@@ -331,6 +331,14 @@ export const floorSettingsSchema = z.object({
    * Token Cap, which an issue's work is held to unless it has its own.
    */
   correctionsTokenCap: tokenCap,
+  /**
+   * Whether the same weekly run also proposes Skills from steps Agents
+   * repeat (Skill Proposals PRD, FR-764): off at first, and only while the
+   * Paid Feature is on too.
+   */
+  skillProposals: z.boolean(),
+  /** The most tokens that part may use, its own; null as above. */
+  skillProposalsTokenCap: tokenCap,
   /** The Security Alerts issues are filed for (Security alerts PRD, FR-344). */
   alertSeverities: alertSeveritiesSchema,
   /**
@@ -419,6 +427,8 @@ export const defaultFloorSettings = {
   correctionsDay: defaultCorrectionsDay,
   correctionsTime: defaultCorrectionsTime,
   correctionsTokenCap: null,
+  skillProposals: false,
+  skillProposalsTokenCap: null,
   alertSeverities: [...defaultAlertSeverities],
   competingAttempts: defaultCompetingAttempts,
   deployments: null,

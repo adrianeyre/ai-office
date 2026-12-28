@@ -44,6 +44,8 @@ const floor = {
   correctionsDay: 1,
   correctionsTime: "09:00",
   correctionsTokenCap: null,
+  skillProposals: false,
+  skillProposalsTokenCap: null,
   alertSeverities: [],
   deployments: null,
   productionWatch: null,
@@ -55,7 +57,29 @@ const floor = {
 
 const on = { coder: true, qa: true, docs: true, designer: true };
 
-function stubServer() {
+const proposal = {
+  id: 3,
+  name: "seed-database",
+  description: "Seeds the test database before a test that reads orders.",
+  path: ".agents/skills/seed-database/SKILL.md",
+  content: "Run pnpm db:reset.\nRun pnpm db:seed.\n",
+  before: null as string | null,
+  proposedAt: "2027-01-04T09:00:30.000Z",
+  issues: [12, 19, 27].map((number) => ({
+    number,
+    url: `https://github.com/adrianeyre/web-shop/issues/${String(number)}`,
+  })),
+};
+
+function stubServer(
+  options: {
+    readonly proposals?: readonly (typeof proposal)[];
+    /** Refuses to open or reject one. */
+    readonly refusal?: { readonly error: string; readonly message: string };
+  } = {},
+) {
+  let proposals = options.proposals ?? [];
+  const answers: { url: string; csrf: string | null }[] = [];
   const state = {
     skills: [
       {
@@ -112,6 +136,38 @@ function stubServer() {
           Response.json({ name: toggle[1], role: toggle[2], ...body }),
         );
       }
+      const settled =
+        /^\/api\/floors\/web-shop\/skill-proposals\/(\d+)\/(open|reject)$/.exec(
+          url,
+        );
+      if (settled !== null && init?.method === "POST") {
+        answers.push({
+          url,
+          csrf: new Headers(init.headers).get("x-csrf-token"),
+        });
+        proposals = proposals.filter(({ id }) => id !== Number(settled[1]));
+        if (options.refusal !== undefined) {
+          return Promise.resolve(
+            Response.json(options.refusal, { status: 409 }),
+          );
+        }
+        return Promise.resolve(
+          Response.json({
+            ...(settled[2] === "open"
+              ? {
+                  pullRequest: {
+                    number: 31,
+                    url: "https://github.com/adrianeyre/web-shop/pull/31",
+                  },
+                }
+              : {}),
+            proposals,
+          }),
+        );
+      }
+      if (url === "/api/floors/web-shop/skill-proposals") {
+        return Promise.resolve(Response.json({ proposals }));
+      }
       if (url === "/api/floors/web-shop/skills") {
         return Promise.resolve(Response.json(state));
       }
@@ -158,7 +214,7 @@ function stubServer() {
       return Promise.resolve(Response.json({}, { status: 404 }));
     }),
   );
-  return { puts, reviews };
+  return { puts, reviews, answers };
 }
 
 const checkbox = (name: string) =>
@@ -262,6 +318,135 @@ describe("a Floor's Skills in its admin", () => {
       "checkbox",
     )) {
       expect(box.disabled).toBe(true);
+    }
+  });
+});
+
+describe("the Skills the Manager proposed (Skill Proposals PRD, FR-762, FR-763)", () => {
+  const section = () =>
+    screen.findByRole("region", { name: "Skills the Manager proposed" });
+
+  it("shows nothing of them while none waits", async () => {
+    stubServer();
+    renderCard();
+    await screen.findByRole("table");
+    expect(
+      screen.queryByRole("region", { name: "Skills the Manager proposed" }),
+    ).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows a new one with the merged issues it came from, linked, and what it would add", async () => {
+    stubServer({ proposals: [proposal] });
+    renderCard();
+    const item = within(await section()).getByRole("listitem", {
+      name: "Proposed Skill seed-database",
+    });
+    expect(item.textContent).toContain("New Skill");
+    expect(item.textContent).toContain(proposal.description);
+    expect(item.textContent).toContain(proposal.path);
+    expect(
+      within(
+        within(item).getByRole("list", { name: "Issues behind seed-database" }),
+      )
+        .getAllByRole<HTMLAnchorElement>("link")
+        .map(({ textContent, href }) => [textContent, href]),
+    ).toEqual(
+      proposal.issues.map(({ number, url }) => [`#${String(number)}`, url]),
+    );
+    expect(
+      within(item).getByLabelText("Proposed seed-database").textContent,
+    ).toContain("+ Run pnpm db:seed.");
+  });
+
+  it("shows a change against the Skill as it is", async () => {
+    stubServer({
+      proposals: [{ ...proposal, before: "Run pnpm db:reset.\n" }],
+    });
+    renderCard();
+    const item = within(await section()).getByRole("listitem", {
+      name: "Proposed Skill seed-database",
+    });
+    expect(item.textContent).toContain("Change");
+    const change = within(item).getByLabelText("Proposed seed-database");
+    expect(
+      [...change.querySelectorAll("ins")].map(({ textContent }) => textContent),
+    ).toEqual(["+ Run pnpm db:seed."]);
+    expect(change.querySelector("del")).toBeNull();
+  });
+
+  it("opens one as a pull request, and links to it", async () => {
+    const { answers } = stubServer({ proposals: [proposal] });
+    renderCard();
+    await userEvent.click(
+      within(await section()).getByRole("button", {
+        name: "Open seed-database as pull request",
+      }),
+    );
+    const link = await screen.findByRole<HTMLAnchorElement>("link", {
+      name: "PR #31",
+    });
+    expect(link.href).toBe("https://github.com/adrianeyre/web-shop/pull/31");
+    expect(answers).toEqual([
+      {
+        url: "/api/floors/web-shop/skill-proposals/3/open",
+        csrf: "csrf-token-1",
+      },
+    ]);
+    expect(
+      screen.queryByRole("region", { name: "Skills the Manager proposed" }),
+    ).toBeNull();
+  });
+
+  it("rejects one", async () => {
+    const { answers } = stubServer({ proposals: [proposal] });
+    renderCard();
+    await userEvent.click(
+      within(await section()).getByRole("button", {
+        name: "Reject seed-database",
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(
+        screen.queryByRole("region", { name: "Skills the Manager proposed" }),
+      ).toBeNull();
+    });
+    expect(answers.map(({ url }) => url)).toEqual([
+      "/api/floors/web-shop/skill-proposals/3/reject",
+    ]);
+  });
+
+  it("says why one could not be opened, and shows those still waiting", async () => {
+    stubServer({
+      proposals: [proposal],
+      refusal: {
+        error: "skill_proposal_settled",
+        message: "The proposed Skill seed-database was rejected already.",
+      },
+    });
+    renderCard();
+    await userEvent.click(
+      within(await section()).getByRole("button", {
+        name: "Open seed-database as pull request",
+      }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The proposed Skill seed-database was rejected already.",
+    );
+    await vi.waitFor(() => {
+      expect(
+        screen.queryByRole("region", { name: "Skills the Manager proposed" }),
+      ).toBeNull();
+    });
+  });
+
+  it("answers nothing on an archived Floor", async () => {
+    stubServer({ proposals: [proposal] });
+    renderCard("2026-10-05T00:00:00.000Z");
+    for (const button of within(
+      await section(),
+    ).getAllByRole<HTMLButtonElement>("button")) {
+      expect(button.disabled).toBe(true);
     }
   });
 });

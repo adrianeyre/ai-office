@@ -981,6 +981,23 @@ export {
   type CorrectionRunsOptions,
 } from "./corrections/weekly-run.ts";
 export {
+  createSkillProposalRuns,
+  type SkillProposalRuns,
+  type SkillProposalRunsOptions,
+} from "./skill-proposals/run.ts";
+export {
+  createSkillProposals,
+  SkillProposalError,
+  type SkillProposals,
+  type SkillProposalsOptions,
+} from "./skill-proposals/proposals.ts";
+export {
+  databaseSkillProposalStore,
+  memorySkillProposalStore,
+  type SkillProposalRecord,
+  type SkillProposalStore,
+} from "./skill-proposals/store.ts";
+export {
   databaseCorrectionStore,
   memoryCorrectionStore,
   type CorrectionRecord,

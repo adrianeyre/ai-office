@@ -194,6 +194,8 @@ const toRecord = (row: FloorRow): FloorRecord => ({
   correctionsDay: row.correctionsDay,
   correctionsTime: row.correctionsTime,
   correctionsTokenCap: row.correctionsTokenCap,
+  skillProposals: row.skillProposals,
+  skillProposalsTokenCap: row.skillProposalsTokenCap,
   alertSeverities: alertSeveritiesSchema.parse(row.alertSeverities),
   competingAttempts: competingAttemptsSettingsSchema.parse(
     row.competingAttempts,

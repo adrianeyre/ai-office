@@ -76,6 +76,7 @@ describe("officeEventSchema", () => {
         "sign_in",
         "signed_out",
         "skill",
+        "skill_proposal",
         "status_update",
         "sweep",
         "telegram",

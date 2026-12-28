@@ -114,6 +114,8 @@ import {
   createStagedRollouts,
   createSecurityAlerts,
   createCorrectionRuns,
+  createSkillProposalRuns,
+  createSkillProposals,
   createGuidelineProposals,
   createTaskGuidelines,
   plannedFiles,
@@ -1147,6 +1149,18 @@ export async function startOffice(
     scratchDir: config.sandboxes.workDir,
     redactor,
   });
+  // The Skills the weekly run proposed, for the Owner to open as a pull
+  // request or reject (Skill Proposals PRD, FR-763).
+  const skillProposals = createSkillProposals({
+    floors: stores.floors,
+    agents: stores.agents,
+    store: stores.skillProposals,
+    events,
+    github,
+    gitIdentity: (floorId) => officeSettings.floorGitIdentity(floorId),
+    defaultModels: () => aiProviders.defaultModels(),
+    scratchDir: config.sandboxes.workDir,
+  });
   // Each task's Guidelines (Guidelines PRD, FR-105 to FR-108): chosen by
   // its Stage, the files it is about and the issue's labels, within its
   // prompt budget; one Notice per Floor while any task's are over it.
@@ -1990,6 +2004,31 @@ export async function startOffice(
       logger.warn({ err: error }, "A Recurring Goal's run went wrong.");
     },
   });
+  // Its second part (Skill Proposals PRD): at most one Skill a week, from
+  // the steps Agents repeat on merged issues, while the Paid Feature and the
+  // Floor's own switch are both on.
+  paidFeatures.register("skill_proposals", {});
+  const skillProposalRuns = createSkillProposalRuns({
+    store: stores.skillProposals,
+    paidFeatures,
+    agents: stores.agents,
+    reviews: stores.reviews,
+    mergeWatch: stores.mergeWatch,
+    skills: floorSkills,
+    github,
+    models,
+    defaultModels: () => aiProviders.defaultModels(),
+    notices,
+    events,
+    publicUrl: config.publicUrl,
+    officeTokenCap: async () => (await tokenCaps.officeCaps()).daily,
+    tokensUsed: tokensUsedBy,
+    capPaused: (agentId) => pausedAgents().includes(agentId),
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Skill Proposal's Notice failed.");
+    },
+  });
   // Each Floor's weekly look for Corrections that repeat (Learning from
   // corrections PRD, FR-223 to FR-229): what its Manager proposes waits for
   // the Owner, as any proposed Guideline does.
@@ -2015,6 +2054,7 @@ export async function startOffice(
           item.status === "queued" &&
           item.scheduled !== true,
       ),
+    skillProposals: skillProposalRuns,
     onError: (error) => {
       logger.warn({ err: error }, "A weekly run over Corrections went wrong.");
     },
@@ -2448,6 +2488,7 @@ export async function startOffice(
     backups,
     notices,
     guidelineApprovals,
+    skillProposals,
     guidelineProposals,
     hookRunner,
     recurringGoals,

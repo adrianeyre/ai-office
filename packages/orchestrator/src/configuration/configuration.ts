@@ -224,6 +224,8 @@ const settingsOf = (
   correctionsDay: floor.correctionsDay,
   correctionsTime: floor.correctionsTime,
   correctionsTokenCap: floor.correctionsTokenCap,
+  skillProposals: floor.skillProposals,
+  skillProposalsTokenCap: floor.skillProposalsTokenCap,
   alertSeverities: [...floor.alertSeverities],
   competingAttempts: floor.competingAttempts ?? defaultCompetingAttempts,
   deployments: floor.deployments,

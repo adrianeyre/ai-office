@@ -23,6 +23,7 @@ import {
   recurringGoalFailuresToTurnOff,
   recurringGoalSkipText,
   correctionRunSkipText,
+  skillProposalSkipText,
   paidFeatureGroupName,
   paidFeatureGroups,
   paidFeatureNames,
@@ -122,6 +123,12 @@ export const eventTypeLabels: Record<EventType, string> = {
   "corrections.run_finished": "Corrections read",
   "corrections.run_skipped": "Corrections run skipped",
   "corrections.run_failed": "Corrections run failed",
+  "skill_proposal.run_finished": "Looked for Skills to propose",
+  "skill_proposal.run_skipped": "Skill Proposals skipped",
+  "skill_proposal.run_failed": "Skill Proposals failed",
+  "skill_proposal.proposed": "Skill proposed",
+  "skill_proposal.opened": "Proposed Skill opened",
+  "skill_proposal.rejected": "Proposed Skill rejected",
   "request.adopted": "Request adopted",
   "request.dismissed": "Requests dismissed",
   "coder_trial.started": "Coder Trial started",
@@ -362,6 +369,17 @@ export const eventTypeGroups: readonly {
       "corrections.run_finished",
       "corrections.run_skipped",
       "corrections.run_failed",
+    ],
+  },
+  {
+    label: "Skill Proposals",
+    types: [
+      "skill_proposal.run_finished",
+      "skill_proposal.run_skipped",
+      "skill_proposal.run_failed",
+      "skill_proposal.proposed",
+      "skill_proposal.opened",
+      "skill_proposal.rejected",
     ],
   },
   {
@@ -1238,6 +1256,18 @@ export function describeEvent(
       return `The weekly run over Corrections was skipped: ${correctionRunSkipText[event.reason]}.`;
     case "corrections.run_failed":
       return `The weekly run over Corrections failed: ${event.reason}.`;
+    case "skill_proposal.run_finished":
+      return `The Manager read ${event.issues === 1 ? "1 merged issue" : `${String(event.issues)} merged issues`} for steps that repeat and ${event.proposed ? "proposed a Skill, which waits for the Owner" : "proposed no Skill"}.${event.dropped === 0 ? "" : ` ${event.dropped === 1 ? "1 other was" : `${String(event.dropped)} others were`} dropped by its checks.`}`;
+    case "skill_proposal.run_skipped":
+      return `The weekly look for Skills to propose was skipped: ${skillProposalSkipText[event.reason]}.`;
+    case "skill_proposal.run_failed":
+      return `The weekly look for Skills to propose failed: ${event.reason}.`;
+    case "skill_proposal.proposed":
+      return `The Manager proposed ${event.new ? "a new Skill" : "a change to the Skill"}, ${event.name}, from the same steps on ${event.issues.map((issue) => `#${String(issue)}`).join(", ")}. It waits for the Owner.`;
+    case "skill_proposal.opened":
+      return `The Owner opened the proposed Skill ${event.name} as PR #${String(event.pullRequest)}.`;
+    case "skill_proposal.rejected":
+      return `The Owner rejected the proposed Skill ${event.name}.`;
     case "request.adopted":
       return `The Owner adopted request #${String(event.from)} in their own words, as issue #${String(event.issue)}.${event.reporterTold === null ? "" : event.reporterTold ? " The reporter was told." : " The reporter could not be told."}`;
     case "request.dismissed":

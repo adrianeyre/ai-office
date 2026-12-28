@@ -2033,6 +2033,25 @@ export {
   type ForecastResult,
 } from "./forecast.ts";
 export {
+  maxProposedSkillLength,
+  minSkillProposalIssues,
+  openedSkillProposalSchema,
+  proposedSkillFolder,
+  skillProposalBranch,
+  skillProposalDays,
+  skillProposalErrorCodes,
+  skillProposalListSchema,
+  skillProposalSchema,
+  skillProposalSkipReasons,
+  skillProposalSkipText,
+  skillProposalStatuses,
+  type OpenedSkillProposal,
+  type SkillProposal,
+  type SkillProposalList,
+  type SkillProposalSkipReason,
+  type SkillProposalStatus,
+} from "./skill-proposals.ts";
+export {
   paidFeatureCosts,
   paidFeatureGroupName,
   paidFeatureGroupOf,

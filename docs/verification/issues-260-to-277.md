@@ -154,3 +154,36 @@ cannot be started until it is given one: WC "is exported without its address
 or secret, and imported with neither, so nothing starts it".
 
 ## Skill Proposals
+
+Test files, for short:
+
+- **SR**: `packages/orchestrator/src/skill-proposals/run.test.ts`, every case
+  in memory and on PostgreSQL, against a real Git remote
+- **SG**: `packages/orchestrator/src/skill-proposals/groups.test.ts`
+- **SP**: `packages/orchestrator/src/skill-proposals/skill-proposals.pen-test.test.ts`
+- **SA**: `apps/server/src/skill-proposals/routes.test.ts`
+- **SW**: `apps/web/src/floor-skills-card.test.tsx`
+- **SF**: `apps/web/src/floors.test.tsx`
+- **SE**: `e2e/tests/skill-proposals.spec.ts`
+- **PM**: `packages/db/src/migrations-upgrade.test.ts`
+
+What is kept (#276 AC1), from the code: Handoffs are rows of `handoffs`,
+which neither Retention nor Storage deletes. The commands
+(`sandbox.tool_call`) and the merges (`pull_request.merged`) are Activity
+Feed events, kept 365 days by default. So 90 days of merges are there unless
+the Owner keeps the Activity Feed for less, 30 days at the least, or deletes
+history in Storage. Then a run reads as far back as is kept, as FR-757 says.
+
+| Criterion | Held by |
+| --- | --- |
+| #276 AC1 | Above; SR "leaves out an issue whose merge was reverted, and one merged over 90 days ago" |
+| #276 AC2 | SG "on three different issues it was given", "never on two, or with an invented or reverted issue among them"; SR scenarios 1 and 2 |
+| #276 AC3 | SR scenario 3 |
+| #276 AC4 | SG "drop one that names an address none of its issues' commands used"; SP "a credential in a command", "a Handoff that asks for a Skill sending secrets somewhere" |
+| #276 AC5 | SR scenario 5, "stops at its own Token Cap", "runs with Learn from Corrections off"; SF "turns Skill Proposals on, off at first" |
+| #276 AC6 | PM, which applies the migration to an Office from before it and compares the result with `schema.sql` |
+| #277 AC1 | SR scenario 1; SW "shows a new one with the merged issues it came from, linked"; SE |
+| #277 AC2 | SR scenario 1, which lists the commit's files; SP "stays open: the Merge Policy merges the issue's pull request and never the Skill's" |
+| #277 AC3 | SR scenario 1; SP "reaches no Agent until the Owner has reviewed exactly those files" |
+| #277 AC4 | SR scenario 4; SG "without the issues of an earlier proposal of the same Skill"; SA and SW, rejecting |
+| #277 AC5 | [Skill Proposals](../guide/reaching-the-owner.md#skill-proposals) in the guide |

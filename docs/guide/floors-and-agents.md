@@ -73,6 +73,10 @@ labels AI Office creates, and what intake picks up.
   with `correctionsDay`, `correctionsTime` and `correctionsTokenCap`) has
   the Manager propose Guidelines once a week for
   [what keeps being put right](guidelines-specs-and-hooks.md#learning-from-corrections).
+- **Skill Proposals** (`skillProposals`, off at first, with
+  `skillProposalsTokenCap`) has the same weekly run propose a Skill from
+  [steps Agents repeat](reaching-the-owner.md#skill-proposals). It is a Paid
+  Feature, which has to be on too.
 - **Required reviewers** (FR-27) are chosen in the settings among the
   Floor's reviewer Agents, at least one (`requiredReviewerAgentIds`; one
   that is not a reviewer is `422 not_a_reviewer`). They follow the team:

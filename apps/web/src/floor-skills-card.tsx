@@ -25,6 +25,7 @@ import { LoadingMessage } from "@/components/ui/spinner.tsx";
 
 import { getJson, readApiError, sendJson } from "./api.ts";
 import { sessionQuery } from "./session.ts";
+import { SkillProposalsSection } from "./skill-proposals-section.tsx";
 
 // A Floor's Skills in its admin (PRD FR-72, FR-75): the office library's
 // enabled Skills and the repository's own, the repository's overriding
@@ -286,6 +287,7 @@ export function FloorSkillsCard({ floor }: { floor: Floor }) {
             </table>
           </TableFrame>
         )}
+        <SkillProposalsSection floor={floor} />
         {list !== undefined && list.awaitingReview.length > 0 && (
           <section aria-label="Repository Skills waiting for your review">
             <h3 className="font-medium">Waiting for your review</h3>
