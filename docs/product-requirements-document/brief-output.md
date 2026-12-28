@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Built: issues #282 to #285 (2026-12-28), off at first. The Owner asked for #283 to #285 before #282's figures were known; `pnpm measure:output` gives them |
+| **Status** | Built: issues #282 to #285 (2026-12-28), off at first. The Owner asked for #283 to #285 before #282's figures were known; `pnpm measure:output` gives them once there are finished issues to measure |
 | **Label** | `prd:brief-output` |
 | **Date** | 2026-12-28 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

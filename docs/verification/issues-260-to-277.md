@@ -73,7 +73,7 @@ Test files, for short:
 | #266 AC1 | TS "sends a round with its recommended answers, and takes yes to all"; TC "splitting to fit" |
 | #266 AC2 | The same, in which asking to end the session leaves it running |
 | #266 AC3 | It is a Connection, so `packages/communications/src/communications.test.ts` and `digests.test.ts` hold its triggers, Floors, quiet hours, detail level and Digests; the guide's Telegram section |
-| #266 AC4 | **Not done.** Each scenario once with a real bot needs the Owner's own Telegram account |
+| #266 AC4 | **Not met in full.** The guide covers Telegram, but no scenario was done with a real bot: the Owner decided on 2026-12-28 not to open a Telegram account, and closed the issue |
 
 ## Texts and calls
 
@@ -114,7 +114,7 @@ Test files, for short:
 | #270 AC4 | CT "tells of a question over 500 characters, and does not ask it" |
 | #270 AC5 | CS "approves nothing, whatever is said or pressed for it"; TP |
 | #271 AC1 | [Texts and calls](../guide/reaching-the-owner.md#texts-and-calls) |
-| #271 AC2, AC3 | **Not done.** Scenarios 1, 2 and 4 need the Owner's own phone and Twilio account, and a public address |
+| #271 AC2, AC3 | **Not met.** No text or call was tried through the real Twilio: the Owner decided on 2026-12-28 not to open an account, and closed the issue |
 
 Also held: a question whose text carries call instructions is read out and
 followed by nothing (CS "reads out call instructions in a question's text,

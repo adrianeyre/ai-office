@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Built ([verification](../verification/issues-260-to-277.md#texts-and-calls)); the trial on the Owner's phone (§7) is still to be done |
+| **Status** | Built ([verification](../verification/issues-260-to-277.md#texts-and-calls)); tested only against a fake Twilio, as the Owner decided on 2026-12-28 not to do the trial on their phone (§7) |
 | **Label** | `prd:texts-and-calls` |
 | **Date** | 2026-12-28 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
