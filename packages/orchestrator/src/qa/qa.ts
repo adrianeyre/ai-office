@@ -13,6 +13,7 @@ import {
   type Redactor,
 } from "@ai-office/shared";
 
+import { briefCommands } from "../brief-output/prompt.ts";
 import {
   baseOf,
   branchOf,
@@ -796,6 +797,7 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
             defaultBranch: floor.defaultBranch,
             setupCommand: floor.setupCommand,
           },
+          brief: briefCommands(floor),
           agent: {
             id: agent.id,
             role: agent.role,

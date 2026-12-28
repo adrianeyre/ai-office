@@ -8,9 +8,11 @@ import {
   type OfficeStores,
 } from "@ai-office/orchestrator";
 import {
+  briefOutputTotalsSchema,
   budgetOverviewSchema,
   exploratoryErrorCodes,
   flakyTestErrorCodes,
+  noBriefOutputTotals,
   pastRisksSchema,
   pullRequestQualitySchema,
   type PastRisks,
@@ -74,6 +76,22 @@ async function start(
     server.inject({ method: "POST", url, headers: owner.headers });
   return { server, get, post };
 }
+
+it("gives the Owner alone what Brief Output saved a Floor (its PRD, FR-786)", async () => {
+  const stores = memoryStores();
+  const { server, get } = await start(stores);
+  const url = `${base}/brief-output`;
+  expect((await server.inject({ url })).statusCode).toBe(401);
+  expect((await get("/api/floors/none/brief-output")).statusCode).toBe(404);
+  expect((await get(url)).json()).toEqual(noBriefOutputTotals);
+  const uses = { shortened: 1, tokensSaved: 900, opened: 0, runAgain: 0 };
+  const at = new Date("2026-12-28T10:00:00.000Z");
+  await stores.briefOutput.add("web-shop", uses, at);
+  expect(briefOutputTotalsSchema.parse((await get(url)).json())).toEqual({
+    ...uses,
+    since: at.toISOString(),
+  });
+});
 
 async function answers(stores: OfficeStores): Promise<void> {
   const rescored: string[] = [];

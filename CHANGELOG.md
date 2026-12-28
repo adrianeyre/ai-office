@@ -1,3 +1,12 @@
+## [2.20.0](https://github.com/adrianeyre/ai-office/compare/v2.19.0...v2.20.0) (2026-12-28)
+
+### Features
+
+* **brief-output:** give brief to Agents, with a switch, and compare it in a Coder Trial ([ae9cc9d](https://github.com/adrianeyre/ai-office/commit/ae9cc9dbabc0e99dbbd554235ff0c7f7c8420074)), references [#284](https://github.com/adrianeyre/ai-office/issues/284) [#285](https://github.com/adrianeyre/ai-office/issues/285)
+* **brief-output:** measure how much of coders' input is commands' output ([8e5a432](https://github.com/adrianeyre/ai-office/commit/8e5a432445accff7db04bbd3cdf0e5d703051443)), references [#282](https://github.com/adrianeyre/ai-office/issues/282)
+* **doctor:** check the machine, .env, the database and what AI Office uses ([2966f7d](https://github.com/adrianeyre/ai-office/commit/2966f7d80ad96c45df9e1680a31283a3163f5887)), references [#258](https://github.com/adrianeyre/ai-office/issues/258) [#259](https://github.com/adrianeyre/ai-office/issues/259)
+* **sandbox:** the brief command, which shows what matters of a long output ([a0074ce](https://github.com/adrianeyre/ai-office/commit/a0074cea76c621264ccd5a1013be2043a51a2f72)), references [#283](https://github.com/adrianeyre/ai-office/issues/283)
+
 ## [2.19.0](https://github.com/adrianeyre/ai-office/compare/v2.18.1...v2.19.0) (2026-12-28)
 
 ### Features

@@ -68,6 +68,14 @@ COPY package.json package-lock.json /opt/agent-tools/
 RUN npm ci --prefix /opt/agent-tools --omit=dev --no-audit --no-fund \
   && npm cache clean --force
 ENV PATH="/opt/agent-tools/node_modules/.bin:${PATH}"
+
+# `brief` (Brief Output PRD, FR-778): runs a command and prints what matters
+# of its output. From docker/brief, which `pnpm sandbox:build` gives as a
+# second build context; owned by root, so an Agent cannot change it.
+# hadolint ignore=DL3022
+COPY --from=brief --chmod=755 brief.ts shorten.ts /opt/brief/
+# hadolint ignore=DL3022
+COPY --from=brief --chmod=755 brief /usr/local/bin/brief
 # Claude Code never updates itself in a sandbox: it stays the version above.
 ENV DISABLE_AUTOUPDATER=1
 

@@ -25,6 +25,7 @@ import {
   type FreshStartWatch,
 } from "../context/fresh-start.ts";
 import { skillsLeftOutLine, skillsWithin } from "../memory/budget.ts";
+import { watchBrief, type BriefUses } from "../brief-output/watch.ts";
 import type { GuidelineFile } from "../guidelines/prompt.ts";
 import type { MemoryFile } from "../memory/shared.ts";
 
@@ -163,6 +164,11 @@ export interface SandboxTask {
    * absent.
    */
   readonly stage?: Stage;
+  /**
+   * The Floor's commands its prompt gives through `brief` (Brief Output PRD,
+   * FR-785), to count what that saved; none where it is off.
+   */
+  readonly brief?: readonly string[];
   /** Who its commits are by: the Floor's identity (FR-68). */
   readonly gitIdentity: GitIdentity;
   /** Cancels the run, killing the sandbox. */
@@ -328,6 +334,11 @@ export interface SandboxRunnerOptions {
   readonly floorSecrets?: (
     floorId: string,
   ) => Promise<readonly FloorSecretValue[]>;
+  /**
+   * Given what Brief Output did in each run whose task has `brief`
+   * commands, however the run ended (its PRD, FR-786). Best effort.
+   */
+  readonly onBriefUses?: (floorId: string, uses: BriefUses) => Promise<void>;
   /** Where clones are made, one directory per run. */
   readonly workDir: string;
   /**
@@ -705,6 +716,19 @@ export function createSandboxRunner(
       const record = (line: string): void => {
         transcript = `${transcript}${line}\n`.slice(-maxTranscript);
       };
+      // What Brief Output saves, over every session of the run (FR-786).
+      const brief =
+        task.brief === undefined || task.brief.length === 0
+          ? undefined
+          : watchBrief(task.brief);
+      const keepBriefUses = async (): Promise<void> => {
+        const uses = brief?.uses();
+        if (uses !== undefined && uses.shortened > 0) {
+          await options
+            .onBriefUses?.(task.floor.id, uses)
+            .catch(() => undefined);
+        }
+      };
       const onAgentStreamEvent = (event: AgentStreamEvent): void => {
         if (event.type === "text") {
           lastText = event.message.slice(0, maxLastText);
@@ -727,6 +751,7 @@ export function createSandboxRunner(
           });
           screen(call.name, call.args);
         } else {
+          brief?.read(event.line);
           usage = resultUsage(event.line) ?? usage;
           const said = transcriptLines(event.line);
           if (said.length > 0) {
@@ -958,10 +983,10 @@ export function createSandboxRunner(
           });
           // So does the Owner giving the work to another Agent (FR-810).
           const handOver = task.handOver?.watch();
-          let handingOver = false;
+          const handing = { over: false };
           void handOver?.due.then(() => {
             if (!ending.signal.aborted) {
-              handingOver = true;
+              handing.over = true;
               ending.abort();
             }
           });
@@ -1057,7 +1082,7 @@ export function createSandboxRunner(
             };
           }
 
-          if (handingOver && task.handOver !== undefined) {
+          if (handing.over && task.handOver !== undefined) {
             await stopped("handed_over", null);
             const soFar = async (): Promise<SandboxRun> => {
               // Stopped before the Agent began, there is nothing to save.
@@ -1224,6 +1249,8 @@ export function createSandboxRunner(
                 : `The sandbox for issue #${String(task.issue.number)} failed: ${(error as Error).message}`,
           { cause: error },
         );
+      } finally {
+        await keepBriefUses();
       }
     },
   };

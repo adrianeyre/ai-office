@@ -2,6 +2,7 @@ import type { EventBus } from "@ai-office/events";
 import type { GitHubApp, Issue, Repository } from "@ai-office/github";
 import type { GitIdentity } from "@ai-office/shared";
 
+import { briefCommands } from "../brief-output/prompt.ts";
 import {
   baseOf,
   branchOf,
@@ -425,6 +426,7 @@ export function createDocsFlow(options: DocsFlowOptions): ExecuteWork {
             defaultBranch: floor.defaultBranch,
             setupCommand: floor.setupCommand,
           },
+          brief: briefCommands(floor),
           agent: {
             id: agent.id,
             role: agent.role,

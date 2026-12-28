@@ -958,6 +958,8 @@ export const floors = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'`),
+    /** Whether Agents run its commands through `brief` (FR-786). */
+    briefOutput: boolean("brief_output").notNull().default(false),
     /** Exploratory QA (its PRD, FR-570), and its limits. */
     exploratoryQa: boolean("exploratory_qa").notNull().default(false),
     exploratoryMinutes: integer("exploratory_minutes").notNull().default(15),
@@ -6544,6 +6546,32 @@ export const outcomeChecks = pgTable(
     check(
       "outcome_checks_result",
       sql`(${table.state} = 'done') = (${table.result} IS NOT NULL) AND (${table.result} IS NULL OR ${table.result} IN ('met', 'missed', 'cant_tell'))`,
+    ),
+  ],
+);
+
+/**
+ * What Brief Output did on each Floor (its PRD, FR-786): totals, about, and
+ * nothing any command printed.
+ */
+export const briefOutputTotals = pgTable(
+  "brief_output_totals",
+  {
+    floorId: text("floor_id")
+      .primaryKey()
+      .references(() => floors.id),
+    shortened: integer("shortened").notNull(),
+    tokensSaved: bigint("tokens_saved", { mode: "number" }).notNull(),
+    /** How often an Agent opened the file with the whole output. */
+    opened: integer("opened").notNull(),
+    /** How often one ran the command again without `brief`. */
+    runAgain: integer("run_again").notNull(),
+    since: timestamp("since", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    check(
+      "brief_output_totals_numbers",
+      sql`${table.shortened} >= 0 AND ${table.tokensSaved} >= 0 AND ${table.opened} >= 0 AND ${table.runAgain} >= 0`,
     ),
   ],
 );

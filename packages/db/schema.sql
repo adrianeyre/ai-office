@@ -239,6 +239,16 @@ CREATE TABLE "bottleneck_reports" (
 	CONSTRAINT "bottleneck_reports_applied" CHECK (("bottleneck_reports"."applied_at" IS NULL OR "bottleneck_reports"."suggestion" IS NOT NULL) AND ("bottleneck_reports"."judged_at" IS NULL OR "bottleneck_reports"."applied_at" IS NOT NULL))
 );
 
+CREATE TABLE "brief_output_totals" (
+	"floor_id" text PRIMARY KEY NOT NULL,
+	"shortened" integer NOT NULL,
+	"tokens_saved" bigint NOT NULL,
+	"opened" integer NOT NULL,
+	"run_again" integer NOT NULL,
+	"since" timestamp with time zone NOT NULL,
+	CONSTRAINT "brief_output_totals_numbers" CHECK ("brief_output_totals"."shortened" >= 0 AND "brief_output_totals"."tokens_saved" >= 0 AND "brief_output_totals"."opened" >= 0 AND "brief_output_totals"."run_again" >= 0)
+);
+
 CREATE TABLE "budget_results" (
 	"floor_id" text NOT NULL,
 	"issue" integer NOT NULL,
@@ -802,6 +812,7 @@ CREATE TABLE "floors" (
 	"budget_bundle_kb" integer DEFAULT 10 NOT NULL,
 	"budget_speed_blocks" boolean DEFAULT false NOT NULL,
 	"flaky_checks" text[] DEFAULT '{}' NOT NULL,
+	"brief_output" boolean DEFAULT false NOT NULL,
 	"exploratory_qa" boolean DEFAULT false NOT NULL,
 	"exploratory_minutes" integer DEFAULT 15 NOT NULL,
 	"exploratory_tokens" integer DEFAULT 200000 NOT NULL,
@@ -2480,6 +2491,7 @@ ALTER TABLE "batch_issues" ADD CONSTRAINT "batch_issues_batch_id_batches_id_fk" 
 ALTER TABLE "batches" ADD CONSTRAINT "batches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_chat_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("chat_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "bottleneck_reports" ADD CONSTRAINT "bottleneck_reports_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "brief_output_totals" ADD CONSTRAINT "brief_output_totals_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "budget_results" ADD CONSTRAINT "budget_results_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "campaign_groups" ADD CONSTRAINT "campaign_groups_campaign_id_campaigns_id_fk" FOREIGN KEY ("campaign_id") REFERENCES "public"."campaigns"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "campaign_places" ADD CONSTRAINT "campaign_places_campaign_id_campaigns_id_fk" FOREIGN KEY ("campaign_id") REFERENCES "public"."campaigns"("id") ON DELETE cascade ON UPDATE no action;

@@ -188,6 +188,7 @@ const settingsOf = (
   testCommand: floor.testCommand,
   previewCommand: floor.previewCommand,
   previewPort: floor.previewPort,
+  briefOutput: floor.briefOutput,
   mergePolicy: floor.mergePolicy,
   roundCap: floor.roundCap,
   stallDetection: floor.stallDetection,

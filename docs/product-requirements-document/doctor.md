@@ -3,14 +3,14 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Agreed with the Owner; not built |
+| **Status** | Built: issues #258 and #259 (2026-12-28) |
 | **Label** | `prd:doctor` |
 | **Date** | 2026-12-28 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |
 
 ## 1. Summary
 
-`pnpm doctor` checks an AI Office installation and says how to fix what is wrong. It changes nothing, and works when AI Office will not start.
+`node doctor.js` checks an AI Office installation and says how to fix what is wrong. It changes nothing, and works when AI Office will not start.
 
 ## 2. Problem
 
@@ -39,7 +39,7 @@ A wrong `.env`, a stopped Docker or a missing sandbox image each show up as a di
 
 ## 6. Functional requirements
 
-- **FR-688 (running it):** `pnpm doctor` runs from a clone, for both `pnpm dev` and docker compose. It needs Node and nothing AI Office installs, so it also works before `pnpm install`.
+- **FR-688 (running it):** `node doctor.js` (or `pnpm run doctor`; `pnpm doctor` alone is pnpm's own command) runs from a clone, for both `pnpm dev` and docker compose. It needs Node and nothing AI Office installs, so it also works before `pnpm install`.
 - **FR-689 (results):** each check is **OK**, **Warning**, **Problem** or **Skipped**. A Warning or Problem says what is wrong and what to do, with the command or the guide's page. A Skipped check names what it was waiting for.
 - **FR-690 (the machine):** the versions of Node and pnpm, whether Docker is running, the sandbox images, free disk space, and whether AI Office's port is free or is AI Office's.
 - **FR-691 (`.env`):** each required setting is there and has the right shape. A setting it does not know is a Warning.

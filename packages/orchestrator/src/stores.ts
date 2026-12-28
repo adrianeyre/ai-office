@@ -293,6 +293,11 @@ import {
   type FlakyTestStore,
 } from "./flaky-tests/store.ts";
 import {
+  databaseBriefOutputStore,
+  memoryBriefOutputStore,
+  type BriefOutputStore,
+} from "./brief-output/store.ts";
+import {
   databaseQualityStore,
   memoryQualityStore,
   type QualityStore,
@@ -449,6 +454,7 @@ export interface OfficeStores {
   readonly visualEvidence: VisualEvidenceStore;
   /** Each pull request's Test Strength, Risk Score and Regression Budgets. */
   readonly quality: QualityStore;
+  readonly briefOutput: BriefOutputStore;
   /** Each Floor's flaky tests and their Quarantines (ADR 0040). */
   readonly flakyTests: FlakyTestStore;
   /** What Exploratory QA found in each pull request (ADR 0041). */
@@ -564,6 +570,7 @@ export const databaseStores = (db: Database): OfficeStores => ({
   capacity: databaseCapacityStore(db),
   visualEvidence: databaseVisualEvidenceStore(db),
   quality: databaseQualityStore(db),
+  briefOutput: databaseBriefOutputStore(db),
   flakyTests: databaseFlakyTestStore(db),
   explorations: databaseExplorationStore(db),
   previews: databasePreviewStore(db),
@@ -694,6 +701,7 @@ export function memoryStores(): OfficeStores & {
     capacity: memoryCapacityStore(),
     visualEvidence: memoryVisualEvidenceStore(),
     quality: memoryQualityStore(),
+    briefOutput: memoryBriefOutputStore(),
     flakyTests: memoryFlakyTestStore(),
     explorations: memoryExplorationStore(),
     previews: memoryPreviewStore(),

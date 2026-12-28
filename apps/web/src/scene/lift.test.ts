@@ -47,6 +47,7 @@ const floor = (id: string, name: string, archivedAt: string | null = null) =>
     ...defaultQualitySettings,
     previewCommand: "",
     previewPort: null,
+    briefOutput: false,
     tokenCaps: { daily: null, monthly: null },
     concurrencyLimit: null,
     priority: 0,

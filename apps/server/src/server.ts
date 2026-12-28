@@ -1973,12 +1973,20 @@ export async function startOffice(
     workDir: trialWorkDir,
   } = config.sandboxes;
   const sealedSandbox = dockerSandbox({ network: trialNetwork, sealed: true });
+  const trialFloors = createFloors({
+    store: stores.floors,
+    github,
+    events,
+    agents: stores.agents,
+  });
   const coderTrials = createCoderTrials({
     store: stores.coderTrials,
     floors: stores.floors,
     agents: stores.agents,
     update: (floorId, agentId, changes) =>
       agents.update(floorId, agentId, changes),
+    updateFloor: (floorId, update) =>
+      trialFloors.updateSettings(floorId, update),
     working: workingAgents,
     roles: stores.roles,
     github,
@@ -2591,6 +2599,8 @@ export async function startOffice(
             );
           },
           freshStarts,
+          onBriefUses: (floorId, uses) =>
+            stores.briefOutput.add(floorId, uses, new Date()),
         }));
   // The screens QA and designers capture of what a pull request changes
   // (Seeing the change PRD), kept here and linked to from its comments.

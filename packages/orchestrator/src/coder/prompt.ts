@@ -1,3 +1,8 @@
+import {
+  briefLines,
+  setupLine,
+  testCommandText,
+} from "../brief-output/prompt.ts";
 import { withWhyThisWork, type WhyThisWork } from "../batches/why.ts";
 import { agentTrailer, type TrailerAgent } from "../git/identity.ts";
 import { coderSpecSection, type IssueSpec } from "../grilling/issue-spec.ts";
@@ -75,6 +80,8 @@ export interface CoderPromptInput {
     readonly defaultBranch: string;
     readonly setupCommand: string;
     readonly testCommand: string;
+    /** Whether its commands are given through `brief` (FR-785). */
+    readonly briefOutput?: boolean;
   };
   readonly agent: TrailerAgent & { readonly extraInstructions: string };
   /**
@@ -182,13 +189,7 @@ export const quotedIn = (tag: string, text: string): string =>
     (marker) => `${marker}\u200b`,
   );
 
-/** A command, inline or as a block. */
-export const command = (text: string): string => {
-  const trimmed = text.trim();
-  return trimmed.includes("\n")
-    ? `\n\n\`\`\`sh\n${trimmed}\n\`\`\``
-    : ` \`${trimmed}\``;
-};
+export { command } from "./command-text.ts";
 
 /** What the Owner asked, when the Owner sent the work back (FR-184). */
 const ownerSection = (comments: readonly BlockingComment[]): string[] => [
@@ -353,7 +354,6 @@ export function coderPrompt(input: CoderPromptInput): string {
   const { floor, agent, issue, branch, role } = input;
   const number = String(issue.number);
   const trailer = agentTrailer(agent);
-  const setup = floor.setupCommand.trim();
   const test = floor.testCommand.trim();
   const extra = agent.extraInstructions.trim();
   const next =
@@ -399,13 +399,12 @@ export function coderPrompt(input: CoderPromptInput): string {
     "",
     `- You are on the branch \`${branch}\`, made from \`${floor.defaultBranch}\`. Stay on it.`,
     ...(input.shared === undefined ? [] : sharedBranchLines(input.shared)),
-    setup === ""
-      ? "- The repository has no setup command."
-      : `- The setup command has already run:${command(setup)}`,
+    setupLine(floor),
+    ...briefLines(floor),
     repositoryAgentFilesNote,
     test === ""
       ? "- The repository names no test command: run whatever checks it has before you finish."
-      : `- Run the tests before you finish, and fix what fails:${command(test)}`,
+      : `- Run the tests before you finish, and fix what fails:${testCommandText(floor)}`,
     ...roleLines(role),
     "- AI Office pushes your branch and opens the pull request. Never push, open a pull request or merge, and never change Git's remotes, author or committer.",
     "",
