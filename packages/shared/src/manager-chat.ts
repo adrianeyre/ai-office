@@ -250,6 +250,19 @@ export const messageAboutSchema = z.discriminatedUnion("kind", [
 ]);
 export type MessageAbout = z.infer<typeof messageAboutSchema>;
 
+/**
+ * The ways the Owner may answer and ask from outside AI Office (ADR 0042):
+ * the Linked Chat on Telegram, and a call AI Office placed.
+ */
+export const outsideWays = ["telegram", "phone"] as const;
+export type OutsideWay = (typeof outsideWays)[number];
+
+/** How a message from each is marked. */
+export const outsideWayNames: Record<OutsideWay, string> = {
+  telegram: "from Telegram",
+  phone: "by phone",
+};
+
 export const managerChatMessageSchema = z.object({
   id: z.number().int().positive(),
   floorId: z.string(),
@@ -290,6 +303,11 @@ export const managerChatMessageSchema = z.object({
    * says, for its Next Steps (Manager Screen PRD, FR-492); absent for none.
    */
   about: messageAboutSchema.optional(),
+  /**
+   * Where the Owner sent it from, when that was not AI Office (Telegram
+   * PRD, FR-711; Texts and calls PRD, FR-732); absent for one typed here.
+   */
+  via: z.enum(outsideWays).optional(),
   createdAt: z.iso.datetime({ offset: true }),
 });
 export type ManagerChatMessage = z.infer<typeof managerChatMessageSchema>;

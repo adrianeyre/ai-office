@@ -2,7 +2,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+  connectionPath,
   createCommunications,
+  createTelegram,
+  createTelegramApi,
+  databaseTelegramStore,
   createGoogleAuth,
   databaseCommunicationsStore,
   defaultTransports,
@@ -139,6 +143,7 @@ import {
   createSandboxRunner,
   promptBudgetOf,
   createToolCallScreens,
+  createOutsideOffice,
   createStatusReports,
   createStatusUpdates,
   createHourlyStatusUpdates,
@@ -1475,6 +1480,7 @@ export async function startOffice(
             isAiAccountCredential: (value) => aiAccounts.holdsCredential(value),
             workDir: join(config.sandboxes.workDir, "manager-chat"),
           }),
+          holdWork: (managerId, work) => agentWork.hold(managerId, work),
         });
 
   // A Grilling Session's documents (FR-80), which AI Office, as the GitHub
@@ -1759,7 +1765,15 @@ export async function startOffice(
     store: communicationsStore,
     events,
     encryptor,
-    transports: defaultTransports({ google }),
+    transports: defaultTransports({
+      google,
+      // Whom the Telegram bot talks to, and when: made below.
+      telegram: {
+        chat: (connectionId) => telegram.outlet.chat(connectionId),
+        refusal: () => telegram.outlet.refusal(),
+        outgoing: (delivery) => telegram.outlet.outgoing(delivery),
+      },
+    }),
     google,
     publicUrl: config.publicUrl,
     floorName: async (floorId) => (await stores.floors.get(floorId))?.name,
@@ -1806,6 +1820,56 @@ export async function startOffice(
         "The Communications Agent could not queue or send; it tries again.",
       );
     },
+  });
+  // What may be reached from outside AI Office, and all that may (ADR
+  // 0042): it is given no way to approve or change anything.
+  const outsideOffice = createOutsideOffice({
+    floors: stores.floors,
+    chat: { ask: (...args) => managerChat.ask(...args) },
+    reports: { compose: (floorId) => statusReports.compose(floorId) },
+    notices: { open: (filter) => notices.open(filter) },
+    triageStore: stores.triage,
+    triage: { answer: (...args) => triage.answer(...args) },
+    grilling: stores.grilling,
+    batches: stores.batches,
+    github,
+    settings: () => officeSettings.intakeSettings(),
+    redactor,
+  });
+  // The Owner's Linked Chat (Telegram PRD, FR-705 to FR-719): AI Office
+  // asks Telegram for its bot's messages, so nothing here is reached from
+  // outside, and hands them no more than the above.
+  const telegram = createTelegram({
+    store: databaseTelegramStore(database.db),
+    connections: communicationsStore,
+    api: createTelegramApi(),
+    office: outsideOffice,
+    encryptor,
+    events,
+    raiseNotice: (notice) => notices.raise(notice),
+    feature: {
+      isOn: () => paidFeatures.isOn("telegram"),
+      refusal: async () => (await paidFeatures.refusal("telegram"))?.message,
+    },
+    publicUrl: config.publicUrl,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Telegram message could not be handled.");
+    },
+  });
+  paidFeatures.register("telegram", {
+    needs: () => telegram.needs(),
+    connectionPath: async () => {
+      const connectionId = await telegram.connectionId();
+      return connectionId === undefined
+        ? undefined
+        : connectionPath(connectionId);
+    },
+  });
+  paidFeatures.onSwitch((feature) => {
+    if (feature === "telegram") {
+      telegram.wake();
+    }
   });
   // ChatGPT's sign-in ends on localhost:1455: served here while one
   // waits, so a browser on this machine finishes it without pasting.
@@ -2323,6 +2387,7 @@ export async function startOffice(
     gateway,
     oauthCallbacks,
     communications,
+    telegram,
     google,
     publicUrl: config.publicUrl,
     checkDatabase: () => ping(database.pool),
@@ -3736,6 +3801,7 @@ export async function startOffice(
     await watchdog?.stop();
     await statusReports.stop();
     await hourlyStatusUpdates.stop();
+    await telegram.stop();
     await communications.stop();
     // Its leases end as AI Office stops; their work is queued again as it
     // starts, as all that was running is.
@@ -3832,6 +3898,7 @@ export async function startOffice(
   stagedRollouts.start();
   outcomeChecks.start();
   statusReports.start();
+  telegram.start();
   hourlyStatusUpdates.start();
   batches.start();
   await jointBatches.start().catch((error: unknown) => {

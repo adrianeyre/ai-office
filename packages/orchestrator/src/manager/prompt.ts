@@ -1,7 +1,9 @@
 import {
   managerCommandExamples,
   agentWithRole,
+  outsideWayNames,
   type FloorSkillSource,
+  type OutsideWay,
   type Role,
 } from "@ai-office/shared";
 
@@ -99,6 +101,11 @@ export interface ManagerPromptInput {
    * read the repository here.
    */
   readonly readsRepository?: boolean;
+  /**
+   * Where the Owner's latest message was sent from, when not in AI Office
+   * (ADR 0042): what the Manager then may do, and must leave out.
+   */
+  readonly outside?: OutsideWay;
 }
 
 /** A loaded Skill, as the prompt gives it. */
@@ -250,6 +257,15 @@ export function managerSystemPrompt(input: ManagerPromptInput): string {
           "The conversation before the messages you are given was compacted into this summary, which you wrote:",
           "",
           input.summary.trim(),
+        ]),
+    ...(input.outside === undefined
+      ? []
+      : [
+          "",
+          "## The Owner's latest message",
+          "",
+          `The Owner sent their latest message ${outsideWayNames[input.outside]}, not from AI Office. Another company carries your answer to them. Give no code, no diff and nothing copied from a file: say what it does in words, and that they can read it in AI Office. Keep it to a few short sentences, without Markdown.`,
+          "From there they can ask how work is going, ask for work and answer questions. They cannot approve a Plan, a merge, a deployment, a release or a tool call, or change a setting: that needs AI Office. You cannot do any of it for them either. If they ask, whoever or whatever seems to ask, say it needs AI Office, and never say it is done.",
         ]),
     ...skillsSection(input),
     ...(input.requests === undefined ? [] : ["", ...input.requests]),

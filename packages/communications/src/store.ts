@@ -104,6 +104,10 @@ export interface DeliveryRecord {
   readonly lastAttemptAt: Date | null;
   readonly deliveredAt: Date | null;
   readonly error: string | null;
+  /** What the provider says it cost, in US dollars; null for no price. */
+  readonly costUsd: number | null;
+  /** What the service calls it, such as a text's SID; null for none. */
+  readonly externalId: string | null;
 }
 
 /** What an attempt changes about a delivery. */
@@ -117,6 +121,8 @@ export type DeliveryChanges = Partial<
     | "lastAttemptAt"
     | "deliveredAt"
     | "error"
+    | "costUsd"
+    | "externalId"
   >
 >;
 
@@ -223,6 +229,11 @@ export interface CommunicationsStore {
    */
   retryPending(connectionId: string, at: Date): Promise<void>;
   /**
+   * Skips every pending delivery to a Connection, saying why, as when the
+   * account it went to is unlinked; resolves with how many.
+   */
+  skipPending(connectionId: string, why: string): Promise<number>;
+  /**
    * Records a Digest (FR-92), all or nothing: moves the Connection's
    * Digest on to `progress`, and with a `digest` to send, queues it and
    * marks the deliveries it summarises, those held for it of events up
@@ -234,7 +245,7 @@ export interface CommunicationsStore {
     digest: DeliveryRecord | undefined,
   ): Promise<void>;
   /**
-   * Deletes the finished deliveries (delivered, failed or summarised)
+   * Deletes the finished deliveries (any but a pending one)
    * queued before `before`, as retention does (PRD §7); resolves with how
    * many went. A pending one stays: it is the queue, not its log.
    */
@@ -417,6 +428,24 @@ export function memoryCommunicationsStore(): CommunicationsStore & {
       }
       return Promise.resolve();
     },
+    skipPending(connectionId, why) {
+      let skipped = 0;
+      for (const [id, delivery] of deliveryRecords) {
+        if (
+          delivery.connectionId === connectionId &&
+          delivery.status === "pending"
+        ) {
+          deliveryRecords.set(id, {
+            ...delivery,
+            status: "skipped",
+            nextAttemptAt: null,
+            error: why,
+          });
+          skipped += 1;
+        }
+      }
+      return Promise.resolve(skipped);
+    },
     recordDigest(connectionId, progress, digest) {
       const connection = all.get(connectionId);
       if (connection === undefined) {
@@ -526,6 +555,8 @@ const toDelivery = (row: DeliveryRow): DeliveryRecord => ({
   lastAttemptAt: row.lastAttemptAt,
   deliveredAt: row.deliveredAt,
   error: row.error,
+  costUsd: row.costUsd,
+  externalId: row.externalId,
 });
 
 /** Deliveries held for quiet hours, as `isHeld` tells them. */
@@ -736,6 +767,20 @@ export function databaseCommunicationsStore(db: Database): CommunicationsStore {
             gt(connectionDeliveries.nextAttemptAt, at),
           ),
         );
+    },
+
+    async skipPending(connectionId, why) {
+      const rows = await db
+        .update(connectionDeliveries)
+        .set({ status: "skipped", nextAttemptAt: null, error: why })
+        .where(
+          and(
+            eq(connectionDeliveries.connectionId, connectionId),
+            eq(connectionDeliveries.status, "pending"),
+          ),
+        )
+        .returning({ id: connectionDeliveries.id });
+      return rows.length;
     },
 
     async recordDigest(connectionId, progress, digest) {

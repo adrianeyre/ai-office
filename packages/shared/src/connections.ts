@@ -40,6 +40,8 @@ export const connectionTypes = [
   "google_slides",
   "google_drive",
   "google_calendar",
+  "telegram",
+  "twilio",
 ] as const;
 export type ConnectionType = (typeof connectionTypes)[number];
 
@@ -57,7 +59,19 @@ export const connectionTypeNames: Record<ConnectionType, string> = {
   google_slides: "Google Slides",
   google_drive: "Google Drive",
   google_calendar: "Google Calendar",
+  telegram: "Telegram",
+  twilio: "Texts and calls: Twilio",
 };
+
+/**
+ * The Connections there is only ever one of: the Owner's one Telegram bot,
+ * linked to one account, and their one Twilio account, whose texts and
+ * calls go to one number (Telegram PRD, Texts and calls PRD).
+ */
+export const singleConnectionTypes = ["telegram", "twilio"] as const;
+
+export const isSingleConnection = (type: ConnectionType): boolean =>
+  (singleConnectionTypes as readonly ConnectionType[]).includes(type);
 
 /**
  * The publishing destinations (FR-91), which keep a written record: a page
@@ -508,6 +522,55 @@ export const pushoverCredentialsSchema = z.strictObject({
 export type PushoverCredentials = z.infer<typeof pushoverCredentialsSchema>;
 
 /**
+ * Telegram (its PRD, FR-705): the token of the bot the Owner made with
+ * `@BotFather`. It is the secret; the bot's number before the colon is not.
+ * Who the bot talks to is linked afterwards, never typed here.
+ */
+export const telegramCredentialsSchema = z.strictObject({
+  botToken: z
+    .string({ error: "Give the bot's token." })
+    .trim()
+    .regex(/^\d{6,12}:[A-Za-z0-9_-]{35}$/, {
+      error:
+        "Give the bot's token as BotFather shows it, such as 123456789:AA….",
+    }),
+});
+export type TelegramCredentials = z.infer<typeof telegramCredentialsSchema>;
+
+/** A telephone number in international form: `+` and 8 to 15 digits. */
+export const phoneNumberSchema = z
+  .string({ error: "Give the number in international form." })
+  .trim()
+  .transform((number) => number.replace(/[\s().-]/g, ""))
+  .pipe(
+    z.string().regex(/^\+[1-9]\d{7,14}$/, {
+      error: "Give the number in international form, such as +447700900123.",
+    }),
+  );
+
+/**
+ * Twilio (Texts and calls PRD, FR-720): the Owner's account, its secret and
+ * the number texts and calls come from. Which number they go to is
+ * confirmed afterwards, with a code sent to it.
+ */
+export const twilioCredentialsSchema = z.strictObject({
+  accountSid: z
+    .string({ error: "Give the account's SID." })
+    .trim()
+    .regex(/^AC[0-9a-fA-F]{32}$/, {
+      error: "An account SID is AC and 32 letters and digits.",
+    }),
+  authToken: z
+    .string({ error: "Give the account's auth token." })
+    .trim()
+    .regex(/^[0-9a-fA-F]{32}$/, {
+      error: "An auth token is 32 letters and digits.",
+    }),
+  from: phoneNumberSchema,
+});
+export type TwilioCredentials = z.infer<typeof twilioCredentialsSchema>;
+
+/**
  * An address to an Atlassian or Notion page: https, or http to a host the
  * Owner allows. Never an internal host they did not allow (ADR 0007).
  */
@@ -779,6 +842,20 @@ export const addConnectionRequestSchema = z.discriminatedUnion(
       detailLevel: z.enum(detailLevels).optional(),
       credentials: googleCalendarCredentialsSchema,
     }),
+    z.strictObject({
+      type: z.literal("telegram"),
+      name: connectionNameSchema,
+      rules: connectionRulesSchema.optional(),
+      detailLevel: z.enum(detailLevels).optional(),
+      credentials: telegramCredentialsSchema,
+    }),
+    z.strictObject({
+      type: z.literal("twilio"),
+      name: connectionNameSchema,
+      rules: connectionRulesSchema.optional(),
+      detailLevel: z.enum(detailLevels).optional(),
+      credentials: twilioCredentialsSchema,
+    }),
   ],
   { error: "Choose a type of Connection." },
 );
@@ -916,13 +993,16 @@ export type OutboundMessage = z.infer<typeof outboundMessageSchema>;
 
 /**
  * Where a delivery is: waiting (to be retried, or held for quiet hours),
- * sent, given up, or summarised by a Digest instead of being sent.
+ * sent, given up, summarised by a Digest instead of being sent, or skipped:
+ * never sent, because nobody is linked or its Paid Feature is off or has
+ * reached its limit, which is not the Connection failing.
  */
 export const deliveryStatuses = [
   "pending",
   "delivered",
   "failed",
   "summarised",
+  "skipped",
 ] as const;
 export type DeliveryStatus = (typeof deliveryStatuses)[number];
 
@@ -939,8 +1019,10 @@ export const connectionDeliverySchema = z.object({
   nextAttemptAt: z.iso.datetime({ offset: true }).nullable(),
   lastAttemptAt: z.iso.datetime({ offset: true }).nullable(),
   deliveredAt: z.iso.datetime({ offset: true }).nullable(),
-  /** Why its last attempt failed; null when it did not. */
+  /** Why its last attempt failed, or it was skipped; null when neither. */
   error: z.string().nullable(),
+  /** What the provider says a text or a call cost; null for no price. */
+  costUsd: z.number().nullable(),
 });
 export type ConnectionDelivery = z.infer<typeof connectionDeliverySchema>;
 
@@ -1040,6 +1122,14 @@ export const connectionErrorCodes = {
   connectionNotFound: "connection_not_found",
   /** Another Connection has that name. */
   nameTaken: "connection_name_taken",
+  /** There is one of that type already, and only ever one. */
+  typeTaken: "connection_type_taken",
+  /** Its service refused, or could not be reached; `message` says which. */
+  serviceRefused: "connection_service_refused",
+  /** A Telegram account is linked already. */
+  telegramLinked: "telegram_already_linked",
+  /** The account to link is not the one that sent the code. */
+  telegramNotOffered: "telegram_not_offered",
 } as const;
 export type ConnectionErrorCode =
   (typeof connectionErrorCodes)[keyof typeof connectionErrorCodes];

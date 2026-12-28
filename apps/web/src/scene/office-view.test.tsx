@@ -349,6 +349,7 @@ const connection = (
           lastAttemptAt: "2026-10-10T09:00:00.000Z",
           deliveredAt: "2026-10-10T09:00:01.000Z",
           error: null,
+          costUsd: null,
         },
   createdAt: "2026-10-10T08:00:00.000Z",
 });

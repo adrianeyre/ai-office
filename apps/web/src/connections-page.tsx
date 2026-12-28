@@ -63,6 +63,7 @@ import { getJson, readApiError, sendDelete, sendJson } from "./api.ts";
 import { floorsQuery } from "./floors.ts";
 import { GoogleSignInCard } from "./google-sign-in.tsx";
 import { sessionQuery } from "./session.ts";
+import { TelegramLinkPanel } from "./telegram-link.tsx";
 
 // Communications in the office admin (PRD FR-90, FR-93): the
 // Communications Agent's config, and the Connections it tells the Owner
@@ -125,6 +126,8 @@ export function deliveryOutcome(delivery: ConnectionDelivery): string {
         : `${what} waiting to be sent`;
     case "summarised":
       return `${what} held for quiet hours, then summarised in a Digest`;
+    case "skipped":
+      return `${what} not sent: ${delivery.error ?? "no reason given"}`;
   }
 }
 
@@ -1115,6 +1118,9 @@ function ConnectionItem({
         </form>
       )}
       <Problems problems={problems} />
+      {connection.type === "telegram" && (
+        <TelegramLinkPanel connection={connection} />
+      )}
       <div>
         <Button
           size="sm"
@@ -1176,6 +1182,12 @@ interface AddValues {
   folder: string;
   /** Google Calendar's. */
   calendar: string;
+  /** Telegram's. */
+  telegramToken: string;
+  /** Twilio's. */
+  accountSid: string;
+  authToken: string;
+  fromNumber: string;
 }
 
 const emptyValues: AddValues = {
@@ -1211,6 +1223,10 @@ const emptyValues: AddValues = {
   tab: "Work log",
   folder: "",
   calendar: "",
+  telegramToken: "",
+  accountSid: "",
+  authToken: "",
+  fromNumber: "",
 };
 
 /** The `credentials` of a new Connection of the chosen type. */
@@ -1282,6 +1298,14 @@ const credentialsOf = (values: AddValues) => {
       return { folderId: values.folder.trim() };
     case "google_calendar":
       return { calendarId: values.calendar.trim() };
+    case "telegram":
+      return { botToken: values.telegramToken.trim() };
+    case "twilio":
+      return {
+        accountSid: values.accountSid.trim(),
+        authToken: values.authToken.trim(),
+        from: values.fromNumber.trim(),
+      };
   }
 };
 
@@ -1389,6 +1413,22 @@ const credentialsHints: Record<ConnectionType, ReactNode> = {
       account&apos;s own). It is written through Google sign-in, above: share
       the calendar with the Google account signed in, with permission to make
       changes to events. Send test only reads the calendar.
+    </>
+  ),
+  telegram: (
+    <>
+      In Telegram, message <code>@BotFather</code>, send <code>/newbot</code>,
+      and paste the token it gives you. Then link your account to the bot here,
+      and turn Telegram on under Paid Features. AI Office asks Telegram for its
+      messages, so it needs no public address.
+    </>
+  ),
+  twilio: (
+    <>
+      From Twilio&apos;s console: the account&apos;s SID and auth token, and a
+      Twilio number that can send texts and place calls. Then confirm your own
+      number here, and turn on Texts or Calls under Paid Features. Twilio
+      charges your account for each.
     </>
   ),
 };
@@ -1851,6 +1891,57 @@ function AddConnectionForm() {
             />
           </div>
         )}
+        {type === "telegram" && (
+          <div className="space-y-2">
+            <Label htmlFor="connection-telegram-token">
+              The bot&apos;s token
+            </Label>
+            <Input
+              id="connection-telegram-token"
+              type="password"
+              autoComplete="off"
+              aria-describedby="connection-credentials-hint"
+              {...register("telegramToken")}
+            />
+          </div>
+        )}
+        {type === "twilio" && (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="connection-twilio-sid">Account SID</Label>
+              <Input
+                id="connection-twilio-sid"
+                autoComplete="off"
+                placeholder="AC…"
+                aria-describedby="connection-credentials-hint"
+                {...register("accountSid")}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="connection-twilio-token">Auth token</Label>
+              <Input
+                id="connection-twilio-token"
+                type="password"
+                autoComplete="off"
+                aria-describedby="connection-credentials-hint"
+                {...register("authToken")}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="connection-twilio-from">
+                The number to send from
+              </Label>
+              <Input
+                id="connection-twilio-from"
+                type="tel"
+                autoComplete="off"
+                placeholder="+447700900123"
+                aria-describedby="connection-credentials-hint"
+                {...register("fromNumber")}
+              />
+            </div>
+          </>
+        )}
         {type === "pushover" && (
           <>
             <div className="space-y-2">
@@ -1925,7 +2016,8 @@ function ConnectionsCard({ highlight }: { highlight: string | undefined }) {
         </CardTitle>
         <CardDescription>
           Where the Communications Agent tells you about action Notices and
-          finished work. Nothing that comes back from a Connection is acted on.
+          finished work. Nothing that comes back from a Connection is acted on,
+          but for what you write in your own Telegram chat, or say on a call.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -1990,8 +2082,8 @@ export function CommunicationsCard() {
         </CardTitle>
         <CardDescription>
           The Communications Agent and its Connections: Slack, email, webhooks,
-          phone push, Confluence, Notion and Google Sheets, Docs, Slides, Drive
-          and Calendar, outside AI Office.
+          phone push, Telegram, texts and calls, Confluence, Notion and Google
+          Sheets, Docs, Slides, Drive and Calendar, outside AI Office.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">

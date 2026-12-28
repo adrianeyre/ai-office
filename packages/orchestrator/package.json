@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@ai-hero/sandcastle": "^0.14.0",
+    "@ai-office/communications": "workspace:*",
     "@ai-office/db": "workspace:*",
     "@ai-office/events": "workspace:*",
     "@ai-office/github": "workspace:*",

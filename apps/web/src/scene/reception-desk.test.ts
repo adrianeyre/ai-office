@@ -45,6 +45,7 @@ const delivery = (
   lastAttemptAt: "2026-10-10T09:00:00.000Z",
   deliveredAt: status === "delivered" ? "2026-10-10T09:00:01.000Z" : null,
   error: null,
+  costUsd: null,
 });
 
 const connection = (

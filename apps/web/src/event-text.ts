@@ -9,6 +9,7 @@ import {
   aiAccountLimitReasonLabels,
   alertKindNames,
   connectionTypeNames,
+  telegramDidText,
   contextUsageText,
   dayName,
   floorSecretStageNames,
@@ -244,6 +245,9 @@ export const eventTypeLabels: Record<EventType, string> = {
   "connection.failing": "Connection failing",
   "connection.recovered": "Connection recovered",
   "connection.delivery_expired": "Delivery given up",
+  "telegram.linked": "Telegram linked",
+  "telegram.unlinked": "Telegram unlinked",
+  "telegram.message_acted": "Telegram message",
   "google.signed_in": "Signed in to Google",
   "google.signed_out": "Signed out of Google",
   "google.grant_revoked": "Google sign-in revoked",
@@ -562,6 +566,9 @@ export const eventTypeGroups: readonly {
       "connection.failing",
       "connection.recovered",
       "connection.delivery_expired",
+      "telegram.linked",
+      "telegram.unlinked",
+      "telegram.message_acted",
       "google.signed_in",
       "google.signed_out",
       "google.grant_revoked",
@@ -1788,6 +1795,12 @@ export function describeEvent(
         : `Connection "${event.name}" is failing: ${String(event.failures)} deliveries in a row failed.`;
     case "connection.recovered":
       return `Connection "${event.name}" recovered: a delivery arrived.`;
+    case "telegram.linked":
+      return "A Telegram account was linked: its messages reach the Managers.";
+    case "telegram.unlinked":
+      return "The Telegram account was unlinked: its messages do nothing now.";
+    case "telegram.message_acted":
+      return `A message came from Telegram: ${telegramDidText[event.did]}.`;
     case "connection.delivery_expired":
       return `A delivery to Connection "${event.name}" was given up after ${String(event.attempts)} attempts in 24 hours.`;
     case "google.signed_in":

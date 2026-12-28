@@ -234,6 +234,8 @@ const delivery = (
   lastAttemptAt: status === "pending" ? null : createdAt,
   deliveredAt: status === "delivered" ? createdAt : null,
   error: status === "failed" ? "Slack answered 404." : null,
+  costUsd: null,
+  externalId: null,
 });
 
 const requestIds = async (office: Office) =>

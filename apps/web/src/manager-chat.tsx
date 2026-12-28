@@ -3,6 +3,7 @@ import {
   managerChatFrameSchema,
   managerChatSchema,
   managerChatSendResponseSchema,
+  outsideWayNames,
   managerCommandExamples,
   maxManagerChatMessageLength,
   type ManagerChat,
@@ -388,6 +389,10 @@ export function Message({
         <p className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
           {skill}
           You
+          {/* Asked from outside AI Office (ADR 0042). */}
+          {message.via !== undefined && (
+            <Badge tone="neutral">{outsideWayNames[message.via]}</Badge>
+          )}
         </p>
         {message.text !== "" && (
           <p className="inline-block rounded-lg bg-primary px-3 py-2 text-left whitespace-pre-wrap text-primary-foreground">

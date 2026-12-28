@@ -7,7 +7,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing.ts",
-    "./testing/mailpit": "./src/mailpit.ts"
+    "./testing/mailpit": "./src/mailpit.ts",
+    "./testing/telegram": "./src/telegram-fakes.ts",
+    "./testing/twilio": "./src/twilio-fakes.ts"
   },
   "scripts": {
     "typecheck": "tsc",

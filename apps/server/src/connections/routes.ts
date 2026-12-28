@@ -1,5 +1,6 @@
 import {
   CommunicationsError,
+  DeliveryError,
   type Communications,
   type CommunicationsAgentInfo,
   type ConnectionInfo,
@@ -30,6 +31,10 @@ import { sendInvalidRequest } from "../auth/responses.ts";
 const statusFor: Record<ConnectionErrorCode, number> = {
   [connectionErrorCodes.connectionNotFound]: 404,
   [connectionErrorCodes.nameTaken]: 409,
+  [connectionErrorCodes.typeTaken]: 409,
+  [connectionErrorCodes.serviceRefused]: 502,
+  [connectionErrorCodes.telegramLinked]: 409,
+  [connectionErrorCodes.telegramNotOffered]: 409,
 };
 
 const iso = (date: Date | null): string | null => date?.toISOString() ?? null;
@@ -46,6 +51,7 @@ export const deliveryBody = (delivery: DeliveryRecord): ConnectionDelivery => ({
   lastAttemptAt: iso(delivery.lastAttemptAt),
   deliveredAt: iso(delivery.deliveredAt),
   error: delivery.error,
+  costUsd: delivery.costUsd,
 });
 
 /** A Connection as the API sends it: each field named, never its credentials. */
@@ -78,11 +84,21 @@ const agentBody = (agent: CommunicationsAgentInfo): CommunicationsAgent => ({
   createdAt: agent.createdAt.toISOString(),
 });
 
-/** Answers a `CommunicationsError` with its status; anything else is rethrown. */
-const sendConnectionError = (
+/**
+ * Answers a `CommunicationsError` with its status, and a service that
+ * refused or could not be reached as a 502; anything else is rethrown.
+ */
+export const sendConnectionError = (
   reply: FastifyReply,
   error: unknown,
 ): FastifyReply => {
+  if (error instanceof DeliveryError) {
+    const body: ApiError = {
+      error: connectionErrorCodes.serviceRefused,
+      message: error.message,
+    };
+    return reply.code(502).send(body);
+  }
   if (!(error instanceof CommunicationsError)) {
     throw error;
   }

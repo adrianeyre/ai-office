@@ -7,7 +7,6 @@ import {
   managerRole,
   managerScreenErrorCodes,
   managerScreenPath,
-  ownerNoteHeading,
   plainLine,
   startAnswersProblem,
   startingChoices,
@@ -38,7 +37,7 @@ import type { Forecasts } from "../capacity/forecast.ts";
 import { FloorError } from "../floors/errors.ts";
 import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import type { GrillingStore } from "../grilling/store.ts";
-import { approvedIssue } from "../intake/approved.ts";
+import { answerQuestions } from "../manager/answer-questions.ts";
 import { issueState } from "../manager/chat-tasks.ts";
 import type { ManagerChat } from "../manager/chat.ts";
 import type { StatusReports } from "../manager/report.ts";
@@ -536,30 +535,11 @@ export function createManagerScreen(
         throw gone(`${issuesInWords([number])} no longer waits for you.`);
       }
       if (waiting.answer === "questions") {
-        const client = options.github.repository(floor.repository);
-        const { ownerLogin } = await options.settings();
-        const issue = await approvedIssue(client, number, ownerLogin);
-        // GitHub keeps the record, under the heading the Owner Comment
-        // reader skips: it is read here, once.
-        const comment = await client.createComment(
-          number,
-          [
-            ownerNoteHeading,
-            "",
-            ...text.split("\n").map((line) => `> ${line}`),
-          ].join("\n"),
-        );
-        const decision = await options.triage.answer(floor, issue, {
-          commentId: comment.id,
-          text,
-          createdAt: comment.createdAt,
-        });
-        if (decision === undefined) {
+        const said = await answerQuestions(options, floor, number, text);
+        if (said === undefined) {
           throw gone(`${issuesInWords([number])} no longer waits for you.`);
         }
-        return decision.proceed
-          ? `Thank you. ${issuesInWords([number])} is clear now, and is worked next.`
-          : `Your answer is kept, but ${issuesInWords([number])} is still not clear. See what it asks now.`;
+        return said;
       }
       const sent = await options.sendBacks.sendBack({
         floorId,

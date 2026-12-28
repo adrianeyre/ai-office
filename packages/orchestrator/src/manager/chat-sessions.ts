@@ -10,7 +10,7 @@ import {
 import { join } from "node:path";
 
 import type { GitHubApp, Repository } from "@ai-office/github";
-import type { ManagerChatToolUse } from "@ai-office/shared";
+import type { ManagerChatToolUse, PaidFeature } from "@ai-office/shared";
 
 import { runGit } from "../git/command.ts";
 import {
@@ -99,6 +99,8 @@ export interface ManagerChatTurn {
    * (`sessionImagePath`). None if absent.
    */
   readonly images?: readonly ChatTurnAttachment[];
+  /** The Paid Feature its Model calls count to, if any. */
+  readonly paidFeature?: PaidFeature;
   readonly signal: AbortSignal;
   /** Each piece of the answer's text, as it is written. */
   readonly onText: (text: string) => void;
@@ -158,6 +160,15 @@ const fingerprint = (text: string): string =>
 export function createManagerChatSessions(options: {
   readonly store: ManagerChatSessionStore;
   readonly tool: SessionTool;
+  /**
+   * Holds the Manager's work at the AI Gateway for a turn made for a Paid
+   * Feature, so each of its calls counts to that feature and stops with it.
+   * Without it, such a turn is refused.
+   */
+  readonly holdWork?: (
+    managerId: string,
+    work: { readonly paidFeature: PaidFeature },
+  ) => () => void;
   readonly now?: () => Date;
 }): ManagerChatSessions {
   const now = options.now ?? (() => new Date());
@@ -213,6 +224,14 @@ export function createManagerChatSessions(options: {
           );
         }
       };
+      const { paidFeature } = turn;
+      if (paidFeature !== undefined && options.holdWork === undefined) {
+        throw new Error("What this would cost cannot be counted here.");
+      }
+      const release =
+        paidFeature === undefined
+          ? undefined
+          : options.holdWork?.(turn.manager.id, { paidFeature });
       try {
         const reply = await options.tool.run({
           tool,
@@ -244,6 +263,7 @@ export function createManagerChatSessions(options: {
         }
         return reply;
       } finally {
+        release?.();
         // A session the tool named is kept even if its turn failed.
         await saving;
         if (!session.resume) {

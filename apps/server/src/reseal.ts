@@ -1,6 +1,7 @@
 import {
   connectionCredentialsContext,
   googleSealContext,
+  telegramMessageContext,
 } from "@ai-office/communications";
 import type { Database } from "@ai-office/db";
 import {
@@ -142,6 +143,12 @@ export const sealedColumns: readonly SealedColumn[] = [
     key: "id",
     column: "credentials",
     context: connectionCredentialsContext,
+  },
+  {
+    table: "telegram_messages",
+    key: "update_id",
+    column: "text",
+    context: telegramMessageContext,
   },
   {
     table: "floor_secrets",

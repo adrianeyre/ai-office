@@ -1954,3 +1954,8 @@ export {
   removeContainer,
   sandboxNetwork,
 } from "./sandbox/docker.ts";
+export {
+  createOutsideOffice,
+  type OutsideOfficeOptions,
+} from "./outside/office.ts";
+export { readOutside } from "./outside/needs-office.ts";

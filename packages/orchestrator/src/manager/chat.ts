@@ -53,6 +53,7 @@ import {
   type ManagerCommandKind,
   type MessageAbout,
   type ManagerChatToolUse,
+  type OutsideWay,
   type Redactor,
 } from "@ai-office/shared";
 
@@ -144,6 +145,7 @@ import { sessionImagePath } from "../models/agent-tool-session.ts";
 import { chatTurn, withChatTurn, type ChatTurn } from "./chat-turn.ts";
 import type { ChatRepositoryFiles } from "./repository-files.ts";
 import {
+  outsidePaidFeature,
   parseChatRequest,
   readRequestStart,
   requestRetryMessage,
@@ -355,6 +357,22 @@ export interface ManagerChat {
     readonly reply: ChatMessageRecord | undefined;
   }>;
   /**
+   * Asks the Manager something from outside AI Office (ADR 0042), once it
+   * is free: from the Linked Chat, or on a call. It takes a question, a
+   * request, whose Plan then always waits for the Owner, or the answers to
+   * a Grilling round. It reads no command, control or Skill: nothing said
+   * here can approve, stop, end or change anything.
+   */
+  ask(
+    floorId: string,
+    text: string,
+    how: {
+      readonly via: OutsideWay;
+      /** The Grilling round it answers; not kept once that has moved on. */
+      readonly round?: { readonly sessionId: number; readonly round: number };
+    },
+  ): Promise<AskedOutside>;
+  /**
    * Listens to a Floor's chat. Answers the reply being written now, if
    * any, so a new listener can start from its text so far.
    */
@@ -439,6 +457,19 @@ export interface ManagerChat {
   /** Stops the replies being written, keeping why, and waits for them. */
   stop(): Promise<void>;
 }
+
+/** What came of asking the Manager from outside AI Office. */
+export type AskedOutside =
+  /** The round it was to answer waits no more: nothing was kept. */
+  | { readonly outcome: "gone" }
+  /** Its words are a control of AI Office's own: nothing was kept. */
+  | { readonly outcome: "needs_office" }
+  /** Kept; `done` resolves with all the Manager said to it. */
+  | {
+      readonly outcome: "asked";
+      readonly message: ChatMessageRecord;
+      readonly done: Promise<ChatMessageRecord[]>;
+    };
 
 /** What carrying something out did, in words, and what it is about. */
 export interface CarriedOut {
@@ -1166,6 +1197,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
         maxTokens: maxSummaryTokens,
         // The conversation being replaced, which then ends.
         session: sessionOf(floor.id, start),
+        ...outsidePaidFeature(asked.via),
       },
       { signal, onText: () => undefined },
     );
@@ -1334,6 +1366,10 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
     // "/goal": a request to act on, never a Skill or a plain answer (ADR
     // 0012).
     const goal = readGoalCommand(asked.text) !== undefined;
+    // Asked from outside AI Office, what it may do is less (ADR 0042), and
+    // what it uses may count to a Paid Feature.
+    const { via: outside } = asked;
+    const paid = outsidePaidFeature(outside);
     // A chat request is the Model's to decide, outside a Grilling Session
     // and a Skill the Owner ran, while the Floor lets it spin work off.
     const requests =
@@ -1418,7 +1454,10 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
         // is the Owner's to run (`/grilling`, `/wayfinder`); one that
         // loads instructions (`/pr`) may be chosen like any other.
         const offered =
-          asked.skill === null && session === undefined && !goal
+          asked.skill === null &&
+          session === undefined &&
+          !goal &&
+          outside === undefined
             ? (await skillsOf(floor.id).catch(() => noSkills)).skills.filter(
                 ({ name, source }) =>
                   !(
@@ -1428,6 +1467,10 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
                   ) && !loaded.some((skill) => skill.name === name),
               )
             : [];
+        // Research runs in sandboxes of its own, whose use no Paid Feature's
+        // limit would stop: it is asked for in AI Office.
+        const canResearch =
+          requests?.canResearch === true && outside === undefined;
         const workRoles =
           requests === undefined ? [] : await requests.workRoles(floor.id);
         // The Floor's open issues, which a request may work (ADR 0012).
@@ -1474,6 +1517,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
             floor,
             manager,
             readsRepository: sessions !== undefined,
+            ...(outside === undefined ? {} : { outside }),
             team: team.map((agent) => ({
               ...agent,
               model: modelOf(agent, defaults),
@@ -1502,8 +1546,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
                     roles: workRoles,
                     goal,
                     ...(openIssues === undefined ? {} : { openIssues }),
-                    research:
-                      requests.canResearch && prompt.findings === undefined,
+                    research: canResearch && prompt.findings === undefined,
                     ...(prompt.findings === undefined
                       ? {}
                       : { findings: prompt.findings }),
@@ -1521,6 +1564,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
                   messages: turns,
                   maxTokens: maxReplyTokens,
                   session: given.session,
+                  ...paid,
                 },
                 { signal, onText },
               )
@@ -1534,6 +1578,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
                 conversation: given.session,
                 // With each turn that carries the Owner's message.
                 ...(more.length === 0 ? { images: turn.images } : {}),
+                ...paid,
                 signal,
                 onText,
                 onTool: used,
@@ -1661,6 +1706,17 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
           // Research reports back once; the answer after it is final.
           const read = (block: string) => {
             const parsed = parseChatRequest(block, workRoles);
+            if (
+              parsed.ok &&
+              parsed.value.decision === "research" &&
+              outside !== undefined
+            ) {
+              return {
+                ok: false as const,
+                problem:
+                  "Research cannot be sent for a message from outside AI Office: answer from what you know, or file issues.",
+              };
+            }
             return parsed.ok &&
               parsed.value.decision === "research" &&
               findings !== undefined
@@ -1774,6 +1830,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
             decision: value,
             say,
             signal: controller.signal,
+            ...(outside === undefined ? {} : { outside }),
           });
           return undefined;
         };
@@ -2087,7 +2144,9 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
           controller.signal,
         );
         const messages = conversation(given.window);
-        const finder = options.facts;
+        // Facts are looked up in sandboxes of their own, whose use no Paid
+        // Feature's limit would stop (ADR 0042).
+        const finder = asked.via === undefined ? options.facts : undefined;
         const lookups: FactLookups = {
           manager: manager.name,
           agents: sendableAgents(team).map(({ name }) => name),
@@ -2125,6 +2184,7 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
                 messages: turns,
                 maxTokens: maxTurnTokens,
                 session: given.session,
+                ...outsidePaidFeature(asked.via),
               },
               { signal: controller.signal, onText: () => undefined },
             );
@@ -3929,6 +3989,86 @@ export function createManagerChat(options: ManagerChatOptions): ManagerChat {
       return inBackground((controller) =>
         answer(floor, manager, team, message, controller, inSession),
       );
+    },
+
+    async ask(floorId, text, { via, round }) {
+      const said = (readGoalCommand(text)?.words ?? text).trim();
+      if (readGrillingControl(said) !== undefined || said.startsWith("/")) {
+        return { outcome: "needs_office" };
+      }
+      // It interrupts nothing: it waits for what the Manager is doing.
+      for (;;) {
+        const answering = busy.get(floorId);
+        if (answering === undefined && !busy.has(floorId)) {
+          break;
+        }
+        await (answering?.done ??
+          new Promise((resolve) => setTimeout(resolve, 100)));
+      }
+      busy.set(floorId, null);
+      try {
+        const { floor, manager, team } = await openFor(floorId);
+        const session = await options.grilling?.active(floorId);
+        if (
+          round !== undefined &&
+          (session?.id !== round.sessionId ||
+            session.round !== round.round ||
+            openInRound(session).length === 0)
+        ) {
+          busy.delete(floorId);
+          return { outcome: "gone" };
+        }
+        const kept = await keepOwner({
+          floorId,
+          kind: "owner",
+          text: said,
+          command: null,
+          replyTo: null,
+          agentId: null,
+          model: null,
+          via,
+          ...(session === undefined
+            ? {}
+            : { grilling: { sessionId: session.id, round: null } }),
+        });
+        const outcome =
+          session === undefined
+            ? "continue"
+            : await grillingOutcome(
+                floor,
+                { kind: "in-session", session },
+                kept,
+                manager,
+                undefined,
+              );
+        let done: Promise<void> = Promise.resolve();
+        if (outcome === "turn" && session !== undefined) {
+          inTheBackground(kept, (controller) =>
+            turn(floor, manager, team, kept, session.id, controller),
+          );
+          done = busy.get(floorId)?.done ?? done;
+        } else if (outcome === "continue") {
+          inTheBackground(kept, (controller) =>
+            answer(floor, manager, team, kept, controller, session),
+          );
+          done = busy.get(floorId)?.done ?? done;
+        } else {
+          // Its answers were noted; nothing else can come of it from here.
+          busy.delete(floorId);
+        }
+        return {
+          outcome: "asked",
+          message: kept,
+          done: done.then(async () =>
+            (await store.after(floorId, kept.id, historySize)).filter(
+              ({ replyTo }) => replyTo === kept.id,
+            ),
+          ),
+        };
+      } catch (error) {
+        busy.delete(floorId);
+        throw error;
+      }
     },
 
     grillingSessions: async (floorId) => {

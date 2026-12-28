@@ -11,6 +11,7 @@ import {
   outcomeResults,
   backupTriggers,
   connectionTypes,
+  telegramDids,
   floorSecretStages,
   issueMatchKinds,
   issuePriorities,
@@ -2106,6 +2107,16 @@ const connectionDeliveryExpired = event("connection.delivery_expired", {
   attempts: z.number().int().positive(),
 });
 
+// Telegram (its PRD, FR-708, FR-719): the account linked to the bot and
+// unlinked, and what each of its messages came to. Never whose account it
+// is, nor a word of a message, which only the Manager chat holds.
+const telegramLinked = event("telegram.linked", { connectionId });
+const telegramUnlinked = event("telegram.unlinked", { connectionId });
+const telegramMessageActed = event("telegram.message_acted", {
+  did: z.enum(telegramDids),
+  floorId: z.string().min(1).optional(),
+});
+
 // Google sign-in (PRD FR-91): the Owner signs in to one Google account for
 // the Google Connections, granting the scopes their services need; and
 // Google refusing its refresh token (the grant revoked, or expired), which
@@ -2476,6 +2487,9 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   connectionFailing,
   connectionRecovered,
   connectionDeliveryExpired,
+  telegramLinked,
+  telegramUnlinked,
+  telegramMessageActed,
   googleSignedIn,
   googleSignedOut,
   googleGrantRevoked,

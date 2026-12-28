@@ -26,6 +26,26 @@ export class DeliveryError extends Error {
   }
 }
 
+/**
+ * A delivery that is not to be sent at all, which is not the Connection
+ * failing: nobody is linked, or its Paid Feature is off or has reached its
+ * limit. It is `skipped`, never tried again.
+ */
+export class DeliverySkippedError extends DeliveryError {
+  constructor(message: string) {
+    super(message);
+    this.name = "DeliverySkippedError";
+  }
+}
+
+/** What came of sending one, when its service says. */
+export interface Sent {
+  /** Its price in US dollars, once the provider gives it. */
+  readonly costUsd?: number;
+  /** What the service calls it, such as a text's SID. */
+  readonly externalId?: string;
+}
+
 /** One message on its way to one Connection. */
 export interface OutboundDelivery {
   /** The delivery's id: the same on every attempt, so a receiver can drop repeats. */
@@ -68,7 +88,7 @@ export interface ConnectionTransport<Credentials> {
   send(
     delivery: OutboundDelivery,
     target: ConnectionTarget<Credentials>,
-  ): Promise<void>;
+  ): Promise<Sent | undefined>;
 }
 
 /**

@@ -666,6 +666,9 @@ importers:
       '@ai-hero/sandcastle':
         specifier: ^0.14.0
         version: 0.14.0
+      '@ai-office/communications':
+        specifier: workspace:*
+        version: link:../communications
       '@ai-office/db':
         specifier: workspace:*
         version: link:../db

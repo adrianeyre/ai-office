@@ -248,6 +248,9 @@ export function emailTransport(
       ];
     },
 
-    send: (delivery, { credentials }) => send(delivery, credentials),
+    async send(delivery, { credentials }) {
+      await send(delivery, credentials);
+      return undefined;
+    },
   };
 }

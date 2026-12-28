@@ -19,6 +19,8 @@ import {
   isCalendar,
   isGoogleConnection,
   isPublishingDestination,
+  isSingleConnection,
+  connectionTypeNames,
   isWorkLog,
   rulesFor,
   type AddConnectionRequest,
@@ -88,7 +90,9 @@ import {
 } from "./store.ts";
 import {
   DeliveryError,
+  DeliverySkippedError,
   type ConnectionTransport,
+  type Sent,
 } from "./transports/transport.ts";
 
 // The Communications Agent (PRD §6.17, FR-90 to FR-94): it reads the event
@@ -482,7 +486,7 @@ export function createCommunications(
   const send = async (
     connection: ConnectionRecord,
     delivery: Pick<DeliveryRecord, "id" | "message" | "test">,
-  ): Promise<void> => {
+  ): Promise<Sent> => {
     const transport = transportOf(connection.type);
     const credentials = transport.credentials.parse(
       JSON.parse(
@@ -499,14 +503,16 @@ export function createCommunications(
           (value): value is string => typeof value === "string",
         )),
     );
-    await transport.send(
-      {
-        id: delivery.id,
-        connectionId: connection.id,
-        message: delivery.message,
-        test: delivery.test,
-      },
-      { credentials, settings: connection.settings },
+    return (
+      (await transport.send(
+        {
+          id: delivery.id,
+          connectionId: connection.id,
+          message: delivery.message,
+          test: delivery.test,
+        },
+        { credentials, settings: connection.settings },
+      )) ?? {}
     );
   };
 
@@ -647,9 +653,19 @@ export function createCommunications(
     }
     const firstAttemptAt = delivery.firstAttemptAt ?? at;
     const attempts = delivery.attempts + 1;
+    let sent: Sent;
     try {
-      await send(connection, delivery);
+      sent = await send(connection, delivery);
     } catch (error) {
+      if (error instanceof DeliverySkippedError) {
+        // Not a failure: it was never to be sent, now or later.
+        await store.updateDelivery(delivery.id, {
+          status: "skipped",
+          nextAttemptAt: null,
+          error: errorText(error),
+        });
+        return "attempted";
+      }
       const wait =
         error instanceof DeliveryError && error.retryAfterMs !== undefined
           ? Math.max(error.retryAfterMs, minimumRetryDelayMs)
@@ -686,6 +702,8 @@ export function createCommunications(
       nextAttemptAt: null,
       deliveredAt: now(),
       error: null,
+      costUsd: sent.costUsd ?? null,
+      externalId: sent.externalId ?? null,
     });
     await succeeded(connection.id);
     return "attempted";
@@ -775,6 +793,8 @@ export function createCommunications(
       lastAttemptAt: null,
       deliveredAt: null,
       error: null,
+      costUsd: null,
+      externalId: null,
     });
   };
 
@@ -986,6 +1006,8 @@ export function createCommunications(
     lastAttemptAt: null,
     deliveredAt: null,
     error: null,
+    costUsd: null,
+    externalId: null,
   });
 
   const takingIn = oneAtATime(
@@ -1173,6 +1195,15 @@ export function createCommunications(
     async add(request) {
       // Its first events are those after the Agent was made.
       await ensureAgent();
+      if (
+        isSingleConnection(request.type) &&
+        (await store.connections()).some(({ type }) => type === request.type)
+      ) {
+        throw new CommunicationsError(
+          connectionErrorCodes.typeTaken,
+          `There is a ${connectionTypeNames[request.type]} Connection already, and only one is kept. Delete it first to use another.`,
+        );
+      }
       const transport = transportOf(request.type);
       const credentials = transport.credentials.parse(request.credentials);
       const id = newId("connection");
@@ -1300,8 +1331,9 @@ export function createCommunications(
         test: true,
       };
       let error: string | null = null;
+      let sent: Sent = {};
       try {
-        await send(connection, delivery);
+        sent = await send(connection, delivery);
       } catch (caught) {
         error = errorText(caught);
       }
@@ -1317,6 +1349,8 @@ export function createCommunications(
         lastAttemptAt: at,
         deliveredAt: error === null ? now() : null,
         error,
+        costUsd: sent.costUsd ?? null,
+        externalId: sent.externalId ?? null,
       });
       return {
         delivered: error === null,

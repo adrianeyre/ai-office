@@ -760,6 +760,8 @@ const notPutBack: readonly string[] = [
   "PUT /api/gateway-keys/:keyId/profile",
   "PUT /api/google/client",
   "PUT /api/office/backups/settings",
+  // Unsupported: turning on what costs money is the Owner's to do again.
+  "PUT /api/office/paid-features/:feature",
   "PUT /api/floors/:floorId/service-tokens/:service",
   // Unsupported: what the Owner's accounts elsewhere are opened to.
   "PATCH /api/mcp-servers/:serverId",

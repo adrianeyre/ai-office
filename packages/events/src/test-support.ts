@@ -1716,6 +1716,22 @@ export const exampleEvents: { [Type in EventType]: EventOfType<Type> } = {
     outcome: "ok",
     durationMs: 420,
   },
+  "telegram.linked": {
+    type: "telegram.linked",
+    version: 1,
+    connectionId: "connection-1",
+  },
+  "telegram.unlinked": {
+    type: "telegram.unlinked",
+    version: 1,
+    connectionId: "connection-1",
+  },
+  "telegram.message_acted": {
+    type: "telegram.message_acted",
+    version: 1,
+    did: "answered_question",
+    floorId: "web-shop",
+  },
   "connection.delivery_expired": {
     type: "connection.delivery_expired",
     version: 1,

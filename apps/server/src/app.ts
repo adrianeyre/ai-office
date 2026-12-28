@@ -12,6 +12,7 @@ import {
   defaultTransports,
   memoryCommunicationsStore,
   type Communications,
+  type Telegram,
   type GoogleAuth,
 } from "@ai-office/communications";
 import {
@@ -221,6 +222,7 @@ import {
 } from "./joint-batches/routes.ts";
 import { registerGoogleRoutes } from "./connections/google-routes.ts";
 import { registerConnectionRoutes } from "./connections/routes.ts";
+import { registerTelegramRoutes } from "./connections/telegram-routes.ts";
 import {
   contextWindowOf,
   observeModelCalls,
@@ -696,6 +698,11 @@ export interface AppOptions {
    * (in tests) they are kept in memory, sealed with `auth.encryptor`.
    */
   readonly communications?: Communications;
+  /**
+   * The Owner's Linked Chat (Telegram PRD, FR-705 to FR-719). The server
+   * passes its own; without it (in tests) there is none to link.
+   */
+  readonly telegram?: Telegram;
   /**
    * Google sign-in for the Google Connections (FR-91). The server passes
    * its own, kept beside the Connections; without it (in tests) one is
@@ -1192,6 +1199,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         now,
       }),
   });
+  registerTelegramRoutes(app, { telegram: options.telegram });
   const requestHistory =
     options.requestHistory ??
     createRequestHistory({
