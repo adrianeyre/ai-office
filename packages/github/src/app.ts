@@ -1964,7 +1964,7 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
           }),
         );
       },
-      workflowRuns: async (file, since) =>
+      workflowRuns: async (file, { since, headSha }) =>
         (
           await call(() =>
             rest.actions.listWorkflowRuns({
@@ -1972,7 +1972,10 @@ function connection(octokit: OctokitFor, credentials: Credentials): GitHubApp {
               repo,
               workflow_id: file,
               event: "workflow_dispatch",
-              created: `>=${since.toISOString().slice(0, 19)}Z`,
+              ...(since === undefined
+                ? {}
+                : { created: `>=${since.toISOString().slice(0, 19)}Z` }),
+              ...(headSha === undefined ? {} : { head_sha: headSha }),
               per_page: perPage,
             }),
           )

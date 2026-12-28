@@ -159,7 +159,12 @@ So check it yourself, once, and again when the workflow changes. The
 example's **Check the commit** step stops a run whose checkout is not the
 commit asked for.
 
-In the same way, a Deployment has succeeded when its run has. If your
+GitHub lists each run among the checks of the default branch's newest
+commit, whichever commit it deploys. AI Office leaves those out when it
+judges that commit, so a failed Deployment neither breaks the branch nor is
+re-run by [Merge Watch](issue-pipeline.md#merge-watch).
+
+A Deployment has succeeded when its run has. If your
 commands can fail and still end well, add a step that asks the deployed
 product whether it works.
 

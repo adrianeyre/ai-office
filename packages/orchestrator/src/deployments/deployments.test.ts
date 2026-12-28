@@ -87,6 +87,29 @@ describe("staging (FR-438, FR-441)", () => {
     ).toHaveLength(2);
   });
 
+  it("is not stopped by its own runs, which GitHub lists as checks on the newest commit", async () => {
+    await set();
+    await floor.land("One");
+    await floor.finish();
+    const { sha } = await floor.land("Two");
+    await floor.finish();
+    await floor.deployments.deploy("web-shop", sha);
+    await floor.finish("failure");
+    await floor.look();
+    await floor.look();
+
+    // Only the Owner starts production again, and the branch is not broken.
+    expect(await floor.events("merge_watch.check_rerun")).toEqual([]);
+    expect(await floor.broken()).toBeUndefined();
+    expect(floor.runs()).toHaveLength(3);
+
+    const fix = await floor.land("Fix it");
+    expect(floor.runs()[3]?.inputs).toMatchObject({
+      commit: fix.sha,
+      environment: "staging",
+    });
+  });
+
   it("keeps only the newest waiting while one runs", async () => {
     await set();
     await floor.land("One");

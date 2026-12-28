@@ -1218,7 +1218,7 @@ for (const target of [inMemory, overHttp, realApp]) {
             granted.runWorkflow(file, { ...options, inputs: { other: "x" } }),
             422,
           );
-          const runs = await granted.workflowRuns(file, since);
+          const runs = await granted.workflowRuns(file, { since });
           expect(runs).toEqual([
             expect.objectContaining({
               title: "Deploy d-1",
@@ -1227,6 +1227,14 @@ for (const target of [inMemory, overHttp, realApp]) {
             }),
           ]);
           const id = runs[0]?.id ?? 0;
+          // Its job is a check on the branch's newest commit.
+          const [check] = await granted.listCheckRuns(options.ref);
+          const headSha = check?.headSha ?? "";
+          expect(check?.htmlUrl).toContain(`/actions/runs/${String(id)}/job/`);
+          expect(await granted.workflowRuns(file, { headSha })).toEqual(runs);
+          expect(
+            await granted.workflowRuns(file, { headSha: "0".repeat(40) }),
+          ).toEqual([]);
           fake.moveWorkflowRun(harness.repository, id, { status: "waiting" });
           expect((await granted.workflowRun(id)).status).toBe("waiting");
           fake.moveWorkflowRun(harness.repository, id, {

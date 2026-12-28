@@ -2088,7 +2088,9 @@ branch", and nothing is raised.
   failing already, or that never finished there before, does not count.
   Skipped and cancelled checks did not finish. A check is known by its
   name and the GitHub App that reports it, so another App's check of the
-  same name is another check.
+  same name is another check. The runs of the Floor's
+  [deployment workflow](deployments.md) are left out: GitHub lists them on
+  the branch's newest commit, whichever commit they deploy.
 - **Re-run once.** A failed GitHub Actions check is re-run once a commit
   before it counts, if you granted the App
   [**Actions: Read and write**](../processes/setting-up-a-floor.md). If it

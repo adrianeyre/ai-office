@@ -446,10 +446,9 @@ export function createDeployments(options: DeploymentsOptions): Deployments {
       const run =
         record.runId === null
           ? (
-              await client.workflowRuns(
-                record.workflow,
-                new Date(since.getTime() - 60_000),
-              )
+              await client.workflowRuns(record.workflow, {
+                since: new Date(since.getTime() - 60_000),
+              })
             ).find(({ title }) => title.includes(record.id))
           : await client.workflowRun(record.runId);
       if (run === undefined) {
@@ -642,12 +641,12 @@ export function createDeployments(options: DeploymentsOptions): Deployments {
 
   /** Whether a commit's own checks passed, on a branch that is not broken. */
   const isGreen = async (
-    floorId: string,
+    floor: FloorRecord,
     client: RepositoryClient,
     sha: string,
   ): Promise<boolean> =>
-    (await mergeWatch.status(floorId))?.state !== "broken" &&
-    (await checksOn(client, sha)).state === "passed";
+    (await mergeWatch.status(floor.id))?.state !== "broken" &&
+    (await checksOn(client, sha, floor.deployments)).state === "passed";
 
   type Ready =
     | {
@@ -719,7 +718,7 @@ export function createDeployments(options: DeploymentsOptions): Deployments {
       if (sha === live?.commitSha) {
         return bring(floor, client, sha);
       }
-      if (await isGreen(floor.id, client, sha)) {
+      if (await isGreen(floor, client, sha)) {
         return bring(floor, client, sha);
       }
     }
@@ -971,7 +970,7 @@ export function createDeployments(options: DeploymentsOptions): Deployments {
         head !== undefined &&
         (head === commitSha ||
           (await client.compareBranches(commitSha, head)).behindBy === 0);
-      if (!onBranch || !(await isGreen(floorId, client, commitSha))) {
+      if (!onBranch || !(await isGreen(floor, client, commitSha))) {
         throw notReady(
           `${short(commitSha)} is not a commit of the default branch whose checks have passed, so production cannot have it.`,
         );
