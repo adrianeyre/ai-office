@@ -880,6 +880,8 @@ restart (PRD FR-22).
   Each assignment is an `issue.assigned` event in the Activity Feed. An
   Agent works one task at a time, no work starts for a paused Agent, and
   `agent.queue_changed` records how many wait for each.
+- **Your choice first.** An issue with an
+  [Assigned Agent](#the-assigned-agent) goes to that Agent and waits for it.
 - **By Size** (Scorecards PRD, FR-133). Each Agent takes the
   [Sizes](#size) the Owner chose for it in the
   [Agent editor](floors-and-agents.md#the-agent-editor), all three by
@@ -918,6 +920,48 @@ restart (PRD FR-22).
 The server starts work only once Agents can do it: with the GitHub App
 configured and `SANDBOX_GATEWAY_URL` set. Until then it queues work
 without starting it.
+
+### The Assigned Agent
+
+You can choose the Agent for an issue on the
+[Issues page](web-app.md#the-issues-page): **Choose the Agent** on its row, in
+its panel, or for several ticked issues at once
+([PRD](../product-requirements-document/issues-page.md), FR-803 to FR-813).
+
+[![Choosing the Agent](../images/issues-agent-picker.png)](../images/issues-agent-picker.png)
+
+- **Who.** The Agents of the Stage the issue is at (work, QA or docs), with
+  who is free and how many issues wait for each. One that does not take the
+  issue's Size, or is in another work Role, can be chosen, with a warning. A
+  paused or leaving Agent is shown with the reason, and cannot be. A reviewer
+  is never offered. At review you choose the coder it goes back to.
+- **It sticks.** Work waits for a busy Assigned Agent while another is free,
+  through a restart too; the row says **Waiting for Ada (your choice)**. The
+  chosen coder gets the issue back from review and QA. The watchdog tries
+  stalled or failed work again with the same Agent, and hands it to you after
+  the third time.
+- **Not started yet.** Choosing opens the Manager Screen's summary, which
+  names the Agent. **Start** starts it; leaving the summary changes nothing.
+- **In a Plan that awaits approval**, the Plan's coder changes, and the Plan
+  still waits.
+- **While it is worked on**, the page asks first, as the new Agent has to
+  read itself in, which uses tokens. What was done is committed and pushed,
+  the first Agent stops, and the new one goes on from there on the same
+  branch. If it cannot be saved, nothing changes. It counts toward no Round
+  Cap.
+- **Not available.** When the Agent is paused, at a Token Cap, leaving or
+  gone, the work waits, and one action Notice offers **Give to someone else**
+  and **Let the Manager choose**. It closes when the Agent is available again.
+- **Undoing it.** **Let the Manager choose** removes the choice. Work already
+  running goes on.
+- **Limits stay.** A choice passes no Token Cap, Work Hours, Headroom Check,
+  sandbox limit, required review or Owner-only Path.
+- **Records.** Choices are kept in `assigned_agents`. Making and removing one
+  are the events `issue.agent_chosen` and `issue.agent_choice_removed`.
+  GitHub's assignee is not set.
+- **API.** `GET /api/floors/:floorId/issues/:issue/agents` lists who can be
+  chosen; `PUT` and `DELETE /api/floors/:floorId/issues/:issue/agent` choose
+  and undo. They need the Owner's session.
 
 ### The Headroom Check
 

@@ -299,6 +299,39 @@ test.describe("on a 360 px phone", () => {
   });
 });
 
+test("is linked from the pages about a Floor's work, and links to Overview", async ({
+  office,
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await putToWork(office, page);
+  const main = page.locator("main");
+  const toIssues = (path: string) =>
+    main.locator(`a[href="${path}"]`).filter({ visible: true }).first();
+  for (const [from, path] of [
+    ["/overview", "/issues"],
+    ["/notices?floorId=web-shop", "/issues?floor=web-shop"],
+    ["/floors/web-shop/manager", "/issues?floor=web-shop"],
+  ] as const) {
+    await page.goto(from);
+    await toIssues(path).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Issues" }),
+      from,
+    ).toBeVisible();
+  }
+  await main.getByRole("link", { name: "Overview" }).click();
+  await expect(page).toHaveURL(/\/overview$/);
+  // The Office on a phone.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await main
+    .getByRole("link", { name: /issues/i })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/issues/);
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   test(`is accessible (${colorScheme})`, async ({ office, page }) => {
     test.setTimeout(240_000);
