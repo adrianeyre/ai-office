@@ -702,6 +702,15 @@ export function OverviewPage({
         description="Every Agent and Manager at work across your Floors, live. Stop any one of them here; the rest carry on."
         actions={
           <>
+            <Link
+              to="/issues"
+              search={
+                filters.floor === undefined ? {} : { floor: filters.floor }
+              }
+              className="inline-flex items-center text-sm underline underline-offset-4 pointer-coarse:min-h-11"
+            >
+              Issues
+            </Link>
             <span
               className="flex items-center gap-2 text-xs text-muted-foreground"
               title={

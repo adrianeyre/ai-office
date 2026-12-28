@@ -78,6 +78,13 @@ export interface Office {
    * AI Provider, Model and effort. The stand-in runner fails every one.
    */
   sandboxTasks(): Promise<readonly SandboxTaskRecord[]>;
+  /**
+   * Has each task from now on run until its work is handed over, rather
+   * than fail at once.
+   */
+  holdSandboxes(): Promise<void>;
+  /** GitHub stops answering, for the rest of the test. */
+  takeGitHubDown(): Promise<void>;
   /** The prompt the Agent's latest task on `issue` was given. */
   sandboxPrompt(agentId: string, issue: number): Promise<string>;
   /** The Gateway Key the Agent's sandbox is given, and whether for MCP too. */
@@ -308,6 +315,8 @@ export const test = base.extend<{
       appId,
       publicKey: keys.publicKey,
     });
+    let gitHubClosed: Promise<void> | undefined;
+    const closeGitHub = () => (gitHubClosed ??= githubServer.close());
     try {
       await createDatabase(admin, database);
       const encryptionKey = randomBytes(32).toString("base64");
@@ -402,6 +411,10 @@ export const test = base.extend<{
             "number",
             await control({ command: "recordGatewayRequests", requests }),
           ),
+        async holdSandboxes() {
+          await control({ command: "holdSandboxes" });
+        },
+        takeGitHubDown: closeGitHub,
         sandboxPrompt: async (agentId, issue) =>
           expectType(
             "string",
@@ -435,7 +448,7 @@ export const test = base.extend<{
           contentType: "text/plain",
         });
       }
-      await githubServer.close();
+      await closeGitHub();
       await admin.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
       await admin.end();
     }

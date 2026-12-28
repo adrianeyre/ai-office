@@ -113,6 +113,11 @@ export const startAnswersSchema = z.discriminatedUnion("choice", [
         error: `Tick at most ${String(maxCommandIssues)} issues.`,
       }),
     onePullRequest: z.boolean(),
+    /**
+     * The Agent the Owner chose for them on the Issues page (its PRD,
+     * FR-808); the Manager chooses when absent.
+     */
+    agentId: z.string().min(1).max(200).optional(),
   }),
   z.strictObject({
     choice: z.literal("idea"),
@@ -295,6 +300,14 @@ export const startSummarySchema = z.object({
   forecast: forecastSchema.nullable(),
   /** Whether its pull requests wait for the Owner, in a sentence; null for none. */
   merging: z.string().nullable(),
+  /** The Agent the Owner chose, and what to know first; absent for none. */
+  agent: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      warnings: z.array(z.string()),
+    })
+    .optional(),
   /** What is left out, and why. */
   leftOut: z.array(z.object({ issue: issueNumber, reason: z.string() })),
   /** Why it cannot start; null when it can. */

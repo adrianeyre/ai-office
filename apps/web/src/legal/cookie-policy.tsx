@@ -60,6 +60,12 @@ const storage = [
     lasts: "Until you clear your browser's site data",
   },
   {
+    name: "ai-office:issues-floor",
+    kind: "Local storage",
+    purpose: "The Floor you last looked at on the Issues page.",
+    lasts: "Until you clear your browser's site data",
+  },
+  {
     name: "ai-office:version-checked-on",
     kind: "Local storage",
     purpose:

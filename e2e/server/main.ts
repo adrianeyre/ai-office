@@ -32,7 +32,44 @@ import {
 const sandboxTasks: SandboxTaskRecord[] = [];
 /** Each task's prompt, by `<agentId>#<issue>`: the latest task's. */
 const sandboxPrompts = new Map<string, string>();
-const sandboxRunner: NonNullable<OfficeOptions["sandboxRunner"]> = {
+/** Whether tasks run on, for work under way, rather than fail. */
+let holding = false;
+
+type Runner = NonNullable<OfficeOptions["sandboxRunner"]>;
+
+/** Runs until the Owner gives the work to another Agent, as they may. */
+async function held(
+  task: Parameters<Runner["run"]>[0],
+): ReturnType<Runner["run"]> {
+  const stopped = new Promise<never>((_resolve, reject) => {
+    task.signal?.addEventListener("abort", () => {
+      reject(new Error("Stopped."));
+    });
+  });
+  for (;;) {
+    const watch = task.handOver?.watch();
+    await Promise.race([stopped, ...(watch === undefined ? [] : [watch.due])]);
+    watch?.close();
+    const run = {
+      sandboxId: "sbx-e2e",
+      branch: task.branch ?? "main",
+      commits: [],
+      upstream: [],
+      usage: null,
+      lastText: null,
+      freshStarts: 0,
+      escalated: false,
+      handedOver: true,
+      workspace: "/nonexistent",
+      discard: () => Promise.resolve(),
+    } as const;
+    if ((await task.handOver?.take(() => Promise.resolve(run))) === true) {
+      return run;
+    }
+  }
+}
+
+const sandboxRunner: Runner = {
   run(task) {
     sandboxPrompts.set(
       `${task.agent.id}#${String(task.issue.number)}`,
@@ -45,7 +82,7 @@ const sandboxRunner: NonNullable<OfficeOptions["sandboxRunner"]> = {
       model: task.agent.model,
       effort: task.agent.effort,
     });
-    return Promise.reject(new Error(standInFailure));
+    return holding ? held(task) : Promise.reject(new Error(standInFailure));
   },
 };
 
@@ -77,6 +114,9 @@ const run = async (request: ControlRequest): Promise<ControlResult> => {
       }
       return (await office.intake.poll()).pickedUp.length;
     }
+    case "holdSandboxes":
+      holding = true;
+      return 0;
     case "sandboxTasks":
       return [...sandboxTasks];
     case "sandboxPrompt": {

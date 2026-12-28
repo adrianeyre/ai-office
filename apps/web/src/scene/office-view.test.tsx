@@ -1677,7 +1677,10 @@ describe("inspectable objects", () => {
         kind: "wall-board",
         name: "The wall board",
         says: "In progress",
-        links: [["Open this Floor's Notices", "/notices?floorId=web-shop"]],
+        links: [
+          ["Open this Floor's Notices", "/notices?floorId=web-shop"],
+          ["All issues", "/issues?floor=web-shop"],
+        ],
       },
       "bookshelf:web-shop": {
         kind: "bookshelf",
@@ -1719,13 +1722,19 @@ describe("inspectable objects", () => {
         name: "ada",
         // The Manager opens on the Manager Screen, its card a click away.
         says: "What would you like to do?",
-        links: [["Open it on its own page", "/floors/web-shop/manager"]],
+        links: [
+          ["Issues", "/issues?floor=web-shop"],
+          ["Open it on its own page", "/floors/web-shop/manager"],
+        ],
       },
       "meeting-table:web-shop": {
         kind: "meeting-table",
         name: "The meeting table",
         says: "What would you like to do?",
-        links: [["Open it on its own page", "/floors/web-shop/manager"]],
+        links: [
+          ["Issues", "/issues?floor=web-shop"],
+          ["Open it on its own page", "/floors/web-shop/manager"],
+        ],
       },
       "agent:bo": {
         kind: "agent",
@@ -1787,6 +1796,7 @@ describe("inspectable objects", () => {
     expect(shown.name).toBe("ada");
     expect(shown.text).toContain("Back to ada's card");
     expect(shown.links).toEqual([
+      ["Issues", "/issues?floor=web-shop"],
       ["Open it on its own page", "/floors/web-shop/manager"],
     ]);
     expect(headingTo()).toBe("inspect:agent:ada");
@@ -2308,6 +2318,7 @@ describe("inspectable objects", () => {
       "ada is at the meeting room's table for the session",
     );
     expect(shown.links).toEqual([
+      ["Issues", "/issues?floor=web-shop"],
       ["Open it on its own page", "/floors/web-shop/manager"],
     ]);
     expect(headingTo()).toBe("inspect:grilling-session:web-shop");

@@ -154,6 +154,65 @@ The index (`search_entries`) is brought up to date every half a minute, and
 issues from GitHub within ten minutes. Text is redacted before it is indexed
 and again before it is shown. What retention deletes leaves the index with it.
 
+### The Issues page
+
+**Issues** in the menu (`/issues`) shows every issue on GitHub, who is on it
+and what it waits for ([PRD](../product-requirements-document/issues-page.md)).
+**All Floors** and a button for each Floor choose whose; the last one chosen
+is remembered in this browser (`ai-office:issues-floor`).
+
+[![The Issues page](../images/issues.png)](../images/issues.png)
+
+- **Work States.** Each issue is in one group: **Working now**, **Needs
+  you**, **Waiting**, **Not started** or **Closed**. One being worked on that
+  also needs you stays in Working now, with a **Needs you** badge. A waiting
+  one says why. All Floors opens on Working now, with the others folded and
+  counted. Closed issues are hidden until you ask for them. Each group shows
+  50 with **Show more**; Working now shows all.
+- **Search and filters** cover every issue, not only those shown. They are in
+  the page's address with the Floor and the order, so a link opens the same
+  view. Sorting stays within each group.
+- **Each row** links to GitHub, the Agent's live view, the pull request and
+  its checks, the Preview, the branch, the Plan and its Notices, where there
+  is something to open.
+- **One issue's panel** opens as you choose its title, at an address of its
+  own: its description, its links, what you can do, and a timeline of what
+  happened, who did it and when. It says so when Retention may have deleted
+  older events. The description is shown as text: no HTML, and no image is
+  fetched.
+
+  [![One issue's panel](../images/issues-panel.png)](../images/issues-panel.png)
+
+- **Starting work.** Tick up to 50 issues of one Floor and press **Start**:
+  the Manager Screen's **Work on existing issues** opens with them ticked. One
+  that cannot be started says why, and another person's links to the
+  [Request Inbox](issue-pipeline.md#request-inbox). **New** opens **Build
+  something new** or **Fix a bug**. Answering triage's questions, **Send back
+  to the coder** and **Start anyway** are in the panel, and do what they do
+  elsewhere.
+- **Choosing the Agent.** See
+  [The Assigned Agent](issue-pipeline.md#the-assigned-agent).
+- **Always up to date.** The page follows the work live, and says an issue
+  changed group without moving the row you are using. A change on GitHub
+  shows at once with webhooks on, and within about a minute without.
+  **Refresh** reads GitHub again. While GitHub cannot be reached, the page
+  shows the issues as they last were, and when that was.
+- **Out of date.** An action on an issue that changed since the page was read
+  is not taken. The page says what is true now.
+
+It is also linked from a Floor's wall board (**All issues**), its Notice
+Board, the Manager Screen, the Overview page and a phone's Office. On a phone
+the list is cards, with the rest in the panel.
+
+**How it works.** AI Office keeps its own copy of each Floor's issues
+(`floor_issues`; `packages/orchestrator/src/issues`), redacted, and reads only
+what changed, with a whole reading once a day and when GitHub says an issue
+was deleted or transferred. The API is `POST /api/issues/list` (a POST, so
+what you search for is in no log), `GET /api/floors/:floorId/issues/:issue`
+and `POST /api/issues/refresh`. Each issue comes with a `mark` of what was
+true of it; an action sends it back in `If-Match`, or in its body, and is
+refused with `issue_changed` when it no longer holds.
+
 ### The Office's colour palette
 
 The 3D Office and the 2D UI share one colour palette (PRD §7): `palette` in

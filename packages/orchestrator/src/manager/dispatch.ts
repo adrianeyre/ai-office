@@ -44,6 +44,10 @@ import type { WorkItem } from "../work/store.ts";
 //    says. When those that take it are busy, the work waits for them: it
 //    never moves to an Agent that does not.
 //
+// 4. **The Owner's choice sticks** (Issues page PRD, FR-806): work with an
+//    Assigned Agent is that Agent's, whoever else is free, and none of the
+//    rules above move it.
+//
 // No work starts for an Agent paused in the Agent editor or at a Token
 // Cap: the queue holds it until the Agent resumes or the work moves. An
 // Agent that is leaving (FR-10) takes none: it finishes its task, and its
@@ -278,6 +282,8 @@ export function rebalance(
   roleOf: (issue: number) => string | null | undefined = () => null,
   /** Each issue's Size (FR-133): its work moves only to Agents that take it. */
   sizeOf: (issue: number) => IssueSize | null | undefined = () => null,
+  /** Work the Owner gave to an Agent of their choice, which never moves. */
+  staysPut: (item: WorkItem) => boolean = () => false,
 ): Reassignment[] {
   const load = loads(active);
   // An Agent with only scheduled work waiting, and nothing running, is
@@ -329,6 +335,7 @@ export function rebalance(
       .filter(
         (item) =>
           item.status === "queued" &&
+          !staysPut(item) &&
           holds(item) &&
           (item.agentId === null || !canStart.has(item.agentId)),
       )

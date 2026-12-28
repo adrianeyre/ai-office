@@ -8,10 +8,12 @@ import { trackRequest } from "./activity.ts";
  * asked for it, so the Activity indicator shows it until it is answered.
  */
 export function sendJson(
-  method: "POST" | "PATCH" | "PUT",
+  method: "POST" | "PATCH" | "PUT" | "DELETE",
   url: string,
   body: unknown,
   csrfToken?: string,
+  /** More headers, such as what the page read of an issue it acts on. */
+  headers: Readonly<Record<string, string>> = {},
 ): Promise<Response> {
   return trackRequest(
     method,
@@ -21,6 +23,7 @@ export function sendJson(
       headers: {
         "content-type": "application/json",
         ...(csrfToken === undefined ? {} : { [csrfHeader]: csrfToken }),
+        ...headers,
       },
       body: JSON.stringify(body),
     }),
@@ -47,8 +50,9 @@ export function postJson(
   url: string,
   body: unknown,
   csrfToken?: string,
+  headers?: Readonly<Record<string, string>>,
 ): Promise<Response> {
-  return sendJson("POST", url, body, csrfToken);
+  return sendJson("POST", url, body, csrfToken, headers);
 }
 
 /** A request the API refused, with what it said. */

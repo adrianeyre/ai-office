@@ -29,6 +29,7 @@ import type { MergeFlow } from "../merge/merge.ts";
 import type { Deployments } from "../deployments/deployments.ts";
 import type { MergeWatch } from "../merge-watch/merge-watch.ts";
 import type { OfficeSettingsStore } from "../office/settings.ts";
+import type { IssueCopy } from "../issues/copy.ts";
 import type { OwnerComments } from "../owner-comments/owner-comments.ts";
 
 // The GitHub App's webhooks (PRD FR-8): with AI Office reachable from
@@ -38,6 +39,8 @@ import type { OwnerComments } from "../owner-comments/owner-comments.ts";
 // about a Floor's repository then starts what it concerns at once, rather
 // than at the next poll, which carries on as before in case one is lost:
 // - an issue opened, reopened, labelled, edited or transferred: intake;
+// - any change to an issue: AI Office's own copy of the Floor's issues, which
+//   the Issues page shows (its PRD, FR-797);
 // - a pipeline label or a `role:<name>` label deleted or renamed: intake,
 //   which makes it again;
 // - an issue or pull request closed: the Batches' check for issues whose
@@ -103,6 +106,8 @@ export interface WebhookTargets {
   /** Looked at with Merge Watch, whose result it waits for. */
   readonly deployments?: Pick<Deployments, "changed">;
   readonly ownerComments?: Pick<OwnerComments, "received">;
+  /** AI Office's copy of the issues, told of any change to one. */
+  readonly issues?: Pick<IssueCopy, "trigger">;
 }
 
 export const webhookErrorCodes = {
@@ -317,6 +322,12 @@ export function createGitHubWebhooks(options: {
           version: 1,
           floorId: floor.id,
           change,
+        });
+      }
+      if (delivery.event === "issues") {
+        targets.issues?.trigger(floor.id, {
+          gone:
+            payload.action === "deleted" || payload.action === "transferred",
         });
       }
       // Started, not waited for: GitHub wants its answer within seconds.

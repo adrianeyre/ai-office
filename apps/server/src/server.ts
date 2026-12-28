@@ -17,6 +17,12 @@ import {
 } from "@ai-office/events";
 import { createLiveGitHub } from "@ai-office/github";
 import {
+  createAssignedAgents,
+  createAssignedLookup,
+  createHandOvers,
+  createIssueCopy,
+  createIssues,
+  createOpenDecisions,
   agentName,
   approvedIssues,
   specIssues,
@@ -1243,10 +1249,19 @@ export async function startOffice(
   });
   // Where the work queue lives (PRD FR-22), which wall boards read too.
   const workQueueStore = databaseWorkQueueStore(database.db);
+  // The Agent the Owner chose for an issue (Issues page PRD, FR-806), which
+  // the queue, the Headroom Check, the watchdog and Batches all keep to; and
+  // the way work under way goes from one Agent to another (FR-810).
+  const assignedLookup = createAssignedLookup({
+    store: stores.assignedAgents,
+    turns: { get: (...args) => turns.get(...args) },
+  });
+  const handOvers = createHandOvers();
   // What holds queued work though an Agent is free (Capacity and forecasts
   // PRD): its Floor's Work Hours, and the Headroom Check, which weighs an
   // issue's estimate against the Token Caps it will count against.
   const capacity = createCapacity({
+    assignedAgent: (work) => assignedLookup.of(work),
     store: stores.capacity,
     floors: stores.floors,
     agents: workingAgents,
@@ -2378,6 +2393,19 @@ export async function startOffice(
         managerScreen.stop();
       },
     },
+    // Made below, with what they read.
+    issues: {
+      list: (...args) => issues.list(...args),
+      detail: (...args) => issues.detail(...args),
+      refresh: (...args) => issues.refresh(...args),
+      unchanged: (...args) => issues.unchanged(...args),
+      row: (...args) => issues.row(...args),
+    },
+    assignedAgents: {
+      choices: (...args) => assignedAgents.choices(...args),
+      choose: (...args) => assignedAgents.choose(...args),
+      undo: (...args) => assignedAgents.undo(...args),
+    },
     newProducts: {
       start: (...args) => newProducts.start(...args),
       check: (...args) => newProducts.check(...args),
@@ -2430,6 +2458,11 @@ export async function startOffice(
       deployments: {
         changed: (floorId: string) => {
           deployments.changed(floorId);
+        },
+      },
+      issues: {
+        trigger: (...args) => {
+          issueCopy.trigger(...args);
         },
       },
       ownerComments: {
@@ -2802,6 +2835,7 @@ export async function startOffice(
           executeByStage(
             {
               "needs-work": createCoderFlow({
+                handOvers,
                 // Removes credentials and Floor Secrets from what it posts.
                 redactor,
                 floors: stores.floors,
@@ -2907,6 +2941,7 @@ export async function startOffice(
               }),
               // QA (PRD FR-28) checks what the reviewers approved, in a sandbox.
               "needs-qa": createQaFlow({
+                handOvers,
                 // Test Strength (its PRD, FR-417), where a Floor turned it
                 // on: on a throwaway copy, as a Proof runs.
                 ...(copies === undefined
@@ -2963,6 +2998,7 @@ export async function startOffice(
               }),
               // The docs Agent (PRD FR-18) documents what passed QA.
               "needs-docs": createDocsFlow({
+                handOvers,
                 floors: stores.floors,
                 agents: workingAgents,
                 github: stageGitHub,
@@ -3111,6 +3147,7 @@ export async function startOffice(
       runners.extraCapacity(),
     ...(execute === undefined ? {} : { execute: sendBacks.around(execute) }),
     pausedAgents,
+    assignedAgent: (work) => assignedLookup.of(work),
     stoppedFloors: () => floorStops.stopped(),
     gate: () => capacity.gate.pass(),
     issuePriority: (floorId: string, issue: number) =>
@@ -3180,6 +3217,7 @@ export async function startOffice(
     execute === undefined
       ? undefined
       : createWatchdog({
+          assignedAgent: (work) => assignedLookup.of(work),
           floors: stores.floors,
           agents: workingAgents,
           github,
@@ -3225,6 +3263,11 @@ export async function startOffice(
   // dependencies are done and for Batches finished, whose Wrap-up it
   // presents. Starting work needs the GitHub App.
   const batches = createBatches({
+    // The coder the Owner chose for an issue, whatever the Plan's rules say.
+    assigned: {
+      forPlan: (...args) => assignedLookup.forPlan(...args),
+      keep: (...args) => assignedAgents.keepForStart(...args),
+    },
     corrections,
     floors: stores.floors,
     agents: workingAgents,
@@ -3316,9 +3359,87 @@ export async function startOffice(
       logger.warn({ err: error }, "A new product's step could not be done.");
     },
   });
+  // The Agents the Owner chooses for issues (Issues page PRD, FR-803 to
+  // FR-813).
+  const ownerLogin = async () =>
+    (await officeSettings.intakeSettings()).ownerLogin;
+  const adoptedIssues = (floorId: string) =>
+    stores.requestInbox.adopted(floorId);
+  const assignedAgents = createAssignedAgents({
+    store: stores.assignedAgents,
+    lookup: assignedLookup,
+    floors: stores.floors,
+    agents: workingAgents,
+    github,
+    work: workQueueStore,
+    wake: () => {
+      workQueue.wake();
+    },
+    batches: stores.batches,
+    plans: batches,
+    triage: stores.triage,
+    turns,
+    handOvers,
+    roles: stores.roles,
+    notices,
+    events,
+    ownerLogin,
+    adopted: adoptedIssues,
+    pausedAgents,
+    onError: (error) => {
+      logger.warn({ err: error }, "An Assigned Agent could not be looked at.");
+    },
+  });
+  // AI Office's own copy of every Floor's issues, and the Issues page over
+  // it (its PRD, FR-791 to FR-800).
+  const issueCopy = createIssueCopy({
+    store: stores.issueCopy,
+    floors: stores.floors,
+    github,
+    events,
+    ownerLogin,
+    adopted: adoptedIssues,
+    redactor,
+    onError: (error, floorId) => {
+      logger.warn(
+        { err: error, floorId },
+        "A Floor's issues were not read from GitHub; trying again soon.",
+      );
+    },
+  });
+  const issueDecisions = createOpenDecisions({
+    floors: stores.floors,
+    notices,
+    batches: stores.batches,
+    grilling: stores.grilling,
+    triage: stores.triage,
+    events,
+  });
+  const issues = createIssues({
+    store: stores.issueCopy,
+    copy: issueCopy,
+    floors: stores.floors,
+    agents: workingAgents,
+    work: workQueueStore,
+    batches: stores.batches,
+    triage: stores.triage,
+    stops: stores.floorStops,
+    decisions: issueDecisions,
+    notices,
+    events,
+    assigned: stores.assignedAgents,
+    lookup: assignedLookup,
+    capacity,
+    pausedAgents,
+    previewRunning: (floorId, pullRequest) =>
+      previews.isRunning(floorId, pullRequest),
+    activityDays: async () =>
+      (await officeSettings.retentionSettings()).activityDays,
+  });
   // The Manager Screen (its PRD, FR-477 to FR-505): what waits for the Owner,
   // and the choices that start work, over the services above.
   const managerScreen = createManagerScreen({
+    assignedAgents,
     floors: stores.floors,
     agents: workingAgents,
     store: stores.managerScreen,
@@ -3705,6 +3826,9 @@ export async function startOffice(
     await correctionRuns.stop();
     await securityAlerts.stop();
     await officeSearch.stop();
+    await assignedAgents.stop();
+    await issueCopy.stop();
+    issueDecisions.stop();
     await reviewerTrials.stop();
     await coderTrials.stop();
     await bottleneckReports.stop();
@@ -3851,6 +3975,8 @@ export async function startOffice(
   correctionRuns.start();
   securityAlerts.start();
   officeSearch.start();
+  assignedAgents.start();
+  issueCopy.start();
   bottleneckReports.start();
   // One the last stop cut short reports what it finished.
   await reviewerTrials.recover().catch((error: unknown) => {

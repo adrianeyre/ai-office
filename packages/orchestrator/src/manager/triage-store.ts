@@ -72,6 +72,8 @@ export interface TriageStore {
   get(floorId: string, issue: number): Promise<TriageRecord | undefined>;
   /** Keeps an issue's latest triage, in place of any before it. */
   put(record: TriageRecord): Promise<void>;
+  /** The Size of each of a Floor's issues that has one. */
+  sizes(floorId: string): Promise<ReadonlyMap<number, IssueSize>>;
 }
 
 const key = (floorId: string, issue: number): string =>
@@ -102,6 +104,16 @@ export function memoryTriageStore(): TriageStore & {
       records.set(key(record.floorId, record.issue), copied(record));
       return Promise.resolve();
     },
+    sizes: (floorId) =>
+      Promise.resolve(
+        new Map(
+          [...records.values()].flatMap((record): [number, IssueSize][] =>
+            record.floorId !== floorId || record.size === null
+              ? []
+              : [[record.issue, record.size]],
+          ),
+        ),
+      ),
   };
 }
 
@@ -136,6 +148,19 @@ export function databaseTriageStore(db: Database): TriageStore {
           and(eq(issueTriage.floorId, floorId), eq(issueTriage.issue, issue)),
         );
       return row === undefined ? undefined : toRecord(row);
+    },
+
+    async sizes(floorId) {
+      const rows = await db
+        .select({ issue: issueTriage.issue, size: issueTriage.size })
+        .from(issueTriage)
+        .where(eq(issueTriage.floorId, floorId));
+      return new Map(
+        rows.flatMap(({ issue, size }): [number, IssueSize][] => {
+          const known = issueSizes.find((each) => each === size);
+          return known === undefined ? [] : [[issue, known]];
+        }),
+      );
     },
 
     async put(record) {

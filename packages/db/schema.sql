@@ -127,6 +127,18 @@ CREATE TABLE "approved_guidelines" (
 	CONSTRAINT "approved_guidelines_approval" CHECK ("approved_guidelines"."approval" IN ('owner_merge', 'owner_push', 'owner_admin'))
 );
 
+CREATE TABLE "assigned_agents" (
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"stage" text NOT NULL,
+	"turn_role" text DEFAULT '' NOT NULL,
+	"agent_id" text NOT NULL,
+	"chosen_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "assigned_agents_floor_id_issue_stage_turn_role_pk" PRIMARY KEY("floor_id","issue","stage","turn_role"),
+	CONSTRAINT "assigned_agents_issue" CHECK ("assigned_agents"."issue" > 0),
+	CONSTRAINT "assigned_agents_stage" CHECK ("assigned_agents"."stage" IN ('work', 'qa', 'docs'))
+);
+
 CREATE TABLE "backup_settings" (
 	"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
 	"enabled" boolean DEFAULT false NOT NULL,
@@ -697,6 +709,30 @@ CREATE TABLE "flaky_tests" (
 	CONSTRAINT "flaky_tests_state" CHECK ("flaky_tests"."state" IN ('suspected', 'proposed', 'quarantined', 'ended', 'declined')),
 	CONSTRAINT "flaky_tests_quarantine" CHECK ("flaky_tests"."state" <> 'quarantined' OR ("flaky_tests"."quarantined_at" IS NOT NULL AND "flaky_tests"."ends_at" IS NOT NULL)),
 	CONSTRAINT "flaky_tests_end_reason" CHECK ("flaky_tests"."end_reason" IS NULL OR "flaky_tests"."end_reason" IN ('expired', 'fix_merged', 'owner'))
+);
+
+CREATE TABLE "floor_issue_reads" (
+	"floor_id" text PRIMARY KEY NOT NULL,
+	"read_at" timestamp with time zone NOT NULL,
+	"all_read_at" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "floor_issues" (
+	"floor_id" text NOT NULL,
+	"issue" integer NOT NULL,
+	"title" text NOT NULL,
+	"body" text NOT NULL,
+	"url" text NOT NULL,
+	"state" text NOT NULL,
+	"labels" text[] NOT NULL,
+	"author" text NOT NULL,
+	"outside" boolean NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	"changed_at" timestamp with time zone NOT NULL,
+	"words" "tsvector" NOT NULL,
+	CONSTRAINT "floor_issues_floor_id_issue_pk" PRIMARY KEY("floor_id","issue"),
+	CONSTRAINT "floor_issues_issue" CHECK ("floor_issues"."issue" > 0),
+	CONSTRAINT "floor_issues_state" CHECK ("floor_issues"."state" IN ('open', 'closed'))
 );
 
 CREATE TABLE "floor_secrets" (
@@ -2449,6 +2485,7 @@ ALTER TABLE "agents" ADD CONSTRAINT "agents_role_id_roles_id_fk" FOREIGN KEY ("r
 ALTER TABLE "agents" ADD CONSTRAINT "agents_contractor_batch_id_batches_id_fk" FOREIGN KEY ("contractor_batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "ai_account_usage" ADD CONSTRAINT "ai_account_usage_ai_account_id_ai_accounts_id_fk" FOREIGN KEY ("ai_account_id") REFERENCES "public"."ai_accounts"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "approved_guidelines" ADD CONSTRAINT "approved_guidelines_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "assigned_agents" ADD CONSTRAINT "assigned_agents_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "batch_acknowledgements" ADD CONSTRAINT "batch_acknowledgements_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batch_issues" ADD CONSTRAINT "batch_issues_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "batches" ADD CONSTRAINT "batches_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
@@ -2484,6 +2521,8 @@ ALTER TABLE "exploratory_findings" ADD CONSTRAINT "exploratory_findings_explorat
 ALTER TABLE "exploratory_recordings" ADD CONSTRAINT "exploratory_recordings_finding_id_exploratory_findings_id_fk" FOREIGN KEY ("finding_id") REFERENCES "public"."exploratory_findings"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "flaky_test_evidence" ADD CONSTRAINT "flaky_test_evidence_flaky_test_id_flaky_tests_id_fk" FOREIGN KEY ("flaky_test_id") REFERENCES "public"."flaky_tests"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "flaky_tests" ADD CONSTRAINT "flaky_tests_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "floor_issue_reads" ADD CONSTRAINT "floor_issue_reads_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "floor_issues" ADD CONSTRAINT "floor_issues_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "floor_secrets" ADD CONSTRAINT "floor_secrets_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "floor_skill_toggles" ADD CONSTRAINT "floor_skill_toggles_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "floor_stops" ADD CONSTRAINT "floor_stops_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
@@ -2598,6 +2637,7 @@ CREATE UNIQUE INDEX "agents_floor_name_unique" ON "agents" USING btree ("floor_i
 CREATE UNIQUE INDEX "agents_one_manager_per_floor" ON "agents" USING btree ("floor_id") WHERE "agents"."role" = 'manager';
 CREATE INDEX "ai_account_usage_account_idx" ON "ai_account_usage" USING btree ("ai_account_id","observed_at");
 CREATE INDEX "ai_accounts_order_idx" ON "ai_accounts" USING btree ("priority","created_at");
+CREATE INDEX "assigned_agents_agent_idx" ON "assigned_agents" USING btree ("agent_id");
 CREATE INDEX "backups_started_at_index" ON "backups" USING btree ("started_at");
 CREATE INDEX "batches_floor_idx" ON "batches" USING btree ("floor_id","id");
 CREATE INDEX "batches_finished_idx" ON "batches" USING btree ("finished_at");
@@ -2639,6 +2679,7 @@ CREATE UNIQUE INDEX "explorations_one_per_head" ON "explorations" USING btree ("
 CREATE INDEX "exploratory_findings_exploration_idx" ON "exploratory_findings" USING btree ("exploration_id");
 CREATE INDEX "exploratory_recordings_finding_idx" ON "exploratory_recordings" USING btree ("finding_id");
 CREATE UNIQUE INDEX "flaky_tests_one_each" ON "flaky_tests" USING btree ("floor_id","name");
+CREATE INDEX "floor_issues_words_idx" ON "floor_issues" USING gin ("words");
 CREATE UNIQUE INDEX "floor_secrets_floor_name_unique" ON "floor_secrets" USING btree ("floor_id","name");
 CREATE UNIQUE INDEX "floor_templates_name_unique" ON "floor_templates" USING btree (lower("name"));
 CREATE UNIQUE INDEX "gateway_keys_one_per_agent" ON "gateway_keys" USING btree ("agent_id") WHERE "gateway_keys"."revoked_at" IS NULL;

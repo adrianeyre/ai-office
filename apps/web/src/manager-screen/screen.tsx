@@ -7,6 +7,7 @@ import {
   type ManagerScreenState,
   type OpenDecision,
   type StartingChoice,
+  issuesPath,
 } from "@ai-office/shared";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -908,6 +909,9 @@ export function ManagerScreen({
       >
         <div className="flex flex-wrap items-center justify-end gap-2">
           <ViewSwitch />
+          <LinkButton
+            link={{ label: "Issues", href: issuesPath({ floorId }) }}
+          />
           <Button
             type="button"
             variant="outline"

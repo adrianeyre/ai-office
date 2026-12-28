@@ -603,6 +603,15 @@ function FloorSection({
           </Link>
         </PageButton>
         <PageButton>
+          <Link
+            to="/issues"
+            search={{ floor: floor.id }}
+            aria-label={`${floor.name}'s issues`}
+          >
+            Issues
+          </Link>
+        </PageButton>
+        <PageButton>
           <Link to="/floors/$floorId/manager" params={{ floorId: floor.id }}>
             Chat with the Manager
           </Link>

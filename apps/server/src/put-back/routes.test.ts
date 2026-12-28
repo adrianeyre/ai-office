@@ -751,6 +751,8 @@ const notPutBack: readonly string[] = [
   "PATCH /api/runners/:id",
   "PATCH /api/skills/:skillId",
   "PUT /api/floors/:floorId/hooks/:id",
+  // Undone on the Issues page: Let the Manager choose.
+  "PUT /api/floors/:floorId/issues/:issue/agent",
   "PUT /api/floors/:floorId/team/:role",
   "PUT /api/memory/office",
   "PUT /api/floors/:floorId/grilling-sessions/:sessionId/issues",

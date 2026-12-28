@@ -24,5 +24,6 @@ export {
   defaultReadLimit,
   memoryEventStore,
   type EventHistoryQuery,
+  type LatestOfIssues,
   type EventStore,
 } from "./store.ts";

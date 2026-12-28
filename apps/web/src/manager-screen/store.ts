@@ -76,6 +76,8 @@ export interface FormAnswers {
     readonly issues: readonly number[];
     readonly search: string;
     readonly onePullRequest: boolean;
+    /** The Agent the Owner chose to work them; null lets the Manager. */
+    readonly agentId: string | null;
   };
   readonly idea: {
     readonly idea: string;
@@ -94,7 +96,7 @@ export interface FormAnswers {
 
 const noAnswers: FormAnswers = {
   build: { what: "", onePullRequest: true },
-  existing: { issues: [], search: "", onePullRequest: true },
+  existing: { issues: [], search: "", onePullRequest: true, agentId: null },
   idea: { idea: "", result: "prd", large: false, documents: [] },
   bug: { happens: "", expected: "" },
   upkeep: { task: "test-audit" },
@@ -115,6 +117,8 @@ export interface FloorScreen {
   readonly at: Readonly<Partial<Record<StartingChoice, number>>>;
   /** The summary each form has reached, by its choice. */
   readonly ready: Readonly<Partial<Record<StartingChoice, ReadySummary>>>;
+  /** The form to show the summary of as soon as it opens (FR-808). */
+  readonly summarise: StartingChoice | null;
   /** What each form last started, to try again after a failure. */
   readonly started: Partial<FormAnswers>;
   /** The New Product open, once its form has started one. */
@@ -134,6 +138,7 @@ const emptyScreen: FloorScreen = {
   answers: noAnswers,
   at: {},
   ready: {},
+  summarise: null,
   started: {},
   product: null,
   session: null,
@@ -243,6 +248,8 @@ export interface ScreenSearch {
   readonly decision?: string | undefined;
   readonly start?: StartingChoice | undefined;
   readonly issues?: string | undefined;
+  /** The Agent chosen to work those issues (Issues page PRD, FR-808). */
+  readonly agent?: string | undefined;
   readonly session?: number | undefined;
 }
 
@@ -278,7 +285,10 @@ export function openSearch(
       .split(",")
       .map(Number)
       .filter((issue) => Number.isSafeInteger(issue) && issue > 0);
-    changeAnswers(floorId, "existing", { issues, search: "" });
+    const agentId = search.agent ?? null;
+    changeAnswers(floorId, "existing", { issues, search: "", agentId });
+    // Whoever is chosen, the summary that names them opens at once.
+    changeScreen(floorId, { summarise: agentId === null ? null : start });
   }
   openJob(floorId, { kind: "choice", choice: start });
   return true;

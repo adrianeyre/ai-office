@@ -1,4 +1,4 @@
-import { maxOwnerNote } from "@ai-office/shared";
+import { issueMarkHeader, maxOwnerNote } from "@ai-office/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Undo2 } from "lucide-react";
 import { useId, useState } from "react";
@@ -39,9 +39,15 @@ export function useAtNeedsHuman(
 export function SendBackToCoder({
   floorId,
   issue,
+  mark,
+  onAnswered,
 }: {
   floorId: string;
   issue: number;
+  /** What the page read of the issue: refused once it no longer holds. */
+  mark?: string | undefined;
+  /** Called once it is sent, or with why it was refused, to say it there. */
+  onAnswered?: ((problem?: string) => void) | undefined;
 }) {
   const queryClient = useQueryClient();
   const { data: session } = useQuery(sessionQuery);
@@ -85,14 +91,21 @@ export function SendBackToCoder({
       `/api/floors/${encodeURIComponent(floorId)}/issues/${String(issue)}/send-back`,
       { note: note.trim() },
       session?.csrfToken,
+      mark === undefined ? {} : { [issueMarkHeader]: mark },
     );
     setSending(false);
     if (!response.ok) {
       const error = await readApiError(response);
-      setProblem(error.message ?? "That did not work.");
+      const refused = error.message ?? "That did not work.";
+      if (onAnswered === undefined) {
+        setProblem(refused);
+      } else {
+        onAnswered(refused);
+      }
       return;
     }
     setSent(true);
+    onAnswered?.();
     // The issue's Notices leave the board, and its card moves on.
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: noticesKey }),

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -16,6 +17,7 @@ import type {
 import type { AgentTool, GitIdentity, Role, Stage } from "@ai-office/shared";
 
 import {
+  carryOnPrompt,
   freshStartPrompt,
   maxTranscript,
   type FreshStartReason,
@@ -28,6 +30,7 @@ import type { GuidelineFile } from "../guidelines/prompt.ts";
 import type { MemoryFile } from "../memory/shared.ts";
 
 import { runGit } from "../git/command.ts";
+import type { SandboxHandOver } from "../work/hand-over.ts";
 import { agentToolSetup } from "./agent-tools.ts";
 import { issueBranch } from "./branch.ts";
 import { cloneRepository } from "./clone.ts";
@@ -170,6 +173,11 @@ export interface SandboxTask {
   readonly gitIdentity: GitIdentity;
   /** Cancels the run, killing the sandbox. */
   readonly signal?: AbortSignal;
+  /**
+   * Lets the Owner give this work to another Agent while a session runs
+   * (Issues page PRD, FR-810); it cannot be handed over when absent.
+   */
+  readonly handOver?: SandboxHandOver;
 }
 
 /** Tokens the Agent used, as its agent tool reported them. */
@@ -206,6 +214,11 @@ export interface SandboxRun {
    * paused and its work unfinished, its commits kept (FR-86).
    */
   readonly escalated: boolean;
+  /**
+   * True when the Owner gave the work to another Agent: it is unfinished,
+   * and what it did is pushed already (FR-810).
+   */
+  readonly handedOver?: true;
   /** The host clone holding `branch`, for AI Office to push from. */
   readonly workspace: string;
   /**
@@ -526,33 +539,46 @@ async function saveUncommitted(
   identity: GitIdentity,
 ): Promise<void> {
   try {
-    const changed = await runGit(
-      "read the worktree's changes",
-      ["status", "--porcelain"],
-      { cwd: worktree },
-    );
-    if (changed === "") {
-      return;
-    }
-    await runGit("stage the work in progress", ["add", "--all"], {
-      cwd: worktree,
-    });
-    await runGit(
-      "commit the work in progress",
-      ["commit", "--quiet", "--no-verify", "-m", freshStartCommitMessage],
-      {
-        cwd: worktree,
-        env: {
-          GIT_AUTHOR_NAME: identity.name,
-          GIT_AUTHOR_EMAIL: identity.email,
-          GIT_COMMITTER_NAME: identity.name,
-          GIT_COMMITTER_EMAIL: identity.email,
-        },
-      },
-    );
+    await commitUncommitted(worktree, identity, freshStartCommitMessage);
   } catch {
     // Nothing saved: the next session starts from the commits it made.
   }
+}
+
+/** The message of the commit that saves work given to another Agent. */
+export const handOverCommitMessage =
+  "chore: save work in progress to hand it over";
+
+/** Commits whatever was not, as `saveUncommitted`; it throws if it cannot. */
+async function commitUncommitted(
+  worktree: string,
+  identity: GitIdentity,
+  message: string,
+): Promise<void> {
+  const changed = await runGit(
+    "read the worktree's changes",
+    ["status", "--porcelain"],
+    { cwd: worktree },
+  );
+  if (changed === "") {
+    return;
+  }
+  await runGit("stage the work in progress", ["add", "--all"], {
+    cwd: worktree,
+  });
+  await runGit(
+    "commit the work in progress",
+    ["commit", "--quiet", "--no-verify", "-m", message],
+    {
+      cwd: worktree,
+      env: {
+        GIT_AUTHOR_NAME: identity.name,
+        GIT_AUTHOR_EMAIL: identity.email,
+        GIT_COMMITTER_NAME: identity.name,
+        GIT_COMMITTER_EMAIL: identity.email,
+      },
+    },
+  );
 }
 
 /** The lines of a Git command's output; none when it fails. */
@@ -762,7 +788,7 @@ export function createSandboxRunner(
         current.open = true;
       };
       const stopped = async (
-        outcome: "finished" | "fresh_start" | SandboxOutcome,
+        outcome: "finished" | "fresh_start" | "handed_over" | SandboxOutcome,
         exitCode: number | null,
       ) => {
         current.open = false;
@@ -921,6 +947,8 @@ export function createSandboxRunner(
         let prompt = given;
         // How many Fresh Starts it has made, and the sessions' usage before.
         let made = 0;
+        // Whether an earlier session ended, so the branch has its commits.
+        let resumed = false;
         let earlierUsage: SandboxUsage | null = null;
         for (;;) {
           const agentTool = toolFor(sandboxId);
@@ -952,6 +980,15 @@ export function createSandboxRunner(
           const ending = new AbortController();
           void watch?.due.then(() => {
             ending.abort();
+          });
+          // So does the Owner giving the work to another Agent (FR-810).
+          const handOver = task.handOver?.watch();
+          const handing = { over: false };
+          void handOver?.due.then(() => {
+            if (!ending.signal.aborted) {
+              handing.over = true;
+              ending.abort();
+            }
           });
           let result: Awaited<ReturnType<RunSandcastle>> | undefined;
           const close = screens?.open(sandboxId, task.agent.id, judge);
@@ -1002,13 +1039,15 @@ export function createSandboxRunner(
               signal: AbortSignal.any([signal, ending.signal]),
             });
           } catch (error) {
-            // Stopped for a Fresh Start, not by a failure: carry on below.
+            // Stopped for a Fresh Start or a hand-over, not by a failure:
+            // carry on below.
             if (!ending.signal.aborted || signal.aborted) {
               throw error;
             }
           } finally {
             close?.();
             watch?.close();
+            handOver?.close();
             // Its sandbox has stopped: so does its token.
             await revokeReadOnly();
           }
@@ -1029,7 +1068,7 @@ export function createSandboxRunner(
               branch: result.branch,
               // With a Fresh Start, the branch holds every session's.
               commits:
-                made === 0 && reason === undefined
+                !resumed && reason === undefined
                   ? result.commits.map(({ sha }) => sha)
                   : await branchCommits(),
               upstream,
@@ -1041,6 +1080,66 @@ export function createSandboxRunner(
               ...screenshots,
               discard,
             };
+          }
+
+          if (handing.over && task.handOver !== undefined) {
+            await stopped("handed_over", null);
+            const soFar = async (): Promise<SandboxRun> => {
+              // Stopped before the Agent began, there is nothing to save.
+              const worktree = worktreeOf(workspace, branch);
+              if (existsSync(worktree)) {
+                await commitUncommitted(
+                  worktree,
+                  task.gitIdentity,
+                  handOverCommitMessage,
+                );
+              }
+              const begun = await runGit(
+                `find ${branch}`,
+                [
+                  "for-each-ref",
+                  "--format=%(objectname)",
+                  `refs/heads/${branch}`,
+                ],
+                { cwd: workspace },
+              );
+              signal.throwIfAborted();
+              return {
+                sandboxId,
+                branch,
+                commits: begun === "" ? [] : await branchCommits(),
+                upstream,
+                usage: addUsage(earlierUsage, usage),
+                lastText,
+                freshStarts: made,
+                escalated: false,
+                handedOver: true,
+                workspace,
+                ...screenshots,
+                discard,
+              };
+            };
+            let run: SandboxRun | undefined;
+            const taken = await task.handOver.take(async () => {
+              run = await soFar();
+              return run;
+            });
+            if (taken && run !== undefined) {
+              release?.();
+              return run;
+            }
+            signal.throwIfAborted();
+            // It could not be saved: the same Agent carries on (FR-810).
+            prompt = carryOnPrompt(prompt);
+            resumed = true;
+            sandboxId = `sbx-${randomUUID()}`;
+            earlierUsage = addUsage(earlierUsage, usage);
+            usage = null;
+            transcript = "";
+            fromLines = false;
+            lastText = null;
+            await started();
+            continue;
           }
 
           // Ended for a Fresh Start (FR-86, FR-87).
@@ -1100,6 +1199,7 @@ export function createSandboxRunner(
             signal,
           });
           made += 1;
+          resumed = true;
           await events.publish({
             type: "agent.fresh_start",
             version: 1,

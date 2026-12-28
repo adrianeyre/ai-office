@@ -128,6 +128,7 @@ export function LiveEntry({ stored }: { stored: StreamedEvent }) {
               cancelled: "was cancelled",
               timed_out: "timed out",
               fresh_start: "stopped for a Fresh Start",
+              handed_over: "stopped, to give its work to another Agent",
             }[event.outcome]
           }
         </p>
