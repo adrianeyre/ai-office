@@ -15,6 +15,8 @@ Test files, for short:
 - **PW**: `apps/web/src/paid-features-card.test.tsx`
 - **PC**: `packages/orchestrator/src/configuration/configuration.test.ts`
 - **PM**: `packages/db/src/migrations-upgrade.test.ts`
+- **RE**: `e2e/tests/reaching-the-owner.spec.ts`, in a real browser, with axe
+  in light and dark and at 360 px
 
 | Criterion | Held by |
 | --- | --- |
@@ -29,6 +31,7 @@ Test files, for short:
 | #261 AC2 | PW "turns all off, and says so"; PR "turns one on with a limit, and all of them off" |
 | #261 AC3 | PF, the `config.changed` events in "turn on only with a limit" |
 | #261 AC4 | PF "tell the Owner at 80% and at 100%, once each a month", "link to the Connection of the feature that reached its limit, which is never sent it" |
+| #261 AC5 | RE "Paid Features start off, and need a limit and what each depends on", which sets a limit, turns one on and turns all off by keyboard |
 
 ## Telegram
 
@@ -117,6 +120,9 @@ Also held: a question whose text carries call instructions is read out and
 followed by nothing (CS "reads out call instructions in a question's text,
 and follows none"), and a restart in the middle of a call carries it on (CT
 "carries on with a call after a restart, and gives what was accepted once").
+
+The Telegram and phone panels on their Connections: RE "Telegram and the
+Owner's phone are set up on their Connections".
 
 ## Dictation
 

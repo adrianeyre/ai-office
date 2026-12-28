@@ -51,6 +51,26 @@ test("Paid Features start off, and need a limit and what each depends on", async
     list.getByText(/Connect Twilio first, under Connections/).first(),
   ).toBeVisible();
   await check(page, "Paid Features");
+
+  // By keyboard alone: a limit, on, and all of them off.
+  await list.getByLabel("Webhook Hooks monthly limit (tokens)").focus();
+  await page.keyboard.type("50000");
+  await page.keyboard.press("Tab");
+  const turnOn = list.getByRole("button", { name: "Turn Webhook Hooks on" });
+  await expect(turnOn).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    list.getByRole("button", { name: "Turn Webhook Hooks off" }),
+  ).toBeVisible();
+  await check(page, "Paid Features with one on");
+  const allOff = page.getByRole("button", { name: "Turn all off" });
+  await expect(allOff).toBeEnabled();
+  await allOff.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByText("Every Paid Feature is off. Their settings are kept."),
+  ).toBeVisible();
+  await expect(turnOn).toBeVisible();
 });
 
 test("Telegram and the Owner's phone are set up on their Connections", async ({
