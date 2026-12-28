@@ -16,6 +16,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 import { createAgents } from "../agents/agents.ts";
+import { createAssignedLookup } from "../assigned-agents/lookup.ts";
 import type { AgentRecord } from "../agents/store.ts";
 import { createCorrections } from "../corrections/corrections.ts";
 import { createFloors } from "../floors/floors.ts";
@@ -152,7 +153,10 @@ async function setUp(
   });
   const ran: { issue: number; agentId: string | null }[] = [];
   const running = new Map<number, (outcome: "finished") => void>();
+  // The Agents the Owner chose for issues (Issues page PRD, FR-808, FR-809).
+  const lookup = createAssignedLookup({ store: stores.assignedAgents });
   const queue = createWorkQueue({
+    assignedAgent: (item) => lookup.of(item),
     store: workStore,
     agents: stores.agents,
     events: bus,
@@ -177,6 +181,18 @@ async function setUp(
   const forecastsAsked: string[] = [];
   const make = () =>
     createBatches({
+      assigned: {
+        forPlan: (...asked) => lookup.forPlan(...asked),
+        keep: (floorId, issue, agent) =>
+          stores.assignedAgents.put({
+            floorId,
+            issue,
+            stage: "work",
+            turnRole: "",
+            agentId: agent.id,
+            chosenAt: now(),
+          }),
+      },
       corrections: createCorrections({ store: stores.corrections }),
       floors: stores.floors,
       agents: stores.agents,
@@ -971,6 +987,98 @@ const cases: [string, (setup: Setup) => Promise<void>][] = [
       expect(setup.model.requestsOf(ada.id)).toHaveLength(1);
       expect(setup.model.requestsOf(alan.id)).toHaveLength(1);
       expect(setup.model.requests).toHaveLength(9);
+    },
+  ],
+  [
+    "gives one issue of a Plan awaiting approval to the coder the Owner chose, and the Plan still waits",
+    async (setup) => {
+      const { manager, ada, alan } = setup;
+      await openIssues(setup);
+      setup.model.answer(
+        manager.id,
+        JSON.stringify({
+          summary: "Two apart.",
+          issues: [1, 3].map((issue) => ({
+            issue,
+            dependsOn: [],
+            files: [],
+            agent: ada.name,
+            note: "",
+          })),
+        }),
+      );
+      const { batch } = await setup.batches.create("web-shop", [1, 3]);
+      const id = batch?.id ?? 0;
+      await setup.stores.assignedAgents.put({
+        floorId: "web-shop",
+        issue: 3,
+        stage: "work",
+        turnRole: "",
+        agentId: alan.id,
+        chosenAt: setup.now(),
+      });
+      await setup.batches.giveIssue("web-shop", id, 3, alan.id);
+      const plan = await setup.stores.batches.latestPlan(id);
+      expect(plan?.version).toBe(2);
+      expect(plan?.items.map(({ issue, agentId }) => [issue, agentId])).toEqual(
+        [
+          [1, ada.id],
+          [3, alan.id],
+        ],
+      );
+      expect((await setup.stores.batches.get(id))?.status).toBe(
+        "awaiting_approval",
+      );
+      expect(setup.ran).toEqual([]);
+
+      setup.model.answer(manager.id, setup.clear(), setup.clear());
+      await setup.batches.approve("web-shop", id, 2);
+      await vi.waitFor(() => {
+        expect(setup.ran).toEqual([
+          { issue: 1, agentId: ada.id },
+          { issue: 3, agentId: alan.id },
+        ]);
+      });
+      await expect(
+        setup.batches.giveIssue("web-shop", id, 3, ada.id),
+      ).rejects.toMatchObject({ code: "batch_not_awaiting_approval" });
+    },
+  ],
+  [
+    "has the Agent named as issues are started work them all, one at a time",
+    async (setup) => {
+      const { manager, alan } = setup;
+      await openIssues(setup);
+      await turnPlanApprovalOff(setup);
+      setup.model.answer(
+        manager.id,
+        JSON.stringify({
+          summary: "Two apart.",
+          issues: [1, 3].map((issue) => ({
+            issue,
+            dependsOn: [],
+            files: [],
+            agent: setup.ada.name,
+            note: "",
+          })),
+        }),
+        setup.clear(),
+        setup.clear(),
+      );
+      await setup.batches.create("web-shop", [1, 3], undefined, {
+        agent: alan,
+      });
+      await vi.waitFor(() => {
+        expect(setup.ran).toEqual([{ issue: 1, agentId: alan.id }]);
+      });
+      expect(await setup.queued()).toEqual([
+        { issue: 1, agentId: alan.id },
+        { issue: 3, agentId: alan.id },
+      ]);
+      setup.finish(1);
+      await vi.waitFor(() => {
+        expect(setup.ran.at(-1)).toEqual({ issue: 3, agentId: alan.id });
+      });
     },
   ],
   [

@@ -76,6 +76,8 @@ interface Setup {
   eventsOf<Type extends OfficeEvent["type"]>(
     type: Type,
   ): Promise<Extract<OfficeEvent, { type: Type }>[]>;
+  /** The Agents the Owner chose, by issue (Issues page PRD, FR-806). */
+  readonly chosen: Map<number, string>;
   /** Pauses an Agent in the Agent editor. */
   pause(agent: AgentRecord): Promise<void>;
   agent(id: string): Promise<AgentRecord | undefined>;
@@ -111,7 +113,11 @@ async function setUp(
   const ran: { issue: number; agentId: string | null }[] = [];
   const running = new Map<number, (outcome: "finished" | "failed") => void>();
   const notices = createNotices({ store: stores.notices, events: bus, now });
+  const chosen = new Map<number, string>();
+  const assignedAgent = ({ issue }: { readonly issue: number }) =>
+    Promise.resolve(chosen.get(issue) ?? null);
   const queue = createWorkQueue({
+    assignedAgent,
     store: workStore,
     agents: stores.agents,
     events: bus,
@@ -129,6 +135,7 @@ async function setUp(
   // The defaults, until a case sets its own: 20 minutes to stall.
   let timeLimits = defaultWatchdogSettings;
   const watchdog = createWatchdog({
+    assignedAgent,
     floors: stores.floors,
     agents: stores.agents,
     github,
@@ -154,6 +161,7 @@ async function setUp(
     ada,
     alan,
     ran,
+    chosen,
     advance(ms) {
       clock += ms;
     },
@@ -224,6 +232,40 @@ const verdict = (kind: "approve" | "changes_requested"): ReviewVerdict => ({
 type Case = [name: string, run: (setup: Setup) => Promise<void>];
 
 const cases: Case[] = [
+  [
+    "work the Owner chose an Agent for is tried again with them, and goes to the Owner after the third time",
+    async (setup) => {
+      const { ada, alan } = setup;
+      await setup.queue.start();
+      const issue = setup.openIssue("Add a basket");
+      setup.chosen.set(issue, ada.id);
+      await setup.queue.enqueue({
+        floorId: "web-shop",
+        issue,
+        stage: "needs-work",
+      });
+      const actions: string[] = [];
+      for (let time = 0; time < 6; time += 1) {
+        await vi.waitFor(async () => {
+          expect((await setup.workStore.active())[0]?.status).toBe("running");
+        });
+        setup.advance(minutes(21));
+        const [decision] = await setup.watchdog.check();
+        actions.push(decision?.action ?? "none");
+        if ((await setup.labels(issue)).includes("needs-human")) {
+          break;
+        }
+      }
+      expect(actions).toEqual(["retry", "retry", "escalate"]);
+      expect(new Set(setup.ran.map(({ agentId }) => agentId))).toEqual(
+        new Set([ada.id]),
+      );
+      expect(alan.id).not.toBe(ada.id);
+      expect(await setup.labels(issue)).toContain("needs-human");
+      await setup.watchdog.stop();
+      await setup.queue.stop();
+    },
+  ],
   [
     "a stuck task is reassigned to a free coder, with its decision on the issue and in the Activity Feed",
     async (setup) => {

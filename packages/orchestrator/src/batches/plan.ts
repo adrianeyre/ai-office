@@ -148,6 +148,30 @@ const withRoles = (
 };
 
 /**
+ * A Plan's issue given to the Agent the Owner chose for it (Issues page
+ * PRD, FR-805, FR-809): the turn of that Agent's Role when the issue has
+ * it, or else its first turn, which that Role then takes.
+ */
+export const givenTo = (
+  item: PlanItem,
+  agent: Pick<AgentRecord, "id" | "role">,
+): PlanItem => {
+  const [first, ...rest] = item.roles ?? [];
+  if (first === undefined || first === agent.role) {
+    return { ...item, agentId: agent.id };
+  }
+  return rest.includes(agent.role)
+    ? item
+    : { ...item, roles: [agent.role, ...rest], agentId: agent.id };
+};
+
+/** A Plan's issue given back to the rules: whoever has the least work. */
+export const givenBack = (item: PlanItem, team: PlanTeam): PlanItem => ({
+  ...item,
+  agentId: assign([null], team, [item.roles], [item.issue])[0] ?? null,
+});
+
+/**
  * Gives each issue without a coder the one with the least work: in its
  * first work Role, when it has `roles`.
  */

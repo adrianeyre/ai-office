@@ -50,6 +50,12 @@ import {
   type GitHubApp,
 } from "@ai-office/github";
 import {
+  createAssignedLookup,
+  createIssueCopy,
+  createIssues,
+  createOpenDecisions,
+  type AssignedAgents,
+  type Issues,
   createAgents,
   workingAgentStore,
   createConfiguration,
@@ -263,6 +269,7 @@ import { registerGuidelineRoutes } from "./guidelines/routes.ts";
 import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
 import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
+import { registerIssueRoutes } from "./issues/routes.ts";
 import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
 import { registerCoderTrialRoutes } from "./coder-trials/routes.ts";
 import { registerModelRecommendationRoutes } from "./model-recommendations/routes.ts";
@@ -622,6 +629,14 @@ export interface AppOptions {
   readonly sendBacks?: Pick<OwnerSendBacks, "sendBack">;
   /** The Manager Screen (its PRD); without it, its routes answer 503. */
   readonly managerScreen?: ManagerScreen;
+  /**
+   * The Issues page's list (its PRD). The server passes its own, whose copy
+   * of the issues is kept fresh; without it, one is made from `stores`,
+   * read only when asked.
+   */
+  readonly issues?: Issues;
+  /** The Agents the Owner chooses for issues; without them, 503. */
+  readonly assignedAgents?: Pick<AssignedAgents, "choices" | "choose" | "undo">;
   /** Products set up from an idea; without it, their routes answer 503. */
   readonly newProducts?: ProductSteps;
   /**
@@ -1645,6 +1660,56 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       }),
   });
   registerManagerScreenRoutes(app, { screen: options.managerScreen });
+  // The Issues page (its PRD): every issue, and choosing an Agent for one.
+  registerIssueRoutes(app, {
+    issues:
+      options.issues ??
+      createIssues({
+        store: stores.issueCopy,
+        copy: createIssueCopy({
+          store: stores.issueCopy,
+          floors: stores.floors,
+          github: options.github ?? createLiveGitHub(),
+          events,
+          ownerLogin: async () =>
+            (await officeSettings.intakeSettings()).ownerLogin,
+          adopted: (floorId) => stores.requestInbox.adopted(floorId),
+          ...(options.redactor === undefined
+            ? {}
+            : { redactor: options.redactor }),
+          now,
+        }),
+        floors: stores.floors,
+        agents: workingAgents,
+        work,
+        batches: stores.batches,
+        triage: stores.triage,
+        stops: stores.floorStops,
+        decisions: createOpenDecisions({
+          floors: stores.floors,
+          notices,
+          batches: stores.batches,
+          grilling: stores.grilling,
+          triage: stores.triage,
+          events,
+          now,
+        }),
+        notices,
+        events,
+        assigned: stores.assignedAgents,
+        lookup: createAssignedLookup({
+          store: stores.assignedAgents,
+          turns: stores.workTurns,
+        }),
+        ...(options.capacity === undefined
+          ? {}
+          : { capacity: options.capacity }),
+        activityDays: async () =>
+          (await officeSettings.retentionSettings()).activityDays,
+        now,
+      }),
+    assignedAgents: options.assignedAgents,
+  });
   registerNewProductRoutes(app, { products: options.newProducts });
   registerManagerChatRoutes(app, {
     chat: managerChat,

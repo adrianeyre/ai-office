@@ -280,6 +280,7 @@ describe("GET /api/events/stream", { timeout: 10_000 }, () => {
         return store.after(afterId, filter, limit);
       },
       history: (query) => store.history(query),
+      latestOfIssues: (query) => store.latestOfIssues(query),
       deleteBefore: (before) => store.deleteBefore(before),
     };
     const { bus, baseUrl, owner } = await app({ store: slowStore });

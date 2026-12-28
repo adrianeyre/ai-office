@@ -71,6 +71,7 @@ import {
 import type { ReviewLoopStore } from "../review/store.ts";
 import type { QualityStore } from "../quality/store.ts";
 import type { SandboxRun, SandboxRunner } from "../sandbox/runner.ts";
+import type { HandOvers } from "../work/hand-over.ts";
 import type { TestStrengthMeter } from "../test-strength/measure.ts";
 import {
   requiredGaps,
@@ -164,6 +165,11 @@ export interface QaFlowOptions {
   readonly notices: Notices;
   readonly events: EventBus;
   readonly runner: SandboxRunner;
+  /**
+   * Lets the Owner give the work to another Agent while a session runs
+   * (Issues page PRD, FR-810); it cannot be handed over without it.
+   */
+  readonly handOvers?: Pick<HandOvers, "offer">;
   /**
    * Asks an Agent whose run ended without its report for it once more,
    * through the AI Gateway (`ask-again.ts`).
@@ -366,6 +372,18 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
   const now = options.now ?? (() => new Date());
   const escalate = createEscalation({ github, pipeline, notices });
   const pushRun = createPushRun(options);
+  // Saving work to hand it over: a push refused then changes nothing, so
+  // the issue is not handed to the Owner for it (FR-810).
+  const saveRun = createPushRun({
+    github,
+    events,
+    gitIdentity: options.gitIdentity,
+    scratchDir: options.scratchDir,
+    ...(options.pushUrl === undefined ? {} : { pushUrl: options.pushUrl }),
+    ...(options.floorSecrets === undefined
+      ? {}
+      : { floorSecrets: options.floorSecrets }),
+  });
   const report = (error: unknown): void => {
     options.onError?.(error);
   };
@@ -584,6 +602,25 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
     return "requeued";
   };
 
+  /**
+   * The work's end once the Owner gave it to another Agent (FR-810): the
+   * issue is let go, and the work goes back in the queue, for that Agent.
+   */
+  const handedOver = async (
+    floor: FloorRecord,
+    agent: AgentRecord,
+    issue: number,
+    progress: ProgressComment | undefined,
+  ): Promise<"requeued"> => {
+    await letGo(floor, issue, agent);
+    void progress?.finish({
+      outcome: "paused",
+      reason: `you gave ${agent.name}'s work to another Agent, who goes on from it`,
+    });
+    await status(floor, agent, issue, "idle").catch(report);
+    return "requeued";
+  };
+
   return async (work: WorkItem, signal: AbortSignal) => {
     if (work.stage !== "needs-qa") {
       throw new Error(`The QA flow works needs-qa, not ${work.stage}.`);
@@ -739,61 +776,81 @@ export function createQaFlow(options: QaFlowOptions): ExecuteWork {
         measuredBudgets === undefined
           ? undefined
           : redactor.redact(measuredBudgets);
-      run = await options.runner.run({
-        floor: {
-          id: floor.id,
-          repository: floor.repository,
-          defaultBranch: floor.defaultBranch,
-          setupCommand: floor.setupCommand,
-        },
-        agent: {
-          id: agent.id,
-          role: agent.role,
-          aiProvider: agent.aiProvider,
-          model: trailer.model,
-          effort: agent.effort,
-        },
-        issue: { number: issue.number, title: issue.title },
-        branch,
-        stage: "qa",
-        prompt: qaPrompt({
-          role,
-          floor,
-          agent: { ...trailer, extraInstructions: agent.extraInstructions },
-          issue,
-          branch,
-          ...(batch === undefined
-            ? {}
-            : {
-                shared: {
-                  batchId: batch.batchId,
-                  since: baseOf(batch, issue.number) ?? null,
-                },
-              }),
-          pullRequest: pullRequest.number,
-          round: { number: round, cap: qaRoundCap },
-          ...(handed === undefined ? {} : { handoff: handed.summary }),
-          ...(guidelines === undefined ? {} : { guidelines }),
-          ...(spec === undefined ? {} : { spec }),
-          ...(why === undefined ? {} : { why }),
-          ...(verifySkill ? { verifySkill } : {}),
-          ...(options.evidence === undefined ? {} : { takesScreenshots: true }),
-          ...(unnoticed.length === 0 ? {} : { unnoticedBreaks: unnoticed }),
-          ...(memory === undefined ? {} : { memory }),
-          ...(agentMemory === undefined ? {} : { agentMemory }),
-          ...(budget === undefined ? {} : { budget }),
-        }),
-        ...(agentMemory === undefined
-          ? {}
-          : { memory: memoryFiles(agentMemoryWithin(agentMemory, budget)) }),
-        ...(guidelines === undefined
-          ? {}
-          : { guidelines: guidelineFiles(guidelines) }),
-        ...(options.evidence === undefined ? {} : { takesScreenshots: true }),
-        ...(budget === undefined ? {} : { skillsBudget: budget.skills }),
-        gitIdentity: await options.gitIdentity(floor.id),
-        signal,
+      const offered = options.handOvers?.offer(work.id, async (kept) => {
+        if (kept.commits.length > 0) {
+          await saveRun({
+            floor,
+            agentId: agent.id,
+            trailer,
+            issue: issue.number,
+            run: kept,
+            signal,
+          });
+        }
       });
+      run = await options.runner
+        .run({
+          floor: {
+            id: floor.id,
+            repository: floor.repository,
+            defaultBranch: floor.defaultBranch,
+            setupCommand: floor.setupCommand,
+          },
+          agent: {
+            id: agent.id,
+            role: agent.role,
+            aiProvider: agent.aiProvider,
+            model: trailer.model,
+            effort: agent.effort,
+          },
+          issue: { number: issue.number, title: issue.title },
+          branch,
+          stage: "qa",
+          prompt: qaPrompt({
+            role,
+            floor,
+            agent: { ...trailer, extraInstructions: agent.extraInstructions },
+            issue,
+            branch,
+            ...(batch === undefined
+              ? {}
+              : {
+                  shared: {
+                    batchId: batch.batchId,
+                    since: baseOf(batch, issue.number) ?? null,
+                  },
+                }),
+            pullRequest: pullRequest.number,
+            round: { number: round, cap: qaRoundCap },
+            ...(handed === undefined ? {} : { handoff: handed.summary }),
+            ...(guidelines === undefined ? {} : { guidelines }),
+            ...(spec === undefined ? {} : { spec }),
+            ...(why === undefined ? {} : { why }),
+            ...(verifySkill ? { verifySkill } : {}),
+            ...(options.evidence === undefined
+              ? {}
+              : { takesScreenshots: true }),
+            ...(unnoticed.length === 0 ? {} : { unnoticedBreaks: unnoticed }),
+            ...(memory === undefined ? {} : { memory }),
+            ...(agentMemory === undefined ? {} : { agentMemory }),
+            ...(budget === undefined ? {} : { budget }),
+          }),
+          ...(agentMemory === undefined
+            ? {}
+            : { memory: memoryFiles(agentMemoryWithin(agentMemory, budget)) }),
+          ...(guidelines === undefined
+            ? {}
+            : { guidelines: guidelineFiles(guidelines) }),
+          ...(options.evidence === undefined ? {} : { takesScreenshots: true }),
+          ...(budget === undefined ? {} : { skillsBudget: budget.skills }),
+          gitIdentity: await options.gitIdentity(floor.id),
+          signal,
+          ...(offered === undefined ? {} : { handOver: offered }),
+        })
+        .finally(() => offered?.close());
+      if (run.handedOver === true) {
+        return await handedOver(floor, agent, issue.number, progress);
+      }
       const push = async () =>
         run === undefined || run.commits.length === 0
           ? undefined

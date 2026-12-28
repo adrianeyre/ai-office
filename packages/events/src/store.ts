@@ -20,6 +20,7 @@ import {
   officeEventSchema,
   subjectOf,
   type EventFilter,
+  type EventType,
   type OfficeEvent,
   type StoredEvent,
 } from "./schema.ts";
@@ -37,6 +38,13 @@ export interface EventHistoryQuery {
   readonly limit?: number | undefined;
 }
 
+/** Whose newest events `latestOfIssues` reads, and of which types. */
+export interface LatestOfIssues {
+  readonly floorId: string;
+  readonly issues: readonly number[];
+  readonly types: readonly EventType[];
+}
+
 /** Where the bus keeps the event log. */
 export interface EventStore {
   /** Appends a (redacted) event; resolves with its id. */
@@ -49,6 +57,11 @@ export interface EventStore {
   ): Promise<StoredEvent[]>;
   /** Stored events matching `query`, newest first. */
   history(query: EventHistoryQuery): Promise<StoredEvent[]>;
+  /**
+   * The newest event of each of `types` about each of a Floor's `issues`:
+   * what a list of issues shows of each, in one read (Issues page PRD).
+   */
+  latestOfIssues(query: LatestOfIssues): Promise<StoredEvent[]>;
   /**
    * Deletes the events that occurred before `before`: retention (PRD §7),
    * the one exception to the log being append-only. Resolves with how many
@@ -163,6 +176,24 @@ export function databaseEventStore(db: Database): EventStore {
       return rows.map(toStored);
     },
 
+    async latestOfIssues({ floorId, issues, types }) {
+      if (issues.length === 0 || types.length === 0) {
+        return [];
+      }
+      const rows = await db
+        .selectDistinctOn([events.issue, events.type], columns)
+        .from(events)
+        .where(
+          and(
+            eq(events.floorId, floorId),
+            inArray(events.issue, [...issues]),
+            inArray(events.type, [...types]),
+          ),
+        )
+        .orderBy(events.issue, events.type, desc(events.id));
+      return rows.map(toStored);
+    },
+
     // The table's trigger refuses deletes, except of events before the
     // cutoff the deleting transaction names (packages/db/src/schema-extras.sql).
     deleteBefore: (before) => deleteEventsBefore(db, before),
@@ -207,6 +238,21 @@ export function memoryEventStore(): EventStore & {
           .reverse()
           .slice(0, limit ?? defaultReadLimit),
       );
+    },
+    latestOfIssues({ floorId, issues, types }) {
+      const latest = new Map<string, StoredEvent>();
+      for (const each of stored) {
+        const subject = subjectOf(each.event);
+        if (
+          subject.floorId === floorId &&
+          subject.issue !== null &&
+          issues.includes(subject.issue) &&
+          types.includes(each.event.type)
+        ) {
+          latest.set(`${String(subject.issue)} ${each.event.type}`, each);
+        }
+      }
+      return Promise.resolve([...latest.values()]);
     },
     deleteBefore(before) {
       const kept = stored.filter(({ occurredAt }) => occurredAt >= before);

@@ -64,6 +64,11 @@ export interface CapacityOptions {
   readonly specSizes?: ForecastsOptions["specSizes"];
   /** The Agents paused at a cap, for which no work starts. */
   readonly pausedAgents?: () => readonly string[];
+  /**
+   * The Agent the Owner chose for a piece of work, if any (Issues page PRD,
+   * FR-806): the Headroom Check never gives it to another.
+   */
+  readonly assignedAgent?: (work: WorkItem) => Promise<string | null>;
   readonly notices: Notices;
   readonly events: EventBus;
   /** Looks for work to start. */
@@ -138,7 +143,11 @@ export function createCapacity(options: CapacityOptions): Capacity {
     workHours,
     headroom,
     headroomCheck: options.headroomCheck,
-    async otherAgent({ floorId, issue, stage }, besides) {
+    async otherAgent(item, besides) {
+      if (((await options.assignedAgent?.(item)) ?? null) !== null) {
+        return null;
+      }
+      const { floorId, issue, stage } = item;
       const active = await work.active();
       // Only one with nothing to do: work never queues behind another's.
       const taken = [

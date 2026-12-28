@@ -335,6 +335,16 @@ import {
 } from "./office/settings.ts";
 
 import {
+  databaseAssignedAgentStore,
+  memoryAssignedAgentStore,
+  type AssignedAgentStore,
+} from "./assigned-agents/store.ts";
+import {
+  databaseIssueCopyStore,
+  memoryIssueCopyStore,
+  type IssueCopyStore,
+} from "./issues/store.ts";
+import {
   databaseBackupStore,
   memoryBackupStore,
   type BackupStore,
@@ -412,6 +422,10 @@ export interface OfficeStores {
   readonly securityAlerts: SecurityAlertStore;
   /** The Request Inbox's issues the Owner adopted or dismissed (FR-358). */
   readonly requestInbox: RequestInboxStore;
+  /** The Agents the Owner chose for issues (Issues page PRD, FR-804). */
+  readonly assignedAgents: AssignedAgentStore;
+  /** AI Office's own copy of each Floor's issues (FR-797). */
+  readonly issueCopy: IssueCopyStore;
   readonly reviewerTrials: ReviewerTrialStore;
   readonly coderTrials: CoderTrialStore;
   /** Each Floor's weekly Bottleneck Reports (FR-626). */
@@ -534,6 +548,8 @@ export const databaseStores = (db: Database): OfficeStores => ({
   newProducts: databaseNewProductStore(db),
   securityAlerts: databaseSecurityAlertStore(db),
   requestInbox: databaseRequestInboxStore(db),
+  assignedAgents: databaseAssignedAgentStore(db),
+  issueCopy: databaseIssueCopyStore(db),
   reviewerTrials: databaseReviewerTrialStore(db),
   coderTrials: databaseCoderTrialStore(db),
   bottleneckReports: databaseBottleneckReportStore(db),
@@ -656,6 +672,8 @@ export function memoryStores(): OfficeStores & {
     newProducts: memoryNewProductStore(),
     securityAlerts: memorySecurityAlertStore(),
     requestInbox: memoryRequestInboxStore(),
+    assignedAgents: memoryAssignedAgentStore(),
+    issueCopy: memoryIssueCopyStore(),
     reviewerTrials: memoryReviewerTrialStore(),
     coderTrials: memoryCoderTrialStore(),
     bottleneckReports: memoryBottleneckReportStore(),
