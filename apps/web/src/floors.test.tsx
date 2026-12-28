@@ -244,6 +244,7 @@ const gatewayKey = (
   tokenCaps: { daily: null, monthly: null },
   aiProviders: null,
   browserAccess: { mode: "off" },
+  lookUpTools: false,
   ...overrides,
 });
 

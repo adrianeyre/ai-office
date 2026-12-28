@@ -84,6 +84,11 @@ export type GatewayCaller =
        * 0013); absent, as the Terminal's is, for off.
        */
       readonly browserAccess?: KeyBrowserAccess;
+      /**
+       * Whether its MCP tools are looked up when there are many (FR-774);
+       * absent, as the Terminal's is, for off.
+       */
+      readonly lookUpTools?: true;
     };
 
 /** How the Gateway tells who is calling. */
@@ -131,7 +136,8 @@ export interface GatewayKeys extends GatewayKeyAuthenticator {
   ): Promise<{ gatewayKey: GatewayKeyInfo; key: string }>;
   /**
    * Sets an Owner tool's key's name, access, whether it is enabled, its
-   * own Token Caps, the AI Providers it may use and its Browser access.
+   * own Token Caps, the AI Providers it may use, its Browser access and
+   * whether it looks tools up.
    */
   update(
     id: string,
@@ -142,6 +148,7 @@ export interface GatewayKeys extends GatewayKeyAuthenticator {
       readonly tokenCaps?: KeyTokenCaps | undefined;
       readonly aiProviders?: KeyAiProviders | undefined;
       readonly browserAccess?: KeyBrowserAccess | undefined;
+      readonly lookUpTools?: boolean | undefined;
     },
   ): Promise<GatewayKeyInfo>;
   /**
@@ -243,6 +250,7 @@ export const gatewayKeyInfo = (key: GatewayKeyRecord): GatewayKeyInfo => ({
   ...(key.browserAccess === undefined
     ? {}
     : { browserAccess: key.browserAccess }),
+  lookUpTools: key.lookUpTools ?? false,
 });
 
 /** Whether a key in use lets a page in a browser use it at all. */
@@ -425,6 +433,9 @@ export function createGatewayKeys(options: GatewayKeysOptions): GatewayKeys {
             ...(found.browserAccess === undefined
               ? {}
               : { browserAccess: found.browserAccess }),
+            ...(found.lookUpTools === true
+              ? { lookUpTools: true as const }
+              : {}),
           };
     },
 

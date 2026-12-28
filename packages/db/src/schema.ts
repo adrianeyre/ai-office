@@ -252,6 +252,11 @@ export const gatewayKeys = pgTable(
      */
     browserAccess: jsonb("browser_access"),
     /**
+     * Whether an Owner tool's key looks its MCP tools up when there are
+     * many (Tool search PRD, FR-774): off until the Owner turns it on.
+     */
+    lookUpTools: boolean("look_up_tools").notNull().default(false),
+    /**
      * Whether an Owner tool's key may use the transcription endpoint
      * (Dictation PRD, FR-742); no key may until the Owner allows it.
      */
@@ -261,6 +266,10 @@ export const gatewayKeys = pgTable(
     check(
       "gateway_keys_browser_access",
       sql`${table.browserAccess} IS NULL OR ${table.kind} = 'owner_tool'`,
+    ),
+    check(
+      "gateway_keys_look_up_tools",
+      sql`NOT ${table.lookUpTools} OR ${table.kind} = 'owner_tool'`,
     ),
     check(
       "gateway_keys_transcription",
@@ -1840,6 +1849,11 @@ export const officeSettings = pgTable(
      * (Capacity and forecasts PRD, FR-235); null for the default, on.
      */
     headroomCheck: boolean("headroom_check"),
+    /**
+     * Whether Agents look their MCP tools up when there are many (Tool
+     * search PRD, FR-774); null for the default, on.
+     */
+    lookUpTools: boolean("look_up_tools"),
     /**
      * Whether Models with no known price may be used while a Spend Cap
      * applies (FR-247); null for the default, no.

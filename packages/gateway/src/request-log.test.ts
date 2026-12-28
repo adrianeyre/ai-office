@@ -62,6 +62,8 @@ describe("databaseRequestLog against Postgres 18", () => {
         issue: 4,
         pullRequest: 7,
         estimatedCostUsd: 0.000231,
+        paidFeature: null,
+        audioSeconds: null,
         keepAlive: false,
         billedByUse: false,
         timeToFirstByteMs: 300,

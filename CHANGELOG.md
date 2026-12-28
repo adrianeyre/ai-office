@@ -1,3 +1,9 @@
+## [2.19.0](https://github.com/adrianeyre/ai-office/compare/v2.18.1...v2.19.0) (2026-12-28)
+
+### Features
+
+* look MCP tools up when there are many ([cfbbb4c](https://github.com/adrianeyre/ai-office/commit/cfbbb4c33251076dd1c650c87fe04eac07fb4427)), closes [#279](https://github.com/adrianeyre/ai-office/issues/279) [#280](https://github.com/adrianeyre/ai-office/issues/280) [#281](https://github.com/adrianeyre/ai-office/issues/281)
+
 ## [2.18.1](https://github.com/adrianeyre/ai-office/compare/v2.18.0...v2.18.1) (2026-12-28)
 
 ### Bug Fixes

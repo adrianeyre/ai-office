@@ -308,6 +308,18 @@ describe("the MCP Servers API", () => {
       expect(await at.mcp.serves(coder.id)).toBe("ask");
       expect((await at.allow(id, coder)).statusCode).toBe(200);
       expect(await at.mcp.serves(coder.id)).toBe("use");
+      // What its tools take, and that so few are given whole (FR-766).
+      const { given, servers } = await at.overview();
+      expect(given).toEqual([
+        {
+          caller: { kind: "agent", id: coder.id },
+          tools: 2,
+          tokens: servers[0]?.toolTokens,
+          given: "whole",
+        },
+      ]);
+      expect(servers[0]?.toolTokens).toBeGreaterThan(0);
+      expect(await at.mcp.looksUp(coder.id)).toBe(false);
 
       const key = await at.apiKey("laptop");
       const laptop = await at.caller("laptop");

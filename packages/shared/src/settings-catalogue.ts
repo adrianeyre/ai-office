@@ -522,6 +522,12 @@ export const officeSettingsCatalogue: readonly CataloguedSetting[] = [
   ),
   on(
     ai,
+    "tool-search",
+    "Tool search",
+    "Whether Agents with many MCP tools look up the ones they need.",
+  ),
+  on(
+    ai,
     "spend-caps",
     "Spend Caps",
     "The most the Office may spend a day and a month on AI Accounts billed by use.",

@@ -102,6 +102,7 @@ const configuration: Configuration = {
     promptCache: defaultPromptCacheSettings,
     tokenCaps: defaultOfficeTokenCaps,
     headroom: { headroomCheck: true },
+    toolSearch: { lookUpTools: true },
     spendCaps: [
       { period: "monthly", amount: 100, currency: "GBP", limitUsd: 125 },
     ],

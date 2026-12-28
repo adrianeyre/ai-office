@@ -603,6 +603,7 @@ export {
   type ProgressSummary,
 } from "./progress/progress.ts";
 export { batchBranch, issueBranch } from "./sandbox/branch.ts";
+export { toolSearchOf } from "./sandbox/tool-search.ts";
 export {
   agentToolOf,
   agentToolSetup,

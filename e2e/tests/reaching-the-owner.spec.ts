@@ -60,7 +60,8 @@ test("Telegram and the Owner's phone are set up on their Connections", async ({
   test.setTimeout(240_000);
   await office.setUp();
   await signIn(page);
-  await page.goto("/general-settings/connections");
+  await page.getByRole("link", { name: "General Settings" }).click();
+  await page.getByRole("link", { name: "Manage Connections" }).click();
   const form = page.getByRole("form", { name: "Add a Connection" });
   await form.getByLabel("Type", { exact: true }).selectOption("telegram");
   await form.getByLabel("Name").fill("My bot");

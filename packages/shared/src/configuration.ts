@@ -114,6 +114,10 @@ import {
   tokenCapsSchema,
 } from "./token-caps.ts";
 import { workHoursSchema } from "./work-hours.ts";
+import {
+  defaultToolSearchSettings,
+  toolSearchSettingsSchema,
+} from "./tool-search.ts";
 
 // Configuration export and import (PRD FR-65): everything the Owner has
 // configured, as one JSON document, without a single credential: the
@@ -397,6 +401,11 @@ export const configurationOfficeSchema = z.strictObject({
    * document exported before it.
    */
   headroom: headroomSettingsSchema.default(defaultHeadroomSettings),
+  /**
+   * Whether tools are looked up when there are many (Tool search PRD,
+   * FR-774); on in a document exported before it.
+   */
+  toolSearch: toolSearchSettingsSchema.default(defaultToolSearchSettings),
   spendCaps: spendCapsSchema,
   /** Whether Models with no known price may be used under them (FR-247). */
   spendUnpricedModels: z.boolean().default(false),

@@ -8,6 +8,7 @@ import {
   gatewayKeyUsageListSchema,
   keyProfileSchema,
   maxBrowserOrigins,
+  toolSearchLabel,
   unlimitedTokenCap,
   type CapPeriod,
   type GatewayKey,
@@ -140,6 +141,8 @@ interface KeyFormValues {
   browserMode: KeyBrowserAccess["mode"];
   /** The origins they may be on, one per line. */
   browserOrigins: string;
+  /** Whether it looks MCP tools up when there are many (FR-774). */
+  lookUpTools: boolean;
 }
 
 /** The key's Browser access, from the form. */
@@ -221,6 +224,7 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
       key.browserAccess.mode === "origins"
         ? key.browserAccess.origins.join("\n")
         : "",
+    lookUpTools: key.lookUpTools,
   });
   const {
     register,
@@ -300,13 +304,17 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
         : {}),
       ...(providersChanged ? { aiProviders: chosenProviders } : {}),
       ...(browserChanged ? { browserAccess: browserAccessFrom(values) } : {}),
+      ...(dirtyFields.lookUpTools === true
+        ? { lookUpTools: values.lookUpTools }
+        : {}),
     });
     const keyChanged =
       dirtyFields.name === true ||
       dirtyFields.access === true ||
       capsChanged ||
       providersChanged ||
-      browserChanged;
+      browserChanged ||
+      dirtyFields.lookUpTools === true;
     const issues = [
       ...(profile.error?.issues ?? []),
       ...(ownerTool && keyChanged ? (changes.error?.issues ?? []) : []),
@@ -567,6 +575,29 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
                 : "Web pages on any origin may use this key from a browser."}{" "}
             {browserMode !== "off" &&
               "The page's scripts can read the key, so keep it for browser apps, with its own limits and AI Providers. Cookies are never accepted in its place."}
+          </p>
+        </fieldset>
+      )}
+      {ownerTool && (
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-sm font-medium">MCP tools</legend>
+          <div className="flex items-center gap-2">
+            <input
+              id={id("look-up-tools")}
+              type="checkbox"
+              className="size-4"
+              aria-describedby={id("look-up-tools-hint")}
+              {...register("lookUpTools")}
+            />
+            <Label htmlFor={id("look-up-tools")}>{toolSearchLabel}</Label>
+          </div>
+          <p
+            id={id("look-up-tools-hint")}
+            className="text-xs text-muted-foreground"
+          >
+            On, a tool allowed many MCP tools is given two in their place: one
+            finds the tools it needs, the other uses them. Leave it off for a
+            tool that searches for itself, as Claude Code does.
           </p>
         </fieldset>
       )}

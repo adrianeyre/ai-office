@@ -56,6 +56,13 @@ export const modelEnvironmentKeys = [
 ] as const;
 
 /**
+ * Whether Claude Code looks its MCP tools up (Tool search PRD, FR-767):
+ * `true` or `false`, as AI Office works out when a session starts. Behind
+ * a gateway it does so only when told to.
+ */
+export const claudeToolSearchKey = "ENABLE_TOOL_SEARCH";
+
+/**
  * The way to models, as Codex reads it: the AI Gateway's OpenAI API
  * (`OPENAI_BASE_URL`), the Agent's Gateway Key, and what each model call
  * is for (FR-42) and its session (FR-37), which Codex's `ai_office` model
@@ -144,6 +151,11 @@ export interface GatewayAccess {
    * one, which waits for nobody. Not told, if absent.
    */
   readonly mcp?: "use" | "ask";
+  /**
+   * Whether its agent tool is to look those tools up, not describe each to
+   * its Model (Tool search PRD), worked out as its session starts.
+   */
+  readonly lookUpTools?: boolean;
 }
 
 /** What a sandbox's model calls are for (FR-42), and their session. */
@@ -227,7 +239,12 @@ export function gatewayModelEnvironment(
     ANTHROPIC_BASE_URL: access.url,
     ANTHROPIC_AUTH_TOKEN: access.key,
     // The same key, by the name its MCP server's headers read it by.
-    ...(access.mcp !== undefined ? { AI_OFFICE_GATEWAY_KEY: access.key } : {}),
+    ...(access.mcp !== undefined
+      ? {
+          AI_OFFICE_GATEWAY_KEY: access.key,
+          [claudeToolSearchKey]: String(access.lookUpTools === true),
+        }
+      : {}),
     // Claude Code's `Name: Value` lines, one per header.
     ANTHROPIC_CUSTOM_HEADERS: Object.entries(attributionHeaders(attribution))
       .map(([name, value]) => `${name}: ${value}`)
@@ -315,6 +332,7 @@ export const sandboxEnvironmentKeys: readonly string[] = [
   ...gitEnvironmentKeys,
   githubTokenKey,
   ...modelEnvironmentKeys,
+  claudeToolSearchKey,
   ...codexEnvironmentKeys,
   ...opencodeEnvironmentKeys,
   ...proxyEnvironmentKeys,
@@ -468,8 +486,8 @@ const ownProxyValue = (key: string, value: string): boolean =>
 
 /**
  * Only the allowed keys of `environment` (and the Floor Secrets named), and
- * only those with a value; the proxy variables only with AI Office's own
- * values.
+ * only those with a value; the proxy variables, and tool search's, only
+ * with AI Office's own values.
  */
 export function allowedEnvironment(
   environment: Readonly<Record<string, string | undefined>>,
@@ -486,7 +504,8 @@ export function allowedEnvironment(
         entry[1] !== undefined &&
         entry[1] !== "" &&
         (!(proxyEnvironmentKeys as readonly string[]).includes(entry[0]) ||
-          ownProxyValue(entry[0], entry[1])),
+          ownProxyValue(entry[0], entry[1])) &&
+        (entry[0] !== claudeToolSearchKey || /^(?:true|false)$/.test(entry[1])),
     ),
   );
 }
