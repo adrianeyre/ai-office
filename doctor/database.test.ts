@@ -445,7 +445,7 @@ describe("under compose", () => {
         if (ready) {
           break;
         }
-        if (tries > 60) {
+        if (tries > 300) {
           throw new Error("Postgres did not start.");
         }
         await new Promise((resolve) => setTimeout(resolve, 500));

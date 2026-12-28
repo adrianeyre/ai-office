@@ -41,7 +41,8 @@ export default defineConfig({
         test: {
           name: "doctor",
           include: ["doctor/**/*.test.ts"],
-          testTimeout: 60_000,
+          // They ask Docker, which may be slow to answer on a busy machine.
+          testTimeout: 300_000,
         },
       },
       {

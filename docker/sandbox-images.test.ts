@@ -19,6 +19,8 @@ import {
 } from "../packages/orchestrator/src/sandbox/images.ts";
 import { meetsMinimum } from "./minimum-version.ts";
 import {
+  briefDirectory,
+  briefSources,
   buildArguments,
   imagesFor,
   imagesToBuild,
@@ -66,6 +68,10 @@ interface ToolLockfile {
   >;
 }
 
+const briefTexts = await Promise.all(
+  briefSources.map((source) => readFile(join(briefDirectory, source), "utf8")),
+);
+
 const images: Image[] = await Promise.all(
   sandboxImageNames.map(async (name) => {
     const dockerfilePath = join(
@@ -90,7 +96,9 @@ const images: Image[] = await Promise.all(
       dockerfile,
       manifest,
       lockfile: JSON.parse(lockfileText) as ToolLockfile,
-      sources: [dockerfile, manifestText, lockfileText].join("\0"),
+      sources: [dockerfile, manifestText, lockfileText, ...briefTexts].join(
+        "\0",
+      ),
       nodeVersion: /^ARG NODE_VERSION=(\S+)$/m.exec(dockerfile)?.[1] ?? "",
       pnpmVersion: manifest.dependencies["pnpm"] ?? "",
     };
@@ -106,18 +114,18 @@ const image = (name: SandboxImageName): Image => {
 
 /**
  * Each image version, with the SHA-256 of the files it was built from: its
- * Dockerfile, package.json and package-lock.json. Changing any of them
+ * Dockerfile, package.json and package-lock.json, and `brief`. Changing any of them
  * means a new version in packages/orchestrator/src/sandbox/images.ts, and
  * its hash here, so no server runs sandboxes from a stale image with the
  * same tag.
  */
 const dockerfileVersions: Record<string, string> = {
-  "ai-office/sandbox-claude:7":
-    "69cd63e42e5b822da4f6db8ee41d1ab56e29ecbad8b1418a3e4817cc32984a6a",
-  "ai-office/sandbox-codex:7":
-    "3acea324ec484e9da647d194995a9189c892bf0a248be3279656f7217ee0324c",
-  "ai-office/sandbox-opencode:7":
-    "2c4cc9bf325a475809f705eadedf575ff06a2b2bc7656f8647973250cb2ebd91",
+  "ai-office/sandbox-claude:8":
+    "30904f17db2b19713ca91189d0aac8d846304014a3791b5551566dd8dfcb7008",
+  "ai-office/sandbox-codex:8":
+    "7873c864d33168d6eba8b48825bf181e28c7b2001e1df5c0b7c2409d1d6bd612",
+  "ai-office/sandbox-opencode:8":
+    "fcf60d29be8e6d576221a5329631aea5be7423e7f43336736ff49d745663ff78",
 };
 
 const skipOrFail = (
@@ -225,6 +233,18 @@ describe.each(images)("the $name sandbox image's Dockerfile", (current) => {
     }
   });
 
+  it("has `brief`, which its agent user cannot change (Brief Output PRD, FR-778)", () => {
+    expect(dockerfile).toContain(
+      "COPY --from=brief --chmod=755 brief.ts shorten.ts /opt/brief/\n",
+    );
+    expect(dockerfile).toContain(
+      "COPY --from=brief --chmod=755 brief /usr/local/bin/brief\n",
+    );
+    expect(dockerfile.indexOf("COPY --from=brief")).toBeLessThan(
+      dockerfile.indexOf("USER "),
+    );
+  });
+
   it("runs no shell construct POSIX sh lacks, so hadolint's ShellCheck faults none (SC3011)", () => {
     // hadolint's ShellCheck read the here-string (`<<<`) that checked gh's
     // SHA-256 as POSIX sh, SHELL notwithstanding: SC3011.
@@ -273,7 +293,7 @@ describe.each(images)("the $name sandbox image's Dockerfile", (current) => {
     ).toBeDefined();
     expect(
       hash,
-      `The Dockerfile, package.json or package-lock.json changed: give ${tag} a new version, and record ${hash} for it`,
+      `The Dockerfile, package.json, package-lock.json or docker/brief changed: give ${tag} a new version, and record ${hash} for it`,
     ).toBe(dockerfileVersions[tag]);
   });
 });
@@ -338,6 +358,8 @@ describe("pnpm sandbox:build", () => {
         "AGENT_UID=1017",
         "--build-arg",
         "AGENT_GID=1019",
+        "--build-context",
+        `brief=${briefDirectory}`,
         sandboxImageSpecs[name].directory,
       ]);
     }
@@ -361,6 +383,8 @@ describe("pnpm sandbox:build", () => {
       "AGENT_UID=1000",
       "--build-arg",
       "AGENT_GID=1000",
+      "--build-context",
+      `brief=${briefDirectory}`,
       join(import.meta.dirname, "sandbox-claude"),
     ]);
     for (const name of sandboxImageNames) {
@@ -505,6 +529,31 @@ describe.each(images)("with Docker, the $name image", (current) => {
       expect(gh).toMatch(/^gh version /);
       expect(pnpm).toBe(current.pnpmVersion);
       expect(node).toBe(`v${current.nodeVersion}`);
+
+      // `brief`, as sandboxes run: read-only, with /tmp a volume.
+      const brief = await run(
+        "docker",
+        [
+          "run",
+          "--rm",
+          "--read-only",
+          "--tmpfs",
+          "/tmp",
+          "--env",
+          "NODE_OPTIONS=--no-warnings",
+          "--entrypoint",
+          "sh",
+          current.tag,
+          "-c",
+          `brief -c 'seq 1 5000; echo "$NODE_OPTIONS"; exit 7'; echo "code $?"; wc -l /tmp/brief-*/output.txt; test -w /opt/brief/brief.ts || echo "not writable"`,
+        ],
+        { timeout: 120_000 },
+      );
+      expect(brief.stdout).toContain("[brief: 4,901 lines left out]");
+      expect(brief.stdout).toContain("--no-warnings\n[brief: 5,001 lines");
+      expect(brief.stdout).toMatch(
+        /\ncode 7\n5001 \/tmp\/brief-\w+\/output\.txt\nnot writable\n$/,
+      );
     },
   );
 });

@@ -51,7 +51,7 @@ describe("Skill mounts", () => {
     sandbox({ GH_TOKEN: "read-only" }, "Codex", []);
     expect(dockerOptions).toEqual([
       {
-        imageName: "ai-office/sandbox-codex:7",
+        imageName: "ai-office/sandbox-codex:8",
         env: { GH_TOKEN: "read-only" },
         mounts: [
           {
@@ -63,7 +63,7 @@ describe("Skill mounts", () => {
         network: "ai-office-sandboxes",
       },
       {
-        imageName: "ai-office/sandbox-codex:7",
+        imageName: "ai-office/sandbox-codex:8",
         env: { GH_TOKEN: "read-only" },
         network: "ai-office-sandboxes",
       },
