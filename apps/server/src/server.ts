@@ -1364,6 +1364,9 @@ export async function startOffice(
   // Each Floor's Hooks (Guidelines PRD, FR-118 to FR-120; ADR 0016): on the
   // events the Owner chose, an Agent follows a Skill in one model call
   // through the AI Gateway, as that Agent, and its answer is posted.
+  // A Hook a webhook starts needs nothing else before it can be turned on
+  // (Webhook Hooks PRD, FR-755).
+  paidFeatures.register("webhook_hooks", {});
   const hookRunner = createHookRunner({
     floors: stores.floors,
     agents: stores.agents,
@@ -1374,6 +1377,8 @@ export async function startOffice(
     skills: floorSkills,
     models,
     notices,
+    paidFeatures,
+    publicUrl: config.publicUrl,
     defaultModels: () => aiProviders.defaultModels(),
     redactor,
     // A Hook's run leaves the Owner's work its Agents (FR-176).

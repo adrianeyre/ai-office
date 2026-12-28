@@ -749,6 +749,7 @@ const notPutBack: readonly string[] = [
   "PATCH /api/runners/:id",
   "PATCH /api/skills/:skillId",
   "PUT /api/floors/:floorId/hooks/:id",
+  "PUT /api/floors/:floorId/hooks/:id/webhook",
   "PUT /api/floors/:floorId/team/:role",
   "PUT /api/memory/office",
   "PUT /api/floors/:floorId/grilling-sessions/:sessionId/issues",

@@ -8,6 +8,7 @@ import {
   maxHookFilters,
   maxHookRunsPerHour,
   type HookInputRequest,
+  hookWebhookInputSchema,
 } from "./hooks.ts";
 
 // A Hook as the Owner makes it (Guidelines, Specs and Hooks PRD, FR-118 to
@@ -147,6 +148,48 @@ describe("a Hook as the Owner makes it", () => {
     expect(problemsOf({ ...migrationCheck, shell: "rm -rf /" })).not.toEqual(
       [],
     );
+  });
+});
+
+describe("a Hook a webhook starts (Webhook Hooks PRD, FR-747, FR-749, FR-750)", () => {
+  it("takes no filters, and no Stage", () => {
+    const webhook = { ...migrationCheck, trigger: "webhook" };
+    expect(problemsOf({ ...webhook, filePatterns: [] })).toEqual([]);
+    expect(problemsOf({ ...webhook, filePatterns: ["**/*.sql"] })).toHaveLength(
+      1,
+    );
+    expect(
+      problemsOf({ ...webhook, filePatterns: [], labels: ["db"] }),
+    ).toHaveLength(1);
+    expect(
+      problemsOf({ ...webhook, filePatterns: [], stage: "needs-qa" }),
+    ).toHaveLength(1);
+  });
+
+  it("names a header, in lower case, and where its secret comes from", () => {
+    const made = { from: "made" };
+    expect(
+      hookWebhookInputSchema.parse({
+        header: " X-Hub-Signature-256 ",
+        secret: made,
+      }),
+    ).toEqual({ header: "x-hub-signature-256", secret: made });
+    for (const header of ["", "x signature", "x-signature:", "x\r\ny", "é"]) {
+      expect(
+        hookWebhookInputSchema.safeParse({ header, secret: made }).success,
+      ).toBe(false);
+    }
+    for (const secret of [
+      undefined,
+      "a-secret-given-as-text",
+      { from: "owner" },
+      { from: "owner", value: "short" },
+      { from: "made", value: "a-secret-it-would-not-use" },
+    ]) {
+      expect(
+        hookWebhookInputSchema.safeParse({ header: "x-a", secret }).success,
+      ).toBe(false);
+    }
   });
 });
 

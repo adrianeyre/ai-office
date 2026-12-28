@@ -12,6 +12,7 @@ import {
   refreshTokenContext,
 } from "@ai-office/gateway";
 import {
+  hookWebhookSecretContext,
   outboundProxyPasswordContext,
   serviceTokenContext,
   webhookSecretContext,
@@ -148,6 +149,12 @@ export const sealedColumns: readonly SealedColumn[] = [
     key: "id",
     column: "value",
     context: floorSecretValueContext,
+  },
+  {
+    table: "hook_webhooks",
+    key: "hook_id",
+    column: "secret",
+    context: hookWebhookSecretContext,
   },
   {
     table: "service_tokens",

@@ -38,4 +38,35 @@ Test files, for short:
 
 ## Webhook Hooks
 
+Test files, for short:
+
+- **WH**: `packages/orchestrator/src/hooks/webhooks.test.ts`, every case in
+  memory and on PostgreSQL
+- **WP**: `packages/orchestrator/src/hooks/webhooks.pen-test.test.ts`
+- **WR**: `apps/server/src/hooks/webhook-routes.pen-test.test.ts`, on the
+  real app
+- **WS**: `packages/shared/src/hooks.test.ts`
+- **WW**: `apps/web/src/hook-webhook.test.tsx`
+- **WE**: `e2e/tests/webhook-hooks.spec.ts`
+- **WC**: `packages/orchestrator/src/configuration/configuration.test.ts`
+
+| Criterion | Held by |
+| --- | --- |
+| #274 AC1 | WH "a signature", each form; WR "rightly signed is answered 202…", "unsigned, wrongly signed, signed twice, altered or in another header is refused"; WS "names a header, in lower case, and where its secret comes from" |
+| #274 AC2 | WR "is checked before its body is read as anything: broken JSON unsigned is only unsigned" |
+| #274 AC3 | WH "starts nothing more for the same signature within 24 hours, however it is written", "starts one run of the same delivery sent twice at once" |
+| #274 AC4 | WR "over 64 KB is refused, however well signed; 64 KB is not", "guessed at or forged too often is refused for a while, from that sender only", "in a flood is refused past the sender's bound, signed or not", "that never finishes is hung up on" |
+| #274 AC5 | WR "to an unknown address, an off Hook, or while Webhook Hooks are off is answered alike"; WH "is the same as no address at all while it, its Floor or Webhook Hooks are off" |
+| #274 AC6 | WP and WR |
+| #274 AC7 | `packages/db/src/migrations-upgrade.test.ts`, which compares the migrated schema with `schema.sql` |
+| #275 AC1 | WP "cannot close its markers, nor reach the instructions", "holding a credential gives the Model none of it, nor half of one at the cut", "is cut at 20,000 characters, saying so", "asks for a merge in vain: the run has no tools, and its answer is only kept" |
+| #275 AC2 | WH "runs its Hook once for a right signature, and keeps the answer with one info Notice", "raises one Notice an hour at most, which says how many runs it covers" |
+| #275 AC3 | WP "asks for a merge in vain: the run has no tools, and its answer is only kept" |
+| #275 AC4 | WW; WE, with axe in light and dark, and at 360 px; WP "is in no event, no Notice and not in the card" |
+| #275 AC5 | [Hooks a webhook runs](../guide/reaching-the-owner.md#hooks-a-webhook-runs) |
+
+A configuration export holds no address and no secret, and an imported Hook
+cannot be started until it is given one: WC "is exported without its address
+or secret, and imported with neither, so nothing starts it".
+
 ## Skill Proposals

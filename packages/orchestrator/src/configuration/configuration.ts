@@ -1470,7 +1470,12 @@ export function createConfiguration(
                 trigger: added.trigger,
               });
             },
-            `Its Skill /${hook.skillName} is looked for when it runs.`,
+            `Its Skill /${hook.skillName} is looked for when it runs.${
+              // No export holds an address or a secret (ADR 0044).
+              hook.trigger === "webhook"
+                ? " No webhook starts it until you give it a secret in the Hooks card, where its new address is."
+                : ""
+            }`,
           );
           continue;
         }

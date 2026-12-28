@@ -102,6 +102,7 @@ import {
   createReleases,
   noBackupDatabase,
   createHooksAdmin,
+  createHookWebhooks,
   floorChatSkills,
   createRepositoryMemoryShelf,
   createSharedMemory,
@@ -269,6 +270,7 @@ import { directChatUsageOf } from "./direct-chats/usage.ts";
 import { registerGuidelineRoutes } from "./guidelines/routes.ts";
 import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
+import { registerHookWebhookRoutes } from "./hooks/webhook-routes.ts";
 import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
 import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
 import { registerCoderTrialRoutes } from "./coder-trials/routes.ts";
@@ -1343,6 +1345,69 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         now,
       }),
   });
+  const timeZone = async () => (await officeSettings.ownerProfile()).timeZone;
+  const paidFeatures =
+    options.paidFeatures ??
+    createPaidFeatures({
+      store: stores.paidFeatures,
+      notices,
+      events,
+      timeZone,
+      usdPer: usdPerIn(async () =>
+        officeRate(
+          await officeSettings.currencySettings(),
+          options.exchangeRates ?? {
+            current: () => Promise.resolve(undefined),
+          },
+        ),
+      ),
+      publicUrl: officeUrl,
+      now,
+    });
+  const hookRunner =
+    options.hookRunner ??
+    createHookRunner({
+      floors: stores.floors,
+      agents: stores.agents,
+      roles: stores.roles,
+      store: stores.hooks,
+      events,
+      ...(options.github === undefined ? {} : { github: options.github }),
+      skills: floorSkills,
+      models: options.models ?? noModels,
+      notices,
+      paidFeatures,
+      publicUrl: officeUrl,
+      defaultModels,
+      ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
+      now,
+    });
+  const hookWebhooks = createHookWebhooks({
+    store: stores.hooks,
+    floors: stores.floors,
+    encryptor: options.auth.encryptor,
+    runner: hookRunner,
+    paidFeatures,
+    ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
+    publicUrl: officeUrl,
+    now,
+    onError: (error) => {
+      options.logger.warn(
+        { err: error },
+        "Something of a Hook's webhook failed.",
+      );
+    },
+  });
+  const forgetRefusedSenders = await registerHookWebhookRoutes(app, {
+    webhooks: hookWebhooks,
+    now,
+  });
+  // What was refused while they were off is let in once they are on.
+  paidFeatures.onSwitch((feature) => {
+    if (feature === "webhook_hooks") {
+      forgetRefusedSenders();
+    }
+  });
   // Each Floor's Hooks (FR-121, ADR 0016): made and changed only by the
   // Owner, in the Floor admin's Hooks card.
   registerHookRoutes(app, {
@@ -1352,31 +1417,15 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       roles: stores.roles,
       store: stores.hooks,
       skills: floorSkills,
-      runner:
-        options.hookRunner ??
-        createHookRunner({
-          floors: stores.floors,
-          agents: stores.agents,
-          roles: stores.roles,
-          store: stores.hooks,
-          events,
-          ...(options.github === undefined ? {} : { github: options.github }),
-          skills: floorSkills,
-          models: options.models ?? noModels,
-          notices,
-          defaultModels,
-          ...(options.redactor === undefined
-            ? {}
-            : { redactor: options.redactor }),
-          now,
-        }),
+      runner: hookRunner,
+      webhooks: hookWebhooks,
       events,
       now,
     }),
+    onWebhookSet: forgetRefusedSenders,
   });
   // Each Floor's Recurring Goals (FR-136, ADR 0018): made and changed only
   // by the Owner, in the Floor admin's Recurring Goals card.
-  const timeZone = async () => (await officeSettings.ownerProfile()).timeZone;
   registerOfficeSearchRoutes(app, {
     search:
       options.officeSearch ??
@@ -1782,24 +1831,6 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       now,
     }),
   });
-  const paidFeatures =
-    options.paidFeatures ??
-    createPaidFeatures({
-      store: stores.paidFeatures,
-      notices,
-      events,
-      timeZone,
-      usdPer: usdPerIn(async () =>
-        officeRate(
-          await officeSettings.currencySettings(),
-          options.exchangeRates ?? {
-            current: () => Promise.resolve(undefined),
-          },
-        ),
-      ),
-      publicUrl: officeUrl,
-      now,
-    });
   // Spend Caps and what was spent against them (Capacity and forecasts
   // PRD, FR-249).
   registerSpendCapRoutes(app, {
