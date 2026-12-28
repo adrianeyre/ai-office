@@ -1,3 +1,19 @@
+## [2.18.0](https://github.com/adrianeyre/ai-office/compare/v2.17.0...v2.18.0) (2026-12-28)
+
+### Features
+
+* Exploratory QA ([#244](https://github.com/adrianeyre/ai-office/issues/244)) ([7261717](https://github.com/adrianeyre/ai-office/commit/72617176c6f59d6203ec842639ce8ff38ab0b9eb))
+* Flaky Test Quarantine ([#238](https://github.com/adrianeyre/ai-office/issues/238)) ([703524d](https://github.com/adrianeyre/ai-office/commit/703524d14e5c0837295649700e3d98d83f0e097b))
+* Regression Budgets for bundle size, accessibility and page speed ([#237](https://github.com/adrianeyre/ai-office/issues/237)) ([a386195](https://github.com/adrianeyre/ai-office/commit/a386195f757e5c6df6c514e444f97f0d3c947cf3))
+* Risk Score, and merging automatically up to it ([#218](https://github.com/adrianeyre/ai-office/issues/218) to [#220](https://github.com/adrianeyre/ai-office/issues/220)) ([eaa5e49](https://github.com/adrianeyre/ai-office/commit/eaa5e4932da116544a4e741280b92092a5b8868a))
+* settings and tables for Test Strength, Risk Score and the quality gates ([6295b34](https://github.com/adrianeyre/ai-office/commit/6295b346ee233a34a91b92aa93ba1439b06759be))
+* Test Strength, measured with Planted Breaks ([#213](https://github.com/adrianeyre/ai-office/issues/213) to [#217](https://github.com/adrianeyre/ai-office/issues/217)) ([960a500](https://github.com/adrianeyre/ai-office/commit/960a500019d9d07fe5fc6f7bdfb8243ac48f553c))
+
+### Bug Fixes
+
+* let the look back's button wrap on a phone, and record what holds each criterion ([2fcb88e](https://github.com/adrianeyre/ai-office/commit/2fcb88e99d4370da433efc1c6de3685c5e601e34))
+* the pen-test seed's Floors may have any Merge Policy ([cc9177e](https://github.com/adrianeyre/ai-office/commit/cc9177ef75cd6ba3df00b1eb4162166238619990))
+
 ## [2.17.0](https://github.com/adrianeyre/ai-office/compare/v2.16.0...v2.17.0) (2026-12-27)
 
 ### Features
