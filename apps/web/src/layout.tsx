@@ -16,6 +16,7 @@ import {
   ChartColumn,
   ChevronsLeft,
   ChevronsRight,
+  CircleDot,
   ClipboardList,
   GitBranch,
   GripVertical,
@@ -63,6 +64,7 @@ const navigation: readonly {
   to:
     | "/"
     | "/overview"
+    | "/issues"
     | "/notices"
     | "/activity"
     | "/terminal"
@@ -80,6 +82,7 @@ const navigation: readonly {
 }[] = [
   { to: "/", label: "Office", icon: Building2 },
   { to: "/overview", label: "Overview", icon: Radar },
+  { to: "/issues", label: "Issues", icon: CircleDot },
   { to: "/notices", label: "Notices", icon: ClipboardList },
   { to: "/activity", label: "Activity", icon: Activity },
   { to: "/terminal", label: "Terminal", icon: SquareTerminal },

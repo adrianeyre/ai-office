@@ -1,4 +1,5 @@
 import {
+  issuesPath,
   mcpAccessActions,
   mergeActions,
   openDecisionPath,
@@ -20,6 +21,7 @@ import { cn, selectClass } from "@/lib/utils.ts";
 import { FoundNotice } from "./found-in-search.tsx";
 import { postJson, readApiError } from "./api.ts";
 import { AgentLink } from "./agent-link.tsx";
+import { AppLink } from "./app-link.tsx";
 import { floorQuery, floorsQuery } from "./floors.ts";
 import { OpenPreview, PreviewApprovalWarning } from "./preview.tsx";
 import { usePhoneView } from "./phone-view.ts";
@@ -515,6 +517,14 @@ export function NoticeBoardPage({
             <option value={floorId}>{unlistedFloor?.name ?? floorId}</option>
           )}
         </select>
+        {floorId !== undefined && !unlisted && (
+          <AppLink
+            href={issuesPath({ floorId })}
+            className="text-sm pointer-coarse:min-h-11"
+          >
+            Issues of this Floor
+          </AppLink>
+        )}
       </div>
       {isError && (
         <p role="alert" className="text-sm text-destructive">

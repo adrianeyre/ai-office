@@ -333,6 +333,19 @@ export interface IssuesPlace {
     { readonly floorId: string; readonly issue: number } | undefined;
 }
 
+/**
+ * A value as the web app's router reads it back: one that reads as
+ * something other than text, such as the label "1.0", in quotes.
+ */
+const asText = (value: string): string => {
+  try {
+    JSON.parse(value);
+    return JSON.stringify(value);
+  } catch {
+    return value;
+  }
+};
+
 /** The address of the page as `place` has it. */
 export function issuesPath(place: IssuesPlace = {}): string {
   const query = new URLSearchParams();
@@ -342,15 +355,18 @@ export function issuesPath(place: IssuesPlace = {}): string {
       query.set(key, String(value));
     }
   };
-  put("floor", place.floorId);
-  put("q", filters.text);
+  put("floor", place.floorId === undefined ? undefined : asText(place.floorId));
+  put("q", filters.text === undefined ? undefined : asText(filters.text));
   put("state", filters.state);
   put("stage", filters.stage);
   put("agent", filters.agent);
-  put("label", filters.label);
+  put("label", filters.label === undefined ? undefined : asText(filters.label));
   put("size", filters.size);
   put("batch", filters.batch);
-  put("by", filters.openedBy);
+  put(
+    "by",
+    filters.openedBy === undefined ? undefined : asText(filters.openedBy),
+  );
   put("sort", place.sort);
   if (place.sort !== undefined && place.descending === true) {
     query.set("down", "1");
