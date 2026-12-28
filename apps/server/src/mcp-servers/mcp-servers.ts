@@ -5,6 +5,7 @@ import {
   createMcpClient,
   createMcpConnections,
   createMcpServers,
+  createMcpToolSearch,
   withAccessRequests,
   type GatewayKeys,
   type McpAccessQuestion,
@@ -13,10 +14,14 @@ import {
   type McpCallsOptions,
   type McpServers,
   type McpServerStore,
+  type McpToolSearcher,
 } from "@ai-office/gateway";
 import {
   NoticeError,
   NoticeOutdatedError,
+  type DefaultModels,
+  modelOf,
+  toolSearchOf,
   type Notices,
   type OfficeStores,
 } from "@ai-office/orchestrator";
@@ -59,6 +64,20 @@ export interface OfficeMcpOptions {
   /** Where AI Office is reached (PUBLIC_URL). */
   readonly publicUrl: string;
   readonly screen?: McpCallsOptions["screen"];
+  /**
+   * Whether Agents look tools up when there are many (Tool search PRD,
+   * FR-774), and in how large a context window; without it, none does.
+   */
+  readonly toolSearch?: {
+    readonly on: () => Promise<boolean>;
+    /** The Agents as they work now: each with its AI Provider and Model. */
+    readonly agents: Pick<OfficeStores["agents"], "list">;
+    readonly defaultModels: () => Promise<DefaultModels>;
+    readonly contextWindow: (
+      aiProvider: string,
+      model: string,
+    ) => Promise<number | null>;
+  };
   readonly redactor?: Redactor;
   readonly version?: string;
   readonly now?: () => Date;
@@ -76,6 +95,11 @@ export interface OfficeMcp {
    * it can do neither, as while there is no server.
    */
   serves(agentId: string): Promise<"use" | "ask" | null>;
+  /**
+   * Whether an Agent's session starting now is to look its tools up with
+   * its agent tool's own search (Tool search PRD, FR-767, FR-768).
+   */
+  looksUp(agentId: string): Promise<boolean>;
   /**
    * Refuses the calls a stop left waiting (FR-295), then checks the servers
    * regularly, until the function it gives is called.
@@ -216,6 +240,44 @@ export function createOfficeMcp(options: OfficeMcpOptions): OfficeMcp {
     ];
   };
 
+  /** How each caller's tools may be looked up, read once for them all. */
+  const searchers = async (): Promise<
+    (caller: McpCallerRef) => McpToolSearcher | undefined
+  > => {
+    const { toolSearch } = options;
+    const [keys, on, floors] = await Promise.all([
+      options.gatewayKeys.list(),
+      toolSearch?.on() ?? false,
+      toolSearch === undefined ? [] : stores.floors.list(),
+    ]);
+    const known = new Map<string, McpToolSearcher>(
+      keys.map(({ id, lookUpTools }) => [
+        mcpCallerKey({ kind: "key", id }),
+        // Its client's Model is not known until it calls one.
+        { search: "gateway", on: lookUpTools === true },
+      ]),
+    );
+    if (toolSearch !== undefined) {
+      const [defaults, ...teams] = await Promise.all([
+        toolSearch.defaultModels(),
+        ...floors.map(({ id }) => toolSearch.agents.list(id)),
+      ]);
+      await Promise.all(
+        teams.flat().map(async (agent) => {
+          const { id, aiProvider } = agent;
+          const model = modelOf(agent, defaults) ?? "";
+          known.set(mcpCallerKey({ kind: "agent", id }), {
+            search: toolSearchOf(aiProvider, model),
+            on,
+            contextWindow:
+              (await toolSearch.contextWindow(aiProvider, model)) ?? undefined,
+          });
+        }),
+      );
+    }
+    return (caller) => known.get(mcpCallerKey(caller));
+  };
+
   /** Takes a Notice off the board; one already gone is gone. */
   const close = async (id: string): Promise<void> => {
     try {
@@ -266,6 +328,7 @@ export function createOfficeMcp(options: OfficeMcpOptions): OfficeMcp {
     client,
     events,
     callers,
+    searchers,
     notices: {
       async raise({ title, action, href }) {
         const notice = await notices.raise({
@@ -346,7 +409,12 @@ export function createOfficeMcp(options: OfficeMcpOptions): OfficeMcp {
     ...shared,
   });
 
-  const calls = withAccessRequests(serverCalls, requests);
+  // For a caller whose agent tool has no search of its own, the Gateway's.
+  const toolSearch = createMcpToolSearch({
+    calls: serverCalls,
+    searcher: async (caller) => (await searchers())(caller),
+  });
+  const calls = withAccessRequests(toolSearch.calls, requests);
 
   /** Who is answering, as a call's record keeps it. */
   const whoOf = (
@@ -473,6 +541,14 @@ export function createOfficeMcp(options: OfficeMcpOptions): OfficeMcp {
         : open.some(({ id }) => allowed.includes(id))
           ? "use"
           : "ask";
+    },
+    async looksUp(agentId) {
+      const ref: McpCallerRef = { kind: "agent", id: agentId };
+      const [searcherOf, { given }] = await Promise.all([
+        searchers(),
+        toolSearch.given(ref),
+      ]);
+      return searcherOf(ref)?.search === "own" && given === "looked_up";
     },
     async start() {
       await calls.recover().catch((error: unknown) => {

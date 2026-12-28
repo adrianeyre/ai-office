@@ -1,4 +1,8 @@
-import { defaultKeyProfile, type GatewayKey } from "@ai-office/shared";
+import {
+  defaultKeyProfile,
+  toolSearchLabel,
+  type GatewayKey,
+} from "@ai-office/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -35,6 +39,7 @@ const toolKey: GatewayKey = {
   tokenCaps: { daily: null, monthly: null },
   aiProviders: null,
   browserAccess: { mode: "off" },
+  lookUpTools: false,
 };
 
 const agentKey: GatewayKey = {
@@ -446,6 +451,20 @@ describe("API Key Management", () => {
     ]);
     const ada = await keyCard("Ada");
     expect(ada.queryByLabelText("Any origin")).toBeNull();
+  });
+
+  it("has a tool's key look its MCP tools up only once it is turned on, and never an Agent's (FR-774)", async () => {
+    const { sent } = stubServer();
+    renderPage();
+    const codex = await keyCard("Codex");
+    const form = within(codex.getByRole("form", { name: "Codex's settings" }));
+    const box = form.getByLabelText<HTMLInputElement>(toolSearchLabel);
+    expect(box.checked).toBe(false);
+    await userEvent.click(box);
+    await userEvent.click(form.getByRole("button", { name: "Save Codex" }));
+    expect(await form.findByRole("status")).toBeDefined();
+    expect(sent.map(({ body }) => body)).toEqual([{ lookUpTools: true }]);
+    expect((await keyCard("Ada")).queryByLabelText(toolSearchLabel)).toBeNull();
   });
 
   it("disables and enables a tool's key, but never an Agent's", async () => {

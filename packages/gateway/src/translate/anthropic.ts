@@ -209,7 +209,11 @@ export const messagesRequestSchema = z.strictObject({
   model: z.string().min(1),
   max_tokens: z.number().int().positive(),
   messages: z.array(
-    z.object({ role: z.enum(["user", "assistant"]), content: messageContent }),
+    // Claude Code says what has changed since in a system message.
+    z.object({
+      role: z.enum(["user", "assistant", "system"]),
+      content: messageContent,
+    }),
   ),
   system: z.union([z.string(), z.array(textBlock)]).optional(),
   tools: z
@@ -259,5 +263,7 @@ export const messagesRequestSchema = z.strictObject({
   metadata: z.object({ user_id: z.string().optional() }).optional(),
   cache_control: cacheControl,
   service_tier: z.string().optional(),
+  /** How the AI Provider trims a long conversation: Claude's own. */
+  context_management: z.unknown().optional(),
 });
 export type MessagesRequest = z.infer<typeof messagesRequestSchema>;

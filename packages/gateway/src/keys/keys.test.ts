@@ -143,6 +143,7 @@ const cases: Case[] = [
         revokedAt: null,
         access: "proxy",
         enabled: true,
+        lookUpTools: false,
       });
       const stored = await store.get(gatewayKey.id);
       expect(stored?.keyHash).toBe(hashGatewayKey(key));

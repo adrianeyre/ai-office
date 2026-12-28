@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { ownerProofShape } from "./auth.ts";
 import { ownerUrl } from "./internal-hosts.ts";
+import { toolsGivenAs } from "./tool-search.ts";
 import {
   mcpAdvancedInputSchema,
   mcpShownAdvancedSchema,
@@ -660,6 +661,11 @@ export const mcpServerSchema = z.object({
     off: z.number().int(),
     review: z.number().int(),
   }),
+  /**
+   * About how many tokens describing its tools that are not off takes
+   * (Tool search PRD, FR-766).
+   */
+  toolTokens: z.number().int().nonnegative(),
   /** For FR-291's warning: what its usable tools do. */
   reads: z.boolean(),
   actsWithoutAsking: z.boolean(),
@@ -684,10 +690,23 @@ export const mcpCallerSchema = mcpCallerRefSchema.extend({
 });
 export type McpCaller = z.infer<typeof mcpCallerSchema>;
 
+/** What a caller's tools take, and how it is given them (FR-766). */
+export const mcpGivenSchema = z.object({
+  caller: mcpCallerRefSchema,
+  /** How many tools it may use, of every server it is allowed. */
+  tools: z.number().int().nonnegative(),
+  /** About how many tokens describing them all takes. */
+  tokens: z.number().int().nonnegative(),
+  given: z.enum(toolsGivenAs),
+});
+export type McpGiven = z.infer<typeof mcpGivenSchema>;
+
 /** `GET /api/mcp-servers`: everything the map and the table show. */
 export const mcpOverviewSchema = z.object({
   servers: z.array(mcpServerSchema),
   callers: z.array(mcpCallerSchema),
+  /** What each caller allowed a server is given (Tool search PRD, FR-766). */
+  given: z.array(mcpGivenSchema),
   /** The exact callback address to register an OAuth app with (FR-278). */
   callbackUrl: z.string(),
 });

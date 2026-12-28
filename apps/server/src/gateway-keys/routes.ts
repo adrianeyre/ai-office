@@ -55,6 +55,7 @@ export const gatewayKeyBody = (key: GatewayKeyInfo): GatewayKey => ({
   tokenCaps: key.tokenCaps ?? noTokenCaps,
   aiProviders: key.aiProviders ?? null,
   browserAccess: key.browserAccess ?? noBrowserAccess,
+  lookUpTools: key.lookUpTools ?? false,
 });
 
 /** Answers a `GatewayKeyError` with its status; anything else is rethrown. */

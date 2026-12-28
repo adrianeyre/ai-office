@@ -16,6 +16,7 @@ import { RequestBodiesCard } from "./request-bodies-card.tsx";
 import { RetriesCard } from "./retries-card.tsx";
 import { SpendCapsCard } from "./spend-caps.tsx";
 import { TokenCapsCard } from "./token-caps.tsx";
+import { ToolSearchCard } from "./tool-search-card.tsx";
 import { UsageThrottlingCard } from "./usage-throttling-card.tsx";
 
 // AI Settings (PRD FR-65, §6.8): the AI Accounts the AI Gateway serves from,
@@ -93,6 +94,9 @@ export function AiSettingsPage({
       </SettingsPlace>
       <SettingsPlace id="headroom-check">
         <HeadroomCheckCard />
+      </SettingsPlace>
+      <SettingsPlace id="tool-search">
+        <ToolSearchCard />
       </SettingsPlace>
       <SettingsPlace id="spend-caps">
         <SpendCapsCard />

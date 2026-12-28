@@ -39,6 +39,7 @@ const ownerToolKey = (name: string, id: string): GatewayKey => ({
   tokenCaps: { daily: null, monthly: null },
   aiProviders: null,
   browserAccess: { mode: "off" },
+  lookUpTools: false,
 });
 
 const adaKey: GatewayKey = {
@@ -57,6 +58,7 @@ const adaKey: GatewayKey = {
   tokenCaps: { daily: null, monthly: null },
   aiProviders: null,
   browserAccess: { mode: "off" },
+  lookUpTools: false,
 };
 
 const session = {

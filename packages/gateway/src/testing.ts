@@ -14,6 +14,12 @@ export {
   type ProxiedRequest,
 } from "./test-support.ts";
 export { readFixture, type Fixture };
+export {
+  startScriptedModel,
+  type ScriptedAct,
+  type ScriptedCall,
+  type ScriptedModel,
+} from "./testing/scripted-model.ts";
 
 /** A recorded model list from `fixtures/models/`, such as `xai.json`. */
 export const modelListFixture = (name: string): Promise<Fixture> =>

@@ -207,6 +207,7 @@ export const putBackPages: Readonly<Record<PutBackPage, Page>> = {
     settings: (body) => objectOf(body)["caps"],
   },
   headroomCheck: whole("/api/office/headroom-check"),
+  toolSearch: whole("/api/office/tool-search"),
   officeSpendCaps: spendCaps(
     () => "/api/office/spend-caps",
     () => null,

@@ -293,12 +293,17 @@ export function registerMcpEndpoint(
         return reply.send(
           complete({
             ...uncached,
-            tools: tools.map(({ readOnly, ...tool }) => ({
-              ...tool,
-              ...(readOnly === null
-                ? {}
-                : { annotations: { readOnlyHint: readOnly } }),
-            })),
+            tools: tools.map(
+              ({ readOnly, name, title, description, inputSchema }) => ({
+                name,
+                ...(title === undefined ? {} : { title }),
+                description,
+                inputSchema,
+                ...(readOnly === null
+                  ? {}
+                  : { annotations: { readOnlyHint: readOnly } }),
+              }),
+            ),
           }),
         );
       }

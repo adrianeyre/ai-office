@@ -124,12 +124,19 @@ export const gatewayKeySchema = z.object({
    * Management.
    */
   browserAccess: keyBrowserAccessSchema.default(noBrowserAccess),
+  /**
+   * Whether an Owner tool's key looks its MCP tools up when there are many
+   * (Tool search PRD, FR-774): off, since a client may have a search of its
+   * own. Set in API Key Management.
+   */
+  lookUpTools: z.boolean().default(false),
 });
 
 /**
  * The body of `PATCH /api/gateway-keys/:keyId`: an Owner tool's key's
  * name, access, whether it is enabled, its own Token Caps, the AI
- * Providers it may use and its Browser access. A change after which the key signs in
+ * Providers it may use, its Browser access and whether it looks tools up.
+ * A change after which the key signs in
  * where it did not (UI access given, or a UI key enabled again) needs a
  * fresh proof of the Owner (A1-3).
  */
@@ -141,6 +148,7 @@ export const gatewayKeyUpdateRequestSchema = z
     tokenCaps: keyTokenCapsSchema,
     aiProviders: keyAiProvidersSchema,
     browserAccess: keyBrowserAccessSchema,
+    lookUpTools: z.boolean(),
   })
   .partial()
   .extend(ownerProofShape)
@@ -152,16 +160,18 @@ export const gatewayKeyUpdateRequestSchema = z
       tokenCaps,
       aiProviders: allowed,
       browserAccess,
+      lookUpTools,
     }) =>
       name !== undefined ||
       access !== undefined ||
       enabled !== undefined ||
       tokenCaps !== undefined ||
       allowed !== undefined ||
-      browserAccess !== undefined,
+      browserAccess !== undefined ||
+      lookUpTools !== undefined,
     {
       error:
-        "Change the name, the access, whether it is enabled, its Token Caps, its AI Providers or its browser access.",
+        "Change the name, the access, whether it is enabled, its Token Caps, its AI Providers, its browser access or whether it looks tools up.",
     },
   );
 export type GatewayKeyUpdateRequest = z.infer<

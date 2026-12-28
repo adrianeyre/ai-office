@@ -101,6 +101,7 @@ describe("upgrading a database from the previous release", () => {
           "0026_migration_campaigns.sql",
           "0027_runners.sql",
           "0028_test_strength_risk_score_and_quality.sql",
+          "0029_tool_search.sql",
         ],
       });
 
