@@ -200,6 +200,11 @@ export const floorSettingsSchema = z.object({
   previewCommand: previewCommandSchema,
   /** The port the Start command serves on; null until it is set. */
   previewPort: previewPortSchema,
+  /**
+   * Whether Agents are given its commands through `brief`, which shows what
+   * matters of a long output (Brief Output PRD, FR-786).
+   */
+  briefOutput: z.boolean(),
   mergePolicy: z.enum(mergePolicies, {
     error: "The Merge Policy is send_to_me, auto_merge_up_to or auto_merge.",
   }),
@@ -397,6 +402,7 @@ export const defaultFloorSettings = {
   testCommand: "",
   previewCommand: "",
   previewPort: null,
+  briefOutput: false,
   mergePolicy: "send_to_me",
   ...defaultQualitySettings,
   roundCap: defaultRoundCap,

@@ -44,6 +44,7 @@ const floorOf = (id: string, name: string) => ({
   mergeWatch: true,
   previewCommand: "",
   previewPort: null,
+  briefOutput: false,
   ownerOnlyPaths: [],
   changedLinesLimit: null,
   tokenCaps: { daily: null, monthly: null },

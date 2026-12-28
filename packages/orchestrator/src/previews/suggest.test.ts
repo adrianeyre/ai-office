@@ -64,6 +64,7 @@ describe("the Manager's suggestion", () => {
     expect(await stores.floors.get("web-shop")).toMatchObject({
       previewCommand: "",
       previewPort: null,
+      briefOutput: false,
     });
   });
 

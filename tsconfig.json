@@ -11,6 +11,8 @@
     "eslint.config.js",
     "vitest.config.ts",
     "docker/**/*.ts",
+    "doctor.js",
+    "doctor/**/*.ts",
     "test/**/*.ts",
     "site/build.ts",
     "site/seo.ts",

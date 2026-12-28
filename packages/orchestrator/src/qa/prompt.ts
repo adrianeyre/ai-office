@@ -1,5 +1,9 @@
 import {
-  command,
+  briefLines,
+  setupLine,
+  testCommandText,
+} from "../brief-output/prompt.ts";
+import {
   commitRules,
   quotedIn,
   roleLines,
@@ -54,6 +58,8 @@ export interface QaPromptInput {
     readonly defaultBranch: string;
     readonly setupCommand: string;
     readonly testCommand: string;
+    /** Whether its commands are given through `brief` (FR-785). */
+    readonly briefOutput?: boolean;
   };
   readonly agent: TrailerAgent & { readonly extraInstructions: string };
   /**
@@ -186,7 +192,6 @@ export const verifySkillLines: readonly string[] = [
 export function qaPrompt(input: QaPromptInput): string {
   const { floor, agent, issue, branch, round, role } = input;
   const number = String(issue.number);
-  const setup = floor.setupCommand.trim();
   const test = floor.testCommand.trim();
   const extra = agent.extraInstructions.trim();
   const breaks = input.unnoticedBreaks ?? [];
@@ -233,7 +238,7 @@ export function qaPrompt(input: QaPromptInput): string {
     "",
     test === ""
       ? "1. The repository names no test command: find its tests and checks, and run them."
-      : `1. Run the tests:${command(test)}`,
+      : `1. Run the tests:${testCommandText(floor)}`,
     ...roleLines(role),
     ...(input.takesScreenshots === true
       ? qaScreenshotLines({
@@ -247,9 +252,8 @@ export function qaPrompt(input: QaPromptInput): string {
     "",
     `- You are on the pull request's branch, \`${branch}\`, made from \`${floor.defaultBranch}\`. Stay on it.`,
     ...(input.shared === undefined ? [] : sharedBranchLines(input.shared)),
-    setup === ""
-      ? "- The repository has no setup command."
-      : `- The setup command has already run:${command(setup)}`,
+    setupLine(floor),
+    ...briefLines(floor),
     repositoryAgentFilesNote,
     "- Commit the tests you add. Work that is not committed is lost.",
     "- AI Office pushes your branch. Never push, open a pull request or merge, and never change Git's remotes, author or committer.",

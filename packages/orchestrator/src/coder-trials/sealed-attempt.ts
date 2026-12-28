@@ -193,7 +193,10 @@ export const createSealedAttempts =
         branch,
         prompt: coderPrompt({
           role,
-          floor,
+          floor: {
+            ...floor,
+            briefOutput: setup.briefOutput ?? floor.briefOutput,
+          },
           agent: {
             name: agent.name,
             role: agent.role,

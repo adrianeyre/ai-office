@@ -1,0 +1,723 @@
+=== RUN   TestCart0Line0
+    cart00_test.go:6: pricing line 0
+--- PASS: TestCart0Line0 (0.00s)
+=== RUN   TestCart0Line1
+    cart00_test.go:10: pricing line 1
+--- PASS: TestCart0Line1 (0.00s)
+=== RUN   TestCart0Line2
+    cart00_test.go:14: pricing line 2
+--- PASS: TestCart0Line2 (0.00s)
+=== RUN   TestCart0Line3
+    cart00_test.go:18: pricing line 3
+--- PASS: TestCart0Line3 (0.00s)
+=== RUN   TestCart0Line4
+    cart00_test.go:22: pricing line 4
+--- PASS: TestCart0Line4 (0.00s)
+=== RUN   TestCart0Line5
+    cart00_test.go:26: pricing line 5
+--- PASS: TestCart0Line5 (0.00s)
+=== RUN   TestCart0Line6
+    cart00_test.go:30: pricing line 6
+--- PASS: TestCart0Line6 (0.00s)
+=== RUN   TestCart0Line7
+    cart00_test.go:34: pricing line 7
+--- PASS: TestCart0Line7 (0.00s)
+=== RUN   TestCart0Line8
+    cart00_test.go:38: pricing line 8
+--- PASS: TestCart0Line8 (0.00s)
+=== RUN   TestCart0Line9
+    cart00_test.go:42: pricing line 9
+--- PASS: TestCart0Line9 (0.00s)
+=== RUN   TestCart0Line10
+    cart00_test.go:46: pricing line 10
+--- PASS: TestCart0Line10 (0.00s)
+=== RUN   TestCart0Line11
+    cart00_test.go:50: pricing line 11
+--- PASS: TestCart0Line11 (0.00s)
+=== RUN   TestCart1Line0
+    cart01_test.go:6: pricing line 0
+--- PASS: TestCart1Line0 (0.00s)
+=== RUN   TestCart1Line1
+    cart01_test.go:10: pricing line 1
+--- PASS: TestCart1Line1 (0.00s)
+=== RUN   TestCart1Line2
+    cart01_test.go:14: pricing line 2
+--- PASS: TestCart1Line2 (0.00s)
+=== RUN   TestCart1Line3
+    cart01_test.go:18: pricing line 3
+--- PASS: TestCart1Line3 (0.00s)
+=== RUN   TestCart1Line4
+    cart01_test.go:22: pricing line 4
+--- PASS: TestCart1Line4 (0.00s)
+=== RUN   TestCart1Line5
+    cart01_test.go:26: pricing line 5
+--- PASS: TestCart1Line5 (0.00s)
+=== RUN   TestCart1Line6
+    cart01_test.go:30: pricing line 6
+--- PASS: TestCart1Line6 (0.00s)
+=== RUN   TestCart1Line7
+    cart01_test.go:34: pricing line 7
+--- PASS: TestCart1Line7 (0.00s)
+=== RUN   TestCart1Line8
+    cart01_test.go:38: pricing line 8
+--- PASS: TestCart1Line8 (0.00s)
+=== RUN   TestCart1Line9
+    cart01_test.go:42: pricing line 9
+--- PASS: TestCart1Line9 (0.00s)
+=== RUN   TestCart1Line10
+    cart01_test.go:46: pricing line 10
+--- PASS: TestCart1Line10 (0.00s)
+=== RUN   TestCart1Line11
+    cart01_test.go:50: pricing line 11
+--- PASS: TestCart1Line11 (0.00s)
+=== RUN   TestCart2Line0
+    cart02_test.go:6: pricing line 0
+--- PASS: TestCart2Line0 (0.00s)
+=== RUN   TestCart2Line1
+    cart02_test.go:10: pricing line 1
+--- PASS: TestCart2Line1 (0.00s)
+=== RUN   TestCart2Line2
+    cart02_test.go:14: pricing line 2
+--- PASS: TestCart2Line2 (0.00s)
+=== RUN   TestCart2Line3
+    cart02_test.go:18: pricing line 3
+--- PASS: TestCart2Line3 (0.00s)
+=== RUN   TestCart2Line4
+    cart02_test.go:22: pricing line 4
+--- PASS: TestCart2Line4 (0.00s)
+=== RUN   TestCart2Line5
+    cart02_test.go:26: pricing line 5
+--- PASS: TestCart2Line5 (0.00s)
+=== RUN   TestCart2Line6
+    cart02_test.go:30: pricing line 6
+--- PASS: TestCart2Line6 (0.00s)
+=== RUN   TestCart2Line7
+    cart02_test.go:34: pricing line 7
+--- PASS: TestCart2Line7 (0.00s)
+=== RUN   TestCart2Line8
+    cart02_test.go:38: pricing line 8
+--- PASS: TestCart2Line8 (0.00s)
+=== RUN   TestCart2Line9
+    cart02_test.go:42: pricing line 9
+--- PASS: TestCart2Line9 (0.00s)
+=== RUN   TestCart2Line10
+    cart02_test.go:46: pricing line 10
+--- PASS: TestCart2Line10 (0.00s)
+=== RUN   TestCart2Line11
+    cart02_test.go:50: pricing line 11
+--- PASS: TestCart2Line11 (0.00s)
+=== RUN   TestCart3Line0
+    cart03_test.go:6: pricing line 0
+--- PASS: TestCart3Line0 (0.00s)
+=== RUN   TestCart3Line1
+    cart03_test.go:10: pricing line 1
+--- PASS: TestCart3Line1 (0.00s)
+=== RUN   TestCart3Line2
+    cart03_test.go:14: pricing line 2
+--- PASS: TestCart3Line2 (0.00s)
+=== RUN   TestCart3Line3
+    cart03_test.go:18: pricing line 3
+--- PASS: TestCart3Line3 (0.00s)
+=== RUN   TestCart3Line4
+    cart03_test.go:22: pricing line 4
+--- PASS: TestCart3Line4 (0.00s)
+=== RUN   TestCart3Line5
+    cart03_test.go:26: pricing line 5
+--- PASS: TestCart3Line5 (0.00s)
+=== RUN   TestCart3Line6
+    cart03_test.go:30: pricing line 6
+--- PASS: TestCart3Line6 (0.00s)
+=== RUN   TestCart3Line7
+    cart03_test.go:34: pricing line 7
+--- PASS: TestCart3Line7 (0.00s)
+=== RUN   TestCart3Line8
+    cart03_test.go:38: pricing line 8
+--- PASS: TestCart3Line8 (0.00s)
+=== RUN   TestCart3Line9
+    cart03_test.go:42: pricing line 9
+--- PASS: TestCart3Line9 (0.00s)
+=== RUN   TestCart3Line10
+    cart03_test.go:46: pricing line 10
+--- PASS: TestCart3Line10 (0.00s)
+=== RUN   TestCart3Line11
+    cart03_test.go:50: pricing line 11
+--- PASS: TestCart3Line11 (0.00s)
+=== RUN   TestCart4Line0
+    cart04_test.go:6: pricing line 0
+--- PASS: TestCart4Line0 (0.00s)
+=== RUN   TestCart4Line1
+    cart04_test.go:10: pricing line 1
+--- PASS: TestCart4Line1 (0.00s)
+=== RUN   TestCart4Line2
+    cart04_test.go:14: pricing line 2
+--- PASS: TestCart4Line2 (0.00s)
+=== RUN   TestCart4Line3
+    cart04_test.go:18: pricing line 3
+--- PASS: TestCart4Line3 (0.00s)
+=== RUN   TestCart4Line4
+    cart04_test.go:22: pricing line 4
+--- PASS: TestCart4Line4 (0.00s)
+=== RUN   TestCart4Line5
+    cart04_test.go:26: pricing line 5
+--- PASS: TestCart4Line5 (0.00s)
+=== RUN   TestCart4Line6
+    cart04_test.go:30: pricing line 6
+--- PASS: TestCart4Line6 (0.00s)
+=== RUN   TestCart4Line7
+    cart04_test.go:34: pricing line 7
+--- PASS: TestCart4Line7 (0.00s)
+=== RUN   TestCart4Line8
+    cart04_test.go:38: pricing line 8
+--- PASS: TestCart4Line8 (0.00s)
+=== RUN   TestCart4Line9
+    cart04_test.go:42: pricing line 9
+--- PASS: TestCart4Line9 (0.00s)
+=== RUN   TestCart4Line10
+    cart04_test.go:46: pricing line 10
+--- PASS: TestCart4Line10 (0.00s)
+=== RUN   TestCart4Line11
+    cart04_test.go:50: pricing line 11
+--- PASS: TestCart4Line11 (0.00s)
+=== RUN   TestCart5Line0
+    cart05_test.go:6: pricing line 0
+--- PASS: TestCart5Line0 (0.00s)
+=== RUN   TestCart5Line1
+    cart05_test.go:10: pricing line 1
+--- PASS: TestCart5Line1 (0.00s)
+=== RUN   TestCart5Line2
+    cart05_test.go:14: pricing line 2
+--- PASS: TestCart5Line2 (0.00s)
+=== RUN   TestCart5Line3
+    cart05_test.go:18: pricing line 3
+--- PASS: TestCart5Line3 (0.00s)
+=== RUN   TestCart5Line4
+    cart05_test.go:22: pricing line 4
+--- PASS: TestCart5Line4 (0.00s)
+=== RUN   TestCart5Line5
+    cart05_test.go:26: pricing line 5
+--- PASS: TestCart5Line5 (0.00s)
+=== RUN   TestCart5Line6
+    cart05_test.go:30: pricing line 6
+--- PASS: TestCart5Line6 (0.00s)
+=== RUN   TestCart5Line7
+    cart05_test.go:34: pricing line 7
+--- PASS: TestCart5Line7 (0.00s)
+=== RUN   TestCart5Line8
+    cart05_test.go:38: pricing line 8
+--- PASS: TestCart5Line8 (0.00s)
+=== RUN   TestCart5Line9
+    cart05_test.go:42: pricing line 9
+--- PASS: TestCart5Line9 (0.00s)
+=== RUN   TestCart5Line10
+    cart05_test.go:46: pricing line 10
+--- PASS: TestCart5Line10 (0.00s)
+=== RUN   TestCart5Line11
+    cart05_test.go:50: pricing line 11
+--- PASS: TestCart5Line11 (0.00s)
+=== RUN   TestCart6Line0
+    cart06_test.go:6: pricing line 0
+--- PASS: TestCart6Line0 (0.00s)
+=== RUN   TestCart6Line1
+    cart06_test.go:10: pricing line 1
+--- PASS: TestCart6Line1 (0.00s)
+=== RUN   TestCart6Line2
+    cart06_test.go:14: pricing line 2
+--- PASS: TestCart6Line2 (0.00s)
+=== RUN   TestCart6Line3
+    cart06_test.go:18: pricing line 3
+--- PASS: TestCart6Line3 (0.00s)
+=== RUN   TestCart6Line4
+    cart06_test.go:22: pricing line 4
+--- PASS: TestCart6Line4 (0.00s)
+=== RUN   TestCart6Line5
+    cart06_test.go:26: pricing line 5
+--- PASS: TestCart6Line5 (0.00s)
+=== RUN   TestCart6Line6
+    cart06_test.go:30: pricing line 6
+--- PASS: TestCart6Line6 (0.00s)
+=== RUN   TestCart6Line7
+    cart06_test.go:34: pricing line 7
+--- PASS: TestCart6Line7 (0.00s)
+=== RUN   TestCart6Line8
+    cart06_test.go:38: pricing line 8
+--- PASS: TestCart6Line8 (0.00s)
+=== RUN   TestCart6Line9
+    cart06_test.go:42: pricing line 9
+--- PASS: TestCart6Line9 (0.00s)
+=== RUN   TestCart6Line10
+    cart06_test.go:46: pricing line 10
+--- PASS: TestCart6Line10 (0.00s)
+=== RUN   TestCart6Line11
+    cart06_test.go:50: pricing line 11
+--- PASS: TestCart6Line11 (0.00s)
+=== RUN   TestCart7Line0
+    cart07_test.go:6: pricing line 0
+--- PASS: TestCart7Line0 (0.00s)
+=== RUN   TestCart7Line1
+    cart07_test.go:10: pricing line 1
+--- PASS: TestCart7Line1 (0.00s)
+=== RUN   TestCart7Line2
+    cart07_test.go:14: pricing line 2
+--- PASS: TestCart7Line2 (0.00s)
+=== RUN   TestCart7Line3
+    cart07_test.go:18: pricing line 3
+--- PASS: TestCart7Line3 (0.00s)
+=== RUN   TestCart7Line4
+    cart07_test.go:22: pricing line 4
+--- PASS: TestCart7Line4 (0.00s)
+=== RUN   TestCart7Line5
+    cart07_test.go:26: pricing line 5
+--- PASS: TestCart7Line5 (0.00s)
+=== RUN   TestCart7Line6
+    cart07_test.go:30: pricing line 6
+--- PASS: TestCart7Line6 (0.00s)
+=== RUN   TestCart7Line7
+    cart07_test.go:34: pricing line 7
+--- PASS: TestCart7Line7 (0.00s)
+=== RUN   TestCart7Line8
+    cart07_test.go:38: pricing line 8
+--- PASS: TestCart7Line8 (0.00s)
+=== RUN   TestCart7Line9
+    cart07_test.go:42: pricing line 9
+--- PASS: TestCart7Line9 (0.00s)
+=== RUN   TestCart7Line10
+    cart07_test.go:46: pricing line 10
+--- PASS: TestCart7Line10 (0.00s)
+=== RUN   TestCart7Line11
+    cart07_test.go:50: pricing line 11
+--- PASS: TestCart7Line11 (0.00s)
+=== RUN   TestCart8Line0
+    cart08_test.go:6: pricing line 0
+--- PASS: TestCart8Line0 (0.00s)
+=== RUN   TestCart8Line1
+    cart08_test.go:10: pricing line 1
+--- PASS: TestCart8Line1 (0.00s)
+=== RUN   TestCart8Line2
+    cart08_test.go:14: pricing line 2
+--- PASS: TestCart8Line2 (0.00s)
+=== RUN   TestCart8Line3
+    cart08_test.go:18: pricing line 3
+--- PASS: TestCart8Line3 (0.00s)
+=== RUN   TestCart8Line4
+    cart08_test.go:22: pricing line 4
+--- PASS: TestCart8Line4 (0.00s)
+=== RUN   TestCart8Line5
+    cart08_test.go:26: pricing line 5
+--- PASS: TestCart8Line5 (0.00s)
+=== RUN   TestCart8Line6
+    cart08_test.go:30: pricing line 6
+--- PASS: TestCart8Line6 (0.00s)
+=== RUN   TestCart8Line7
+    cart08_test.go:34: pricing line 7
+--- PASS: TestCart8Line7 (0.00s)
+=== RUN   TestCart8Line8
+    cart08_test.go:38: pricing line 8
+--- PASS: TestCart8Line8 (0.00s)
+=== RUN   TestCart8Line9
+    cart08_test.go:42: pricing line 9
+--- PASS: TestCart8Line9 (0.00s)
+=== RUN   TestCart8Line10
+    cart08_test.go:46: pricing line 10
+--- PASS: TestCart8Line10 (0.00s)
+=== RUN   TestCart8Line11
+    cart08_test.go:50: pricing line 11
+--- PASS: TestCart8Line11 (0.00s)
+=== RUN   TestCart9Line0
+    cart09_test.go:6: pricing line 0
+--- PASS: TestCart9Line0 (0.00s)
+=== RUN   TestCart9Line1
+    cart09_test.go:10: pricing line 1
+--- PASS: TestCart9Line1 (0.00s)
+=== RUN   TestCart9Line2
+    cart09_test.go:14: pricing line 2
+--- PASS: TestCart9Line2 (0.00s)
+=== RUN   TestCart9Line3
+    cart09_test.go:18: pricing line 3
+--- PASS: TestCart9Line3 (0.00s)
+=== RUN   TestAddsVatToABasket
+    cart09_test.go:23: gross = 100, want 120
+--- FAIL: TestAddsVatToABasket (0.00s)
+=== RUN   TestCart9Line5
+    cart09_test.go:28: pricing line 5
+--- PASS: TestCart9Line5 (0.00s)
+=== RUN   TestCart9Line6
+    cart09_test.go:32: pricing line 6
+--- PASS: TestCart9Line6 (0.00s)
+=== RUN   TestCart9Line7
+    cart09_test.go:36: pricing line 7
+--- PASS: TestCart9Line7 (0.00s)
+=== RUN   TestCart9Line8
+    cart09_test.go:40: pricing line 8
+--- PASS: TestCart9Line8 (0.00s)
+=== RUN   TestCart9Line9
+    cart09_test.go:44: pricing line 9
+--- PASS: TestCart9Line9 (0.00s)
+=== RUN   TestCart9Line10
+    cart09_test.go:48: pricing line 10
+--- PASS: TestCart9Line10 (0.00s)
+=== RUN   TestCart9Line11
+    cart09_test.go:52: pricing line 11
+--- PASS: TestCart9Line11 (0.00s)
+=== RUN   TestCart10Line0
+    cart10_test.go:6: pricing line 0
+--- PASS: TestCart10Line0 (0.00s)
+=== RUN   TestCart10Line1
+    cart10_test.go:10: pricing line 1
+--- PASS: TestCart10Line1 (0.00s)
+=== RUN   TestCart10Line2
+    cart10_test.go:14: pricing line 2
+--- PASS: TestCart10Line2 (0.00s)
+=== RUN   TestCart10Line3
+    cart10_test.go:18: pricing line 3
+--- PASS: TestCart10Line3 (0.00s)
+=== RUN   TestCart10Line4
+    cart10_test.go:22: pricing line 4
+--- PASS: TestCart10Line4 (0.00s)
+=== RUN   TestCart10Line5
+    cart10_test.go:26: pricing line 5
+--- PASS: TestCart10Line5 (0.00s)
+=== RUN   TestCart10Line6
+    cart10_test.go:30: pricing line 6
+--- PASS: TestCart10Line6 (0.00s)
+=== RUN   TestCart10Line7
+    cart10_test.go:34: pricing line 7
+--- PASS: TestCart10Line7 (0.00s)
+=== RUN   TestCart10Line8
+    cart10_test.go:38: pricing line 8
+--- PASS: TestCart10Line8 (0.00s)
+=== RUN   TestCart10Line9
+    cart10_test.go:42: pricing line 9
+--- PASS: TestCart10Line9 (0.00s)
+=== RUN   TestCart10Line10
+    cart10_test.go:46: pricing line 10
+--- PASS: TestCart10Line10 (0.00s)
+=== RUN   TestCart10Line11
+    cart10_test.go:50: pricing line 11
+--- PASS: TestCart10Line11 (0.00s)
+=== RUN   TestCart11Line0
+    cart11_test.go:6: pricing line 0
+--- PASS: TestCart11Line0 (0.00s)
+=== RUN   TestCart11Line1
+    cart11_test.go:10: pricing line 1
+--- PASS: TestCart11Line1 (0.00s)
+=== RUN   TestCart11Line2
+    cart11_test.go:14: pricing line 2
+--- PASS: TestCart11Line2 (0.00s)
+=== RUN   TestCart11Line3
+    cart11_test.go:18: pricing line 3
+--- PASS: TestCart11Line3 (0.00s)
+=== RUN   TestCart11Line4
+    cart11_test.go:22: pricing line 4
+--- PASS: TestCart11Line4 (0.00s)
+=== RUN   TestCart11Line5
+    cart11_test.go:26: pricing line 5
+--- PASS: TestCart11Line5 (0.00s)
+=== RUN   TestCart11Line6
+    cart11_test.go:30: pricing line 6
+--- PASS: TestCart11Line6 (0.00s)
+=== RUN   TestCart11Line7
+    cart11_test.go:34: pricing line 7
+--- PASS: TestCart11Line7 (0.00s)
+=== RUN   TestCart11Line8
+    cart11_test.go:38: pricing line 8
+--- PASS: TestCart11Line8 (0.00s)
+=== RUN   TestCart11Line9
+    cart11_test.go:42: pricing line 9
+--- PASS: TestCart11Line9 (0.00s)
+=== RUN   TestCart11Line10
+    cart11_test.go:46: pricing line 10
+--- PASS: TestCart11Line10 (0.00s)
+=== RUN   TestCart11Line11
+    cart11_test.go:50: pricing line 11
+--- PASS: TestCart11Line11 (0.00s)
+=== RUN   TestCart12Line0
+    cart12_test.go:6: pricing line 0
+--- PASS: TestCart12Line0 (0.00s)
+=== RUN   TestCart12Line1
+    cart12_test.go:10: pricing line 1
+--- PASS: TestCart12Line1 (0.00s)
+=== RUN   TestCart12Line2
+    cart12_test.go:14: pricing line 2
+--- PASS: TestCart12Line2 (0.00s)
+=== RUN   TestCart12Line3
+    cart12_test.go:18: pricing line 3
+--- PASS: TestCart12Line3 (0.00s)
+=== RUN   TestCart12Line4
+    cart12_test.go:22: pricing line 4
+--- PASS: TestCart12Line4 (0.00s)
+=== RUN   TestCart12Line5
+    cart12_test.go:26: pricing line 5
+--- PASS: TestCart12Line5 (0.00s)
+=== RUN   TestCart12Line6
+    cart12_test.go:30: pricing line 6
+--- PASS: TestCart12Line6 (0.00s)
+=== RUN   TestCart12Line7
+    cart12_test.go:34: pricing line 7
+--- PASS: TestCart12Line7 (0.00s)
+=== RUN   TestCart12Line8
+    cart12_test.go:38: pricing line 8
+--- PASS: TestCart12Line8 (0.00s)
+=== RUN   TestCart12Line9
+    cart12_test.go:42: pricing line 9
+--- PASS: TestCart12Line9 (0.00s)
+=== RUN   TestCart12Line10
+    cart12_test.go:46: pricing line 10
+--- PASS: TestCart12Line10 (0.00s)
+=== RUN   TestCart12Line11
+    cart12_test.go:50: pricing line 11
+--- PASS: TestCart12Line11 (0.00s)
+=== RUN   TestCart13Line0
+    cart13_test.go:6: pricing line 0
+--- PASS: TestCart13Line0 (0.00s)
+=== RUN   TestCart13Line1
+    cart13_test.go:10: pricing line 1
+--- PASS: TestCart13Line1 (0.00s)
+=== RUN   TestCart13Line2
+    cart13_test.go:14: pricing line 2
+--- PASS: TestCart13Line2 (0.00s)
+=== RUN   TestCart13Line3
+    cart13_test.go:18: pricing line 3
+--- PASS: TestCart13Line3 (0.00s)
+=== RUN   TestCart13Line4
+    cart13_test.go:22: pricing line 4
+--- PASS: TestCart13Line4 (0.00s)
+=== RUN   TestCart13Line5
+    cart13_test.go:26: pricing line 5
+--- PASS: TestCart13Line5 (0.00s)
+=== RUN   TestCart13Line6
+    cart13_test.go:30: pricing line 6
+--- PASS: TestCart13Line6 (0.00s)
+=== RUN   TestCart13Line7
+    cart13_test.go:34: pricing line 7
+--- PASS: TestCart13Line7 (0.00s)
+=== RUN   TestCart13Line8
+    cart13_test.go:38: pricing line 8
+--- PASS: TestCart13Line8 (0.00s)
+=== RUN   TestCart13Line9
+    cart13_test.go:42: pricing line 9
+--- PASS: TestCart13Line9 (0.00s)
+=== RUN   TestCart13Line10
+    cart13_test.go:46: pricing line 10
+--- PASS: TestCart13Line10 (0.00s)
+=== RUN   TestCart13Line11
+    cart13_test.go:50: pricing line 11
+--- PASS: TestCart13Line11 (0.00s)
+=== RUN   TestCart14Line0
+    cart14_test.go:6: pricing line 0
+--- PASS: TestCart14Line0 (0.00s)
+=== RUN   TestCart14Line1
+    cart14_test.go:10: pricing line 1
+--- PASS: TestCart14Line1 (0.00s)
+=== RUN   TestCart14Line2
+    cart14_test.go:14: pricing line 2
+--- PASS: TestCart14Line2 (0.00s)
+=== RUN   TestCart14Line3
+    cart14_test.go:18: pricing line 3
+--- PASS: TestCart14Line3 (0.00s)
+=== RUN   TestCart14Line4
+    cart14_test.go:22: pricing line 4
+--- PASS: TestCart14Line4 (0.00s)
+=== RUN   TestCart14Line5
+    cart14_test.go:26: pricing line 5
+--- PASS: TestCart14Line5 (0.00s)
+=== RUN   TestCart14Line6
+    cart14_test.go:30: pricing line 6
+--- PASS: TestCart14Line6 (0.00s)
+=== RUN   TestCart14Line7
+    cart14_test.go:34: pricing line 7
+--- PASS: TestCart14Line7 (0.00s)
+=== RUN   TestCart14Line8
+    cart14_test.go:38: pricing line 8
+--- PASS: TestCart14Line8 (0.00s)
+=== RUN   TestCart14Line9
+    cart14_test.go:42: pricing line 9
+--- PASS: TestCart14Line9 (0.00s)
+=== RUN   TestCart14Line10
+    cart14_test.go:46: pricing line 10
+--- PASS: TestCart14Line10 (0.00s)
+=== RUN   TestCart14Line11
+    cart14_test.go:50: pricing line 11
+--- PASS: TestCart14Line11 (0.00s)
+=== RUN   TestCart15Line0
+    cart15_test.go:6: pricing line 0
+--- PASS: TestCart15Line0 (0.00s)
+=== RUN   TestCart15Line1
+    cart15_test.go:10: pricing line 1
+--- PASS: TestCart15Line1 (0.00s)
+=== RUN   TestCart15Line2
+    cart15_test.go:14: pricing line 2
+--- PASS: TestCart15Line2 (0.00s)
+=== RUN   TestCart15Line3
+    cart15_test.go:18: pricing line 3
+--- PASS: TestCart15Line3 (0.00s)
+=== RUN   TestCart15Line4
+    cart15_test.go:22: pricing line 4
+--- PASS: TestCart15Line4 (0.00s)
+=== RUN   TestCart15Line5
+    cart15_test.go:26: pricing line 5
+--- PASS: TestCart15Line5 (0.00s)
+=== RUN   TestCart15Line6
+    cart15_test.go:30: pricing line 6
+--- PASS: TestCart15Line6 (0.00s)
+=== RUN   TestCart15Line7
+    cart15_test.go:34: pricing line 7
+--- PASS: TestCart15Line7 (0.00s)
+=== RUN   TestCart15Line8
+    cart15_test.go:38: pricing line 8
+--- PASS: TestCart15Line8 (0.00s)
+=== RUN   TestCart15Line9
+    cart15_test.go:42: pricing line 9
+--- PASS: TestCart15Line9 (0.00s)
+=== RUN   TestCart15Line10
+    cart15_test.go:46: pricing line 10
+--- PASS: TestCart15Line10 (0.00s)
+=== RUN   TestCart15Line11
+    cart15_test.go:50: pricing line 11
+--- PASS: TestCart15Line11 (0.00s)
+=== RUN   TestCart16Line0
+    cart16_test.go:6: pricing line 0
+--- PASS: TestCart16Line0 (0.00s)
+=== RUN   TestCart16Line1
+    cart16_test.go:10: pricing line 1
+--- PASS: TestCart16Line1 (0.00s)
+=== RUN   TestCart16Line2
+    cart16_test.go:14: pricing line 2
+--- PASS: TestCart16Line2 (0.00s)
+=== RUN   TestCart16Line3
+    cart16_test.go:18: pricing line 3
+--- PASS: TestCart16Line3 (0.00s)
+=== RUN   TestCart16Line4
+    cart16_test.go:22: pricing line 4
+--- PASS: TestCart16Line4 (0.00s)
+=== RUN   TestCart16Line5
+    cart16_test.go:26: pricing line 5
+--- PASS: TestCart16Line5 (0.00s)
+=== RUN   TestCart16Line6
+    cart16_test.go:30: pricing line 6
+--- PASS: TestCart16Line6 (0.00s)
+=== RUN   TestCart16Line7
+    cart16_test.go:34: pricing line 7
+--- PASS: TestCart16Line7 (0.00s)
+=== RUN   TestCart16Line8
+    cart16_test.go:38: pricing line 8
+--- PASS: TestCart16Line8 (0.00s)
+=== RUN   TestCart16Line9
+    cart16_test.go:42: pricing line 9
+--- PASS: TestCart16Line9 (0.00s)
+=== RUN   TestCart16Line10
+    cart16_test.go:46: pricing line 10
+--- PASS: TestCart16Line10 (0.00s)
+=== RUN   TestCart16Line11
+    cart16_test.go:50: pricing line 11
+--- PASS: TestCart16Line11 (0.00s)
+=== RUN   TestCart17Line0
+    cart17_test.go:6: pricing line 0
+--- PASS: TestCart17Line0 (0.00s)
+=== RUN   TestCart17Line1
+    cart17_test.go:10: pricing line 1
+--- PASS: TestCart17Line1 (0.00s)
+=== RUN   TestCart17Line2
+    cart17_test.go:14: pricing line 2
+--- PASS: TestCart17Line2 (0.00s)
+=== RUN   TestCart17Line3
+    cart17_test.go:18: pricing line 3
+--- PASS: TestCart17Line3 (0.00s)
+=== RUN   TestCart17Line4
+    cart17_test.go:22: pricing line 4
+--- PASS: TestCart17Line4 (0.00s)
+=== RUN   TestCart17Line5
+    cart17_test.go:26: pricing line 5
+--- PASS: TestCart17Line5 (0.00s)
+=== RUN   TestCart17Line6
+    cart17_test.go:30: pricing line 6
+--- PASS: TestCart17Line6 (0.00s)
+=== RUN   TestCart17Line7
+    cart17_test.go:34: pricing line 7
+--- PASS: TestCart17Line7 (0.00s)
+=== RUN   TestCart17Line8
+    cart17_test.go:38: pricing line 8
+--- PASS: TestCart17Line8 (0.00s)
+=== RUN   TestCart17Line9
+    cart17_test.go:42: pricing line 9
+--- PASS: TestCart17Line9 (0.00s)
+=== RUN   TestCart17Line10
+    cart17_test.go:46: pricing line 10
+--- PASS: TestCart17Line10 (0.00s)
+=== RUN   TestCart17Line11
+    cart17_test.go:50: pricing line 11
+--- PASS: TestCart17Line11 (0.00s)
+=== RUN   TestCart18Line0
+    cart18_test.go:6: pricing line 0
+--- PASS: TestCart18Line0 (0.00s)
+=== RUN   TestCart18Line1
+    cart18_test.go:10: pricing line 1
+--- PASS: TestCart18Line1 (0.00s)
+=== RUN   TestCart18Line2
+    cart18_test.go:14: pricing line 2
+--- PASS: TestCart18Line2 (0.00s)
+=== RUN   TestCart18Line3
+    cart18_test.go:18: pricing line 3
+--- PASS: TestCart18Line3 (0.00s)
+=== RUN   TestCart18Line4
+    cart18_test.go:22: pricing line 4
+--- PASS: TestCart18Line4 (0.00s)
+=== RUN   TestCart18Line5
+    cart18_test.go:26: pricing line 5
+--- PASS: TestCart18Line5 (0.00s)
+=== RUN   TestCart18Line6
+    cart18_test.go:30: pricing line 6
+--- PASS: TestCart18Line6 (0.00s)
+=== RUN   TestCart18Line7
+    cart18_test.go:34: pricing line 7
+--- PASS: TestCart18Line7 (0.00s)
+=== RUN   TestCart18Line8
+    cart18_test.go:38: pricing line 8
+--- PASS: TestCart18Line8 (0.00s)
+=== RUN   TestCart18Line9
+    cart18_test.go:42: pricing line 9
+--- PASS: TestCart18Line9 (0.00s)
+=== RUN   TestCart18Line10
+    cart18_test.go:46: pricing line 10
+--- PASS: TestCart18Line10 (0.00s)
+=== RUN   TestCart18Line11
+    cart18_test.go:50: pricing line 11
+--- PASS: TestCart18Line11 (0.00s)
+=== RUN   TestCart19Line0
+    cart19_test.go:6: pricing line 0
+--- PASS: TestCart19Line0 (0.00s)
+=== RUN   TestCart19Line1
+    cart19_test.go:10: pricing line 1
+--- PASS: TestCart19Line1 (0.00s)
+=== RUN   TestCart19Line2
+    cart19_test.go:14: pricing line 2
+--- PASS: TestCart19Line2 (0.00s)
+=== RUN   TestCart19Line3
+    cart19_test.go:18: pricing line 3
+--- PASS: TestCart19Line3 (0.00s)
+=== RUN   TestCart19Line4
+    cart19_test.go:22: pricing line 4
+--- PASS: TestCart19Line4 (0.00s)
+=== RUN   TestCart19Line5
+    cart19_test.go:26: pricing line 5
+--- PASS: TestCart19Line5 (0.00s)
+=== RUN   TestCart19Line6
+    cart19_test.go:30: pricing line 6
+--- PASS: TestCart19Line6 (0.00s)
+=== RUN   TestCart19Line7
+    cart19_test.go:34: pricing line 7
+--- PASS: TestCart19Line7 (0.00s)
+=== RUN   TestCart19Line8
+    cart19_test.go:38: pricing line 8
+--- PASS: TestCart19Line8 (0.00s)
+=== RUN   TestCart19Line9
+    cart19_test.go:42: pricing line 9
+--- PASS: TestCart19Line9 (0.00s)
+=== RUN   TestCart19Line10
+    cart19_test.go:46: pricing line 10
+--- PASS: TestCart19Line10 (0.00s)
+=== RUN   TestCart19Line11
+    cart19_test.go:50: pricing line 11
+--- PASS: TestCart19Line11 (0.00s)
+FAIL
+FAIL	shop	0.004s
+FAIL

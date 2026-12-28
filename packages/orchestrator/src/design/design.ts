@@ -6,6 +6,7 @@ import {
   type PipelineStage,
 } from "@ai-office/shared";
 
+import { briefCommands } from "../brief-output/prompt.ts";
 import { baseOf, branchOf } from "../batches/one-pull-request.ts";
 import { modelOf } from "../agents/agents.ts";
 import type { AgentRecord } from "../agents/store.ts";
@@ -411,6 +412,7 @@ export function createDesignFlow(options: DesignFlowOptions): ExecuteWork {
           defaultBranch: floor.defaultBranch,
           setupCommand: floor.setupCommand,
         },
+        brief: briefCommands(floor),
         agent: {
           id: agent.id,
           role: agent.role,

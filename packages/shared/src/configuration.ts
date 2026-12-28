@@ -221,6 +221,7 @@ export const configurationFloorSchema = floorSettingsSchema
     budgetBundleKb: bundleKbSchema.default(defaultBundleKb),
     budgetSpeedBlocks: z.boolean().default(false),
     flakyChecks: flakyChecksSchema.default([]),
+    briefOutput: z.boolean().default(false),
     exploratoryQa: z.boolean().default(false),
     exploratoryMinutes: exploratoryMinutesSchema.default(
       defaultExploratoryMinutes,

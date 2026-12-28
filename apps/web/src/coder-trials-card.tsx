@@ -38,6 +38,7 @@ import { TableFrame } from "@/components/ui/table-frame.tsx";
 import { selectClass } from "@/lib/utils.ts";
 
 import { getJson, postJson, readApiError, sendDelete } from "./api.ts";
+import { floorQuery } from "./floors.ts";
 import { formatTotal, useMoney } from "./money.ts";
 import { sessionQuery } from "./session.ts";
 
@@ -104,6 +105,10 @@ const timeText = (milliseconds: number): string => {
 /** A Set-up's name in a trial: the live Agent's, or by its number. */
 const nameOf = (setup: number): string =>
   setup === 0 ? "Live Agent" : `Set-up ${String(setup + 1)}`;
+const onOrOff = (on: boolean): string => (on ? "on" : "off");
+/** Whether a trial's Set-ups differ in Brief Output (its PRD, FR-787). */
+const differsInBrief = ({ setups }: Pick<CoderTrial, "setups">): boolean =>
+  new Set(setups.map(({ briefOutput }) => briefOutput)).size > 1;
 
 interface Changing {
   readonly floorId: string;
@@ -303,6 +308,16 @@ function SetupFields({
               }}
             />
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={setup.briefOutput ?? false}
+              onChange={(event) => {
+                onChange(value, { briefOutput: event.target.checked });
+              }}
+            />
+            Brief Output
+          </label>
           {data.skills.length > 0 && (
             <details>
               <summary className="cursor-pointer text-sm">
@@ -421,7 +436,8 @@ function StartTrial({
         </select>
         <p className="text-sm text-muted-foreground">
           Its own Set-up always takes part: {live.model}, with its instructions
-          and Skills as they are now.
+          and Skills as they are now, and Brief Output{" "}
+          {onOrOff(live.briefOutput ?? false)} as this Floor has it.
         </p>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
@@ -576,12 +592,15 @@ function AttemptDialog({
 function UseDialog({
   trial,
   setup,
+  briefOutput,
   pending,
   onClose,
   onUse,
 }: {
   readonly trial: CoderTrial;
   readonly setup: number;
+  /** Whether the Floor has Brief Output on now. */
+  readonly briefOutput: boolean;
   readonly pending: boolean;
   readonly onClose: () => void;
   readonly onUse: (sizes: readonly IssueSize[] | null) => void;
@@ -589,6 +608,8 @@ function UseDialog({
   const [every, setEvery] = useState(true);
   const [sizes, setSizes] = useState<readonly IssueSize[]>(["small"]);
   const chosen = trial.setups[setup];
+  const briefChanges =
+    chosen?.briefOutput !== undefined && chosen.briefOutput !== briefOutput;
   return (
     <Dialog
       open
@@ -613,6 +634,12 @@ function UseDialog({
           {trial.agentName} works with {chosen?.model}, and this Set-up&apos;s
           instructions and Skills, from its next task. You can put it back.
         </p>
+        {briefChanges && (
+          <p>
+            It also turns Brief Output {onOrOff(chosen.briefOutput ?? false)}{" "}
+            for all of this Floor&apos;s Agents, so it is for every issue.
+          </p>
+        )}
         <fieldset className="space-y-2">
           <legend className="font-medium">For</legend>
           <label className="flex items-center gap-2">
@@ -630,6 +657,7 @@ function UseDialog({
             <input
               type="radio"
               name="use-for"
+              disabled={briefChanges}
               checked={!every}
               onChange={() => {
                 setEvery(false);
@@ -756,11 +784,16 @@ function Attempts({
 
 function Trial({
   trial,
+  briefOutput,
   floorId,
   csrfToken,
   archived,
   onChanged,
-}: Changing & { readonly trial: CoderTrial; readonly archived: boolean }) {
+}: Changing & {
+  readonly trial: CoderTrial;
+  readonly briefOutput: boolean;
+  readonly archived: boolean;
+}) {
   const money = useMoney();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -849,6 +882,8 @@ function Trial({
                     {nameOf(result.setup)}
                     <span className="block font-normal text-muted-foreground">
                       {trial.setups[result.setup]?.model}
+                      {differsInBrief(trial) &&
+                        `, Brief Output ${onOrOff(trial.setups[result.setup]?.briefOutput ?? false)}`}
                     </span>
                   </th>
                   <td className="px-2 py-2 tabular-nums">
@@ -900,6 +935,16 @@ function Trial({
                 <dt className="font-medium">Instructions</dt>
                 <dd className="break-words whitespace-pre-wrap">
                   {setup.instructions === "" ? "None" : setup.instructions}
+                </dd>
+              </div>
+              <div>
+                <dt className="font-medium">Brief Output</dt>
+                <dd>
+                  {setup.briefOutput === undefined
+                    ? "As the Floor had it"
+                    : setup.briefOutput
+                      ? "On"
+                      : "Off"}
                 </dd>
               </div>
               <div>
@@ -990,6 +1035,7 @@ function Trial({
           <UseDialog
             trial={trial}
             setup={using}
+            briefOutput={briefOutput}
             pending={pending}
             onClose={() => {
               setUsing(undefined);
@@ -1010,9 +1056,14 @@ function Trial({
 
 function Trials({
   data,
+  briefOutput,
   archived,
   ...changing
-}: Changing & { readonly data: CoderTrials; readonly archived: boolean }) {
+}: Changing & {
+  readonly data: CoderTrials;
+  readonly briefOutput: boolean;
+  readonly archived: boolean;
+}) {
   /** What the Owner chose, in place of AI Office's suggestion. */
   const [picked, setPicked] = useState<readonly number[]>();
   const chosen = (picked ?? data.suggested).filter((issue) =>
@@ -1045,6 +1096,7 @@ function Trials({
                 key={trial.id}
                 {...changing}
                 trial={trial}
+                briefOutput={briefOutput}
                 archived={archived}
               />
             ))}
@@ -1066,9 +1118,10 @@ export function CoderTrialsCard({ floor }: { readonly floor: Floor }) {
           <h2>Coder trials</h2>
         </CardTitle>
         <CardDescription>
-          Try another Model, instructions or Skills for a coder on issues it has
-          finished, scored by the tests that were merged. A trial changes
-          nothing on GitHub, and does not count on the Scorecard.
+          Try another Model, instructions or Skills, or Brief Output, for a
+          coder on issues it has finished, scored by the tests that were merged.
+          A trial changes nothing on GitHub, and does not count on the
+          Scorecard.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -1078,11 +1131,16 @@ export function CoderTrialsCard({ floor }: { readonly floor: Floor }) {
         {data !== undefined && (
           <Trials
             data={data}
+            briefOutput={floor.briefOutput}
             archived={floor.archivedAt !== null}
             floorId={floor.id}
             csrfToken={session?.csrfToken}
             onChanged={() =>
-              queryClient.invalidateQueries(coderTrialsQuery(floor.id))
+              Promise.all([
+                queryClient.invalidateQueries(coderTrialsQuery(floor.id)),
+                // A Set-up may have changed the Floor's Brief Output.
+                queryClient.invalidateQueries(floorQuery(floor.id)),
+              ]).then(() => undefined)
             }
           />
         )}

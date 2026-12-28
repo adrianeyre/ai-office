@@ -539,6 +539,7 @@ const edits: Readonly<
         // Page speed can only block after 20 measured pull requests.
         budgetSpeedBlocks: false,
         flakyChecks: ["test"],
+        briefOutput: true,
         exploratoryQa: true,
         exploratoryMinutes: 20,
         exploratoryTokens: 300_000,

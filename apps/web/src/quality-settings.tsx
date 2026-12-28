@@ -1,4 +1,5 @@
 import {
+  briefOutputTotalsSchema,
   budgetOverviewSchema,
   designerRole,
   floorSchema,
@@ -35,7 +36,8 @@ import { sessionQuery } from "./session.ts";
 // A Floor's checks on its pull requests' quality, each off until the Owner
 // turns it on: Test Strength (its PRD, FR-423), Regression Budgets (their
 // PRD, FR-546 to FR-553) and Exploratory QA (its PRD, FR-570). Each card
-// says what the Floor still lacks for it, as the server would refuse it.
+// says what the Floor still lacks for it, as the server would refuse it. And
+// Brief Output (its PRD, FR-786), with what it has saved.
 
 /** Saves some of a Floor's settings; resolves with why it did not. */
 export function useSaveFloor(floor: Floor) {
@@ -527,6 +529,101 @@ export function ExploratoryQaCard({ floor }: { floor: Floor }) {
           {...register("tokens")}
         />
       </div>
+    </SettingsCard>
+  );
+}
+
+const briefOutputQuery = (floorId: string) =>
+  queryOptions({
+    queryKey: ["floors", floorId, "brief-output"],
+    queryFn: () =>
+      getJson(
+        `/api/floors/${encodeURIComponent(floorId)}/brief-output`,
+        briefOutputTotalsSchema,
+      ),
+  });
+
+const times = (count: number): string =>
+  count === 1 ? "once" : `${count.toLocaleString("en-GB")} times`;
+
+/** What Brief Output has saved the Floor, about (its PRD, FR-786). */
+function BriefOutputSaved({ floor }: { floor: Floor }) {
+  const { data, isError } = useQuery(briefOutputQuery(floor.id));
+  if (isError) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        What it saved could not be loaded.
+      </p>
+    );
+  }
+  if (data === undefined) {
+    return null;
+  }
+  if (data.since === null) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        It has not shortened anything on this Floor yet.
+      </p>
+    );
+  }
+  const since = new Date(data.since).toLocaleDateString("en-GB", {
+    dateStyle: "medium",
+  });
+  return (
+    <div className="space-y-1 text-sm">
+      <p>
+        Since {since} it saved about {data.tokensSaved.toLocaleString("en-GB")}{" "}
+        tokens, by shortening{" "}
+        {data.shortened === 1
+          ? "one output"
+          : `${data.shortened.toLocaleString("en-GB")} outputs`}
+        . Agents opened the whole output{" "}
+        {data.opened === 0 ? "no times" : times(data.opened)}, and ran a command
+        again without it{" "}
+        {data.runAgain === 0 ? "no times" : times(data.runAgain)}.
+      </p>
+      <p className="text-xs text-muted-foreground">
+        An estimate, at four characters a token. Each output is counted once,
+        though an Agent is sent it again with every call that follows.
+      </p>
+    </div>
+  );
+}
+
+export function BriefOutputCard({ floor }: { floor: Floor }) {
+  const { ready, save } = useSaveFloor(floor);
+  const { register, getValues, reset, formState } = useForm({
+    // A Coder Trial's Set-up may change it from elsewhere on the page.
+    values: { on: floor.briefOutput },
+  });
+  return (
+    <SettingsCard
+      anchor="floor-brief-output"
+      title="Brief Output"
+      description="Agents run this Floor's setup and test commands through brief, which shows the start and end of a long output and each error, failure and warning. The whole output stays in a file in the sandbox, which the Agent can search."
+      dirty={formState.isDirty}
+      ready={ready}
+      onSave={async () => {
+        const now = getValues();
+        const why = await save({ briefOutput: now.on });
+        if (why === undefined) {
+          reset(now);
+        }
+        return why;
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <input
+          id="floor-brief-output-on"
+          type="checkbox"
+          className="size-4"
+          {...register("on")}
+        />
+        <Label htmlFor="floor-brief-output-on">
+          Shorten what long commands print
+        </Label>
+      </div>
+      <BriefOutputSaved floor={floor} />
     </SettingsCard>
   );
 }

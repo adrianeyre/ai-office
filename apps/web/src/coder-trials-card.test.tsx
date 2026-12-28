@@ -277,3 +277,37 @@ it("gives the live Agent a Set-up only once confirmed, for chosen Sizes, and put
   await user.click(screen.getByRole("button", { name: "Put back" }));
   expect(back).toEqual([{ url: `${api}/3/put-back`, body: {} }]);
 });
+
+it("tries Brief Output, says which Set-up had it, and turns it on for every issue alone (Brief Output PRD, FR-787)", async () => {
+  const user = userEvent.setup();
+  const own = { ...live, briefOutput: false };
+  const brief = { ...live, briefOutput: true };
+  const sent = show(
+    data({
+      coders: [{ id: "ada", name: "Ada", setup: own }],
+      trials: [trial({ setups: [own, brief] })],
+    }),
+  );
+  const form = within(
+    await screen.findByRole("form", { name: "Start a Coder Trial" }),
+  );
+  const second = within(form.getByRole("group", { name: "Set-up 2" }));
+  await user.selectOptions(second.getByLabelText("Model"), live.model);
+  await user.click(second.getByLabelText("Brief Output"));
+  await user.click(form.getByRole("button", { name: "Start trial" }));
+  expect(sent.pop()).toMatchObject({ url: api, body: { setups: [brief] } });
+
+  const shown = within(screen.getByRole("article"));
+  expect(shown.getByText(/, Brief Output on$/)).toBeDefined();
+  expect(shown.getByText(/, Brief Output off$/)).toBeDefined();
+  await user.click(shown.getByRole("button", { name: "Use Set-up 2" }));
+  expect(screen.getByText(/It also turns Brief Output on/)).toBeDefined();
+  expect(screen.getByLabelText("Issues of these Sizes only")).toHaveProperty(
+    "disabled",
+    true,
+  );
+  await user.click(screen.getByRole("button", { name: "Use this Set-up" }));
+  expect(sent).toEqual([
+    { url: `${api}/3/use`, body: { setup: 1, sizes: null } },
+  ]);
+});

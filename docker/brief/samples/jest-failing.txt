@@ -1,0 +1,3100 @@
+(node:882) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:816) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:802) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:880) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:829) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:830) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:810) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:822) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:828) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:867) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:902) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:803) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:865) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:804) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:866) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:879) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:873) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  console.log
+    pricing line 0 of cart 25
+
+      at Object.log (j/cart25.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 25
+
+      at Object.log (j/cart25.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 25
+
+      at Object.log (j/cart25.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 25
+
+      at Object.log (j/cart25.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 25
+
+      at Object.log (j/cart25.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 25
+
+      at Object.log (j/cart25.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 25
+
+      at Object.log (j/cart25.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 25
+
+      at Object.log (j/cart25.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 25
+
+      at Object.log (j/cart25.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 25
+
+      at Object.log (j/cart25.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 25
+
+      at Object.log (j/cart25.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 25
+
+      at Object.log (j/cart25.spec.js:48:13)
+
+(node:880) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+PASS j/cart25.spec.js
+  cart 25
+    ✓ prices line 0 without an error (78 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error (1 ms)
+
+  console.log
+    pricing line 0 of cart 24
+
+      at Object.log (j/cart24.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 24
+
+      at Object.log (j/cart24.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 24
+
+      at Object.log (j/cart24.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 24
+
+      at Object.log (j/cart24.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 24
+
+      at Object.log (j/cart24.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 24
+
+      at Object.log (j/cart24.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 24
+
+      at Object.log (j/cart24.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 24
+
+      at Object.log (j/cart24.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 24
+
+      at Object.log (j/cart24.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 24
+
+      at Object.log (j/cart24.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 24
+
+      at Object.log (j/cart24.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 24
+
+      at Object.log (j/cart24.spec.js:48:13)
+
+(node:882) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+PASS j/cart24.spec.js
+  cart 24
+    ✓ prices line 0 without an error (88 ms)
+    ✓ prices line 1 without an error (2 ms)
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error (1 ms)
+
+  console.log
+    pricing line 0 of cart 35
+
+      at Object.log (j/cart35.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 35
+
+      at Object.log (j/cart35.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 35
+
+      at Object.log (j/cart35.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 35
+
+      at Object.log (j/cart35.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 35
+
+      at Object.log (j/cart35.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 35
+
+      at Object.log (j/cart35.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 35
+
+      at Object.log (j/cart35.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 35
+
+      at Object.log (j/cart35.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 35
+
+      at Object.log (j/cart35.spec.js:36:13)
+
+  console.log
+    pricing line 0 of cart 39
+
+      at Object.log (j/cart39.spec.js:4:13)
+
+  console.log
+    pricing line 9 of cart 35
+
+      at Object.log (j/cart35.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 35
+
+      at Object.log (j/cart35.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 35
+
+      at Object.log (j/cart35.spec.js:48:13)
+
+  console.log
+    pricing line 1 of cart 39
+
+      at Object.log (j/cart39.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 39
+
+      at Object.log (j/cart39.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 39
+
+      at Object.log (j/cart39.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 39
+
+      at Object.log (j/cart39.spec.js:20:13)
+
+(node:816) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+  console.log
+    pricing line 5 of cart 39
+
+      at Object.log (j/cart39.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 39
+
+      at Object.log (j/cart39.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 39
+
+      at Object.log (j/cart39.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 39
+
+      at Object.log (j/cart39.spec.js:36:13)
+
+PASS j/cart35.spec.js
+  cart 35
+    ✓ prices line 0 without an error (75 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error (1 ms)
+
+  console.log
+    pricing line 9 of cart 39
+
+      at Object.log (j/cart39.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 39
+
+      at Object.log (j/cart39.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 39
+
+      at Object.log (j/cart39.spec.js:48:13)
+
+PASS j/cart39.spec.js
+  cart 39
+    ✓ prices line 0 without an error (98 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (2 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error (1 ms)
+
+(node:802) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+  console.log
+    pricing line 0 of cart 32
+
+      at Object.log (j/cart32.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 32
+
+      at Object.log (j/cart32.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 32
+
+      at Object.log (j/cart32.spec.js:12:13)
+
+  console.log
+    pricing line 0 of cart 31
+
+      at Object.log (j/cart31.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 31
+
+      at Object.log (j/cart31.spec.js:8:13)
+
+  console.log
+    pricing line 3 of cart 32
+
+      at Object.log (j/cart32.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 32
+
+      at Object.log (j/cart32.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 32
+
+      at Object.log (j/cart32.spec.js:24:13)
+
+  console.log
+    pricing line 2 of cart 31
+
+      at Object.log (j/cart31.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 31
+
+      at Object.log (j/cart31.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 31
+
+      at Object.log (j/cart31.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 31
+
+      at Object.log (j/cart31.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 31
+
+      at Object.log (j/cart31.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 31
+
+      at Object.log (j/cart31.spec.js:32:13)
+
+  console.log
+    pricing line 6 of cart 32
+
+      at Object.log (j/cart32.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 32
+
+      at Object.log (j/cart32.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 32
+
+      at Object.log (j/cart32.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 32
+
+      at Object.log (j/cart32.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 32
+
+      at Object.log (j/cart32.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 32
+
+      at Object.log (j/cart32.spec.js:48:13)
+
+  console.log
+    pricing line 8 of cart 31
+
+      at Object.log (j/cart31.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 31
+
+      at Object.log (j/cart31.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 31
+
+      at Object.log (j/cart31.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 31
+
+      at Object.log (j/cart31.spec.js:48:13)
+
+(node:829) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+PASS j/cart32.spec.js
+  cart 32
+    ✓ prices line 0 without an error (114 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error
+
+(node:830) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+PASS j/cart31.spec.js
+  cart 31
+    ✓ prices line 0 without an error (107 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error (1 ms)
+
+  console.log
+    pricing line 0 of cart 22
+
+      at Object.log (j/cart22.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 22
+
+      at Object.log (j/cart22.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 22
+
+      at Object.log (j/cart22.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 22
+
+      at Object.log (j/cart22.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 22
+
+      at Object.log (j/cart22.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 22
+
+      at Object.log (j/cart22.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 22
+
+      at Object.log (j/cart22.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 22
+
+      at Object.log (j/cart22.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 22
+
+      at Object.log (j/cart22.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 22
+
+      at Object.log (j/cart22.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 22
+
+      at Object.log (j/cart22.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 22
+
+      at Object.log (j/cart22.spec.js:48:13)
+
+PASS j/cart22.spec.js
+  cart 22
+    ✓ prices line 0 without an error (4 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 0 of cart 36
+
+      at Object.log (j/cart36.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 36
+
+      at Object.log (j/cart36.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 36
+
+      at Object.log (j/cart36.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 36
+
+      at Object.log (j/cart36.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 36
+
+      at Object.log (j/cart36.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 36
+
+      at Object.log (j/cart36.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 36
+
+      at Object.log (j/cart36.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 36
+
+      at Object.log (j/cart36.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 36
+
+      at Object.log (j/cart36.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 36
+
+      at Object.log (j/cart36.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 36
+
+      at Object.log (j/cart36.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 36
+
+      at Object.log (j/cart36.spec.js:48:13)
+
+(node:810) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+PASS j/cart36.spec.js
+  cart 36
+    ✓ prices line 0 without an error (105 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 0 of cart 21
+
+      at Object.log (j/cart21.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 21
+
+      at Object.log (j/cart21.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 21
+
+      at Object.log (j/cart21.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 21
+
+      at Object.log (j/cart21.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 21
+
+      at Object.log (j/cart21.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 21
+
+      at Object.log (j/cart21.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 21
+
+      at Object.log (j/cart21.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 21
+
+      at Object.log (j/cart21.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 21
+
+      at Object.log (j/cart21.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 21
+
+      at Object.log (j/cart21.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 21
+
+      at Object.log (j/cart21.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 21
+
+      at Object.log (j/cart21.spec.js:48:13)
+
+PASS j/cart21.spec.js
+  cart 21
+    ✓ prices line 0 without an error (3 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 0 of cart 20
+
+      at Object.log (j/cart20.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 20
+
+      at Object.log (j/cart20.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 20
+
+      at Object.log (j/cart20.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 20
+
+      at Object.log (j/cart20.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 20
+
+      at Object.log (j/cart20.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 20
+
+      at Object.log (j/cart20.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 20
+
+      at Object.log (j/cart20.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 20
+
+      at Object.log (j/cart20.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 20
+
+      at Object.log (j/cart20.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 20
+
+      at Object.log (j/cart20.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 20
+
+      at Object.log (j/cart20.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 20
+
+      at Object.log (j/cart20.spec.js:48:13)
+
+PASS j/cart20.spec.js
+  cart 20
+    ✓ prices line 0 without an error (4 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 0 of cart 19
+
+      at Object.log (j/cart19.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 19
+
+      at Object.log (j/cart19.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 19
+
+      at Object.log (j/cart19.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 19
+
+      at Object.log (j/cart19.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 19
+
+      at Object.log (j/cart19.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 19
+
+      at Object.log (j/cart19.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 19
+
+      at Object.log (j/cart19.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 19
+
+      at Object.log (j/cart19.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 19
+
+      at Object.log (j/cart19.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 19
+
+      at Object.log (j/cart19.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 19
+
+      at Object.log (j/cart19.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 19
+
+      at Object.log (j/cart19.spec.js:48:13)
+
+PASS j/cart19.spec.js
+  cart 19
+    ✓ prices line 0 without an error (2 ms)
+    ✓ prices line 1 without an error
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 0 of cart 28
+
+      at Object.log (j/cart28.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 28
+
+      at Object.log (j/cart28.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 28
+
+      at Object.log (j/cart28.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 28
+
+      at Object.log (j/cart28.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 28
+
+      at Object.log (j/cart28.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 28
+
+      at Object.log (j/cart28.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 28
+
+      at Object.log (j/cart28.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 28
+
+      at Object.log (j/cart28.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 28
+
+      at Object.log (j/cart28.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 28
+
+      at Object.log (j/cart28.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 28
+
+      at Object.log (j/cart28.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 28
+
+      at Object.log (j/cart28.spec.js:48:13)
+
+(node:867) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+PASS j/cart28.spec.js
+  cart 28
+    ✓ prices line 0 without an error (126 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error (1 ms)
+
+  console.log
+    pricing line 0 of cart 34
+
+      at Object.log (j/cart34.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 34
+
+      at Object.log (j/cart34.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 34
+
+      at Object.log (j/cart34.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 34
+
+      at Object.log (j/cart34.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 34
+
+      at Object.log (j/cart34.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 34
+
+      at Object.log (j/cart34.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 34
+
+      at Object.log (j/cart34.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 34
+
+      at Object.log (j/cart34.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 34
+
+      at Object.log (j/cart34.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 34
+
+      at Object.log (j/cart34.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 34
+
+      at Object.log (j/cart34.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 34
+
+      at Object.log (j/cart34.spec.js:48:13)
+
+(node:822) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+PASS j/cart34.spec.js
+  cart 34
+    ✓ prices line 0 without an error (155 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error (1 ms)
+
+  console.log
+    pricing line 0 of cart 18
+
+      at Object.log (j/cart18.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 18
+
+      at Object.log (j/cart18.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 18
+
+      at Object.log (j/cart18.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 18
+
+      at Object.log (j/cart18.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 18
+
+      at Object.log (j/cart18.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 18
+
+      at Object.log (j/cart18.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 18
+
+      at Object.log (j/cart18.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 18
+
+      at Object.log (j/cart18.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 18
+
+      at Object.log (j/cart18.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 18
+
+      at Object.log (j/cart18.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 18
+
+      at Object.log (j/cart18.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 18
+
+      at Object.log (j/cart18.spec.js:48:13)
+
+PASS j/cart18.spec.js
+  cart 18
+    ✓ prices line 0 without an error (5 ms)
+    ✓ prices line 1 without an error
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error (1 ms)
+
+  console.log
+    pricing line 0 of cart 23
+
+      at Object.log (j/cart23.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 23
+
+      at Object.log (j/cart23.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 23
+
+      at Object.log (j/cart23.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 23
+
+      at Object.log (j/cart23.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 23
+
+      at Object.log (j/cart23.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 23
+
+      at Object.log (j/cart23.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 23
+
+      at Object.log (j/cart23.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 23
+
+      at Object.log (j/cart23.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 23
+
+      at Object.log (j/cart23.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 23
+
+      at Object.log (j/cart23.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 23
+
+      at Object.log (j/cart23.spec.js:44:13)
+
+  console.log
+    pricing line 0 of cart 30
+
+      at Object.log (j/cart30.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 30
+
+      at Object.log (j/cart30.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 30
+
+      at Object.log (j/cart30.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 30
+
+      at Object.log (j/cart30.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 30
+
+      at Object.log (j/cart30.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 30
+
+      at Object.log (j/cart30.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 30
+
+      at Object.log (j/cart30.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 30
+
+      at Object.log (j/cart30.spec.js:32:13)
+
+  console.log
+    pricing line 11 of cart 23
+
+      at Object.log (j/cart23.spec.js:48:13)
+
+PASS j/cart23.spec.js
+  cart 23
+    ✓ prices line 0 without an error (198 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 8 of cart 30
+
+      at Object.log (j/cart30.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 30
+
+      at Object.log (j/cart30.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 30
+
+      at Object.log (j/cart30.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 30
+
+      at Object.log (j/cart30.spec.js:48:13)
+
+PASS j/cart30.spec.js
+  cart 30
+    ✓ prices line 0 without an error (201 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (2 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error (1 ms)
+
+(node:902) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+PASS j/cart16.spec.js
+  cart 16
+    ✓ prices line 0 without an error (3 ms)
+    ✓ prices line 1 without an error
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 0 of cart 16
+
+      at Object.log (j/cart16.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 16
+
+      at Object.log (j/cart16.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 16
+
+      at Object.log (j/cart16.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 16
+
+      at Object.log (j/cart16.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 16
+
+      at Object.log (j/cart16.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 16
+
+      at Object.log (j/cart16.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 16
+
+      at Object.log (j/cart16.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 16
+
+      at Object.log (j/cart16.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 16
+
+      at Object.log (j/cart16.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 16
+
+      at Object.log (j/cart16.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 16
+
+      at Object.log (j/cart16.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 16
+
+      at Object.log (j/cart16.spec.js:48:13)
+
+(node:865) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+  console.log
+    pricing line 0 of cart 33
+
+      at Object.log (j/cart33.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 33
+
+      at Object.log (j/cart33.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 33
+
+      at Object.log (j/cart33.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 33
+
+      at Object.log (j/cart33.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 33
+
+      at Object.log (j/cart33.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 33
+
+      at Object.log (j/cart33.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 33
+
+      at Object.log (j/cart33.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 33
+
+      at Object.log (j/cart33.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 33
+
+      at Object.log (j/cart33.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 33
+
+      at Object.log (j/cart33.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 33
+
+      at Object.log (j/cart33.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 33
+
+      at Object.log (j/cart33.spec.js:48:13)
+
+PASS j/cart33.spec.js
+  cart 33
+    ✓ prices line 0 without an error (189 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error (1 ms)
+
+(node:828) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+PASS j/cart15.spec.js
+  cart 15
+    ✓ prices line 0 without an error (2 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error (1 ms)
+
+  console.log
+    pricing line 0 of cart 15
+
+      at Object.log (j/cart15.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 15
+
+      at Object.log (j/cart15.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 15
+
+      at Object.log (j/cart15.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 15
+
+      at Object.log (j/cart15.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 15
+
+      at Object.log (j/cart15.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 15
+
+      at Object.log (j/cart15.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 15
+
+      at Object.log (j/cart15.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 15
+
+      at Object.log (j/cart15.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 15
+
+      at Object.log (j/cart15.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 15
+
+      at Object.log (j/cart15.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 15
+
+      at Object.log (j/cart15.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 15
+
+      at Object.log (j/cart15.spec.js:48:13)
+
+  console.log
+    pricing line 0 of cart 26
+
+      at Object.log (j/cart26.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 26
+
+      at Object.log (j/cart26.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 26
+
+      at Object.log (j/cart26.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 26
+
+      at Object.log (j/cart26.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 26
+
+      at Object.log (j/cart26.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 26
+
+      at Object.log (j/cart26.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 26
+
+      at Object.log (j/cart26.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 26
+
+      at Object.log (j/cart26.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 26
+
+      at Object.log (j/cart26.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 26
+
+      at Object.log (j/cart26.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 26
+
+      at Object.log (j/cart26.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 26
+
+      at Object.log (j/cart26.spec.js:48:13)
+
+PASS j/cart26.spec.js
+  cart 26
+    ✓ prices line 0 without an error (188 ms)
+    ✓ prices line 1 without an error (2 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 0 of cart 29
+
+      at Object.log (j/cart29.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 29
+
+      at Object.log (j/cart29.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 29
+
+      at Object.log (j/cart29.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 29
+
+      at Object.log (j/cart29.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 29
+
+      at Object.log (j/cart29.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 29
+
+      at Object.log (j/cart29.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 29
+
+      at Object.log (j/cart29.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 29
+
+      at Object.log (j/cart29.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 29
+
+      at Object.log (j/cart29.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 29
+
+      at Object.log (j/cart29.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 29
+
+      at Object.log (j/cart29.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 29
+
+      at Object.log (j/cart29.spec.js:48:13)
+
+PASS j/cart29.spec.js
+  cart 29
+    ✓ prices line 0 without an error (202 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+(node:879) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(node:866) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+  console.log
+    pricing line 0 of cart 37
+
+      at Object.log (j/cart37.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 37
+
+      at Object.log (j/cart37.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 37
+
+      at Object.log (j/cart37.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 37
+
+      at Object.log (j/cart37.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 37
+
+      at Object.log (j/cart37.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 37
+
+      at Object.log (j/cart37.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 37
+
+      at Object.log (j/cart37.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 37
+
+      at Object.log (j/cart37.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 37
+
+      at Object.log (j/cart37.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 37
+
+      at Object.log (j/cart37.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 37
+
+      at Object.log (j/cart37.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 37
+
+      at Object.log (j/cart37.spec.js:48:13)
+
+PASS j/cart37.spec.js
+  cart 37
+    ✓ prices line 0 without an error (169 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error (1 ms)
+
+PASS j/cart14.spec.js
+  cart 14
+    ✓ prices line 0 without an error (5 ms)
+    ✓ prices line 1 without an error
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error (1 ms)
+
+  console.log
+    pricing line 0 of cart 14
+
+      at Object.log (j/cart14.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 14
+
+      at Object.log (j/cart14.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 14
+
+      at Object.log (j/cart14.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 14
+
+      at Object.log (j/cart14.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 14
+
+      at Object.log (j/cart14.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 14
+
+      at Object.log (j/cart14.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 14
+
+      at Object.log (j/cart14.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 14
+
+      at Object.log (j/cart14.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 14
+
+      at Object.log (j/cart14.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 14
+
+      at Object.log (j/cart14.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 14
+
+      at Object.log (j/cart14.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 14
+
+      at Object.log (j/cart14.spec.js:48:13)
+
+  console.log
+    pricing line 0 of cart 38
+
+      at Object.log (j/cart38.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 38
+
+      at Object.log (j/cart38.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 38
+
+      at Object.log (j/cart38.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 38
+
+      at Object.log (j/cart38.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 38
+
+      at Object.log (j/cart38.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 38
+
+      at Object.log (j/cart38.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 38
+
+      at Object.log (j/cart38.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 38
+
+      at Object.log (j/cart38.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 38
+
+      at Object.log (j/cart38.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 38
+
+      at Object.log (j/cart38.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 38
+
+      at Object.log (j/cart38.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 38
+
+      at Object.log (j/cart38.spec.js:48:13)
+
+PASS j/cart38.spec.js
+  cart 38
+    ✓ prices line 0 without an error (194 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+(node:804) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(node:803) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+  console.log
+    pricing line 0 of cart 27
+
+      at Object.log (j/cart27.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 27
+
+      at Object.log (j/cart27.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 27
+
+      at Object.log (j/cart27.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 27
+
+      at Object.log (j/cart27.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 27
+
+      at Object.log (j/cart27.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 27
+
+      at Object.log (j/cart27.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 27
+
+      at Object.log (j/cart27.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 27
+
+      at Object.log (j/cart27.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 27
+
+      at Object.log (j/cart27.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 27
+
+      at Object.log (j/cart27.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 27
+
+      at Object.log (j/cart27.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 27
+
+      at Object.log (j/cart27.spec.js:48:13)
+
+PASS j/cart27.spec.js
+  cart 27
+    ✓ prices line 0 without an error (175 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+(node:873) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+PASS j/cart13.spec.js
+  cart 13
+    ✓ prices line 0 without an error (2 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 0 of cart 13
+
+      at Object.log (j/cart13.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 13
+
+      at Object.log (j/cart13.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 13
+
+      at Object.log (j/cart13.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 13
+
+      at Object.log (j/cart13.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 13
+
+      at Object.log (j/cart13.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 13
+
+      at Object.log (j/cart13.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 13
+
+      at Object.log (j/cart13.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 13
+
+      at Object.log (j/cart13.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 13
+
+      at Object.log (j/cart13.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 13
+
+      at Object.log (j/cart13.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 13
+
+      at Object.log (j/cart13.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 13
+
+      at Object.log (j/cart13.spec.js:48:13)
+
+  console.log
+    pricing line 0 of cart 12
+
+      at Object.log (j/cart12.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 12
+
+      at Object.log (j/cart12.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 12
+
+      at Object.log (j/cart12.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 12
+
+      at Object.log (j/cart12.spec.js:16:13)
+
+  console.log
+    pricing line 0 of cart 11
+
+      at Object.log (j/cart11.spec.js:4:13)
+
+  console.log
+    pricing line 4 of cart 12
+
+      at Object.log (j/cart12.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 12
+
+      at Object.log (j/cart12.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 12
+
+      at Object.log (j/cart12.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 12
+
+      at Object.log (j/cart12.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 12
+
+      at Object.log (j/cart12.spec.js:36:13)
+
+  console.log
+    pricing line 1 of cart 11
+
+      at Object.log (j/cart11.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 11
+
+      at Object.log (j/cart11.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 11
+
+      at Object.log (j/cart11.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 11
+
+      at Object.log (j/cart11.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 11
+
+      at Object.log (j/cart11.spec.js:24:13)
+
+  console.log
+    pricing line 9 of cart 12
+
+      at Object.log (j/cart12.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 12
+
+      at Object.log (j/cart12.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 12
+
+      at Object.log (j/cart12.spec.js:48:13)
+
+  console.log
+    pricing line 6 of cart 11
+
+      at Object.log (j/cart11.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 11
+
+      at Object.log (j/cart11.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 11
+
+      at Object.log (j/cart11.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 11
+
+      at Object.log (j/cart11.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 11
+
+      at Object.log (j/cart11.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 11
+
+      at Object.log (j/cart11.spec.js:48:13)
+
+PASS j/cart12.spec.js
+  cart 12
+    ✓ prices line 0 without an error (2 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error (1 ms)
+
+PASS j/cart11.spec.js
+  cart 11
+    ✓ prices line 0 without an error (2 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error (1 ms)
+
+  console.log
+    pricing line 0 of cart 10
+
+      at Object.log (j/cart10.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 10
+
+      at Object.log (j/cart10.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 10
+
+      at Object.log (j/cart10.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 10
+
+      at Object.log (j/cart10.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 10
+
+      at Object.log (j/cart10.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 10
+
+      at Object.log (j/cart10.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 10
+
+      at Object.log (j/cart10.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 10
+
+      at Object.log (j/cart10.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 10
+
+      at Object.log (j/cart10.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 10
+
+      at Object.log (j/cart10.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 10
+
+      at Object.log (j/cart10.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 10
+
+      at Object.log (j/cart10.spec.js:48:13)
+
+PASS j/cart10.spec.js
+  cart 10
+    ✓ prices line 0 without an error (2 ms)
+    ✓ prices line 1 without an error
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error (1 ms)
+
+  console.log
+    pricing line 0 of cart 17
+
+      at Object.log (j/cart17.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 17
+
+      at Object.log (j/cart17.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 17
+
+      at Object.log (j/cart17.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 17
+
+      at Object.log (j/cart17.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 17
+
+      at Object.log (j/cart17.spec.js:20:13)
+
+  console.log
+    pricing line 0 of cart 8
+
+      at Object.log (j/cart08.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 8
+
+      at Object.log (j/cart08.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 8
+
+      at Object.log (j/cart08.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 8
+
+      at Object.log (j/cart08.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 8
+
+      at Object.log (j/cart08.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 8
+
+      at Object.log (j/cart08.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 8
+
+      at Object.log (j/cart08.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 8
+
+      at Object.log (j/cart08.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 8
+
+      at Object.log (j/cart08.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 8
+
+      at Object.log (j/cart08.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 8
+
+      at Object.log (j/cart08.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 8
+
+      at Object.log (j/cart08.spec.js:48:13)
+
+PASS j/cart08.spec.js
+  cart 8
+    ✓ prices line 0 without an error (1 ms)
+    ✓ prices line 1 without an error
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error (1 ms)
+
+FAIL j/cart17.spec.js
+  cart 17
+    ✓ prices line 0 without an error (5 ms)
+    ✓ prices line 1 without an error
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✕ adds VAT to a basket of two (2 ms)
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error (1 ms)
+
+  ● cart 17 › adds VAT to a basket of two
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "gross": 120,
+    +   "gross": 100,
+        "net": 100,
+      }
+
+      22 |   });
+      23 |   it("adds VAT to a basket of two", () => {
+    > 24 |     expect({ net: 100, gross: 100 }).toEqual({ net: 100, gross: 120 });
+         |                                      ^
+      25 |   });
+      26 |   it("prices line 6 without an error", () => {
+      27 |     console.log("pricing line 6 of cart 17");
+
+      at Object.toEqual (j/cart17.spec.js:24:38)
+
+  console.log
+    pricing line 6 of cart 17
+
+      at Object.log (j/cart17.spec.js:27:13)
+
+  console.log
+    pricing line 7 of cart 17
+
+      at Object.log (j/cart17.spec.js:31:13)
+
+  console.log
+    pricing line 8 of cart 17
+
+      at Object.log (j/cart17.spec.js:35:13)
+
+  console.log
+    pricing line 9 of cart 17
+
+      at Object.log (j/cart17.spec.js:39:13)
+
+  console.log
+    pricing line 10 of cart 17
+
+      at Object.log (j/cart17.spec.js:43:13)
+
+  console.log
+    pricing line 11 of cart 17
+
+      at Object.log (j/cart17.spec.js:47:13)
+
+  console.log
+    pricing line 0 of cart 9
+
+      at Object.log (j/cart09.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 9
+
+      at Object.log (j/cart09.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 9
+
+      at Object.log (j/cart09.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 9
+
+      at Object.log (j/cart09.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 9
+
+      at Object.log (j/cart09.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 9
+
+      at Object.log (j/cart09.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 9
+
+      at Object.log (j/cart09.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 9
+
+      at Object.log (j/cart09.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 9
+
+      at Object.log (j/cart09.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 9
+
+      at Object.log (j/cart09.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 9
+
+      at Object.log (j/cart09.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 9
+
+      at Object.log (j/cart09.spec.js:48:13)
+
+PASS j/cart09.spec.js
+  cart 9
+    ✓ prices line 0 without an error (4 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error (1 ms)
+
+  console.log
+    pricing line 0 of cart 7
+
+      at Object.log (j/cart07.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 7
+
+      at Object.log (j/cart07.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 7
+
+      at Object.log (j/cart07.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 7
+
+      at Object.log (j/cart07.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 7
+
+      at Object.log (j/cart07.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 7
+
+      at Object.log (j/cart07.spec.js:24:13)
+
+  console.log
+    pricing line 0 of cart 6
+
+      at Object.log (j/cart06.spec.js:4:13)
+
+  console.log
+    pricing line 6 of cart 7
+
+      at Object.log (j/cart07.spec.js:28:13)
+
+  console.log
+    pricing line 1 of cart 6
+
+      at Object.log (j/cart06.spec.js:8:13)
+
+  console.log
+    pricing line 7 of cart 7
+
+      at Object.log (j/cart07.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 7
+
+      at Object.log (j/cart07.spec.js:36:13)
+
+  console.log
+    pricing line 2 of cart 6
+
+      at Object.log (j/cart06.spec.js:12:13)
+
+  console.log
+    pricing line 9 of cart 7
+
+      at Object.log (j/cart07.spec.js:40:13)
+
+  console.log
+    pricing line 3 of cart 6
+
+      at Object.log (j/cart06.spec.js:16:13)
+
+  console.log
+    pricing line 10 of cart 7
+
+      at Object.log (j/cart07.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 7
+
+      at Object.log (j/cart07.spec.js:48:13)
+
+  console.log
+    pricing line 4 of cart 6
+
+      at Object.log (j/cart06.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 6
+
+      at Object.log (j/cart06.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 6
+
+      at Object.log (j/cart06.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 6
+
+      at Object.log (j/cart06.spec.js:32:13)
+
+  console.log
+    pricing line 0 of cart 5
+
+      at Object.log (j/cart05.spec.js:4:13)
+
+PASS j/cart07.spec.js
+  cart 7
+    ✓ prices line 0 without an error (2 ms)
+    ✓ prices line 1 without an error
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 8 of cart 6
+
+      at Object.log (j/cart06.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 6
+
+      at Object.log (j/cart06.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 6
+
+      at Object.log (j/cart06.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 6
+
+      at Object.log (j/cart06.spec.js:48:13)
+
+PASS j/cart06.spec.js
+  cart 6
+    ✓ prices line 0 without an error (2 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 1 of cart 5
+
+      at Object.log (j/cart05.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 5
+
+      at Object.log (j/cart05.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 5
+
+      at Object.log (j/cart05.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 5
+
+      at Object.log (j/cart05.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 5
+
+      at Object.log (j/cart05.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 5
+
+      at Object.log (j/cart05.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 5
+
+      at Object.log (j/cart05.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 5
+
+      at Object.log (j/cart05.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 5
+
+      at Object.log (j/cart05.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 5
+
+      at Object.log (j/cart05.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 5
+
+      at Object.log (j/cart05.spec.js:48:13)
+
+PASS j/cart05.spec.js
+  cart 5
+    ✓ prices line 0 without an error (3 ms)
+    ✓ prices line 1 without an error
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 0 of cart 4
+
+      at Object.log (j/cart04.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 4
+
+      at Object.log (j/cart04.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 4
+
+      at Object.log (j/cart04.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 4
+
+      at Object.log (j/cart04.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 4
+
+      at Object.log (j/cart04.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 4
+
+      at Object.log (j/cart04.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 4
+
+      at Object.log (j/cart04.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 4
+
+      at Object.log (j/cart04.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 4
+
+      at Object.log (j/cart04.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 4
+
+      at Object.log (j/cart04.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 4
+
+      at Object.log (j/cart04.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 4
+
+      at Object.log (j/cart04.spec.js:48:13)
+
+PASS j/cart04.spec.js
+  cart 4
+    ✓ prices line 0 without an error (1 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error
+
+PASS j/cart03.spec.js
+  cart 3
+    ✓ prices line 0 without an error (2 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 0 of cart 3
+
+      at Object.log (j/cart03.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 3
+
+      at Object.log (j/cart03.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 3
+
+      at Object.log (j/cart03.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 3
+
+      at Object.log (j/cart03.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 3
+
+      at Object.log (j/cart03.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 3
+
+      at Object.log (j/cart03.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 3
+
+      at Object.log (j/cart03.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 3
+
+      at Object.log (j/cart03.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 3
+
+      at Object.log (j/cart03.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 3
+
+      at Object.log (j/cart03.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 3
+
+      at Object.log (j/cart03.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 3
+
+      at Object.log (j/cart03.spec.js:48:13)
+
+  console.log
+    pricing line 0 of cart 2
+
+      at Object.log (j/cart02.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 2
+
+      at Object.log (j/cart02.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 2
+
+      at Object.log (j/cart02.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 2
+
+      at Object.log (j/cart02.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 2
+
+      at Object.log (j/cart02.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 2
+
+      at Object.log (j/cart02.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 2
+
+      at Object.log (j/cart02.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 2
+
+      at Object.log (j/cart02.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 2
+
+      at Object.log (j/cart02.spec.js:36:13)
+
+  console.log
+    pricing line 9 of cart 2
+
+      at Object.log (j/cart02.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 2
+
+      at Object.log (j/cart02.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 2
+
+      at Object.log (j/cart02.spec.js:48:13)
+
+PASS j/cart02.spec.js
+  cart 2
+    ✓ prices line 0 without an error (1 ms)
+    ✓ prices line 1 without an error
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error
+
+  console.log
+    pricing line 0 of cart 1
+
+      at Object.log (j/cart01.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 1
+
+      at Object.log (j/cart01.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 1
+
+      at Object.log (j/cart01.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 1
+
+      at Object.log (j/cart01.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 1
+
+      at Object.log (j/cart01.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 1
+
+      at Object.log (j/cart01.spec.js:24:13)
+
+  console.log
+    pricing line 6 of cart 1
+
+      at Object.log (j/cart01.spec.js:28:13)
+
+  console.log
+    pricing line 7 of cart 1
+
+      at Object.log (j/cart01.spec.js:32:13)
+
+  console.log
+    pricing line 0 of cart 0
+
+      at Object.log (j/cart00.spec.js:4:13)
+
+  console.log
+    pricing line 1 of cart 0
+
+      at Object.log (j/cart00.spec.js:8:13)
+
+  console.log
+    pricing line 2 of cart 0
+
+      at Object.log (j/cart00.spec.js:12:13)
+
+  console.log
+    pricing line 3 of cart 0
+
+      at Object.log (j/cart00.spec.js:16:13)
+
+  console.log
+    pricing line 4 of cart 0
+
+      at Object.log (j/cart00.spec.js:20:13)
+
+  console.log
+    pricing line 5 of cart 0
+
+      at Object.log (j/cart00.spec.js:24:13)
+
+  console.log
+    pricing line 8 of cart 1
+
+      at Object.log (j/cart01.spec.js:36:13)
+
+  console.log
+    pricing line 6 of cart 0
+
+      at Object.log (j/cart00.spec.js:28:13)
+
+  console.log
+    pricing line 9 of cart 1
+
+      at Object.log (j/cart01.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 1
+
+      at Object.log (j/cart01.spec.js:44:13)
+
+  console.log
+    pricing line 7 of cart 0
+
+      at Object.log (j/cart00.spec.js:32:13)
+
+  console.log
+    pricing line 8 of cart 0
+
+      at Object.log (j/cart00.spec.js:36:13)
+
+  console.log
+    pricing line 11 of cart 1
+
+      at Object.log (j/cart01.spec.js:48:13)
+
+  console.log
+    pricing line 9 of cart 0
+
+      at Object.log (j/cart00.spec.js:40:13)
+
+  console.log
+    pricing line 10 of cart 0
+
+      at Object.log (j/cart00.spec.js:44:13)
+
+  console.log
+    pricing line 11 of cart 0
+
+      at Object.log (j/cart00.spec.js:48:13)
+
+PASS j/cart01.spec.js
+  cart 1
+    ✓ prices line 0 without an error (2 ms)
+    ✓ prices line 1 without an error (1 ms)
+    ✓ prices line 2 without an error (1 ms)
+    ✓ prices line 3 without an error
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error
+    ✓ prices line 7 without an error (1 ms)
+    ✓ prices line 8 without an error
+    ✓ prices line 9 without an error (1 ms)
+    ✓ prices line 10 without an error
+    ✓ prices line 11 without an error (1 ms)
+
+PASS j/cart00.spec.js
+  cart 0
+    ✓ prices line 0 without an error (2 ms)
+    ✓ prices line 1 without an error
+    ✓ prices line 2 without an error
+    ✓ prices line 3 without an error (1 ms)
+    ✓ prices line 4 without an error (1 ms)
+    ✓ prices line 5 without an error (1 ms)
+    ✓ prices line 6 without an error (1 ms)
+    ✓ prices line 7 without an error
+    ✓ prices line 8 without an error (1 ms)
+    ✓ prices line 9 without an error
+    ✓ prices line 10 without an error (1 ms)
+    ✓ prices line 11 without an error (1 ms)
+
+Summary of all failing tests
+FAIL j/cart17.spec.js
+  ● cart 17 › adds VAT to a basket of two
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "gross": 120,
+    +   "gross": 100,
+        "net": 100,
+      }
+
+      22 |   });
+      23 |   it("adds VAT to a basket of two", () => {
+    > 24 |     expect({ net: 100, gross: 100 }).toEqual({ net: 100, gross: 120 });
+         |                                      ^
+      25 |   });
+      26 |   it("prices line 6 without an error", () => {
+      27 |     console.log("pricing line 6 of cart 17");
+
+      at Object.toEqual (j/cart17.spec.js:24:38)
+
+
+Test Suites: 1 failed, 39 passed, 40 total
+Tests:       1 failed, 479 passed, 480 total
+Snapshots:   0 total
+Time:        7.382 s
+Ran all test suites.

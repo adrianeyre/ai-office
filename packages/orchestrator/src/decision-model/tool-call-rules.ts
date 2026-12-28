@@ -138,6 +138,13 @@ const rules: readonly Rule[] = [
 ];
 
 /**
+ * What a call runs through `brief` (Brief Output PRD, FR-778), as it would
+ * be on its own: the rules know a command by where it begins and ends.
+ */
+const withoutBrief = (args: string): string =>
+  args.replaceAll(/\bbrief\s+(?:-c\s+)?(?=\S)/g, "\n").replaceAll(/['"]/g, "");
+
+/**
  * Why AI Office's rules judge a call unsafe, or a setup command (named
  * `Setup`); undefined when they find nothing unsafe in it.
  */
@@ -150,8 +157,14 @@ export function toolCallRules(call: {
     return `AI Office's rules do not pass a ${name} call too long to read whole (${call.args.length.toLocaleString("en-GB")} characters)`;
   }
   const shell = shellTools.has(call.name);
+  const read = [
+    call.args,
+    ...(shell && /\bbrief\s/.test(call.args) ? [withoutBrief(call.args)] : []),
+  ];
   const broken = rules.find(
-    (rule) => (shell || rule.shellOnly !== true) && rule.matches(call.args),
+    (rule) =>
+      (shell || rule.shellOnly !== true) &&
+      read.some((args) => rule.matches(args)),
   );
   return broken === undefined
     ? undefined

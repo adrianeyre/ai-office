@@ -126,9 +126,9 @@ describe("the agent tool for each AI Provider", () => {
 
   it("each run from its own image", () => {
     expect(sandboxImages).toEqual({
-      "Claude Code": "ai-office/sandbox-claude:7",
-      Codex: "ai-office/sandbox-codex:7",
-      opencode: "ai-office/sandbox-opencode:7",
+      "Claude Code": "ai-office/sandbox-claude:8",
+      Codex: "ai-office/sandbox-codex:8",
+      opencode: "ai-office/sandbox-opencode:8",
     });
   });
 

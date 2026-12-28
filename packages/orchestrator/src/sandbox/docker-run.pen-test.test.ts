@@ -152,7 +152,7 @@ async function toolRun(): Promise<string[]> {
   const run = dockerToolRunner({ network: "ai-office-sandboxes" });
   const lines = run({
     tool: "Claude Code",
-    image: "ai-office/sandbox-claude:7",
+    image: "ai-office/sandbox-claude:8",
     args: ["--print"],
     environment: { ANTHROPIC_BASE_URL: "http://app:3047" },
     input: "",
