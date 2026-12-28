@@ -1634,3 +1634,67 @@ describe("Paid Features in a configuration (their PRD, FR-697)", () => {
     expect((await to.configuration.preview(exported)).changes).toEqual([]);
   });
 });
+
+describe("a webhook Hook in a configuration (Webhook Hooks PRD; ADR 0044)", () => {
+  it("is exported without its address or secret, and imported with neither, so nothing starts it", async () => {
+    const from = office(
+      memoryStores(),
+      createEventBus({ store: memoryEventStore() }),
+    );
+    const github = createFakeGitHub();
+    github.installRepository("adrianeyre/web-shop");
+    await createFloors({
+      store: from.stores.floors,
+      github,
+      events: from.bus,
+    }).add("adrianeyre/web-shop");
+    const hook = await from.stores.hooks.create(
+      "web-shop",
+      {
+        name: "Nightly job",
+        trigger: "webhook",
+        stage: null,
+        labels: [],
+        filePatterns: [],
+        agentId: null,
+        role: "reviewer",
+        skillName: "explain-failure",
+        runsPerHour: 12,
+        enabled: true,
+      },
+      new Date(),
+    );
+    if (hook === "name_taken") {
+      throw new Error("The name is free.");
+    }
+    const address = "an-address-nobody-else-is-told-0123456789";
+    await from.stores.hooks.putWebhook({
+      hookId: hook.id,
+      address,
+      secret: "aio1:1:sealed-webhook-secret",
+      header: "x-signature-256",
+    });
+    const exported = await from.configuration.export();
+    expect(exported.floors[0]?.hooks).toMatchObject([{ trigger: "webhook" }]);
+    expect(JSON.stringify(exported)).not.toContain(address);
+    expect(JSON.stringify(exported)).not.toContain("sealed-webhook-secret");
+
+    const to = office(
+      memoryStores(),
+      createEventBus({ store: memoryEventStore() }),
+    );
+    const { changes } = (await to.configuration.import(exported)) ?? {
+      changes: [],
+    };
+    expect(changes).toContainEqual(
+      expect.objectContaining({
+        area: "hook",
+        note: expect.stringContaining(
+          "No webhook starts it until you give it a secret",
+        ) as string,
+      }),
+    );
+    expect(await to.stores.hooks.list("web-shop")).toHaveLength(1);
+    expect(await to.stores.hooks.webhooks()).toEqual([]);
+  });
+});

@@ -2,12 +2,13 @@ import { z } from "zod";
 
 import { managerRole, roleIdSchema, stageLabels, stages } from "./roles.ts";
 import { skillNamePattern } from "./skills.ts";
+import { webhookSecretSchema } from "./webhooks.ts";
 
 // Hooks (Guidelines, Specs and Hooks PRD, FR-118 to FR-121; ADR 0016): the
 // Owner's own rules on a Floor. When a chosen event happens (an issue
 // moving to a Stage, a pull request opened, a push to the default branch
-// touching matching files, a Batch's Wrap-up, a Spec's issues filed, or
-// the Owner pressing Run now), optionally narrowed by label or file
+// touching matching files, a Batch's Wrap-up, a Spec's issues filed, a
+// signed webhook arriving, or the Owner pressing Run now), optionally narrowed by label or file
 // pattern, a named Agent (or any Agent in a named Role) runs one Skill of
 // the Floor's library, given the event's details as untrusted data. Kept
 // in AI Office's database, made and changed only by the Owner. The
@@ -20,6 +21,7 @@ export const hookTriggers = [
   "push",
   "wrap_up",
   "spec_filed",
+  "webhook",
   "run_now",
 ] as const;
 export type HookTrigger = (typeof hookTriggers)[number];
@@ -31,6 +33,7 @@ export const hookTriggerLabels: Readonly<Record<HookTrigger, string>> = {
   push: "A push to the default branch touches matching files",
   wrap_up: "A Batch's Wrap-up",
   spec_filed: "A Spec's issues are filed",
+  webhook: "A webhook arrives",
   run_now: "Run now",
 };
 
@@ -47,6 +50,7 @@ export const hookTriggerFilters: Readonly<
   push: { labels: false, files: true },
   wrap_up: { labels: true, files: false },
   spec_filed: { labels: true, files: false },
+  webhook: { labels: false, files: false },
   run_now: { labels: false, files: false },
 };
 
@@ -69,6 +73,20 @@ export const hookRecentRuns = 5;
 
 /** The Floor admin card's anchor, which Hooks' Notices link to. */
 export const hooksCardId = "hooks";
+
+// A Hook a webhook starts (Webhook Hooks PRD, FR-747 to FR-756; ADR 0044).
+
+/** Where each such Hook's own address is, under PUBLIC_URL. */
+export const hookWebhookPath = "/api/hooks";
+/** The most bytes of a webhook's body (FR-752). */
+export const maxHookWebhookBytes = 64 * 1024;
+/** The most characters of a webhook's body its Agent is given (FR-753). */
+export const maxHookWebhookCharacters = 20_000;
+/** The header a signature comes in, until the Owner names another. */
+export const defaultHookWebhookHeader = "x-signature-256";
+
+/** Each Hook in the card, which its Notices link to. */
+export const hookItemId = (id: number): string => `hook-${String(id)}`;
 
 /** The Floor admin's Hooks card. */
 export const floorHooksPath = (floorId: string): string =>
@@ -180,7 +198,12 @@ export const hookRunStatuses = ["running", "succeeded", "failed"] as const;
 export type HookRunStatus = (typeof hookRunStatuses)[number];
 
 /** Why an event that matched a Hook did not run it. */
-export const hookSkipReasons = ["rate_limited", "already_running"] as const;
+export const hookSkipReasons = [
+  "rate_limited",
+  "already_running",
+  /** Webhook Hooks were off, or at their monthly limit (FR-755). */
+  "paid_feature",
+] as const;
 export type HookSkipReason = (typeof hookSkipReasons)[number];
 
 /** One run of a Hook, as the Hooks card shows it. */
@@ -208,6 +231,45 @@ export const hookRunSchema = z.object({
 });
 export type HookRun = z.infer<typeof hookRunSchema>;
 
+/**
+ * How a webhook starts a Hook, as its card shows it (FR-756): never its
+ * secret, nor anything a webhook said.
+ */
+export const hookWebhookSchema = z.object({
+  /** The address the other service posts to. */
+  url: z.string(),
+  /** The header the signature comes in, in lower case. */
+  header: z.string(),
+  /** When the last rightly signed one came. */
+  lastDeliveryAt: z.iso.datetime().nullable(),
+  /** When one was last refused, and why. */
+  lastRefusedAt: z.iso.datetime().nullable(),
+  lastRefusedReason: z.string().nullable(),
+});
+export type HookWebhook = z.infer<typeof hookWebhookSchema>;
+
+/**
+ * The body of `PUT /api/floors/:floorId/hooks/:id/webhook`: the header the
+ * signature comes in, and its secret: made by AI Office, given by the
+ * Owner, or the one it has.
+ */
+export const hookWebhookInputSchema = z.strictObject({
+  header: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9-]{1,100}$/, {
+      error:
+        "Give the name of the header, such as X-Signature-256: letters, digits and hyphens.",
+    })
+    .transform((name) => name.toLowerCase()),
+  secret: z.discriminatedUnion("from", [
+    z.strictObject({ from: z.literal("kept") }),
+    z.strictObject({ from: z.literal("made") }),
+    z.strictObject({ from: z.literal("owner"), value: webhookSecretSchema }),
+  ]),
+});
+export type HookWebhookInput = z.infer<typeof hookWebhookInputSchema>;
+
 /** A Hook, as `GET /api/floors/:floorId/hooks` lists it. */
 export const hookSchema = z.object({
   id: z.number().int().positive(),
@@ -225,6 +287,8 @@ export const hookSchema = z.object({
   failures: z.number().int().min(0),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  /** For a `webhook` Hook once it has a secret; null otherwise. */
+  webhook: hookWebhookSchema.nullable(),
   /** Its latest runs, newest first. */
   runs: z.array(hookRunSchema),
 });
@@ -250,6 +314,14 @@ export const hookListSchema = z.object({
 });
 export type HookList = z.infer<typeof hookListSchema>;
 
+/** What `PUT …/hooks/:id/webhook` answers. */
+export const savedHookWebhookSchema = z.object({
+  /** The secret AI Office made, shown this once; null for the Owner's. */
+  secret: z.string().nullable(),
+  hooks: hookListSchema,
+});
+export type SavedHookWebhook = z.infer<typeof savedHookWebhookSchema>;
+
 /** `POST /api/floors/:floorId/hooks/:id/run`: the run Run now started. */
 export const startedHookRunSchema = z.object({
   run: hookRunSchema,
@@ -267,6 +339,8 @@ export const hookErrorCodes = {
   hookInvalid: "hook_invalid",
   /** Run now runs only a Hook whose trigger is Run now. */
   hookNotRunNow: "hook_not_run_now",
+  /** Only a Hook whose trigger is a webhook has an address and a secret. */
+  hookNotWebhook: "hook_not_webhook",
   /** The Hook is off. */
   hookDisabled: "hook_disabled",
   /** It made as many runs in the last hour as it may. */

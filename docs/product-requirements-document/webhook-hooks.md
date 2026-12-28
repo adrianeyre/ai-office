@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Agreed with the Owner; not built |
+| **Status** | Built: issues #274 and #275 (2026-12-28) |
 | **Label** | `prd:webhook-hooks` |
 | **Date** | 2026-12-28 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

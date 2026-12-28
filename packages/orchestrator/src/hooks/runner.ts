@@ -11,6 +11,7 @@ import {
   createRedactor,
   floorHooksPath,
   hookFailuresToTurnOff,
+  hookItemId,
   hookStages,
   hookTriggerLabels,
   maxHookResultLength,
@@ -26,6 +27,7 @@ import type { FloorRecord, FloorStore } from "../floors/store.ts";
 import { matchesPattern } from "../guidelines/choose.ts";
 import { ModelCallError, type ModelClient } from "../models/client.ts";
 import type { Notices } from "../notices/notices.ts";
+import type { PaidFeatures } from "../paid-features/paid-features.ts";
 import { memoryRoleStore, type RoleStore } from "../roles/store.ts";
 import { builtInOverridesAll } from "../skills/built-in.ts";
 import type { FloorSkills } from "../skills/floor.ts";
@@ -39,7 +41,12 @@ import {
   type HookEventDetails,
   type HookEventIssue,
 } from "./prompt.ts";
-import type { HookRecord, HookRunRecord, HookStore } from "./store.ts";
+import {
+  keptHookRuns,
+  type HookRecord,
+  type HookRunRecord,
+  type HookStore,
+} from "./store.ts";
 
 // Hooks at work (Guidelines, Specs and Hooks PRD, FR-118 to FR-120; ADR
 // 0016). The runner listens to the event bus for the events Hooks watch:
@@ -74,6 +81,12 @@ import type { HookRecord, HookRunRecord, HookStore } from "./store.ts";
 // the Owner's work queued or running before one that has some, so the
 // Owner's work keeps the Agents that are free (FR-176).
 
+// A webhook starts one Hook, its own (Webhook Hooks PRD, FR-747 to FR-756;
+// ADR 0044): `webhooks.ts` believes it first, and gives this its body
+// redacted and cut short. Its run is a Paid Feature's, checked before it
+// starts and again by the AI Gateway. Its answer is only kept with the run,
+// with at most one info Notice an hour for each such Hook.
+
 // Outside a Floor's Work Hours no Hook runs (Capacity and forecasts PRD,
 // FR-237): the event is kept, and fires its Hooks at the next opening.
 // Run now, which the Owner presses, runs at any time.
@@ -85,6 +98,9 @@ export const hookCauses = (): readonly number[] => causes.getStore() ?? [];
 
 /** The Notice action that sends the Owner to a Floor's Hooks card. */
 export const openHooksAction = "open_hooks";
+
+/** A webhook Hook's info Notices are at least this far apart (FR-754). */
+const noticeEveryMs = 60 * 60 * 1000;
 
 /** How often events held outside Work Hours are looked at again. */
 const heldPollMs = 60_000;
@@ -121,10 +137,19 @@ export type HookOccurrence =
       readonly trigger: "spec_filed";
       readonly batch: NonNullable<HookEventDetails["batch"]>;
     }
+  | {
+      readonly trigger: "webhook";
+      /** The one Hook it starts. */
+      readonly hookId: number;
+      readonly receivedAt: string;
+      /** What it said, redacted and cut short. */
+      readonly body: string;
+      readonly cut: boolean;
+    }
   | { readonly trigger: "run_now" };
 
 /** Why Run now did not start a run. */
-export type RunNowRefusal = HookSkipReason;
+export type RunNowRefusal = Exclude<HookSkipReason, "paid_feature">;
 
 export interface HookRunner {
   /**
@@ -141,6 +166,19 @@ export interface HookRunner {
     floor: FloorRecord,
     hook: HookRecord,
   ): Promise<HookRunRecord | RunNowRefusal>;
+  /**
+   * Runs the Hook a believed webhook starts, within its limits, in its own
+   * time: the sender is not kept waiting.
+   */
+  webhookArrived(
+    floorId: string,
+    webhook: Omit<
+      Extract<HookOccurrence, { trigger: "webhook" }>,
+      "trigger" | "receivedAt"
+    >,
+  ): void;
+  /** Raises the info Notices whose hour has passed. */
+  tellOfWebhookRuns(): Promise<void>;
   /** Fires the events held whose Floor's Work Hours have opened. */
   releaseHeld(): Promise<void>;
   /** Resolves once every run going has ended: for tests. */
@@ -178,6 +216,13 @@ export interface HookRunnerOptions {
     floorId: string,
     issue: number | undefined,
   ) => Promise<Date | undefined>;
+  /**
+   * Webhook Hooks' switch and limit (their PRD, FR-755); without it no
+   * webhook starts a run.
+   */
+  readonly paidFeatures?: Pick<PaidFeatures, "refusal">;
+  /** AI Office's own address, for its Notices' links. */
+  readonly publicUrl?: string;
   readonly now?: () => Date;
   /** How often push Hooks look at the default branch; 0 for never. */
   readonly pushPollMs?: number;
@@ -198,7 +243,12 @@ type RunOutcome =
       readonly result: string;
       readonly commentUrl: string | null;
     }
-  | { readonly ok: false; readonly error: string };
+  | {
+      readonly ok: false;
+      readonly error: string;
+      /** Whether it says nothing of the Hook, so it never turns it off. */
+      readonly blameless?: boolean;
+    };
 
 /** `text` cut to `most` characters, saying so. */
 const cut = (text: string, most: number): string =>
@@ -397,6 +447,11 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
         case "wrap_up":
         case "spec_filed":
           return { ...base, batch: occurrence.batch };
+        case "webhook":
+          return {
+            ...base,
+            webhook: { receivedAt: occurrence.receivedAt, cut: occurrence.cut },
+          };
         case "run_now":
           return base;
       }
@@ -486,6 +541,55 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
     );
   };
 
+  /** One Hook's Notices at a time, so an hour has one at most. */
+  const telling = new Map<number, Promise<unknown>>();
+
+  /**
+   * Tells the Owner of a webhook Hook's runs that ended since they were
+   * last told, unless that was within the hour (FR-754). It names the Hook
+   * and links to it, and says nothing a webhook or an answer said.
+   */
+  const tellOfRuns = (floor: FloorRecord, hook: HookRecord): Promise<void> =>
+    oneAtATime(telling, hook.id, async () => {
+      const webhook = await store.webhook(hook.id);
+      const at = now();
+      if (
+        webhook === undefined ||
+        webhook.runsSinceNotice === 0 ||
+        (webhook.lastNoticeAt !== null &&
+          at.getTime() - webhook.lastNoticeAt.getTime() < noticeEveryMs)
+      ) {
+        return;
+      }
+      const runs = webhook.runsSinceNotice;
+      const failed = (await store.runs(hook.id, keptHookRuns)).filter(
+        ({ status, finishedAt }) =>
+          status === "failed" &&
+          finishedAt !== null &&
+          finishedAt > (webhook.lastNoticeAt ?? new Date(0)),
+      ).length;
+      // Noted first: one an hour at most, even if AI Office stops here.
+      await store.noteWebhookNotice(hook.id, at, runs);
+      const base = (options.publicUrl ?? "http://localhost:3045").replace(
+        /\/+$/,
+        "",
+      );
+      await notices.raise({
+        kind: "info",
+        title: cut(
+          `The Hook "${hook.name}" on ${floor.name} ran ${runs === 1 ? "once" : `${String(runs)} times`} for a webhook${failed === 0 ? "" : `; ${String(failed)} failed`}`,
+          200,
+        ),
+        floorId: floor.id,
+        links: [
+          {
+            label: "Open the Hook",
+            url: `${base}${floorHooksPath(floor.id).replace(/#.*$/, "")}#${hookItemId(hook.id)}`,
+          },
+        ],
+      });
+    });
+
   /** Turns a run's outcome into its record, its events and its Notices. */
   const finish = async (
     floor: FloorRecord,
@@ -506,6 +610,8 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
     let turnedOff = false;
     if (outcome.ok) {
       await store.recordSuccess(floor.id, hook.id);
+    } else if (outcome.blameless === true) {
+      failures = hook.failures;
     } else {
       const after = await store.recordFailure(
         floor.id,
@@ -538,6 +644,11 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
         ? { url: outcome.commentUrl }
         : {}),
     });
+    const byWebhook = run.trigger === "webhook";
+    if (byWebhook) {
+      await store.countWebhookRun(hook.id);
+      await tellOfRuns(floor, hook).catch(report);
+    }
     if (error === null) {
       return;
     }
@@ -547,17 +658,19 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
         : run.issue !== null
           ? ` on #${String(run.issue)}`
           : "";
-    await notices
-      .raise({
-        kind: "info",
-        title: cut(
-          `The Hook "${hook.name}" failed${on} on ${floor.name}: ${error}`,
-          200,
-        ),
-        floorId: floor.id,
-        ...(run.agentId === null ? {} : { agentId: run.agentId }),
-      })
-      .catch(report);
+    if (!byWebhook) {
+      await notices
+        .raise({
+          kind: "info",
+          title: cut(
+            `The Hook "${hook.name}" failed${on} on ${floor.name}: ${error}`,
+            200,
+          ),
+          floorId: floor.id,
+          ...(run.agentId === null ? {} : { agentId: run.agentId }),
+        })
+        .catch(report);
+    }
     if (turnedOff) {
       await events.publish({
         type: "hook.changed",
@@ -643,6 +756,9 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
         skill: { name: skill.name, instructions: skillInstructions(skill) },
         details: await details(),
         target,
+        ...(occurrence.trigger === "webhook"
+          ? { webhookBody: occurrence.body }
+          : {}),
       });
       const reply = await options.models
         .complete({
@@ -653,6 +769,9 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
           maxTokens: hookAnswerTokens,
           ...(issue === undefined ? {} : { issue }),
           ...(pullRequest === undefined ? {} : { pullRequest }),
+          ...(occurrence.trigger === "webhook"
+            ? { paidFeature: "webhook_hooks" as const }
+            : {}),
         })
         .catch((error: unknown) => {
           throw new HookRunFailure(
@@ -693,6 +812,12 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
           error instanceof HookRunFailure
             ? error.message
             : `It went wrong: ${messageOf(error)}`,
+        // The limit was reached, or the switch turned off, as it ran.
+        blameless:
+          occurrence.trigger === "webhook" &&
+          (await options.paidFeatures
+            ?.refusal("webhook_hooks")
+            .catch(() => undefined)) !== undefined,
       };
     }
     try {
@@ -750,6 +875,13 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
       const hourAgo = new Date(now().getTime() - 60 * 60 * 1000);
       if ((await store.runsSince(hook.id, hourAgo)) >= hook.runsPerHour) {
         return skip("rate_limited");
+      }
+      if (
+        occurrence.trigger === "webhook" &&
+        (options.paidFeatures === undefined ||
+          (await options.paidFeatures.refusal("webhook_hooks")) !== undefined)
+      ) {
+        return skip("paid_feature");
       }
       const agent = await agentFor(hook);
       const agentId = agent instanceof HookRunFailure ? null : agent.id;
@@ -820,6 +952,8 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
         hook.enabled &&
         hook.trigger === occurrence.trigger &&
         (occurrence.trigger !== "stage" || hook.stage === occurrence.stage) &&
+        // A webhook starts the Hook it was sent to, and no other.
+        (occurrence.trigger !== "webhook" || hook.id === occurrence.hookId) &&
         // Never on an event its own run caused (FR-119).
         !chain.includes(hook.id),
     );
@@ -829,6 +963,18 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
     if (
       (await options.heldUntil?.(floorId, issueOf(occurrence))) !== undefined
     ) {
+      if (occurrence.trigger === "webhook") {
+        // No more are held than would run in an hour: a flood is not kept.
+        const [hook] = watching;
+        const held = (await store.heldEvents()).filter(
+          ({ occurrence: each }) =>
+            (each as HookOccurrence).trigger === "webhook" &&
+            (each as { hookId?: unknown }).hookId === occurrence.hookId,
+        );
+        if (hook === undefined || held.length >= hook.runsPerHour) {
+          return;
+        }
+      }
       await store.holdEvent({ floorId, occurrence, causes: chain }, now());
       return;
     }
@@ -915,6 +1061,23 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
     })().finally(() => {
       releasing = undefined;
     }));
+
+  /** Each Hook's webhooks, in the order they came. */
+  const arriving = new Map<number, Promise<unknown>>();
+
+  const tellOfWebhookRuns = async (): Promise<void> => {
+    for (const { hookId, runsSinceNotice } of await store.webhooks()) {
+      if (runsSinceNotice === 0) {
+        continue;
+      }
+      const hook = await store.byId(hookId);
+      const floor =
+        hook === undefined ? undefined : await options.floors.get(hook.floorId);
+      if (hook !== undefined && floor !== undefined) {
+        await tellOfRuns(floor, hook);
+      }
+    }
+  };
 
   const occurrenceOf = (event: OfficeEvent): HookOccurrence | undefined => {
     switch (event.type) {
@@ -1047,6 +1210,7 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
       poll?.unref();
       const heldPoll = setInterval(() => {
         void releaseHeld().catch(report);
+        void tellOfWebhookRuns().catch(report);
       }, heldPollMs);
       heldPoll.unref();
       void releaseHeld().catch(report);
@@ -1069,9 +1233,29 @@ export function createHookRunner(options: HookRunnerOptions): HookRunner {
         () => Promise.resolve({ trigger: "run_now" }),
         hookCauses(),
       );
-      // Run now is never on a pull request.
-      return started === "ran_already" ? "already_running" : started;
+      // Run now is never on a pull request, nor a Paid Feature.
+      return started === "ran_already" || started === "paid_feature"
+        ? "already_running"
+        : started;
     },
+
+    webhookArrived(floorId, webhook) {
+      const occurrence: HookOccurrence = {
+        trigger: "webhook",
+        receivedAt: now().toISOString(),
+        ...webhook,
+      };
+      const handling = oneAtATime(arriving, webhook.hookId, () =>
+        fire(floorId, occurrence, []),
+      )
+        .catch(report)
+        .finally(() => {
+          inFlight.delete(handling);
+        });
+      inFlight.add(handling);
+    },
+
+    tellOfWebhookRuns,
 
     releaseHeld,
 

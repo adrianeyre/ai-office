@@ -2,9 +2,11 @@ import { HookError, type HooksAdmin } from "@ai-office/orchestrator";
 import {
   hookErrorCodes,
   hookInputSchema,
+  hookWebhookInputSchema,
   type ApiError,
   type HookErrorCode,
   type HookList,
+  type SavedHookWebhook,
   type StartedHookRun,
 } from "@ai-office/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -30,6 +32,7 @@ const statusOf: Readonly<Record<HookErrorCode, number>> = {
   [hookErrorCodes.hookNameTaken]: 409,
   [hookErrorCodes.hookInvalid]: 400,
   [hookErrorCodes.hookNotRunNow]: 409,
+  [hookErrorCodes.hookNotWebhook]: 409,
   [hookErrorCodes.hookDisabled]: 409,
   [hookErrorCodes.hookRateLimited]: 429,
   [hookErrorCodes.hookRunning]: 409,
@@ -53,7 +56,11 @@ const notFound = () =>
 
 export function registerHookRoutes(
   app: FastifyInstance,
-  options: { readonly hooks: HooksAdmin },
+  options: {
+    readonly hooks: HooksAdmin;
+    /** Told once a Hook, its secret or its header changed. */
+    readonly onWebhookSet?: () => void;
+  },
 ): void {
   const { hooks } = options;
 
@@ -108,6 +115,7 @@ export function registerHookRoutes(
           id,
           parsed.data,
         );
+        options.onWebhookSet?.();
         return list;
       } catch (error) {
         return sendHookError(reply, error);
@@ -126,6 +134,34 @@ export function registerHookRoutes(
       try {
         const list: HookList = await hooks.remove(request.params.floorId, id);
         return list;
+      } catch (error) {
+        return sendHookError(reply, error);
+      }
+    },
+  );
+
+  // A webhook Hook's secret and header (Webhook Hooks PRD, FR-749, FR-750).
+  app.put<{ Params: HookParams }>(
+    "/api/floors/:floorId/hooks/:id/webhook",
+    { config: { access: "owner" } },
+    async (request, reply) => {
+      const id = hookIdOf(request.params.id);
+      if (id === undefined) {
+        return sendHookError(reply, notFound());
+      }
+      const parsed = hookWebhookInputSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return sendInvalidRequest(reply, parsed.error);
+      }
+      try {
+        const saved: SavedHookWebhook = await hooks.setWebhook(
+          request.params.floorId,
+          id,
+          parsed.data,
+        );
+        // What failed before may match now.
+        options.onWebhookSet?.();
+        return await reply.header("cache-control", "no-store").send(saved);
       } catch (error) {
         return sendHookError(reply, error);
       }

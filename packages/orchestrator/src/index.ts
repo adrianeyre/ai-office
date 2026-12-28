@@ -834,7 +834,16 @@ export {
   type HookRecord,
   type HookRunRecord,
   type HookStore,
+  type HookWebhookRecord,
 } from "./hooks/store.ts";
+export {
+  createHookWebhooks,
+  hookWebhookSecretContext,
+  signatureOf,
+  type HookWebhookOutcome,
+  type HookWebhooks,
+  type HookWebhooksOptions,
+} from "./hooks/webhooks.ts";
 export {
   createRecurringGoals,
   openRecurringGoalsAction,

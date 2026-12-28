@@ -128,6 +128,7 @@ const migrationCheck: Hook = {
   failures: 0,
   createdAt: "2026-11-24T09:00:00.000Z",
   updatedAt: "2026-11-24T09:00:00.000Z",
+  webhook: null,
   runs: [run({})],
 };
 

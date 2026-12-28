@@ -1363,7 +1363,9 @@ export function describeEvent(
       return `The Hook "${event.name}" did not run${hookSubject(event)}: ${
         event.reason === "rate_limited"
           ? "it has made all the runs it may this hour"
-          : "a run of it is going on the same issue or pull request"
+          : event.reason === "paid_feature"
+            ? "Webhook Hooks are off, or at their monthly limit"
+            : "a run of it is going on the same issue or pull request"
       }.`;
     case "sandbox.started":
       return `${agent(event.agentId)} started a sandbox for #${String(event.issue)} on ${event.branch}.`;

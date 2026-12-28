@@ -124,7 +124,7 @@ change the user's password as well (`ALTER USER ai_office PASSWORD '…'`).
 
 Never commit `.env`. `ENCRYPTION_KEY` encrypts the AI Account credentials
 stored in the database (and Agents' Gateway Keys, Connections' credentials,
-the TOTP secret, the webhook secret, the outbound proxy's password, Floor
+the TOTP secret, the webhook secret, each Hook's webhook secret, the outbound proxy's password, Floor
 Secrets and any stored request bodies). Changing `SESSION_SECRET` signs everyone out.
 
 #### Replacing `ENCRYPTION_KEY`
@@ -506,9 +506,12 @@ says otherwise.
 
 Every page, API route and stream needs a signed-in session, except
 `/login`, `/setup` (until it is used), `/health`, the built web app's
-files, and `POST /api/github/webhooks`, where GitHub delivers the App's
+files, `POST /api/github/webhooks`, where GitHub delivers the App's
 webhooks: each delivery must be signed with the webhook secret instead
-([GitHub webhooks](issue-pipeline.md#issue-intake-and-the-pipeline)).
+([GitHub webhooks](issue-pipeline.md#issue-intake-and-the-pipeline)), and
+`POST /api/hooks/<address>`, where another service starts a Hook, signed
+with that Hook's own secret
+([Hooks a webhook runs](reaching-the-owner.md#hooks-a-webhook-runs)).
 Without one, pages redirect to `/login` and API routes answer `401`.
 
 - **Every answer carries security headers**, pages, the API, built files,
@@ -989,8 +992,10 @@ moved, copied or rebuilt.
   here replaces it and waits too.
 - **Imported Hooks** arrive on or off as they were exported; each one's
   Skill is looked for when it runs, as a repository Skill is read from
-  GitHub, and the preview says so. A file exported before Hooks reads as
-  having none.
+  GitHub, and the preview says so. A Hook a webhook starts is exported
+  without its address and its secret, so nothing can start it here until you
+  give it a new secret in the Hooks card. A file exported before Hooks reads
+  as having none.
 - **Imported Floor Templates wait for review** (FR-101) in the same way:
   each arrives disabled, and one whose files differ from the template of
   its id here replaces it and waits too. One whose files are not a valid
