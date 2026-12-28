@@ -1,3 +1,19 @@
+## [2.22.0](https://github.com/adrianeyre/ai-office/compare/v2.21.1...v2.22.0) (2026-12-28)
+
+### Features
+
+* a signed webhook can start a Hook ([#274](https://github.com/adrianeyre/ai-office/issues/274), [#275](https://github.com/adrianeyre/ai-office/issues/275)) ([1737542](https://github.com/adrianeyre/ai-office/commit/1737542206ba9a28d775f8f3d3a5120ab3d81bb0))
+* Dictation, for speaking to the Manager, and transcription in the Gateway ([#272](https://github.com/adrianeyre/ai-office/issues/272), [#273](https://github.com/adrianeyre/ai-office/issues/273)) ([46d1b3f](https://github.com/adrianeyre/ai-office/commit/46d1b3f99adbd6bc4fba664d1bec45c9aa7186b7))
+* Paid Features, each with a switch and a monthly limit ([1f5f53d](https://github.com/adrianeyre/ai-office/commit/1f5f53df6c6f4851de8d23c27ffd4320f94bd796)), closes [#260](https://github.com/adrianeyre/ai-office/issues/260), references [#260](https://github.com/adrianeyre/ai-office/issues/260)
+* Skill Proposals, from the steps Agents repeat ([2c736b7](https://github.com/adrianeyre/ai-office/commit/2c736b789b9c8a5a796d2d7403ad7063b6721ff6)), references [#276](https://github.com/adrianeyre/ai-office/issues/276) [#277](https://github.com/adrianeyre/ai-office/issues/277)
+* Telegram, for asking, answering and hearing back from your phone ([8b70555](https://github.com/adrianeyre/ai-office/commit/8b70555d41288d0bfa99f51be73a8614c99a4738)), closes [#262](https://github.com/adrianeyre/ai-office/issues/262) [#263](https://github.com/adrianeyre/ai-office/issues/263) [#264](https://github.com/adrianeyre/ai-office/issues/264), references [#265](https://github.com/adrianeyre/ai-office/issues/265) [#266](https://github.com/adrianeyre/ai-office/issues/266)
+* texts and calls, to the Owner's own number through their Twilio ([62f9425](https://github.com/adrianeyre/ai-office/commit/62f94251f2971c406c96f05e7ce8213561fa33e1)), references [#267](https://github.com/adrianeyre/ai-office/issues/267) [#268](https://github.com/adrianeyre/ai-office/issues/268) [#269](https://github.com/adrianeyre/ai-office/issues/269) [#270](https://github.com/adrianeyre/ai-office/issues/270) [#271](https://github.com/adrianeyre/ai-office/issues/271)
+
+### Bug Fixes
+
+* Say why a PIN or number was refused; let a new colour scheme be drawn before axe looks ([381e6a0](https://github.com/adrianeyre/ai-office/commit/381e6a014640c190150fcb1e482d65f179f6d64c))
+* The orchestrator uses Communications only for types and tests ([c493a29](https://github.com/adrianeyre/ai-office/commit/c493a294529766f01067efc6b62eaf53cce21deb))
+
 ## [2.21.1](https://github.com/adrianeyre/ai-office/compare/v2.21.0...v2.21.1) (2026-12-28)
 
 ### Performance Improvements
