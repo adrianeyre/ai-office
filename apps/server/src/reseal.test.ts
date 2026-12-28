@@ -252,6 +252,8 @@ describe("re-sealing with a new ENCRYPTION_KEY (pen-testing G1-9)", () => {
       "apps/server/src/reseal.ts", // every column above, sealed again
       "packages/communications/src/communications.ts", // connections.credentials
       "packages/communications/src/google.ts", // google_sign_in.*
+      "packages/communications/src/phone/phone.ts", // phone_settings.number, phone_calls.heard
+      "packages/communications/src/telegram/telegram.ts", // telegram_messages.text
       "packages/gateway/src/accounts/accounts.ts", // ai_accounts.*
       "packages/gateway/src/history/history.ts", // gateway_request_bodies.*
       "packages/gateway/src/keys/keys.ts", // gateway_keys.sealed_key
@@ -260,6 +262,7 @@ describe("re-sealing with a new ENCRYPTION_KEY (pen-testing G1-9)", () => {
       "packages/orchestrator/src/backups/key-check.ts", // only ever in a Backup, for its restore to try the key
       "packages/orchestrator/src/floor-secrets/secrets.ts", // floor_secrets.value
       "packages/orchestrator/src/github-connections/connections.ts", // github_connections.*
+      "packages/orchestrator/src/hooks/webhooks.ts", // hook_webhooks.secret
       "packages/orchestrator/src/office/settings.ts", // office_settings.gateway_outbound_proxy_password
       "packages/orchestrator/src/service-tokens/service-tokens.ts", // service_tokens.value
       "packages/orchestrator/src/webhooks/webhooks.ts", // office_settings.github_webhook_secret

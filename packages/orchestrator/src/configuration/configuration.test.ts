@@ -163,6 +163,7 @@ async function configure(source: Office): Promise<void> {
   await settings.setRequestBodiesSettings({ store: false });
   // Capacity and forecasts PRD, FR-235.
   await settings.setHeadroomSettings({ headroomCheck: false });
+  await settings.setDictationSettings({ model: "whisper-1" });
   await settings.setLoadBalancingSettings({
     strategy: "least_used",
     sessionWindowMinutes: 120,
@@ -778,6 +779,7 @@ const cases: Case[] = [
       // The Headroom Check's switch (FR-235), and Work Hours (FR-236), off
       // unless set.
       expect(exported.office.headroom).toEqual({ headroomCheck: false });
+      expect(exported.office.dictationModel).toBe("whisper-1");
       expect(floor("web-shop")?.workHours).toEqual([
         { day: 5, from: "19:00", to: "07:00" },
         { day: 6, from: "09:00", to: "12:00" },
@@ -1590,4 +1592,113 @@ describe("configuration export and import, into Postgres 18", () => {
       ),
     );
   }
+});
+
+describe("Paid Features in a configuration (their PRD, FR-697)", () => {
+  it("are exported as on, and never turned on by an import, which says which were", async () => {
+    const from = office(
+      memoryStores(),
+      createEventBus({ store: memoryEventStore() }),
+    );
+    for (const feature of ["texts", "telegram"] as const) {
+      await from.stores.paidFeatures.putFeature(
+        { feature, enabled: true, importedOn: false },
+        new Date(),
+      );
+    }
+    const exported = await from.configuration.export();
+    expect(exported.office.paidFeaturesOn).toEqual(["telegram", "texts"]);
+
+    const to = office(
+      memoryStores(),
+      createEventBus({ store: memoryEventStore() }),
+    );
+    await to.stores.paidFeatures.putFeature(
+      { feature: "texts", enabled: true, importedOn: false },
+      new Date(),
+    );
+    const { changes } = (await to.configuration.import(exported)) ?? {
+      changes: [],
+    };
+    expect(changes).toContainEqual(
+      expect.objectContaining({
+        area: "office",
+        subject: "paidFeatures",
+        fields: ["telegram"],
+        note: expect.stringContaining("They stay off") as string,
+      }),
+    );
+    expect(await to.stores.paidFeatures.features()).toEqual(
+      expect.arrayContaining([
+        { feature: "telegram", enabled: false, importedOn: true },
+        { feature: "texts", enabled: true, importedOn: false },
+      ]),
+    );
+    // Imported again, there is nothing left to say.
+    expect((await to.configuration.preview(exported)).changes).toEqual([]);
+  });
+});
+
+describe("a webhook Hook in a configuration (Webhook Hooks PRD; ADR 0044)", () => {
+  it("is exported without its address or secret, and imported with neither, so nothing starts it", async () => {
+    const from = office(
+      memoryStores(),
+      createEventBus({ store: memoryEventStore() }),
+    );
+    const github = createFakeGitHub();
+    github.installRepository("adrianeyre/web-shop");
+    await createFloors({
+      store: from.stores.floors,
+      github,
+      events: from.bus,
+    }).add("adrianeyre/web-shop");
+    const hook = await from.stores.hooks.create(
+      "web-shop",
+      {
+        name: "Nightly job",
+        trigger: "webhook",
+        stage: null,
+        labels: [],
+        filePatterns: [],
+        agentId: null,
+        role: "reviewer",
+        skillName: "explain-failure",
+        runsPerHour: 12,
+        enabled: true,
+      },
+      new Date(),
+    );
+    if (hook === "name_taken") {
+      throw new Error("The name is free.");
+    }
+    const address = "an-address-nobody-else-is-told-0123456789";
+    await from.stores.hooks.putWebhook({
+      hookId: hook.id,
+      address,
+      secret: "aio1:1:sealed-webhook-secret",
+      header: "x-signature-256",
+    });
+    const exported = await from.configuration.export();
+    expect(exported.floors[0]?.hooks).toMatchObject([{ trigger: "webhook" }]);
+    expect(JSON.stringify(exported)).not.toContain(address);
+    expect(JSON.stringify(exported)).not.toContain("sealed-webhook-secret");
+
+    const to = office(
+      memoryStores(),
+      createEventBus({ store: memoryEventStore() }),
+    );
+    const { changes } = (await to.configuration.import(exported)) ?? {
+      changes: [],
+    };
+    expect(changes).toContainEqual(
+      expect.objectContaining({
+        area: "hook",
+        note: expect.stringContaining(
+          "No webhook starts it until you give it a secret",
+        ) as string,
+      }),
+    );
+    expect(await to.stores.hooks.list("web-shop")).toHaveLength(1);
+    expect(await to.stores.hooks.webhooks()).toEqual([]);
+  });
 });

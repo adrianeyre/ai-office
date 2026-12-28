@@ -48,6 +48,7 @@ const shapes: [name: string, credential: string][] = [
     `https://hooks.slack.com/services/T${chars(10)}/B${chars(10)}/${chars(24)}`,
   ],
   ["an ntfy access token", `tk_${chars(29)}`],
+  ["a Telegram bot token", `123456789:AA${chars(33)}`],
   [
     "a JWT (an OAuth access token)",
     `eyJ${chars(30)}.eyJ${chars(120)}.${chars(43)}`,

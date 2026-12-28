@@ -224,6 +224,7 @@ const cases: Case[] = [
           "access",
           "enabled",
           "tokenCaps",
+          "transcription",
           "aiProviders",
           "browserAccess",
           "lookUpTools",
@@ -601,6 +602,58 @@ const cases: Case[] = [
     },
   ],
   [
+    "lets a key turn speech into text only with a fresh proof of the Owner (Dictation PRD, FR-742)",
+    async (setup) => {
+      const { gatewayKey, key } = createdGatewayKeySchema.parse(
+        (
+          await request(setup, "POST", "/api/gateway-keys", {
+            name: "recorder",
+          })
+        ).json(),
+      );
+      expect(gatewayKey.transcription).toBe(false);
+      const url = `/api/gateway-keys/${gatewayKey.id}`;
+      const proof = { currentPassword: testPassword };
+      const change = async (body: object) => {
+        const response = await request(setup, "PATCH", url, body);
+        return {
+          status: response.statusCode,
+          transcription: response.json<{ transcription?: boolean }>()
+            .transcription,
+        };
+      };
+      const allows = async () => {
+        const caller = await setup.keys.authenticate(key);
+        return caller?.kind === "owner_tool" && caller.transcription === true;
+      };
+
+      // Without a proof, or with a wrong one, it stays as it was.
+      expect((await change({ transcription: true })).status).toBe(403);
+      expect(
+        (await change({ transcription: true, currentPassword: "wrong" }))
+          .status,
+      ).toBe(422);
+      expect(await allows()).toBe(false);
+      expect(await change({ transcription: true, ...proof })).toEqual({
+        status: 200,
+        transcription: true,
+      });
+      expect(await allows()).toBe(true);
+
+      // Nor may it be let back in by the way round, disabled first.
+      expect((await change({ enabled: false })).status).toBe(200);
+      expect((await change({ enabled: true })).status).toBe(403);
+      expect((await change({ transcription: false })).status).toBe(200);
+      expect((await change({ transcription: true })).status).toBe(200);
+      expect((await change({ enabled: true })).status).toBe(403);
+      expect((await change({ enabled: true, ...proof })).status).toBe(200);
+
+      // Taking it away needs none.
+      expect((await change({ transcription: false })).status).toBe(200);
+      expect(await allows()).toBe(false);
+    },
+  ],
+  [
     "lists each key's usage",
     async (setup) => {
       const response = await request(setup, "GET", "/api/gateway-keys/usage");
@@ -773,6 +826,8 @@ const cases: Case[] = [
           correctionsDay: 1,
           correctionsTime: "09:00",
           correctionsTokenCap: null,
+          skillProposals: false,
+          skillProposalsTokenCap: null,
           alertSeverities: ["critical", "high"],
           deployments: null,
           productionWatch: null,

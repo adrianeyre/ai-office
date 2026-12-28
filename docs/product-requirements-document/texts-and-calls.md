@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Agreed with the Owner; not built |
+| **Status** | Built ([verification](../verification/issues-260-to-277.md#texts-and-calls)); the trial on the Owner's phone (§7) is still to be done |
 | **Label** | `prd:texts-and-calls` |
 | **Date** | 2026-12-28 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

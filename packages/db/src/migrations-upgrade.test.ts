@@ -104,6 +104,7 @@ describe("upgrading a database from the previous release", () => {
           "0029_tool_search.sql",
           "0030_brief_output.sql",
           "0031_issues_page_and_assigned_agents.sql",
+          "0032_reaching_the_owner.sql",
         ],
       });
 
@@ -563,6 +564,40 @@ describe("upgrading a database from the previous release", () => {
       await db.execute(sql`DELETE FROM floors WHERE id = 'web-shop'`);
       const left = await db.execute(sql`SELECT * FROM assigned_agents`);
       expect(left.rows).toEqual([]);
+    },
+  );
+
+  postgresTest(
+    "leaves every Paid Feature off, no Gateway Key allowed to transcribe, and no Floor proposing Skills (FR-697)",
+    async ({ database }) => {
+      const { db } = database;
+      await madeByThePreviousRelease(db);
+      await addFloor(db, "web-shop", 1, 3);
+      await db.execute(sql`
+        INSERT INTO gateway_keys (id, kind, name, key_hash, hint, created_at)
+        VALUES ('laptop', 'owner_tool', 'laptop', 'hash', 'aio-', now())`);
+
+      await applySchema(db);
+
+      const features = await db.execute(sql`SELECT * FROM paid_features`);
+      const limits = await db.execute(sql`SELECT * FROM paid_feature_limits`);
+      expect([features.rows, limits.rows]).toEqual([[], []]);
+      const keys = await db.execute(
+        sql`SELECT transcription FROM gateway_keys`,
+      );
+      expect(keys.rows).toEqual([{ transcription: false }]);
+      const floors = await db.execute(
+        sql`SELECT skill_proposals, skill_proposals_token_cap FROM floors`,
+      );
+      expect(floors.rows).toEqual([
+        { skill_proposals: false, skill_proposals_token_cap: null },
+      ]);
+      // A limit is in tokens or in money, never both and never neither.
+      await expect(
+        db.execute(sql`
+          INSERT INTO paid_feature_limits (limit_group, updated_at)
+          VALUES ('telegram', now())`),
+      ).rejects.toThrow();
     },
   );
 });

@@ -40,12 +40,88 @@ export {
   type GoogleSignInRecord,
   type GoogleSignInRecordStatus,
 } from "./store.ts";
+export type {
+  OutsideAsked,
+  OutsideFloor,
+  OutsideOffice,
+  OutsideQuestion,
+  OutsideQuestionKey,
+} from "./outside.ts";
+export { outsideParts, withoutContents } from "./telegram/contents.ts";
+export {
+  databaseTelegramStore,
+  memoryTelegramStore,
+  type TelegramBotRecord,
+  type TelegramStore,
+} from "./telegram/store.ts";
+export {
+  createTelegram,
+  telegramCodeMs,
+  telegramMessageContext,
+  telegramModelMessagesAnHour,
+  type Telegram,
+  type TelegramLinkInfo,
+  type TelegramOptions,
+} from "./telegram/telegram.ts";
+export {
+  createTelegramApi,
+  readTelegramUpdate,
+  telegramTextLimit,
+  type TelegramApi,
+  type TelegramApiOptions,
+  type TelegramBot,
+  type TelegramSender,
+  type TelegramUpdate,
+} from "./telegram-api.ts";
+export {
+  callStates,
+  databasePhoneStore,
+  memoryPhoneStore,
+  type PhoneCallRecord,
+  type PhoneSettingsRecord,
+  type PhoneStore,
+} from "./phone/store.ts";
+export {
+  createPhone,
+  phoneHeardContext,
+  phoneNumberContext,
+  whyNotPublic,
+  type Phone,
+  type PhoneNotice,
+  type PhoneOptions,
+  type PhonePaid,
+  type PhoneView,
+  type TwilioAnswer,
+  type TwilioRequest,
+} from "./phone/phone.ts";
+export {
+  createTwilioApi,
+  longestCallSeconds,
+  type TwilioAccount,
+  type TwilioApi,
+  type TwilioApiOptions,
+  type TwilioCallScript,
+  type TwilioOutcome,
+} from "./twilio-api.ts";
+export {
+  telegramText,
+  telegramTransport,
+  type TelegramOutgoing,
+  type TelegramOutlet,
+} from "./transports/telegram.ts";
+export {
+  textBody,
+  twilioTransport,
+  type PhoneOutlet,
+} from "./transports/twilio.ts";
 export {
   DeliveryError,
+  DeliverySkippedError,
   retryAfterMs,
   type ConnectionTarget,
   type ConnectionTransport,
   type OutboundDelivery,
+  type Sent,
 } from "./transports/transport.ts";
 export {
   deliveryHeader,

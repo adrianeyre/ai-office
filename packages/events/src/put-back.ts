@@ -27,6 +27,7 @@ export type PutBackPage =
   | "currency"
   | "decisionModel"
   | "dependencyUpkeep"
+  | "dictation"
   | "floor"
   | "floorSecret"
   | "floorSkill"
@@ -103,6 +104,9 @@ const rules: readonly Rule[] = [
   // Where a copy of everything goes needs a fresh proof of the Owner (Backups
   // PRD), which only its own page asks for.
   { scope: "office", key: /^backups\./, to: "unsupported" },
+  // Turning one on can cost money and needs a limit (Paid Features PRD,
+  // FR-699), which only its own card asks for.
+  { scope: "office", key: /^paidFeatures\./, to: "unsupported" },
   { scope: "office", key: /^tokenCaps\.(?<field>.+)$/, to: "officeTokenCaps" },
   { scope: "office", key: /^(?<field>headroomCheck)$/, to: "headroomCheck" },
   { scope: "office", key: /^(?<field>lookUpTools)$/, to: "toolSearch" },
@@ -114,6 +118,7 @@ const rules: readonly Rule[] = [
     key: /^decisionModel\.(?<field>.+)$/,
     to: "decisionModel",
   },
+  { scope: "office", key: /^dictation\.(?<field>model)$/, to: "dictation" },
   { scope: "office", key: /^ownerProfile\.(?<field>.+)$/, to: "ownerProfile" },
   { scope: "office", key: /^seasonalEvents$/, to: "seasonalEvents" },
   { scope: "office", key: /^watchdog\.(?<field>.+)$/, to: "watchdog" },
@@ -219,7 +224,7 @@ const rules: readonly Rule[] = [
   },
   {
     scope: "floor",
-    key: /^(?<field>name|defaultBranch|setupCommand|testCommand|previewCommand|previewPort|briefOutput|mergePolicy|roundCap|stallDetection|proofsRequired|ownerOnlyPaths|changedLinesLimit|mergeUpTo|sensitivePaths|testStrength|testStrengthMinutes|regressionBudgets|budgetBuildCommand|budgetBuildOutput|budgetPages|budgetBundlePercent|budgetBundleKb|budgetSpeedBlocks|flakyChecks|exploratoryQa|exploratoryMinutes|exploratoryTokens|mergeWatch|tokenCaps(?:\.(?:daily|monthly))?|concurrencyLimit|priority|requiredReviewerAgentIds|planApproval|mostAgents|spinOffFromChat|hourlyStatusUpdates|workHours|freshStartThreshold|learnFromCorrections|corrections(?:Day|Time|TokenCap)|alertSeverities|deployments|productionWatch|stagedRollouts|competingAttempts|gitIdentity)$/,
+    key: /^(?<field>name|defaultBranch|setupCommand|testCommand|previewCommand|previewPort|briefOutput|mergePolicy|roundCap|stallDetection|proofsRequired|ownerOnlyPaths|changedLinesLimit|mergeUpTo|sensitivePaths|testStrength|testStrengthMinutes|regressionBudgets|budgetBuildCommand|budgetBuildOutput|budgetPages|budgetBundlePercent|budgetBundleKb|budgetSpeedBlocks|flakyChecks|exploratoryQa|exploratoryMinutes|exploratoryTokens|mergeWatch|tokenCaps(?:\.(?:daily|monthly))?|concurrencyLimit|priority|requiredReviewerAgentIds|planApproval|mostAgents|spinOffFromChat|hourlyStatusUpdates|workHours|freshStartThreshold|learnFromCorrections|corrections(?:Day|Time|TokenCap)|skillProposals(?:TokenCap)?|alertSeverities|deployments|productionWatch|stagedRollouts|competingAttempts|gitIdentity)$/,
     to: "floor",
   },
   // An Agent.

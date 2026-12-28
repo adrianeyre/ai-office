@@ -2,7 +2,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
+  connectionPath,
   createCommunications,
+  createTelegram,
+  createTelegramApi,
+  createPhone,
+  createTwilioApi,
+  databasePhoneStore,
+  databaseTelegramStore,
   createGoogleAuth,
   databaseCommunicationsStore,
   defaultTransports,
@@ -113,6 +120,8 @@ import {
   createStagedRollouts,
   createSecurityAlerts,
   createCorrectionRuns,
+  createSkillProposalRuns,
+  createSkillProposals,
   createGuidelineProposals,
   createTaskGuidelines,
   plannedFiles,
@@ -145,9 +154,12 @@ import {
   createSandboxRunner,
   promptBudgetOf,
   createToolCallScreens,
+  createOutsideOffice,
+  isFailedDeploymentNotice,
   createStatusReports,
   createStatusUpdates,
   createHourlyStatusUpdates,
+  createPaidFeatures,
   createSpendCaps,
   createTokenCaps,
   createDuplicateCheck,
@@ -206,6 +218,7 @@ import {
   leastUsedWindowMs,
   triageActions,
   watchdogLimitsFor,
+  type PaidFeature,
   type OutboundProxy,
   type PromptCacheTtl,
 } from "@ai-office/shared";
@@ -249,14 +262,17 @@ import {
 } from "@ai-office/gateway";
 import type { FastifyInstance } from "fastify";
 
+import { hashPassword, verifyPassword } from "./auth/password.ts";
 import { catalogueOf, everyModelOf } from "./ai-providers/routes.ts";
 import { contextWindowOf, observeModelCalls } from "./context-usage/routes.ts";
 import { createOAuthCallbacks } from "./ai-accounts/oauth-callback.ts";
 import { buildApp } from "./app.ts";
+import { createDictation, gatewayTranscribe } from "./dictation/dictation.ts";
 import {
   createExchangeRates,
   officeCostFormat,
   officeRate,
+  usdPerIn,
   type ExchangeRates,
 } from "./office/exchange-rates.ts";
 import { writeSetupToken } from "./auth/setup-token.ts";
@@ -514,7 +530,11 @@ export async function startOffice(
   const agentWork = createAgentWork();
   const openWork = (
     agentId: string,
-    work: { readonly issue?: number; readonly pullRequest?: number },
+    work: {
+      readonly issue?: number;
+      readonly pullRequest?: number;
+      readonly paidFeature?: PaidFeature;
+    },
   ) => agentWork.open(agentId, work);
   // Every caller presents a Gateway Key (FR-46): each Agent its own, and
   // the Owner's tools theirs. Keys are registered with the redactor too.
@@ -831,6 +851,21 @@ export async function startOffice(
       });
     }
   });
+  // Paid Features (their PRD, FR-696 to FR-704): each one's switch and
+  // monthly limit, asked just before a Model call, a text or a call of its.
+  const paidFeatures = createPaidFeatures({
+    store: stores.paidFeatures,
+    notices,
+    events,
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    usdPer: usdPerIn(async () =>
+      officeRate(await officeSettings.currencySettings(), exchangeRates),
+    ),
+    publicUrl: config.publicUrl,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Paid Feature's Notice failed.");
+    },
+  });
   // Work waits for an Agent paused at either kind of cap.
   const capPaused = (agentId: string) =>
     capEnforcement.isPaused(agentId) || spendCaps.isPaused(agentId);
@@ -981,6 +1016,7 @@ export async function startOffice(
     ownerToolCapCheck: (ownerTool, keyCaps) =>
       ownerToolCapRefusal(tokenCaps, ownerTool, keyCaps),
     spendCaps,
+    paidFeatures,
     work: agentWork,
     keepAlive,
     fetch: upstream.fetch,
@@ -1135,6 +1171,18 @@ export async function startOffice(
     scratchDir: config.sandboxes.workDir,
     redactor,
   });
+  // The Skills the weekly run proposed, for the Owner to open as a pull
+  // request or reject (Skill Proposals PRD, FR-763).
+  const skillProposals = createSkillProposals({
+    floors: stores.floors,
+    agents: stores.agents,
+    store: stores.skillProposals,
+    events,
+    github,
+    gitIdentity: (floorId) => officeSettings.floorGitIdentity(floorId),
+    defaultModels: () => aiProviders.defaultModels(),
+    scratchDir: config.sandboxes.workDir,
+  });
   // Each task's Guidelines (Guidelines PRD, FR-105 to FR-108): chosen by
   // its Stage, the files it is about and the issue's labels, within its
   // prompt budget; one Notice per Floor while any task's are over it.
@@ -1214,6 +1262,22 @@ export async function startOffice(
     }),
     () => gatewayKeys.terminalKey(),
   );
+  // Dictation (its PRD): what the Owner says into the microphone, turned
+  // into text through the same AI Gateway. It is a Paid Feature, which needs
+  // a Model with a known price before it can be turned on.
+  const dictation = createDictation({
+    settings: officeSettings,
+    paidFeatures,
+    pricing,
+    floors: stores.floors,
+    agents: stores.agents,
+    transcribe: gatewayTranscribe({
+      url: ownGatewayUrl(config.gateway.host, config.gateway.port),
+      key: (agentId) => gatewayKeys.agentKey(agentId),
+      work: openWork,
+    }),
+  });
+  paidFeatures.register("dictation", { needs: () => dictation.needs() });
   // Fresh Starts (FR-86, FR-87): a sandbox Agent's session ends when its
   // Context Usage crosses its threshold, or when the Owner asks; its own
   // Model writes the summary the next session starts from (FR-89).
@@ -1371,6 +1435,9 @@ export async function startOffice(
   // Each Floor's Hooks (Guidelines PRD, FR-118 to FR-120; ADR 0016): on the
   // events the Owner chose, an Agent follows a Skill in one model call
   // through the AI Gateway, as that Agent, and its answer is posted.
+  // A Hook a webhook starts needs nothing else before it can be turned on
+  // (Webhook Hooks PRD, FR-755).
+  paidFeatures.register("webhook_hooks", {});
   const hookRunner = createHookRunner({
     floors: stores.floors,
     agents: stores.agents,
@@ -1381,6 +1448,8 @@ export async function startOffice(
     skills: floorSkills,
     models,
     notices,
+    paidFeatures,
+    publicUrl: config.publicUrl,
     defaultModels: () => aiProviders.defaultModels(),
     redactor,
     // A Hook's run leaves the Owner's work its Agents (FR-176).
@@ -1482,6 +1551,7 @@ export async function startOffice(
             isAiAccountCredential: (value) => aiAccounts.holdsCredential(value),
             workDir: join(config.sandboxes.workDir, "manager-chat"),
           }),
+          holdWork: (managerId, work) => agentWork.hold(managerId, work),
         });
 
   // A Grilling Session's documents (FR-80), which AI Office, as the GitHub
@@ -1766,7 +1836,16 @@ export async function startOffice(
     store: communicationsStore,
     events,
     encryptor,
-    transports: defaultTransports({ google }),
+    transports: defaultTransports({
+      google,
+      // Whom the Telegram bot talks to, and when: made below.
+      telegram: {
+        chat: (connectionId) => telegram.outlet.chat(connectionId),
+        refusal: () => telegram.outlet.refusal(),
+        outgoing: (delivery) => telegram.outlet.outgoing(delivery),
+      },
+      phone: { text: (...args) => phone.outlet.text(...args) },
+    }),
     google,
     publicUrl: config.publicUrl,
     floorName: async (floorId) => (await stores.floors.get(floorId))?.name,
@@ -1813,6 +1892,96 @@ export async function startOffice(
         "The Communications Agent could not queue or send; it tries again.",
       );
     },
+  });
+  // What may be reached from outside AI Office, and all that may (ADR
+  // 0042): it is given no way to approve or change anything.
+  const outsideOffice = createOutsideOffice({
+    floors: stores.floors,
+    chat: { ask: (...args) => managerChat.ask(...args) },
+    reports: { compose: (floorId) => statusReports.compose(floorId) },
+    notices: { open: (filter) => notices.open(filter) },
+    triageStore: stores.triage,
+    triage: { answer: (...args) => triage.answer(...args) },
+    grilling: stores.grilling,
+    batches: stores.batches,
+    github,
+    settings: () => officeSettings.intakeSettings(),
+    redactor,
+  });
+  // The Owner's Linked Chat (Telegram PRD, FR-705 to FR-719): AI Office
+  // asks Telegram for its bot's messages, so nothing here is reached from
+  // outside, and hands them no more than the above.
+  const telegram = createTelegram({
+    store: databaseTelegramStore(database.db),
+    connections: communicationsStore,
+    api: createTelegramApi(),
+    office: outsideOffice,
+    encryptor,
+    events,
+    raiseNotice: (notice) => notices.raise(notice),
+    feature: {
+      isOn: () => paidFeatures.isOn("telegram"),
+      refusal: async () => (await paidFeatures.refusal("telegram"))?.message,
+    },
+    publicUrl: config.publicUrl,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Telegram message could not be handled.");
+    },
+  });
+  paidFeatures.register("telegram", {
+    needs: () => telegram.needs(),
+    connectionPath: async () => {
+      const connectionId = await telegram.connectionId();
+      return connectionId === undefined
+        ? undefined
+        : connectionPath(connectionId);
+    },
+  });
+  // Texts and calls (their PRD, FR-720 to FR-738; ADR 0043): AI Office
+  // rings the Owner's one number, and takes only Twilio's signed requests
+  // about a call that is going. They too get no more than the above.
+  const phone = createPhone({
+    store: databasePhoneStore(database.db),
+    connections: communicationsStore,
+    api: createTwilioApi(),
+    office: outsideOffice,
+    notices: {
+      open: () => notices.open(),
+      raise: (notice) => notices.raise(notice),
+    },
+    isFailedDeployment: (notice) =>
+      isFailedDeploymentNotice(stores.deployments, notice),
+    floorName: async (floorId) => (await stores.floors.get(floorId))?.name,
+    paid: paidFeatures,
+    pins: { hash: hashPassword, verify: verifyPassword },
+    encryptor,
+    events,
+    timeZone: async () => (await officeSettings.ownerProfile()).timeZone,
+    usdPer: usdPerIn(async () =>
+      officeRate(await officeSettings.currencySettings(), exchangeRates),
+    ),
+    publicUrl: config.publicUrl,
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A text or a call could not be handled.");
+    },
+  });
+  for (const feature of ["texts", "calls"] as const) {
+    paidFeatures.register(feature, {
+      needs: () => phone.needs(feature),
+      connectionPath: async () => {
+        const connectionId = await phone.connectionId();
+        return connectionId === undefined
+          ? undefined
+          : connectionPath(connectionId);
+      },
+    });
+  }
+  paidFeatures.onSwitch((feature) => {
+    if (feature === "telegram") {
+      telegram.wake();
+    }
   });
   // ChatGPT's sign-in ends on localhost:1455: served here while one
   // waits, so a browser on this machine finishes it without pasting.
@@ -1882,6 +2051,31 @@ export async function startOffice(
       logger.warn({ err: error }, "A Recurring Goal's run went wrong.");
     },
   });
+  // Its second part (Skill Proposals PRD): at most one Skill a week, from
+  // the steps Agents repeat on merged issues, while the Paid Feature and the
+  // Floor's own switch are both on.
+  paidFeatures.register("skill_proposals", {});
+  const skillProposalRuns = createSkillProposalRuns({
+    store: stores.skillProposals,
+    paidFeatures,
+    agents: stores.agents,
+    reviews: stores.reviews,
+    mergeWatch: stores.mergeWatch,
+    skills: floorSkills,
+    github,
+    models,
+    defaultModels: () => aiProviders.defaultModels(),
+    notices,
+    events,
+    publicUrl: config.publicUrl,
+    officeTokenCap: async () => (await tokenCaps.officeCaps()).daily,
+    tokensUsed: tokensUsedBy,
+    capPaused: (agentId) => pausedAgents().includes(agentId),
+    redactor,
+    onError: (error) => {
+      logger.warn({ err: error }, "A Skill Proposal's Notice failed.");
+    },
+  });
   // Each Floor's weekly look for Corrections that repeat (Learning from
   // corrections PRD, FR-223 to FR-229): what its Manager proposes waits for
   // the Owner, as any proposed Guideline does.
@@ -1907,6 +2101,7 @@ export async function startOffice(
           item.status === "queued" &&
           item.scheduled !== true,
       ),
+    skillProposals: skillProposalRuns,
     onError: (error) => {
       logger.warn({ err: error }, "A weekly run over Corrections went wrong.");
     },
@@ -2338,6 +2533,8 @@ export async function startOffice(
     gateway,
     oauthCallbacks,
     communications,
+    telegram,
+    phone,
     google,
     publicUrl: config.publicUrl,
     checkDatabase: () => ping(database.pool),
@@ -2346,11 +2543,13 @@ export async function startOffice(
     backups,
     notices,
     guidelineApprovals,
+    skillProposals,
     guidelineProposals,
     hookRunner,
     recurringGoals,
     releases,
     aiAccounts,
+    dictation,
     combos,
     modelMappings,
     gatewayKeys,
@@ -2422,6 +2621,7 @@ export async function startOffice(
     workingAgents,
     capPaused,
     capacity,
+    paidFeatures,
     spendCaps,
     githubConnections,
     floorSecrets,
@@ -3861,6 +4061,8 @@ export async function startOffice(
     await watchdog?.stop();
     await statusReports.stop();
     await hourlyStatusUpdates.stop();
+    await telegram.stop();
+    await phone.stop();
     await communications.stop();
     // Its leases end as AI Office stops; their work is queued again as it
     // starts, as all that was running is.
@@ -3957,6 +4159,8 @@ export async function startOffice(
   stagedRollouts.start();
   outcomeChecks.start();
   statusReports.start();
+  telegram.start();
+  phone.start();
   hourlyStatusUpdates.start();
   batches.start();
   await jointBatches.start().catch((error: unknown) => {

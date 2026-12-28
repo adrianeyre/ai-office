@@ -17,10 +17,17 @@ const loading = /^(Loading|Reading|Checking)\b.*…$/;
  * Waits until nothing on the page says it is still loading, and every
  * animation and transition has finished (a dialog fading in, a button
  * changing colour with the colour scheme), so the check sees what the
- * Owner will rather than a colour on its way.
+ * Owner will rather than a colour on its way. The browser tells the page of a
+ * new colour scheme only as it draws its next frame, and the transitions
+ * start in the frame after, so those frames are waited for first.
  */
 export async function settled(page: Page): Promise<void> {
   await expect(page.getByText(loading)).toHaveCount(0, { timeout: 15_000 });
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 3; frame += 1) {
+      await new Promise((drawn) => requestAnimationFrame(drawn));
+    }
+  });
   await page.waitForFunction(() =>
     document
       .getAnimations()

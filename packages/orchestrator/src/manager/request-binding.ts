@@ -1,4 +1,8 @@
-import { requestBindingSchema, type RequestBinding } from "@ai-office/shared";
+import {
+  requestBindingSchema,
+  type PaidFeature,
+  type RequestBinding,
+} from "@ai-office/shared";
 
 import { modelOf } from "../agents/agents.ts";
 import type { AgentRecord } from "../agents/store.ts";
@@ -30,6 +34,8 @@ export interface RequestBindingInput {
   /** What the Manager means to do for it, as `requestPlanText` puts it. */
   readonly plan: string;
   readonly signal: AbortSignal;
+  /** The Paid Feature whose limit the check counts to, if any. */
+  readonly paidFeature?: PaidFeature;
 }
 
 /** Checks that what the Manager means to do is what the Owner asked for. */
@@ -83,7 +89,7 @@ export function modelRequestBindingCheck(options: {
   readonly defaultModels?: () => Promise<DefaultModels>;
 }): RequestBindingCheck {
   return {
-    async check({ manager, ownerWords, plan, signal }) {
+    async check({ manager, ownerWords, plan, signal, paidFeature }) {
       const model = modelOf(manager, await options.defaultModels?.());
       if (model === undefined) {
         return {
@@ -100,6 +106,7 @@ export function modelRequestBindingCheck(options: {
             { role: "user", content: requestBindingMessage(ownerWords, plan) },
           ],
           maxTokens: maxBindingTokens,
+          ...(paidFeature === undefined ? {} : { paidFeature }),
         },
         signal,
       );

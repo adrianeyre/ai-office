@@ -21,6 +21,7 @@ import {
   comboUpdateSchema,
   currencySettingsSchema,
   decisionModelSettingsSchema,
+  dictationSettingsSchema,
   dependencyUpkeepSettingsSchema,
   floorSettingsSchema,
   gatewayRetrySettingsSchema,
@@ -294,6 +295,7 @@ const edits: Readonly<
     model: "typesafe/jev-1.13",
     summaries: true,
   }),
+  dictation: put("/api/office/dictation", { model: "whisper-1" }, ["model"]),
   ownerProfile: put("/api/office/profile", {
     forename: "Ada",
     surname: "Lovelace",
@@ -557,6 +559,8 @@ const edits: Readonly<
         correctionsDay: 5,
         correctionsTime: "17:30",
         correctionsTokenCap: 50_000,
+        skillProposals: true,
+        skillProposalsTokenCap: 40_000,
         alertSeverities: ["critical", "medium"],
         competingAttempts: {
           mode: "large",
@@ -706,6 +710,7 @@ const fieldsOf: Partial<Record<PutBackPage, readonly string[]>> = {
   retention: Object.keys(retentionSettingsSchema.shape),
   promptBudget: Object.keys(promptBudgetSettingsSchema.shape),
   decisionModel: Object.keys(decisionModelSettingsSchema.shape),
+  dictation: Object.keys(dictationSettingsSchema.shape),
   ownerProfile: Object.keys(ownerProfileSchema.shape),
   watchdog: Object.keys(watchdogSettingsSchema.shape),
   currency: Object.keys(currencySettingsSchema.shape),
@@ -751,6 +756,7 @@ const notPutBack: readonly string[] = [
   "PATCH /api/runners/:id",
   "PATCH /api/skills/:skillId",
   "PUT /api/floors/:floorId/hooks/:id",
+  "PUT /api/floors/:floorId/hooks/:id/webhook",
   // Undone on the Issues page: Let the Manager choose.
   "PUT /api/floors/:floorId/issues/:issue/agent",
   "PUT /api/floors/:floorId/team/:role",
@@ -764,6 +770,12 @@ const notPutBack: readonly string[] = [
   "PUT /api/gateway-keys/:keyId/profile",
   "PUT /api/google/client",
   "PUT /api/office/backups/settings",
+  // Unsupported: turning on what costs money is the Owner's to do again.
+  "PUT /api/office/paid-features/:feature",
+  // Unsupported: the same, and whom AI Office rings, and with what PIN.
+  "PATCH /api/connections/:connectionId/phone",
+  "PUT /api/connections/:connectionId/phone/number",
+  "PUT /api/connections/:connectionId/phone/pin",
   "PUT /api/floors/:floorId/service-tokens/:service",
   // Unsupported: what the Owner's accounts elsewhere are opened to.
   "PATCH /api/mcp-servers/:serverId",

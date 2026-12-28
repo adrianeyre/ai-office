@@ -150,3 +150,18 @@ export async function officeRate(
     rate: usdRate({ ...settings, rates }),
   };
 }
+
+/**
+ * What one of a currency is worth in US dollars: 1 for the US dollar, by
+ * the office's rate for the office's own currency, and undefined for any
+ * other, which AI Office is not told the rate of.
+ */
+export const usdPerIn =
+  (office: () => ReturnType<typeof officeRate>) =>
+  async (currency: string): Promise<number | undefined> => {
+    if (currency === "USD") {
+      return 1;
+    }
+    const { currency: own, rate } = await office();
+    return own === currency && rate !== undefined ? 1 / rate : undefined;
+  };

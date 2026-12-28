@@ -9,6 +9,8 @@ import {
   aiAccountLimitReasonLabels,
   alertKindNames,
   connectionTypeNames,
+  callResultText,
+  telegramDidText,
   contextUsageText,
   dayName,
   floorSecretStageNames,
@@ -21,6 +23,13 @@ import {
   recurringGoalFailuresToTurnOff,
   recurringGoalSkipText,
   correctionRunSkipText,
+  skillProposalSkipText,
+  paidFeatureGroupName,
+  paidFeatureGroups,
+  paidFeatureNames,
+  paidFeatures,
+  type PaidFeature,
+  type PaidFeatureGroup,
   reviewVerdictLabels,
   roleName,
   shortSha,
@@ -119,6 +128,12 @@ export const eventTypeLabels: Record<EventType, string> = {
   "corrections.run_finished": "Corrections read",
   "corrections.run_skipped": "Corrections run skipped",
   "corrections.run_failed": "Corrections run failed",
+  "skill_proposal.run_finished": "Looked for Skills to propose",
+  "skill_proposal.run_skipped": "Skill Proposals skipped",
+  "skill_proposal.run_failed": "Skill Proposals failed",
+  "skill_proposal.proposed": "Skill proposed",
+  "skill_proposal.opened": "Proposed Skill opened",
+  "skill_proposal.rejected": "Proposed Skill rejected",
   "request.adopted": "Request adopted",
   "request.dismissed": "Requests dismissed",
   "coder_trial.started": "Coder Trial started",
@@ -243,6 +258,13 @@ export const eventTypeLabels: Record<EventType, string> = {
   "connection.failing": "Connection failing",
   "connection.recovered": "Connection recovered",
   "connection.delivery_expired": "Delivery given up",
+  "telegram.linked": "Telegram linked",
+  "telegram.unlinked": "Telegram unlinked",
+  "telegram.message_acted": "Telegram message",
+  "phone.number_confirmed": "Number confirmed",
+  "phone.number_removed": "Number removed",
+  "phone.pin_set": "Phone PIN set",
+  "phone.call_ended": "Call ended",
   "google.signed_in": "Signed in to Google",
   "google.signed_out": "Signed out of Google",
   "google.grant_revoked": "Google sign-in revoked",
@@ -357,6 +379,17 @@ export const eventTypeGroups: readonly {
       "corrections.run_finished",
       "corrections.run_skipped",
       "corrections.run_failed",
+    ],
+  },
+  {
+    label: "Skill Proposals",
+    types: [
+      "skill_proposal.run_finished",
+      "skill_proposal.run_skipped",
+      "skill_proposal.run_failed",
+      "skill_proposal.proposed",
+      "skill_proposal.opened",
+      "skill_proposal.rejected",
     ],
   },
   {
@@ -566,6 +599,13 @@ export const eventTypeGroups: readonly {
       "connection.failing",
       "connection.recovered",
       "connection.delivery_expired",
+      "telegram.linked",
+      "telegram.unlinked",
+      "telegram.message_acted",
+      "phone.number_confirmed",
+      "phone.number_removed",
+      "phone.pin_set",
+      "phone.call_ended",
       "google.signed_in",
       "google.signed_out",
       "google.grant_revoked",
@@ -740,6 +780,18 @@ export const settingName = (key: string): string => {
   const spend = /^spendCaps\.(daily|monthly)$/.exec(key);
   if (spend !== null) {
     return `${spend[1] ?? ""} Spend Cap`;
+  }
+  const paid = /^paidFeatures\.(.+)\.(enabled|limit)$/.exec(key);
+  if (paid !== null) {
+    const [, of = "", what] = paid;
+    return what === "limit"
+      ? `Monthly limit of ${paidFeatureGroups.some((group) => group === of) ? paidFeatureGroupName(of as PaidFeatureGroup) : of}`
+      : paidFeatures.some((feature) => feature === of)
+        ? paidFeatureNames[of as PaidFeature]
+        : of;
+  }
+  if (key === "dictation.model") {
+    return "Dictation Model";
   }
   return key === "spendCaps.unpricedModels"
     ? "Models with no price under Spend Caps"
@@ -1231,6 +1283,18 @@ export function describeEvent(
       return `The weekly run over Corrections was skipped: ${correctionRunSkipText[event.reason]}.`;
     case "corrections.run_failed":
       return `The weekly run over Corrections failed: ${event.reason}.`;
+    case "skill_proposal.run_finished":
+      return `The Manager read ${event.issues === 1 ? "1 merged issue" : `${String(event.issues)} merged issues`} for steps that repeat and ${event.proposed ? "proposed a Skill, which waits for the Owner" : "proposed no Skill"}.${event.dropped === 0 ? "" : ` ${event.dropped === 1 ? "1 other was" : `${String(event.dropped)} others were`} dropped by its checks.`}`;
+    case "skill_proposal.run_skipped":
+      return `The weekly look for Skills to propose was skipped: ${skillProposalSkipText[event.reason]}.`;
+    case "skill_proposal.run_failed":
+      return `The weekly look for Skills to propose failed: ${event.reason}.`;
+    case "skill_proposal.proposed":
+      return `The Manager proposed ${event.new ? "a new Skill" : "a change to the Skill"}, ${event.name}, from the same steps on ${event.issues.map((issue) => `#${String(issue)}`).join(", ")}. It waits for the Owner.`;
+    case "skill_proposal.opened":
+      return `The Owner opened the proposed Skill ${event.name} as PR #${String(event.pullRequest)}.`;
+    case "skill_proposal.rejected":
+      return `The Owner rejected the proposed Skill ${event.name}.`;
     case "request.adopted":
       return `The Owner adopted request #${String(event.from)} in their own words, as issue #${String(event.issue)}.${event.reporterTold === null ? "" : event.reporterTold ? " The reporter was told." : " The reporter could not be told."}`;
     case "request.dismissed":
@@ -1365,7 +1429,9 @@ export function describeEvent(
       return `The Hook "${event.name}" did not run${hookSubject(event)}: ${
         event.reason === "rate_limited"
           ? "it has made all the runs it may this hour"
-          : "a run of it is going on the same issue or pull request"
+          : event.reason === "paid_feature"
+            ? "Webhook Hooks are off, or at their monthly limit"
+            : "a run of it is going on the same issue or pull request"
       }.`;
     case "sandbox.started":
       return `${agent(event.agentId)} started a sandbox for #${String(event.issue)} on ${event.branch}.`;
@@ -1798,6 +1864,20 @@ export function describeEvent(
         : `Connection "${event.name}" is failing: ${String(event.failures)} deliveries in a row failed.`;
     case "connection.recovered":
       return `Connection "${event.name}" recovered: a delivery arrived.`;
+    case "phone.number_confirmed":
+      return "The Owner's number was confirmed: AI Office may text and ring it.";
+    case "phone.number_removed":
+      return "The Owner's number was removed: nothing is texted or rung.";
+    case "phone.pin_set":
+      return "The Phone PIN was set.";
+    case "phone.call_ended":
+      return `AI Office rang the Owner: ${callResultText[event.result]}.`;
+    case "telegram.linked":
+      return "A Telegram account was linked: its messages reach the Managers.";
+    case "telegram.unlinked":
+      return "The Telegram account was unlinked: its messages do nothing now.";
+    case "telegram.message_acted":
+      return `A message came from Telegram: ${telegramDidText[event.did]}.`;
     case "connection.delivery_expired":
       return `A delivery to Connection "${event.name}" was given up after ${String(event.attempts)} attempts in 24 hours.`;
     case "google.signed_in":

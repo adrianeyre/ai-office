@@ -665,13 +665,13 @@ const tidy = (text: string): string =>
     .toLowerCase();
 
 const restRecommendedPattern =
-  /^(?:(?:i\s+)?accept\s+)?(?:the\s+)?(?:recommended(?:\s+answers?)?\s+(?:to|for)\s+(?:all|everything|the\s+rest|the\s+others|all\s+the\s+rest|all\s+others)|all\s+recommended)$/;
+  /^(?:(?:i\s+)?accept\s+)?(?:the\s+)?(?:recommended(?:\s+answers?)?\s+(?:to|for)\s+(?:all|everything|the\s+rest|the\s+others|all\s+the\s+rest|all\s+others)|all\s+recommended|(?:yes|ok(?:ay)?|agreed?)(?:\s+to)?\s+(?:all|everything)(?:\s+of\s+(?:them|it))?)$/;
 const recommendedPattern =
   /^(?:(?:i\s+)?accept(?:\s+the)?\s+)?(?:the\s+)?recommended(?:\s+answer)?$/;
 const numberedPattern =
   /^(?:q(?:uestion)?\s*)?#?(\d{1,6})\s*(?:[:.)–—-]\s*|\s+(?=recommended\b))([\s\S]*)$/i;
 
-/** Whether `text` says "recommended to all" (or "all recommended"). */
+/** Whether `text` says "recommended to all", "all recommended" or "yes to all". */
 export const isRestRecommended = (text: string): boolean =>
   restRecommendedPattern.test(tidy(text));
 

@@ -22,6 +22,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../app.tsx";
+import { microphone } from "../dictation/recorder.ts";
 import { eventSources, type EventSourceLike } from "../event-stream.ts";
 import { phoneQuery } from "../phone-view.ts";
 import { createAppRouter } from "../router.tsx";
@@ -65,6 +66,8 @@ const floor = (id: string, name: string): Floor => ({
   correctionsDay: 1,
   correctionsTime: "09:00",
   correctionsTokenCap: null,
+  skillProposals: false,
+  skillProposalsTokenCap: null,
   alertSeverities: [],
   deployments: null,
   productionWatch: null,
@@ -214,6 +217,12 @@ function stubServer() {
         return answer instanceof Response
           ? Promise.resolve(answer)
           : reply(answer);
+      }
+      if (url === "/api/office/dictation") {
+        return reply({ model: "whisper-1", enabled: true, problems: [] });
+      }
+      if (url.endsWith("/dictation")) {
+        return reply({ text: "Only orders" });
       }
       if (method !== "GET") {
         const one: Sent = {
@@ -721,6 +730,52 @@ describe("one issue's panel", () => {
     await waitFor(() => {
       expect(screen.queryByLabelText("Your answer")).toBeNull();
     });
+  });
+});
+
+describe("the microphone in an issue's panel (Dictation PRD, FR-739)", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "mediaDevices");
+  });
+
+  it("puts what is said in the answer, and sends nothing itself", async () => {
+    vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal("MediaRecorder", vi.fn());
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {},
+    });
+    vi.spyOn(microphone, "start").mockImplementation(() =>
+      Promise.resolve({
+        ended: new Promise<void>(() => undefined),
+        stop: () => Promise.resolve(new Blob(["speech"])),
+        discard: () => undefined,
+      }),
+    );
+    const { state, sent } = stubServer();
+    state.detail[6] = detailOf(
+      { ...fresh, state: "needs_you" },
+      {
+        can: { answer: ["Which orders?"], sendBack: false, startAnyway: false },
+      },
+    );
+    renderAt("/issues?floor=web-shop&issue=web-shop:6");
+    const button = await screen.findByRole("button", {
+      name: "Dictate your answer",
+    });
+    await waitFor(() => {
+      expect(button.getAttribute("aria-disabled")).toBe("false");
+    });
+    await userEvent.click(button);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Stop recording" }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText<HTMLTextAreaElement>("Your answer").value,
+      ).toBe("Only orders");
+    });
+    expect(sent).toEqual([]);
   });
 });
 

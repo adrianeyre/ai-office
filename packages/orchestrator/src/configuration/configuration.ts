@@ -225,6 +225,8 @@ const settingsOf = (
   correctionsDay: floor.correctionsDay,
   correctionsTime: floor.correctionsTime,
   correctionsTokenCap: floor.correctionsTokenCap,
+  skillProposals: floor.skillProposals,
+  skillProposalsTokenCap: floor.skillProposalsTokenCap,
   alertSeverities: [...floor.alertSeverities],
   competingAttempts: floor.competingAttempts ?? defaultCompetingAttempts,
   deployments: floor.deployments,
@@ -330,7 +332,12 @@ export function createConfiguration(
       toolSearch: await settings.toolSearchSettings(),
       spendCaps: spendCapsOf(await stores.spendCaps.caps(), null),
       spendUnpricedModels: await stores.spendCaps.unpricedModels(),
+      paidFeaturesOn: (await stores.paidFeatures.features())
+        .filter(({ enabled }) => enabled)
+        .map(({ feature }) => feature)
+        .sort(),
       retention: await settings.retentionSettings(),
+      dictationModel: (await settings.dictationSettings()).model,
       previews: await settings.previewSettings(),
     };
   };
@@ -538,7 +545,7 @@ export function createConfiguration(
     spendCapSteps(null, next.spendCaps);
     const groups: Readonly<
       Record<
-        Exclude<keyof ConfigurationOffice, "spendCaps">,
+        Exclude<keyof ConfigurationOffice, "spendCaps" | "paidFeaturesOn">,
         () => Promise<unknown>
       >
     > = {
@@ -582,6 +589,8 @@ export function createConfiguration(
         ]);
       },
       retention: () => settings.setRetentionSettings(next.retention),
+      dictationModel: () =>
+        settings.setDictationSettings({ model: next.dictationModel }),
       previews: () => settings.setPreviewSettings(next.previews),
     };
     const domainProblem =
@@ -606,6 +615,34 @@ export function createConfiguration(
       if (fields.length > 0) {
         step("office", key, "change", fields, groups[key]);
       }
+    }
+
+    // Paid Features (their PRD, FR-697): never turned on by an import, which
+    // could cost money. Their card says which ones it had on.
+    const paid = await stores.paidFeatures.features();
+    const wereOn = next.paidFeaturesOn.filter(
+      (feature) =>
+        !paid.some(
+          (each) =>
+            each.feature === feature && (each.enabled || each.importedOn),
+        ),
+    );
+    if (wereOn.length > 0) {
+      step(
+        "office",
+        "paidFeatures",
+        "change",
+        wereOn,
+        async () => {
+          for (const feature of wereOn) {
+            await stores.paidFeatures.putFeature(
+              { feature, enabled: false, importedOn: true },
+              now(),
+            );
+          }
+        },
+        "They stay off, as they can cost money. Turn on the ones you want in General Settings, under Paid Features.",
+      );
     }
 
     // AI Providers' default Models (FR-15). The model catalogue may not
@@ -1441,7 +1478,12 @@ export function createConfiguration(
                 trigger: added.trigger,
               });
             },
-            `Its Skill /${hook.skillName} is looked for when it runs.`,
+            `Its Skill /${hook.skillName} is looked for when it runs.${
+              // No export holds an address or a secret (ADR 0044).
+              hook.trigger === "webhook"
+                ? " No webhook starts it until you give it a secret in the Hooks card, where its new address is."
+                : ""
+            }`,
           );
           continue;
         }

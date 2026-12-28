@@ -68,6 +68,18 @@ export {
   type RoleLibraryOptions,
   type RoleWithUsage,
 } from "./roles/library.ts";
+export {
+  createPaidFeatures,
+  PaidFeatureError,
+  type PaidFeatureRefusal,
+  type PaidFeatures,
+  type PaidFeaturesOptions,
+} from "./paid-features/paid-features.ts";
+export {
+  databasePaidFeatureStore,
+  memoryPaidFeatureStore,
+  type PaidFeatureStore,
+} from "./paid-features/store.ts";
 export { FloorError } from "./floors/errors.ts";
 export {
   createFloorStops,
@@ -823,7 +835,16 @@ export {
   type HookRecord,
   type HookRunRecord,
   type HookStore,
+  type HookWebhookRecord,
 } from "./hooks/store.ts";
+export {
+  createHookWebhooks,
+  hookWebhookSecretContext,
+  signatureOf,
+  type HookWebhookOutcome,
+  type HookWebhooks,
+  type HookWebhooksOptions,
+} from "./hooks/webhooks.ts";
 export {
   createRecurringGoals,
   openRecurringGoalsAction,
@@ -960,6 +981,23 @@ export {
   type CorrectionRuns,
   type CorrectionRunsOptions,
 } from "./corrections/weekly-run.ts";
+export {
+  createSkillProposalRuns,
+  type SkillProposalRuns,
+  type SkillProposalRunsOptions,
+} from "./skill-proposals/run.ts";
+export {
+  createSkillProposals,
+  SkillProposalError,
+  type SkillProposals,
+  type SkillProposalsOptions,
+} from "./skill-proposals/proposals.ts";
+export {
+  databaseSkillProposalStore,
+  memorySkillProposalStore,
+  type SkillProposalRecord,
+  type SkillProposalStore,
+} from "./skill-proposals/store.ts";
 export {
   databaseCorrectionStore,
   memoryCorrectionStore,
@@ -1949,6 +1987,12 @@ export {
   removeContainer,
   sandboxNetwork,
 } from "./sandbox/docker.ts";
+export {
+  createOutsideOffice,
+  type OutsideOfficeOptions,
+} from "./outside/office.ts";
+export { isFailedDeploymentNotice } from "./outside/failed-deployment.ts";
+export { readOutside } from "./outside/needs-office.ts";
 export {
   databaseAssignedAgentStore,
   memoryAssignedAgentStore,

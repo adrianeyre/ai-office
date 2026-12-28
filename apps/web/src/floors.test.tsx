@@ -94,6 +94,8 @@ const floor = (overrides: Partial<Floor> = {}): Floor => ({
   correctionsDay: 1,
   correctionsTime: "09:00",
   correctionsTokenCap: null,
+  skillProposals: false,
+  skillProposalsTokenCap: null,
   alertSeverities: [],
   deployments: null,
   productionWatch: null,
@@ -244,6 +246,7 @@ const gatewayKey = (
   aiProviders: null,
   browserAccess: { mode: "off" },
   lookUpTools: false,
+  transcription: false,
   ...overrides,
 });
 
@@ -1288,6 +1291,31 @@ describe("a Floor's own settings page", () => {
       correctionsDay: 5,
       correctionsTime: "17:30",
       correctionsTokenCap: 50_000,
+    });
+  });
+
+  it("turns Skill Proposals on, off at first, with a Token Cap apart from Corrections (Skill Proposals PRD, FR-764)", async () => {
+    const { calls } = stubServer({ floors: [floor()] });
+    renderAt("/floor-settings/web-shop");
+    const settings = await card("Settings");
+    const propose = settings.getByLabelText<HTMLInputElement>(
+      "Propose Skills from steps that repeat",
+    );
+    expect(propose.checked).toBe(false);
+    await userEvent.click(propose);
+    await userEvent.type(
+      settings.getByLabelText("Skill Proposals Token Cap a run"),
+      "40000",
+    );
+    await userEvent.click(
+      settings.getByRole("button", { name: "Save settings" }),
+    );
+    await vi.waitFor(() => {
+      expect(changes(calls)).toHaveLength(1);
+    });
+    expect(changes(calls)[0]?.body).toEqual({
+      skillProposals: true,
+      skillProposalsTokenCap: 40_000,
     });
   });
 

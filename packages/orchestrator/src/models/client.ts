@@ -1,4 +1,4 @@
-import { aiOfficeHeaders } from "@ai-office/shared";
+import { aiOfficeHeaders, type PaidFeature } from "@ai-office/shared";
 
 // Model calls AI Office makes for an Agent outside a sandbox, such as a
 // reviewer's (PRD FR-20). Like every Agent's model call, each goes through
@@ -26,6 +26,11 @@ export interface ModelRequest {
   readonly pullRequest?: number;
   /** The Agent session it belongs to (FR-37, FR-84), if any. */
   readonly session?: string;
+  /**
+   * The Paid Feature it is made for, if any: the Gateway checks its switch
+   * and limit before the call goes (Paid Features PRD, FR-698).
+   */
+  readonly paidFeature?: PaidFeature;
 }
 
 /**
@@ -109,7 +114,11 @@ export class ModelCallError extends Error {
  */
 export type OpenCallWork = (
   agentId: string,
-  work: { readonly issue?: number; readonly pullRequest?: number },
+  work: {
+    readonly issue?: number;
+    readonly pullRequest?: number;
+    readonly paidFeature?: PaidFeature;
+  },
 ) => { readonly token: string; close(): void };
 
 export interface GatewayModelClientOptions {
@@ -208,6 +217,9 @@ export function gatewayModelClient(
       ...(request.pullRequest === undefined
         ? {}
         : { pullRequest: request.pullRequest }),
+      ...(request.paidFeature === undefined
+        ? {}
+        : { paidFeature: request.paidFeature }),
     });
     let response: Response;
     try {

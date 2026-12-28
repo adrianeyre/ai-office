@@ -25,6 +25,7 @@ import {
   useId,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
@@ -172,6 +173,7 @@ export function Questions({
 
 /** A box for the Owner's own words. */
 export function TextQuestion({
+  box,
   labelledBy,
   describedBy,
   value,
@@ -179,6 +181,8 @@ export function TextQuestion({
   rows = 4,
   maxLength = maxStartText,
 }: {
+  /** The box itself, for what puts words in it. */
+  box?: RefObject<HTMLTextAreaElement | null>;
   labelledBy: string;
   describedBy: string;
   value: string;
@@ -188,6 +192,7 @@ export function TextQuestion({
 }) {
   return (
     <textarea
+      ref={box}
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       rows={rows}

@@ -42,6 +42,12 @@ const openByIntent: Readonly<Record<string, string>> = {
   "HEAD /health": "public",
   // Beyond FR-2: GitHub's deliveries, believed only when HMAC-signed (W).
   "POST /api/github/webhooks": "public",
+  // Beyond FR-2: another service's webhooks, each to a Hook's own address,
+  // believed only when signed with that Hook's secret (ADR 0044).
+  "POST /api/hooks/:address": "public",
+  // Beyond FR-2: Twilio's requests about a call that is going, each at that
+  // call's own address, believed only when signed (ADR 0043).
+  "POST /api/phone/calls/:address/:step": "public",
   // Beyond FR-2: for crawlers; they name only /login.
   "GET /robots.txt": "public",
   "HEAD /robots.txt": "public",

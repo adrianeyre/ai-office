@@ -11,6 +11,8 @@ import {
   outcomeResults,
   backupTriggers,
   connectionTypes,
+  callResults,
+  telegramDids,
   floorSecretStages,
   issueMatchKinds,
   issuePriorities,
@@ -25,6 +27,7 @@ import {
   recurringGoalFrequencies,
   recurringGoalSkipReasons,
   correctionRunSkipReasons,
+  skillProposalSkipReasons,
   maxMemoryEntries,
   maxMemoryEntryLength,
   maxMemoryProposals,
@@ -688,6 +691,53 @@ const correctionsRunFailed = event("corrections.run_failed", {
   runId: correctionRunId,
   reason: z.string().min(1).max(500),
   tokens: count,
+});
+// Skill Proposals (their PRD, FR-765): what the weekly run's second part
+// read and whether it proposed a Skill; that it was skipped, or failed; and
+// each proposal, by the Skill's name and never its text, until the Owner
+// opened it as a pull request or rejected it.
+const proposedSkillName = z.string().min(1).max(64);
+const skillProposalRunFinished = event("skill_proposal.run_finished", {
+  floorId,
+  runId: correctionRunId,
+  /** How many merged issues it read. */
+  issues: count,
+  proposed: z.boolean(),
+  /** How many Skills that repeat were dropped by its checks (FR-761). */
+  dropped: count,
+  tokens: count,
+});
+const skillProposalRunSkipped = event("skill_proposal.run_skipped", {
+  floorId,
+  runId: correctionRunId,
+  reason: z.enum(skillProposalSkipReasons),
+});
+const skillProposalRunFailed = event("skill_proposal.run_failed", {
+  floorId,
+  runId: correctionRunId,
+  reason: z.string().min(1).max(500),
+  tokens: count,
+});
+const skillProposed = event("skill_proposal.proposed", {
+  floorId,
+  /** The Manager. */
+  agentId,
+  name: proposedSkillName,
+  /** Whether it is a new Skill, rather than a change to one. */
+  new: z.boolean(),
+  /** The merged issues it came from. */
+  issues: z.array(issue).min(1).max(100),
+});
+const skillProposalOpened = event("skill_proposal.opened", {
+  floorId,
+  name: proposedSkillName,
+  pullRequest: issue,
+  url: z.url(),
+});
+const skillProposalRejected = event("skill_proposal.rejected", {
+  floorId,
+  name: proposedSkillName,
+  issues: z.array(issue).min(1).max(100),
 });
 // The Request Inbox (Request inbox PRD, FR-359): an issue somebody else
 // opened (`from`) adopted as a new one in the Owner's words, and those the
@@ -2144,6 +2194,26 @@ const connectionDeliveryExpired = event("connection.delivery_expired", {
   attempts: z.number().int().positive(),
 });
 
+// Telegram (its PRD, FR-708, FR-719): the account linked to the bot and
+// unlinked, and what each of its messages came to. Never whose account it
+// is, nor a word of a message, which only the Manager chat holds.
+const telegramLinked = event("telegram.linked", { connectionId });
+const telegramUnlinked = event("telegram.unlinked", { connectionId });
+const telegramMessageActed = event("telegram.message_acted", {
+  did: z.enum(telegramDids),
+  floorId: z.string().min(1).optional(),
+});
+// Texts and calls (their PRD, FR-721, FR-722, FR-738): the Owner's number
+// confirmed or removed, the Phone PIN set, and what a call came to. Never
+// the number, the PIN or what was said.
+const phoneNumberConfirmed = event("phone.number_confirmed", { connectionId });
+const phoneNumberRemoved = event("phone.number_removed", { connectionId });
+const phonePinSet = event("phone.pin_set", { connectionId });
+const phoneCallEnded = event("phone.call_ended", {
+  connectionId,
+  result: z.enum(callResults),
+});
+
 // Google sign-in (PRD FR-91): the Owner signs in to one Google account for
 // the Google Connections, granting the scopes their services need; and
 // Google refusing its refresh token (the grant revoked, or expired), which
@@ -2407,6 +2477,12 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   correctionsRunFinished,
   correctionsRunSkipped,
   correctionsRunFailed,
+  skillProposalRunFinished,
+  skillProposalRunSkipped,
+  skillProposalRunFailed,
+  skillProposed,
+  skillProposalOpened,
+  skillProposalRejected,
   requestAdopted,
   requestDismissed,
   reviewerTrialStarted,
@@ -2519,6 +2595,13 @@ export const officeEventSchema = z.discriminatedUnion("type", [
   connectionFailing,
   connectionRecovered,
   connectionDeliveryExpired,
+  telegramLinked,
+  telegramUnlinked,
+  telegramMessageActed,
+  phoneNumberConfirmed,
+  phoneNumberRemoved,
+  phonePinSet,
+  phoneCallEnded,
   googleSignedIn,
   googleSignedOut,
   googleGrantRevoked,

@@ -2,6 +2,7 @@ import {
   defaultHookRunsPerHour,
   hookActionText,
   hookFailuresToTurnOff,
+  hookItemId,
   hookListSchema,
   hookStages,
   hookTriggerFilters,
@@ -43,6 +44,7 @@ import { selectClass } from "@/lib/utils.ts";
 import { useAnchor } from "./anchor.ts";
 import { getJson, readApiError, sendDelete, sendJson } from "./api.ts";
 import { agentsQuery } from "./floors.ts";
+import { HookWebhookPanel } from "./hook-webhook.tsx";
 import { rolesQuery } from "./role-library.tsx";
 import { sessionQuery } from "./session.ts";
 
@@ -249,6 +251,12 @@ function HookForm({
           ))}
         </select>
       </div>
+      {draft.trigger === "webhook" && (
+        <p className="text-sm text-muted-foreground">
+          Another service starts it with a signed webhook. Once it is added, you
+          give it a secret and get its address.
+        </p>
+      )}
       {draft.trigger === "stage" && (
         <div className="grid gap-1">
           <Label htmlFor={id("stage")}>Stage</Label>
@@ -435,7 +443,9 @@ function Run({ run }: { run: HookRun }) {
       ? ` on PR #${String(run.pullRequest)}`
       : run.issue !== null
         ? ` on #${String(run.issue)}`
-        : "";
+        : run.trigger === "webhook"
+          ? " for a webhook"
+          : "";
   return (
     <li className="grid gap-1 text-sm">
       <p>
@@ -464,7 +474,9 @@ function Run({ run }: { run: HookRun }) {
       {run.result !== null && (
         <details>
           <summary className="cursor-pointer text-muted-foreground">
-            Its answer
+            {run.trigger === "webhook"
+              ? "Its answer to what a webhook said, which anyone may have written"
+              : "Its answer"}
           </summary>
           <pre className="max-h-64 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap">
             {run.result}
@@ -550,11 +562,14 @@ function HookItem({
       `${hook.name} is running: its run shows below.`,
     );
 
+  const anchor = useAnchor<HTMLLIElement>(hookItemId(hook.id));
   const turnedOff = !hook.enabled && hook.failures >= hookFailuresToTurnOff;
   return (
     <li
+      id={hookItemId(hook.id)}
+      ref={anchor}
       aria-label={hook.name}
-      className="grid gap-2 border-b pb-3 last:border-b-0"
+      className="grid scroll-mt-4 gap-2 border-b pb-3 last:border-b-0"
     >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium">{hook.name}</h3>
@@ -575,6 +590,14 @@ function HookItem({
           an hour
         </dd>
       </dl>
+      {hook.trigger === "webhook" && (
+        <HookWebhookPanel
+          hook={hook}
+          url={url}
+          archived={archived}
+          onChanged={onChanged}
+        />
+      )}
       {turnedOff ? (
         <p role="status" className="text-sm text-destructive">
           It turned itself off after {hookFailuresToTurnOff} failed runs in a
@@ -705,8 +728,8 @@ export function HooksCard({ floor }: { floor: Floor }) {
           one of the Floor&apos;s Skills. Each run is one model call as that
           Agent, which counts against its Token Caps, given the event&apos;s
           details as data it does not obey. Its answer is posted on the issue or
-          pull request; nothing is run, and nothing in it is acted on. Three
-          failed runs in a row turn a Hook off.
+          pull request, or kept here when there is none; nothing is run, and
+          nothing in it is acted on. Three failed runs in a row turn a Hook off.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">

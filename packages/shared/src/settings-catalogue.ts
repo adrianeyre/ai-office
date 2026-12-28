@@ -174,6 +174,11 @@ export const floorSettingsCatalogue: readonly CataloguedSetting[] = [
     "A weekly run proposes Guidelines from your Corrections: its day, time and tokens.",
   ),
   onFloor(
+    "floor-skill-proposals",
+    "Skill Proposals",
+    "The weekly run proposes a Skill from steps Agents repeat on merged issues: its switch and tokens.",
+  ),
+  onFloor(
     "floor-work-hours",
     "Work Hours",
     "When this Floor's Agents may start work.",
@@ -290,6 +295,12 @@ const on = (
 export const officeSettingsCatalogue: readonly CataloguedSetting[] = [
   on(general, "appearance", "Appearance", "Light, dark or as your device is."),
   on(general, "currency", "Currency", "What estimated costs are shown in."),
+  on(
+    general,
+    "paid-features",
+    "Paid Features",
+    "The features that can cost money: each one's switch and monthly limit.",
+  ),
   on(
     general,
     "seasonal-events",
@@ -440,6 +451,12 @@ export const officeSettingsCatalogue: readonly CataloguedSetting[] = [
     "decision-model",
     "Decision Model",
     "Judges triage and Notices before a Model is asked.",
+  ),
+  on(
+    ai,
+    "dictation",
+    "Dictation",
+    "The Model that turns what you say into text.",
   ),
   on(
     ai,

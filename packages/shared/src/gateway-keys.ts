@@ -130,6 +130,11 @@ export const gatewayKeySchema = z.object({
    * own. Set in API Key Management.
    */
   lookUpTools: z.boolean().default(false),
+  /**
+   * Whether it may turn speech into text (Dictation PRD, FR-742); no key
+   * may until the Owner allows it.
+   */
+  transcription: z.boolean().default(false),
 });
 
 /**
@@ -149,6 +154,7 @@ export const gatewayKeyUpdateRequestSchema = z
     aiProviders: keyAiProvidersSchema,
     browserAccess: keyBrowserAccessSchema,
     lookUpTools: z.boolean(),
+    transcription: z.boolean(),
   })
   .partial()
   .extend(ownerProofShape)
@@ -161,6 +167,7 @@ export const gatewayKeyUpdateRequestSchema = z
       aiProviders: allowed,
       browserAccess,
       lookUpTools,
+      transcription,
     }) =>
       name !== undefined ||
       access !== undefined ||
@@ -168,10 +175,11 @@ export const gatewayKeyUpdateRequestSchema = z
       tokenCaps !== undefined ||
       allowed !== undefined ||
       browserAccess !== undefined ||
-      lookUpTools !== undefined,
+      lookUpTools !== undefined ||
+      transcription !== undefined,
     {
       error:
-        "Change the name, the access, whether it is enabled, its Token Caps, its AI Providers, its browser access or whether it looks tools up.",
+        "Change the name, the access, whether it is enabled, its Token Caps, its AI Providers, its browser access, whether it looks tools up or whether it may turn speech into text.",
     },
   );
 export type GatewayKeyUpdateRequest = z.infer<

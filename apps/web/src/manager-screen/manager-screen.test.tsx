@@ -25,6 +25,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { microphone } from "../dictation/recorder.ts";
 import { App } from "../app.tsx";
 import { eventSources, type EventSourceLike } from "../event-stream.ts";
 import { resetRoundDrafts } from "../grilling-drafts.ts";
@@ -267,6 +268,12 @@ const server = (url: string, init?: RequestInit): Response => {
       messages.push(sent);
       return Response.json({ message: sent, reply: null }, { status: 201 });
     }
+    case "/api/office/dictation":
+      return Response.json({
+        model: "whisper-1",
+        enabled: true,
+        problems: [],
+      });
     case "/api/open-decisions":
       return Response.json({ decisions: state.decisions });
   }
@@ -1137,5 +1144,94 @@ describe("More", () => {
     for (const word of commandWords) {
       expect(listed, word).toContain(word);
     }
+  });
+});
+
+describe("the microphone on the Manager Screen (Dictation PRD, FR-739)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal("MediaRecorder", vi.fn());
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {},
+    });
+    vi.spyOn(microphone, "start").mockImplementation(() =>
+      Promise.resolve({
+        ended: new Promise<void>(() => undefined),
+        stop: () => Promise.resolve(new Blob(["speech"])),
+        discard: () => undefined,
+      }),
+    );
+    answers["/dictation"] = () => Response.json({ text: "Only orders" });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "mediaDevices");
+  });
+
+  const dictate = async (
+    user: ReturnType<typeof userEvent.setup>,
+    what: string,
+  ) => {
+    const button = await screen.findByRole("button", {
+      name: `Dictate ${what}`,
+    });
+    await waitFor(() => {
+      expect(button.getAttribute("aria-disabled")).toBe("false");
+    });
+    await user.click(button);
+    await user.click(
+      await screen.findByRole("button", { name: "Stop recording" }),
+    );
+  };
+
+  it("is beside the message, and an answer to a round, and sends nothing itself", async () => {
+    sessions = [session()];
+    messages = [
+      message(1, {
+        kind: "grilling",
+        grilling: { sessionId: 5, round: 1 },
+        text: "Three questions.",
+      }),
+    ];
+    const { user } = await open();
+    await dictate(user, "your message to Mira");
+    await waitFor(async () => {
+      expect((await box()).value).toBe("Only orders");
+    });
+
+    await press(user, "Answer 3 questions");
+    await dictate(user, "your answer to question 1");
+    const answer = await screen.findByLabelText<HTMLTextAreaElement>(
+      "Or write your own answer to question 1",
+    );
+    await waitFor(() => {
+      expect(answer.value).toBe("Only orders");
+    });
+    expect(posts.map(({ url }) => url)).toEqual(["/dictation", "/dictation"]);
+  });
+
+  it("is beside the answer to a blocked issue", async () => {
+    state = {
+      ...state,
+      decisions: [
+        decision("issue:8", "#8 is blocked", {
+          issue: {
+            number: 8,
+            url: "https://e.test/8",
+            answer: "questions",
+            questions: ["Which colour?"],
+          },
+        } as never),
+      ],
+    };
+    const { user } = await open("/floors/web-shop/manager?decision=issue:8");
+    await dictate(user, "your answer");
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText<HTMLTextAreaElement>("Your answer").value,
+      ).toBe("Only orders");
+    });
+    expect(posts.map(({ url }) => url)).toEqual(["/dictation"]);
   });
 });

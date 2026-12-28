@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label.tsx";
 
 import { AppLink } from "../app-link.tsx";
 import { timeAgo } from "../branches.ts";
+import { useDictation } from "../dictation/dictation.tsx";
 import { StartAnyway } from "../held-work.tsx";
 import { StageBadge } from "../scene/wall-board-panel.tsx";
 import { SendBackToCoder } from "../send-back-to-coder.tsx";
@@ -55,6 +56,13 @@ function Answer({
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const box = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation({
+    floorId: row.floorId,
+    box,
+    what: "your answer",
+    onText: setText,
+  });
   const send = async () => {
     const body = answerIssueRequestSchema.safeParse({ text });
     if (!body.success) {
@@ -97,6 +105,7 @@ function Answer({
       </ol>
       <Label htmlFor={id}>Your answer</Label>
       <textarea
+        ref={box}
         id={id}
         rows={3}
         maxLength={2000}
@@ -110,6 +119,8 @@ function Answer({
       <p id={`${id}-help`} className="text-xs text-muted-foreground">
         It is posted on GitHub, and work on the issue goes on.
       </p>
+      {dictation.button}
+      {dictation.status}
       <Button
         type="submit"
         size="sm"

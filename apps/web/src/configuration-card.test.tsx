@@ -22,6 +22,7 @@ const configuration: Configuration = {
     sandboxes: { concurrencyLimit: 3 },
     headroom: { headroomCheck: true },
     toolSearch: { lookUpTools: true },
+    dictationModel: null,
     requestBodies: { store: true },
     loadBalancing: { strategy: "session", sessionWindowMinutes: 300 },
     retries: {
@@ -36,6 +37,7 @@ const configuration: Configuration = {
     tokenCaps: { daily: 5_000_000, monthly: 100_000_000 },
     spendCaps: [],
     spendUnpricedModels: false,
+    paidFeaturesOn: [],
     retention: {
       requestBodiesDays: 7,
       requestMetadataDays: 90,

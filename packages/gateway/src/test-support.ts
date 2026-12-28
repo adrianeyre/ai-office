@@ -141,6 +141,8 @@ export async function startGateway(
     ownerToolCapCheck?: GatewayOptions["ownerToolCapCheck"];
     /** Spend Caps, asked as each request's AI Account is chosen. */
     spendCaps?: GatewayOptions["spendCaps"];
+    /** Paid Features, asked before each call made for one. */
+    paidFeatures?: GatewayOptions["paidFeatures"];
     /** The work AI Office gave each Agent, which its calls count against. */
     work?: GatewayOptions["work"];
     /** The TTL given to prompt-cache breakpoints. */
@@ -191,6 +193,9 @@ export async function startGateway(
     ...(options.spendCaps === undefined
       ? {}
       : { spendCaps: options.spendCaps }),
+    ...(options.paidFeatures === undefined
+      ? {}
+      : { paidFeatures: options.paidFeatures }),
     ...(options.work === undefined ? {} : { work: options.work }),
     ...(options.promptCacheTtl === undefined
       ? {}

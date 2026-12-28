@@ -863,6 +863,7 @@ Connection, can add or change one.
   | A Batch's Wrap-up | A Batch finishes and its Wrap-up is given | Labels any of the Batch's issues carries |
   | A Spec's issues are filed | "file the issues of session N" files a Spec's issues and plans their Batch, approved already or not | Labels any of them carries |
   | Run now | The Owner presses **Run now** in the Hooks card | Nothing |
+  | A webhook arrives | Another service posts a signed webhook to the Hook's own address ([Hooks a webhook runs](reaching-the-owner.md#hooks-a-webhook-runs)). A [Paid Feature](reaching-the-owner.md#paid-features): off until you turn it on | Nothing |
 
   Labels match when the issue carries any of those listed; file patterns
   when any changed file matches any of them, as Node's
@@ -908,8 +909,8 @@ refuses it, and the run fails.
   (for a pull request opened) or the issue (for an issue moving to a
   Stage), headed with the Hook's name, the Agent, its Role and the Skill,
   and kept with the run (its first 8,000 characters) for the Hooks card.
-  A push, a Wrap-up, a Spec's issues or Run now has nothing to post on: the
-  answer is kept with the run. Nothing in it moves an issue, merges, files
+  A push, a Wrap-up, a Spec's issues, Run now or a webhook has nothing to
+  post on: the answer is kept with the run. Nothing in it moves an issue, merges, files
   an issue or changes a Hook.
 
 A run **fails**, saying why, when the Agent it names has left the Floor,
@@ -972,18 +973,22 @@ and how to add one.
 
 - **API.** `GET /api/floors/:floorId/hooks` answers
   `{"hooks","skills","skillsError"}`: each Hook
-  `{"id","name","trigger","stage","labels","filePatterns","agentId","role","skillName","runsPerHour","enabled","failures","createdAt","updatedAt","runs"}`,
+  `{"id","name","trigger","stage","labels","filePatterns","agentId","role","skillName","runsPerHour","enabled","failures","createdAt","updatedAt","webhook","runs"}`,
   its `runs` newest first, each
   `{"id","agentId","agentName","trigger","issue","pullRequest","status","startedAt","finishedAt","error","result","commentUrl"}`;
   `skills` the Skills a Hook can run, each `{"name","description","source"}`,
   and `skillsError` why the repository's could not be read, or `null`.
   `trigger` is `stage`, `pull_request_opened`, `push`, `wrap_up`,
-  `spec_filed` or `run_now`; `status` is `running`, `succeeded` or
+  `spec_filed`, `run_now` or `webhook`; `status` is `running`, `succeeded` or
   `failed`. `POST /api/floors/:floorId/hooks` adds one and answers the list
   (`201`); `PUT /api/floors/:floorId/hooks/:id` changes the whole of one
   (turning it off is `"enabled": false`) and `DELETE` deletes one, each
   answering the list; `POST /api/floors/:floorId/hooks/:id/run` runs a Run
-  now Hook now and answers `{"run","hooks"}` (`202`). A Hook is
+  now Hook now and answers `{"run","hooks"}` (`202`).
+  `PUT /api/floors/:floorId/hooks/:id/webhook` gives a webhook Hook its
+  header and secret
+  ([the API](reaching-the-owner.md#hooks-a-webhook-runs)); its `webhook` is
+  `null` until then. A Hook is
   `{"name","trigger","stage","labels","filePatterns","agentId","role","skillName","runsPerHour","enabled"}`
   (`hookInputSchema` in `@ai-office/shared`): `stage` only for `stage`,
   only the filters its event takes, at least one file pattern for
@@ -996,7 +1001,8 @@ and how to add one.
   `409 hook_name_taken`; an unknown Hook is `404 hook_not_found`; Run now
   of a Hook that is not a Run now Hook, is off, or is running already is
   `409 hook_not_run_now`, `hook_disabled` or `hook_running`, and past its
-  runs this hour `429 hook_rate_limited`; an unknown Floor is
+  runs this hour `429 hook_rate_limited`; a webhook given to a Hook
+  no webhook starts is `409 hook_not_webhook`; an unknown Floor is
   `404 floor_not_found` and an archived one `409 floor_archived`. Each
   route needs the Owner's session.
 

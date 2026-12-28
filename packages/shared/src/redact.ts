@@ -82,6 +82,13 @@ export const credentialPatterns: readonly CredentialPattern[] = [
     pattern: /\btk_[A-Za-z0-9]{29}\b/g,
   },
   {
+    // A Telegram bot's token (a Telegram Connection's): its number, a colon
+    // and 35 characters. Its addresses hold it after `bot`, so what comes
+    // before the number may be a letter.
+    name: "Telegram bot token",
+    pattern: /(?<!\d)\d{6,12}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g,
+  },
+  {
     // JWTs, the shape of most OAuth access and ID tokens.
     name: "JWT",
     // Looked for once in each run of its characters, and only in one the

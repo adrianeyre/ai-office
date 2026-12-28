@@ -1,4 +1,5 @@
 import type { Database } from "@ai-office/db";
+import type { PaidFeature } from "@ai-office/shared";
 
 import { databaseRequestHistoryStore } from "./history/store.ts";
 import type { Usage } from "./usage.ts";
@@ -10,7 +11,8 @@ export type GatewayEndpoint =
   | "chat_completions"
   | "responses"
   | "responses_compact"
-  | "systemone";
+  | "systemone"
+  | "transcriptions";
 
 /** One request through the AI Gateway, as `gateway_requests` stores it. */
 export interface GatewayRequestRecord extends Usage {
@@ -61,6 +63,13 @@ export interface GatewayRequestRecord extends Usage {
    * PRD, FR-245), so its cost counts against Spend Caps; false when absent.
    */
   readonly billedByUse?: boolean;
+  /**
+   * The Paid Feature it was for (Paid Features PRD, FR-698), as AI Office
+   * gave its work, never as a call says; absent or null for none.
+   */
+  readonly paidFeature?: PaidFeature | null;
+  /** How long its audio was, for a transcription (Dictation PRD, FR-743). */
+  readonly audioSeconds?: number | null;
   /**
    * The request's and answer's bodies, in clear, only while body storage
    * is on (FR-44); whoever stores them must seal them.

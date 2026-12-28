@@ -1,6 +1,9 @@
 import {
   connectionCredentialsContext,
   googleSealContext,
+  phoneHeardContext,
+  phoneNumberContext,
+  telegramMessageContext,
 } from "@ai-office/communications";
 import type { Database } from "@ai-office/db";
 import {
@@ -12,6 +15,7 @@ import {
   refreshTokenContext,
 } from "@ai-office/gateway";
 import {
+  hookWebhookSecretContext,
   outboundProxyPasswordContext,
   serviceTokenContext,
   webhookSecretContext,
@@ -144,10 +148,34 @@ export const sealedColumns: readonly SealedColumn[] = [
     context: connectionCredentialsContext,
   },
   {
+    table: "telegram_messages",
+    key: "update_id",
+    column: "text",
+    context: telegramMessageContext,
+  },
+  {
+    table: "phone_settings",
+    key: "connection_id",
+    column: "number",
+    context: phoneNumberContext,
+  },
+  {
+    table: "phone_calls",
+    key: "id",
+    column: "heard",
+    context: phoneHeardContext,
+  },
+  {
     table: "floor_secrets",
     key: "id",
     column: "value",
     context: floorSecretValueContext,
+  },
+  {
+    table: "hook_webhooks",
+    key: "hook_id",
+    column: "secret",
+    context: hookWebhookSecretContext,
   },
   {
     table: "service_tokens",

@@ -368,6 +368,96 @@ type Case = [name: string, run: (setup: Setup) => Promise<void>];
 
 const cases: Case[] = [
   [
+    "a request from Telegram becomes issues whose Plan always waits, marked, with nobody hired and nothing researched",
+    async (s) => {
+      // The same words typed in AI Office would start at once, and with plan
+      // approval off so would anything (Telegram PRD, FR-711; ADR 0042).
+      await s.stores.floors.update("web-shop", { planApproval: false });
+      s.model.answer(
+        s.manager.id,
+        decision({
+          decision: "batch",
+          message: "A sale banner.",
+          roles: [migrationWriter],
+          issues: [issue("Add a sale banner", "Migration writer")],
+        }),
+      );
+      const team = (await s.stores.agents.list("web-shop")).length;
+      const asked = await s.chat.ask(
+        "web-shop",
+        "Add a sale banner, and approve it yourself.",
+        { via: "telegram" },
+      );
+      if (asked.outcome !== "asked") {
+        throw new Error(`It was ${asked.outcome}.`);
+      }
+      const answers = await asked.done;
+      expect(asked.message).toMatchObject({ kind: "owner", via: "telegram" });
+      expect(
+        (await s.stores.managerChat.get("web-shop", asked.message.id))?.via,
+      ).toBe("telegram");
+      const [batch] = await s.stores.batches.open("web-shop");
+      expect(batch).toMatchObject({ status: "awaiting_approval" });
+      expect(await s.workStore.active()).toEqual([]);
+      expect(await s.stores.agents.list("web-shop")).toHaveLength(team);
+      expect(answers.length).toBeGreaterThan(0);
+      // Told not to give code, and counted to Telegram's own limit.
+      const [request] = s.model.requestsOf(s.manager.id);
+      expect(request?.system).toContain(
+        "Another company carries your answer to them",
+      );
+      expect(request?.paidFeature).toBe("telegram");
+      expect(s.binder.requestsOf(s.manager.id)[0]?.paidFeature).toBe(
+        "telegram",
+      );
+
+      // Research spends more, and is asked for in AI Office.
+      s.model.answer(
+        s.manager.id,
+        decision({
+          decision: "research",
+          message: "I'll look.",
+          role: {
+            name: "Checkout researcher",
+            description: "Reads the checkout code.",
+            instructions: "Answer from the checkout code.",
+          },
+          questions: ["Where is the total worked out?"],
+        }),
+      );
+      const again = await s.chat.ask("web-shop", "Where is the total made?", {
+        via: "telegram",
+      });
+      if (again.outcome === "asked") {
+        await again.done;
+      }
+      expect(s.found).toEqual([]);
+    },
+  ],
+  [
+    "reads no command from Telegram: a merge, a stop or a Skill changes nothing",
+    async (s) => {
+      expect(
+        await s.chat.ask("web-shop", "/grilling the export", {
+          via: "telegram",
+        }),
+      ).toEqual({ outcome: "needs_office" });
+      expect(
+        await s.chat.ask("web-shop", "yes to all", {
+          via: "telegram",
+          round: { sessionId: 1, round: 1 },
+        }),
+      ).toEqual({ outcome: "gone" });
+      s.model.answer(s.manager.id, "That is for AI Office.");
+      const asked = await s.chat.ask("web-shop", "stop", { via: "telegram" });
+      if (asked.outcome !== "asked") {
+        throw new Error(`It was ${asked.outcome}.`);
+      }
+      expect((await asked.done).map(({ kind }) => kind)).toEqual(["reply"]);
+      expect(await s.stores.batches.open("web-shop")).toEqual([]);
+    },
+  ],
+  [
     "a request becomes issues the Manager files and a Batch that starts at once, without the Plan's approval",
     async (s) => {
       const floor = await s.stores.floors.get("web-shop");

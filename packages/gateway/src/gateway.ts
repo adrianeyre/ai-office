@@ -12,7 +12,9 @@ import {
   type AgentTool,
   type GatewayRetrySettings,
   type KeyTokenCaps,
+  type PaidFeature,
   type PromptCacheTtl,
+  type TranscriptionApi,
 } from "@ai-office/shared";
 import { ownerFetch } from "@ai-office/shared/internal-hosts-guard";
 import Fastify, {
@@ -122,6 +124,7 @@ import {
   usageFromMessage,
   type Usage,
 } from "./usage.ts";
+import { registerTranscriptions } from "./transcription/endpoint.ts";
 import { noWork, type AgentWork } from "./work.ts";
 
 /**
@@ -180,6 +183,8 @@ export interface GatewayAccount {
    * what it serves counts against Spend Caps; a subscription otherwise.
    */
   readonly billedByUse?: boolean;
+  /** How it turns speech into text (Dictation PRD, FR-742), if it can. */
+  readonly transcription?: TranscriptionApi;
 }
 
 /**
@@ -415,6 +420,12 @@ export interface GatewayOptions {
    */
   readonly work?: Pick<AgentWork, "of">;
   /**
+   * Paid Features (their PRD, FR-698): asked before each call made for one,
+   * and told what it used before the feature's next call goes. Without it,
+   * a call made for one is refused.
+   */
+  readonly paidFeatures?: GatewayPaidFeatures;
+  /**
    * The TTL given to every prompt-cache breakpoint of a request to
    * Anthropic's Messages API (§6.8), asked as each request arrives; as
    * the caller sent it by default.
@@ -505,6 +516,19 @@ export function modelList(
       owned_by: model.aiProvider,
     })),
   };
+}
+
+/** What the Gateway asks of Paid Features. */
+export interface GatewayPaidFeatures {
+  /** Why the feature may not make a call now; undefined when it may. */
+  refusal(
+    feature: PaidFeature,
+  ): Promise<{ readonly message: string } | undefined>;
+  /** Counts what one of its calls used. */
+  count(
+    feature: PaidFeature,
+    use: { readonly at: Date; readonly tokens: number; readonly usd: number },
+  ): Promise<void>;
 }
 
 /** An Agent's call, as Token Caps see it. */
@@ -872,9 +896,15 @@ function requestedModel(body: Buffer): string | null {
     : null;
 }
 
+/**
+ * An endpoint asked in JSON: each but the one that takes sound files
+ * (`transcription/endpoint.ts`).
+ */
+type JsonEndpoint = Exclude<GatewayEndpoint, "transcriptions">;
+
 /** The API format each endpoint's callers speak, and its path. */
 const endpoints: Record<
-  GatewayEndpoint,
+  JsonEndpoint,
   { readonly format: ApiFormat; readonly path: string }
 > = {
   messages: { format: "anthropic", path: "/v1/messages" },
@@ -1002,7 +1032,7 @@ function withModel(body: Buffer, model: string): Buffer {
  * be translated.
  */
 function planFor(
-  endpoint: GatewayEndpoint,
+  endpoint: JsonEndpoint,
   accountFormat: ApiFormat,
   body: Buffer,
   context: TranslationContext,
@@ -1167,6 +1197,8 @@ const openAiSchemas = {
  * - Anthropic Messages (`POST /v1/messages` and `/v1/messages/count_tokens`);
  * - OpenAI Chat Completions (`POST /v1/chat/completions`);
  * - OpenAI Responses (`POST /v1/responses` and `/v1/responses/compact`);
+ * - speech into text (`POST /v1/audio/transcriptions`), for Dictation and
+ *   the Owner tools allowed it;
  * - Jev's typed questions (`POST /v1/systemone`), for the Decision Model
  *   (FR-17), passed through to an AI Account that answers them.
  *
@@ -1191,6 +1223,7 @@ export async function buildGateway(
     spendCaps,
     keepAlive,
     work,
+    paidFeatures,
   } = options;
   const storeBodies = options.storeBodies ?? (() => false);
   const promptCacheTtl =
@@ -1417,7 +1450,7 @@ export async function buildGateway(
   );
 
   const handle =
-    (endpoint: GatewayEndpoint) =>
+    (endpoint: JsonEndpoint) =>
     async (request: FastifyRequest, reply: FastifyReply) => {
       const startedAt = new Date();
       const start = performance.now();
@@ -1512,6 +1545,23 @@ export async function buildGateway(
           },
           "A Gateway request finished.",
         );
+        const { paidFeature } = who;
+        const counted =
+          paidFeature === undefined || paidFeatures === undefined
+            ? Promise.resolve()
+            : paidFeatures
+                .count(paidFeature, {
+                  at: startedAt,
+                  // As Token Caps count them.
+                  tokens: (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0),
+                  usd: cost ?? 0,
+                })
+                .catch((error: unknown) => {
+                  request.log.error(
+                    { err: error },
+                    "A Paid Feature's use could not be counted.",
+                  );
+                });
         void requestLog
           .record({
             startedAt,
@@ -1551,12 +1601,15 @@ export async function buildGateway(
               "Could not record a Gateway request.",
             );
           })
+          .then(() => counted)
           .finally(() => {
             endTurn?.();
           });
         if (
           keepAlive !== undefined &&
           seal === undefined &&
+          // A Paid Feature spends nothing it was not asked to.
+          paidFeature === undefined &&
           keptWarm !== undefined &&
           completed &&
           status >= 200 &&
@@ -1637,13 +1690,26 @@ export async function buildGateway(
                 !unlimited(caller.tokenCaps)
               ? `owner_tool:${caller.name}`
               : undefined;
-      if (capped !== undefined) {
+      const { paidFeature: feature } = who;
+      if (capped !== undefined || feature !== undefined) {
         const waiting = { gone: false };
         const leave = () => {
           waiting.gone = true;
         };
         reply.raw.once("close", leave);
-        const end = await takeTurn(capped);
+        const endOwn =
+          capped === undefined ? undefined : await takeTurn(capped);
+        // A Paid Feature's calls run one at a time too, whichever Agents
+        // make them, so it stops within one call of its limit. Its turn is
+        // taken holding the Agent's, never the other way round.
+        const endFeature =
+          feature === undefined
+            ? undefined
+            : await takeTurn(`paid_feature:${feature}`);
+        const end = () => {
+          endFeature?.();
+          endOwn?.();
+        };
         reply.raw.off("close", leave);
         if (waiting.gone) {
           // The caller went while it waited: nothing was sent anywhere.
@@ -1659,6 +1725,31 @@ export async function buildGateway(
             }
           });
         });
+      }
+
+      // A Paid Feature that is off, or at its limit, makes no call (Paid
+      // Features PRD, FR-698), whoever asked for it and however. Nor does
+      // one whose switch cannot be read.
+      if (who.paidFeature !== undefined) {
+        let refusal: { readonly message: string } | undefined;
+        try {
+          refusal =
+            paidFeatures === undefined
+              ? { message: "Paid Features are not available here." }
+              : await paidFeatures.refusal(who.paidFeature);
+        } catch (error) {
+          request.log.error({ err: error }, "Paid Features could not be read.");
+          return refuse(503, "The AI Gateway could not check Paid Features.");
+        }
+        if (refusal !== undefined) {
+          request.log.info(
+            { endpoint, agentId: who.agentId, paidFeature: who.paidFeature },
+            "A Paid Feature's call was refused.",
+          );
+          return refuse(403, refusal.message, null, {
+            [refusalHeader]: "paid_feature",
+          });
+        }
       }
 
       // An Agent at its Token Cap is refused before anything else (FR-33),
@@ -2422,9 +2513,55 @@ export async function buildGateway(
               : "A Gateway Key is required: send it as x-api-key or as a bearer token.",
         }),
       },
-      handle(endpoint as GatewayEndpoint),
+      handle(endpoint as JsonEndpoint),
     );
   }
+
+  // Speech into text (Dictation PRD, FR-742 to FR-744), whose requests are
+  // sound files, never kept.
+  registerTranscriptions(app, {
+    accounts,
+    requestLog,
+    pricing,
+    paidFeatures,
+    spendCaps,
+    retries,
+    sleep,
+    now,
+    fetch: upstreamFetch,
+    takeTurn,
+    tellOutcome,
+    requireKey: requireKey({
+      route: "transcriptions",
+      body: (status, message) => errorBody("openai", status, message),
+      unauthorised: (keyPresented) =>
+        keyPresented
+          ? "That Gateway Key is not in use."
+          : "A Gateway Key is required: send it as x-api-key or as a bearer token.",
+    }),
+    callerOf: (request) => callers.get(request),
+    whoOf: (caller, request) => ({
+      ...attribution(caller),
+      ...workOf(caller, request.headers, work),
+    }),
+    async capRefusal(caller, who) {
+      switch (caller.kind) {
+        case "agent":
+          return capCheck?.({
+            floorId: caller.floorId,
+            agentId: caller.agentId,
+            issue: who.issue ?? undefined,
+          });
+        case "communications":
+          return communicationsCapCheck?.();
+        case "owner_tool":
+          return ownerToolCapCheck?.(caller.name, caller.tokenCaps);
+      }
+    },
+    routingOf: (caller, request) => routingOf(caller, request.headers),
+    shownHeaders,
+    refusalHeader,
+  });
 
   // The tool-call screen, for an Agent's sandbox to ask before a call runs
   // (P1-8). Its answer is the agent tool's hook's; a refusal here (no key,

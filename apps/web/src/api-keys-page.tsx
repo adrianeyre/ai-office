@@ -143,6 +143,8 @@ interface KeyFormValues {
   browserOrigins: string;
   /** Whether it looks MCP tools up when there are many (FR-774). */
   lookUpTools: boolean;
+  /** Whether it may turn speech into text (Dictation PRD, FR-742). */
+  transcription: boolean;
 }
 
 /** The key's Browser access, from the form. */
@@ -225,6 +227,7 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
         ? key.browserAccess.origins.join("\n")
         : "",
     lookUpTools: key.lookUpTools,
+    transcription: key.transcription,
   });
   const {
     register,
@@ -267,6 +270,14 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
     gatewayKey.enabled &&
     gatewayKey.access !== "proxy_and_ui" &&
     access === "proxy_and_ui";
+  // After it the key turns speech into text, where before it did not.
+  const transcription = useWatch({ control, name: "transcription" });
+  const givesTranscription =
+    ownerTool &&
+    gatewayKey.enabled &&
+    !gatewayKey.transcription &&
+    transcription;
+  const needsProof = givesUi || givesTranscription;
   const zones = timeZones();
   if (!zones.includes(gatewayKey.profile.timeZone)) {
     zones.push(gatewayKey.profile.timeZone);
@@ -307,6 +318,9 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
       ...(dirtyFields.lookUpTools === true
         ? { lookUpTools: values.lookUpTools }
         : {}),
+      ...(dirtyFields.transcription === true
+        ? { transcription: values.transcription }
+        : {}),
     });
     const keyChanged =
       dirtyFields.name === true ||
@@ -314,7 +328,8 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
       capsChanged ||
       providersChanged ||
       browserChanged ||
-      dirtyFields.lookUpTools === true;
+      dirtyFields.lookUpTools === true ||
+      dirtyFields.transcription === true;
     const issues = [
       ...(profile.error?.issues ?? []),
       ...(ownerTool && keyChanged ? (changes.error?.issues ?? []) : []),
@@ -324,7 +339,7 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
       return;
     }
     setProblems([]);
-    if (givesUi && !proof.ready()) {
+    if (needsProof && !proof.ready()) {
       return;
     }
     const keyUrl = `/api/gateway-keys/${encodeURIComponent(gatewayKey.id)}`;
@@ -333,7 +348,7 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
       const response = await sendJson(
         "PATCH",
         keyUrl,
-        givesUi ? { ...changes.data, ...proof.proof } : changes.data,
+        needsProof ? { ...changes.data, ...proof.proof } : changes.data,
         session?.csrfToken,
       );
       if (!response.ok) {
@@ -601,10 +616,38 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
           </p>
         </fieldset>
       )}
-      {givesUi && (
+      {ownerTool && (
+        <div className="flex items-start gap-2">
+          <input
+            id={id("transcription")}
+            type="checkbox"
+            className="mt-0.5 size-4"
+            aria-describedby={id("transcription-hint")}
+            {...register("transcription")}
+          />
+          <div className="space-y-1">
+            <Label htmlFor={id("transcription")}>
+              May turn speech into text
+            </Label>
+            <p
+              id={id("transcription-hint")}
+              className="text-xs text-muted-foreground"
+            >
+              Lets it send sound files to /v1/audio/transcriptions, for any
+              Model of yours that turns speech into text. It counts towards its
+              Token Caps and your Spend Caps.
+            </p>
+          </div>
+        </div>
+      )}
+      {needsProof && (
         <OwnerProofFields
           id={id("proof")}
-          reason="With UI access, the key signs in, so confirm it with the password you sign in with."
+          reason={
+            givesUi
+              ? "With UI access, the key signs in, so confirm it with the password you sign in with."
+              : "Turning speech into text costs money, so confirm it with the password you sign in with."
+          }
           state={proof}
         />
       )}
@@ -622,7 +665,7 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
           !isDirty ||
           isSubmitting ||
           session === undefined ||
-          (givesUi && !proof.canProve)
+          (needsProof && !proof.canProve)
         }
       >
         {isSubmitting ? "Saving…" : `Save ${gatewayKey.name}`}
@@ -652,7 +695,8 @@ function capHint(
 
 /**
  * Enables or disables one of the Owner's tools' keys. Enabled again, a key
- * with UI access signs in, so that asks for a proof first.
+ * with UI access signs in, and one that may turn speech into text can spend
+ * again, so either asks for a proof first.
  */
 function EnableKey({ gatewayKey }: { gatewayKey: GatewayKey }) {
   const queryClient = useQueryClient();
@@ -662,9 +706,11 @@ function EnableKey({ gatewayKey }: { gatewayKey: GatewayKey }) {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const signsIn = !gatewayKey.enabled && gatewayKey.access === "proxy_and_ui";
+  const needsProof =
+    signsIn || (!gatewayKey.enabled && gatewayKey.transcription);
   const toggle = async () => {
     setProblems([]);
-    if (signsIn && !proof.ready()) {
+    if (needsProof && !proof.ready()) {
       return;
     }
     setBusy(true);
@@ -673,7 +719,7 @@ function EnableKey({ gatewayKey }: { gatewayKey: GatewayKey }) {
       `/api/gateway-keys/${encodeURIComponent(gatewayKey.id)}`,
       {
         enabled: !gatewayKey.enabled,
-        ...(signsIn ? proof.proof : {}),
+        ...(needsProof ? proof.proof : {}),
       },
       session?.csrfToken,
     );
@@ -695,7 +741,7 @@ function EnableKey({ gatewayKey }: { gatewayKey: GatewayKey }) {
     // Disabling the key this session signed in with ends the session.
     await queryClient.invalidateQueries(sessionQuery);
   };
-  if (confirming && signsIn) {
+  if (confirming && needsProof) {
     return (
       <form
         noValidate
@@ -707,11 +753,18 @@ function EnableKey({ gatewayKey }: { gatewayKey: GatewayKey }) {
         }}
       >
         <p className="text-sm font-medium">
-          Enabled, {gatewayKey.name} signs in to AI Office again.
+          Enabled, {gatewayKey.name}{" "}
+          {signsIn
+            ? "signs in to AI Office again."
+            : "may turn speech into text again."}
         </p>
         <OwnerProofFields
           id={`api-key-${gatewayKey.id}-enable-proof`}
-          reason="The key signs in again, so confirm it with the password you sign in with."
+          reason={
+            signsIn
+              ? "The key signs in again, so confirm it with the password you sign in with."
+              : "Turning speech into text costs money, so confirm it with the password you sign in with."
+          }
           state={proof}
         />
         <Problems problems={problems} />
@@ -747,7 +800,7 @@ function EnableKey({ gatewayKey }: { gatewayKey: GatewayKey }) {
         variant="outline"
         disabled={busy || session === undefined}
         onClick={() => {
-          if (signsIn) {
+          if (needsProof) {
             setConfirming(true);
           } else {
             void toggle();

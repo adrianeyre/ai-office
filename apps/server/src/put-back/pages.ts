@@ -219,6 +219,7 @@ export const putBackPages: Readonly<Record<PutBackPage, Page>> = {
   retention: whole("/api/office/retention"),
   promptBudget: whole("/api/office/prompt-budget"),
   decisionModel: whole("/api/office/decision-model"),
+  dictation: whole("/api/office/dictation", ["model"]),
   ownerProfile: whole("/api/office/profile"),
   seasonalEvents: whole("/api/office/seasonal-events"),
   watchdog: {

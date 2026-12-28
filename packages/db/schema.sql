@@ -462,11 +462,14 @@ CREATE TABLE "connection_deliveries" (
 	"last_attempt_at" timestamp with time zone,
 	"delivered_at" timestamp with time zone,
 	"error" text,
-	CONSTRAINT "connection_deliveries_status" CHECK ("connection_deliveries"."status" IN ('pending', 'delivered', 'failed', 'summarised')),
+	"cost_usd" double precision,
+	"external_id" text,
+	CONSTRAINT "connection_deliveries_status" CHECK ("connection_deliveries"."status" IN ('pending', 'delivered', 'failed', 'summarised', 'skipped')),
 	CONSTRAINT "connection_deliveries_pending" CHECK (("connection_deliveries"."status" = 'pending') = ("connection_deliveries"."next_attempt_at" IS NOT NULL)),
 	CONSTRAINT "connection_deliveries_delivered" CHECK (("connection_deliveries"."status" = 'delivered') = ("connection_deliveries"."delivered_at" IS NOT NULL)),
 	CONSTRAINT "connection_deliveries_test" CHECK (NOT "connection_deliveries"."test" OR "connection_deliveries"."event_id" IS NULL),
-	CONSTRAINT "connection_deliveries_attempts" CHECK ("connection_deliveries"."attempts" >= 0)
+	CONSTRAINT "connection_deliveries_attempts" CHECK ("connection_deliveries"."attempts" >= 0),
+	CONSTRAINT "connection_deliveries_cost" CHECK ("connection_deliveries"."cost_usd" IS NULL OR "connection_deliveries"."cost_usd" >= 0)
 );
 
 CREATE TABLE "connections" (
@@ -484,7 +487,7 @@ CREATE TABLE "connections" (
 	"digest_cursor" bigint DEFAULT 0 NOT NULL,
 	"last_digest_at" timestamp with time zone,
 	"created_at" timestamp with time zone NOT NULL,
-	CONSTRAINT "connections_type" CHECK ("connections"."type" IN ('webhook', 'slack', 'email', 'ntfy', 'pushover', 'confluence', 'notion', 'google_sheets', 'google_docs', 'google_slides', 'google_drive', 'google_calendar')),
+	CONSTRAINT "connections_type" CHECK ("connections"."type" IN ('webhook', 'slack', 'email', 'ntfy', 'pushover', 'confluence', 'notion', 'google_sheets', 'google_docs', 'google_slides', 'google_drive', 'google_calendar', 'telegram', 'twilio')),
 	CONSTRAINT "connections_detail_level" CHECK ("connections"."detail_level" IN ('links_only', 'titles_and_summaries')),
 	CONSTRAINT "connections_status" CHECK ("connections"."status" IN ('ok', 'failing')),
 	CONSTRAINT "connections_consecutive_failures" CHECK ("connections"."consecutive_failures" >= 0)
@@ -831,6 +834,8 @@ CREATE TABLE "floors" (
 	"corrections_day" integer DEFAULT 1 NOT NULL,
 	"corrections_time" text DEFAULT '09:00' NOT NULL,
 	"corrections_token_cap" bigint,
+	"skill_proposals" boolean DEFAULT false NOT NULL,
+	"skill_proposals_token_cap" bigint,
 	"alert_severities" text[] DEFAULT '{critical,high}' NOT NULL,
 	"competing_attempts" jsonb DEFAULT '{"mode": "off", "attempts": 2, "models": []}' NOT NULL,
 	"deployments" jsonb,
@@ -858,6 +863,7 @@ CREATE TABLE "floors" (
 	CONSTRAINT "floors_most_agents" CHECK ("floors"."most_agents" IS NULL OR "floors"."most_agents" >= 1),
 	CONSTRAINT "floors_priority" CHECK ("floors"."priority" BETWEEN 0 AND 10),
 	CONSTRAINT "floors_corrections" CHECK ("floors"."corrections_day" BETWEEN 0 AND 6 AND "floors"."corrections_time" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ("floors"."corrections_token_cap" IS NULL OR "floors"."corrections_token_cap" > 0)),
+	CONSTRAINT "floors_skill_proposals" CHECK ("floors"."skill_proposals_token_cap" IS NULL OR "floors"."skill_proposals_token_cap" > 0),
 	CONSTRAINT "floors_alert_severities" CHECK ("floors"."alert_severities" <@ ARRAY['critical', 'high', 'medium', 'low']),
 	CONSTRAINT "floors_theme" CHECK ("floors"."theme" IN ('office', 'stockroom', 'studio', 'editorial', 'library', 'atelier', 'observatory', 'data-centre', 'device-lab')),
 	CONSTRAINT "floors_fresh_start_threshold" CHECK ("floors"."fresh_start_threshold" BETWEEN 10 AND 100),
@@ -896,9 +902,11 @@ CREATE TABLE "gateway_keys" (
 	"ai_providers" jsonb,
 	"browser_access" jsonb,
 	"look_up_tools" boolean DEFAULT false NOT NULL,
+	"transcription" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "gateway_keys_key_hash_unique" UNIQUE("key_hash"),
 	CONSTRAINT "gateway_keys_browser_access" CHECK ("gateway_keys"."browser_access" IS NULL OR "gateway_keys"."kind" = 'owner_tool'),
 	CONSTRAINT "gateway_keys_look_up_tools" CHECK (NOT "gateway_keys"."look_up_tools" OR "gateway_keys"."kind" = 'owner_tool'),
+	CONSTRAINT "gateway_keys_transcription" CHECK (NOT "gateway_keys"."transcription" OR "gateway_keys"."kind" = 'owner_tool'),
 	CONSTRAINT "gateway_keys_access" CHECK ("gateway_keys"."access" IN ('proxy', 'proxy_and_ui') AND ("gateway_keys"."access" = 'proxy' OR "gateway_keys"."kind" = 'owner_tool')),
 	CONSTRAINT "gateway_keys_enabled" CHECK ("gateway_keys"."enabled" OR "gateway_keys"."kind" = 'owner_tool'),
 	CONSTRAINT "gateway_keys_kind" CHECK ("gateway_keys"."kind" IN ('agent', 'communications', 'owner_tool', 'terminal')),
@@ -955,7 +963,9 @@ CREATE TABLE "gateway_requests" (
 	"request_headers" jsonb,
 	"response_headers" jsonb,
 	"keep_alive" boolean DEFAULT false NOT NULL,
-	"billed_by_use" boolean DEFAULT false NOT NULL
+	"billed_by_use" boolean DEFAULT false NOT NULL,
+	"paid_feature" text,
+	"audio_seconds" double precision
 );
 
 CREATE TABLE "gateway_usage_days" (
@@ -1168,6 +1178,32 @@ CREATE TABLE "hook_runs" (
 	CONSTRAINT "hook_runs_result" CHECK ("hook_runs"."result" IS NULL OR length("hook_runs"."result") <= 8000)
 );
 
+CREATE TABLE "hook_webhook_signatures" (
+	"hook_id" bigint NOT NULL,
+	"signature" text NOT NULL,
+	"seen_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "hook_webhook_signatures_hook_id_signature_pk" PRIMARY KEY("hook_id","signature"),
+	CONSTRAINT "hook_webhook_signatures_signature" CHECK ("hook_webhook_signatures"."signature" ~ '^[0-9a-f]{64}$')
+);
+
+CREATE TABLE "hook_webhooks" (
+	"hook_id" bigint PRIMARY KEY NOT NULL,
+	"address" text NOT NULL,
+	"secret" text NOT NULL,
+	"header" text NOT NULL,
+	"last_delivery_at" timestamp with time zone,
+	"last_refused_at" timestamp with time zone,
+	"last_refused_reason" text,
+	"last_notice_at" timestamp with time zone,
+	"runs_since_notice" integer DEFAULT 0 NOT NULL,
+	CONSTRAINT "hook_webhooks_address_unique" UNIQUE("address"),
+	CONSTRAINT "hook_webhooks_address" CHECK ("hook_webhooks"."address" ~ '^[A-Za-z0-9_-]{32,64}$'),
+	CONSTRAINT "hook_webhooks_secret" CHECK ("hook_webhooks"."secret" LIKE 'aio1:%'),
+	CONSTRAINT "hook_webhooks_header" CHECK ("hook_webhooks"."header" ~ '^[a-z0-9-]{1,100}$'),
+	CONSTRAINT "hook_webhooks_refused" CHECK (("hook_webhooks"."last_refused_at" IS NULL) = ("hook_webhooks"."last_refused_reason" IS NULL)),
+	CONSTRAINT "hook_webhooks_runs" CHECK ("hook_webhooks"."runs_since_notice" >= 0)
+);
+
 CREATE TABLE "hooks" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "hooks_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"floor_id" text NOT NULL,
@@ -1185,7 +1221,7 @@ CREATE TABLE "hooks" (
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "hooks_name" CHECK (length("hooks"."name") BETWEEN 1 AND 60 AND "hooks"."name" = btrim("hooks"."name")),
-	CONSTRAINT "hooks_trigger" CHECK ("hooks"."trigger" IN ('stage', 'pull_request_opened', 'push', 'wrap_up', 'spec_filed', 'run_now') AND ("hooks"."trigger" = 'stage') = ("hooks"."stage" IS NOT NULL)),
+	CONSTRAINT "hooks_trigger" CHECK ("hooks"."trigger" IN ('stage', 'pull_request_opened', 'push', 'wrap_up', 'spec_filed', 'run_now', 'webhook') AND ("hooks"."trigger" = 'stage') = ("hooks"."stage" IS NOT NULL)),
 	CONSTRAINT "hooks_stage" CHECK ("hooks"."stage" IS NULL OR "hooks"."stage" IN ('needs-work', 'needs-review', 'needs-qa', 'needs-docs')),
 	CONSTRAINT "hooks_filters" CHECK (cardinality("hooks"."labels") <= 20 AND cardinality("hooks"."file_patterns") <= 20),
 	CONSTRAINT "hooks_action" CHECK (("hooks"."agent_id" IS NULL) <> ("hooks"."role" IS NULL) AND "hooks"."role" IS DISTINCT FROM 'manager'),
@@ -1328,7 +1364,9 @@ CREATE TABLE "manager_chat_messages" (
 	"compaction" jsonb,
 	"tools" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"about" jsonb,
+	"via" text,
 	"created_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "manager_chat_messages_via" CHECK ("manager_chat_messages"."via" IS NULL OR ("manager_chat_messages"."via" IN ('telegram', 'phone') AND "manager_chat_messages"."kind" = 'owner')),
 	CONSTRAINT "manager_chat_messages_kind" CHECK ("manager_chat_messages"."kind" IN ('owner', 'command', 'hint', 'reply', 'error', 'report', 'grilling', 'clear', 'summary', 'plan', 'progress')),
 	CONSTRAINT "manager_chat_messages_grilling_round" CHECK ("manager_chat_messages"."grilling_round" IS NULL OR ("manager_chat_messages"."grilling_session_id" IS NOT NULL AND "manager_chat_messages"."grilling_round" > 0)),
 	CONSTRAINT "manager_chat_messages_reply_to" CHECK ("manager_chat_messages"."kind" IN ('report', 'summary') OR ("manager_chat_messages"."kind" = 'owner') = ("manager_chat_messages"."reply_to" IS NULL)),
@@ -1569,10 +1607,11 @@ CREATE TABLE "model_prices" (
 	"output" double precision NOT NULL,
 	"cache_write" double precision NOT NULL,
 	"cache_read" double precision NOT NULL,
+	"audio_minute" double precision,
 	"updated_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "model_prices_model_source_pk" PRIMARY KEY("model","source"),
 	CONSTRAINT "model_prices_source" CHECK ("model_prices"."source" IN ('published', 'override')),
-	CONSTRAINT "model_prices_not_negative" CHECK ("model_prices"."input" >= 0 AND "model_prices"."output" >= 0 AND "model_prices"."cache_write" >= 0 AND "model_prices"."cache_read" >= 0)
+	CONSTRAINT "model_prices_not_negative" CHECK ("model_prices"."input" >= 0 AND "model_prices"."output" >= 0 AND "model_prices"."cache_write" >= 0 AND "model_prices"."cache_read" >= 0 AND ("model_prices"."audio_minute" IS NULL OR "model_prices"."audio_minute" >= 0))
 );
 
 CREATE TABLE "new_products" (
@@ -1636,6 +1675,7 @@ CREATE TABLE "office_settings" (
 	"sandbox_concurrency_limit" integer,
 	"preview_domain" text,
 	"preview_limit" integer,
+	"dictation_model" text,
 	"gateway_store_bodies" boolean,
 	"gateway_strategy" text,
 	"gateway_session_window_minutes" integer,
@@ -1787,6 +1827,39 @@ CREATE TABLE "owner_send_backs" (
 	CONSTRAINT "owner_send_backs_counts" CHECK ("owner_send_backs"."issue" > 0 AND ("owner_send_backs"."line" IS NULL OR "owner_send_backs"."line" > 0) AND ("owner_send_backs"."round" IS NULL OR "owner_send_backs"."round" > 0))
 );
 
+CREATE TABLE "paid_feature_limits" (
+	"limit_group" text PRIMARY KEY NOT NULL,
+	"tokens" bigint,
+	"amount" double precision,
+	"currency" text,
+	"usd" double precision,
+	"warned_month" text,
+	"warned_percent" integer DEFAULT 0 NOT NULL,
+	"updated_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "paid_feature_limits_group" CHECK ("paid_feature_limits"."limit_group" IN ('telegram', 'texts_and_calls', 'dictation', 'webhook_hooks', 'skill_proposals')),
+	CONSTRAINT "paid_feature_limits_limit" CHECK (("paid_feature_limits"."tokens" IS NOT NULL AND "paid_feature_limits"."tokens" > 0 AND "paid_feature_limits"."usd" IS NULL AND "paid_feature_limits"."amount" IS NULL AND "paid_feature_limits"."currency" IS NULL) OR ("paid_feature_limits"."tokens" IS NULL AND "paid_feature_limits"."usd" > 0 AND "paid_feature_limits"."amount" > 0 AND "paid_feature_limits"."currency" IS NOT NULL)),
+	CONSTRAINT "paid_feature_limits_warned" CHECK ("paid_feature_limits"."warned_percent" IN (0, 80, 100) AND ("paid_feature_limits"."warned_month" IS NULL OR "paid_feature_limits"."warned_month" ~ '^[0-9]{4}-[0-9]{2}$'))
+);
+
+CREATE TABLE "paid_feature_uses" (
+	"id" text PRIMARY KEY NOT NULL,
+	"feature" text NOT NULL,
+	"at" timestamp with time zone NOT NULL,
+	"tokens" bigint DEFAULT 0 NOT NULL,
+	"usd" double precision DEFAULT 0 NOT NULL,
+	"estimated" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "paid_feature_uses_feature" CHECK ("paid_feature_uses"."feature" IN ('telegram', 'texts', 'calls', 'dictation', 'webhook_hooks', 'skill_proposals')),
+	CONSTRAINT "paid_feature_uses_amounts" CHECK ("paid_feature_uses"."tokens" >= 0 AND "paid_feature_uses"."usd" >= 0)
+);
+
+CREATE TABLE "paid_features" (
+	"feature" text PRIMARY KEY NOT NULL,
+	"enabled" boolean DEFAULT false NOT NULL,
+	"imported_on" boolean DEFAULT false NOT NULL,
+	"updated_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "paid_features_feature" CHECK ("paid_features"."feature" IN ('telegram', 'texts', 'calls', 'dictation', 'webhook_hooks', 'skill_proposals'))
+);
+
 CREATE TABLE "passkeys" (
 	"id" text PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
@@ -1800,6 +1873,69 @@ CREATE TABLE "passkeys" (
 	"last_used_at" timestamp with time zone,
 	CONSTRAINT "passkeys_credential_id_unique" UNIQUE("credential_id"),
 	CONSTRAINT "passkeys_sign_count" CHECK ("passkeys"."sign_count" >= 0)
+);
+
+CREATE TABLE "phone_calls" (
+	"id" text PRIMARY KEY NOT NULL,
+	"connection_id" text NOT NULL,
+	"address_hash" text NOT NULL,
+	"sid" text,
+	"notice_ids" text[] NOT NULL,
+	"asks" boolean NOT NULL,
+	"state" text NOT NULL,
+	"step" integer DEFAULT 0 NOT NULL,
+	"pin_tries" integer DEFAULT 0 NOT NULL,
+	"pin_passed" boolean DEFAULT false NOT NULL,
+	"question" jsonb,
+	"heard" text,
+	"result" text,
+	"use_id" text,
+	"delivery_id" text,
+	"placed_at" timestamp with time zone NOT NULL,
+	"ended_at" timestamp with time zone,
+	CONSTRAINT "phone_calls_address_hash_unique" UNIQUE("address_hash"),
+	CONSTRAINT "phone_calls_state" CHECK ("phone_calls"."state" IN ('placed', 'pin', 'asking', 'confirming', 'ended') AND ("phone_calls"."state" = 'ended') = ("phone_calls"."ended_at" IS NOT NULL)),
+	CONSTRAINT "phone_calls_counts" CHECK ("phone_calls"."step" >= 0 AND "phone_calls"."pin_tries" BETWEEN 0 AND 3),
+	CONSTRAINT "phone_calls_heard" CHECK ("phone_calls"."heard" IS NULL OR ("phone_calls"."heard" LIKE 'aio1:%' AND "phone_calls"."pin_passed" AND "phone_calls"."ended_at" IS NULL))
+);
+
+CREATE TABLE "phone_settings" (
+	"connection_id" text PRIMARY KEY NOT NULL,
+	"number" text,
+	"number_hint" text,
+	"number_confirmed_at" timestamp with time zone,
+	"code_hash" text,
+	"code_expires_at" timestamp with time zone,
+	"code_tries" integer DEFAULT 0 NOT NULL,
+	"pin_hash" text,
+	"call_kinds" text[] DEFAULT '{}' NOT NULL,
+	"wait_minutes" integer DEFAULT 15 NOT NULL,
+	"calls_per_day" integer DEFAULT 5 NOT NULL,
+	"texts_per_day" integer DEFAULT 20 NOT NULL,
+	"text_price_usd" double precision,
+	"call_minute_price_usd" double precision,
+	CONSTRAINT "phone_settings_number" CHECK (("phone_settings"."number" IS NULL) = ("phone_settings"."number_hint" IS NULL) AND ("phone_settings"."number" IS NULL OR ("phone_settings"."number" LIKE 'aio1:%' AND "phone_settings"."number_hint" ~ '^[0-9]{3}$')) AND ("phone_settings"."number_confirmed_at" IS NULL OR "phone_settings"."number" IS NOT NULL)),
+	CONSTRAINT "phone_settings_code" CHECK (("phone_settings"."code_hash" IS NULL) = ("phone_settings"."code_expires_at" IS NULL) AND "phone_settings"."code_tries" >= 0),
+	CONSTRAINT "phone_settings_kinds" CHECK ("phone_settings"."call_kinds" <@ ARRAY['failed_deployments', 'production_errors', 'questions', 'other_actions']),
+	CONSTRAINT "phone_settings_limits" CHECK ("phone_settings"."wait_minutes" BETWEEN 0 AND 240 AND "phone_settings"."calls_per_day" BETWEEN 0 AND 50 AND "phone_settings"."texts_per_day" BETWEEN 0 AND 200),
+	CONSTRAINT "phone_settings_prices" CHECK (("phone_settings"."text_price_usd" IS NULL OR "phone_settings"."text_price_usd" > 0) AND ("phone_settings"."call_minute_price_usd" IS NULL OR "phone_settings"."call_minute_price_usd" > 0))
+);
+
+CREATE TABLE "phone_texts" (
+	"delivery_id" text PRIMARY KEY NOT NULL,
+	"connection_id" text NOT NULL,
+	"sid" text NOT NULL,
+	"use_id" text NOT NULL,
+	"sent_at" timestamp with time zone NOT NULL
+);
+
+CREATE TABLE "phone_waits" (
+	"notice_id" text PRIMARY KEY NOT NULL,
+	"kind" text NOT NULL,
+	"due_at" timestamp with time zone NOT NULL,
+	"calls" integer DEFAULT 0 NOT NULL,
+	"done_at" timestamp with time zone,
+	CONSTRAINT "phone_waits_calls" CHECK ("phone_waits"."calls" BETWEEN 0 AND 2)
 );
 
 CREATE TABLE "plans" (
@@ -2301,6 +2437,43 @@ CREATE TABLE "sign_in_events" (
 	CONSTRAINT "sign_in_events_second_factor" CHECK ("sign_in_events"."second_factor" IN ('totp', 'recovery_code'))
 );
 
+CREATE TABLE "skill_proposal_issues" (
+	"proposal_id" bigint NOT NULL,
+	"issue" integer NOT NULL,
+	CONSTRAINT "skill_proposal_issues_proposal_id_issue_pk" PRIMARY KEY("proposal_id","issue"),
+	CONSTRAINT "skill_proposal_issues_issue" CHECK ("skill_proposal_issues"."issue" > 0)
+);
+
+CREATE TABLE "skill_proposal_runs" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "skill_proposal_runs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"started_at" timestamp with time zone NOT NULL,
+	"finished_at" timestamp with time zone,
+	"outcome" text NOT NULL,
+	"reason" text DEFAULT '' NOT NULL,
+	"proposed" boolean DEFAULT false NOT NULL,
+	"tokens" bigint DEFAULT 0 NOT NULL,
+	CONSTRAINT "skill_proposal_runs_outcome" CHECK ("skill_proposal_runs"."outcome" IN ('running', 'finished', 'skipped', 'failed') AND ("skill_proposal_runs"."outcome" = 'running') = ("skill_proposal_runs"."finished_at" IS NULL)),
+	CONSTRAINT "skill_proposal_runs_tokens" CHECK ("skill_proposal_runs"."tokens" >= 0)
+);
+
+CREATE TABLE "skill_proposals" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "skill_proposals_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"floor_id" text NOT NULL,
+	"name" text NOT NULL,
+	"description" text NOT NULL,
+	"content" text NOT NULL,
+	"before" text,
+	"status" text DEFAULT 'proposed' NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	"decided_at" timestamp with time zone,
+	"pull_request" integer,
+	"url" text,
+	CONSTRAINT "skill_proposals_name" CHECK ("skill_proposals"."name" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length("skill_proposals"."name") <= 64),
+	CONSTRAINT "skill_proposals_content" CHECK (length("skill_proposals"."content") BETWEEN 1 AND 20000),
+	CONSTRAINT "skill_proposals_status" CHECK ("skill_proposals"."status" IN ('proposed', 'opened', 'rejected') AND ("skill_proposals"."status" = 'proposed') = ("skill_proposals"."decided_at" IS NULL) AND ("skill_proposals"."status" = 'opened') = ("skill_proposals"."pull_request" IS NOT NULL AND "skill_proposals"."url" IS NOT NULL))
+);
+
 CREATE TABLE "skill_source_checks" (
 	"skill_id" text PRIMARY KEY NOT NULL,
 	"checked_at" timestamp with time zone NOT NULL,
@@ -2407,6 +2580,50 @@ CREATE TABLE "status_updates" (
 	CONSTRAINT "status_updates_floor_id_day_pk" PRIMARY KEY("floor_id","day"),
 	CONSTRAINT "status_updates_day" CHECK ("status_updates"."day" ~ '^\d{4}-\d{2}-\d{2}$'),
 	CONSTRAINT "status_updates_trigger" CHECK ("status_updates"."trigger" IN ('owner', 'daily'))
+);
+
+CREATE TABLE "telegram_bots" (
+	"connection_id" text PRIMARY KEY NOT NULL,
+	"next_update_id" bigint DEFAULT 0 NOT NULL,
+	"ignored" integer DEFAULT 0 NOT NULL,
+	"code_hash" text,
+	"code_expires_at" timestamp with time zone,
+	"code_tries" integer DEFAULT 0 NOT NULL,
+	"offered_user_id" text,
+	"offered_chat_id" text,
+	"offered_name" text,
+	"linked_user_id" text,
+	"linked_chat_id" text,
+	"linked_name" text,
+	"linked_at" timestamp with time zone,
+	"floor_id" text,
+	CONSTRAINT "telegram_bots_code" CHECK (("telegram_bots"."code_hash" IS NULL) = ("telegram_bots"."code_expires_at" IS NULL) AND "telegram_bots"."code_tries" >= 0 AND "telegram_bots"."ignored" >= 0),
+	CONSTRAINT "telegram_bots_offered" CHECK (("telegram_bots"."offered_user_id" IS NULL) = ("telegram_bots"."offered_chat_id" IS NULL) AND ("telegram_bots"."offered_user_id" IS NULL) = ("telegram_bots"."offered_name" IS NULL)),
+	CONSTRAINT "telegram_bots_linked" CHECK (("telegram_bots"."linked_user_id" IS NULL) = ("telegram_bots"."linked_chat_id" IS NULL) AND ("telegram_bots"."linked_user_id" IS NULL) = ("telegram_bots"."linked_at" IS NULL) AND ("telegram_bots"."linked_user_id" IS NULL) = ("telegram_bots"."linked_name" IS NULL))
+);
+
+CREATE TABLE "telegram_messages" (
+	"connection_id" text NOT NULL,
+	"update_id" bigint NOT NULL,
+	"state" text NOT NULL,
+	"text" text,
+	"reply_to" bigint,
+	"sent_at" timestamp with time zone NOT NULL,
+	"reached_model" boolean DEFAULT false NOT NULL,
+	"chat_message_id" bigint,
+	"answered_at" timestamp with time zone,
+	CONSTRAINT "telegram_messages_connection_id_update_id_pk" PRIMARY KEY("connection_id","update_id"),
+	CONSTRAINT "telegram_messages_state" CHECK ("telegram_messages"."state" IN ('received', 'acting', 'done') AND ("telegram_messages"."state" = 'done' OR "telegram_messages"."text" IS NOT NULL))
+);
+
+CREATE TABLE "telegram_questions" (
+	"connection_id" text NOT NULL,
+	"message_id" bigint NOT NULL,
+	"floor_id" text NOT NULL,
+	"subject" text NOT NULL,
+	"fingerprint" text NOT NULL,
+	"asked_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "telegram_questions_connection_id_message_id_pk" PRIMARY KEY("connection_id","message_id")
 );
 
 CREATE TABLE "test_strengths" (
@@ -2543,6 +2760,8 @@ ALTER TABLE "held_hook_events" ADD CONSTRAINT "held_hook_events_floor_id_floors_
 ALTER TABLE "hook_push_heads" ADD CONSTRAINT "hook_push_heads_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "hook_runs" ADD CONSTRAINT "hook_runs_hook_id_hooks_id_fk" FOREIGN KEY ("hook_id") REFERENCES "public"."hooks"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "hook_runs" ADD CONSTRAINT "hook_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "hook_webhook_signatures" ADD CONSTRAINT "hook_webhook_signatures_hook_id_hooks_id_fk" FOREIGN KEY ("hook_id") REFERENCES "public"."hooks"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "hook_webhooks" ADD CONSTRAINT "hook_webhooks_hook_id_hooks_id_fk" FOREIGN KEY ("hook_id") REFERENCES "public"."hooks"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "hooks" ADD CONSTRAINT "hooks_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "issue_token_caps" ADD CONSTRAINT "issue_token_caps_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "issue_triage" ADD CONSTRAINT "issue_triage_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
@@ -2583,6 +2802,10 @@ ALTER TABLE "owner_comment_polls" ADD CONSTRAINT "owner_comment_polls_floor_id_f
 ALTER TABLE "owner_comments" ADD CONSTRAINT "owner_comments_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "owner_send_backs" ADD CONSTRAINT "owner_send_backs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "passkeys" ADD CONSTRAINT "passkeys_password_id_owner_passwords_id_fk" FOREIGN KEY ("password_id") REFERENCES "public"."owner_passwords"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "phone_calls" ADD CONSTRAINT "phone_calls_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "phone_settings" ADD CONSTRAINT "phone_settings_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "phone_texts" ADD CONSTRAINT "phone_texts_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "phone_waits" ADD CONSTRAINT "phone_waits_notice_id_notices_id_fk" FOREIGN KEY ("notice_id") REFERENCES "public"."notices"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "plans" ADD CONSTRAINT "plans_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "previews" ADD CONSTRAINT "previews_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "production_error_counts" ADD CONSTRAINT "production_error_counts_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;
@@ -2620,6 +2843,9 @@ ALTER TABLE "service_tokens" ADD CONSTRAINT "service_tokens_floor_id_floors_id_f
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_gateway_key_id_gateway_keys_id_fk" FOREIGN KEY ("gateway_key_id") REFERENCES "public"."gateway_keys"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_password_id_owner_passwords_id_fk" FOREIGN KEY ("password_id") REFERENCES "public"."owner_passwords"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_passkey_id_passkeys_id_fk" FOREIGN KEY ("passkey_id") REFERENCES "public"."passkeys"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "skill_proposal_issues" ADD CONSTRAINT "skill_proposal_issues_proposal_id_skill_proposals_id_fk" FOREIGN KEY ("proposal_id") REFERENCES "public"."skill_proposals"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "skill_proposal_runs" ADD CONSTRAINT "skill_proposal_runs_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "skill_proposals" ADD CONSTRAINT "skill_proposals_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "skill_source_checks" ADD CONSTRAINT "skill_source_checks_skill_id_skills_id_fk" FOREIGN KEY ("skill_id") REFERENCES "public"."skills"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "skill_versions" ADD CONSTRAINT "skill_versions_skill_id_skills_id_fk" FOREIGN KEY ("skill_id") REFERENCES "public"."skills"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "spend_cap_pauses" ADD CONSTRAINT "spend_cap_pauses_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE cascade ON UPDATE no action;
@@ -2629,6 +2855,12 @@ ALTER TABLE "spend_caps" ADD CONSTRAINT "spend_caps_floor_id_floors_id_fk" FOREI
 ALTER TABLE "start_anyway" ADD CONSTRAINT "start_anyway_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "start_anyway" ADD CONSTRAINT "start_anyway_batch_id_batches_id_fk" FOREIGN KEY ("batch_id") REFERENCES "public"."batches"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "status_updates" ADD CONSTRAINT "status_updates_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "telegram_bots" ADD CONSTRAINT "telegram_bots_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "telegram_bots" ADD CONSTRAINT "telegram_bots_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "telegram_messages" ADD CONSTRAINT "telegram_messages_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "telegram_messages" ADD CONSTRAINT "telegram_messages_chat_message_id_manager_chat_messages_id_fk" FOREIGN KEY ("chat_message_id") REFERENCES "public"."manager_chat_messages"("id") ON DELETE set null ON UPDATE no action;
+ALTER TABLE "telegram_questions" ADD CONSTRAINT "telegram_questions_connection_id_connections_id_fk" FOREIGN KEY ("connection_id") REFERENCES "public"."connections"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "telegram_questions" ADD CONSTRAINT "telegram_questions_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "test_strengths" ADD CONSTRAINT "test_strengths_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "visual_evidence" ADD CONSTRAINT "visual_evidence_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "visual_evidence_images" ADD CONSTRAINT "visual_evidence_images_evidence_id_visual_evidence_id_fk" FOREIGN KEY ("evidence_id") REFERENCES "public"."visual_evidence"("id") ON DELETE cascade ON UPDATE no action;
@@ -2657,6 +2889,8 @@ CREATE UNIQUE INDEX "connection_deliveries_event_unique" ON "connection_deliveri
 CREATE INDEX "connection_deliveries_log_idx" ON "connection_deliveries" USING btree ("connection_id","created_at");
 CREATE INDEX "connection_deliveries_due_idx" ON "connection_deliveries" USING btree ("next_attempt_at") WHERE "connection_deliveries"."status" = 'pending';
 CREATE UNIQUE INDEX "connections_name_unique" ON "connections" USING btree ("name");
+CREATE UNIQUE INDEX "connections_one_telegram" ON "connections" USING btree ("type") WHERE "connections"."type" = 'telegram';
+CREATE UNIQUE INDEX "connections_one_twilio" ON "connections" USING btree ("type") WHERE "connections"."type" = 'twilio';
 CREATE INDEX "correction_runs_floor" ON "correction_runs" USING btree ("floor_id","id");
 CREATE UNIQUE INDEX "corrections_source_unique" ON "corrections" USING btree ("floor_id","source_key");
 CREATE INDEX "corrections_floor" ON "corrections" USING btree ("floor_id","id");
@@ -2699,6 +2933,7 @@ CREATE INDEX "guideline_proposals_floor" ON "guideline_proposals" USING btree ("
 CREATE UNIQUE INDEX "guideline_proposals_waiting" ON "guideline_proposals" USING btree ("floor_id","name","content_hash") WHERE "guideline_proposals"."status" = 'proposed';
 CREATE INDEX "handoffs_issue_idx" ON "handoffs" USING btree ("floor_id","issue","stage","created_at");
 CREATE INDEX "hook_runs_hook" ON "hook_runs" USING btree ("hook_id","started_at");
+CREATE INDEX "hook_webhook_signatures_seen" ON "hook_webhook_signatures" USING btree ("seen_at");
 CREATE UNIQUE INDEX "hooks_name_unique" ON "hooks" USING btree ("floor_id",lower("name"));
 CREATE UNIQUE INDEX "joint_batch_issues_issue_idx" ON "joint_batch_issues" USING btree ("floor_id","issue");
 CREATE INDEX "joint_batches_floors_idx" ON "joint_batches" USING gin ("floor_ids");
@@ -2728,6 +2963,10 @@ CREATE INDEX "notices_floor_id_idx" ON "notices" USING btree ("floor_id","create
 CREATE INDEX "outcome_checks_floor_idx" ON "outcome_checks" USING btree ("floor_id");
 CREATE UNIQUE INDEX "outcome_checks_session_unique" ON "outcome_checks" USING btree ("floor_id","session_id");
 CREATE INDEX "owner_send_backs_issue_idx" ON "owner_send_backs" USING btree ("floor_id","issue");
+CREATE INDEX "paid_feature_uses_feature_at" ON "paid_feature_uses" USING btree ("feature","at");
+CREATE INDEX "phone_calls_placed" ON "phone_calls" USING btree ("placed_at");
+CREATE UNIQUE INDEX "phone_calls_one_going" ON "phone_calls" USING btree ("connection_id") WHERE "phone_calls"."ended_at" IS NULL;
+CREATE INDEX "phone_waits_due" ON "phone_waits" USING btree ("due_at") WHERE "phone_waits"."done_at" IS NULL;
 CREATE INDEX "production_error_issues_floor_idx" ON "production_error_issues" USING btree ("floor_id");
 CREATE UNIQUE INDEX "production_error_issues_open_unique" ON "production_error_issues" USING btree ("error_id") WHERE "production_error_issues"."closed_at" IS NULL;
 CREATE UNIQUE INDEX "production_errors_unique" ON "production_errors" USING btree ("floor_id","connection","error_id");
@@ -2760,6 +2999,11 @@ CREATE INDEX "security_alerts_issue_idx" ON "security_alerts" USING btree ("issu
 CREATE UNIQUE INDEX "service_tokens_unique" ON "service_tokens" USING btree ("floor_id","service");
 CREATE INDEX "sessions_expires_at_idx" ON "sessions" USING btree ("expires_at");
 CREATE INDEX "sign_in_events_occurred_at_idx" ON "sign_in_events" USING btree ("occurred_at");
+CREATE INDEX "skill_proposal_runs_floor" ON "skill_proposal_runs" USING btree ("floor_id","id");
+CREATE INDEX "skill_proposals_floor" ON "skill_proposals" USING btree ("floor_id","status");
+CREATE UNIQUE INDEX "skill_proposals_waiting" ON "skill_proposals" USING btree ("floor_id","name") WHERE "skill_proposals"."status" = 'proposed';
+CREATE INDEX "telegram_messages_chat" ON "telegram_messages" USING btree ("chat_message_id");
+CREATE INDEX "telegram_questions_subject" ON "telegram_questions" USING btree ("connection_id","floor_id","subject","fingerprint");
 CREATE UNIQUE INDEX "test_strengths_one_per_round" ON "test_strengths" USING btree ("floor_id","issue","round");
 CREATE INDEX "test_strengths_pull_request_idx" ON "test_strengths" USING btree ("floor_id","pull_request");
 CREATE UNIQUE INDEX "visual_evidence_one_per_issue" ON "visual_evidence" USING btree ("floor_id","issue");

@@ -8,6 +8,8 @@ import {
   type HookErrorCode,
   type HookInput,
   type HookList,
+  type HookWebhookInput,
+  type SavedHookWebhook,
   type HookRun,
   type HookSkill,
   type StartedHookRun,
@@ -20,6 +22,7 @@ import { memoryRoleStore, type RoleStore } from "../roles/store.ts";
 import { builtInOverridesAll } from "../skills/built-in.ts";
 import type { FloorSkills } from "../skills/floor.ts";
 import type { HookRunner } from "./runner.ts";
+import type { HookWebhooks } from "./webhooks.ts";
 import type {
   HookFields,
   HookRecord,
@@ -56,6 +59,16 @@ export interface HooksAdmin {
   /** Changes a Hook to `input`, the whole of it. */
   update(floorId: string, id: number, input: HookInput): Promise<HookList>;
   remove(floorId: string, id: number): Promise<HookList>;
+  /**
+   * Gives a `webhook` Hook its secret, and its address the first time, or
+   * changes the secret or the header it comes in (Webhook Hooks PRD,
+   * FR-748 to FR-750). A secret AI Office makes is answered this once.
+   */
+  setWebhook(
+    floorId: string,
+    id: number,
+    input: HookWebhookInput,
+  ): Promise<SavedHookWebhook>;
   /** Runs a Run now Hook that is on, at once. */
   runNow(floorId: string, id: number): Promise<StartedHookRun>;
 }
@@ -68,6 +81,8 @@ export interface HooksAdminOptions {
   readonly store: HookStore;
   readonly skills: Pick<FloorSkills, "available">;
   readonly runner: Pick<HookRunner, "runNow">;
+  /** The webhooks that start Hooks; without them no Hook has an address. */
+  readonly webhooks?: Pick<HookWebhooks, "set" | "view">;
   readonly events: Pick<EventBus, "publish">;
   readonly now?: () => Date;
 }
@@ -214,6 +229,10 @@ export function createHooksAdmin(options: HooksAdminOptions): HooksAdmin {
           failures: hook.failures,
           createdAt: hook.createdAt.toISOString(),
           updatedAt: hook.updatedAt.toISOString(),
+          webhook:
+            hook.trigger === "webhook"
+              ? ((await options.webhooks?.view(hook.id)) ?? null)
+              : null,
           runs: (await store.runs(hook.id, hookRecentRuns)).map((run) =>
             runOf(run, agentName),
           ),
@@ -339,6 +358,36 @@ export function createHooksAdmin(options: HooksAdminOptions): HooksAdmin {
         name: hook.name,
       });
       return list(floor.id);
+    },
+
+    async setWebhook(floorId, id, input) {
+      const floor = await changeable(floorId);
+      const hook = await hookOf(floor.id, id);
+      if (hook.trigger !== "webhook" || options.webhooks === undefined) {
+        throw new HookError(
+          hookErrorCodes.hookNotWebhook,
+          `"${hook.name}" is not started by a webhook.`,
+        );
+      }
+      const saved = await options.webhooks.set(hook.id, input);
+      if (saved === "no_secret") {
+        throw new HookError(
+          hookErrorCodes.hookInvalid,
+          `"${hook.name}" has no secret yet: have AI Office make one, or give the service's.`,
+        );
+      }
+      // Never the secret, nor the address.
+      await events.publish({
+        type: "hook.changed",
+        version: 1,
+        floorId: floor.id,
+        hookId: hook.id,
+        name: hook.name,
+        fields: ["webhook"],
+        by: "owner",
+        enabled: hook.enabled,
+      });
+      return { secret: saved.secret, hooks: await list(floor.id) };
     },
 
     async runNow(floorId, id) {

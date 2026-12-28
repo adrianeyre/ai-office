@@ -12,6 +12,8 @@ import {
   defaultTransports,
   memoryCommunicationsStore,
   type Communications,
+  type Phone,
+  type Telegram,
   type GoogleAuth,
 } from "@ai-office/communications";
 import {
@@ -73,12 +75,15 @@ import {
   publishingGrillingStore,
   createNotices,
   createOfficeSettings,
+  createPaidFeatures,
   createSpendCaps,
+  type PaidFeatures,
   type SpendCapService,
   createTokenCaps,
   createFloorSkills,
   createGuidelineApprovals,
   createGuidelineProposals,
+  createSkillProposals,
   createOfficeSearch,
   createRequestInbox,
   createCoderTrials,
@@ -106,6 +111,7 @@ import {
   createReleases,
   noBackupDatabase,
   createHooksAdmin,
+  createHookWebhooks,
   floorChatSkills,
   createRepositoryMemoryShelf,
   createSharedMemory,
@@ -144,6 +150,7 @@ import {
   type ModelClient,
   type GuidelineApprovals,
   type GuidelineProposals,
+  type SkillProposals,
   type OfficeSearch,
   type CoderTrialsService,
   type BottleneckReportsService,
@@ -226,6 +233,11 @@ import {
 import { registerGoogleRoutes } from "./connections/google-routes.ts";
 import { registerConnectionRoutes } from "./connections/routes.ts";
 import {
+  registerPhoneRoutes,
+  registerTwilioRoutes,
+} from "./connections/phone-routes.ts";
+import { registerTelegramRoutes } from "./connections/telegram-routes.ts";
+import {
   contextWindowOf,
   observeModelCalls,
   registerContextUsageRoutes,
@@ -257,18 +269,25 @@ import { registerSendBackRoutes } from "./send-back/routes.ts";
 import { registerConfigurationRoutes } from "./configuration/routes.ts";
 import { registerPricingRoutes } from "./pricing/routes.ts";
 import { registerPutBackRoute } from "./put-back/routes.ts";
-import { officeRate, type ExchangeRates } from "./office/exchange-rates.ts";
+import {
+  officeRate,
+  usdPerIn,
+  type ExchangeRates,
+} from "./office/exchange-rates.ts";
 import { registerOfficeRoutes } from "./office/routes.ts";
 import { registerBackupRoutes } from "./backups/routes.ts";
 import { registerStorageRoutes } from "./storage/routes.ts";
+import { registerPaidFeatureRoutes } from "./paid-features/routes.ts";
 import { registerSpendCapRoutes } from "./spend-caps/routes.ts";
 import { registerTokenCapRoutes } from "./token-caps/routes.ts";
 import { registerAnalyticsRoutes } from "./analytics/routes.ts";
 import { registerDirectChatRoutes } from "./direct-chats/routes.ts";
 import { directChatUsageOf } from "./direct-chats/usage.ts";
 import { registerGuidelineRoutes } from "./guidelines/routes.ts";
+import { registerSkillProposalRoutes } from "./skill-proposals/routes.ts";
 import { registerFloorSecretRoutes } from "./floor-secrets/routes.ts";
 import { registerHookRoutes } from "./hooks/routes.ts";
+import { registerHookWebhookRoutes } from "./hooks/webhook-routes.ts";
 import { registerOfficeSearchRoutes } from "./office-search/routes.ts";
 import { registerIssueRoutes } from "./issues/routes.ts";
 import { registerRequestInboxRoutes } from "./request-inbox/routes.ts";
@@ -312,6 +331,12 @@ import {
   registerVersionRoutes,
   type VersionCheckOptions,
 } from "./version/routes.ts";
+import {
+  createDictation,
+  DictationError,
+  type Dictation,
+} from "./dictation/dictation.ts";
+import { registerDictationRoutes } from "./dictation/routes.ts";
 import { registerGitHubConnectionRoutes } from "./github-connections/routes.ts";
 import { createDeliveryLimiter } from "./webhooks/delivery-limiter.ts";
 import { registerWebhookRoutes } from "./webhooks/routes.ts";
@@ -435,6 +460,11 @@ export interface AppOptions {
    * or rejects (Guidelines PRD, FR-110); made here when not given.
    */
   readonly guidelineProposals?: GuidelineProposals;
+  /**
+   * The Skills the weekly run proposed (Skill Proposals PRD, FR-762). The
+   * server passes its own; without it, one is made from `stores`.
+   */
+  readonly skillProposals?: SkillProposals;
   /** Files issues for Security Alerts; made here, not started, when not given. */
   readonly securityAlerts?: SecurityAlerts;
   /** Reviewer Trials (Reviewer trials PRD); made here when not given. */
@@ -681,6 +711,17 @@ export interface AppOptions {
    */
   readonly spendCaps?: SpendCapService;
   /**
+   * Paid Features (their PRD, FR-696 to FR-704). The server passes its own,
+   * which its AI Gateway asks; without them (in tests) they are kept in
+   * `stores`.
+   */
+  readonly paidFeatures?: PaidFeatures;
+  /**
+   * Dictation (its PRD, FR-739). The server passes its own, which asks its
+   * AI Gateway; without it (in tests) no recording is turned into text.
+   */
+  readonly dictation?: Dictation;
+  /**
    * The Floors where the Owner stopped everything. The server passes its
    * own, which interrupt its work queue's work; without them (in tests)
    * they are kept in `stores` and interrupt nothing.
@@ -699,6 +740,16 @@ export interface AppOptions {
    * (in tests) they are kept in memory, sealed with `auth.encryptor`.
    */
   readonly communications?: Communications;
+  /**
+   * The Owner's Linked Chat (Telegram PRD, FR-705 to FR-719). The server
+   * passes its own; without it (in tests) there is none to link.
+   */
+  readonly telegram?: Telegram;
+  /**
+   * Texts and calls (their PRD, FR-720 to FR-738). The server starts it;
+   * without one, Twilio's requests are refused.
+   */
+  readonly phone?: Phone;
   /**
    * Google sign-in for the Google Connections (FR-91). The server passes
    * its own, kept beside the Connections; without it (in tests) one is
@@ -1195,6 +1246,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         now,
       }),
   });
+  registerTelegramRoutes(app, { telegram: options.telegram });
+  registerPhoneRoutes(app, { phone: options.phone });
+  await registerTwilioRoutes(app, { phone: options.phone, now });
   const requestHistory =
     options.requestHistory ??
     createRequestHistory({
@@ -1320,6 +1374,28 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
       now,
     });
+  // The Skills the weekly run proposed, in the Floor's Skills card (FR-762).
+  registerSkillProposalRoutes(app, {
+    proposals:
+      options.skillProposals ??
+      createSkillProposals({
+        floors: stores.floors,
+        agents: stores.agents,
+        store: stores.skillProposals,
+        events,
+        github: options.github ?? {
+          installations: noGitHub,
+          repositories: noGitHub,
+          repository: () => {
+            throw new GitHubNotConfiguredError();
+          },
+        },
+        gitIdentity: (floorId) => officeSettings.floorGitIdentity(floorId),
+        defaultModels,
+        scratchDir: tmpdir(),
+        now,
+      }),
+  });
   registerGuidelineRoutes(app, {
     proposals: guidelineProposals,
     guidelines: createGuidelinesAdmin({
@@ -1346,6 +1422,69 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         now,
       }),
   });
+  const timeZone = async () => (await officeSettings.ownerProfile()).timeZone;
+  const paidFeatures =
+    options.paidFeatures ??
+    createPaidFeatures({
+      store: stores.paidFeatures,
+      notices,
+      events,
+      timeZone,
+      usdPer: usdPerIn(async () =>
+        officeRate(
+          await officeSettings.currencySettings(),
+          options.exchangeRates ?? {
+            current: () => Promise.resolve(undefined),
+          },
+        ),
+      ),
+      publicUrl: officeUrl,
+      now,
+    });
+  const hookRunner =
+    options.hookRunner ??
+    createHookRunner({
+      floors: stores.floors,
+      agents: stores.agents,
+      roles: stores.roles,
+      store: stores.hooks,
+      events,
+      ...(options.github === undefined ? {} : { github: options.github }),
+      skills: floorSkills,
+      models: options.models ?? noModels,
+      notices,
+      paidFeatures,
+      publicUrl: officeUrl,
+      defaultModels,
+      ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
+      now,
+    });
+  const hookWebhooks = createHookWebhooks({
+    store: stores.hooks,
+    floors: stores.floors,
+    encryptor: options.auth.encryptor,
+    runner: hookRunner,
+    paidFeatures,
+    ...(options.redactor === undefined ? {} : { redactor: options.redactor }),
+    publicUrl: officeUrl,
+    now,
+    onError: (error) => {
+      options.logger.warn(
+        { err: error },
+        "Something of a Hook's webhook failed.",
+      );
+    },
+  });
+  const forgetRefusedSenders = await registerHookWebhookRoutes(app, {
+    webhooks: hookWebhooks,
+    now,
+  });
+  // What was refused while they were off is let in once they are on.
+  paidFeatures.onSwitch((feature) => {
+    if (feature === "webhook_hooks") {
+      forgetRefusedSenders();
+    }
+  });
   // Each Floor's Hooks (FR-121, ADR 0016): made and changed only by the
   // Owner, in the Floor admin's Hooks card.
   registerHookRoutes(app, {
@@ -1355,31 +1494,15 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       roles: stores.roles,
       store: stores.hooks,
       skills: floorSkills,
-      runner:
-        options.hookRunner ??
-        createHookRunner({
-          floors: stores.floors,
-          agents: stores.agents,
-          roles: stores.roles,
-          store: stores.hooks,
-          events,
-          ...(options.github === undefined ? {} : { github: options.github }),
-          skills: floorSkills,
-          models: options.models ?? noModels,
-          notices,
-          defaultModels,
-          ...(options.redactor === undefined
-            ? {}
-            : { redactor: options.redactor }),
-          now,
-        }),
+      runner: hookRunner,
+      webhooks: hookWebhooks,
       events,
       now,
     }),
+    onWebhookSet: forgetRefusedSenders,
   });
   // Each Floor's Recurring Goals (FR-136, ADR 0018): made and changed only
   // by the Owner, in the Floor admin's Recurring Goals card.
-  const timeZone = async () => (await officeSettings.ownerProfile()).timeZone;
   registerOfficeSearchRoutes(app, {
     search:
       options.officeSearch ??
@@ -1866,6 +1989,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         now,
       }),
   });
+  // The features that can cost money: each one's switch and limit, and what
+  // it used this month (Paid Features PRD, FR-703).
+  registerPaidFeatureRoutes(app, { paidFeatures });
   // Each Floor's wall board (FR-50, FR-57): its issues in progress and its
   // queues, from the work queue, the Review Loop and the events, and what
   // the Office shows of each Agent (FR-62).
@@ -1950,6 +2076,22 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     options.pricing ??
     createPricing({ store: memoryModelPriceStore(), events, now });
   registerPricingRoutes(app, { pricing });
+  // Dictation (its PRD): what the Owner says, turned into text.
+  await registerDictationRoutes(app, {
+    dictation:
+      options.dictation ??
+      createDictation({
+        settings: officeSettings,
+        paidFeatures,
+        pricing,
+        floors: stores.floors,
+        agents: stores.agents,
+        transcribe: () =>
+          Promise.reject(
+            new DictationError(502, "The AI Gateway is not running here."),
+          ),
+      }),
+  });
   registerRunnerRoutes(app, {
     runners:
       options.runners ??

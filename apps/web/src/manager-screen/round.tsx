@@ -5,10 +5,11 @@ import {
   type GrillingSession,
 } from "@ai-office/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useId } from "react";
+import { useId, useRef } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
 
+import { useDictation } from "../dictation/dictation.tsx";
 import {
   answersOf,
   useRoundDraft,
@@ -64,7 +65,17 @@ function QuestionFields({
   onAccepted?: () => void;
 }) {
   const id = useId();
+  const { floorId } = useScreenContext();
+  const box = useRef<HTMLTextAreaElement>(null);
   const accepted = draft?.accepted === true;
+  const dictation = useDictation({
+    floorId,
+    box,
+    what: `your answer to question ${String(question.number)}`,
+    onText: (text) => {
+      onAnswer({ text, accepted: false });
+    },
+  });
   return (
     <>
       <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
@@ -97,6 +108,7 @@ function QuestionFields({
           <span className="sr-only"> answer to question {question.number}</span>
         </label>
         <textarea
+          ref={box}
           id={id}
           rows={3}
           value={accepted ? "" : (draft?.text ?? "")}
@@ -105,6 +117,8 @@ function QuestionFields({
           }}
           className={textAreaClass}
         />
+        {dictation.button}
+        {dictation.status}
       </div>
     </>
   );

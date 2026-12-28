@@ -32,6 +32,7 @@ import {
   type WrapUp,
   type WrapUpDesignCheck,
   type WrapUpOutcome,
+  type OutsideWay,
 } from "@ai-office/shared";
 
 import { modelOf } from "../agents/agents.ts";
@@ -274,6 +275,8 @@ export interface ChatBatchRequest {
    * whiteboard, with an action Notice, whatever the Floor's plan approval.
    */
   readonly awaitsOwner?: boolean;
+  /** Where the Owner asked from, when not in AI Office (ADR 0042). */
+  readonly outside?: OutsideWay;
   /**
    * The Owner's words it was made for (Steering work in flight PRD,
    * FR-173): the chat request, the `/goal` or the Recurring Goal's, which
@@ -3251,7 +3254,10 @@ export function createBatches(options: BatchesOptions): Batches {
           redactor,
         ),
         // A Recurring Goal's work queues behind the Owner's (FR-175).
-        ...(awaitsOwner ? { scheduled: true } : {}),
+        // The Owner's own, asked from outside (ADR 0042), does not.
+        ...(awaitsOwner && request.outside === undefined
+          ? { scheduled: true }
+          : {}),
         ...(start === undefined ? {} : { start }),
       },
       onePullRequest ? oneAtATime(planned) : planned,

@@ -8,7 +8,10 @@ import {
   type OneOffRole,
   type PlanDraft,
   type RequestReading,
+  outsideWayNames,
   type MessageAbout,
+  type OutsideWay,
+  type PaidFeature,
 } from "@ai-office/shared";
 
 import { modelOf, type Agents } from "../agents/agents.ts";
@@ -711,6 +714,21 @@ export const recurringNote = (manager: string, goal: string): string =>
     "",
   ].join("\n");
 
+/** The note on an issue asked for from outside AI Office (ADR 0042). */
+export const outsideNote = (manager: string, way: OutsideWay): string =>
+  [
+    "### Filed for the Owner's request",
+    "",
+    `${manager}, the Floor's Manager, filed this issue for a request the Owner sent ${outsideWayNames[way]}. Its Batch's Plan waits for the Owner's approval in AI Office: no work starts on it until then.`,
+    "",
+  ].join("\n");
+
+/** What the Model calls a request from outside makes count to (FR-718). */
+export const outsidePaidFeature = (
+  way: OutsideWay | undefined,
+): { readonly paidFeature?: PaidFeature } =>
+  way === "telegram" ? { paidFeature: "telegram" } : {};
+
 /** A title as compared with another: its words, whatever their case. */
 const titleKey = (title: string): string =>
   title.trim().replaceAll(/\s+/g, " ").toLowerCase();
@@ -881,6 +899,11 @@ export interface RequestInput<Decision> {
   readonly signal: AbortSignal;
   /** A Recurring Goal's run, rather than the Owner's chat message. */
   readonly recurring?: RecurringRequest;
+  /**
+   * Where the Owner asked from, when not in AI Office (ADR 0042): its Plan
+   * then waits for them, as a Recurring Goal's does.
+   */
+  readonly outside?: OutsideWay;
   /**
    * Plain code wrote the decision for a built-in Skill the Owner ran by
    * name (`/verification-skill`, FR-149), not the Model: it is what they
@@ -1058,6 +1081,7 @@ export function createChatRequests(options: ChatRequestsOptions): ChatRequests {
         ownerWords: [...(input.earlier ?? []), message.text],
         plan: requestPlanText(decision, existing),
         signal,
+        ...outsidePaidFeature(input.outside),
       });
       return binding.bound
         ? undefined
@@ -1108,7 +1132,11 @@ export function createChatRequests(options: ChatRequestsOptions): ChatRequests {
     openIssues: openIssuesOf,
 
     async batch(input) {
-      const { floor, manager, message, say, signal, recurring } = input;
+      const { floor, manager, message, say, signal, recurring, outside } =
+        input;
+      // Only the Owner's own words in AI Office approve their Plan (ADR
+      // 0018, ADR 0042).
+      const awaitsOwner = recurring !== undefined || outside !== undefined;
       // A Recurring Goal's run files nothing an earlier run of it filed
       // that is still open (FR-139), by title, in plain code.
       const { decision, refused: alreadyFiled } = withoutFiledBefore(
@@ -1194,10 +1222,11 @@ export function createChatRequests(options: ChatRequestsOptions): ChatRequests {
         ({ role }) => role !== managerRole,
       );
       const { room: free, office } = await roomOf(floor, team);
-      // A Recurring Goal's run adds no work Contractors before the Owner
-      // approves its Plan (ADR 0018).
-      const room: ContractorRoom =
-        recurring === undefined ? free : { agents: 0, sandboxes: 0 };
+      // A Recurring Goal's run, and a request from outside AI Office, add no
+      // work Contractors before the Owner approves their Plan (ADR 0018).
+      const room: ContractorRoom = awaitsOwner
+        ? { agents: 0, sandboxes: 0 }
+        : free;
       const library = await libraryWorkRoles();
       // An issue whose one-off Role gets no Contractor goes to the Floor's
       // first work Role with an Agent in it.
@@ -1242,10 +1271,9 @@ export function createChatRequests(options: ChatRequestsOptions): ChatRequests {
         ? ", in one pull request, one issue after another"
         : "";
       // A Recurring Goal's Plan is proposed, and waits (ADR 0018).
-      const starting =
-        recurring === undefined
-          ? `starting ${them} now as one Batch${inOnePullRequest}`
-          : `proposing ${them} as one Batch${inOnePullRequest}, whose Plan waits for your approval on the whiteboard`;
+      const starting = !awaitsOwner
+        ? `starting ${them} now as one Batch${inOnePullRequest}`
+        : `proposing ${them} as one Batch${inOnePullRequest}, whose Plan waits for your approval on the whiteboard`;
       await say(
         "plan",
         [
@@ -1326,9 +1354,11 @@ export function createChatRequests(options: ChatRequestsOptions): ChatRequests {
               ...withNotes(position),
             }),
             note:
-              recurring === undefined
-                ? filedNote(manager.name, message.id)
-                : recurringNote(manager.name, recurring.name),
+              recurring !== undefined
+                ? recurringNote(manager.name, recurring.name)
+                : outside !== undefined
+                  ? outsideNote(manager.name, outside)
+                  : filedNote(manager.name, message.id),
           });
           filed.push({ number: created.number, url: created.htmlUrl });
           await options.onFiled?.({
@@ -1466,7 +1496,8 @@ export function createChatRequests(options: ChatRequestsOptions): ChatRequests {
             messageId: message.id,
             plan,
             filed: numbers,
-            ...(recurring === undefined ? {} : { awaitsOwner: true }),
+            ...(awaitsOwner ? { awaitsOwner: true } : {}),
+            ...(outside === undefined ? {} : { outside }),
             // The Owner's words, which every Agent on its issues is told
             // (Steering work in flight PRD, FR-173).
             goal:

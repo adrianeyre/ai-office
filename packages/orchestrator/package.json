@@ -29,6 +29,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@ai-office/communications": "workspace:*",
     "@types/node": "^26.6.6",
     "testcontainers": "^12.2.1",
     "vitest": "^5.1.0"

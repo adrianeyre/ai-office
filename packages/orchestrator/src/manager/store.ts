@@ -16,6 +16,8 @@ import {
   type ManagerChatSkill,
   type ManagerCommand,
   type MessageAbout,
+  outsideWays,
+  type OutsideWay,
 } from "@ai-office/shared";
 import {
   and,
@@ -73,6 +75,8 @@ export interface ChatMessageRecord {
    * Never set from what a Model wrote.
    */
   readonly about?: MessageAbout;
+  /** Where the Owner sent it from, when not from AI Office (ADR 0042). */
+  readonly via?: OutsideWay;
   readonly createdAt: Date;
 }
 
@@ -336,6 +340,12 @@ const kindOf = (kind: string): ManagerChatMessageKind => {
   return known;
 };
 
+/** Stored only as one of them. */
+const viaOf = (stored: string | null): { readonly via?: OutsideWay } => {
+  const via = outsideWays.find((each) => each === stored);
+  return via === undefined ? {} : { via };
+};
+
 const recordOf = (row: Row): ChatMessageRecord => ({
   id: row.id,
   floorId: row.floorId,
@@ -359,6 +369,7 @@ const recordOf = (row: Row): ChatMessageRecord => ({
   // Read beside it, from `manager_chat_attachments`.
   attachments: [],
   ...(row.about === null ? {} : { about: messageAboutSchema.parse(row.about) }),
+  ...viaOf(row.via),
   createdAt: row.createdAt,
 });
 
@@ -402,6 +413,7 @@ export function databaseManagerChatStore(db: Database): ManagerChatStore {
             compaction: record.compaction,
             tools: [...record.tools],
             about: record.about ?? null,
+            via: record.via ?? null,
             createdAt: record.createdAt,
           })
           .returning();

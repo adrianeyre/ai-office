@@ -107,6 +107,8 @@ const configuration: Configuration = {
       { period: "monthly", amount: 100, currency: "GBP", limitUsd: 125 },
     ],
     spendUnpricedModels: true,
+    dictationModel: "whisper-1",
+    paidFeaturesOn: ["telegram"],
     retention: defaultRetentionSettings,
     previews: { domain: null, limit: 1 },
   },
@@ -306,11 +308,17 @@ describe("a configuration export", () => {
       );
     const before = configurationSchema.parse({
       ...configuration,
-      office: without(configuration.office, "spendCaps", "spendUnpricedModels"),
+      office: without(
+        configuration.office,
+        "spendCaps",
+        "spendUnpricedModels",
+        "paidFeaturesOn",
+      ),
       floors: [without(floor, "spendCaps")],
     });
     expect(before.office.spendCaps).toEqual([]);
     expect(before.office.spendUnpricedModels).toBe(false);
+    expect(before.office.paidFeaturesOn).toEqual([]);
     expect(before.floors[0]?.spendCaps).toEqual([]);
     const cap = configuration.office.spendCaps[0];
     expect(

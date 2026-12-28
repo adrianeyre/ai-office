@@ -37,6 +37,7 @@ import {
   servesAnyModel,
   isBilledByUse,
   subscriptionPlanOf,
+  transcriptionApiOf,
   aliasedModel,
   mappedModel,
   modelSentTo,
@@ -1178,6 +1179,8 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
       };
     }
     tell(apiKey);
+    const transcription =
+      kind === undefined ? undefined : transcriptionApiOf(kind);
     return {
       id: account.id,
       name: account.name,
@@ -1191,6 +1194,7 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
       apiFormat: kind?.apiFormat ?? "anthropic",
       // A coding plan's API may start its paths elsewhere (Z.ai's).
       apiPath: subscriptionPlanOf(account)?.apiPath ?? kind?.apiPath ?? "/v1",
+      ...(transcription === undefined ? {} : { transcription }),
       ...(kind !== undefined && "bearerToo" in kind
         ? { authorization: "both" as const }
         : {}),
@@ -2253,6 +2257,9 @@ export function createAiAccounts(options: AiAccountsOptions): AiAccounts {
           (model == null || aiProviderTakes(account.aiProvider, model)) &&
           (request.endpoint === undefined ||
             kindServes(kind, request.endpoint)) &&
+          // A coding plan's own API has no Model that hears.
+          (request.endpoint !== "transcriptions" ||
+            subscriptionPlanOf(account) === undefined) &&
           (kind.servesOnly === null ||
             anyTool ||
             (kind.servesOnly === request.agentTool &&

@@ -3,6 +3,8 @@ import {
   hookPushHeads,
   hookRuns,
   hooks,
+  hookWebhooks,
+  hookWebhookSignatures,
   type Database,
 } from "@ai-office/db";
 import {
@@ -13,7 +15,17 @@ import {
   type HookStage,
   type HookTrigger,
 } from "@ai-office/shared";
-import { and, asc, desc, eq, gt, inArray, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  lte,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 
 // Where each Floor's Hooks live (Guidelines, Specs and Hooks PRD, FR-118 to
 // FR-121; ADR 0016): the `hooks`, `hook_runs` and `hook_push_heads` tables,
@@ -100,10 +112,32 @@ export interface HeldHookEvent {
   readonly causes: readonly number[];
 }
 
+/**
+ * How a webhook starts a Hook (Webhook Hooks PRD, FR-748 to FR-756): its
+ * address, its sealed secret, and what came last, never a body.
+ */
+export interface HookWebhookRecord {
+  readonly hookId: number;
+  /** The random part of its address. */
+  readonly address: string;
+  /** Sealed with ENCRYPTION_KEY. */
+  readonly secret: string;
+  /** The header the signature comes in, in lower case. */
+  readonly header: string;
+  readonly lastDeliveryAt: Date | null;
+  readonly lastRefusedAt: Date | null;
+  readonly lastRefusedReason: string | null;
+  readonly lastNoticeAt: Date | null;
+  /** The runs that ended since its last info Notice (FR-754). */
+  readonly runsSinceNotice: number;
+}
+
 export interface HookStore {
   /** The Floor's Hooks, oldest first. */
   list(floorId: string): Promise<HookRecord[]>;
   get(floorId: string, id: number): Promise<HookRecord | undefined>;
+  /** The Hook, whichever Floor it is on. */
+  byId(id: number): Promise<HookRecord | undefined>;
   /** Adds a Hook, on; `name_taken` when another on its Floor has its name. */
   create(
     floorId: string,
@@ -160,6 +194,40 @@ export interface HookStore {
   /** The events held, oldest first, each with an id to release it by. */
   heldEvents(): Promise<(HeldHookEvent & { readonly id: number })[]>;
   releaseEvent(id: number): Promise<void>;
+
+  /** How a webhook starts the Hook; undefined until it has a secret. */
+  webhook(hookId: number): Promise<HookWebhookRecord | undefined>;
+  /** The `webhook` Hook with that address. */
+  webhookAt(
+    address: string,
+  ): Promise<
+    | { readonly webhook: HookWebhookRecord; readonly hook: HookRecord }
+    | undefined
+  >;
+  webhooks(): Promise<HookWebhookRecord[]>;
+  /** Gives a Hook its address, header and secret, or changes the last two. */
+  putWebhook(
+    webhook: Pick<
+      HookWebhookRecord,
+      "hookId" | "address" | "secret" | "header"
+    >,
+  ): Promise<void>;
+  /**
+   * Takes a signature (its SHA-256) the Hook has not had since `since`:
+   * false when it has, however many ask at once. Forgets older ones.
+   */
+  takeSignature(
+    hookId: number,
+    signature: string,
+    at: Date,
+    since: Date,
+  ): Promise<boolean>;
+  noteDelivery(hookId: number, at: Date): Promise<void>;
+  noteRefused(hookId: number, at: Date, reason: string): Promise<void>;
+  /** Counts one more run ended since the Hook's last info Notice. */
+  countWebhookRun(hookId: number): Promise<void>;
+  /** An info Notice at `at` tells of `runs` of them. */
+  noteWebhookNotice(hookId: number, at: Date, runs: number): Promise<void>;
 }
 
 /** Keeps them in memory: for tests. */
@@ -171,6 +239,18 @@ export function memoryHookStore(): HookStore & {
   const runRecords = new Map<number, HookRunRecord>();
   const heads = new Map<string, string>();
   const held = new Map<number, HeldHookEvent & { readonly id: number }>();
+  const webhooks = new Map<number, HookWebhookRecord>();
+  const signatures = new Map<string, Date>();
+  const changeWebhook = (
+    hookId: number,
+    change: (known: HookWebhookRecord) => Partial<HookWebhookRecord>,
+  ) => {
+    const known = webhooks.get(hookId);
+    if (known !== undefined) {
+      webhooks.set(hookId, { ...known, ...change(known) });
+    }
+    return Promise.resolve();
+  };
   let nextHeld = 1;
   let nextHook = 1;
   let nextRun = 1;
@@ -199,6 +279,7 @@ export function memoryHookStore(): HookStore & {
       const hook = records.get(id);
       return Promise.resolve(hook?.floorId === floorId ? hook : undefined);
     },
+    byId: (id) => Promise.resolve(records.get(id)),
     create(floorId, fields, at) {
       if (taken(floorId, fields.name)) {
         return Promise.resolve("name_taken");
@@ -234,6 +315,9 @@ export function memoryHookStore(): HookStore & {
         updatedAt: at,
       };
       records.set(id, hook);
+      if (hook.trigger !== "webhook") {
+        webhooks.delete(id);
+      }
       return Promise.resolve(hook);
     },
     remove(floorId, id) {
@@ -242,6 +326,7 @@ export function memoryHookStore(): HookStore & {
         return Promise.resolve(undefined);
       }
       records.delete(id);
+      webhooks.delete(id);
       for (const run of ofHook(id)) {
         runRecords.delete(run.id);
       }
@@ -351,6 +436,60 @@ export function memoryHookStore(): HookStore & {
       held.delete(id);
       return Promise.resolve();
     },
+    webhook: (hookId) => Promise.resolve(webhooks.get(hookId)),
+    webhookAt(address) {
+      const webhook = [...webhooks.values()].find(
+        (each) => each.address === address,
+      );
+      const hook = records.get(webhook?.hookId ?? 0);
+      return Promise.resolve(
+        webhook === undefined || hook?.trigger !== "webhook"
+          ? undefined
+          : { webhook, hook },
+      );
+    },
+    webhooks: () => Promise.resolve([...webhooks.values()]),
+    putWebhook(webhook) {
+      webhooks.set(webhook.hookId, {
+        lastDeliveryAt: null,
+        lastRefusedAt: null,
+        lastRefusedReason: null,
+        lastNoticeAt: null,
+        runsSinceNotice: 0,
+        ...webhooks.get(webhook.hookId),
+        ...webhook,
+      });
+      return Promise.resolve();
+    },
+    takeSignature(hookId, signature, at, since) {
+      for (const [key, seen] of signatures) {
+        if (seen <= since) {
+          signatures.delete(key);
+        }
+      }
+      const key = `${String(hookId)}:${signature}`;
+      if (signatures.has(key)) {
+        return Promise.resolve(false);
+      }
+      signatures.set(key, at);
+      return Promise.resolve(true);
+    },
+    noteDelivery: (hookId, at) =>
+      changeWebhook(hookId, () => ({ lastDeliveryAt: at })),
+    noteRefused: (hookId, at, reason) =>
+      changeWebhook(hookId, () => ({
+        lastRefusedAt: at,
+        lastRefusedReason: reason,
+      })),
+    countWebhookRun: (hookId) =>
+      changeWebhook(hookId, ({ runsSinceNotice }) => ({
+        runsSinceNotice: runsSinceNotice + 1,
+      })),
+    noteWebhookNotice: (hookId, at, runs) =>
+      changeWebhook(hookId, ({ runsSinceNotice }) => ({
+        lastNoticeAt: at,
+        runsSinceNotice: Math.max(0, runsSinceNotice - runs),
+      })),
   };
 }
 
@@ -427,8 +566,8 @@ const columnsOf = (fields: HookFields) => ({
 });
 
 /**
- * Keeps them in `hooks`, `hook_runs`, `hook_push_heads` and
- * `held_hook_events`.
+ * Keeps them in `hooks`, `hook_runs`, `hook_push_heads`,
+ * `held_hook_events`, `hook_webhooks` and `hook_webhook_signatures`.
  */
 export function databaseHookStore(db: Database): HookStore {
   const ofFloor = (floorId: string, id: number) =>
@@ -444,6 +583,10 @@ export function databaseHookStore(db: Database): HookStore {
     },
     async get(floorId, id) {
       const [row] = await db.select().from(hooks).where(ofFloor(floorId, id));
+      return row === undefined ? undefined : hookOf(row);
+    },
+    async byId(id) {
+      const [row] = await db.select().from(hooks).where(eq(hooks.id, id));
       return row === undefined ? undefined : hookOf(row);
     },
     async create(floorId, fields, at) {
@@ -476,6 +619,10 @@ export function databaseHookStore(db: Database): HookStore {
           .set({ ...columnsOf(fields), failures: 0, updatedAt: at })
           .where(ofFloor(floorId, id))
           .returning();
+        // Its address and its secret are a webhook's alone.
+        if (row !== undefined && row.trigger !== "webhook") {
+          await db.delete(hookWebhooks).where(eq(hookWebhooks.hookId, id));
+        }
         return row === undefined ? undefined : hookOf(row);
       } catch (error) {
         if (isNameTaken(error)) {
@@ -622,6 +769,75 @@ export function databaseHookStore(db: Database): HookStore {
 
     async releaseEvent(id) {
       await db.delete(heldHookEvents).where(eq(heldHookEvents.id, id));
+    },
+
+    async webhook(hookId) {
+      const [row] = await db
+        .select()
+        .from(hookWebhooks)
+        .where(eq(hookWebhooks.hookId, hookId));
+      return row;
+    },
+    async webhookAt(address) {
+      const [row] = await db
+        .select({ webhook: hookWebhooks, hook: hooks })
+        .from(hookWebhooks)
+        .innerJoin(hooks, eq(hooks.id, hookWebhooks.hookId))
+        .where(
+          and(eq(hookWebhooks.address, address), eq(hooks.trigger, "webhook")),
+        );
+      return row === undefined
+        ? undefined
+        : { webhook: row.webhook, hook: hookOf(row.hook) };
+    },
+    webhooks: () =>
+      db.select().from(hookWebhooks).orderBy(asc(hookWebhooks.hookId)),
+    async putWebhook({ hookId, address, secret, header }) {
+      await db
+        .insert(hookWebhooks)
+        .values({ hookId, address, secret, header })
+        .onConflictDoUpdate({
+          target: hookWebhooks.hookId,
+          set: { address, secret, header },
+        });
+    },
+    async takeSignature(hookId, signature, at, since) {
+      await db
+        .delete(hookWebhookSignatures)
+        .where(lte(hookWebhookSignatures.seenAt, since));
+      const rows = await db
+        .insert(hookWebhookSignatures)
+        .values({ hookId, signature, seenAt: at })
+        .onConflictDoNothing()
+        .returning({ hookId: hookWebhookSignatures.hookId });
+      return rows.length > 0;
+    },
+    async noteDelivery(hookId, at) {
+      await db
+        .update(hookWebhooks)
+        .set({ lastDeliveryAt: at })
+        .where(eq(hookWebhooks.hookId, hookId));
+    },
+    async noteRefused(hookId, at, reason) {
+      await db
+        .update(hookWebhooks)
+        .set({ lastRefusedAt: at, lastRefusedReason: reason })
+        .where(eq(hookWebhooks.hookId, hookId));
+    },
+    async countWebhookRun(hookId) {
+      await db
+        .update(hookWebhooks)
+        .set({ runsSinceNotice: sql`${hookWebhooks.runsSinceNotice} + 1` })
+        .where(eq(hookWebhooks.hookId, hookId));
+    },
+    async noteWebhookNotice(hookId, at, runs) {
+      await db
+        .update(hookWebhooks)
+        .set({
+          lastNoticeAt: at,
+          runsSinceNotice: sql`greatest(0, ${hookWebhooks.runsSinceNotice} - ${runs})`,
+        })
+        .where(eq(hookWebhooks.hookId, hookId));
     },
   };
 }

@@ -194,6 +194,8 @@ export interface ReviewLoopStore {
     issue: number,
     stage: PipelineStage,
   ): Promise<HandoffRecord | undefined>;
+  /** Every Handoff of the issue's, oldest first (Skill Proposals PRD, FR-757). */
+  issueHandoffs(floorId: string, issue: number): Promise<HandoffRecord[]>;
   /** How many Premise Rounds the issue's Review Loop has started (FR-161). */
   premiseRounds(floorId: string, issue: number): Promise<number>;
   /** Keeps a send-back the Owner made, pending (FR-184). */
@@ -347,6 +349,12 @@ export function memoryReviewLoopStore(): ReviewLoopStore & {
       handed.push({ ...handoff, summary: { ...handoff.summary } });
       return Promise.resolve();
     },
+    issueHandoffs: (floorId, issue) =>
+      Promise.resolve(
+        handed.filter(
+          (handoff) => handoff.floorId === floorId && handoff.issue === issue,
+        ),
+      ),
     latestHandoff: (floorId, issue, stage) => {
       const latest = handed
         .filter(
@@ -373,6 +381,16 @@ export function memoryReviewLoopStore(): ReviewLoopStore & {
       ),
   };
 }
+
+const handoffOf = (row: typeof handoffs.$inferSelect): HandoffRecord => ({
+  floorId: row.floorId,
+  issue: row.issue,
+  stage: row.stage as PipelineStage,
+  fromAgentId: row.fromAgentId,
+  summary: { changed: row.changed, check: row.toCheck, risks: row.risks },
+  ...(row.premiseRound ? { premiseRound: true } : {}),
+  createdAt: row.createdAt,
+});
 
 /**
  * Keeps verdicts in `review_verdicts`, QA's results in `qa_reports`,
@@ -662,6 +680,15 @@ export function databaseReviewLoopStore(db: Database): ReviewLoopStore {
       return row?.count ?? 0;
     },
 
+    async issueHandoffs(floorId, issue) {
+      const rows = await db
+        .select()
+        .from(handoffs)
+        .where(and(eq(handoffs.floorId, floorId), eq(handoffs.issue, issue)))
+        .orderBy(asc(handoffs.createdAt), asc(handoffs.id));
+      return rows.map(handoffOf);
+    },
+
     async latestHandoff(floorId, issue, stage) {
       const [row] = await db
         .select()
@@ -675,21 +702,7 @@ export function databaseReviewLoopStore(db: Database): ReviewLoopStore {
         )
         .orderBy(desc(handoffs.createdAt), desc(handoffs.id))
         .limit(1);
-      return row === undefined
-        ? undefined
-        : {
-            floorId: row.floorId,
-            issue: row.issue,
-            stage: row.stage as PipelineStage,
-            fromAgentId: row.fromAgentId,
-            summary: {
-              changed: row.changed,
-              check: row.toCheck,
-              risks: row.risks,
-            },
-            ...(row.premiseRound ? { premiseRound: true } : {}),
-            createdAt: row.createdAt,
-          };
+      return row === undefined ? undefined : handoffOf(row);
     },
   };
 }

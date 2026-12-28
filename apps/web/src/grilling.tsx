@@ -46,7 +46,7 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { Badge, type BadgeTone } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -56,6 +56,7 @@ import { Label } from "@/components/ui/label.tsx";
 import { cn, selectClass } from "@/lib/utils.ts";
 
 import { getJson, readApiError, sendJson } from "./api.ts";
+import { useDictation } from "./dictation/dictation.tsx";
 import { useEventStream } from "./event-stream.ts";
 import {
   answersOf,
@@ -143,19 +144,82 @@ export const sessionTitle = (
 ) =>
   `Grilling Session ${String(session.id)}${session.topic === "" ? "" : `: ${session.topic}`}`;
 
+/** The Owner's answer to an open question: typed, said, or as recommended. */
+function AnswerBox({
+  floorId,
+  question,
+  draft,
+  onDraft,
+}: {
+  floorId: string;
+  question: GrillingQuestion;
+  draft: AnswerDraft | undefined;
+  onDraft: (draft: AnswerDraft) => void;
+}) {
+  const answerId = useId();
+  const box = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation({
+    floorId,
+    box,
+    what: `your answer to question ${String(question.number)}`,
+    onText: (text) => {
+      onDraft({ text, accepted: false });
+    },
+  });
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={answerId}>
+        Your answer to question {question.number}
+      </Label>
+      <div className="flex flex-wrap items-start gap-2">
+        {dictation.button}
+        <textarea
+          ref={box}
+          id={answerId}
+          rows={2}
+          value={draft?.accepted === true ? "" : (draft?.text ?? "")}
+          disabled={draft?.accepted === true}
+          placeholder={
+            draft?.accepted === true
+              ? "The recommended answer"
+              : "Write your answer"
+          }
+          onChange={(event) => {
+            onDraft({ text: event.target.value, accepted: false });
+          }}
+          className="min-w-48 flex-1 resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
+        />
+        <Button
+          type="button"
+          variant={draft?.accepted === true ? "secondary" : "outline"}
+          size="sm"
+          aria-pressed={draft?.accepted === true}
+          onClick={() => {
+            onDraft({ text: "", accepted: draft?.accepted !== true });
+          }}
+        >
+          <CheckCheck aria-hidden />
+          Accept recommended
+        </Button>
+      </div>
+      {dictation.status}
+    </div>
+  );
+}
+
 function QuestionCard({
   question,
   draft,
   onDraft,
-  interactive,
+  floorId,
 }: {
   question: GrillingQuestion;
-  draft: AnswerDraft | undefined;
+  draft?: AnswerDraft | undefined;
   onDraft: (draft: AnswerDraft) => void;
-  interactive: boolean;
+  /** Its Floor, while it can be answered here. */
+  floorId?: string | undefined;
 }) {
   const titleId = useId();
-  const answerId = useId();
   const open = question.status === "open";
   return (
     <li
@@ -188,41 +252,13 @@ function QuestionCard({
           Withdrawn: earlier answers made it moot.
         </p>
       )}
-      {interactive && open && (
-        <div className="space-y-1">
-          <Label htmlFor={answerId}>
-            Your answer to question {question.number}
-          </Label>
-          <div className="flex flex-wrap items-start gap-2">
-            <textarea
-              id={answerId}
-              rows={2}
-              value={draft?.accepted === true ? "" : (draft?.text ?? "")}
-              disabled={draft?.accepted === true}
-              placeholder={
-                draft?.accepted === true
-                  ? "The recommended answer"
-                  : "Write your answer"
-              }
-              onChange={(event) => {
-                onDraft({ text: event.target.value, accepted: false });
-              }}
-              className="min-w-48 flex-1 resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
-            />
-            <Button
-              type="button"
-              variant={draft?.accepted === true ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={draft?.accepted === true}
-              onClick={() => {
-                onDraft({ text: "", accepted: draft?.accepted !== true });
-              }}
-            >
-              <CheckCheck aria-hidden />
-              Accept recommended
-            </Button>
-          </div>
-        </div>
+      {floorId !== undefined && open && (
+        <AnswerBox
+          floorId={floorId}
+          question={question}
+          draft={draft}
+          onDraft={onDraft}
+        />
       )}
     </li>
   );
@@ -285,7 +321,7 @@ export function GrillingRound({
             key={question.number}
             question={question}
             draft={drafts.get(question.number)}
-            interactive={live}
+            floorId={live ? floorId : undefined}
             onDraft={(next) => {
               answer(question.number, next);
             }}
@@ -1446,9 +1482,7 @@ export function GrillingSessionDialog({
                     <QuestionCard
                       key={question.number}
                       question={question}
-                      draft={undefined}
                       onDraft={() => undefined}
-                      interactive={false}
                     />
                   ))}
               </ol>
@@ -1462,9 +1496,7 @@ export function GrillingSessionDialog({
                   <QuestionCard
                     key={question.number}
                     question={question}
-                    draft={undefined}
                     onDraft={() => undefined}
-                    interactive={false}
                   />
                 ))}
               </ol>
