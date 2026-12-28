@@ -20,6 +20,7 @@
     "e2e": "pnpm build && pnpm --filter @ai-office/e2e e2e",
     "sandbox:build": "node docker/sandbox-build.ts",
     "sandbox:ensure": "node docker/sandbox-build.ts --missing",
+    "doctor": "node doctor.js",
     "redeploy": "node docker/deploy.ts",
     "restore": "node --env-file-if-exists=.env apps/server/src/backups/restore-cli.ts",
     "mcp:check-catalogue": "node packages/gateway/src/mcp/check-catalogue-cli.ts",
