@@ -110,6 +110,14 @@ _Avoid_: Classifier, judge
 How big an issue's change is (small, medium or large), judged when the issue is triaged. Each Agent takes issues of the Sizes the Owner chose for it.
 _Avoid_: Complexity, effort, estimate, points
 
+**Work State**:
+Where an issue stands for the Owner: Working now, Needs you, Waiting, Not started or Closed. It has exactly one, whatever its Stage.
+_Avoid_: Status, stage, column
+
+**Assigned Agent**:
+The Agent the Owner chose for an issue, which keeps its work even when another is free. An Agent the Manager gave work to is not one.
+_Avoid_: Assignee, owner of the issue
+
 **Batch**:
 The set of issues a Manager works as one: those the Owner hands it in one command, such as "complete issues 1 to 5", or those one Goal names or has the Manager file.
 _Avoid_: Sprint, job, run, task list
