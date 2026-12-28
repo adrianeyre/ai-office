@@ -1,3 +1,9 @@
+## [2.18.1](https://github.com/adrianeyre/ai-office/compare/v2.18.0...v2.18.1) (2026-12-28)
+
+### Bug Fixes
+
+* **deployments:** do not read a Deployment's own run as a check ([#226](https://github.com/adrianeyre/ai-office/issues/226)) ([7d94b75](https://github.com/adrianeyre/ai-office/commit/7d94b75b561158c7e0b58010e330f377d3ac958a))
+
 ## [2.18.0](https://github.com/adrianeyre/ai-office/compare/v2.17.0...v2.18.0) (2026-12-28)
 
 ### Features
