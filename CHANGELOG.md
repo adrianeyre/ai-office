@@ -1,3 +1,10 @@
+## [2.21.0](https://github.com/adrianeyre/ai-office/compare/v2.20.0...v2.21.0) (2026-12-28)
+
+### Features
+
+* every issue behind one list, and an Assigned Agent for each ([546afb5](https://github.com/adrianeyre/ai-office/commit/546afb55abd544375ecc960717e29c70988935e0)), references [#287](https://github.com/adrianeyre/ai-office/issues/287) [#289](https://github.com/adrianeyre/ai-office/issues/289) [#290](https://github.com/adrianeyre/ai-office/issues/290) [#291](https://github.com/adrianeyre/ai-office/issues/291)
+* the Issues page, its panel and its Agent picker ([25a850a](https://github.com/adrianeyre/ai-office/commit/25a850a9daf95fad8d634d739915eacf6b0bdf04)), references [#288](https://github.com/adrianeyre/ai-office/issues/288) [#289](https://github.com/adrianeyre/ai-office/issues/289) [#290](https://github.com/adrianeyre/ai-office/issues/290) [#292](https://github.com/adrianeyre/ai-office/issues/292) [#293](https://github.com/adrianeyre/ai-office/issues/293)
+
 ## [2.20.0](https://github.com/adrianeyre/ai-office/compare/v2.19.0...v2.20.0) (2026-12-28)
 
 ### Features
