@@ -36,6 +36,10 @@ export const sandboxImageSpecs = {
   },
 } as const;
 
+/** `brief`, which every image has: its directory, and what is copied. */
+export const briefDirectory = join(import.meta.dirname, "brief");
+export const briefSources = ["brief", "brief.ts", "shorten.ts"] as const;
+
 export type SandboxImageName = keyof typeof sandboxImageSpecs;
 
 export const sandboxImageNames = Object.keys(
@@ -70,6 +74,8 @@ export function buildArguments(
     `AGENT_UID=${id("AGENT_UID", uid)}`,
     "--build-arg",
     `AGENT_GID=${id("AGENT_GID", gid)}`,
+    "--build-context",
+    `brief=${briefDirectory}`,
     sandboxImageSpecs[name].directory,
   ];
 }

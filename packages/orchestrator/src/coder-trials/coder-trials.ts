@@ -128,6 +128,11 @@ export interface CoderTrialsOptions {
   readonly agents: Pick<AgentStore, "list">;
   /** Changes the live Agent, as Agent Settings does. */
   readonly update: Agents["update"];
+  /** Changes the Floor's Brief Output, as Floor Settings does (FR-787). */
+  readonly updateFloor: (
+    floorId: string,
+    update: { readonly briefOutput: boolean },
+  ) => Promise<unknown>;
   /** What an Agent on any AI Provider would be given now. */
   readonly working?: Pick<AgentStore, "list">;
   readonly roles: Pick<RoleStore, "get">;
@@ -300,6 +305,7 @@ export function createCoderTrials(
 
   /** The Set-up an Agent has now, when its Model is known. */
   const liveSetup = async (
+    floor: FloorRecord,
     agent: AgentRecord,
     defaults: DefaultModels | undefined,
   ): Promise<Setup | undefined> => {
@@ -320,18 +326,19 @@ export function createCoderTrials(
           model,
           instructions: agent.extraInstructions,
           skills: agent.skills == null ? null : [...agent.skills],
+          briefOutput: floor.briefOutput,
         };
   };
 
-  const codersOf = async (floorId: string) => {
+  const codersOf = async (floor: FloorRecord) => {
     const defaults = await options.defaultModels?.();
-    const team = (await options.agents.list(floorId)).filter(
+    const team = (await options.agents.list(floor.id)).filter(
       ({ role, leavingAt }) => role === "coder" && leavingAt === null,
     );
     return (
       await Promise.all(
         team.map(async (agent) => {
-          const setup = await liveSetup(agent, defaults);
+          const setup = await liveSetup(floor, agent, defaults);
           return setup === undefined ? [] : [{ agent, setup }];
         }),
       )
@@ -681,7 +688,7 @@ export function createCoderTrials(
     }
   };
 
-  /** Changes the live Agent, and says what it had and has. */
+  /** Changes the live Agent, and its Floor's Brief Output if it is named. */
   const apply = async (
     floorId: string,
     agent: AgentRecord,
@@ -703,10 +710,17 @@ export function createCoderTrials(
         : { skills: changes.skills === null ? null : [...changes.skills] }),
       ...(changes.setups === undefined ? {} : { setups: changes.setups }),
     });
+    if (changes.briefOutput !== undefined) {
+      await options.updateFloor(floorId, { briefOutput: changes.briefOutput });
+    }
   };
 
   /** The parts of `agent` that `changes` names, as it has them now. */
-  const partOf = (agent: AgentRecord, changes: AgentPart): AgentPart => ({
+  const partOf = (
+    floor: FloorRecord,
+    agent: AgentRecord,
+    changes: AgentPart,
+  ): AgentPart => ({
     ...("aiProvider" in changes ? { aiProvider: agent.aiProvider } : {}),
     ...("modelOverride" in changes
       ? { modelOverride: agent.modelOverride }
@@ -717,6 +731,7 @@ export function createCoderTrials(
       : {}),
     ...("skills" in changes ? { skills: agent.skills ?? null } : {}),
     ...("setups" in changes ? { setups: agent.setups ?? {} } : {}),
+    ...("briefOutput" in changes ? { briefOutput: floor.briefOutput } : {}),
   });
 
   const liveAgentOf = async (
@@ -739,7 +754,7 @@ export function createCoderTrials(
         store.checks(floor.id),
         store.trials(floor.id),
         options.choices(),
-        codersOf(floor.id),
+        codersOf(floor),
         options.skills?.(floor.id, "coder") ?? [],
       ]);
       const look = looks.get(floor.id);
@@ -857,7 +872,7 @@ export function createCoderTrials(
         }
         return check;
       });
-      const coder = (await codersOf(floor.id)).find(
+      const coder = (await codersOf(floor)).find(
         ({ agent }) => agent.id === request.agentId,
       );
       if (coder === undefined) {
@@ -884,7 +899,13 @@ export function createCoderTrials(
           throw cannotStart(`This Floor's coders have no Skill "${unknown}".`);
         }
       }
-      const setups = [coder.setup, ...request.setups];
+      const setups = [
+        coder.setup,
+        ...request.setups.map((setup) => ({
+          ...setup,
+          briefOutput: setup.briefOutput ?? floor.briefOutput,
+        })),
+      ];
       if (
         setups.some((setup, at) =>
           setups.slice(0, at).some((other) => sameValue(setup, other)),
@@ -980,6 +1001,14 @@ export function createCoderTrials(
         throw cannotUse("Put back the Set-up in use from this trial first.");
       }
       const agent = await liveAgentOf(floor.id, trial);
+      // The Floor's switch, for all its issues or none (FR-787).
+      const { briefOutput = floor.briefOutput, ...ofAgent } = chosen;
+      const switches = briefOutput !== floor.briefOutput;
+      if (switches && sizes !== null) {
+        throw cannotUse(
+          `This Set-up has Brief Output ${briefOutput ? "on" : "off"}, which is for the whole Floor. Use it for every issue, or change Brief Output in Floor Settings first.`,
+        );
+      }
       const after: AgentPart =
         sizes === null
           ? {
@@ -992,12 +1021,13 @@ export function createCoderTrials(
               skills: chosen.skills,
               // For every issue: no Size keeps another.
               setups: {},
+              ...(switches ? { briefOutput } : {}),
             }
           : {
               setups: {
                 ...agent.setups,
                 ...(Object.fromEntries(
-                  sizes.map((size) => [size, chosen]),
+                  sizes.map((size) => [size, ofAgent]),
                 ) as AgentSetups),
               },
             };
@@ -1006,7 +1036,7 @@ export function createCoderTrials(
         sizes,
         usedAt: now().toISOString(),
         putBackAt: null,
-        before: partOf(agent, after),
+        before: partOf(floor, agent, after),
         after,
       };
       await apply(floor.id, agent, after);
@@ -1022,7 +1052,15 @@ export function createCoderTrials(
         throw cannotUse("No Set-up of this trial is in use.");
       }
       const agent = await liveAgentOf(floor.id, trial);
-      if (!sameValue(partOf(agent, use.after), use.after)) {
+      if (
+        use.after.briefOutput !== undefined &&
+        use.after.briefOutput !== floor.briefOutput
+      ) {
+        throw cannotUse(
+          `${floor.name}'s Brief Output has been changed since. Change it in Floor Settings.`,
+        );
+      }
+      if (!sameValue(partOf(floor, agent, use.after), use.after)) {
         throw cannotUse(
           `${agent.name} has been changed since. Change it in Agent Settings.`,
         );

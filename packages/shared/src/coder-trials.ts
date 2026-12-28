@@ -156,6 +156,8 @@ export const agentPartSchema = z.object({
   extraInstructions: z.string().optional(),
   skills: z.array(z.string()).readonly().nullable().optional(),
   setups: agentSetupsSchema.optional(),
+  /** Its Floor's Brief Output, when the Set-up changes it (FR-787). */
+  briefOutput: z.boolean().optional(),
 });
 export type AgentPart = z.infer<typeof agentPartSchema>;
 

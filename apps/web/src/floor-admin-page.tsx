@@ -55,6 +55,7 @@ import { RecurringGoalsCard } from "./recurring-goals-card.tsx";
 import { SettingsPlace } from "./found-in-search.tsx";
 import { RequestInboxCard } from "./request-inbox-card.tsx";
 import {
+  BriefOutputCard,
   ExploratoryQaCard,
   RegressionBudgetsCard,
   TestStrengthCard,
@@ -1309,6 +1310,7 @@ export function FloorAdminPage({ floorId }: { floorId: string }) {
       <TestStrengthCard key={`strength:${floor.id}`} floor={floor} />
       <RegressionBudgetsCard key={`budgets:${floor.id}`} floor={floor} />
       <ExploratoryQaCard key={`exploratory:${floor.id}`} floor={floor} />
+      <BriefOutputCard key={`brief-output:${floor.id}`} floor={floor} />
       <FlakyTestsCard key={`flaky:${floor.id}`} floor={floor} />
       <GuidelinesCard floor={floor} />
       <HooksCard floor={floor} />

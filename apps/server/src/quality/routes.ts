@@ -1,4 +1,5 @@
 import type {
+  BriefOutputStore,
   ExplorationStore,
   ExploratoryQa,
   FlakyTestStore,
@@ -14,6 +15,7 @@ import {
   flakyTestsSchema,
   floorErrorCodes,
   type ApiError,
+  type BriefOutputTotals,
   type BudgetOverview,
   type FlakyTests,
   type PastRisks,
@@ -38,6 +40,7 @@ export interface QualityRouteOptions {
     QualityStore,
     "risk" | "testStrengthOf" | "budgetsOf" | "speedMeasured"
   >;
+  readonly briefOutput: Pick<BriefOutputStore, "totals">;
   readonly explorations: Pick<ExplorationStore, "latest" | "recording">;
   readonly exploratoryQa?: FindingChoices | undefined;
   /**
@@ -141,6 +144,22 @@ export function registerQualityRoutes(
         };
         return reply.code(502).send(body);
       }
+    },
+  );
+
+  // What Brief Output saved the Floor (its PRD, FR-786).
+  app.get<{ Params: { readonly floorId: string } }>(
+    "/api/floors/:floorId/brief-output",
+    { config: { access: "owner" } },
+    async (request, reply) => {
+      const floor = await floors.get(request.params.floorId);
+      if (floor === undefined) {
+        return sendNoFloor(reply);
+      }
+      const body: BriefOutputTotals = await options.briefOutput.totals(
+        floor.id,
+      );
+      return body;
     },
   );
 

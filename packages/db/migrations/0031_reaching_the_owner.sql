@@ -1,5 +1,5 @@
--- from: 3e0d98916a388d0efa319aefc29dcdd268ce47b41662fdf05683205752aa87b5
--- to: 25ee4532defcb54491f0800baa10422130f53d604f138d6f98f40b6bf85ec2c8
+-- from: 1cda8f5c02d075ffc4f5a7dbfdec37ea8c79f997892ef4419d6f504e05572cab
+-- to: 3f23a31dd955d497dfcd7dd8327430f0021d78c1a22174c2fa67dd356b075f7c
 -- Paid Features, Telegram, Texts and calls, Dictation, Webhook Hooks and
 -- Skill Proposals (issues #260 to #277).
 --

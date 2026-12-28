@@ -104,6 +104,7 @@ const cases: Case[] = [
         ...defaultQualitySettings,
         previewCommand: "",
         previewPort: null,
+        briefOutput: false,
         tokenCaps: { daily: null, monthly: null },
         concurrencyLimit: null,
         // Queued work starts in age order with other Floors' (#25).
@@ -554,6 +555,7 @@ describe("Floors, kept in Postgres 18", () => {
         ...defaultQualitySettings,
         previewCommand: "",
         previewPort: null,
+        briefOutput: false,
         tokenCaps: { daily: null, monthly: null },
         concurrencyLimit: null,
         priority: 0,

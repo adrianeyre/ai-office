@@ -28,6 +28,7 @@ const webShop: Floor = {
   testCommand: "",
   previewCommand: "",
   previewPort: null,
+  briefOutput: false,
   mergePolicy: "send_to_me",
   roundCap: 3,
   stallDetection: true,

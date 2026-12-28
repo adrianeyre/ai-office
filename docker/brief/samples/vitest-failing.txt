@@ -1,0 +1,1955 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.0 [39m[90m/s/js[39m
+
+[90mstdout[2m | v/cart14.test.js[2m > [22m[2mcart 14[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 14
+
+[90mstdout[2m | v/cart14.test.js[2m > [22m[2mcart 14[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 14
+
+[90mstdout[2m | v/cart14.test.js[2m > [22m[2mcart 14[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 14
+
+[90mstdout[2m | v/cart14.test.js[2m > [22m[2mcart 14[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 14
+
+[90mstdout[2m | v/cart14.test.js[2m > [22m[2mcart 14[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 14
+
+[90mstdout[2m | v/cart14.test.js[2m > [22m[2mcart 14[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 14
+
+[90mstdout[2m | v/cart14.test.js[2m > [22m[2mcart 14[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 14
+
+[90mstdout[2m | v/cart14.test.js[2m > [22m[2mcart 14[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 14
+
+[90mstdout[2m | v/cart14.test.js[2m > [22m[2mcart 14[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 14
+
+[90mstdout[2m | v/cart14.test.js[2m > [22m[2mcart 14[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 14
+
+[90mstdout[2m | v/cart14.test.js[2m > [22m[2mcart 14[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 14
+
+[90mstdout[2m | v/cart14.test.js[2m > [22m[2mcart 14[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 14
+
+[90mstdout[2m | v/cart23.test.js[2m > [22m[2mcart 23[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 23
+
+[90mstdout[2m | v/cart23.test.js[2m > [22m[2mcart 23[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 23
+
+[90mstdout[2m | v/cart23.test.js[2m > [22m[2mcart 23[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 23
+
+[90mstdout[2m | v/cart23.test.js[2m > [22m[2mcart 23[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 23
+
+[90mstdout[2m | v/cart23.test.js[2m > [22m[2mcart 23[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 23
+
+[90mstdout[2m | v/cart23.test.js[2m > [22m[2mcart 23[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 23
+
+[90mstdout[2m | v/cart23.test.js[2m > [22m[2mcart 23[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 23
+
+[90mstdout[2m | v/cart23.test.js[2m > [22m[2mcart 23[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 23
+
+[90mstdout[2m | v/cart23.test.js[2m > [22m[2mcart 23[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 23
+
+[90mstdout[2m | v/cart23.test.js[2m > [22m[2mcart 23[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 23
+
+[90mstdout[2m | v/cart23.test.js[2m > [22m[2mcart 23[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 23
+
+[90mstdout[2m | v/cart23.test.js[2m > [22m[2mcart 23[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 23
+
+ [32m✓[39m v/cart14.test.js[2m > [22mcart 14[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart14.test.js[2m > [22mcart 14[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart14.test.js[2m > [22mcart 14[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart14.test.js[2m > [22mcart 14[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart14.test.js[2m > [22mcart 14[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart14.test.js[2m > [22mcart 14[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart14.test.js[2m > [22mcart 14[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart14.test.js[2m > [22mcart 14[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart14.test.js[2m > [22mcart 14[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart14.test.js[2m > [22mcart 14[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart14.test.js[2m > [22mcart 14[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart14.test.js[2m > [22mcart 14[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart16.test.js[2m > [22m[2mcart 16[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 16
+
+[90mstdout[2m | v/cart16.test.js[2m > [22m[2mcart 16[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 16
+
+[90mstdout[2m | v/cart16.test.js[2m > [22m[2mcart 16[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 16
+
+[90mstdout[2m | v/cart16.test.js[2m > [22m[2mcart 16[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 16
+
+[90mstdout[2m | v/cart16.test.js[2m > [22m[2mcart 16[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 16
+
+[90mstdout[2m | v/cart16.test.js[2m > [22m[2mcart 16[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 16
+
+[90mstdout[2m | v/cart16.test.js[2m > [22m[2mcart 16[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 16
+
+[90mstdout[2m | v/cart16.test.js[2m > [22m[2mcart 16[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 16
+
+[90mstdout[2m | v/cart16.test.js[2m > [22m[2mcart 16[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 16
+
+[90mstdout[2m | v/cart16.test.js[2m > [22m[2mcart 16[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 16
+
+[90mstdout[2m | v/cart16.test.js[2m > [22m[2mcart 16[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 16
+
+[90mstdout[2m | v/cart16.test.js[2m > [22m[2mcart 16[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 16
+
+ [32m✓[39m v/cart16.test.js[2m > [22mcart 16[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart16.test.js[2m > [22mcart 16[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart16.test.js[2m > [22mcart 16[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart16.test.js[2m > [22mcart 16[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart16.test.js[2m > [22mcart 16[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart16.test.js[2m > [22mcart 16[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart16.test.js[2m > [22mcart 16[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart16.test.js[2m > [22mcart 16[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart16.test.js[2m > [22mcart 16[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart16.test.js[2m > [22mcart 16[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart16.test.js[2m > [22mcart 16[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart16.test.js[2m > [22mcart 16[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart23.test.js[2m > [22mcart 23[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart23.test.js[2m > [22mcart 23[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart23.test.js[2m > [22mcart 23[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart23.test.js[2m > [22mcart 23[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart23.test.js[2m > [22mcart 23[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart23.test.js[2m > [22mcart 23[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart23.test.js[2m > [22mcart 23[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart23.test.js[2m > [22mcart 23[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart23.test.js[2m > [22mcart 23[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart23.test.js[2m > [22mcart 23[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart23.test.js[2m > [22mcart 23[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart23.test.js[2m > [22mcart 23[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart22.test.js[2m > [22m[2mcart 22[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 22
+
+[90mstdout[2m | v/cart22.test.js[2m > [22m[2mcart 22[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 22
+
+[90mstdout[2m | v/cart22.test.js[2m > [22m[2mcart 22[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 22
+
+[90mstdout[2m | v/cart22.test.js[2m > [22m[2mcart 22[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 22
+
+[90mstdout[2m | v/cart22.test.js[2m > [22m[2mcart 22[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 22
+
+[90mstdout[2m | v/cart22.test.js[2m > [22m[2mcart 22[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 22
+
+[90mstdout[2m | v/cart22.test.js[2m > [22m[2mcart 22[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 22
+
+[90mstdout[2m | v/cart22.test.js[2m > [22m[2mcart 22[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 22
+
+[90mstdout[2m | v/cart22.test.js[2m > [22m[2mcart 22[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 22
+
+[90mstdout[2m | v/cart22.test.js[2m > [22m[2mcart 22[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 22
+
+[90mstdout[2m | v/cart22.test.js[2m > [22m[2mcart 22[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 22
+
+[90mstdout[2m | v/cart22.test.js[2m > [22m[2mcart 22[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 22
+
+[90mstdout[2m | v/cart11.test.js[2m > [22m[2mcart 11[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 11
+
+[90mstdout[2m | v/cart11.test.js[2m > [22m[2mcart 11[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 11
+
+[90mstdout[2m | v/cart11.test.js[2m > [22m[2mcart 11[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 11
+
+[90mstdout[2m | v/cart11.test.js[2m > [22m[2mcart 11[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 11
+
+[90mstdout[2m | v/cart11.test.js[2m > [22m[2mcart 11[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 11
+
+[90mstdout[2m | v/cart11.test.js[2m > [22m[2mcart 11[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 11
+
+[90mstdout[2m | v/cart11.test.js[2m > [22m[2mcart 11[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 11
+
+[90mstdout[2m | v/cart11.test.js[2m > [22m[2mcart 11[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 11
+
+[90mstdout[2m | v/cart11.test.js[2m > [22m[2mcart 11[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 11
+
+[90mstdout[2m | v/cart11.test.js[2m > [22m[2mcart 11[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 11
+
+[90mstdout[2m | v/cart11.test.js[2m > [22m[2mcart 11[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 11
+
+[90mstdout[2m | v/cart11.test.js[2m > [22m[2mcart 11[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 11
+
+ [32m✓[39m v/cart22.test.js[2m > [22mcart 22[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart22.test.js[2m > [22mcart 22[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart22.test.js[2m > [22mcart 22[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart22.test.js[2m > [22mcart 22[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart22.test.js[2m > [22mcart 22[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart22.test.js[2m > [22mcart 22[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart22.test.js[2m > [22mcart 22[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart22.test.js[2m > [22mcart 22[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart22.test.js[2m > [22mcart 22[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart22.test.js[2m > [22mcart 22[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart22.test.js[2m > [22mcart 22[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart22.test.js[2m > [22mcart 22[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart15.test.js[2m > [22m[2mcart 15[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 15
+
+[90mstdout[2m | v/cart15.test.js[2m > [22m[2mcart 15[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 15
+
+[90mstdout[2m | v/cart15.test.js[2m > [22m[2mcart 15[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 15
+
+[90mstdout[2m | v/cart15.test.js[2m > [22m[2mcart 15[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 15
+
+[90mstdout[2m | v/cart15.test.js[2m > [22m[2mcart 15[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 15
+
+[90mstdout[2m | v/cart15.test.js[2m > [22m[2mcart 15[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 15
+
+[90mstdout[2m | v/cart15.test.js[2m > [22m[2mcart 15[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 15
+
+[90mstdout[2m | v/cart15.test.js[2m > [22m[2mcart 15[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 15
+
+[90mstdout[2m | v/cart15.test.js[2m > [22m[2mcart 15[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 15
+
+[90mstdout[2m | v/cart15.test.js[2m > [22m[2mcart 15[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 15
+
+[90mstdout[2m | v/cart15.test.js[2m > [22m[2mcart 15[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 15
+
+[90mstdout[2m | v/cart15.test.js[2m > [22m[2mcart 15[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 15
+
+[90mstdout[2m | v/cart21.test.js[2m > [22m[2mcart 21[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 21
+
+[90mstdout[2m | v/cart21.test.js[2m > [22m[2mcart 21[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 21
+
+[90mstdout[2m | v/cart21.test.js[2m > [22m[2mcart 21[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 21
+
+[90mstdout[2m | v/cart21.test.js[2m > [22m[2mcart 21[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 21
+
+[90mstdout[2m | v/cart21.test.js[2m > [22m[2mcart 21[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 21
+
+[90mstdout[2m | v/cart21.test.js[2m > [22m[2mcart 21[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 21
+
+[90mstdout[2m | v/cart21.test.js[2m > [22m[2mcart 21[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 21
+
+[90mstdout[2m | v/cart21.test.js[2m > [22m[2mcart 21[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 21
+
+[90mstdout[2m | v/cart21.test.js[2m > [22m[2mcart 21[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 21
+
+[90mstdout[2m | v/cart21.test.js[2m > [22m[2mcart 21[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 21
+
+[90mstdout[2m | v/cart21.test.js[2m > [22m[2mcart 21[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 21
+
+[90mstdout[2m | v/cart21.test.js[2m > [22m[2mcart 21[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 21
+
+[90mstdout[2m | v/cart12.test.js[2m > [22m[2mcart 12[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 12
+
+[90mstdout[2m | v/cart12.test.js[2m > [22m[2mcart 12[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 12
+
+[90mstdout[2m | v/cart12.test.js[2m > [22m[2mcart 12[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 12
+
+[90mstdout[2m | v/cart12.test.js[2m > [22m[2mcart 12[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 12
+
+[90mstdout[2m | v/cart12.test.js[2m > [22m[2mcart 12[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 12
+
+[90mstdout[2m | v/cart12.test.js[2m > [22m[2mcart 12[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 12
+
+[90mstdout[2m | v/cart12.test.js[2m > [22m[2mcart 12[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 12
+
+[90mstdout[2m | v/cart12.test.js[2m > [22m[2mcart 12[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 12
+
+[90mstdout[2m | v/cart12.test.js[2m > [22m[2mcart 12[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 12
+
+[90mstdout[2m | v/cart12.test.js[2m > [22m[2mcart 12[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 12
+
+[90mstdout[2m | v/cart12.test.js[2m > [22m[2mcart 12[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 12
+
+[90mstdout[2m | v/cart12.test.js[2m > [22m[2mcart 12[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 12
+
+ [32m✓[39m v/cart11.test.js[2m > [22mcart 11[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart11.test.js[2m > [22mcart 11[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart11.test.js[2m > [22mcart 11[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart11.test.js[2m > [22mcart 11[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart11.test.js[2m > [22mcart 11[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart11.test.js[2m > [22mcart 11[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart11.test.js[2m > [22mcart 11[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart11.test.js[2m > [22mcart 11[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart11.test.js[2m > [22mcart 11[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart11.test.js[2m > [22mcart 11[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart11.test.js[2m > [22mcart 11[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart11.test.js[2m > [22mcart 11[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart19.test.js[2m > [22m[2mcart 19[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 19
+
+[90mstdout[2m | v/cart19.test.js[2m > [22m[2mcart 19[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 19
+
+[90mstdout[2m | v/cart19.test.js[2m > [22m[2mcart 19[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 19
+
+[90mstdout[2m | v/cart19.test.js[2m > [22m[2mcart 19[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 19
+
+[90mstdout[2m | v/cart19.test.js[2m > [22m[2mcart 19[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 19
+
+[90mstdout[2m | v/cart19.test.js[2m > [22m[2mcart 19[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 19
+
+[90mstdout[2m | v/cart19.test.js[2m > [22m[2mcart 19[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 19
+
+[90mstdout[2m | v/cart19.test.js[2m > [22m[2mcart 19[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 19
+
+[90mstdout[2m | v/cart19.test.js[2m > [22m[2mcart 19[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 19
+
+[90mstdout[2m | v/cart19.test.js[2m > [22m[2mcart 19[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 19
+
+[90mstdout[2m | v/cart19.test.js[2m > [22m[2mcart 19[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 19
+
+[90mstdout[2m | v/cart19.test.js[2m > [22m[2mcart 19[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 19
+
+ [32m✓[39m v/cart15.test.js[2m > [22mcart 15[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart15.test.js[2m > [22mcart 15[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart15.test.js[2m > [22mcart 15[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart15.test.js[2m > [22mcart 15[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart15.test.js[2m > [22mcart 15[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart15.test.js[2m > [22mcart 15[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart15.test.js[2m > [22mcart 15[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart15.test.js[2m > [22mcart 15[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart15.test.js[2m > [22mcart 15[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart15.test.js[2m > [22mcart 15[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart15.test.js[2m > [22mcart 15[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart15.test.js[2m > [22mcart 15[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart21.test.js[2m > [22mcart 21[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart21.test.js[2m > [22mcart 21[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart21.test.js[2m > [22mcart 21[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart21.test.js[2m > [22mcart 21[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart21.test.js[2m > [22mcart 21[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart21.test.js[2m > [22mcart 21[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart21.test.js[2m > [22mcart 21[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart21.test.js[2m > [22mcart 21[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart21.test.js[2m > [22mcart 21[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart21.test.js[2m > [22mcart 21[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart21.test.js[2m > [22mcart 21[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart21.test.js[2m > [22mcart 21[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart12.test.js[2m > [22mcart 12[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart12.test.js[2m > [22mcart 12[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart12.test.js[2m > [22mcart 12[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart12.test.js[2m > [22mcart 12[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart12.test.js[2m > [22mcart 12[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart12.test.js[2m > [22mcart 12[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart12.test.js[2m > [22mcart 12[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart12.test.js[2m > [22mcart 12[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart12.test.js[2m > [22mcart 12[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart12.test.js[2m > [22mcart 12[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart12.test.js[2m > [22mcart 12[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart12.test.js[2m > [22mcart 12[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart27.test.js[2m > [22m[2mcart 27[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 27
+
+[90mstdout[2m | v/cart27.test.js[2m > [22m[2mcart 27[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 27
+
+[90mstdout[2m | v/cart27.test.js[2m > [22m[2mcart 27[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 27
+
+[90mstdout[2m | v/cart27.test.js[2m > [22m[2mcart 27[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 27
+
+[90mstdout[2m | v/cart27.test.js[2m > [22m[2mcart 27[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 27
+
+[90mstdout[2m | v/cart27.test.js[2m > [22m[2mcart 27[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 27
+
+[90mstdout[2m | v/cart27.test.js[2m > [22m[2mcart 27[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 27
+
+[90mstdout[2m | v/cart27.test.js[2m > [22m[2mcart 27[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 27
+
+[90mstdout[2m | v/cart27.test.js[2m > [22m[2mcart 27[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 27
+
+[90mstdout[2m | v/cart27.test.js[2m > [22m[2mcart 27[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 27
+
+[90mstdout[2m | v/cart27.test.js[2m > [22m[2mcart 27[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 27
+
+[90mstdout[2m | v/cart27.test.js[2m > [22m[2mcart 27[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 27
+
+ [32m✓[39m v/cart19.test.js[2m > [22mcart 19[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart19.test.js[2m > [22mcart 19[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart19.test.js[2m > [22mcart 19[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart19.test.js[2m > [22mcart 19[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart19.test.js[2m > [22mcart 19[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart19.test.js[2m > [22mcart 19[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart19.test.js[2m > [22mcart 19[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart19.test.js[2m > [22mcart 19[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart19.test.js[2m > [22mcart 19[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart19.test.js[2m > [22mcart 19[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart19.test.js[2m > [22mcart 19[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart19.test.js[2m > [22mcart 19[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart27.test.js[2m > [22mcart 27[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart27.test.js[2m > [22mcart 27[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart27.test.js[2m > [22mcart 27[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart27.test.js[2m > [22mcart 27[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart27.test.js[2m > [22mcart 27[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart27.test.js[2m > [22mcart 27[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart27.test.js[2m > [22mcart 27[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart27.test.js[2m > [22mcart 27[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart27.test.js[2m > [22mcart 27[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart27.test.js[2m > [22mcart 27[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart27.test.js[2m > [22mcart 27[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart27.test.js[2m > [22mcart 27[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart26.test.js[2m > [22m[2mcart 26[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 26
+
+[90mstdout[2m | v/cart26.test.js[2m > [22m[2mcart 26[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 26
+
+[90mstdout[2m | v/cart26.test.js[2m > [22m[2mcart 26[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 26
+
+[90mstdout[2m | v/cart26.test.js[2m > [22m[2mcart 26[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 26
+
+[90mstdout[2m | v/cart26.test.js[2m > [22m[2mcart 26[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 26
+
+[90mstdout[2m | v/cart26.test.js[2m > [22m[2mcart 26[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 26
+
+[90mstdout[2m | v/cart26.test.js[2m > [22m[2mcart 26[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 26
+
+[90mstdout[2m | v/cart26.test.js[2m > [22m[2mcart 26[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 26
+
+[90mstdout[2m | v/cart26.test.js[2m > [22m[2mcart 26[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 26
+
+[90mstdout[2m | v/cart26.test.js[2m > [22m[2mcart 26[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 26
+
+[90mstdout[2m | v/cart26.test.js[2m > [22m[2mcart 26[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 26
+
+[90mstdout[2m | v/cart26.test.js[2m > [22m[2mcart 26[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 26
+
+[90mstdout[2m | v/cart25.test.js[2m > [22m[2mcart 25[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 25
+
+[90mstdout[2m | v/cart25.test.js[2m > [22m[2mcart 25[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 25
+
+[90mstdout[2m | v/cart25.test.js[2m > [22m[2mcart 25[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 25
+
+[90mstdout[2m | v/cart25.test.js[2m > [22m[2mcart 25[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 25
+
+[90mstdout[2m | v/cart25.test.js[2m > [22m[2mcart 25[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 25
+
+[90mstdout[2m | v/cart25.test.js[2m > [22m[2mcart 25[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 25
+
+[90mstdout[2m | v/cart25.test.js[2m > [22m[2mcart 25[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 25
+
+[90mstdout[2m | v/cart25.test.js[2m > [22m[2mcart 25[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 25
+
+[90mstdout[2m | v/cart25.test.js[2m > [22m[2mcart 25[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 25
+
+[90mstdout[2m | v/cart25.test.js[2m > [22m[2mcart 25[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 25
+
+[90mstdout[2m | v/cart25.test.js[2m > [22m[2mcart 25[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 25
+
+[90mstdout[2m | v/cart25.test.js[2m > [22m[2mcart 25[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 25
+
+ [32m✓[39m v/cart26.test.js[2m > [22mcart 26[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart26.test.js[2m > [22mcart 26[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart26.test.js[2m > [22mcart 26[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart26.test.js[2m > [22mcart 26[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart26.test.js[2m > [22mcart 26[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart26.test.js[2m > [22mcart 26[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart26.test.js[2m > [22mcart 26[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart26.test.js[2m > [22mcart 26[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart26.test.js[2m > [22mcart 26[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart26.test.js[2m > [22mcart 26[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart26.test.js[2m > [22mcart 26[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart26.test.js[2m > [22mcart 26[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart25.test.js[2m > [22mcart 25[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart25.test.js[2m > [22mcart 25[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart25.test.js[2m > [22mcart 25[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart25.test.js[2m > [22mcart 25[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart25.test.js[2m > [22mcart 25[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart25.test.js[2m > [22mcart 25[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart25.test.js[2m > [22mcart 25[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart25.test.js[2m > [22mcart 25[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart25.test.js[2m > [22mcart 25[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart25.test.js[2m > [22mcart 25[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart25.test.js[2m > [22mcart 25[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart25.test.js[2m > [22mcart 25[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart18.test.js[2m > [22m[2mcart 18[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 18
+
+[90mstdout[2m | v/cart18.test.js[2m > [22m[2mcart 18[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 18
+
+[90mstdout[2m | v/cart18.test.js[2m > [22m[2mcart 18[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 18
+
+[90mstdout[2m | v/cart18.test.js[2m > [22m[2mcart 18[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 18
+
+[90mstdout[2m | v/cart18.test.js[2m > [22m[2mcart 18[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 18
+
+[90mstdout[2m | v/cart18.test.js[2m > [22m[2mcart 18[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 18
+
+[90mstdout[2m | v/cart18.test.js[2m > [22m[2mcart 18[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 18
+
+[90mstdout[2m | v/cart18.test.js[2m > [22m[2mcart 18[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 18
+
+[90mstdout[2m | v/cart18.test.js[2m > [22m[2mcart 18[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 18
+
+[90mstdout[2m | v/cart18.test.js[2m > [22m[2mcart 18[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 18
+
+[90mstdout[2m | v/cart18.test.js[2m > [22m[2mcart 18[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 18
+
+[90mstdout[2m | v/cart18.test.js[2m > [22m[2mcart 18[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 18
+
+[90mstdout[2m | v/cart24.test.js[2m > [22m[2mcart 24[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 24
+
+[90mstdout[2m | v/cart24.test.js[2m > [22m[2mcart 24[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 24
+
+[90mstdout[2m | v/cart24.test.js[2m > [22m[2mcart 24[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 24
+
+[90mstdout[2m | v/cart24.test.js[2m > [22m[2mcart 24[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 24
+
+[90mstdout[2m | v/cart24.test.js[2m > [22m[2mcart 24[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 24
+
+[90mstdout[2m | v/cart24.test.js[2m > [22m[2mcart 24[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 24
+
+[90mstdout[2m | v/cart24.test.js[2m > [22m[2mcart 24[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 24
+
+[90mstdout[2m | v/cart24.test.js[2m > [22m[2mcart 24[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 24
+
+[90mstdout[2m | v/cart24.test.js[2m > [22m[2mcart 24[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 24
+
+[90mstdout[2m | v/cart24.test.js[2m > [22m[2mcart 24[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 24
+
+[90mstdout[2m | v/cart24.test.js[2m > [22m[2mcart 24[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 24
+
+[90mstdout[2m | v/cart24.test.js[2m > [22m[2mcart 24[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 24
+
+[90mstdout[2m | v/cart13.test.js[2m > [22m[2mcart 13[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 13
+
+[90mstdout[2m | v/cart13.test.js[2m > [22m[2mcart 13[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 13
+
+[90mstdout[2m | v/cart13.test.js[2m > [22m[2mcart 13[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 13
+
+[90mstdout[2m | v/cart13.test.js[2m > [22m[2mcart 13[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 13
+
+[90mstdout[2m | v/cart13.test.js[2m > [22m[2mcart 13[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 13
+
+[90mstdout[2m | v/cart13.test.js[2m > [22m[2mcart 13[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 13
+
+[90mstdout[2m | v/cart13.test.js[2m > [22m[2mcart 13[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 13
+
+[90mstdout[2m | v/cart13.test.js[2m > [22m[2mcart 13[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 13
+
+[90mstdout[2m | v/cart13.test.js[2m > [22m[2mcart 13[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 13
+
+[90mstdout[2m | v/cart13.test.js[2m > [22m[2mcart 13[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 13
+
+[90mstdout[2m | v/cart13.test.js[2m > [22m[2mcart 13[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 13
+
+[90mstdout[2m | v/cart13.test.js[2m > [22m[2mcart 13[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 13
+
+ [32m✓[39m v/cart18.test.js[2m > [22mcart 18[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart18.test.js[2m > [22mcart 18[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart18.test.js[2m > [22mcart 18[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart18.test.js[2m > [22mcart 18[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart18.test.js[2m > [22mcart 18[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart18.test.js[2m > [22mcart 18[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart18.test.js[2m > [22mcart 18[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart18.test.js[2m > [22mcart 18[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart18.test.js[2m > [22mcart 18[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart18.test.js[2m > [22mcart 18[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart18.test.js[2m > [22mcart 18[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart18.test.js[2m > [22mcart 18[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart24.test.js[2m > [22mcart 24[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart24.test.js[2m > [22mcart 24[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart24.test.js[2m > [22mcart 24[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart24.test.js[2m > [22mcart 24[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart24.test.js[2m > [22mcart 24[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart24.test.js[2m > [22mcart 24[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart24.test.js[2m > [22mcart 24[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart24.test.js[2m > [22mcart 24[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart24.test.js[2m > [22mcart 24[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart24.test.js[2m > [22mcart 24[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart24.test.js[2m > [22mcart 24[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart24.test.js[2m > [22mcart 24[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart13.test.js[2m > [22mcart 13[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart13.test.js[2m > [22mcart 13[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart13.test.js[2m > [22mcart 13[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart13.test.js[2m > [22mcart 13[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart13.test.js[2m > [22mcart 13[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart13.test.js[2m > [22mcart 13[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart13.test.js[2m > [22mcart 13[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart13.test.js[2m > [22mcart 13[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart13.test.js[2m > [22mcart 13[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart13.test.js[2m > [22mcart 13[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart13.test.js[2m > [22mcart 13[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart13.test.js[2m > [22mcart 13[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart20.test.js[2m > [22m[2mcart 20[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 20
+
+[90mstdout[2m | v/cart20.test.js[2m > [22m[2mcart 20[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 20
+
+[90mstdout[2m | v/cart20.test.js[2m > [22m[2mcart 20[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 20
+
+[90mstdout[2m | v/cart20.test.js[2m > [22m[2mcart 20[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 20
+
+[90mstdout[2m | v/cart20.test.js[2m > [22m[2mcart 20[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 20
+
+[90mstdout[2m | v/cart20.test.js[2m > [22m[2mcart 20[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 20
+
+[90mstdout[2m | v/cart20.test.js[2m > [22m[2mcart 20[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 20
+
+[90mstdout[2m | v/cart20.test.js[2m > [22m[2mcart 20[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 20
+
+[90mstdout[2m | v/cart20.test.js[2m > [22m[2mcart 20[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 20
+
+[90mstdout[2m | v/cart20.test.js[2m > [22m[2mcart 20[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 20
+
+[90mstdout[2m | v/cart20.test.js[2m > [22m[2mcart 20[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 20
+
+[90mstdout[2m | v/cart20.test.js[2m > [22m[2mcart 20[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 20
+
+[90mstdout[2m | v/cart10.test.js[2m > [22m[2mcart 10[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 10
+
+[90mstdout[2m | v/cart10.test.js[2m > [22m[2mcart 10[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 10
+
+[90mstdout[2m | v/cart10.test.js[2m > [22m[2mcart 10[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 10
+
+[90mstdout[2m | v/cart10.test.js[2m > [22m[2mcart 10[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 10
+
+[90mstdout[2m | v/cart10.test.js[2m > [22m[2mcart 10[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 10
+
+[90mstdout[2m | v/cart10.test.js[2m > [22m[2mcart 10[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 10
+
+[90mstdout[2m | v/cart10.test.js[2m > [22m[2mcart 10[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 10
+
+[90mstdout[2m | v/cart10.test.js[2m > [22m[2mcart 10[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 10
+
+[90mstdout[2m | v/cart10.test.js[2m > [22m[2mcart 10[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 10
+
+[90mstdout[2m | v/cart10.test.js[2m > [22m[2mcart 10[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 10
+
+[90mstdout[2m | v/cart10.test.js[2m > [22m[2mcart 10[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 10
+
+[90mstdout[2m | v/cart10.test.js[2m > [22m[2mcart 10[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 10
+
+ [32m✓[39m v/cart20.test.js[2m > [22mcart 20[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart20.test.js[2m > [22mcart 20[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart20.test.js[2m > [22mcart 20[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart20.test.js[2m > [22mcart 20[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart20.test.js[2m > [22mcart 20[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart20.test.js[2m > [22mcart 20[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart20.test.js[2m > [22mcart 20[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart20.test.js[2m > [22mcart 20[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart20.test.js[2m > [22mcart 20[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart20.test.js[2m > [22mcart 20[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart20.test.js[2m > [22mcart 20[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart20.test.js[2m > [22mcart 20[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart10.test.js[2m > [22mcart 10[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart10.test.js[2m > [22mcart 10[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart10.test.js[2m > [22mcart 10[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart10.test.js[2m > [22mcart 10[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart10.test.js[2m > [22mcart 10[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart10.test.js[2m > [22mcart 10[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart10.test.js[2m > [22mcart 10[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart10.test.js[2m > [22mcart 10[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart10.test.js[2m > [22mcart 10[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart10.test.js[2m > [22mcart 10[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart10.test.js[2m > [22mcart 10[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart10.test.js[2m > [22mcart 10[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart28.test.js[2m > [22m[2mcart 28[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 28
+
+[90mstdout[2m | v/cart28.test.js[2m > [22m[2mcart 28[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 28
+
+[90mstdout[2m | v/cart28.test.js[2m > [22m[2mcart 28[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 28
+
+[90mstdout[2m | v/cart28.test.js[2m > [22m[2mcart 28[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 28
+
+[90mstdout[2m | v/cart28.test.js[2m > [22m[2mcart 28[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 28
+
+[90mstdout[2m | v/cart28.test.js[2m > [22m[2mcart 28[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 28
+
+[90mstdout[2m | v/cart28.test.js[2m > [22m[2mcart 28[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 28
+
+[90mstdout[2m | v/cart28.test.js[2m > [22m[2mcart 28[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 28
+
+[90mstdout[2m | v/cart28.test.js[2m > [22m[2mcart 28[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 28
+
+[90mstdout[2m | v/cart28.test.js[2m > [22m[2mcart 28[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 28
+
+[90mstdout[2m | v/cart28.test.js[2m > [22m[2mcart 28[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 28
+
+[90mstdout[2m | v/cart28.test.js[2m > [22m[2mcart 28[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 28
+
+ [32m✓[39m v/cart28.test.js[2m > [22mcart 28[2m > [22mprices line 0 without an error[32m 2[2mms[22m[39m
+ [32m✓[39m v/cart28.test.js[2m > [22mcart 28[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart28.test.js[2m > [22mcart 28[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart28.test.js[2m > [22mcart 28[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart28.test.js[2m > [22mcart 28[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart28.test.js[2m > [22mcart 28[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart28.test.js[2m > [22mcart 28[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart28.test.js[2m > [22mcart 28[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart28.test.js[2m > [22mcart 28[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart28.test.js[2m > [22mcart 28[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart28.test.js[2m > [22mcart 28[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart28.test.js[2m > [22mcart 28[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart31.test.js[2m > [22m[2mcart 31[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 31
+
+[90mstdout[2m | v/cart31.test.js[2m > [22m[2mcart 31[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 31
+
+[90mstdout[2m | v/cart31.test.js[2m > [22m[2mcart 31[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 31
+
+[90mstdout[2m | v/cart31.test.js[2m > [22m[2mcart 31[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 31
+
+[90mstdout[2m | v/cart31.test.js[2m > [22m[2mcart 31[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 31
+
+[90mstdout[2m | v/cart31.test.js[2m > [22m[2mcart 31[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 31
+
+[90mstdout[2m | v/cart31.test.js[2m > [22m[2mcart 31[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 31
+
+[90mstdout[2m | v/cart31.test.js[2m > [22m[2mcart 31[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 31
+
+[90mstdout[2m | v/cart31.test.js[2m > [22m[2mcart 31[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 31
+
+[90mstdout[2m | v/cart31.test.js[2m > [22m[2mcart 31[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 31
+
+[90mstdout[2m | v/cart31.test.js[2m > [22m[2mcart 31[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 31
+
+[90mstdout[2m | v/cart31.test.js[2m > [22m[2mcart 31[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 31
+
+ [32m✓[39m v/cart31.test.js[2m > [22mcart 31[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart31.test.js[2m > [22mcart 31[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart31.test.js[2m > [22mcart 31[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart31.test.js[2m > [22mcart 31[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart31.test.js[2m > [22mcart 31[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart31.test.js[2m > [22mcart 31[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart31.test.js[2m > [22mcart 31[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart31.test.js[2m > [22mcart 31[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart31.test.js[2m > [22mcart 31[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart31.test.js[2m > [22mcart 31[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart31.test.js[2m > [22mcart 31[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart31.test.js[2m > [22mcart 31[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart34.test.js[2m > [22m[2mcart 34[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 34
+
+[90mstdout[2m | v/cart34.test.js[2m > [22m[2mcart 34[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 34
+
+[90mstdout[2m | v/cart34.test.js[2m > [22m[2mcart 34[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 34
+
+[90mstdout[2m | v/cart34.test.js[2m > [22m[2mcart 34[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 34
+
+[90mstdout[2m | v/cart34.test.js[2m > [22m[2mcart 34[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 34
+
+[90mstdout[2m | v/cart34.test.js[2m > [22m[2mcart 34[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 34
+
+[90mstdout[2m | v/cart34.test.js[2m > [22m[2mcart 34[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 34
+
+[90mstdout[2m | v/cart34.test.js[2m > [22m[2mcart 34[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 34
+
+[90mstdout[2m | v/cart34.test.js[2m > [22m[2mcart 34[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 34
+
+[90mstdout[2m | v/cart34.test.js[2m > [22m[2mcart 34[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 34
+
+[90mstdout[2m | v/cart34.test.js[2m > [22m[2mcart 34[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 34
+
+[90mstdout[2m | v/cart34.test.js[2m > [22m[2mcart 34[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 34
+
+ [32m✓[39m v/cart34.test.js[2m > [22mcart 34[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart34.test.js[2m > [22mcart 34[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart34.test.js[2m > [22mcart 34[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart34.test.js[2m > [22mcart 34[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart34.test.js[2m > [22mcart 34[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart34.test.js[2m > [22mcart 34[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart34.test.js[2m > [22mcart 34[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart34.test.js[2m > [22mcart 34[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart34.test.js[2m > [22mcart 34[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart34.test.js[2m > [22mcart 34[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart34.test.js[2m > [22mcart 34[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart34.test.js[2m > [22mcart 34[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart36.test.js[2m > [22m[2mcart 36[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 36
+
+[90mstdout[2m | v/cart36.test.js[2m > [22m[2mcart 36[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 36
+
+[90mstdout[2m | v/cart36.test.js[2m > [22m[2mcart 36[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 36
+
+[90mstdout[2m | v/cart36.test.js[2m > [22m[2mcart 36[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 36
+
+[90mstdout[2m | v/cart36.test.js[2m > [22m[2mcart 36[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 36
+
+[90mstdout[2m | v/cart36.test.js[2m > [22m[2mcart 36[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 36
+
+[90mstdout[2m | v/cart36.test.js[2m > [22m[2mcart 36[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 36
+
+[90mstdout[2m | v/cart36.test.js[2m > [22m[2mcart 36[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 36
+
+[90mstdout[2m | v/cart36.test.js[2m > [22m[2mcart 36[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 36
+
+[90mstdout[2m | v/cart36.test.js[2m > [22m[2mcart 36[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 36
+
+[90mstdout[2m | v/cart36.test.js[2m > [22m[2mcart 36[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 36
+
+[90mstdout[2m | v/cart36.test.js[2m > [22m[2mcart 36[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 36
+
+[90mstdout[2m | v/cart35.test.js[2m > [22m[2mcart 35[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 35
+
+[90mstdout[2m | v/cart35.test.js[2m > [22m[2mcart 35[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 35
+
+[90mstdout[2m | v/cart35.test.js[2m > [22m[2mcart 35[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 35
+
+[90mstdout[2m | v/cart35.test.js[2m > [22m[2mcart 35[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 35
+
+[90mstdout[2m | v/cart35.test.js[2m > [22m[2mcart 35[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 35
+
+[90mstdout[2m | v/cart35.test.js[2m > [22m[2mcart 35[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 35
+
+[90mstdout[2m | v/cart35.test.js[2m > [22m[2mcart 35[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 35
+
+[90mstdout[2m | v/cart35.test.js[2m > [22m[2mcart 35[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 35
+
+[90mstdout[2m | v/cart35.test.js[2m > [22m[2mcart 35[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 35
+
+[90mstdout[2m | v/cart35.test.js[2m > [22m[2mcart 35[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 35
+
+[90mstdout[2m | v/cart35.test.js[2m > [22m[2mcart 35[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 35
+
+[90mstdout[2m | v/cart35.test.js[2m > [22m[2mcart 35[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 35
+
+[90mstdout[2m | v/cart33.test.js[2m > [22m[2mcart 33[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 33
+
+[90mstdout[2m | v/cart33.test.js[2m > [22m[2mcart 33[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 33
+
+[90mstdout[2m | v/cart33.test.js[2m > [22m[2mcart 33[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 33
+
+[90mstdout[2m | v/cart33.test.js[2m > [22m[2mcart 33[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 33
+
+[90mstdout[2m | v/cart33.test.js[2m > [22m[2mcart 33[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 33
+
+[90mstdout[2m | v/cart33.test.js[2m > [22m[2mcart 33[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 33
+
+[90mstdout[2m | v/cart33.test.js[2m > [22m[2mcart 33[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 33
+
+[90mstdout[2m | v/cart33.test.js[2m > [22m[2mcart 33[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 33
+
+[90mstdout[2m | v/cart33.test.js[2m > [22m[2mcart 33[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 33
+
+[90mstdout[2m | v/cart33.test.js[2m > [22m[2mcart 33[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 33
+
+[90mstdout[2m | v/cart33.test.js[2m > [22m[2mcart 33[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 33
+
+[90mstdout[2m | v/cart33.test.js[2m > [22m[2mcart 33[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 33
+
+ [32m✓[39m v/cart36.test.js[2m > [22mcart 36[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart36.test.js[2m > [22mcart 36[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart36.test.js[2m > [22mcart 36[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart36.test.js[2m > [22mcart 36[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart36.test.js[2m > [22mcart 36[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart36.test.js[2m > [22mcart 36[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart36.test.js[2m > [22mcart 36[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart36.test.js[2m > [22mcart 36[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart36.test.js[2m > [22mcart 36[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart36.test.js[2m > [22mcart 36[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart36.test.js[2m > [22mcart 36[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart36.test.js[2m > [22mcart 36[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart35.test.js[2m > [22mcart 35[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart35.test.js[2m > [22mcart 35[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart35.test.js[2m > [22mcart 35[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart35.test.js[2m > [22mcart 35[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart35.test.js[2m > [22mcart 35[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart35.test.js[2m > [22mcart 35[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart35.test.js[2m > [22mcart 35[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart35.test.js[2m > [22mcart 35[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart35.test.js[2m > [22mcart 35[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart35.test.js[2m > [22mcart 35[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart35.test.js[2m > [22mcart 35[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart35.test.js[2m > [22mcart 35[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart38.test.js[2m > [22m[2mcart 38[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 38
+
+[90mstdout[2m | v/cart38.test.js[2m > [22m[2mcart 38[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 38
+
+[90mstdout[2m | v/cart38.test.js[2m > [22m[2mcart 38[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 38
+
+[90mstdout[2m | v/cart38.test.js[2m > [22m[2mcart 38[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 38
+
+[90mstdout[2m | v/cart38.test.js[2m > [22m[2mcart 38[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 38
+
+[90mstdout[2m | v/cart38.test.js[2m > [22m[2mcart 38[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 38
+
+[90mstdout[2m | v/cart38.test.js[2m > [22m[2mcart 38[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 38
+
+[90mstdout[2m | v/cart38.test.js[2m > [22m[2mcart 38[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 38
+
+[90mstdout[2m | v/cart38.test.js[2m > [22m[2mcart 38[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 38
+
+[90mstdout[2m | v/cart38.test.js[2m > [22m[2mcart 38[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 38
+
+[90mstdout[2m | v/cart38.test.js[2m > [22m[2mcart 38[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 38
+
+[90mstdout[2m | v/cart38.test.js[2m > [22m[2mcart 38[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 38
+
+ [32m✓[39m v/cart33.test.js[2m > [22mcart 33[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart33.test.js[2m > [22mcart 33[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart33.test.js[2m > [22mcart 33[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart33.test.js[2m > [22mcart 33[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart33.test.js[2m > [22mcart 33[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart33.test.js[2m > [22mcart 33[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart33.test.js[2m > [22mcart 33[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart33.test.js[2m > [22mcart 33[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart33.test.js[2m > [22mcart 33[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart33.test.js[2m > [22mcart 33[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart33.test.js[2m > [22mcart 33[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart33.test.js[2m > [22mcart 33[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart29.test.js[2m > [22m[2mcart 29[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 29
+
+[90mstdout[2m | v/cart29.test.js[2m > [22m[2mcart 29[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 29
+
+[90mstdout[2m | v/cart29.test.js[2m > [22m[2mcart 29[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 29
+
+[90mstdout[2m | v/cart29.test.js[2m > [22m[2mcart 29[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 29
+
+[90mstdout[2m | v/cart29.test.js[2m > [22m[2mcart 29[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 29
+
+[90mstdout[2m | v/cart29.test.js[2m > [22m[2mcart 29[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 29
+
+[90mstdout[2m | v/cart29.test.js[2m > [22m[2mcart 29[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 29
+
+[90mstdout[2m | v/cart29.test.js[2m > [22m[2mcart 29[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 29
+
+[90mstdout[2m | v/cart29.test.js[2m > [22m[2mcart 29[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 29
+
+[90mstdout[2m | v/cart29.test.js[2m > [22m[2mcart 29[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 29
+
+[90mstdout[2m | v/cart29.test.js[2m > [22m[2mcart 29[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 29
+
+[90mstdout[2m | v/cart29.test.js[2m > [22m[2mcart 29[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 29
+
+[90mstdout[2m | v/cart37.test.js[2m > [22m[2mcart 37[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 37
+
+[90mstdout[2m | v/cart37.test.js[2m > [22m[2mcart 37[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 37
+
+[90mstdout[2m | v/cart37.test.js[2m > [22m[2mcart 37[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 37
+
+[90mstdout[2m | v/cart37.test.js[2m > [22m[2mcart 37[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 37
+
+[90mstdout[2m | v/cart37.test.js[2m > [22m[2mcart 37[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 37
+
+[90mstdout[2m | v/cart37.test.js[2m > [22m[2mcart 37[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 37
+
+[90mstdout[2m | v/cart37.test.js[2m > [22m[2mcart 37[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 37
+
+[90mstdout[2m | v/cart37.test.js[2m > [22m[2mcart 37[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 37
+
+[90mstdout[2m | v/cart37.test.js[2m > [22m[2mcart 37[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 37
+
+[90mstdout[2m | v/cart37.test.js[2m > [22m[2mcart 37[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 37
+
+[90mstdout[2m | v/cart37.test.js[2m > [22m[2mcart 37[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 37
+
+[90mstdout[2m | v/cart37.test.js[2m > [22m[2mcart 37[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 37
+
+[90mstdout[2m | v/cart32.test.js[2m > [22m[2mcart 32[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 32
+
+[90mstdout[2m | v/cart32.test.js[2m > [22m[2mcart 32[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 32
+
+[90mstdout[2m | v/cart32.test.js[2m > [22m[2mcart 32[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 32
+
+[90mstdout[2m | v/cart32.test.js[2m > [22m[2mcart 32[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 32
+
+[90mstdout[2m | v/cart32.test.js[2m > [22m[2mcart 32[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 32
+
+[90mstdout[2m | v/cart32.test.js[2m > [22m[2mcart 32[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 32
+
+[90mstdout[2m | v/cart32.test.js[2m > [22m[2mcart 32[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 32
+
+[90mstdout[2m | v/cart32.test.js[2m > [22m[2mcart 32[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 32
+
+[90mstdout[2m | v/cart32.test.js[2m > [22m[2mcart 32[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 32
+
+[90mstdout[2m | v/cart32.test.js[2m > [22m[2mcart 32[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 32
+
+[90mstdout[2m | v/cart32.test.js[2m > [22m[2mcart 32[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 32
+
+[90mstdout[2m | v/cart32.test.js[2m > [22m[2mcart 32[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 32
+
+[90mstdout[2m | v/cart39.test.js[2m > [22m[2mcart 39[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 39
+
+[90mstdout[2m | v/cart39.test.js[2m > [22m[2mcart 39[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 39
+
+[90mstdout[2m | v/cart39.test.js[2m > [22m[2mcart 39[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 39
+
+[90mstdout[2m | v/cart39.test.js[2m > [22m[2mcart 39[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 39
+
+[90mstdout[2m | v/cart39.test.js[2m > [22m[2mcart 39[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 39
+
+[90mstdout[2m | v/cart39.test.js[2m > [22m[2mcart 39[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 39
+
+[90mstdout[2m | v/cart39.test.js[2m > [22m[2mcart 39[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 39
+
+[90mstdout[2m | v/cart39.test.js[2m > [22m[2mcart 39[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 39
+
+[90mstdout[2m | v/cart39.test.js[2m > [22m[2mcart 39[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 39
+
+[90mstdout[2m | v/cart39.test.js[2m > [22m[2mcart 39[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 39
+
+[90mstdout[2m | v/cart39.test.js[2m > [22m[2mcart 39[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 39
+
+[90mstdout[2m | v/cart39.test.js[2m > [22m[2mcart 39[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 39
+
+ [32m✓[39m v/cart38.test.js[2m > [22mcart 38[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart38.test.js[2m > [22mcart 38[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart38.test.js[2m > [22mcart 38[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart38.test.js[2m > [22mcart 38[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart38.test.js[2m > [22mcart 38[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart38.test.js[2m > [22mcart 38[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart38.test.js[2m > [22mcart 38[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart38.test.js[2m > [22mcart 38[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart38.test.js[2m > [22mcart 38[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart38.test.js[2m > [22mcart 38[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart38.test.js[2m > [22mcart 38[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart38.test.js[2m > [22mcart 38[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart29.test.js[2m > [22mcart 29[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart29.test.js[2m > [22mcart 29[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart29.test.js[2m > [22mcart 29[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart29.test.js[2m > [22mcart 29[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart29.test.js[2m > [22mcart 29[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart29.test.js[2m > [22mcart 29[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart29.test.js[2m > [22mcart 29[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart29.test.js[2m > [22mcart 29[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart29.test.js[2m > [22mcart 29[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart29.test.js[2m > [22mcart 29[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart29.test.js[2m > [22mcart 29[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart29.test.js[2m > [22mcart 29[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart37.test.js[2m > [22mcart 37[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart37.test.js[2m > [22mcart 37[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart37.test.js[2m > [22mcart 37[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart37.test.js[2m > [22mcart 37[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart37.test.js[2m > [22mcart 37[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart37.test.js[2m > [22mcart 37[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart37.test.js[2m > [22mcart 37[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart37.test.js[2m > [22mcart 37[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart37.test.js[2m > [22mcart 37[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart37.test.js[2m > [22mcart 37[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart37.test.js[2m > [22mcart 37[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart37.test.js[2m > [22mcart 37[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart32.test.js[2m > [22mcart 32[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart32.test.js[2m > [22mcart 32[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart32.test.js[2m > [22mcart 32[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart32.test.js[2m > [22mcart 32[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart32.test.js[2m > [22mcart 32[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart32.test.js[2m > [22mcart 32[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart32.test.js[2m > [22mcart 32[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart32.test.js[2m > [22mcart 32[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart32.test.js[2m > [22mcart 32[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart32.test.js[2m > [22mcart 32[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart32.test.js[2m > [22mcart 32[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart32.test.js[2m > [22mcart 32[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart30.test.js[2m > [22m[2mcart 30[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 30
+
+[90mstdout[2m | v/cart30.test.js[2m > [22m[2mcart 30[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 30
+
+[90mstdout[2m | v/cart30.test.js[2m > [22m[2mcart 30[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 30
+
+[90mstdout[2m | v/cart30.test.js[2m > [22m[2mcart 30[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 30
+
+[90mstdout[2m | v/cart30.test.js[2m > [22m[2mcart 30[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 30
+
+[90mstdout[2m | v/cart30.test.js[2m > [22m[2mcart 30[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 30
+
+[90mstdout[2m | v/cart30.test.js[2m > [22m[2mcart 30[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 30
+
+[90mstdout[2m | v/cart30.test.js[2m > [22m[2mcart 30[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 30
+
+[90mstdout[2m | v/cart30.test.js[2m > [22m[2mcart 30[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 30
+
+[90mstdout[2m | v/cart30.test.js[2m > [22m[2mcart 30[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 30
+
+[90mstdout[2m | v/cart30.test.js[2m > [22m[2mcart 30[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 30
+
+[90mstdout[2m | v/cart30.test.js[2m > [22m[2mcart 30[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 30
+
+ [32m✓[39m v/cart30.test.js[2m > [22mcart 30[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart30.test.js[2m > [22mcart 30[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart30.test.js[2m > [22mcart 30[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart30.test.js[2m > [22mcart 30[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart30.test.js[2m > [22mcart 30[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart30.test.js[2m > [22mcart 30[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart30.test.js[2m > [22mcart 30[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart30.test.js[2m > [22mcart 30[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart30.test.js[2m > [22mcart 30[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart30.test.js[2m > [22mcart 30[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart30.test.js[2m > [22mcart 30[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart30.test.js[2m > [22mcart 30[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart39.test.js[2m > [22mcart 39[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart39.test.js[2m > [22mcart 39[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart39.test.js[2m > [22mcart 39[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart39.test.js[2m > [22mcart 39[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart39.test.js[2m > [22mcart 39[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart39.test.js[2m > [22mcart 39[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart39.test.js[2m > [22mcart 39[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart39.test.js[2m > [22mcart 39[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart39.test.js[2m > [22mcart 39[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart39.test.js[2m > [22mcart 39[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart39.test.js[2m > [22mcart 39[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart39.test.js[2m > [22mcart 39[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart00.test.js[2m > [22m[2mcart 0[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 0
+
+[90mstdout[2m | v/cart00.test.js[2m > [22m[2mcart 0[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 0
+
+[90mstdout[2m | v/cart00.test.js[2m > [22m[2mcart 0[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 0
+
+[90mstdout[2m | v/cart00.test.js[2m > [22m[2mcart 0[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 0
+
+[90mstdout[2m | v/cart00.test.js[2m > [22m[2mcart 0[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 0
+
+[90mstdout[2m | v/cart00.test.js[2m > [22m[2mcart 0[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 0
+
+[90mstdout[2m | v/cart00.test.js[2m > [22m[2mcart 0[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 0
+
+[90mstdout[2m | v/cart00.test.js[2m > [22m[2mcart 0[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 0
+
+[90mstdout[2m | v/cart00.test.js[2m > [22m[2mcart 0[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 0
+
+[90mstdout[2m | v/cart00.test.js[2m > [22m[2mcart 0[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 0
+
+[90mstdout[2m | v/cart00.test.js[2m > [22m[2mcart 0[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 0
+
+[90mstdout[2m | v/cart00.test.js[2m > [22m[2mcart 0[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 0
+
+ [32m✓[39m v/cart00.test.js[2m > [22mcart 0[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart00.test.js[2m > [22mcart 0[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart00.test.js[2m > [22mcart 0[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart00.test.js[2m > [22mcart 0[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart00.test.js[2m > [22mcart 0[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart00.test.js[2m > [22mcart 0[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart00.test.js[2m > [22mcart 0[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart00.test.js[2m > [22mcart 0[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart00.test.js[2m > [22mcart 0[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart00.test.js[2m > [22mcart 0[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart00.test.js[2m > [22mcart 0[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart00.test.js[2m > [22mcart 0[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart01.test.js[2m > [22m[2mcart 1[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 1
+
+[90mstdout[2m | v/cart01.test.js[2m > [22m[2mcart 1[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 1
+
+[90mstdout[2m | v/cart01.test.js[2m > [22m[2mcart 1[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 1
+
+[90mstdout[2m | v/cart01.test.js[2m > [22m[2mcart 1[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 1
+
+[90mstdout[2m | v/cart01.test.js[2m > [22m[2mcart 1[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 1
+
+[90mstdout[2m | v/cart01.test.js[2m > [22m[2mcart 1[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 1
+
+[90mstdout[2m | v/cart01.test.js[2m > [22m[2mcart 1[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 1
+
+[90mstdout[2m | v/cart01.test.js[2m > [22m[2mcart 1[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 1
+
+[90mstdout[2m | v/cart01.test.js[2m > [22m[2mcart 1[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 1
+
+[90mstdout[2m | v/cart01.test.js[2m > [22m[2mcart 1[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 1
+
+[90mstdout[2m | v/cart01.test.js[2m > [22m[2mcart 1[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 1
+
+[90mstdout[2m | v/cart01.test.js[2m > [22m[2mcart 1[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 1
+
+[90mstdout[2m | v/cart17.test.js[2m > [22m[2mcart 17[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 17
+
+[90mstdout[2m | v/cart17.test.js[2m > [22m[2mcart 17[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 17
+
+[90mstdout[2m | v/cart17.test.js[2m > [22m[2mcart 17[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 17
+
+[90mstdout[2m | v/cart17.test.js[2m > [22m[2mcart 17[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 17
+
+[90mstdout[2m | v/cart17.test.js[2m > [22m[2mcart 17[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 17
+
+[90mstdout[2m | v/cart17.test.js[2m > [22m[2mcart 17[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 17
+
+[90mstdout[2m | v/cart17.test.js[2m > [22m[2mcart 17[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 17
+
+[90mstdout[2m | v/cart17.test.js[2m > [22m[2mcart 17[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 17
+
+[90mstdout[2m | v/cart17.test.js[2m > [22m[2mcart 17[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 17
+
+[90mstdout[2m | v/cart17.test.js[2m > [22m[2mcart 17[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 17
+
+[90mstdout[2m | v/cart17.test.js[2m > [22m[2mcart 17[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 17
+
+ [32m✓[39m v/cart17.test.js[2m > [22mcart 17[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart17.test.js[2m > [22mcart 17[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart17.test.js[2m > [22mcart 17[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart17.test.js[2m > [22mcart 17[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart17.test.js[2m > [22mcart 17[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [31m×[39m v/cart17.test.js[2m > [22mcart 17[2m > [22madds VAT to a basket of two[32m 4[2mms[22m[39m
+[31m   → expected { net: 100, gross: 100 } to deeply equal { net: 100, gross: 120 }[39m
+ [32m✓[39m v/cart17.test.js[2m > [22mcart 17[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart17.test.js[2m > [22mcart 17[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart17.test.js[2m > [22mcart 17[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart17.test.js[2m > [22mcart 17[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart17.test.js[2m > [22mcart 17[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart17.test.js[2m > [22mcart 17[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart01.test.js[2m > [22mcart 1[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart01.test.js[2m > [22mcart 1[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart01.test.js[2m > [22mcart 1[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart01.test.js[2m > [22mcart 1[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart01.test.js[2m > [22mcart 1[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart01.test.js[2m > [22mcart 1[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart01.test.js[2m > [22mcart 1[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart01.test.js[2m > [22mcart 1[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart01.test.js[2m > [22mcart 1[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart01.test.js[2m > [22mcart 1[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart01.test.js[2m > [22mcart 1[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart01.test.js[2m > [22mcart 1[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart02.test.js[2m > [22m[2mcart 2[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 2
+
+[90mstdout[2m | v/cart02.test.js[2m > [22m[2mcart 2[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 2
+
+[90mstdout[2m | v/cart02.test.js[2m > [22m[2mcart 2[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 2
+
+[90mstdout[2m | v/cart02.test.js[2m > [22m[2mcart 2[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 2
+
+[90mstdout[2m | v/cart02.test.js[2m > [22m[2mcart 2[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 2
+
+[90mstdout[2m | v/cart02.test.js[2m > [22m[2mcart 2[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 2
+
+[90mstdout[2m | v/cart02.test.js[2m > [22m[2mcart 2[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 2
+
+[90mstdout[2m | v/cart02.test.js[2m > [22m[2mcart 2[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 2
+
+[90mstdout[2m | v/cart02.test.js[2m > [22m[2mcart 2[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 2
+
+[90mstdout[2m | v/cart02.test.js[2m > [22m[2mcart 2[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 2
+
+[90mstdout[2m | v/cart02.test.js[2m > [22m[2mcart 2[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 2
+
+[90mstdout[2m | v/cart02.test.js[2m > [22m[2mcart 2[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 2
+
+[90mstdout[2m | v/cart03.test.js[2m > [22m[2mcart 3[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 3
+
+[90mstdout[2m | v/cart03.test.js[2m > [22m[2mcart 3[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 3
+
+[90mstdout[2m | v/cart03.test.js[2m > [22m[2mcart 3[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 3
+
+[90mstdout[2m | v/cart03.test.js[2m > [22m[2mcart 3[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 3
+
+[90mstdout[2m | v/cart03.test.js[2m > [22m[2mcart 3[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 3
+
+[90mstdout[2m | v/cart03.test.js[2m > [22m[2mcart 3[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 3
+
+[90mstdout[2m | v/cart03.test.js[2m > [22m[2mcart 3[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 3
+
+[90mstdout[2m | v/cart03.test.js[2m > [22m[2mcart 3[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 3
+
+[90mstdout[2m | v/cart03.test.js[2m > [22m[2mcart 3[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 3
+
+[90mstdout[2m | v/cart03.test.js[2m > [22m[2mcart 3[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 3
+
+[90mstdout[2m | v/cart03.test.js[2m > [22m[2mcart 3[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 3
+
+[90mstdout[2m | v/cart03.test.js[2m > [22m[2mcart 3[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 3
+
+ [32m✓[39m v/cart02.test.js[2m > [22mcart 2[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart02.test.js[2m > [22mcart 2[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart02.test.js[2m > [22mcart 2[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart02.test.js[2m > [22mcart 2[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart02.test.js[2m > [22mcart 2[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart02.test.js[2m > [22mcart 2[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart02.test.js[2m > [22mcart 2[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart02.test.js[2m > [22mcart 2[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart02.test.js[2m > [22mcart 2[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart02.test.js[2m > [22mcart 2[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart02.test.js[2m > [22mcart 2[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart02.test.js[2m > [22mcart 2[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart03.test.js[2m > [22mcart 3[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart03.test.js[2m > [22mcart 3[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart03.test.js[2m > [22mcart 3[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart03.test.js[2m > [22mcart 3[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart03.test.js[2m > [22mcart 3[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart03.test.js[2m > [22mcart 3[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart03.test.js[2m > [22mcart 3[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart03.test.js[2m > [22mcart 3[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart03.test.js[2m > [22mcart 3[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart03.test.js[2m > [22mcart 3[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart03.test.js[2m > [22mcart 3[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart03.test.js[2m > [22mcart 3[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart04.test.js[2m > [22m[2mcart 4[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 4
+
+[90mstdout[2m | v/cart04.test.js[2m > [22m[2mcart 4[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 4
+
+[90mstdout[2m | v/cart04.test.js[2m > [22m[2mcart 4[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 4
+
+[90mstdout[2m | v/cart04.test.js[2m > [22m[2mcart 4[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 4
+
+[90mstdout[2m | v/cart04.test.js[2m > [22m[2mcart 4[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 4
+
+[90mstdout[2m | v/cart04.test.js[2m > [22m[2mcart 4[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 4
+
+[90mstdout[2m | v/cart04.test.js[2m > [22m[2mcart 4[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 4
+
+[90mstdout[2m | v/cart04.test.js[2m > [22m[2mcart 4[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 4
+
+[90mstdout[2m | v/cart04.test.js[2m > [22m[2mcart 4[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 4
+
+[90mstdout[2m | v/cart04.test.js[2m > [22m[2mcart 4[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 4
+
+[90mstdout[2m | v/cart04.test.js[2m > [22m[2mcart 4[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 4
+
+[90mstdout[2m | v/cart04.test.js[2m > [22m[2mcart 4[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 4
+
+ [32m✓[39m v/cart04.test.js[2m > [22mcart 4[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart04.test.js[2m > [22mcart 4[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart04.test.js[2m > [22mcart 4[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart04.test.js[2m > [22mcart 4[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart04.test.js[2m > [22mcart 4[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart04.test.js[2m > [22mcart 4[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart04.test.js[2m > [22mcart 4[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart04.test.js[2m > [22mcart 4[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart04.test.js[2m > [22mcart 4[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart04.test.js[2m > [22mcart 4[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart04.test.js[2m > [22mcart 4[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart04.test.js[2m > [22mcart 4[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart05.test.js[2m > [22m[2mcart 5[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 5
+
+[90mstdout[2m | v/cart05.test.js[2m > [22m[2mcart 5[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 5
+
+[90mstdout[2m | v/cart05.test.js[2m > [22m[2mcart 5[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 5
+
+[90mstdout[2m | v/cart05.test.js[2m > [22m[2mcart 5[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 5
+
+[90mstdout[2m | v/cart05.test.js[2m > [22m[2mcart 5[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 5
+
+[90mstdout[2m | v/cart05.test.js[2m > [22m[2mcart 5[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 5
+
+[90mstdout[2m | v/cart05.test.js[2m > [22m[2mcart 5[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 5
+
+[90mstdout[2m | v/cart05.test.js[2m > [22m[2mcart 5[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 5
+
+[90mstdout[2m | v/cart05.test.js[2m > [22m[2mcart 5[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 5
+
+[90mstdout[2m | v/cart05.test.js[2m > [22m[2mcart 5[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 5
+
+[90mstdout[2m | v/cart05.test.js[2m > [22m[2mcart 5[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 5
+
+[90mstdout[2m | v/cart05.test.js[2m > [22m[2mcart 5[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 5
+
+ [32m✓[39m v/cart05.test.js[2m > [22mcart 5[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart05.test.js[2m > [22mcart 5[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart05.test.js[2m > [22mcart 5[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart05.test.js[2m > [22mcart 5[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart05.test.js[2m > [22mcart 5[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart05.test.js[2m > [22mcart 5[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart05.test.js[2m > [22mcart 5[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart05.test.js[2m > [22mcart 5[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart05.test.js[2m > [22mcart 5[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart05.test.js[2m > [22mcart 5[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart05.test.js[2m > [22mcart 5[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart05.test.js[2m > [22mcart 5[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart06.test.js[2m > [22m[2mcart 6[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 6
+
+[90mstdout[2m | v/cart06.test.js[2m > [22m[2mcart 6[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 6
+
+[90mstdout[2m | v/cart06.test.js[2m > [22m[2mcart 6[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 6
+
+[90mstdout[2m | v/cart06.test.js[2m > [22m[2mcart 6[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 6
+
+[90mstdout[2m | v/cart06.test.js[2m > [22m[2mcart 6[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 6
+
+[90mstdout[2m | v/cart06.test.js[2m > [22m[2mcart 6[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 6
+
+[90mstdout[2m | v/cart06.test.js[2m > [22m[2mcart 6[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 6
+
+[90mstdout[2m | v/cart06.test.js[2m > [22m[2mcart 6[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 6
+
+[90mstdout[2m | v/cart06.test.js[2m > [22m[2mcart 6[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 6
+
+[90mstdout[2m | v/cart06.test.js[2m > [22m[2mcart 6[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 6
+
+[90mstdout[2m | v/cart06.test.js[2m > [22m[2mcart 6[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 6
+
+[90mstdout[2m | v/cart06.test.js[2m > [22m[2mcart 6[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 6
+
+ [32m✓[39m v/cart06.test.js[2m > [22mcart 6[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart06.test.js[2m > [22mcart 6[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart06.test.js[2m > [22mcart 6[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart06.test.js[2m > [22mcart 6[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart06.test.js[2m > [22mcart 6[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart06.test.js[2m > [22mcart 6[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart06.test.js[2m > [22mcart 6[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart06.test.js[2m > [22mcart 6[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart06.test.js[2m > [22mcart 6[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart06.test.js[2m > [22mcart 6[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart06.test.js[2m > [22mcart 6[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart06.test.js[2m > [22mcart 6[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+[90mstdout[2m | v/cart09.test.js[2m > [22m[2mcart 9[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 9
+
+[90mstdout[2m | v/cart09.test.js[2m > [22m[2mcart 9[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 9
+
+[90mstdout[2m | v/cart09.test.js[2m > [22m[2mcart 9[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 9
+
+[90mstdout[2m | v/cart09.test.js[2m > [22m[2mcart 9[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 9
+
+[90mstdout[2m | v/cart09.test.js[2m > [22m[2mcart 9[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 9
+
+[90mstdout[2m | v/cart09.test.js[2m > [22m[2mcart 9[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 9
+
+[90mstdout[2m | v/cart09.test.js[2m > [22m[2mcart 9[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 9
+
+[90mstdout[2m | v/cart09.test.js[2m > [22m[2mcart 9[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 9
+
+[90mstdout[2m | v/cart09.test.js[2m > [22m[2mcart 9[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 9
+
+[90mstdout[2m | v/cart09.test.js[2m > [22m[2mcart 9[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 9
+
+[90mstdout[2m | v/cart09.test.js[2m > [22m[2mcart 9[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 9
+
+[90mstdout[2m | v/cart09.test.js[2m > [22m[2mcart 9[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 9
+
+[90mstdout[2m | v/cart07.test.js[2m > [22m[2mcart 7[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 7
+
+[90mstdout[2m | v/cart07.test.js[2m > [22m[2mcart 7[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 7
+
+[90mstdout[2m | v/cart07.test.js[2m > [22m[2mcart 7[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 7
+
+[90mstdout[2m | v/cart07.test.js[2m > [22m[2mcart 7[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 7
+
+[90mstdout[2m | v/cart07.test.js[2m > [22m[2mcart 7[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 7
+
+[90mstdout[2m | v/cart07.test.js[2m > [22m[2mcart 7[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 7
+
+[90mstdout[2m | v/cart07.test.js[2m > [22m[2mcart 7[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 7
+
+[90mstdout[2m | v/cart07.test.js[2m > [22m[2mcart 7[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 7
+
+[90mstdout[2m | v/cart07.test.js[2m > [22m[2mcart 7[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 7
+
+[90mstdout[2m | v/cart07.test.js[2m > [22m[2mcart 7[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 7
+
+[90mstdout[2m | v/cart07.test.js[2m > [22m[2mcart 7[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 7
+
+[90mstdout[2m | v/cart07.test.js[2m > [22m[2mcart 7[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 7
+
+[90mstdout[2m | v/cart08.test.js[2m > [22m[2mcart 8[2m > [22m[2mprices line 0 without an error
+[22m[39mpricing line 0 of cart 8
+
+[90mstdout[2m | v/cart08.test.js[2m > [22m[2mcart 8[2m > [22m[2mprices line 1 without an error
+[22m[39mpricing line 1 of cart 8
+
+[90mstdout[2m | v/cart08.test.js[2m > [22m[2mcart 8[2m > [22m[2mprices line 2 without an error
+[22m[39mpricing line 2 of cart 8
+
+[90mstdout[2m | v/cart08.test.js[2m > [22m[2mcart 8[2m > [22m[2mprices line 3 without an error
+[22m[39mpricing line 3 of cart 8
+
+[90mstdout[2m | v/cart08.test.js[2m > [22m[2mcart 8[2m > [22m[2mprices line 4 without an error
+[22m[39mpricing line 4 of cart 8
+
+[90mstdout[2m | v/cart08.test.js[2m > [22m[2mcart 8[2m > [22m[2mprices line 5 without an error
+[22m[39mpricing line 5 of cart 8
+
+[90mstdout[2m | v/cart08.test.js[2m > [22m[2mcart 8[2m > [22m[2mprices line 6 without an error
+[22m[39mpricing line 6 of cart 8
+
+[90mstdout[2m | v/cart08.test.js[2m > [22m[2mcart 8[2m > [22m[2mprices line 7 without an error
+[22m[39mpricing line 7 of cart 8
+
+[90mstdout[2m | v/cart08.test.js[2m > [22m[2mcart 8[2m > [22m[2mprices line 8 without an error
+[22m[39mpricing line 8 of cart 8
+
+[90mstdout[2m | v/cart08.test.js[2m > [22m[2mcart 8[2m > [22m[2mprices line 9 without an error
+[22m[39mpricing line 9 of cart 8
+
+[90mstdout[2m | v/cart08.test.js[2m > [22m[2mcart 8[2m > [22m[2mprices line 10 without an error
+[22m[39mpricing line 10 of cart 8
+
+[90mstdout[2m | v/cart08.test.js[2m > [22m[2mcart 8[2m > [22m[2mprices line 11 without an error
+[22m[39mpricing line 11 of cart 8
+
+ [32m✓[39m v/cart09.test.js[2m > [22mcart 9[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart09.test.js[2m > [22mcart 9[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart09.test.js[2m > [22mcart 9[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart09.test.js[2m > [22mcart 9[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart09.test.js[2m > [22mcart 9[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart09.test.js[2m > [22mcart 9[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart09.test.js[2m > [22mcart 9[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart09.test.js[2m > [22mcart 9[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart09.test.js[2m > [22mcart 9[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart09.test.js[2m > [22mcart 9[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart09.test.js[2m > [22mcart 9[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart09.test.js[2m > [22mcart 9[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart07.test.js[2m > [22mcart 7[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart07.test.js[2m > [22mcart 7[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart07.test.js[2m > [22mcart 7[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart07.test.js[2m > [22mcart 7[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart07.test.js[2m > [22mcart 7[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart07.test.js[2m > [22mcart 7[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart07.test.js[2m > [22mcart 7[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart07.test.js[2m > [22mcart 7[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart07.test.js[2m > [22mcart 7[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart07.test.js[2m > [22mcart 7[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart07.test.js[2m > [22mcart 7[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart07.test.js[2m > [22mcart 7[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart08.test.js[2m > [22mcart 8[2m > [22mprices line 0 without an error[32m 1[2mms[22m[39m
+ [32m✓[39m v/cart08.test.js[2m > [22mcart 8[2m > [22mprices line 1 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart08.test.js[2m > [22mcart 8[2m > [22mprices line 2 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart08.test.js[2m > [22mcart 8[2m > [22mprices line 3 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart08.test.js[2m > [22mcart 8[2m > [22mprices line 4 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart08.test.js[2m > [22mcart 8[2m > [22mprices line 5 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart08.test.js[2m > [22mcart 8[2m > [22mprices line 6 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart08.test.js[2m > [22mcart 8[2m > [22mprices line 7 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart08.test.js[2m > [22mcart 8[2m > [22mprices line 8 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart08.test.js[2m > [22mcart 8[2m > [22mprices line 9 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart08.test.js[2m > [22mcart 8[2m > [22mprices line 10 without an error[32m 0[2mms[22m[39m
+ [32m✓[39m v/cart08.test.js[2m > [22mcart 8[2m > [22mprices line 11 without an error[32m 0[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m v/cart17.test.js[2m > [22mcart 17[2m > [22madds VAT to a basket of two
+[31m[1mAssertionError[22m: expected { net: 100, gross: 100 } to deeply equal { net: 100, gross: 120 }[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "gross": 120,[39m
+[31m+   "gross": 100,[39m
+[2m    "net": 100,[22m
+[2m  }[22m
+
+[36m [2m❯[22m v/cart17.test.js:[2m24:38[22m[39m
+    [90m 22|[39m   })[33m;[39m
+    [90m 23|[39m   [34mit[39m([32m"adds VAT to a basket of two"[39m[33m,[39m () [33m=>[39m {
+    [90m 24|[39m     [34mexpect[39m({ net[33m:[39m [34m100[39m[33m,[39m gross[33m:[39m [34m100[39m })[33m.[39m[34mtoEqual[39m({ net[33m:[39m [34m100[39m[33m,[39m gross[33m:[39m [34m120[39m })[33m;[39m
+    [90m   |[39m                                      [31m^[39m
+    [90m 25|[39m   })[33m;[39m
+    [90m 26|[39m   [34mit[39m([32m"prices line 6 without an error"[39m[33m,[39m () [33m=>[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m39 passed[39m[22m[90m (40)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m479 passed[39m[22m[90m (480)[39m
+[2m   Start at [22m 15:19:47
+[2m   Duration [22m 2.16s[2m (transform 57%, import 38%, worker 3%, tests 1%)[22m
+
+[2m    Isolate [22m [33m40 workers spawned[39m[2m · ~443ms startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~599ms faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+

@@ -503,3 +503,7 @@ _Avoid_: Fingerprint, WebAuthn key, security key (one place a Passkey may live)
 **Backup**:
 An encrypted copy of AI Office's whole database, made daily, kept where the Owner chooses, and shown to restore.
 _Avoid_: Dump, export (a configuration export is something else)
+
+**Doctor**:
+The command that checks an AI Office installation and says how to fix what is wrong. It repairs nothing.
+_Avoid_: Health check (the server has one of its own), diagnostics

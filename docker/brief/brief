@@ -1,0 +1,12 @@
+#!/bin/sh
+# Brief Output (PRD FR-778, ADR 0045): `brief -c '<command>'` runs a command
+# and prints what matters of its output. See brief.ts, beside this.
+#
+# NODE_OPTIONS is the command's, not brief's: with one this Node refuses,
+# brief would not start, and the command would never run.
+if [ -n "${NODE_OPTIONS+set}" ]; then
+  BRIEF_NODE_OPTIONS=$NODE_OPTIONS
+  export BRIEF_NODE_OPTIONS
+  unset NODE_OPTIONS
+fi
+exec /usr/local/bin/node /opt/brief/brief.ts "$@"

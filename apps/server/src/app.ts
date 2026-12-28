@@ -1975,6 +1975,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerQualityRoutes(app, {
     floors: stores.floors,
     quality: stores.quality,
+    briefOutput: stores.briefOutput,
     explorations: stores.explorations,
     lookBack: options.lookBack,
     rescore: options.rescore,
@@ -2074,6 +2075,14 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         agents: stores.agents,
         update: (floorId, agentId, changes) =>
           agents.update(floorId, agentId, changes),
+        updateFloor: (floorId, update) =>
+          createFloors({
+            store: stores.floors,
+            github: options.github,
+            events,
+            agents: stores.agents,
+            now,
+          }).updateSettings(floorId, update),
         roles: stores.roles,
         github: options.github ?? createLiveGitHub(),
         events,

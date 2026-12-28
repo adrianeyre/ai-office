@@ -70,7 +70,9 @@ export const readGlossary = async (
  * measured in points: "performance" and "points" are avoided only as names
  * for the Scorecard and a Size. A Role is told never to deploy or publish
  * anything, and a page is published: "deploy", "publish" and "ship" are
- * avoided only as names for a Release.
+ * avoided only as names for a Release. A report has a summary and a table
+ * has columns: "summary" and "column" are avoided only as names for a Brief
+ * Output and a Work State.
  */
 const everydayWords = new Set([
   "run",
@@ -84,6 +86,8 @@ const everydayWords = new Set([
   "deploy",
   "publish",
   "ship",
+  "summary",
+  "column",
 ]);
 
 /**

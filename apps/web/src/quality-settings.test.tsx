@@ -1,5 +1,7 @@
 import {
   defaultFloorSettings,
+  noBriefOutputTotals,
+  type BriefOutputTotals,
   type Floor,
   type FlakyTest,
   type FlakyTests,
@@ -15,6 +17,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { eventSources } from "./event-stream.ts";
 import { FlakyTestsCard } from "./flaky-tests-card.tsx";
 import {
+  BriefOutputCard,
   ExploratoryQaCard,
   RegressionBudgetsCard,
   TestStrengthCard,
@@ -51,6 +54,7 @@ interface Server {
   readonly speedMeasured?: number;
   readonly flaky?: FlakyTests;
   readonly past?: PastRisks | Response;
+  readonly brief?: BriefOutputTotals;
   readonly refuse?: string;
 }
 
@@ -94,6 +98,9 @@ const show = (floor: Floor, server: Server, children: ReactNode) => {
       if (url.endsWith("/regression-budgets")) {
         return answer({ speedMeasured: server.speedMeasured ?? 0 });
       }
+      if (url.endsWith("/brief-output")) {
+        return answer(server.brief ?? noBriefOutputTotals);
+      }
       if (url.endsWith("/flaky-tests")) {
         return answer(server.flaky ?? { read: "not_read", tests: [] });
       }
@@ -132,6 +139,42 @@ afterEach(() => {
 });
 
 const patched = "/api/floors/web-shop";
+
+describe("the Brief Output card (its PRD, FR-786)", () => {
+  it("is off at first, says nothing has been shortened, and turns it on", async () => {
+    const floor = floorOf();
+    const sent = show(floor, {}, <BriefOutputCard floor={floor} />);
+    const box = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Shorten what long commands print",
+    });
+    expect(box.checked).toBe(false);
+    await screen.findByText("It has not shortened anything on this Floor yet.");
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole("button", { name: /save/i }));
+    expect(sent).toEqual([[patched, { briefOutput: true }]]);
+  });
+
+  it("says about how much it saved, and how often the whole output was opened or the command run again", async () => {
+    const floor = floorOf({ briefOutput: true });
+    show(
+      floor,
+      {
+        brief: {
+          shortened: 12,
+          tokensSaved: 65_000,
+          opened: 1,
+          runAgain: 0,
+          since: at,
+        },
+      },
+      <BriefOutputCard floor={floor} />,
+    );
+    await screen.findByText(
+      "Since 26 Dec 2026 it saved about 65,000 tokens, by shortening 12 outputs. Agents opened the whole output once, and ran a command again without it no times.",
+    );
+    expect(screen.getByRole<HTMLInputElement>("checkbox").checked).toBe(true);
+  });
+});
 
 describe("the Test Strength card", () => {
   it("says what the Floor lacks, and offers nothing but Off without it", async () => {

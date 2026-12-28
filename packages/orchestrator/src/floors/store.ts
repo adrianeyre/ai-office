@@ -155,6 +155,7 @@ const toRecord = (row: FloorRow): FloorRecord => ({
   testCommand: row.testCommand,
   previewCommand: row.previewCommand,
   previewPort: row.previewPort,
+  briefOutput: row.briefOutput,
   mergePolicy:
     mergePolicies.find((policy) => policy === row.mergePolicy) ?? "send_to_me",
   roundCap: row.roundCap,
