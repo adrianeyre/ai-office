@@ -42,7 +42,7 @@ AI Office makes the whole system visible, bounded and controllable, and makes it
 - **Cross-repository issues.** An issue belongs to one Floor; related work in another repository is a separate issue linked by reference. [Later features](./later-features.md) plans Batches that link such issues.
 - **Signed commits** (see [ADR 0002](../architectural-decision-record/0002-github-app-acts-commits-authored-as-owner.md)).
 - **The 3D office on phones.** Phones get a 2D view (§7).
-- **Acting on Notices from outside AI Office.** Connections are outbound only (§6.17). A Slack message or an email links back to AI Office; nothing can be approved, merged or resumed from it.
+- **Approving from outside AI Office.** Nothing can be approved, merged, deployed or resumed except by a signed-in Owner. A Slack message or an email only links back to AI Office. From [Telegram](./telegram.md), or on [a call AI Office places](./texts-and-calls.md), the Owner may ask for status or work and answer questions ([ADR 0042](../architectural-decision-record/0042-the-owner-may-answer-from-outside-and-approve-only-signed-in.md)); neither is built yet.
 - **Agents touching repositories that are not Floors.**
 - **Agents operating live business systems.** An Online store Floor works on its store's repository (theme, product data, copy), not in the store's admin, ad platforms or customer email. AI Office itself may start a repository's own deployment workflow, with the Owner approving production ([Deployments](./deployments.md), [ADR 0031](../architectural-decision-record/0031-ai-office-starts-the-repositorys-own-deployment-workflow.md)).
 - **Acting on issues from anyone but the Owner.** Issue text is untrusted input. An issue by another author is never picked up unless the Owner applies the `ai-office` label personally.
@@ -543,7 +543,7 @@ The AI Gateway is built into AI Office ([ADR 0001](../architectural-decision-rec
   - **Never sent:** credentials, code, diffs, request or response bodies, memory or issue bodies.
   - **Detail level:** each Connection has one. "Links only" sends kinds, counts and links. "Titles and summaries" (the default) also sends issue and pull request titles and Notice summaries.
   - **Model input:** Digests and reports are written from structured data (titles, outcomes, counts), not from issue text.
-  - **Outbound only:** nothing that comes back from a Connection is acted on.
+  - **Outbound only:** nothing that comes back from a Connection is acted on, except from the Owner's Linked Chat and on calls AI Office places, once they are built, and never as an approval ([ADR 0042](../architectural-decision-record/0042-the-owner-may-answer-from-outside-and-approve-only-signed-in.md)).
 - **FR-96 (in 3D):** the Communications Agent sits at the lobby reception desk. When something is sent it drops an envelope into an out-tray. A failing Connection shows a red marker on its desk. As with every animation, delivery never waits for it.
 
 ### 6.18 Floor Templates and Roles
@@ -739,7 +739,8 @@ Each phase is useful on its own and complete when its exit criteria pass.
 | **19. Later features** | [Later features](./later-features.md), each with its own PRD before it is built. Releases and passkeys are not built. Seven are, each with its own PRD: [security alerts](./security-alerts.md), the [request inbox](./request-inbox.md) ([ADR 0029](../architectural-decision-record/0029-the-owner-adopts-other-peoples-issues-in-their-own-words.md)), [Office search](./office-search.md), [Reviewer trials](./reviewer-trials.md), the [duplicate check at triage](./duplicate-check.md), [Skill history and updates](./skill-history.md), and [Joint Batches](./joint-batches.md) across repositories ([ADR 0028](../architectural-decision-record/0028-a-joint-batch-links-one-batch-per-floor.md)) | Set in each PRD |
 | **20. Safer merges and production** | Wave 1, each with its own PRD: the [Manager Screen](./manager-screen.md), [Test Strength](./test-strength.md), [Risk Score](./risk-score.md), [Deployments](./deployments.md), [Production Watch](./production-watch.md) and [Coder Trials](./coder-trials.md) | §5 scenarios of each PRD pass |
 | **21. Waves 2 to 4** | [Fourteen later features](./later-features-waves-2-to-4.md), agreed in outline, each with its own PRD before it is built. Seven have theirs: [Model recommendations](./model-recommendations.md), the [Bottleneck Report](./bottleneck-report.md), the [Code Map](./code-map.md), [Competing Attempts](./competing-attempts.md), [Dependency Upkeep](./dependency-upkeep.md), [Migration Campaigns](./migration-campaigns.md) and [remote sandbox runners](./remote-runners.md) | §5 scenarios of each PRD pass |
-| **22. Future** | Agents operating live business systems (store admin, ads, customer email), creating repositories from a template, two-way Connections (acting on Notices from Slack or email), multiple users, signed commits, 3D on phones | — |
+| **22. Reaching the Owner** | In this order, each with its own PRD: [Doctor](./doctor.md), [Paid Features](./paid-features.md), [Telegram](./telegram.md), [Texts and calls](./texts-and-calls.md), [Dictation](./dictation.md), [Webhook Hooks](./webhook-hooks.md) and [Skill Proposals](./skill-proposals.md) | §5 scenarios of each PRD pass |
+| **23. Future** | Agents operating live business systems (store admin, ads, customer email), creating repositories from a template, approving from outside AI Office, multiple users, signed commits, 3D on phones | — |
 
 ## 11. Risks
 
@@ -789,7 +790,7 @@ Settled during design review (2026-10-08):
   - Notification channels: Slack, email (SMTP), generic webhooks, and phone push through ntfy or Pushover.
   - Publishing destinations: Confluence, Notion and Google Sheets, Docs, Slides, Drive and Calendar.
   - Templated messages, with optional Digests written by a model.
-  - Outbound only. Two-way Connections are future work.
+  - Outbound only at first. On 2026-12-28 the Owner agreed to take answers and requests, never approvals, from Telegram and on calls AI Office places ([ADR 0042](../architectural-decision-record/0042-the-owner-may-answer-from-outside-and-approve-only-signed-in.md)).
 - **Review and merge:**
   - Review Loop with blocking vs nit; Round Cap 10 by default (1 to 100); stall detection, which a Floor can turn off.
   - Reviewers make model calls without a sandbox. QA, coder, docs and designer Agents work in Sandcastle sandboxes on named branches that AI Office pushes.

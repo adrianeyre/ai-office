@@ -30,7 +30,7 @@ From the [outline](./later-features-waves-2-to-4.md): it covers decisions, the M
 ## 4. Non-goals
 
 - **Settings on the phone.**
-- **Deciding from an email, a chat message or a notification.** Each only links here.
+- **Deciding from an email, a chat message or a notification.** Each only links here. Since then, [ADR 0042](../architectural-decision-record/0042-the-owner-may-answer-from-outside-and-approve-only-signed-in.md) lets the Owner answer questions, but not approve, from Telegram and on calls AI Office places.
 - **An app to install, or push notifications of its own.**
 - **Reading a whole diff on the phone.**
 
@@ -52,7 +52,7 @@ From the [outline](./later-features-waves-2-to-4.md): it covers decisions, the M
 - **FR-530 (a larger screen):** on a phone, merging a pull request that is over the Floor's changed-lines limit or changes an Owner-only Path is not offered. The page says that it needs a larger screen, and which rule says so. When the pull request's files cannot be read, it says that too, and merging is not offered.
 - **FR-531 (everything else):** approving a Plan, answering, sending back and every other merge work at 360 px wide without sideways scrolling, with targets of at least 44 px.
 - **FR-532 (progress):** the Manager Screen's **Check on progress** and what is under way work on the phone as they do elsewhere.
-- **FR-533 (only here):** deciding is done only by a signed-in Owner in AI Office. No link decides anything by being opened, and Connections take nothing in.
+- **FR-533 (only here):** deciding is done only by a signed-in Owner in AI Office. No link decides anything by being opened, and Connections take nothing in, but for the answers ADR 0042 allows.
 
 FR-530 is about what fits on a screen, not about who may merge. The merge itself is held by the same rules on every screen.
 

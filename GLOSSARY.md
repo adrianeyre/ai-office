@@ -198,6 +198,10 @@ _Avoid_: Command, macro, plugin, prompt
 A Skill AI Office brings to every Floor, such as `/grilling` or `/pr`: some start a Grilling Session, the rest load their instructions into the Manager chat. Most are adapted from Matt Pocock's skills.
 _Avoid_: System skill, default skill
 
+**Skill Proposal**:
+A new or changed repository Skill that the Manager suggests because Agents did the same steps successfully on several issues. No Agent gets it until the Owner approves it.
+_Avoid_: Learned skill, suggestion
+
 **Sweep**:
 A Built-in Skill that audits a Floor's repository for one kind of upkeep, such as low-value tests, code health, CI or code worth sharing, and files what it finds as issues that no Agent works until the Owner hands them over.
 _Avoid_: Audit, scan, health check
@@ -297,8 +301,20 @@ The one office-wide Agent, at the lobby reception desk, that tells the Owner out
 _Avoid_: Notifier, messenger, bot
 
 **Connection**:
-An outbound integration the Owner sets up for the Communications Agent. It is either a notification channel (Slack, email, webhook, phone push) or a publishing destination (Confluence, Notion, Google Sheets, Docs, Slides, Drive or Calendar). Connections never act on anything sent back. A service whose tools Agents use is an MCP Server.
+An outbound integration the Owner sets up for the Communications Agent. It is either a notification channel (Slack, email, webhook, phone push) or a publishing destination (Confluence, Notion, Google Sheets, Docs, Slides, Drive or Calendar). Connections never act on anything sent back, except from a Linked Chat or on a call AI Office placed. A service whose tools Agents use is an MCP Server.
 _Avoid_: Integration, channel, plugin
+
+**Linked Chat**:
+The Owner's private chat with their own Telegram bot, tied to one account by a code made while signed in. The Owner can ask for status or work there and give Outside Answers.
+_Avoid_: Channel, pairing, bot
+
+**Outside Answer**:
+The Owner's answer to a waiting question, given in the Linked Chat or on a call AI Office placed. It counts as if given in AI Office, and is never an approval.
+_Avoid_: Remote approval, reply
+
+**Phone PIN**:
+The six digits the Owner enters on a call from AI Office before it says anything about the work. It is not an Owner password and signs in to nothing.
+_Avoid_: Passcode, password
 
 **Digest**:
 A periodic summary that a Connection sends of what happened since the last one, instead of or as well as individual messages.
@@ -325,6 +341,10 @@ _Avoid_: Budget, quota, spend limit
 **Spend Cap**:
 A daily or monthly limit in money on requests to AI Accounts billed by use, for the Office or one Floor. Subscriptions never count.
 _Avoid_: Budget, billing limit
+
+**Paid Feature**:
+An optional feature that can cost money, such as Texts or Dictation, with its own switch, off at first, and its own monthly limit.
+_Avoid_: Add-on, premium feature
 
 **Headroom Check**:
 The check, before an issue's first work starts, that its Token Caps can probably finish it and an AI Account is available to serve it.

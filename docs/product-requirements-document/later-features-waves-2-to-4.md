@@ -14,7 +14,7 @@ Each entry has what is **settled** with the Owner and what is still **open**. Th
 
 **These hold for every feature here:**
 
-- AI Office keeps one Owner, and decisions are made in AI Office, not from outside it.
+- AI Office keeps one Owner, and approvals are made in AI Office, not from outside it. [ADR 0042](../architectural-decision-record/0042-the-owner-may-answer-from-outside-and-approve-only-signed-in.md) later let questions be answered from outside.
 - Extra token use is chosen per Floor, within its Token Caps and Spend Caps.
 - The Owner approves every production Deployment, rollback, flag change and dependency upgrade.
 - No Agent holds a production credential.
