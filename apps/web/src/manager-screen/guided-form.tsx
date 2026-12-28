@@ -18,7 +18,7 @@ import {
   type StartSummary,
 } from "@ai-office/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode, type RefObject } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -164,6 +164,7 @@ export function Questions({
 
 /** A box for the Owner's own words. */
 export function TextQuestion({
+  box,
   labelledBy,
   describedBy,
   value,
@@ -171,6 +172,8 @@ export function TextQuestion({
   rows = 4,
   maxLength = maxStartText,
 }: {
+  /** The box itself, for what puts words in it. */
+  box?: RefObject<HTMLTextAreaElement | null>;
   labelledBy: string;
   describedBy: string;
   value: string;
@@ -180,6 +183,7 @@ export function TextQuestion({
 }) {
   return (
     <textarea
+      ref={box}
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       rows={rows}

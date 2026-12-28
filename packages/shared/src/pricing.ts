@@ -20,6 +20,12 @@ export const modelPriceSchema = z.strictObject({
   cacheWrite: dollars,
   /** Tokens read from the prompt cache. */
   cacheRead: dollars,
+  /**
+   * US dollars a minute of audio, for a Model that turns speech into text
+   * and is billed by the minute (Dictation PRD, FR-743): its tokens then
+   * cost nothing. Absent or null for one billed by tokens.
+   */
+  audioMinute: dollars.nullable().optional(),
 });
 export type ModelPrice = z.infer<typeof modelPriceSchema>;
 

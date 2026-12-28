@@ -7,7 +7,8 @@ import { z } from "zod";
 
 /**
  * The Gateway's endpoints, as requests are recorded against them:
- * `systemone` is the Decision Model's (FR-17), Jev's typed questions.
+ * `systemone` is the Decision Model's (FR-17), Jev's typed questions, and
+ * `transcriptions` turns speech into text (Dictation PRD, FR-742).
  */
 export const gatewayEndpoints = [
   "messages",
@@ -16,6 +17,7 @@ export const gatewayEndpoints = [
   "responses",
   "responses_compact",
   "systemone",
+  "transcriptions",
 ] as const;
 export type GatewayEndpointName = (typeof gatewayEndpoints)[number];
 
@@ -54,6 +56,11 @@ export const gatewayRequestSummarySchema = z.object({
    * cache warm (FR-39), on behalf of the Agent it names.
    */
   keepAlive: z.boolean(),
+  /**
+   * How many seconds of audio it turned into text (Dictation PRD, FR-743);
+   * null for any other request.
+   */
+  audioSeconds: z.number().nullable().optional(),
 });
 export type GatewayRequestSummary = z.infer<typeof gatewayRequestSummarySchema>;
 

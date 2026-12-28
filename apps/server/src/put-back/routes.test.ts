@@ -21,6 +21,7 @@ import {
   comboUpdateSchema,
   currencySettingsSchema,
   decisionModelSettingsSchema,
+  dictationSettingsSchema,
   dependencyUpkeepSettingsSchema,
   floorSettingsSchema,
   gatewayRetrySettingsSchema,
@@ -293,6 +294,7 @@ const edits: Readonly<
     model: "typesafe/jev-1.13",
     summaries: true,
   }),
+  dictation: put("/api/office/dictation", { model: "whisper-1" }, ["model"]),
   ownerProfile: put("/api/office/profile", {
     forename: "Ada",
     surname: "Lovelace",
@@ -704,6 +706,7 @@ const fieldsOf: Partial<Record<PutBackPage, readonly string[]>> = {
   retention: Object.keys(retentionSettingsSchema.shape),
   promptBudget: Object.keys(promptBudgetSettingsSchema.shape),
   decisionModel: Object.keys(decisionModelSettingsSchema.shape),
+  dictation: Object.keys(dictationSettingsSchema.shape),
   ownerProfile: Object.keys(ownerProfileSchema.shape),
   watchdog: Object.keys(watchdogSettingsSchema.shape),
   currency: Object.keys(currencySettingsSchema.shape),
@@ -760,6 +763,8 @@ const notPutBack: readonly string[] = [
   "PUT /api/gateway-keys/:keyId/profile",
   "PUT /api/google/client",
   "PUT /api/office/backups/settings",
+  // Unsupported: turning one on can cost money.
+  "PUT /api/office/paid-features/:feature",
   "PUT /api/floors/:floorId/service-tokens/:service",
   // Unsupported: what the Owner's accounts elsewhere are opened to.
   "PATCH /api/mcp-servers/:serverId",

@@ -35,6 +35,7 @@ const toolKey: GatewayKey = {
   tokenCaps: { daily: null, monthly: null },
   aiProviders: null,
   browserAccess: { mode: "off" },
+  transcription: false,
 };
 
 const agentKey: GatewayKey = {
@@ -587,6 +588,56 @@ describe("API Key Management", () => {
     await userEvent.click(codex.getByRole("button", { name: "Disable Codex" }));
     await codex.findByText("Disabled");
     expect(sent.at(-1)?.body).toEqual({ enabled: false });
+  });
+
+  it("asks for the current password before a key may turn speech into text, and before enabling one that may", async () => {
+    const { sent } = stubServer();
+    renderPage();
+    const codex = await keyCard("Codex");
+    const form = within(codex.getByRole("form", { name: "Codex's settings" }));
+    const allow = form.getByLabelText("May turn speech into text");
+    await userEvent.click(allow);
+    const save = form.getByRole("button", { name: "Save Codex" });
+    await userEvent.click(save);
+    expect((await form.findByRole("alert")).textContent).toBe(
+      "Enter your current password.",
+    );
+    expect(sent).toEqual([]);
+    await userEvent.type(
+      form.getByLabelText("Your current password"),
+      "Tr0ub4dor&3x",
+    );
+    await userEvent.click(save);
+    expect(await form.findByRole("status")).toBeDefined();
+
+    await userEvent.click(codex.getByRole("button", { name: "Disable Codex" }));
+    await codex.findByText("Disabled");
+    await userEvent.click(codex.getByRole("button", { name: "Enable Codex" }));
+    const confirm = within(codex.getByRole("form", { name: "Enable Codex" }));
+    expect(
+      confirm.getByText("Enabled, Codex may turn speech into text again."),
+    ).toBeDefined();
+    await userEvent.type(
+      confirm.getByLabelText("Your current password"),
+      "Tr0ub4dor&3x",
+    );
+    await userEvent.click(
+      confirm.getByRole("button", { name: "Yes, enable Codex" }),
+    );
+    await codex.findByRole("button", { name: "Disable Codex" });
+
+    // Taking it away asks for nothing.
+    await userEvent.click(allow);
+    expect(form.queryByLabelText("Your current password")).toBeNull();
+    await userEvent.click(save);
+    await vi.waitFor(() => {
+      expect(sent.map(({ body }) => body)).toEqual([
+        { transcription: true, currentPassword: "Tr0ub4dor&3x" },
+        { enabled: false },
+        { enabled: true, currentPassword: "Tr0ub4dor&3x" },
+        { transcription: false },
+      ]);
+    });
   });
 
   it("tells a session begun with an API key it cannot let a key sign in", async () => {

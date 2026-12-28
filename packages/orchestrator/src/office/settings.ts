@@ -38,6 +38,7 @@ import {
   type HeadroomSettings,
   type ComboSettings,
   type DecisionModelSettings,
+  type DictationSettings,
   retentionRules,
   type GatewayRetrySettings,
   type GitIdentity,
@@ -163,6 +164,9 @@ export interface OfficeSettingsStore {
   /** The Decision Model's settings; each unset one absent. */
   decisionModel(): Promise<Partial<DecisionModelSettings>>;
   setDecisionModel(settings: DecisionModelSettings, at: Date): Promise<void>;
+  /** The Model that turns speech into text (FR-744); null for none. */
+  dictationModel(): Promise<string | null>;
+  setDictationModel(model: string | null, at: Date): Promise<void>;
   /** The retention periods set in the admin; each unset one absent. */
   retention(): Promise<Partial<RetentionSettings>>;
   setRetention(settings: RetentionSettings, at: Date): Promise<void>;
@@ -227,6 +231,7 @@ export function memoryOfficeSettingsStore(): OfficeSettingsStore {
   let keepAlive: Partial<PromptCacheKeepAliveSettings> = {};
   let outboundProxy: StoredOutboundProxy | undefined;
   let decisionModel: Partial<DecisionModelSettings> = {};
+  let dictationModel: string | null = null;
   let retention: Partial<RetentionSettings> = {};
   let previews: Partial<PreviewSettings> = {};
   let budget: Partial<PromptBudgetSettings> = {};
@@ -316,6 +321,11 @@ export function memoryOfficeSettingsStore(): OfficeSettingsStore {
     decisionModel: () => Promise.resolve({ ...decisionModel }),
     setDecisionModel(settings) {
       decisionModel = { ...settings };
+      return Promise.resolve();
+    },
+    dictationModel: () => Promise.resolve(dictationModel),
+    setDictationModel(model) {
+      dictationModel = model;
       return Promise.resolve();
     },
     retention: () => Promise.resolve({ ...retention }),
@@ -757,6 +767,20 @@ export function databaseOfficeSettingsStore(db: Database): OfficeSettingsStore {
         .values({ id: 1, ...values })
         .onConflictDoUpdate({ target: officeSettings.id, set: values });
     },
+    async dictationModel() {
+      const [row] = await db
+        .select({ model: officeSettings.dictationModel })
+        .from(officeSettings)
+        .where(eq(officeSettings.id, 1));
+      return row?.model ?? null;
+    },
+    async setDictationModel(model, at) {
+      const values = { dictationModel: model, updatedAt: at };
+      await db
+        .insert(officeSettings)
+        .values({ id: 1, ...values })
+        .onConflictDoUpdate({ target: officeSettings.id, set: values });
+    },
     async retention() {
       const [row] = await db
         .select({
@@ -1082,6 +1106,9 @@ export interface OfficeSettings {
   setDecisionModelSettings(
     settings: DecisionModelSettings,
   ): Promise<DecisionModelSettings>;
+  /** The Model Dictation uses (its PRD, FR-744): none until the Owner's. */
+  dictationSettings(): Promise<DictationSettings>;
+  setDictationSettings(settings: DictationSettings): Promise<DictationSettings>;
   /**
    * How long records are kept (PRD §7): bodies 7 days, requests' records
    * 90 and the Activity Feed a year, until set.
@@ -1585,6 +1612,23 @@ export function createOfficeSettings(options: {
         );
       }
       return { ...settings };
+    },
+
+    async dictationSettings() {
+      return { model: await store.dictationModel() };
+    },
+
+    async setDictationSettings({ model }) {
+      const current = await store.dictationModel();
+      await store.setDictationModel(model, now());
+      if (current !== model) {
+        await events.publish(
+          configChanged({ scope: "office" }, [
+            settingChange("dictation.model", current, model),
+          ]),
+        );
+      }
+      return { model };
     },
 
     async outboundProxy() {

@@ -147,6 +147,7 @@ const endpointLabel: Record<GatewayEndpointName, string> = {
   chat_completions: "Chat Completions",
   responses: "Responses",
   responses_compact: "Responses compact",
+  transcriptions: "Speech into text",
   systemone: "Decisions (Jev)",
 };
 
@@ -521,6 +522,11 @@ export function GatewayRequestsPage({
                   <td className="py-2 pr-4 tabular-nums">
                     {formatNumber(request.inputTokens)} /{" "}
                     {formatNumber(request.outputTokens)}
+                    {typeof request.audioSeconds === "number" && (
+                      <span className="block text-xs text-muted-foreground">
+                        {Math.round(request.audioSeconds)} s of audio
+                      </span>
+                    )}
                   </td>
                   <td className="py-2 pr-4 tabular-nums">
                     {formatCost(request.estimatedCostUsd, money)}
@@ -641,6 +647,14 @@ export function GatewayRequestPage({ requestId }: { requestId: number }) {
             <Field label="Output tokens">
               {formatNumber(request.outputTokens)}
             </Field>
+            {typeof request.audioSeconds === "number" && (
+              <Field label="Length of the audio">
+                {request.audioSeconds.toLocaleString("en-GB", {
+                  maximumFractionDigits: 1,
+                })}{" "}
+                seconds
+              </Field>
+            )}
             <Field label="Cache read / write">
               {formatNumber(request.cacheReadInputTokens)} /{" "}
               {formatNumber(request.cacheCreationInputTokens)}

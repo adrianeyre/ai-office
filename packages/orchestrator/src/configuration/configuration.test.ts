@@ -162,6 +162,7 @@ async function configure(source: Office): Promise<void> {
   await settings.setRequestBodiesSettings({ store: false });
   // Capacity and forecasts PRD, FR-235.
   await settings.setHeadroomSettings({ headroomCheck: false });
+  await settings.setDictationSettings({ model: "whisper-1" });
   await settings.setLoadBalancingSettings({
     strategy: "least_used",
     sessionWindowMinutes: 120,
@@ -776,6 +777,7 @@ const cases: Case[] = [
       // The Headroom Check's switch (FR-235), and Work Hours (FR-236), off
       // unless set.
       expect(exported.office.headroom).toEqual({ headroomCheck: false });
+      expect(exported.office.dictationModel).toBe("whisper-1");
       expect(floor("web-shop")?.workHours).toEqual([
         { day: 5, from: "19:00", to: "07:00" },
         { day: 6, from: "09:00", to: "12:00" },

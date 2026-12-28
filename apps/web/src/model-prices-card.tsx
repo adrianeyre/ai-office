@@ -60,6 +60,9 @@ const priceFields = [
   ["cacheRead", "Cache read"],
 ] as const satisfies readonly (readonly [keyof ModelPrice, string])[];
 
+/** What a Model that turns speech into text may be billed by instead. */
+const audioLabel = "Minute of audio";
+
 const priceUrl = (model: string): string =>
   `/api/gateway/prices/${encodeURIComponent(model)}`;
 
@@ -90,7 +93,13 @@ function PriceForm({
   // Prices are given in the office's currency, and kept in US dollars.
   const money = useMoney();
   const shown = (usd: number) => String(toOfficeAmount(usd, money));
-  const empty = { input: "", output: "", cacheWrite: "", cacheRead: "" };
+  const empty = {
+    input: "",
+    output: "",
+    cacheWrite: "",
+    cacheRead: "",
+    audioMinute: "",
+  };
   const {
     register,
     handleSubmit,
@@ -106,25 +115,36 @@ function PriceForm({
             output: shown(initial.output),
             cacheWrite: shown(initial.cacheWrite),
             cacheRead: shown(initial.cacheRead),
+            audioMinute:
+              typeof initial.audioMinute === "number"
+                ? shown(initial.audioMinute)
+                : "",
           }),
     },
   });
 
   const onSubmit = async (values: PriceValues) => {
     const name = modelNameSchema.safeParse(model ?? values.model);
-    const price = modelPriceSchema.safeParse(
-      Object.fromEntries(
+    const given = (field: keyof ModelPrice): number | undefined => {
+      const before = initial?.[field];
+      return values[field].trim() === ""
+        ? undefined
+        : // A price left as it was shown is kept exactly as it was.
+          typeof before === "number" && values[field] === shown(before)
+          ? before
+          : toUsdAmount(Number(values[field]), money);
+    };
+    const audioMinute = given("audioMinute");
+    const price = modelPriceSchema.safeParse({
+      ...Object.fromEntries(
         priceFields.map(([field]) => [
           field,
-          values[field].trim() === ""
-            ? undefined
-            : // A price left as it was shown is kept exactly as it was.
-              initial !== undefined && values[field] === shown(initial[field])
-              ? initial[field]
-              : toUsdAmount(Number(values[field]), money),
+          // One billed by the minute may have no price for tokens.
+          given(field) ?? (audioMinute === undefined ? undefined : 0),
         ]),
       ),
-    );
+      ...(audioMinute === undefined ? {} : { audioMinute }),
+    });
     const found = [
       ...(name.success ? [] : name.error.issues),
       ...(price.success ? [] : price.error.issues),
@@ -184,9 +204,23 @@ function PriceForm({
             />
           </div>
         ))}
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-audioMinute`}>{audioLabel}</Label>
+          <Input
+            id={`${id}-audioMinute`}
+            type="number"
+            min={0}
+            step="any"
+            inputMode="decimal"
+            aria-describedby={`${id}-hint`}
+            {...register("audioMinute")}
+          />
+        </div>
       </div>
-      <p className="text-xs text-muted-foreground">
-        In {currencyName(money.currency)} ({money.currency}) per million tokens.
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        In {currencyName(money.currency)} ({money.currency}) per million tokens;
+        a minute of audio only for a Model that turns speech into text and is
+        billed by the minute.
         {money.currency === "USD"
           ? ""
           : " Kept in US dollars, as AI Providers publish their prices, at today's rate."}
@@ -252,6 +286,11 @@ function PriceRow({
             {formatPrecise(entry.price[field], money)}
           </td>
         ))}
+        <td className="py-2 pr-4 tabular-nums">
+          {typeof entry.price.audioMinute === "number"
+            ? formatPrecise(entry.price.audioMinute, money)
+            : "–"}
+        </td>
         <td className="py-2 pr-4">{sourceLabel[entry.source]}</td>
         <td className="py-2">
           <div className="flex flex-wrap gap-2">
@@ -288,7 +327,7 @@ function PriceRow({
       </tr>
       {editing && (
         <tr>
-          <td colSpan={7} className="py-2">
+          <td colSpan={8} className="py-2">
             <PriceForm
               model={entry.model}
               initial={entry.price}
@@ -357,6 +396,9 @@ export function ModelPricesCard() {
                       {label}
                     </th>
                   ))}
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    {audioLabel}
+                  </th>
                   <th scope="col" className="py-2 pr-4 font-medium">
                     From
                   </th>

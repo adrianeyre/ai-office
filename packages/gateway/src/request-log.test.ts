@@ -71,6 +71,8 @@ describe("databaseRequestLog against Postgres 18", () => {
         },
         responseHeaders: { "content-type": "text/event-stream" },
         session: null,
+        paidFeature: null,
+        audioSeconds: null,
       },
     ]);
   });

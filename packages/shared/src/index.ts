@@ -390,6 +390,8 @@ export {
   apiKeyProviders,
   importOAuthLoginRequestSchema,
   kindServes,
+  transcriptionApiOf,
+  type TranscriptionApi,
   awsCredentialsSchema,
   awsRegionSchema,
   cloudPlatforms,
@@ -1982,6 +1984,20 @@ export {
   type ForecastRange,
   type ForecastResult,
 } from "./forecast.ts";
+export {
+  dictatedSchema,
+  dictationErrorCodes,
+  dictationPath,
+  dictationSchema,
+  dictationSettingsSchema,
+  maxDictationBytes,
+  maxDictationSeconds,
+  maxTranscriptionBytes,
+  maxTranscriptionSeconds,
+  suggestedDictationModels,
+  type Dictation,
+  type DictationSettings,
+} from "./dictation.ts";
 export {
   paidFeatureCosts,
   paidFeatureGroupName,

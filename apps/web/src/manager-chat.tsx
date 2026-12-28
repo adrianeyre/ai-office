@@ -48,6 +48,7 @@ import {
   type EventSourceLike,
   type EventStreamStatus,
 } from "./event-stream.ts";
+import { useDictation } from "./dictation/dictation.tsx";
 import { useFileMentions } from "./file-mention-autocomplete.tsx";
 import { GrillingRound, grillingQueryKey } from "./grilling.tsx";
 import { ReleaseCard, releaseQuery } from "./release-card.tsx";
@@ -786,6 +787,18 @@ export function ManagerComposer({
     },
   });
 
+  // What is said goes in the box, to be read and sent like any other
+  // message (Dictation PRD, FR-739, FR-741).
+  const dictation = useDictation({
+    floorId,
+    box: input,
+    what: `your message to ${name}`,
+    onText: (next, at) => {
+      setText(next);
+      setCaret(at);
+    },
+  });
+
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (mentions.onKeyDown(event) || autocomplete.onKeyDown(event)) {
       event.preventDefault();
@@ -858,6 +871,7 @@ export function ManagerComposer({
         >
           <Paperclip aria-hidden />
         </Button>
+        {dictation.button}
         {more}
         <div className="relative w-full @max-md:basis-full">
           <WaitingSweep active={answering} />
@@ -896,6 +910,7 @@ export function ManagerComposer({
           {answering ? "Interrupt and send" : "Send"}
         </Button>
       </div>
+      {dictation.status}
       <HintText id={hintId}>
         AI Office reads these commands itself:{" "}
         {managerCommandExamples.map((example, index) => (

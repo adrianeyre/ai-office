@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Product** | AI Office |
-| **Status** | Agreed with the Owner; not built |
+| **Status** | Built: issues #272 and #273 (2026-12-28) |
 | **Label** | `prd:dictation` |
 | **Date** | 2026-12-28 |
 | **Parent PRD** | [`ai-office.md`](./ai-office.md) |

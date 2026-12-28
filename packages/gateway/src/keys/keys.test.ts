@@ -224,6 +224,27 @@ const cases: Case[] = [
     },
   ],
   [
+    "lets an Owner tool's key turn speech into text only once the Owner says so",
+    async ({ keys, bus }) => {
+      const { gatewayKey, key } = await keys.createOwnerToolKey("recorder");
+      expect(gatewayKey.transcription ?? false).toBe(false);
+      expect(await keys.authenticate(key)).not.toHaveProperty("transcription");
+      expect(
+        await keys.update(gatewayKey.id, { transcription: true }),
+      ).toMatchObject({ transcription: true });
+      expect(await keys.authenticate(key)).toMatchObject({
+        transcription: true,
+      });
+      expect(await keys.list()).toMatchObject([{ transcription: true }]);
+      expect((await bus.eventsAfter(0)).at(-1)?.event).toMatchObject({
+        type: "config.changed",
+        keys: ["gatewayKeys.transcription"],
+      });
+      await keys.update(gatewayKey.id, { transcription: false });
+      expect(await keys.authenticate(key)).not.toHaveProperty("transcription");
+    },
+  ],
+  [
     "keeps an Owner tool key's Browser access, tells the Gateway it with its caller, and answers preflights by the keys in use",
     async ({ keys, bus, advance }) => {
       const cv = "http://localhost:4870";

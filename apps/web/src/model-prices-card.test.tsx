@@ -116,12 +116,13 @@ describe("Model prices in AI Settings", () => {
     stubServer();
     const view = await card();
     const row = await view.findByRole("row", { name: "claude-opus-5-5" });
-    expect(cells(row).slice(0, 6)).toEqual([
+    expect(cells(row).slice(0, 7)).toEqual([
       "claude-opus-5-5",
       "$4",
       "$20",
       "$5",
       "$0.2",
+      "–",
       "Pricing table",
     ]);
   });
@@ -141,11 +142,12 @@ describe("Model prices in AI Settings", () => {
 
     const row = await view.findByRole("row", { name: "claude-opus-5-5" });
     await vi.waitFor(() => {
-      expect(cells(row).slice(1, 6)).toEqual([
+      expect(cells(row).slice(1, 7)).toEqual([
         "$3.5",
         "$20",
         "$5",
         "$0.2",
+        "–",
         "Yours",
       ]);
     });
@@ -161,7 +163,7 @@ describe("Model prices in AI Settings", () => {
       }),
     );
     await vi.waitFor(() => {
-      expect(cells(row)[5]).toBe("Pricing table");
+      expect(cells(row)[6]).toBe("Pricing table");
     });
     expect(sent[1]).toMatchObject({ method: "DELETE" });
   });
@@ -184,11 +186,12 @@ describe("Model prices in AI Settings", () => {
     await user.type(within(form).getByLabelText("Cache read"), "0.125");
     await user.click(within(form).getByRole("button", { name: "Save price" }));
     const row = await view.findByRole("row", { name: "openai/gpt-5.5" });
-    expect(cells(row).slice(1, 6)).toEqual([
+    expect(cells(row).slice(1, 7)).toEqual([
       "$1.25",
       "$10",
       "$1.25",
       "$0.125",
+      "–",
       "Yours",
     ]);
     expect(sent[0]?.url).toBe("/api/gateway/prices/openai%2Fgpt-5.5");
@@ -197,6 +200,25 @@ describe("Model prices in AI Settings", () => {
         name: "Use the default price for openai/gpt-5.5",
       }).textContent,
     ).toBe("Remove");
+  });
+
+  it("prices a Model billed by the minute of audio, its tokens at nothing", async () => {
+    const { sent } = stubServer();
+    const user = userEvent.setup();
+    const view = await card();
+    const form = await view.findByRole("form", { name: "Price a Model" });
+    await user.type(within(form).getByLabelText("Model"), "my-whisper");
+    await user.type(within(form).getByLabelText("Minute of audio"), "0.004");
+    await user.click(within(form).getByRole("button", { name: "Save price" }));
+    const row = await view.findByRole("row", { name: "my-whisper" });
+    expect(cells(row)[5]).toBe("$0.004");
+    expect(sent[0]?.body).toEqual({
+      input: 0,
+      output: 0,
+      cacheWrite: 0,
+      cacheRead: 0,
+      audioMinute: 0.004,
+    });
   });
 
   it("shows and takes prices in the office's currency, keeping them in US dollars", async () => {

@@ -249,6 +249,7 @@ import { catalogueOf, everyModelOf } from "./ai-providers/routes.ts";
 import { contextWindowOf, observeModelCalls } from "./context-usage/routes.ts";
 import { createOAuthCallbacks } from "./ai-accounts/oauth-callback.ts";
 import { buildApp } from "./app.ts";
+import { createDictation, gatewayTranscribe } from "./dictation/dictation.ts";
 import {
   createExchangeRates,
   officeCostFormat,
@@ -1216,6 +1217,22 @@ export async function startOffice(
     }),
     () => gatewayKeys.terminalKey(),
   );
+  // Dictation (its PRD): what the Owner says into the microphone, turned
+  // into text through the same AI Gateway. It is a Paid Feature, which needs
+  // a Model with a known price before it can be turned on.
+  const dictation = createDictation({
+    settings: officeSettings,
+    paidFeatures,
+    pricing,
+    floors: stores.floors,
+    agents: stores.agents,
+    transcribe: gatewayTranscribe({
+      url: ownGatewayUrl(config.gateway.host, config.gateway.port),
+      key: (agentId) => gatewayKeys.agentKey(agentId),
+      work: openWork,
+    }),
+  });
+  paidFeatures.register("dictation", { needs: () => dictation.needs() });
   // Fresh Starts (FR-86, FR-87): a sandbox Agent's session ends when its
   // Context Usage crosses its threshold, or when the Owner asks; its own
   // Model writes the summary the next session starts from (FR-89).
@@ -2336,6 +2353,7 @@ export async function startOffice(
     recurringGoals,
     releases,
     aiAccounts,
+    dictation,
     combos,
     modelMappings,
     gatewayKeys,

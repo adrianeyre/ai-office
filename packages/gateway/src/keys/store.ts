@@ -50,6 +50,11 @@ export interface GatewayKeyRecord {
    * (ADR 0013); absent is off.
    */
   readonly browserAccess?: KeyBrowserAccess | undefined;
+  /**
+   * Whether an Owner tool's key may turn speech into text (Dictation PRD,
+   * FR-742); absent is no.
+   */
+  readonly transcription?: boolean | undefined;
 }
 
 export interface GatewayKeyStore {
@@ -96,6 +101,7 @@ export interface GatewayKeyStore {
       readonly tokenCaps?: KeyTokenCaps | undefined;
       readonly aiProviders?: KeyAiProviders | undefined;
       readonly browserAccess?: KeyBrowserAccess | undefined;
+      readonly transcription?: boolean | undefined;
     },
   ): Promise<GatewayKeyRecord | "name_taken" | undefined>;
 }

@@ -14,6 +14,7 @@ import {
   type KeyTokenCaps,
   type PaidFeature,
   type PromptCacheTtl,
+  type TranscriptionApi,
 } from "@ai-office/shared";
 import { ownerFetch } from "@ai-office/shared/internal-hosts-guard";
 import Fastify, {
@@ -113,6 +114,7 @@ import {
   usageFromMessage,
   type Usage,
 } from "./usage.ts";
+import { registerTranscriptions } from "./transcription/endpoint.ts";
 import { noWork, type AgentWork } from "./work.ts";
 
 /**
@@ -171,6 +173,8 @@ export interface GatewayAccount {
    * what it serves counts against Spend Caps; a subscription otherwise.
    */
   readonly billedByUse?: boolean;
+  /** How it turns speech into text (Dictation PRD, FR-742), if it can. */
+  readonly transcription?: TranscriptionApi;
 }
 
 /**
@@ -882,9 +886,15 @@ function requestedModel(body: Buffer): string | null {
     : null;
 }
 
+/**
+ * An endpoint asked in JSON: each but the one that takes sound files
+ * (`transcription/endpoint.ts`).
+ */
+type JsonEndpoint = Exclude<GatewayEndpoint, "transcriptions">;
+
 /** The API format each endpoint's callers speak, and its path. */
 const endpoints: Record<
-  GatewayEndpoint,
+  JsonEndpoint,
   { readonly format: ApiFormat; readonly path: string }
 > = {
   messages: { format: "anthropic", path: "/v1/messages" },
@@ -1012,7 +1022,7 @@ function withModel(body: Buffer, model: string): Buffer {
  * be translated.
  */
 function planFor(
-  endpoint: GatewayEndpoint,
+  endpoint: JsonEndpoint,
   accountFormat: ApiFormat,
   body: Buffer,
   context: TranslationContext,
@@ -1149,6 +1159,8 @@ const openAiSchemas = {
  * - Anthropic Messages (`POST /v1/messages` and `/v1/messages/count_tokens`);
  * - OpenAI Chat Completions (`POST /v1/chat/completions`);
  * - OpenAI Responses (`POST /v1/responses` and `/v1/responses/compact`);
+ * - speech into text (`POST /v1/audio/transcriptions`), for Dictation and
+ *   the Owner tools allowed it;
  * - Jev's typed questions (`POST /v1/systemone`), for the Decision Model
  *   (FR-17), passed through to an AI Account that answers them.
  *
@@ -1394,7 +1406,7 @@ export async function buildGateway(
   );
 
   const handle =
-    (endpoint: GatewayEndpoint) =>
+    (endpoint: JsonEndpoint) =>
     async (request: FastifyRequest, reply: FastifyReply) => {
       const startedAt = new Date();
       const start = performance.now();
@@ -2410,9 +2422,55 @@ export async function buildGateway(
               : "A Gateway Key is required: send it as x-api-key or as a bearer token.",
         }),
       },
-      handle(endpoint as GatewayEndpoint),
+      handle(endpoint as JsonEndpoint),
     );
   }
+
+  // Speech into text (Dictation PRD, FR-742 to FR-744), whose requests are
+  // sound files, never kept.
+  registerTranscriptions(app, {
+    accounts,
+    requestLog,
+    pricing,
+    paidFeatures,
+    spendCaps,
+    retries,
+    sleep,
+    now,
+    fetch: upstreamFetch,
+    takeTurn,
+    tellOutcome,
+    requireKey: requireKey({
+      route: "transcriptions",
+      body: (status, message) => errorBody("openai", status, message),
+      unauthorised: (keyPresented) =>
+        keyPresented
+          ? "That Gateway Key is not in use."
+          : "A Gateway Key is required: send it as x-api-key or as a bearer token.",
+    }),
+    callerOf: (request) => callers.get(request),
+    whoOf: (caller, request) => ({
+      ...attribution(caller),
+      ...workOf(caller, request.headers, work),
+    }),
+    async capRefusal(caller, who) {
+      switch (caller.kind) {
+        case "agent":
+          return capCheck?.({
+            floorId: caller.floorId,
+            agentId: caller.agentId,
+            issue: who.issue ?? undefined,
+          });
+        case "communications":
+          return communicationsCapCheck?.();
+        case "owner_tool":
+          return ownerToolCapCheck?.(caller.name, caller.tokenCaps);
+      }
+    },
+    routingOf: (caller, request) => routingOf(caller, request.headers),
+    shownHeaders,
+    refusalHeader,
+  });
 
   // The tool-call screen, for an Agent's sandbox to ask before a call runs
   // (P1-8). Its answer is the agent tool's hook's; a refusal here (no key,

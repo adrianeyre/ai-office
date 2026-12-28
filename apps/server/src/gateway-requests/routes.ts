@@ -56,6 +56,7 @@ export const requestSummaryBody = (
   pullRequest: request.pullRequest,
   upstreamRequestId: request.upstreamRequestId,
   keepAlive: request.keepAlive ?? false,
+  audioSeconds: request.audioSeconds ?? null,
 });
 
 const requestDetailBody = (request: RequestDetail): GatewayRequestDetail => ({

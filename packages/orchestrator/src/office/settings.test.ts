@@ -463,6 +463,30 @@ const cases: Case[] = [
     },
   ],
   [
+    "has no Dictation Model until the Owner chooses one, and records the change once",
+    async ({ settings, bus }) => {
+      expect(await settings.dictationSettings()).toEqual({ model: null });
+      await settings.setDictationSettings({ model: null });
+      expect(
+        await settings.setDictationSettings({ model: "whisper-1" }),
+      ).toEqual({ model: "whisper-1" });
+      await settings.setDictationSettings({ model: "whisper-1" });
+      expect(await settings.dictationSettings()).toEqual({
+        model: "whisper-1",
+      });
+      const changed = (await bus.eventsAfter(0)).filter(
+        ({ event }) => event.type === "config.changed",
+      );
+      expect(changed).toHaveLength(1);
+      expect(changed[0]?.event).toMatchObject({
+        scope: "office",
+        changes: [{ key: "dictation.model", before: null, after: "whisper-1" }],
+      });
+      await settings.setDictationSettings({ model: null });
+      expect(await settings.dictationSettings()).toEqual({ model: null });
+    },
+  ],
+  [
     "asks no Decision Model until the Owner turns it on",
     async ({ settings, bus }) => {
       expect(await settings.decisionModelSettings()).toEqual({
