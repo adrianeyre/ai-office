@@ -1,3 +1,11 @@
+## [2.23.0](https://github.com/adrianeyre/ai-office/compare/v2.22.0...v2.23.0) (2026-12-29)
+
+### Features
+
+* Every dropdown is the app's own, not the browser's ([ffa8778](https://github.com/adrianeyre/ai-office/commit/ffa8778410e3fd2c0893b323725d6248749e2012))
+* Professional, high-resolution Agents, Managers and Actors, and ten new outfits ([0ffa136](https://github.com/adrianeyre/ai-office/commit/0ffa13623024bd575b6cc0861d5a5f4d66949708))
+* The list item under the pointer lights up as a whole ([76f2c60](https://github.com/adrianeyre/ai-office/commit/76f2c60046415a4e130bb34dd4f31ea9825a5d94))
+
 ## [2.22.0](https://github.com/adrianeyre/ai-office/compare/v2.21.1...v2.22.0) (2026-12-28)
 
 ### Features
