@@ -131,7 +131,7 @@ function AiProviderForm({ provider }: { provider: AiProviderEntry }) {
     <form
       noValidate
       aria-label={aiProvider}
-      className="space-y-2 py-3"
+      className="item-row-flush space-y-2 py-3"
       onSubmit={(event) => void handleSubmit(onSubmit)(event)}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">

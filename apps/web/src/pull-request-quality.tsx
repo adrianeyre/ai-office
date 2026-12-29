@@ -158,7 +158,10 @@ function Strength({
       {result.gaps.length > 0 && (
         <ul aria-label="Breaks not noticed at first" className="space-y-2">
           {result.gaps.map((gap) => (
-            <li key={gap.id} className="space-y-1">
+            <li
+              key={gap.id}
+              className="item-row-flush space-y-1 [--item-bottom:0.25rem] [--item-top:0.25rem]"
+            >
               <p className="font-mono text-xs break-words">
                 {gap.path}:{gap.line}
               </p>
@@ -206,7 +209,10 @@ function Budgets({
       </p>
       <ul className="space-y-2">
         {record.findings.map((finding) => (
-          <li key={finding.kind} className="space-y-1">
+          <li
+            key={finding.kind}
+            className="item-row-flush space-y-1 [--item-bottom:0.25rem] [--item-top:0.25rem]"
+          >
             <p className="flex flex-wrap items-center gap-2">
               <span className="font-medium">
                 {budgetKindNames[finding.kind]}
@@ -260,7 +266,7 @@ function Finding({
     setBusy(undefined);
   };
   return (
-    <li className="space-y-3 rounded-lg border p-3 text-sm">
+    <li className="item-row space-y-3 rounded-lg border p-3 text-sm">
       <div className="space-y-1">
         <h4 className="font-medium">{finding.title}</h4>
         <p className="break-words text-muted-foreground">{finding.observed}</p>

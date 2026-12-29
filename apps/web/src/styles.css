@@ -28,7 +28,8 @@
   --muted-foreground: oklch(0.5 0.025 275);
   --accent: oklch(0.955 0.01 275);
   --accent-foreground: oklch(0.24 0.03 275);
-  --destructive: oklch(0.577 0.245 27.325);
+  /* Darker than shadcn's 0.577, so it keeps 4.5:1 on a lit list item. */
+  --destructive: oklch(0.55 0.235 27.325);
   --destructive-foreground: oklch(1 0 0);
   --border: oklch(0.912 0.009 275);
   /* Form fields' borders: 3:1 against white, so a field can be seen
@@ -39,6 +40,9 @@
      surfaces (WCAG 2.4.7, 1.4.11). */
   --focus-ring: #4338ca;
   --focus-halo: #ffffff;
+  /* Laid over the list item under the pointer (ITEMS, below): a trace of
+     the theme's accent. */
+  --item-hover: color-mix(in srgb, var(--focus-ring) 5%, transparent);
   /* The accessibility statement's conformance box. */
   --success: #15803d;
   --success-soft: #f0fdf4;
@@ -99,6 +103,7 @@
   --ring: oklch(0.56 0.02 275);
   --focus-ring: #a5b4fc;
   --focus-halo: #0a0c13;
+  --item-hover: color-mix(in srgb, var(--focus-ring) 9%, transparent);
   --success: #4ade80;
   --success-soft: #052e16;
   --tone-neutral: oklch(0.3 0.016 275);
@@ -325,6 +330,78 @@
     ):not(:disabled),
   input[type="file"]::file-selector-button {
     cursor: pointer;
+  }
+}
+
+/* ---------- ITEMS: the list item under the pointer ----------
+   The whole of an item lights up as the pointer or the keyboard's focus
+   comes to it, to show where it starts and ends and what its buttons act
+   on. `item-row` is for an item with padding of its own, such as a bordered
+   one; `item-row-flush` for one whose text starts at the list's edge, whose
+   light reaches 0.75rem past it, or `--item-x`, and past its top and bottom
+   by `--item-top` and `--item-bottom`. A TableFrame's body rows light up by
+   themselves. Only the innermost item lights up.
+
+   The light is an image over the item's own background, so one that is
+   selected, or marked in another way, still looks it. */
+@property --item-light {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+@layer components {
+  .item-row,
+  .item-row-flush::before,
+  [data-slot="table-frame"] tbody > tr {
+    background-image: linear-gradient(var(--item-light), var(--item-light));
+    transition: --item-light 150ms var(--ease-out-quart);
+  }
+  .item-row-flush {
+    position: relative;
+    /* Keeps the light, behind the text, over whatever the list is on. */
+    isolation: isolate;
+  }
+  .item-row-flush::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: calc(-1 * var(--item-top, 0px)) calc(-1 * var(--item-x, 0.75rem))
+      calc(-1 * var(--item-bottom, 0px));
+    border-radius: var(--radius-md);
+    pointer-events: none;
+  }
+  @media (hover: hover) {
+    :is(.item-row, [data-slot="table-frame"] tbody > tr):hover,
+    .item-row-flush:hover::before {
+      --item-light: var(--item-hover);
+    }
+  }
+  :is(.item-row, [data-slot="table-frame"] tbody > tr):has(:focus-visible),
+  .item-row-flush:has(:focus-visible)::before {
+    --item-light: var(--item-hover);
+  }
+  /* Not one with a lit item inside it, nor a row that heads a group. */
+  @media (hover: hover) {
+    :is(.item-row, [data-slot="table-frame"] tbody > tr):has(
+      :is(
+        .item-row,
+        .item-row-flush,
+        [data-slot="table-frame"] tbody > tr
+      ):hover
+    ),
+    .item-row-flush:has(
+        :is(
+          .item-row,
+          .item-row-flush,
+          [data-slot="table-frame"] tbody > tr
+        ):hover
+      )::before {
+      --item-light: transparent;
+    }
+  }
+  [data-slot="table-frame"] tbody > tr:has(> th[scope="rowgroup"]) {
+    --item-light: transparent;
   }
 }
 

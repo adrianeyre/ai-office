@@ -336,7 +336,7 @@ function ManagersTable({
         </thead>
         <tbody>
           {managers.map((manager) => (
-            <tr key={manager.floorId} className="border-b hover:bg-muted/40">
+            <tr key={manager.floorId} className="border-b">
               <th
                 scope="row"
                 className={cn(td, "font-medium whitespace-nowrap")}
@@ -438,7 +438,7 @@ function WorkTable({
               item.status === "running" &&
               now - Date.parse(since) >= longRunningMs;
             return (
-              <tr key={item.id} className="border-b hover:bg-muted/40">
+              <tr key={item.id} className="border-b">
                 <th
                   scope="row"
                   className={cn(td, "font-medium whitespace-nowrap")}

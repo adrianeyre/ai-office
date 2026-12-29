@@ -271,7 +271,10 @@ export function AccessSwitches({
                 const { unable } = each.caller;
                 const about = `${id}-${key.replaceAll("\0", "-")}`;
                 return (
-                  <li key={key} className="flex items-center gap-3 px-3 py-2">
+                  <li
+                    key={key}
+                    className="item-row flex items-center gap-3 px-3 py-2"
+                  >
                     <span className="min-w-0 flex-1 text-sm">
                       <span
                         className={cn(

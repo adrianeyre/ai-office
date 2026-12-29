@@ -354,7 +354,7 @@ function Result({
     <li>
       <article
         aria-label={`Attempts at #${String(issue)}`}
-        className="space-y-3 rounded-lg border p-4 text-sm"
+        className="item-row space-y-3 rounded-lg border p-4 text-sm"
       >
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={status.tone}>{status.name}</Badge>

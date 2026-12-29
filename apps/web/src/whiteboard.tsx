@@ -316,7 +316,7 @@ function PlanView({
       <p>{plan.summary}</p>
       <ol aria-label="The Plan's issues, in order" className="space-y-2">
         {plan.items.map((item, index) => (
-          <li key={item.issue} className="rounded-md border p-2">
+          <li key={item.issue} className="item-row rounded-md border p-2">
             <p>
               {index + 1}. <IssueLink floor={floor} issue={item.issue} />{" "}
               {item.title}
@@ -417,7 +417,7 @@ function Kickoff({
             key={acknowledgement.agentId}
             data-response={acknowledgement.response}
             className={cn(
-              "rounded-md border px-2 py-1",
+              "item-row rounded-md border px-2 py-1",
               acknowledgement.response === "concern" &&
                 "border-l-4 border-l-office-state-warning",
             )}
@@ -486,7 +486,7 @@ function PlanCheckView({
                 key={index}
                 data-accepted={finding.accepted}
                 className={cn(
-                  "space-y-0.5 rounded-md border px-2 py-1",
+                  "item-row space-y-0.5 rounded-md border px-2 py-1",
                   finding.accepted
                     ? "border-l-4 border-l-office-state-ok"
                     : "border-l-4 border-l-muted-foreground",
@@ -574,7 +574,7 @@ function WrapUpView({
               <tr
                 key={issue.issue}
                 data-outcome={issue.outcome}
-                className="border-b last:border-0"
+                className="item-row border-b last:border-0"
               >
                 <th scope="row" className="py-1 pr-2 font-normal">
                   <IssueLink floor={floor} issue={issue.issue} /> {issue.title}
@@ -1067,7 +1067,7 @@ function PlanEditor({
               key={item.issue}
               data-dropped={row.dropped ? "" : undefined}
               className={cn(
-                "space-y-2 rounded-md border p-2",
+                "item-row space-y-2 rounded-md border p-2",
                 row.dropped && "opacity-60",
               )}
             >

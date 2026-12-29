@@ -83,7 +83,10 @@ function CategoryRow({
 
   const inputId = `storage-days-${usage.category}`;
   return (
-    <li aria-label={info.label} className="space-y-2 py-3 text-sm">
+    <li
+      aria-label={info.label}
+      className="item-row-flush space-y-2 py-3 text-sm"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <p className="font-medium">{info.label}</p>

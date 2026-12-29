@@ -225,7 +225,7 @@ function RepositoryRow({
   };
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 py-2">
+    <li className="item-row-flush flex flex-wrap items-center justify-between gap-2 py-2">
       <span className="flex items-center gap-2 text-sm">
         <a
           href={repository.htmlUrl}
@@ -848,7 +848,7 @@ function FloorRow({ floor }: { floor: Floor }) {
     }
   }, [renaming]);
   return (
-    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm">
+    <li className="item-row-flush flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm">
       {renaming ? (
         <RenameFloor
           floor={floor}

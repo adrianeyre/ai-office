@@ -145,7 +145,7 @@ export function RoleMemoryCard({ floor }: { floor: Floor }) {
                   {accepted.map((entry) => (
                     <li
                       key={entry.id}
-                      className="flex items-start justify-between gap-3 text-sm"
+                      className="item-row-flush [--item-bottom:0.125rem] [--item-top:0.125rem] flex items-start justify-between gap-3 text-sm"
                     >
                       <span>{entry.text}</span>
                       {button(entry, "remove")}
@@ -165,7 +165,7 @@ export function RoleMemoryCard({ floor }: { floor: Floor }) {
                     {proposed.map((entry) => (
                       <li
                         key={entry.id}
-                        className="flex items-start justify-between gap-3 text-sm"
+                        className="item-row-flush [--item-bottom:0.125rem] [--item-top:0.125rem] flex items-start justify-between gap-3 text-sm"
                       >
                         <span>
                           {entry.text}{" "}

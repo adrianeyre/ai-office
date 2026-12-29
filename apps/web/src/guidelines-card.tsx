@@ -190,7 +190,7 @@ function ProposalItem({
       : `on #${String(proposal.issue)}`
   }`;
   return (
-    <li aria-label={label} className="space-y-2 rounded-md border p-3">
+    <li aria-label={label} className="item-row space-y-2 rounded-md border p-3">
       <p className="flex flex-wrap items-center gap-2">
         <span className="font-mono font-medium">{proposal.name}</span>
         {current === undefined ? (
@@ -259,7 +259,7 @@ function GuidelineItem({
   return (
     <li
       aria-labelledby={`guideline-${guideline.name}`}
-      className="space-y-2 rounded-md border p-3"
+      className="item-row space-y-2 rounded-md border p-3"
     >
       <p className="flex flex-wrap items-center gap-2">
         <span

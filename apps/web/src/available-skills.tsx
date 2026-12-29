@@ -321,7 +321,7 @@ export function AvailableSkillList({
             <li
               key={skill.name}
               aria-label={skill.name}
-              className="space-y-1 rounded-lg border p-2"
+              className="item-row space-y-1 rounded-lg border p-2"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <button

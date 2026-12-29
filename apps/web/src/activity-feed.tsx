@@ -211,7 +211,7 @@ export function ActivityEntry({
       : (floors?.find(({ id }) => id === floorId)?.name ?? floorId);
   const links = sourceLinks(event, floors);
   return (
-    <li className="space-y-1 border-b py-3 last:border-b-0">
+    <li className="item-row-flush space-y-1 border-b py-3 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <time dateTime={stored.occurredAt}>
           {new Date(stored.occurredAt).toLocaleString()}

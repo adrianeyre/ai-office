@@ -270,7 +270,7 @@ function MappingRow({
   };
 
   return (
-    <li aria-label={label} className="space-y-3 py-3">
+    <li aria-label={label} className="item-row-flush space-y-3 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5 text-sm">
           <p>

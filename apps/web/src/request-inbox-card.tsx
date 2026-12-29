@@ -256,7 +256,10 @@ export function RequestInboxCard({ floor }: { readonly floor: Floor }) {
           <>
             <ul aria-label="Requests" className="divide-y">
               {requests.map((request) => (
-                <li key={request.issue} className="space-y-3 py-3">
+                <li
+                  key={request.issue}
+                  className="item-row-flush space-y-3 py-3"
+                >
                   <div className="flex items-start gap-3">
                     <input
                       type="checkbox"

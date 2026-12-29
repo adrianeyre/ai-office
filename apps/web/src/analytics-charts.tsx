@@ -164,7 +164,7 @@ export function ChartTable({
           </thead>
           <tbody>
             {rows.map((row, index) => (
-              <tr key={index} className="border-t">
+              <tr key={index} className="item-row border-t">
                 {row.map((cell, column) => (
                   <td key={column} className="py-1 pr-4">
                     {cell}

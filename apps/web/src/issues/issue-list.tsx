@@ -593,7 +593,7 @@ export function IssueCards(props: IssueListProps) {
                   <li
                     key={rowKey(row)}
                     data-issue={rowKey(row)}
-                    className="flex gap-2 rounded-xl border bg-card p-3 text-sm shadow-xs"
+                    className="item-row flex gap-2 rounded-xl border bg-card p-3 text-sm shadow-xs"
                   >
                     <Tick
                       row={row}

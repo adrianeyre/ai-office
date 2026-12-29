@@ -941,7 +941,7 @@ function IssueDraftsEditor({
             <li
               key={draft.id}
               aria-label={name}
-              className="space-y-2 rounded-md border p-2"
+              className="item-row space-y-2 rounded-md border p-2"
             >
               <div className="flex items-start justify-between gap-2">
                 <p className="font-medium">{name}</p>
@@ -1386,7 +1386,7 @@ export function GrillingSessionDialog({
                   <li
                     key={fact.number}
                     aria-label={`F${String(fact.number)}. ${fact.question}`}
-                    className="rounded-md border p-2"
+                    className="item-row rounded-md border p-2"
                   >
                     <p className="font-medium">
                       F{fact.number}. {fact.question}
@@ -1557,7 +1557,7 @@ export function GrillingSessionList({
         {data?.sessions.map((session) => (
           <li
             key={session.id}
-            className="space-y-1 rounded-lg border p-2 text-sm"
+            className="item-row space-y-1 rounded-lg border p-2 text-sm"
           >
             <p className="flex items-center gap-2">
               <span className="font-medium">{sessionTitle(session)}</span>

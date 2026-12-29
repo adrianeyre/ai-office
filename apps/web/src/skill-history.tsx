@@ -246,7 +246,7 @@ export function SkillHistory({
               <li
                 key={each.version}
                 aria-label={`Version ${String(each.version)}`}
-                className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                className="item-row-flush flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
               >
                 <div>
                   <p className="font-medium">

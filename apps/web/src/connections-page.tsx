@@ -826,7 +826,10 @@ function DeliveryLog({ connectionId }: { connectionId: string }) {
   ) : (
     <ol aria-label="Recent deliveries" className="space-y-1 text-sm">
       {deliveries.data.map((delivery) => (
-        <li key={delivery.id}>
+        <li
+          key={delivery.id}
+          className="item-row-flush [--item-bottom:0.125rem] [--item-top:0.125rem]"
+        >
           <span className="font-medium">{delivery.message.title}</span>
           <span className="block text-muted-foreground">
             {deliveryOutcome(delivery)}
@@ -907,7 +910,7 @@ function ConnectionItem({
     <li
       ref={element}
       aria-label={connection.name}
-      className={`space-y-3 py-4 ${highlighted ? "rounded-md ring-2 ring-primary ring-offset-2" : ""}`}
+      className={`item-row-flush space-y-3 py-4 ${highlighted ? "rounded-md ring-2 ring-primary ring-offset-2" : ""}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-0.5 text-sm">

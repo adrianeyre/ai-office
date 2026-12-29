@@ -238,7 +238,7 @@ export function NoticeItem({
       aria-labelledby={titleId}
       aria-current={highlighted ? "true" : undefined}
       className={cn(
-        "space-y-3 rounded-xl border bg-card p-4 shadow-sm outline-none",
+        "item-row space-y-3 rounded-xl border bg-card p-4 shadow-sm outline-none",
         notice.kind === "action" &&
           "border-l-4 border-l-tone-warning-foreground",
         highlighted && "ring-[3px] ring-ring/50",

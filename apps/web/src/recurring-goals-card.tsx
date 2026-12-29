@@ -464,7 +464,7 @@ function GoalItem({
   return (
     <li
       aria-label={goal.name}
-      className="grid gap-2 border-b pb-3 last:border-b-0"
+      className="item-row-flush [--item-top:0.75rem] grid gap-2 border-b pb-3 last:border-b-0"
     >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium">{goal.name}</h3>

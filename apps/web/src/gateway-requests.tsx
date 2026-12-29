@@ -581,7 +581,7 @@ function HeadersTable({
             {Object.entries(headers)
               .sort(([a], [b]) => a.localeCompare(b))
               .map(([name, value]) => (
-                <tr key={name} className="border-b last:border-0">
+                <tr key={name} className="item-row border-b last:border-0">
                   <th scope="row" className="py-1 pr-4 font-mono font-normal">
                     {name}
                   </th>

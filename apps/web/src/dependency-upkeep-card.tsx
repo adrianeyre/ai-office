@@ -287,7 +287,7 @@ export function DependencyUpkeepCard({ floor }: { readonly floor: Floor }) {
                 {overview.runs.map((run) => {
                   const [name, tone] = statuses[run.status];
                   return (
-                    <li key={run.id} className="space-y-2 p-3 text-sm">
+                    <li key={run.id} className="item-row space-y-2 p-3 text-sm">
                       <p className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">Week of {run.week}</span>
                         <Badge tone={tone}>{name}</Badge>

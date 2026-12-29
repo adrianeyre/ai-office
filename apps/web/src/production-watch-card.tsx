@@ -190,7 +190,7 @@ function FiledErrors({
       </p>
       <ol aria-label="Errors filed" className="divide-y">
         {errors.map((error) => (
-          <li key={error.id} className="space-y-1 py-2 text-sm">
+          <li key={error.id} className="item-row-flush space-y-1 py-2 text-sm">
             <p className="flex flex-wrap items-center gap-2">
               <a
                 href={error.url}

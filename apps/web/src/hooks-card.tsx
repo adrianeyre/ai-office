@@ -442,7 +442,7 @@ function Run({ run }: { run: HookRun }) {
           ? " for a webhook"
           : "";
   return (
-    <li className="grid gap-1 text-sm">
+    <li className="item-row-flush [--item-bottom:0.25rem] [--item-top:0.25rem] grid gap-1 text-sm">
       <p>
         <Badge tone={status.tone}>{status.label}</Badge>{" "}
         {run.agentName ??
@@ -564,7 +564,7 @@ function HookItem({
       id={hookItemId(hook.id)}
       ref={anchor}
       aria-label={hook.name}
-      className="grid scroll-mt-4 gap-2 border-b pb-3 last:border-b-0"
+      className="item-row-flush [--item-top:0.75rem] grid scroll-mt-4 gap-2 border-b pb-3 last:border-b-0"
     >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium">{hook.name}</h3>

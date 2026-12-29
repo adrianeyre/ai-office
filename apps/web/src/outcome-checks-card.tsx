@@ -213,7 +213,7 @@ function OutcomeItem({
 }) {
   const { outcome, state, ownerSays, result, before, after } = check;
   return (
-    <li className="space-y-2 py-3 text-sm">
+    <li className="item-row-flush space-y-2 py-3 text-sm">
       <p className="flex flex-wrap items-center gap-2">
         <span className="font-medium break-words">{check.title}</span>
         {result !== null && (

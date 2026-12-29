@@ -749,7 +749,7 @@ function TopConsumers({ from, to }: { from: string; to: string }) {
             {data.topConsumers.map((consumer) => (
               <li
                 key={`${consumer.kind}:${consumer.key}`}
-                className="space-y-1"
+                className="item-row-flush space-y-1 [--item-bottom:0.25rem] [--item-top:0.25rem]"
               >
                 <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span>
@@ -810,7 +810,10 @@ function AccountsNearLimits({ from, to }: { from: string; to: string }) {
         ) : (
           <ul className="space-y-3">
             {data.accountsNearLimits.map((account) => (
-              <li key={account.accountId} className="space-y-1 text-sm">
+              <li
+                key={account.accountId}
+                className="item-row-flush space-y-1 text-sm [--item-bottom:0.25rem] [--item-top:0.25rem]"
+              >
                 <p className="font-medium">
                   {account.name}{" "}
                   <span className="font-normal text-muted-foreground">

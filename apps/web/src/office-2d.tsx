@@ -395,7 +395,7 @@ function AgentEntry({
       aria-labelledby={headingId}
       aria-current={targeted ? "true" : undefined}
       className={cn(
-        "scroll-mt-4 space-y-2 rounded-lg border bg-card p-3 outline-none",
+        "item-row scroll-mt-4 space-y-2 rounded-lg border bg-card p-3 outline-none",
         targeted && targetedClass,
       )}
     >
@@ -457,7 +457,7 @@ function IssueEntry({
   name: (agentId: string) => string;
 }) {
   return (
-    <li className="space-y-1 rounded-lg border bg-card p-3 text-sm">
+    <li className="item-row space-y-1 rounded-lg border bg-card p-3 text-sm">
       <IssueSummary issue={issue} />
       <p>
         {issue.stage === "needs-human" ? (

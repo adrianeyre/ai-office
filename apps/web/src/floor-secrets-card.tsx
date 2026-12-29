@@ -176,7 +176,7 @@ function SecretRow({
 
   const locked = busy || csrfToken === undefined;
   return (
-    <li aria-label={secret.name} className="space-y-3 py-3">
+    <li aria-label={secret.name} className="item-row-flush space-y-3 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5 text-sm">
           <p className="flex flex-wrap items-center gap-2 font-mono font-medium">

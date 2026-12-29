@@ -105,7 +105,7 @@ function OwnerToolKeyRow({
   return (
     <li
       aria-label={gatewayKey.name}
-      className="flex flex-wrap items-center justify-between gap-2 py-3"
+      className="item-row-flush flex flex-wrap items-center justify-between gap-2 py-3"
     >
       <div className="space-y-0.5 text-sm">
         <p className="font-medium">{gatewayKey.name}</p>
@@ -427,7 +427,7 @@ export function GatewayKeysCard() {
                 <li
                   key={key.id}
                   aria-label={key.name}
-                  className="flex flex-wrap justify-between gap-2 py-2"
+                  className="item-row-flush flex flex-wrap justify-between gap-2 py-2"
                 >
                   <span>
                     <span className="font-medium">{key.name}</span>{" "}

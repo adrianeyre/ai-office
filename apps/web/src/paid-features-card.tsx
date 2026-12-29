@@ -243,7 +243,7 @@ function FeatureForm({ view, money }: { view: PaidFeatureView; money: Money }) {
     .join(" ");
 
   return (
-    <li className="space-y-3 border-t pt-4 first:border-t-0 first:pt-0">
+    <li className="item-row-flush [--item-bottom:1rem] space-y-3 border-t pt-4 first:border-t-0 first:pt-0">
       <form
         noValidate
         aria-labelledby={`${id}-name`}

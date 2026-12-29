@@ -369,7 +369,10 @@ function UnderWay({ state }: { state: ManagerScreenState | undefined }) {
         </div>
       ))}
       {batches.map((batch) => (
-        <div key={batch.batchId} className="rounded-lg border p-3 text-sm">
+        <div
+          key={batch.batchId}
+          className="item-row rounded-lg border p-3 text-sm"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-medium">
               Batch {batch.batchId}

@@ -131,7 +131,7 @@ function ToolRow({
   const name = visibleText(tool.name);
   const now = chosen ?? (tool.review === null ? tool.setting : undefined);
   return (
-    <li className="space-y-2 px-3 py-3">
+    <li className="item-row space-y-2 px-3 py-3">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1 basis-52">
           <p className="flex flex-wrap items-center gap-2">

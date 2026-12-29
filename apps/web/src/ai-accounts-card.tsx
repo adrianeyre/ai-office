@@ -902,7 +902,10 @@ function UsageHistory({ account }: { account: AiAccount }) {
             </thead>
             <tbody>
               {history.data.map((reading) => (
-                <tr key={`${reading.window}-${reading.observedAt}`}>
+                <tr
+                  className="item-row"
+                  key={`${reading.window}-${reading.observedAt}`}
+                >
                   <td>{new Date(reading.observedAt).toLocaleString()}</td>
                   <td>{usageWindowLabels[reading.window]}</td>
                   <td>{reading.utilization}%</td>
@@ -1259,7 +1262,7 @@ function AccountRow({
       aria-label={account.name}
       aria-current={reauthenticate || highlighted ? "true" : undefined}
       data-status={status}
-      className={`flex flex-wrap items-center gap-2 rounded-lg border border-l-4 p-3 ${statusBorders[status]}`}
+      className={`item-row flex flex-wrap items-center gap-2 rounded-lg border border-l-4 p-3 ${statusBorders[status]}`}
     >
       {/* Full width, so its actions always sit directly below it. */}
       <div className="w-full space-y-0.5 text-sm">

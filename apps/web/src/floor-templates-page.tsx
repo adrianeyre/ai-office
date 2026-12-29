@@ -241,7 +241,7 @@ function TemplateContents({ template }: { template: FloorTemplateDetail }) {
           <article
             key={role.id}
             aria-label={`Role ${role.name}`}
-            className="space-y-1 rounded-md border p-3"
+            className="item-row space-y-1 rounded-md border p-3"
           >
             <h5 className="font-medium">
               {role.name}{" "}
@@ -276,7 +276,7 @@ function TemplateContents({ template }: { template: FloorTemplateDetail }) {
           <article
             key={skill.name}
             aria-label={`Skill ${skill.name}`}
-            className="space-y-1 rounded-md border p-3"
+            className="item-row space-y-1 rounded-md border p-3"
           >
             <h5 className="font-mono font-medium">{skill.name}</h5>
             <p className="text-muted-foreground">{skill.description}</p>

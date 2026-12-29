@@ -116,7 +116,7 @@ function NoticeEntry({ notice, team }: { notice: Notice; team: Team }) {
   return (
     <li
       className={cn(
-        "space-y-1 rounded-md border bg-card p-2",
+        "item-row space-y-1 rounded-md border bg-card p-2",
         notice.kind === "action" && "border-l-4 border-l-office-state-critical",
       )}
     >
@@ -179,7 +179,7 @@ function IssueEntry({
 }) {
   const { issue, url, stage, status, agentIds, pullRequest } = entry;
   return (
-    <li className="space-y-1 rounded-md border bg-card p-2">
+    <li className="item-row space-y-1 rounded-md border bg-card p-2">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <GitHubLink href={url}>#{issue}</GitHubLink>
         <StageBadge stage={stage} />
@@ -453,7 +453,7 @@ export function FloorWallBoardPanel({
             </thead>
             <tbody>
               {board.data.queues.map(({ stage, waiting, working }) => (
-                <tr key={stage} className="border-b last:border-0">
+                <tr key={stage} className="item-row border-b last:border-0">
                   <th scope="row" className="py-1 pr-2 font-medium">
                     {stageNames[stage]}
                   </th>
