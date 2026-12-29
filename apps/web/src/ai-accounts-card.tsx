@@ -63,7 +63,7 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { AccountUsageBars, balanceReadable } from "./account-usage-bars.tsx";
 import { TimeChart, usageWindowSeries } from "./analytics-charts.tsx";
@@ -1755,9 +1755,8 @@ function AddForm({
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="ai-account-kind" label="Account type">
-            <select
+            <Select
               id="ai-account-kind"
-              className={selectClass}
               disabled={login !== undefined}
               {...register("kind")}
             >
@@ -1773,7 +1772,7 @@ function AddForm({
                   </option>
                 ))}
               </optgroup>
-            </select>
+            </Select>
           </Field>
           <Field id="ai-account-name" label="Name">
             <Input

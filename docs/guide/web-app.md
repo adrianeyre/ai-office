@@ -55,6 +55,18 @@ pnpm --filter server dev   # the API, on PORT (3046)
 pnpm --filter web dev      # the app on :3045, proxying /api and /health to it
 ```
 
+### Dropdowns
+
+Every dropdown is the app's own, so its list follows the theme and dark mode
+on every browser. `Select` (`src/components/ui/select.tsx`) takes the props
+and `<option>`s of a native `<select>`, works with react-hook-form's
+`register`, and is worked by the arrows, Home, End, typing, Enter, Space,
+Tab and Escape. `SuggestInput` (`src/components/ui/suggest-input.tsx`) is a
+text field that offers values as you type and takes any other. ESLint
+refuses a native `<select>` or `<datalist>` in `apps/web`. Tests drive them
+with `chooseOption` and its neighbours: `src/testing/select.ts` in unit
+tests, `e2e/support/select.ts` in end-to-end ones.
+
 ### Waiting on the server: spinners and the Activity indicator
 
 Whenever the Owner is waiting on something they asked for, the app says so,

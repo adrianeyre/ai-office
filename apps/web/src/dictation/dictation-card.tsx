@@ -17,8 +17,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card.tsx";
-import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { SuggestInput } from "@/components/ui/suggest-input.tsx";
 
 import { readApiError, sendJson } from "../api.ts";
 import { AppLink } from "../app-link.tsx";
@@ -109,21 +109,16 @@ function DictationForm({ dictation }: { dictation: Dictation }) {
       >
         <div className="space-y-2">
           <Label htmlFor="dictation-model">Dictation Model</Label>
-          <Input
+          <SuggestInput
             id="dictation-model"
-            list="dictation-models"
-            autoComplete="off"
+            suggestions={suggestedDictationModels.map(({ model, from }) => ({
+              value: model,
+              note: from,
+            }))}
             spellCheck={false}
             aria-describedby="dictation-model-hint"
             {...register("model")}
           />
-          <datalist id="dictation-models">
-            {suggestedDictationModels.map(({ model, from }) => (
-              <option key={model} value={model}>
-                {from}
-              </option>
-            ))}
-          </datalist>
           <p
             id="dictation-model-hint"
             className="text-xs text-muted-foreground"

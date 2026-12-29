@@ -9,6 +9,7 @@ import { App } from "./app.tsx";
 import { eventSources, type EventSourceLike } from "./event-stream.ts";
 import { agoText, elapsedText, matchesQuery } from "./overview-page.tsx";
 import { createAppRouter } from "./router.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // The Overview page against a stubbed server: every Agent's work and
 // Manager's answer, and stopping one once the Owner confirms.
@@ -206,7 +207,7 @@ describe("the Overview page", () => {
     expect(counts.textContent).toContain("Queued1");
     expect(counts.textContent).toContain("Managers answering1");
 
-    await userEvent.selectOptions(screen.getByLabelText("Floor"), "blog");
+    await chooseOption(userEvent, screen.getByLabelText("Floor"), "blog");
     expect(
       within(screen.getByRole("table", { name: "Agents' work" }))
         .getAllByRole("rowheader")

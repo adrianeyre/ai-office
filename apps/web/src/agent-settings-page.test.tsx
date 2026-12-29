@@ -29,6 +29,7 @@ import { createAppRouter } from "./router.tsx";
 import { resetLift } from "./scene/lift-store.ts";
 import { createFakeMcpOffice, fakeAgent } from "./testing/fake-mcp-office.ts";
 import { location } from "./totp-settings.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // Agent Settings (each Floor's Agents, and the lobby's cast: the
 // Communications Agent at reception, and the visitor) and the Owner's
@@ -331,7 +332,7 @@ describe("Agent Settings", () => {
       await screen.findByRole("heading", { level: 1, name: "Agent Settings" }),
     ).toBeDefined();
     expect(
-      screen.getByRole<HTMLSelectElement>("combobox", { name: "Floor" }).value,
+      screen.getByRole<HTMLButtonElement>("combobox", { name: "Floor" }).value,
     ).toBe("lobby");
     expect(
       await screen.findByRole("heading", {
@@ -532,7 +533,8 @@ describe("Agent Settings", () => {
     await screen.findByRole("heading", {
       name: "Grace, the Communications Agent",
     });
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       screen.getByRole("combobox", { name: "Floor" }),
       "web-shop",
     );
@@ -612,10 +614,10 @@ describe("an Agent's settings in Agent Settings", () => {
     renderAt("/agent-settings?floor=web-shop");
     const ada = await editorOf("Ada");
     const provider = ada.getByRole("combobox", { name: "AI Provider" });
-    expect(
-      within(provider).getByRole("option", { name: anyAiProvider }),
-    ).toBeDefined();
-    await userEvent.selectOptions(provider, anyAiProvider);
+    expect(optionsOf(provider).map(({ text }) => text)).toContain(
+      anyAiProvider,
+    );
+    await chooseOption(userEvent, provider, anyAiProvider);
     expect(ada.getByRole("combobox", { name: "Model" })).toHaveProperty(
       "disabled",
       true,

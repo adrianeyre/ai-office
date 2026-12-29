@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RecurringGoalsCard } from "./recurring-goals-card.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // A Floor's Recurring Goals in its admin (Scorecards PRD, FR-136, FR-141;
 // ADR 0018), against a stubbed server: the Owner adds one, changes it,
@@ -284,13 +285,14 @@ describe("the Recurring Goals card", () => {
     await user.click(screen.getByRole("button", { name: "Add a Sweep" }));
     const form = within(screen.getByRole("form", { name: "Add a Sweep" }));
     const sweep = form.getByLabelText("Sweep");
-    expect(
-      within(sweep)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["/test-audit", "/code-health", "/ci-audit", "/shared-code"]);
+    expect(optionsOf(sweep).map(({ text }) => text)).toEqual([
+      "/test-audit",
+      "/code-health",
+      "/ci-audit",
+      "/shared-code",
+    ]);
     // Weekly, on Monday at 09:00, to start with.
-    expect(form.getByLabelText<HTMLSelectElement>("Comes round").value).toBe(
+    expect(form.getByLabelText<HTMLButtonElement>("Comes round").value).toBe(
       "weekly",
     );
     expect(form.getByLabelText<HTMLInputElement>("Monday").checked).toBe(true);
@@ -300,7 +302,7 @@ describe("the Recurring Goals card", () => {
     );
     expect(form.queryByLabelText("Goal")).toBeNull();
     // The name follows the Sweep chosen; the schedule is the Owner's.
-    await user.selectOptions(sweep, "ci-audit");
+    await chooseOption(user, sweep, "ci-audit");
     expect(form.getByLabelText<HTMLInputElement>("Name").value).toBe(
       "Weekly /ci-audit",
     );
@@ -343,7 +345,7 @@ describe("the Recurring Goals card", () => {
     const form = within(
       screen.getByRole("form", { name: "Edit Weekly test gaps" }),
     );
-    await user.selectOptions(form.getByLabelText("Comes round"), "daily");
+    await chooseOption(user, form.getByLabelText("Comes round"), "daily");
     await user.clear(form.getByLabelText("Token Cap a run"));
     await user.click(
       form.getByRole("button", { name: "Save Weekly test gaps" }),

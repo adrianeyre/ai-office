@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { readApiError, sendJson } from "./api.ts";
 import { currencyName, currencyQuery, formatMoney, moneyOf } from "./money.ts";
@@ -112,9 +112,8 @@ function CurrencyForm({ settings }: { settings: CurrencyResponse }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="currency-code">Currency</Label>
-          <select
+          <Select
             id="currency-code"
-            className={selectClass}
             aria-describedby="currency-code-hint"
             {...register("currency")}
           >
@@ -123,7 +122,7 @@ function CurrencyForm({ settings }: { settings: CurrencyResponse }) {
                 {name} ({code})
               </option>
             ))}
-          </select>
+          </Select>
           <p id="currency-code-hint" className="text-xs text-muted-foreground">
             {dayRate === undefined
               ? chosen === "USD"

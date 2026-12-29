@@ -16,6 +16,7 @@ import { App } from "./app.tsx";
 import { deliveryOutcome, deliveryRulesText } from "./connections-page.tsx";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // The Connections page (PRD FR-90, FR-93), against a stubbed server that
 // behaves as the API does: a Connection's credentials go in once, when it
@@ -311,12 +312,13 @@ describe("the Connections page", () => {
     const { sent } = stubServer();
     renderPage();
     const form = await screen.findByRole("form", { name: "Add a Connection" });
-    await user.selectOptions(within(form).getByLabelText("Type"), "slack");
+    await chooseOption(user, within(form).getByLabelText("Type"), "slack");
     await fill(user, within(form).getByLabelText("Name"), "Ops Slack");
     expect(
       within(form).getByLabelText("Incoming webhook address"),
     ).toBeTruthy();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Sends through"),
       "bot",
     );
@@ -359,7 +361,7 @@ describe("the Connections page", () => {
     const { sent } = stubServer();
     renderPage();
     const form = await screen.findByRole("form", { name: "Add a Connection" });
-    await user.selectOptions(within(form).getByLabelText("Type"), "email");
+    await chooseOption(user, within(form).getByLabelText("Type"), "email");
     await fill(user, within(form).getByLabelText("Name"), "Email");
     await fill(
       user,
@@ -369,7 +371,7 @@ describe("the Connections page", () => {
     expect(within(form).getByLabelText<HTMLInputElement>("Port").value).toBe(
       "587",
     );
-    expect(within(form).getByLabelText<HTMLSelectElement>("TLS").value).toBe(
+    expect(within(form).getByLabelText<HTMLButtonElement>("TLS").value).toBe(
       "starttls",
     );
     await fill(
@@ -430,7 +432,7 @@ describe("the Connections page", () => {
     const { sent } = stubServer();
     renderPage();
     const form = await screen.findByRole("form", { name: "Add a Connection" });
-    await user.selectOptions(within(form).getByLabelText("Type"), "email");
+    await chooseOption(user, within(form).getByLabelText("Type"), "email");
     await fill(user, within(form).getByLabelText("Name"), "Email");
     await fill(
       user,
@@ -454,7 +456,7 @@ describe("the Connections page", () => {
     const { sent } = stubServer();
     renderPage();
     const form = await screen.findByRole("form", { name: "Add a Connection" });
-    await user.selectOptions(within(form).getByLabelText("Type"), "ntfy");
+    await chooseOption(user, within(form).getByLabelText("Type"), "ntfy");
     await fill(user, within(form).getByLabelText("Name"), "Phone");
     expect(within(form).getByLabelText<HTMLInputElement>("Server").value).toBe(
       "https://ntfy.sh",
@@ -502,7 +504,7 @@ describe("the Connections page", () => {
     const { sent } = stubServer();
     renderPage();
     const form = await screen.findByRole("form", { name: "Add a Connection" });
-    await user.selectOptions(within(form).getByLabelText("Type"), "pushover");
+    await chooseOption(user, within(form).getByLabelText("Type"), "pushover");
     await fill(user, within(form).getByLabelText("Name"), "Pushover");
     await fill(
       user,
@@ -546,7 +548,7 @@ describe("the Connections page", () => {
     const { sent } = stubServer();
     renderPage();
     const form = await screen.findByRole("form", { name: "Add a Connection" });
-    await user.selectOptions(within(form).getByLabelText("Type"), "confluence");
+    await chooseOption(user, within(form).getByLabelText("Type"), "confluence");
     await fill(user, within(form).getByLabelText("Name"), "Wiki");
     await fill(
       user,
@@ -615,10 +617,11 @@ describe("the Connections page", () => {
     const { sent } = stubServer();
     renderPage();
     const form = await screen.findByRole("form", { name: "Add a Connection" });
-    await user.selectOptions(within(form).getByLabelText("Type"), "notion");
+    await chooseOption(user, within(form).getByLabelText("Type"), "notion");
     await fill(user, within(form).getByLabelText("Name"), "Notes");
     await fill(user, within(form).getByLabelText("Integration token"), "nope");
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Publish to"),
       "database",
     );
@@ -665,7 +668,8 @@ describe("the Connections page", () => {
     const { sent } = stubServer();
     renderPage();
     const form = await screen.findByRole("form", { name: "Add a Connection" });
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Type"),
       "google_sheets",
     );
@@ -719,7 +723,8 @@ describe("the Connections page", () => {
     const folder = "1DocsFolder_AbCdEfGhIjKlMnOpQrStUv";
     const changelog =
       "A running changelog: an entry for each merged pull request";
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Type"),
       "google_docs",
     );
@@ -759,7 +764,8 @@ describe("the Connections page", () => {
     );
 
     // Slides: a deck, and no changelog to offer.
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Type"),
       "google_slides",
     );
@@ -768,7 +774,8 @@ describe("the Connections page", () => {
       within(form).getByText(/A short deck for each finished Batch/),
     ).toBeTruthy();
     // Drive: Markdown and PDF files, and no changelog either.
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Type"),
       "google_drive",
     );
@@ -822,7 +829,8 @@ describe("the Connections page", () => {
     renderPage();
     const form = await screen.findByRole("form", { name: "Add a Connection" });
     const calendarId = "c_0123456789abcdef@group.calendar.google.com";
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Type"),
       "google_calendar",
     );
@@ -945,7 +953,8 @@ describe("the Connections page", () => {
     ).toBeTruthy();
 
     const form = screen.getByRole("form", { name: "Add a Connection" });
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Type"),
       "google_sheets",
     );
@@ -1002,7 +1011,8 @@ describe("the Connections page", () => {
       within(form).getByLabelText("Webhook address"),
       webhookUrl,
     );
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Detail"),
       "links_only",
     );
@@ -1022,7 +1032,8 @@ describe("the Connections page", () => {
     await user.clear(quietZone);
     await fill(user, quietZone, "Europe/London");
     await user.click(within(form).getByLabelText("Let action Notices through"));
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Send a Digest"),
       "daily",
     );
@@ -1080,7 +1091,8 @@ describe("the Connections page", () => {
       within(form).getByLabelText("Webhook address"),
       webhookUrl,
     );
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Send a Digest"),
       "daily",
     );
@@ -1107,7 +1119,8 @@ describe("the Connections page", () => {
       within(form).getByLabelText("Webhook address"),
       webhookUrl,
     );
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Send a Digest"),
       "hourly",
     );
@@ -1120,11 +1133,13 @@ describe("the Connections page", () => {
       within(item).getByRole("button", { name: "Edit Team chat" }),
     );
     const edit = within(item).getByRole("form", { name: "Edit Team chat" });
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(edit).getByLabelText("Detail"),
       "links_only",
     );
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(edit).getByLabelText("Send a Digest"),
       "none",
     );
@@ -1260,7 +1275,7 @@ describe("the Connections page", () => {
     expect(within(form).getByLabelText<HTMLInputElement>("Name").value).toBe(
       "Grace",
     );
-    await user.selectOptions(within(form).getByLabelText("Status"), "paused");
+    await chooseOption(user, within(form).getByLabelText("Status"), "paused");
     await user.click(within(form).getByRole("button", { name: "Save" }));
     await within(form).findByText("Saved.");
     expect(sent).toEqual([

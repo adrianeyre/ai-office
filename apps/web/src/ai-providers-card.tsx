@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { getJson, postJson, readApiError, sendJson } from "./api.ts";
 import { sessionQuery } from "./session.ts";
@@ -176,11 +176,7 @@ function AiProviderForm({ provider }: { provider: AiProviderEntry }) {
         {picking && (
           <div className="min-w-64 flex-1 space-y-1">
             <Label htmlFor={id}>Default Model</Label>
-            <select
-              id={id}
-              className={selectClass}
-              {...register("defaultModel")}
-            >
+            <Select id={id} {...register("defaultModel")}>
               {provider.defaultModel === null && (
                 <option value="">Choose a Model</option>
               )}
@@ -194,7 +190,7 @@ function AiProviderForm({ provider }: { provider: AiProviderEntry }) {
                   ? `${provider.defaultModel} (not in the catalogue)`
                   : "Another Model, typed in"}
               </option>
-            </select>
+            </Select>
           </div>
         )}
         {typing && (

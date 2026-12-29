@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { getJson } from "./api.ts";
 import { useEventStream } from "./event-stream.ts";
@@ -111,9 +111,8 @@ function Cause({ floorId, error }: { floorId: string; error: FiledError }) {
       <Label htmlFor={id} className="text-xs font-normal">
         What caused it
       </Label>
-      <select
+      <Select
         id={id}
-        className={selectClass}
         disabled={disabled}
         value={asking ? "other" : String(error.confirmed ?? "")}
         onChange={({ target: { value } }) => {
@@ -134,7 +133,7 @@ function Cause({ floorId, error }: { floorId: string; error: FiledError }) {
           </option>
         ))}
         <option value="other">Another pull request…</option>
-      </select>
+      </Select>
       {asking && (
         <form
           className="flex flex-wrap items-end gap-2"

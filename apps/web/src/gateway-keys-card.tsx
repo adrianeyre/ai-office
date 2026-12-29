@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { getJson, postJson, readApiError, sendDelete } from "./api.ts";
 import { useFloorNames } from "./floors.ts";
@@ -306,9 +306,8 @@ export function CreateForm({
       </div>
       <div className="space-y-2">
         <Label htmlFor="gateway-key-access">Access</Label>
-        <select
+        <Select
           id="gateway-key-access"
-          className={selectClass}
           aria-describedby="gateway-key-access-hint"
           {...register("access")}
         >
@@ -317,7 +316,7 @@ export function CreateForm({
               {gatewayKeyAccessNames[level]}
             </option>
           ))}
-        </select>
+        </Select>
         <p
           id="gateway-key-access-hint"
           className="text-xs text-muted-foreground"

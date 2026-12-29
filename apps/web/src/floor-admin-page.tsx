@@ -41,8 +41,8 @@ import {
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { postJson, readApiError, sendJson } from "./api.ts";
 import { CompetingAttemptsCard } from "./competing-attempts-card.tsx";
@@ -567,9 +567,8 @@ function SettingsForm({
           label="Merge Policy"
           hint="What happens to a pull request that passes its Review Loop."
         >
-          <select
+          <Select
             id="floor-merge-policy"
-            className={selectClass}
             aria-describedby="floor-merge-policy-hint"
             {...register("mergePolicy")}
           >
@@ -578,15 +577,14 @@ function SettingsForm({
                 {mergePolicyLabels[policy]}
               </option>
             ))}
-          </select>
+          </Select>
           {upTo && (
             <div className="space-y-2">
               <Label htmlFor="floor-merge-up-to">
                 Merge automatically up to
               </Label>
-              <select
+              <Select
                 id="floor-merge-up-to"
-                className={selectClass}
                 aria-describedby="floor-merge-up-to-hint"
                 {...register("mergeUpTo")}
               >
@@ -595,7 +593,7 @@ function SettingsForm({
                     {riskScoreLabels[score]}
                   </option>
                 ))}
-              </select>
+              </Select>
               <p
                 id="floor-merge-up-to-hint"
                 className="text-xs text-muted-foreground"
@@ -946,9 +944,8 @@ function SettingsForm({
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field id="floor-corrections-day" label="Day">
-              <select
+              <Select
                 id="floor-corrections-day"
-                className={selectClass}
                 {...register("correctionsDay")}
               >
                 {weekdayNames.map((day, index) => (
@@ -956,7 +953,7 @@ function SettingsForm({
                     {day}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field
               id="floor-corrections-time"

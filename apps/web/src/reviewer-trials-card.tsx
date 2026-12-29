@@ -29,8 +29,8 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { getJson, postJson, readApiError, sendDelete } from "./api.ts";
 import { formatTotal, useMoney } from "./money.ts";
@@ -420,9 +420,8 @@ function StartTrial({
               Model {index + 1}
               {index >= minTrialModels && " (optional)"}
             </Label>
-            <select
+            <Select
               id={`${id}-model-${String(index)}`}
-              className={selectClass}
               required={index < minTrialModels}
               value={model}
               onChange={(event) => {
@@ -449,7 +448,7 @@ function StartTrial({
                     ))}
                 </optgroup>
               ))}
-            </select>
+            </Select>
           </div>
         ))}
       </div>

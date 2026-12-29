@@ -37,6 +37,7 @@ import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { webgl } from "./scene/webgl.ts";
 import { location } from "./totp-settings.tsx";
+import { chooseOption, chosenText, optionsOf } from "./testing/select.ts";
 
 // The Avatar Editor's 3D preview needs WebGL: a stand-in shows what it
 // was given.
@@ -809,7 +810,7 @@ describe("the Floors in Floor Settings", () => {
         name: "Next page",
       }).disabled,
     ).toBe(true);
-    await userEvent.selectOptions(floors.getByLabelText("Per page"), "100");
+    await chooseOption(userEvent, floors.getByLabelText("Per page"), "100");
     expect(status()).toBe("Showing 1–60 of 60 repositories.");
     expect(
       floors.queryByRole("navigation", { name: "Repository pages" }),
@@ -817,12 +818,12 @@ describe("the Floors in Floor Settings", () => {
 
     // One organisation's.
     const organisation = floors.getByLabelText("GitHub organisation");
-    expect(
-      within(organisation)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["Every organisation (60)", "acme (40)", "adrianeyre (20)"]);
-    await userEvent.selectOptions(organisation, "adrianeyre");
+    expect(optionsOf(organisation).map(({ text }) => text)).toEqual([
+      "Every organisation (60)",
+      "acme (40)",
+      "adrianeyre (20)",
+    ]);
+    await chooseOption(userEvent, organisation, "adrianeyre");
     expect(status()).toBe("Showing 1–20 of 20 repositories (of 60).");
 
     // Typed, within it.
@@ -1140,7 +1141,7 @@ describe("a Floor's own settings page", () => {
     ).toBeDefined();
     const settings = await card("Settings");
     expect(
-      settings.getByLabelText<HTMLSelectElement>("Merge Policy").value,
+      settings.getByLabelText<HTMLButtonElement>("Merge Policy").value,
     ).toBe("send_to_me");
     expect(settings.getByLabelText<HTMLInputElement>("Round Cap").value).toBe(
       "3",
@@ -1153,7 +1154,8 @@ describe("a Floor's own settings page", () => {
     const save = settings.getByRole("button", { name: "Save settings" });
     expect((save as HTMLButtonElement).disabled).toBe(true);
 
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       settings.getByLabelText("Merge Policy"),
       "auto_merge",
     );
@@ -1272,10 +1274,10 @@ describe("a Floor's own settings page", () => {
       "Propose Guidelines from Corrections that repeat",
     );
     expect(learn.checked).toBe(true);
-    const day = settings.getByLabelText<HTMLSelectElement>("Day");
-    expect(day.selectedOptions[0]?.textContent).toBe("Monday");
+    const day = settings.getByLabelText<HTMLButtonElement>("Day");
+    expect(chosenText(day)).toBe("Monday");
     await userEvent.click(learn);
-    await userEvent.selectOptions(day, "Friday");
+    await chooseOption(userEvent, day, "Friday");
     fireEvent.change(settings.getByLabelText("Time"), {
       target: { value: "17:30" },
     });
@@ -1325,19 +1327,17 @@ describe("a Floor's own settings page", () => {
     const settings = await card("Settings");
     // Only the policy that uses it asks for a score.
     expect(settings.queryByLabelText("Merge automatically up to")).toBeNull();
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       settings.getByLabelText("Merge Policy"),
       "auto_merge_up_to",
     );
-    const upTo = settings.getByLabelText<HTMLSelectElement>(
+    const upTo = settings.getByLabelText<HTMLButtonElement>(
       "Merge automatically up to",
     );
     expect(upTo.value).toBe("low");
-    expect([...upTo.options].map(({ text }) => text)).toEqual([
-      "Low",
-      "Medium",
-    ]);
-    await userEvent.selectOptions(upTo, "medium");
+    expect(optionsOf(upTo).map(({ text }) => text)).toEqual(["Low", "Medium"]);
+    await chooseOption(userEvent, upTo, "medium");
     const sensitive = settings.getByLabelText("Sensitive paths");
     await userEvent.clear(sensitive);
     await userEvent.type(sensitive, "src/pay/**{enter}");
@@ -1947,9 +1947,9 @@ describe("a Floor's own settings page", () => {
 
     // Gemini and the rest have no default Model, so cannot be chosen yet;
     // any AI Provider always can.
-    const provider = form.getByLabelText<HTMLSelectElement>("AI Provider");
+    const provider = form.getByLabelText<HTMLButtonElement>("AI Provider");
     expect(
-      [...provider.options].map((option) => [option.text, option.disabled]),
+      optionsOf(provider).map((option) => [option.text, option.disabled]),
     ).toEqual([
       ["Any AI Provider", false],
       ["Claude", false],
@@ -1974,29 +1974,29 @@ describe("a Floor's own settings page", () => {
     expect(
       form.getByRole("link", { name: "AI Settings" }).getAttribute("href"),
     ).toBe("/ai-settings");
-    const model = form.getByLabelText<HTMLSelectElement>("Model");
-    await user.selectOptions(model, "claude-sonnet-5-5");
-    await user.selectOptions(form.getByLabelText("Effort"), "high");
+    const model = form.getByLabelText<HTMLButtonElement>("Model");
+    await chooseOption(user, model, "claude-sonnet-5-5");
+    await chooseOption(user, form.getByLabelText("Effort"), "high");
 
     // Grok: its own Models, and no effort.
-    await user.selectOptions(provider, "Grok");
-    expect([...model.options].map((option) => option.text)).toEqual([
+    await chooseOption(user, provider, "Grok");
+    expect(optionsOf(model).map((option) => option.text)).toEqual([
       "Default (grok-4)",
       "grok-4",
       "grok-4-fast",
     ]);
     expect(model.value).toBe("");
-    const effort = form.getByLabelText<HTMLSelectElement>("Effort");
+    const effort = form.getByLabelText<HTMLButtonElement>("Effort");
     expect(effort.disabled).toBe(true);
     expect(
       form.getByText("Grok's agent tool takes no effort level."),
     ).toBeTruthy();
-    await user.selectOptions(model, "grok-4-fast");
+    await chooseOption(user, model, "grok-4-fast");
     await user.type(
       form.getByLabelText("Extra instructions"),
       "Keep diffs small.",
     );
-    await user.selectOptions(form.getByLabelText("Status"), "paused");
+    await chooseOption(user, form.getByLabelText("Status"), "paused");
     await user.click(form.getByRole("button", { name: "Save Linus" }));
 
     expect((await form.findByRole("status")).textContent).toBe(
@@ -2255,9 +2255,7 @@ describe("a Floor's own settings page", () => {
     );
     // Any Role but the Manager's.
     expect(
-      form
-        .getAllByRole("option")
-        .map((option) => (option as HTMLOptionElement).value),
+      optionsOf(form.getByLabelText("Role")).map(({ value }) => value),
     ).toEqual(["coder", "reviewer", "qa", "docs", "designer"]);
     await user.type(form.getByLabelText("Name"), "Hopper");
     await user.click(form.getByRole("button", { name: "Add Agent" }));
@@ -2283,7 +2281,7 @@ describe("a Floor's own settings page", () => {
     ]);
 
     // Without a name, the API picks one.
-    await user.selectOptions(form.getByLabelText("Role"), "designer");
+    await chooseOption(user, form.getByLabelText("Role"), "designer");
     await user.click(form.getByRole("button", { name: "Add Agent" }));
     await agents.findByRole("form", { name: "Edit New 2" });
     expect(changes(calls).at(-1)?.body).toEqual({ role: "designer" });
@@ -2332,12 +2330,10 @@ describe("a Floor's own settings page", () => {
     // The library's Roles, in its order; a deleted one is not offered.
     await waitFor(() => {
       expect(
-        form
-          .getAllByRole("option")
-          .map((option) => [
-            (option as HTMLOptionElement).value,
-            option.textContent,
-          ]),
+        optionsOf(form.getByLabelText("Role")).map(({ value, text }) => [
+          value,
+          text,
+        ]),
       ).toEqual([
         ["coder", "Coder"],
         ["reviewer", "Reviewer"],
@@ -2346,7 +2342,7 @@ describe("a Floor's own settings page", () => {
         ["copywriter", "Copywriter"],
       ]);
     });
-    await user.selectOptions(form.getByLabelText("Role"), "copywriter");
+    await chooseOption(user, form.getByLabelText("Role"), "copywriter");
     await user.type(form.getByLabelText("Name"), "Cass");
     await user.click(form.getByRole("button", { name: "Add Agent" }));
     expect(
@@ -2729,9 +2725,7 @@ describe("a Floor's own settings page", () => {
 
     // Every option of FR-13.
     const options = (label: string) =>
-      [...form.getByLabelText<HTMLSelectElement>(label).options].map(
-        ({ text }) => text,
-      );
+      optionsOf(form.getByLabelText(label)).map(({ text }) => text);
     const choices = (group: string) =>
       within(form.getByRole("group", { name: group }))
         .getAllByRole("radio")
@@ -2801,9 +2795,9 @@ describe("a Floor's own settings page", () => {
 
     await user.click(form.getByRole("radio", { name: "Female (she)" }));
     expect(form.getByText(/It never changes how she works/)).toBeTruthy();
-    await user.selectOptions(form.getByLabelText("Body shape"), "curvy");
-    await user.selectOptions(form.getByLabelText("Face"), "heart");
-    await user.selectOptions(form.getByLabelText("Hairstyle"), "ponytail");
+    await chooseOption(user, form.getByLabelText("Body shape"), "curvy");
+    await chooseOption(user, form.getByLabelText("Face"), "heart");
+    await chooseOption(user, form.getByLabelText("Hairstyle"), "ponytail");
     await user.click(
       within(form.getByRole("group", { name: "Hair colour" })).getByRole(
         "radio",
@@ -2820,14 +2814,14 @@ describe("a Floor's own settings page", () => {
         },
       ),
     );
-    await user.selectOptions(form.getByLabelText("Facial hair"), "stubble");
-    await user.selectOptions(form.getByLabelText("Glasses"), "cat-eye");
+    await chooseOption(user, form.getByLabelText("Facial hair"), "stubble");
+    await chooseOption(user, form.getByLabelText("Glasses"), "cat-eye");
     const accessories = within(
       form.getByRole("group", { name: "Accessories" }),
     );
     await user.click(accessories.getByRole("checkbox", { name: "Cap" }));
     await user.click(accessories.getByRole("checkbox", { name: "Headphones" }));
-    await user.selectOptions(form.getByLabelText("Outfit"), "overalls");
+    await chooseOption(user, form.getByLabelText("Outfit"), "overalls");
     await user.click(
       within(form.getByRole("group", { name: "Outfit colour" })).getByRole(
         "radio",
@@ -2839,7 +2833,7 @@ describe("a Floor's own settings page", () => {
         form.getByRole("group", { name: "Outfit's second colour" }),
       ).getByRole("radio", { name: "Cream" }),
     );
-    await user.selectOptions(form.getByLabelText("Desk mascot"), "rubber-duck");
+    await chooseOption(user, form.getByLabelText("Desk mascot"), "rubber-duck");
     // Thirty things for the desk, up to five of them, in the order chosen.
     const onDesk = within(form.getByRole("group", { name: "On the desk" }));
     const items = onDesk.getAllByRole<HTMLInputElement>("checkbox");
@@ -2944,7 +2938,7 @@ describe("a Floor's own settings page", () => {
         form.getByRole("group", { name: "Hair colour" }),
       ).getByRole<HTMLInputElement>("radio", { name: "Black" }).checked,
     ).toBe(true);
-    expect(form.getByLabelText<HTMLSelectElement>("Outfit").value).toBe(
+    expect(form.getByLabelText<HTMLButtonElement>("Outfit").value).toBe(
       "hoodie",
     );
 
@@ -3003,7 +2997,7 @@ describe("a Floor's own settings page", () => {
         },
       ),
     );
-    await user.selectOptions(form.getByLabelText("Outfit"), "blazer");
+    await chooseOption(user, form.getByLabelText("Outfit"), "blazer");
     expect(preview.dataset).toMatchObject({
       hair: "#d64f8f",
       outfit: "blazer",

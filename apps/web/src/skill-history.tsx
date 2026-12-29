@@ -17,6 +17,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
 
 import { getJson, postJson, readApiError } from "./api.ts";
@@ -134,9 +135,9 @@ function VersionPicker({
   return (
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
-      <select
+      <Select
         id={id}
-        className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+        className="w-auto"
         value={value}
         onChange={(event) => {
           onChange(Number(event.target.value));
@@ -148,7 +149,7 @@ function VersionPicker({
             {current ? " (current)" : ""}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }

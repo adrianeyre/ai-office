@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { Meter } from "./analytics-charts.tsx";
 import { getJson, readApiError, sendJson } from "./api.ts";
@@ -285,17 +285,13 @@ function FeatureForm({ view, money }: { view: PaidFeatureView; money: Money }) {
           {units.length > 1 && (
             <div className="space-y-2">
               <Label htmlFor={`${id}-unit`}>{name} limit in</Label>
-              <select
-                id={`${id}-unit`}
-                className={selectClass}
-                {...register("unit")}
-              >
+              <Select id={`${id}-unit`} {...register("unit")}>
                 {units.map((each) => (
                   <option key={each} value={each}>
                     {unitNames[each]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           )}
           <div className="min-w-0 flex-1 basis-48 space-y-2">

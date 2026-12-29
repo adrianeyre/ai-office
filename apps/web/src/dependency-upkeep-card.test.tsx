@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { DependencyUpkeepCard } from "./dependency-upkeep-card.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // A Floor's Dependency Upkeep card (its PRD, FR-649, FR-652, FR-657,
 // FR-659): turning it on, and what each week came to.
@@ -136,7 +137,7 @@ it("is off at first, and turned on with a day and time", async () => {
     true,
   );
   await user.click(screen.getByRole("checkbox"));
-  await user.selectOptions(screen.getByLabelText("Day"), "Wednesday");
+  await chooseOption(user, screen.getByLabelText("Day"), "Wednesday");
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect(sent).toEqual([
     {

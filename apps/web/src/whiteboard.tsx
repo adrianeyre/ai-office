@@ -46,8 +46,9 @@ import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { LoadingMessage, Spinner } from "@/components/ui/spinner.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { cn } from "@/lib/utils.ts";
 
 import { AgentLink } from "./agent-link.tsx";
 import { getJson, postJson, readApiError } from "./api.ts";
@@ -1379,13 +1380,13 @@ function BatchPlans({
             <Label htmlFor={versionId} className="text-xs">
               Version
             </Label>
-            <select
+            <Select
               id={versionId}
               value={plan.version}
               onChange={(event) => {
                 setChosen(Number(event.target.value));
               }}
-              className={cn(selectClass, "w-auto min-w-0 flex-1")}
+              className="w-auto min-w-0 flex-1"
             >
               {[...plans].reverse().map((version) => (
                 <option key={version.version} value={version.version}>
@@ -1394,7 +1395,7 @@ function BatchPlans({
                   {versionText(version)}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         ) : null}
         <p className="text-xs text-muted-foreground">

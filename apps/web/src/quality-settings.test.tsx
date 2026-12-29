@@ -24,6 +24,7 @@ import {
 } from "./quality-settings.tsx";
 import { RiskLookBack } from "./risk-look-back.tsx";
 import { sessionQuery } from "./session.ts";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // A Floor's quality checks in its settings: Test Strength (its PRD, FR-423),
 // Regression Budgets (FR-546, FR-553), Exploratory QA (FR-570), flaky tests
@@ -185,9 +186,7 @@ describe("the Test Strength card", () => {
     ).toBeDefined();
     const setting = screen.getByLabelText("When it is used");
     expect(
-      within(setting)
-        .getAllByRole<HTMLOptionElement>("option")
-        .map(({ textContent, disabled }) => [textContent, disabled]),
+      optionsOf(setting).map(({ text, disabled }) => [text, disabled]),
     ).toEqual([
       ["Off", false],
       ["Report only", true],
@@ -200,11 +199,9 @@ describe("the Test Strength card", () => {
     const sent = show(floor, {}, <TestStrengthCard floor={floor} />);
     const setting = screen.getByLabelText("When it is used");
     expect(
-      within(setting).getByRole<HTMLOptionElement>("option", {
-        name: "Required",
-      }).disabled,
+      optionsOf(setting).find(({ text }) => text === "Required")?.disabled,
     ).toBe(true);
-    await userEvent.selectOptions(setting, "Report only");
+    await chooseOption(userEvent, setting, "Report only");
     const minutes = screen.getByLabelText("Time limit (minutes)");
     await userEvent.clear(minutes);
     await userEvent.type(minutes, "20");
@@ -224,7 +221,8 @@ describe("the Test Strength card", () => {
       { refuse: "Test Strength needs a QA Agent." },
       <TestStrengthCard floor={floor} />,
     );
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       screen.getByLabelText("When it is used"),
       "Required",
     );

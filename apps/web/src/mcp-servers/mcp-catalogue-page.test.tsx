@@ -19,6 +19,7 @@ import {
   type FakeMcpOffice,
 } from "../testing/fake-mcp-office.ts";
 import { searchCatalogue } from "./catalogue-search.ts";
+import { chooseOption } from "../testing/select.ts";
 
 // The MCP Catalogue page (MCP Servers PRD, FR-337 to FR-340).
 
@@ -156,8 +157,8 @@ describe("the MCP Catalogue page", () => {
   it("keeps the search and filters in the address, and says how many it found", async () => {
     const { user, router } = await show();
     await user.type(screen.getByLabelText("Search"), "incidents");
-    await user.selectOptions(screen.getByLabelText("Category"), "monitoring");
-    await user.selectOptions(screen.getByLabelText("Type"), "oauth_app");
+    await chooseOption(user, screen.getByLabelText("Category"), "monitoring");
+    await chooseOption(user, screen.getByLabelText("Type"), "oauth_app");
     await waitFor(() => {
       expect(router.state.location.search).toEqual({
         q: "incidents",
@@ -214,7 +215,7 @@ describe("the MCP Catalogue page", () => {
     await user.clear(screen.getByLabelText("Search"));
     await user.click(screen.getByRole("button", { name: "Datadog" }));
     const datadog = await screen.findByRole("dialog", { name: "Add Datadog" });
-    await user.selectOptions(within(datadog).getByLabelText("Region"), "EU1");
+    await chooseOption(user, within(datadog).getByLabelText("Region"), "EU1");
     expect(
       within(datadog).getByText("https://mcp.datadoghq.eu/v1/mcp"),
     ).toBeDefined();

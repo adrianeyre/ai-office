@@ -22,7 +22,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { aiProvidersQuery, optionLabel } from "./ai-providers-card.tsx";
 import { readApiError, sendJson } from "./api.ts";
@@ -327,24 +327,22 @@ export function AgentEditor({
         </div>
         <div className="space-y-2">
           <Label htmlFor={id("status")}>Status</Label>
-          <select
+          <Select
             id={id("status")}
-            className={selectClass}
             aria-describedby={id("status-hint")}
             {...register("status")}
           >
             <option value="enabled">Enabled</option>
             <option value="paused">Paused</option>
-          </select>
+          </Select>
           <p id={id("status-hint")} className="text-xs text-muted-foreground">
             While paused, no new work goes to {pronouns.object}.
           </p>
         </div>
         <div className="space-y-2">
           <Label htmlFor={id("ai-provider")}>AI Provider</Label>
-          <select
+          <Select
             id={id("ai-provider")}
-            className={selectClass}
             aria-describedby={id("ai-provider-hint")}
             {...providerField}
             onChange={(event) => {
@@ -367,7 +365,7 @@ export function AgentEditor({
                 </option>
               );
             })}
-          </select>
+          </Select>
           <p
             id={id("ai-provider-hint")}
             className="text-xs text-muted-foreground"
@@ -394,9 +392,8 @@ export function AgentEditor({
         </div>
         <div className="space-y-2">
           <Label htmlFor={id("model")}>Model</Label>
-          <select
+          <Select
             id={id("model")}
-            className={selectClass}
             disabled={anyOne}
             {...register("modelOverride")}
           >
@@ -417,13 +414,12 @@ export function AgentEditor({
                 {optionLabel(model)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="space-y-2">
           <Label htmlFor={id("effort")}>Effort</Label>
-          <select
+          <Select
             id={id("effort")}
-            className={selectClass}
             disabled={efforts.length === 0}
             aria-describedby={id("effort-hint")}
             {...register("effort")}
@@ -434,7 +430,7 @@ export function AgentEditor({
                 {effort}
               </option>
             ))}
-          </select>
+          </Select>
           <p id={id("effort-hint")} className="text-xs text-muted-foreground">
             {anyOne
               ? "The agent tool's default, whichever AI Provider it is given."

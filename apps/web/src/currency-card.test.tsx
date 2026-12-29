@@ -8,6 +8,7 @@ import { App } from "./app.tsx";
 import { formatMoney, useMoney } from "./money.ts";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // The currency costs are shown in, in General Settings, against a stubbed
 // server: British pounds until the Owner chooses another, converted at the
@@ -90,7 +91,7 @@ describe("the Currency card", { timeout: 20_000 }, () => {
     stubServer({ currency: "GBP", manualRate: null });
     const currency = await card();
 
-    const select = await currency.findByRole<HTMLSelectElement>("combobox", {
+    const select = await currency.findByRole<HTMLButtonElement>("combobox", {
       name: "Currency",
     });
     expect(select.value).toBe("GBP");
@@ -101,7 +102,7 @@ describe("the Currency card", { timeout: 20_000 }, () => {
       currency.getByText(/A cost of \$1\.00 shows as £0\.75\./),
     ).toBeDefined();
     // Every currency in the world is offered.
-    expect(select.options.length).toBeGreaterThan(150);
+    expect(optionsOf(select).length).toBeGreaterThan(150);
   });
 
   it("saves another currency, and the Owner's own rate", async () => {
@@ -109,7 +110,8 @@ describe("the Currency card", { timeout: 20_000 }, () => {
     const user = userEvent.setup();
     const currency = await card();
 
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await currency.findByRole("combobox", { name: "Currency" }),
       "EUR",
     );

@@ -38,8 +38,8 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { useAnchor } from "./anchor.ts";
 import { getJson, readApiError, sendDelete, sendJson } from "./api.ts";
@@ -236,9 +236,8 @@ function HookForm({
       </div>
       <div className="grid gap-1">
         <Label htmlFor={id("trigger")}>When</Label>
-        <select
+        <Select
           id={id("trigger")}
-          className={selectClass}
           value={draft.trigger}
           onChange={(event) => {
             set("trigger", event.target.value as HookTrigger);
@@ -249,7 +248,7 @@ function HookForm({
               {hookTriggerLabels[trigger]}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       {draft.trigger === "webhook" && (
         <p className="text-sm text-muted-foreground">
@@ -260,9 +259,8 @@ function HookForm({
       {draft.trigger === "stage" && (
         <div className="grid gap-1">
           <Label htmlFor={id("stage")}>Stage</Label>
-          <select
+          <Select
             id={id("stage")}
-            className={selectClass}
             value={draft.stage}
             onChange={(event) => {
               set("stage", event.target.value as HookStage);
@@ -273,7 +271,7 @@ function HookForm({
                 {stage}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
       {filters.labels && (
@@ -326,9 +324,8 @@ function HookForm({
             />
             Any Agent in the Role
           </label>
-          <select
+          <Select
             aria-label="Role"
-            className={selectClass}
             value={draft.role}
             disabled={draft.who !== "role"}
             onChange={(event) => {
@@ -341,7 +338,7 @@ function HookForm({
                 {role.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 text-sm">
@@ -355,9 +352,8 @@ function HookForm({
             />
             The Agent
           </label>
-          <select
+          <Select
             aria-label="Agent"
-            className={selectClass}
             value={draft.agentId}
             disabled={draft.who !== "agent"}
             onChange={(event) => {
@@ -370,14 +366,13 @@ function HookForm({
                 {agent.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </fieldset>
       <div className="grid gap-1">
         <Label htmlFor={id("skill")}>Skill it runs</Label>
-        <select
+        <Select
           id={id("skill")}
-          className={selectClass}
           value={draft.skillName}
           onChange={(event) => {
             set("skillName", event.target.value);
@@ -389,7 +384,7 @@ function HookForm({
               /{skill.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="grid gap-1">
         <Label htmlFor={id("runs")}>At most this many runs an hour</Label>

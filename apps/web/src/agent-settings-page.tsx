@@ -25,9 +25,9 @@ import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
 import { Tabs } from "@/components/ui/tabs.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { AgentEditor } from "./agent-editor.tsx";
 import { ActivitiesCard } from "./activities-card.tsx";
@@ -601,9 +601,8 @@ export function AgentSettingsPage({
       />
       <div className="max-w-sm space-y-2">
         <Label htmlFor="agent-settings-place">Floor</Label>
-        <select
+        <Select
           id="agent-settings-place"
-          className={selectClass}
           value={place}
           onChange={(event) => {
             onPlaceChange(event.target.value);
@@ -618,7 +617,7 @@ export function AgentSettingsPage({
           {!known && floors === undefined && (
             <option value={place}>Loading…</option>
           )}
-        </select>
+        </Select>
       </div>
       <UnusedAgentsCard />
       {place === lobbyPlace ? (

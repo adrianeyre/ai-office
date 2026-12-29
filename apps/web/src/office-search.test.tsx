@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { useUiStore } from "./ui-store.ts";
+import { chooseOption } from "./testing/select.ts";
 
 // The search box (Office search PRD, FR-362 to FR-364, FR-369): its
 // shortcut, choosing with the keyboard, what a screen reader is told,
@@ -226,9 +227,9 @@ describe("the search box", () => {
     await userEvent.keyboard("round");
     expect(await screen.findByText("Nothing found.")).toBeDefined();
     const dialog = within(screen.getByRole("dialog", { name: "Search" }));
-    await userEvent.selectOptions(dialog.getByLabelText("Kind"), "Chats");
+    await chooseOption(userEvent, dialog.getByLabelText("Kind"), "Chats");
     await userEvent.click(dialog.getByLabelText("Include archived Floors"));
-    await userEvent.selectOptions(dialog.getByLabelText("Floor"), "Old Floor");
+    await chooseOption(userEvent, dialog.getByLabelText("Floor"), "Old Floor");
     await waitFor(() => {
       expect(asked.at(-1)).toEqual({
         text: "round",

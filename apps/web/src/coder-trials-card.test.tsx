@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { CoderTrialsCard } from "./coder-trials-card.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // A Floor's Coder trials card (Coder Trials PRD, FR-463 to FR-474): the
 // issues that qualify, starting a trial, its results before and after unfair
@@ -181,7 +182,7 @@ it("starts a trial of the suggested issues, as the Owner changed them, with the 
   expect(start).toHaveProperty("disabled", true);
   expect(form.getByLabelText("Token limit")).toHaveProperty("value", "2000000");
   const second = within(form.getByRole("group", { name: "Set-up 2" }));
-  await user.selectOptions(second.getByLabelText("Model"), cheap.model);
+  await chooseOption(user, second.getByLabelText("Model"), cheap.model);
   // It begins from the live Agent's instructions and Skills.
   expect(second.getByLabelText("Instructions")).toHaveProperty(
     "value",
@@ -292,7 +293,7 @@ it("tries Brief Output, says which Set-up had it, and turns it on for every issu
     await screen.findByRole("form", { name: "Start a Coder Trial" }),
   );
   const second = within(form.getByRole("group", { name: "Set-up 2" }));
-  await user.selectOptions(second.getByLabelText("Model"), live.model);
+  await chooseOption(user, second.getByLabelText("Model"), live.model);
   await user.click(second.getByLabelText("Brief Output"));
   await user.click(form.getByRole("button", { name: "Start trial" }));
   expect(sent.pop()).toMatchObject({ url: api, body: { setups: [brief] } });

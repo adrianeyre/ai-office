@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { AgentLink } from "./agent-link.tsx";
 import { getJson } from "./api.ts";
@@ -338,9 +338,8 @@ function Filters({
     >
       <div className="space-y-2">
         <Label htmlFor="activity-floor">Floor</Label>
-        <select
+        <Select
           id="activity-floor"
-          className={selectClass}
           value={filters.floorId ?? ""}
           onChange={(event) => {
             const floorId = event.target.value || undefined;
@@ -354,13 +353,12 @@ function Filters({
               {floor.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="space-y-2">
         <Label htmlFor="activity-agent">Agent</Label>
-        <select
+        <Select
           id="activity-agent"
-          className={selectClass}
           value={filters.agentId ?? ""}
           onChange={(event) => {
             set({ agentId: event.target.value || undefined });
@@ -377,7 +375,7 @@ function Filters({
                 : agent.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="space-y-2">
         <Label htmlFor="activity-issue">Issue</Label>
@@ -401,9 +399,8 @@ function Filters({
       </div>
       <div className="space-y-2">
         <Label htmlFor="activity-type">Type</Label>
-        <select
+        <Select
           id="activity-type"
-          className={selectClass}
           value={filters.type ?? ""}
           onChange={(event) => {
             set({ type: (event.target.value || undefined) as EventType });
@@ -419,13 +416,12 @@ function Filters({
               ))}
             </optgroup>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="space-y-2">
         <Label htmlFor="activity-changed-by">Changed by</Label>
-        <select
+        <Select
           id="activity-changed-by"
-          className={selectClass}
           value={filters.changedBy ?? ""}
           onChange={(event) => {
             set({ changedBy: event.target.value || undefined });
@@ -439,7 +435,7 @@ function Filters({
                 : changedByText(by)}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="space-y-2">
         <Label htmlFor="activity-from">From</Label>

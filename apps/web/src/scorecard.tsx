@@ -22,8 +22,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { cn } from "@/lib/utils.ts";
 
 import { BarList, ChartTable } from "./analytics-charts.tsx";
 import { getJson } from "./api.ts";
@@ -105,9 +106,9 @@ function ScorecardControls({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <select
+      <Select
         aria-label="Scorecard by"
-        className={cn(selectClass, "w-auto")}
+        className="w-auto"
         value={by}
         onChange={(event) => {
           onByChange(event.target.value as ScorecardDimension);
@@ -118,7 +119,7 @@ function ScorecardControls({
             By {scorecardDimensionLabels[dimension]}
           </option>
         ))}
-      </select>
+      </Select>
       {agentName === undefined ? null : (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           Only {agentName}&apos;s work.

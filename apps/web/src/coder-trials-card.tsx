@@ -34,8 +34,8 @@ import {
 import { Dialog } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { getJson, postJson, readApiError, sendDelete } from "./api.ts";
 import { floorQuery } from "./floors.ts";
@@ -271,9 +271,8 @@ function SetupFields({
       <legend className="px-1 text-sm font-medium">{legend}</legend>
       <div className="space-y-1.5">
         <Label htmlFor={`${id}-model`}>Model</Label>
-        <select
+        <Select
           id={`${id}-model`}
-          className={selectClass}
           required={!optional}
           value={value}
           onChange={(event) => {
@@ -292,7 +291,7 @@ function SetupFields({
                 ))}
             </optgroup>
           ))}
-        </select>
+        </Select>
       </div>
       {setup !== undefined && (
         <>
@@ -420,9 +419,8 @@ function StartTrial({
     >
       <div className="space-y-1.5">
         <Label htmlFor={`${id}-agent`}>Coder</Label>
-        <select
+        <Select
           id={`${id}-agent`}
-          className={selectClass}
           value={agentId}
           onChange={(event) => {
             setAgentId(event.target.value);
@@ -433,7 +431,7 @@ function StartTrial({
               {coder.name}
             </option>
           ))}
-        </select>
+        </Select>
         <p className="text-sm text-muted-foreground">
           Its own Set-up always takes part: {live.model}, with its instructions
           and Skills as they are now, and Brief Output{" "}

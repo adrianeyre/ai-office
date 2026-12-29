@@ -312,21 +312,10 @@
   pre {
     font-feature-settings: normal;
   }
-  /* A select's options are drawn in the browser's own list, which does
-     not take the select's transparent background: without their own
-     colours, dark mode's light text lands on a white list. */
-  option,
-  optgroup {
-    @apply bg-background text-foreground;
-  }
-  option:disabled {
-    @apply text-muted-foreground;
-  }
   /* Tailwind 4 leaves buttons with the arrow; whatever can be clicked shows
      the hand. In the base layer, so a utility (cursor-grab) still wins. */
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
-  select:not(:disabled),
   summary,
   input:is(
       [type="checkbox"],
@@ -473,6 +462,14 @@ html:has(dialog[open]) {
   from {
     opacity: 0;
     transform: translateY(8px) scale(0.98);
+  }
+}
+
+/* A dropdown's list (components/ui/listbox.tsx). It only fades: where it
+   goes is measured as it opens. */
+@keyframes listbox-in {
+  from {
+    opacity: 0;
   }
 }
 

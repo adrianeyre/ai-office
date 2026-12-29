@@ -7,7 +7,7 @@ import {
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import type { FakeMcpOffice } from "../../src/testing/fake-mcp-office.ts";
 
@@ -55,9 +55,9 @@ export function Controls({
       className="flex flex-wrap items-center gap-2 border-b bg-muted px-4 py-3 text-sm"
     >
       <strong>Prototype, on made-up data</strong>
-      <select
+      <Select
         aria-label="Which office"
-        className={cn(selectClass, "w-auto bg-card")}
+        className="w-auto"
         value={which}
         onChange={(event) => {
           go("office", event.target.value);
@@ -66,7 +66,7 @@ export function Controls({
         <option value="small">A small office</option>
         <option value="busy">50 Agents, 20 keys, 15 servers</option>
         <option value="empty">No servers yet</option>
-      </select>
+      </Select>
       <Button
         size="sm"
         variant="outline"
@@ -78,9 +78,9 @@ export function Controls({
       </Button>
       {line !== undefined && (
         <>
-          <select
+          <Select
             aria-label="Which line"
-            className={cn(selectClass, "w-auto bg-card")}
+            className="w-auto"
             value={line.id}
             onChange={(event) => {
               setChosen(event.target.value);
@@ -91,7 +91,7 @@ export function Controls({
                 {who.name} ({who.floorName ?? "API key"}) to {server.name}
               </option>
             ))}
-          </select>
+          </Select>
           <Button size="sm" onClick={play({})}>
             Play a call
           </Button>
@@ -137,9 +137,9 @@ export function Controls({
           >
             Ask you first
           </Button>
-          <select
+          <Select
             aria-label={`${line.server.name}'s state`}
-            className={cn(selectClass, "w-auto bg-card")}
+            className="w-auto"
             value=""
             onChange={(event) => {
               const state = event.target
@@ -161,7 +161,7 @@ export function Controls({
                 {mcpServerStateNames[state]}
               </option>
             ))}
-          </select>
+          </Select>
         </>
       )}
     </div>

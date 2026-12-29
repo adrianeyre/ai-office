@@ -17,6 +17,7 @@ import {
   type FakeMcpOffice,
 } from "./testing/fake-mcp-office.ts";
 import { location } from "./totp-settings.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // API Key Management, against a stubbed server: the keys at a glance, each
 // key's usage, its name, nickname, time zone and access, and enabling and
@@ -277,17 +278,19 @@ describe("API Key Management", () => {
     renderPage();
     const codex = await keyCard("Codex");
     const form = within(codex.getByRole("form", { name: "Codex's settings" }));
-    expect(form.getByLabelText<HTMLSelectElement>("Time zone").value).toBe(
+    expect(form.getByLabelText<HTMLButtonElement>("Time zone").value).toBe(
       "Europe/London",
     );
     await userEvent.clear(form.getByLabelText("Name"));
     await userEvent.type(form.getByLabelText("Name"), "Codex CLI");
     await userEvent.type(form.getByLabelText("Nickname"), "Ade");
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       form.getByLabelText("Time zone"),
       "Asia/Tokyo",
     );
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       form.getByLabelText("Access"),
       "proxy_and_ui",
     );
@@ -327,7 +330,7 @@ describe("API Key Management", () => {
         "Held to the office's Token Cap: 5,000,000 tokens a day. Used today: 1,200 tokens.",
       ),
     ).toBeDefined();
-    await userEvent.selectOptions(form.getByLabelText("Daily limit"), "own");
+    await chooseOption(userEvent, form.getByLabelText("Daily limit"), "own");
     await userEvent.click(form.getByRole("button", { name: "Save Codex" }));
     // A limit of its own needs a number of tokens.
     expect(
@@ -340,7 +343,8 @@ describe("API Key Management", () => {
       form.getByLabelText("Daily limit in tokens"),
       "250,000",
     );
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       form.getByLabelText("Monthly limit"),
       "unlimited",
     );
@@ -483,7 +487,7 @@ describe("API Key Management", () => {
     expect(
       ada.queryByRole("button", { name: /^(Disable|Revoke) Ada$/ }),
     ).toBeNull();
-    expect(ada.getByLabelText<HTMLSelectElement>("Access").disabled).toBe(true);
+    expect(ada.getByLabelText<HTMLButtonElement>("Access").disabled).toBe(true);
   });
 
   it("asks for the current password before giving UI access", async () => {
@@ -492,7 +496,8 @@ describe("API Key Management", () => {
     const codex = await keyCard("Codex");
     const form = within(codex.getByRole("form", { name: "Codex's settings" }));
     expect(form.queryByLabelText("Your current password")).toBeNull();
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       form.getByLabelText("Access"),
       "proxy_and_ui",
     );
@@ -503,7 +508,7 @@ describe("API Key Management", () => {
     expect(sent).toEqual([]);
 
     // Back to the AI proxy only, it asks for nothing.
-    await userEvent.selectOptions(form.getByLabelText("Access"), "proxy");
+    await chooseOption(userEvent, form.getByLabelText("Access"), "proxy");
     expect(form.queryByLabelText("Your current password")).toBeNull();
   });
 
@@ -521,7 +526,8 @@ describe("API Key Management", () => {
     renderPage();
     const codex = await keyCard("Codex");
     const form = within(codex.getByRole("form", { name: "Codex's settings" }));
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       form.getByLabelText("Access"),
       "proxy_and_ui",
     );
@@ -542,7 +548,7 @@ describe("API Key Management", () => {
     const form = within(codex.getByRole("form", { name: "Codex's settings" }));
     await userEvent.clear(form.getByLabelText("Name"));
     await userEvent.type(form.getByLabelText("Name"), "Codex CLI");
-    await userEvent.selectOptions(form.getByLabelText("Access"), "proxy");
+    await chooseOption(userEvent, form.getByLabelText("Access"), "proxy");
     expect(form.queryByLabelText("Your current password")).toBeNull();
     await userEvent.click(form.getByRole("button", { name: "Save Codex" }));
     expect(await form.findByRole("status")).toBeDefined();
@@ -555,7 +561,8 @@ describe("API Key Management", () => {
     const settings = within(
       renamed.getByRole("form", { name: "Codex CLI's settings" }),
     );
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       settings.getByLabelText("Access"),
       "proxy_and_ui",
     );
@@ -666,7 +673,8 @@ describe("API Key Management", () => {
     renderPage();
     const codex = await keyCard("Codex");
     const form = within(codex.getByRole("form", { name: "Codex's settings" }));
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       form.getByLabelText("Access"),
       "proxy_and_ui",
     );

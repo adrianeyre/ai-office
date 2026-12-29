@@ -21,7 +21,8 @@ import {
 
 import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
+import { cn } from "@/lib/utils.ts";
 
 import { getJson, postJson, readApiError } from "./api.ts";
 import {
@@ -464,9 +465,9 @@ export function DirectChatPanel({
         {place.kind === "terminal" && (
           <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor={modelId}>Model</Label>
-            <select
+            <Select
               id={modelId}
-              className={cn(selectClass, "w-auto")}
+              className="w-auto"
               value={chosen}
               disabled={models.length === 0}
               onChange={(event) => {
@@ -479,7 +480,7 @@ export function DirectChatPanel({
                   {each.aiProvider}: {each.model}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
         <Label htmlFor={inputId}>Message {name}</Label>

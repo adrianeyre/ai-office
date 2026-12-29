@@ -27,6 +27,7 @@ import { eventSources, type EventSourceLike } from "../event-stream.ts";
 import { phoneQuery } from "../phone-view.ts";
 import { createAppRouter } from "../router.tsx";
 import { issueAgent, issueList, issueRow } from "./test-support.ts";
+import { chooseOption } from "../testing/select.ts";
 
 // The Issues page (its PRD, FR-788 to FR-815) against a stubbed server, with
 // the live event stream driven by the test.
@@ -422,7 +423,8 @@ describe("the Issues page", () => {
       screen.getByRole("searchbox", { name: "Search" }),
       "basket",
     );
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       screen.getByLabelText("Work State"),
       "Not started",
     );
@@ -456,7 +458,7 @@ describe("the Issues page", () => {
       floorId: "web-shop",
       filters: { text: "basket", state: "not_started", label: "1.0" },
     });
-    expect(screen.getByLabelText<HTMLSelectElement>("Label").value).toBe("1.0");
+    expect(screen.getByLabelText<HTMLButtonElement>("Label").value).toBe("1.0");
   });
 
   it("shows only the groups that what is looked for is in, and says when it is in none", async () => {
@@ -537,7 +539,8 @@ describe("the Issues page", () => {
     await table();
     await userEvent.click(screen.getByRole("button", { name: "New" }));
     expect(screen.queryByRole("link", { name: "Fix a bug" })).toBeNull();
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       screen.getByLabelText("On which Floor?"),
       "Blog",
     );

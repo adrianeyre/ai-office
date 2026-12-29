@@ -24,9 +24,10 @@ import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
 import { LoadingMessage, Spinner } from "@/components/ui/spinner.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { cn } from "@/lib/utils.ts";
 
 import { AgentLink } from "./agent-link.tsx";
 import { getJson } from "./api.ts";
@@ -304,9 +305,8 @@ function Filters({
       </div>
       <div className="space-y-1">
         <Label htmlFor="requests-status">Status</Label>
-        <select
+        <Select
           id="requests-status"
-          className={selectClass}
           value={filters.status ?? ""}
           onChange={(event) => {
             onChange({
@@ -322,13 +322,12 @@ function Filters({
           <option value="2xx">2xx: served</option>
           <option value="4xx">4xx: refused</option>
           <option value="5xx">5xx: failed</option>
-        </select>
+        </Select>
       </div>
       <div className="space-y-1">
         <Label htmlFor="requests-endpoint">Endpoint</Label>
-        <select
+        <Select
           id="requests-endpoint"
-          className={selectClass}
           value={filters.endpoint ?? ""}
           onChange={(event) => {
             onChange({
@@ -346,7 +345,7 @@ function Filters({
               {endpointLabel[endpoint]}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <button type="submit" className="sr-only">
         Search

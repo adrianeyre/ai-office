@@ -30,9 +30,10 @@ import {
   CardTitle,
 } from "@/components/ui/card.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { cn } from "@/lib/utils.ts";
 
 import {
   BarList,
@@ -449,9 +450,9 @@ function Breakdown({
         <h2 id="breakdown-heading" className="text-lg font-semibold">
           Breakdown by
         </h2>
-        <select
+        <Select
           aria-label="Break down by"
-          className={cn(selectClass, "w-auto")}
+          className="w-auto"
           value={by}
           onChange={(event) => {
             onByChange(event.target.value as AnalyticsDimension);
@@ -462,7 +463,7 @@ function Breakdown({
               {analyticsDimensionLabels[dimension]}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <Card className={cn("gap-4", isFetching && "opacity-60")}>
         <CardHeader>

@@ -16,6 +16,7 @@ import { App } from "./app.tsx";
 import { eventSources, type EventSourceLike } from "./event-stream.ts";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption, chosenText } from "./testing/select.ts";
 
 // The AI Accounts in AI Settings (PRD FR-35, FR-36), against a stubbed server
 // that behaves as the API does: it never sends a credential back.
@@ -464,10 +465,8 @@ describe("the AI Accounts in AI Settings", () => {
     const view = await card();
     await view.findByText(/No AI Accounts yet/);
 
-    const type = view.getByLabelText<HTMLSelectElement>("Account type");
-    expect(type.selectedOptions[0]?.textContent).toBe(
-      "Anthropic Console API key",
-    );
+    const type = view.getByLabelText<HTMLButtonElement>("Account type");
+    expect(chosenText(type)).toBe("Anthropic Console API key");
     const keyField = view.getByLabelText<HTMLInputElement>("API key");
     expect(keyField.type).toBe("password");
     await user.type(view.getByLabelText("Name"), "Work");
@@ -616,7 +615,8 @@ describe("the AI Accounts in AI Settings", () => {
     const view = await card();
     await view.findByText(/No AI Accounts yet/);
 
-    await user.selectOptions(
+    await chooseOption(
+      user,
       view.getByLabelText("Account type"),
       "Claude subscription (Pro or Max)",
     );
@@ -675,7 +675,8 @@ describe("the AI Accounts in AI Settings", () => {
     const view = await card();
     await view.findByText(/No AI Accounts yet/);
 
-    await user.selectOptions(
+    await chooseOption(
+      user,
       view.getByLabelText("Account type"),
       "ChatGPT subscription (Plus, Pro or Business), for Codex",
     );
@@ -732,7 +733,8 @@ describe("the AI Accounts in AI Settings", () => {
     const user = userEvent.setup();
     const view = await card();
     await view.findByText(/No AI Accounts yet/);
-    await user.selectOptions(
+    await chooseOption(
+      user,
       view.getByLabelText("Account type"),
       "ChatGPT subscription (Plus, Pro or Business), for Codex",
     );
@@ -757,7 +759,8 @@ describe("the AI Accounts in AI Settings", () => {
     const user = userEvent.setup();
     const view = await card();
     await view.findByText(/No AI Accounts yet/);
-    await user.selectOptions(
+    await chooseOption(
+      user,
       view.getByLabelText("Account type"),
       "ChatGPT subscription (Plus, Pro or Business), for Codex",
     );
@@ -1569,7 +1572,8 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await view.findByLabelText("Account type"),
       "xAI API key",
     );
@@ -1598,7 +1602,8 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await view.findByLabelText("Account type"),
       "Gemini API key (Google AI Studio)",
     );
@@ -1633,7 +1638,7 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(await view.findByLabelText("Account type"), label);
+    await chooseOption(user, await view.findByLabelText("Account type"), label);
     await user.type(view.getByLabelText("Name"), aiProvider);
     await user.type(view.getByLabelText("API key"), "sk-webTestKey0123456789");
     expect(view.getByLabelText<HTMLInputElement>("API key").type).toBe(
@@ -1678,7 +1683,8 @@ describe("the AI Accounts in AI Settings", () => {
       const { sent } = stubServer();
       const user = userEvent.setup();
       const view = await card();
-      await user.selectOptions(
+      await chooseOption(
+        user,
         await view.findByLabelText("Account type"),
         label,
       );
@@ -1705,7 +1711,8 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await view.findByLabelText("Account type"),
       "Ollama Cloud API key",
     );
@@ -1731,7 +1738,8 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await view.findByLabelText("Account type"),
       "Ollama (your own server)",
     );
@@ -1774,7 +1782,8 @@ describe("the AI Accounts in AI Settings", () => {
       const { sent } = stubServer();
       const user = userEvent.setup();
       const view = await card();
-      await user.selectOptions(
+      await chooseOption(
+        user,
         await view.findByLabelText("Account type"),
         label,
       );
@@ -1811,7 +1820,8 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await view.findByLabelText("Account type"),
       "Qwen sign-in (Qwen Code's free tier)",
     );
@@ -1849,7 +1859,8 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await view.findByLabelText("Account type"),
       "AWS Bedrock (IAM credentials or profile)",
     );
@@ -1902,7 +1913,8 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await view.findByLabelText("Account type"),
       "AWS Bedrock (IAM credentials or profile)",
     );
@@ -1939,7 +1951,8 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await view.findByLabelText("Account type"),
       "Google Vertex AI (service account)",
     );
@@ -1980,7 +1993,8 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await view.findByLabelText("Account type"),
       "Google Vertex AI (service account)",
     );
@@ -1999,7 +2013,8 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await view.findByLabelText("Account type"),
       "Grok subscription (xAI sign-in, or a Grok CLI login)",
     );
@@ -2044,7 +2059,8 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await view.findByLabelText("Account type"),
       "Grok subscription (xAI sign-in, or a Grok CLI login)",
     );
@@ -2086,7 +2102,8 @@ describe("the AI Accounts in AI Settings", () => {
     const { sent } = stubServer();
     const user = userEvent.setup();
     const view = await card();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       await view.findByLabelText("Account type"),
       "Gemini subscription (Google AI Pro or Ultra), Google sign-in",
     );

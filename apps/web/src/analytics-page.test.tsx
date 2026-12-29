@@ -22,6 +22,7 @@ import { axisTicks } from "./analytics-charts.tsx";
 import { rangeBounds, usageWindowSeries } from "./analytics-page.tsx";
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // The AI Gateway's analytics dashboards (PRD FR-43) against a stubbed
 // server with seeded data: the headline totals, the charts over time with
@@ -521,7 +522,8 @@ describe("the analytics dashboards", () => {
     expect(card.getByRole("status").textContent).toContain("30requests");
 
     const user = userEvent.setup();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByRole("combobox", { name: "Break down by" }),
       "agent",
     );
@@ -760,13 +762,15 @@ describe("the Scorecard on Analytics (Scorecards PRD, FR-128 to FR-130)", () => 
     const router = renderAt("/analytics");
     await cardOf("Scorecard: work, QA and docs");
     const select = screen.getByRole("combobox", { name: "Scorecard by" });
-    expect(
-      within(select)
-        .getAllByRole("option")
-        .map(({ textContent }) => textContent),
-    ).toEqual(["By Agent", "By Role", "By Model", "By Floor", "By Size"]);
+    expect(optionsOf(select).map(({ text }) => text)).toEqual([
+      "By Agent",
+      "By Role",
+      "By Model",
+      "By Floor",
+      "By Size",
+    ]);
     const user = userEvent.setup();
-    await user.selectOptions(select, "model");
+    await chooseOption(user, select, "model");
     const card = await cardOf("Scorecard: work, QA and docs");
     expect(
       await card.findByRole("list", { name: "Issues merged by Model" }),

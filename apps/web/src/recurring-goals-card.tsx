@@ -29,8 +29,8 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { useAnchor } from "./anchor.ts";
 import { getJson, readApiError, sendDelete, sendJson } from "./api.ts";
@@ -248,9 +248,8 @@ function GoalForm({
       {draft.sweep !== null ? (
         <div className="grid gap-2">
           <Label htmlFor={`${id}-sweep`}>Sweep</Label>
-          <select
+          <Select
             id={`${id}-sweep`}
-            className={selectClass}
             value={draft.sweep}
             aria-describedby={`${id}-sweep-hint`}
             onChange={(event) => {
@@ -273,7 +272,7 @@ function GoalForm({
                 /{name}
               </option>
             ))}
-          </select>
+          </Select>
           <p id={`${id}-sweep-hint`} className="text-xs text-muted-foreground">
             Looks at {sweepSummaries[draft.sweep]}. Each run files issues
             labelled sweep:{draft.sweep}, never one still open from before, and
@@ -304,9 +303,8 @@ function GoalForm({
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="grid gap-2">
           <Label htmlFor={`${id}-frequency`}>Comes round</Label>
-          <select
+          <Select
             id={`${id}-frequency`}
-            className={selectClass}
             value={draft.frequency}
             onChange={(event) => {
               set("frequency", event.target.value as RecurringGoalFrequency);
@@ -314,7 +312,7 @@ function GoalForm({
           >
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
-          </select>
+          </Select>
         </div>
         <div className="grid gap-2">
           <Label htmlFor={`${id}-time`}>At</Label>

@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
+import { cn } from "@/lib/utils.ts";
 
 import { FoundNotice } from "./found-in-search.tsx";
 import { postJson, readApiError } from "./api.ts";
@@ -497,9 +498,8 @@ export function NoticeBoardPage({
       />
       <div className="space-y-2 sm:max-w-xs">
         <Label htmlFor="notice-board-floor">Floor</Label>
-        <select
+        <Select
           id="notice-board-floor"
-          className={selectClass}
           value={floorId ?? ""}
           onChange={(event) => {
             onFloorChange(
@@ -516,7 +516,7 @@ export function NoticeBoardPage({
           {unlisted && (
             <option value={floorId}>{unlistedFloor?.name ?? floorId}</option>
           )}
-        </select>
+        </Select>
         {floorId !== undefined && !unlisted && (
           <AppLink
             href={issuesPath({ floorId })}

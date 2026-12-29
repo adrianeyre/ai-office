@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // A Skill's history and updates in Admin (Skill history PRD, FR-316 to
 // FR-322), against a stubbed server that holds one imported Skill.
@@ -208,7 +209,7 @@ describe("a Skill's history in Admin", () => {
     expect(
       changed(await history.findByLabelText("Changes to SKILL.md")),
     ).toEqual(["- Two.", "+ Three."]);
-    await user.selectOptions(history.getByLabelText("Compare"), "1");
+    await chooseOption(user, history.getByLabelText("Compare"), "1");
     expect(
       changed(await history.findByLabelText("Changes to guide.md")),
     ).toEqual(["- Guide"]);

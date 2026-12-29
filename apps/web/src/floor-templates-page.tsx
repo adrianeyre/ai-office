@@ -34,9 +34,9 @@ import {
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import {
   getJson,
@@ -502,9 +502,8 @@ function TemplateForm({
           />
         </Field>
         <Field id={id("icon")} label="Icon">
-          <select
+          <Select
             id={id("icon")}
-            className={selectClass}
             value={values.icon}
             onChange={(event) => {
               set({ icon: event.target.value as FloorTemplateIcon });
@@ -515,16 +514,15 @@ function TemplateForm({
                 {iconLabels[icon]}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field
           id={id("theme")}
           label="3D theme"
           hint="How its Floors are dressed in the Office: decoration only."
         >
-          <select
+          <Select
             id={id("theme")}
-            className={selectClass}
             aria-describedby={id("theme-hint")}
             value={values.theme}
             onChange={(event) => {
@@ -536,7 +534,7 @@ function TemplateForm({
                 {themeLabels[theme]}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
       </div>
 
@@ -601,9 +599,8 @@ function TemplateForm({
         </ul>
         <div className="flex flex-wrap items-end gap-2">
           <Field id={id("add-role")} label="Add a Role">
-            <select
+            <Select
               id={id("add-role")}
-              className={selectClass}
               value={adding}
               onChange={(event) => {
                 setAdding(event.target.value);
@@ -620,7 +617,7 @@ function TemplateForm({
                     {choice.name} ({stageLabels[choice.stage]})
                   </option>
                 ))}
-            </select>
+            </Select>
           </Field>
           <Button
             type="button"
@@ -662,9 +659,8 @@ function TemplateForm({
           />
         </Field>
         <Field id={id("merge")} label="Merge Policy">
-          <select
+          <Select
             id={id("merge")}
-            className={selectClass}
             value={values.mergePolicy}
             onChange={(event) => {
               set({ mergePolicy: event.target.value as MergePolicy });
@@ -675,7 +671,7 @@ function TemplateForm({
                 {mergePolicyLabels[policy]}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field id={id("round-cap")} label="Round Cap">
           <Input

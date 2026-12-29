@@ -20,6 +20,7 @@ import { App } from "./app.tsx";
 import { withDirectFrame } from "./direct-chat.tsx";
 import { eventSources, type EventSourceLike } from "./event-stream.ts";
 import { createAppRouter } from "./router.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // The Terminal, against a stubbed server: the conversation so far, the
 // Model chosen from the AI Providers' defaults, and the AI's reply
@@ -170,11 +171,11 @@ describe("the Terminal", () => {
         }
       />,
     );
-    const model = await screen.findByLabelText<HTMLSelectElement>("Model");
+    const model = await screen.findByLabelText<HTMLButtonElement>("Model");
     await waitFor(() => {
       expect(model.value).toBe("claude-opus-5-5");
     });
-    await userEvent.selectOptions(model, "gpt-5.5");
+    await chooseOption(userEvent, model, "gpt-5.5");
     await userEvent.type(
       screen.getByLabelText("Message the AI"),
       "Explain a monad{Enter}",

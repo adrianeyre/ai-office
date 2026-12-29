@@ -16,6 +16,7 @@ import {
   useSoundSettings,
   type SoundMix,
 } from "./sound-settings.ts";
+import { chooseOption } from "../testing/select.ts";
 
 // The Office's sound in the page: the controls in the scene settings
 // (muted by default, a volume each for the ambience and the music, and
@@ -82,17 +83,17 @@ describe("the sound controls", () => {
   it("choose the ambience of the Floor the lift is at, and none in the lobby", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<SoundControls floorId="web-shop" />);
-    const select = screen.getByRole<HTMLSelectElement>("combobox", {
+    const select = screen.getByRole<HTMLButtonElement>("combobox", {
       name: "This Floor’s ambience",
     });
     expect(select.value).toBe("open-plan");
-    await user.selectOptions(select, "Café");
+    await chooseOption(user, select, "Café");
     expect(useSoundSettings.getState().floorAmbiences).toEqual({
       "web-shop": "cafe",
     });
     rerender(<SoundControls floorId="blog" />);
     expect(
-      screen.getByRole<HTMLSelectElement>("combobox", {
+      screen.getByRole<HTMLButtonElement>("combobox", {
         name: "This Floor’s ambience",
       }).value,
     ).toBe("open-plan");

@@ -53,7 +53,8 @@ import { Button } from "@/components/ui/button.tsx";
 import { Dialog } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
+import { cn } from "@/lib/utils.ts";
 
 import { getJson, readApiError, sendJson } from "./api.ts";
 import { useDictation } from "./dictation/dictation.tsx";
@@ -1079,7 +1080,7 @@ function IssueDraftsEditor({
                   <Label htmlFor={`${field}-merge`} className="text-xs">
                     Merge it into
                   </Label>
-                  <select
+                  <Select
                     id={`${field}-merge`}
                     value=""
                     disabled={off}
@@ -1089,7 +1090,7 @@ function IssueDraftsEditor({
                         setDrafts(mergeIssueDrafts(drafts, into, draft.id));
                       }
                     }}
-                    className={cn(selectClass, "w-auto min-w-0 flex-1")}
+                    className="w-auto min-w-0 flex-1"
                   >
                     <option value="">Choose an issue…</option>
                     {others.map((other) => (
@@ -1097,7 +1098,7 @@ function IssueDraftsEditor({
                         {draftName(drafts.indexOf(other), other)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               )}
             </li>

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // Combos in AI Settings (PRD FR-40), against a stubbed server.
 
@@ -274,17 +275,14 @@ describe("Combos in AI Settings", () => {
     );
     // The first slot's Model is offered from its AI Provider's catalogue.
     const firstModel = form.getByLabelText("Model for slot 1");
-    const offered = document.getElementById(
-      firstModel.getAttribute("list") ?? "",
-    );
-    expect(
-      [...(offered?.querySelectorAll("option") ?? [])].map(
-        (option) => option.value,
-      ),
-    ).toEqual(["claude-opus-5-5", "claude-sonnet-5-5"]);
+    expect(optionsOf(firstModel).map(({ value }) => value)).toEqual([
+      "claude-opus-5-5",
+      "claude-sonnet-5-5",
+    ]);
     await fill(user, firstModel, "claude-opus-5-5");
     await user.click(form.getByRole("button", { name: "Add a slot" }));
-    await user.selectOptions(
+    await chooseOption(
+      user,
       form.getByLabelText("AI Account for slot 2"),
       "grok-1",
     );
