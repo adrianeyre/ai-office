@@ -7,6 +7,7 @@ import type { Page } from "@playwright/test";
 
 import { expectAccessible } from "../support/accessibility.ts";
 import { expect, signIn, test } from "../support/office.ts";
+import { chooseOption } from "../support/select.ts";
 
 // Paid Features, Telegram and texts and calls (their PRDs; #261, #262,
 // #267), in a real browser against the built app, the real server and
@@ -83,7 +84,7 @@ test("Telegram and the Owner's phone are set up on their Connections", async ({
   await page.getByRole("link", { name: "General Settings" }).click();
   await page.getByRole("link", { name: "Manage Connections" }).click();
   const form = page.getByRole("form", { name: "Add a Connection" });
-  await form.getByLabel("Type", { exact: true }).selectOption("telegram");
+  await chooseOption(form.getByLabel("Type", { exact: true }), "telegram");
   await form.getByLabel("Name").fill("My bot");
   await form.locator("#connection-telegram-token").fill(fakeBotToken);
   await form.getByRole("button", { name: "Add Connection" }).click();
@@ -91,7 +92,7 @@ test("Telegram and the Owner's phone are set up on their Connections", async ({
     page.getByRole("region", { name: "Your Telegram account" }),
   ).toContainText("No account is linked");
 
-  await form.getByLabel("Type", { exact: true }).selectOption("twilio");
+  await chooseOption(form.getByLabel("Type", { exact: true }), "twilio");
   await form.getByLabel("Name").fill("My phone");
   await form
     .locator("#connection-twilio-sid")

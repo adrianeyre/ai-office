@@ -1,5 +1,6 @@
 import type { SeededGatewayRequest } from "../support/control.ts";
 import { expect, signIn, test } from "../support/office.ts";
+import { chooseOption } from "../support/select.ts";
 
 // The AI Gateway's analytics dashboards (PRD FR-43) in a real browser
 // against the built app and Postgres, with seeded request records: the
@@ -87,9 +88,10 @@ test("the dashboards render the seeded requests", async ({ office, page }) => {
   await expect(byModel.getByRole("listitem").first()).toContainText(
     "claude-opus-5-5",
   );
-  await page
-    .getByRole("combobox", { name: "Break down by" })
-    .selectOption("owner_tool");
+  await chooseOption(
+    page.getByRole("combobox", { name: "Break down by" }),
+    "owner_tool",
+  );
   await expect(
     page
       .getByRole("list", { name: "Tokens by Owner tool" })

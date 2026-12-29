@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 
 import { expectAccessible } from "../support/accessibility.ts";
 import { expect, signIn, test } from "../support/office.ts";
+import { chooseOption } from "../support/select.ts";
 
 // A Hook another service starts (Webhook Hooks PRD, FR-747 to FR-756), in a
 // real browser against the built app, the real server and Postgres: the
@@ -51,9 +52,9 @@ test("a service's signed webhook starts a Hook, and an unsigned one does not", a
   await card.getByRole("button", { name: "Add a Hook" }).click();
   const form = card.getByRole("form", { name: "New Hook" });
   await form.getByLabel("Name").fill("Nightly job");
-  await form.getByLabel("When", { exact: true }).selectOption("webhook");
-  await form.getByLabel("Role", { exact: true }).selectOption({ index: 1 });
-  await form.getByLabel("Skill it runs").selectOption({ index: 1 });
+  await chooseOption(form.getByLabel("When", { exact: true }), "webhook");
+  await chooseOption(form.getByLabel("Role", { exact: true }), { index: 1 });
+  await chooseOption(form.getByLabel("Skill it runs"), { index: 1 });
   await form.getByRole("button", { name: "Add Hook" }).click();
   const hook = card.getByRole("listitem", { name: "Nightly job" });
   await expect(hook.getByText(/No webhook can start it yet/)).toBeVisible();

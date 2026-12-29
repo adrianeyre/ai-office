@@ -10,6 +10,7 @@ import {
   startWithoutAiAccounts,
   test,
 } from "../support/office.ts";
+import { chooseOption, expectChosen } from "../support/select.ts";
 
 // The Agent editor in the Floor's settings (PRD FR-11, FR-12), in a real
 // browser against the built app, Postgres and a fake GitHub. The Owner
@@ -73,7 +74,7 @@ test("an Agent's new AI Provider and Model are what its next task uses", async (
 
   // An xAI key, the catalogue fetched with it, and Grok's default Model.
   const account = page.getByRole("form", { name: "Add an AI Account" });
-  await account.getByLabel("Account type").selectOption("xAI API key");
+  await chooseOption(account.getByLabel("Account type"), "xAI API key");
   await account.getByLabel("Name").fill("Grok key");
   await account.getByLabel("API key").fill(xaiKey);
   await account.getByLabel("Custom endpoint URL").fill(providerURL);
@@ -88,7 +89,7 @@ test("an Agent's new AI Provider and Model are what its next task uses", async (
   // Its first AI Account gives Grok the first Model its catalogue lists.
   const grok = page.getByRole("form", { name: "Grok", exact: true });
   await expect(grok.getByText(/No default Model/)).toHaveCount(0);
-  await expect(grok.getByLabel("Default Model")).toHaveValue("grok-4");
+  await expectChosen(grok.getByLabel("Default Model"), "grok-4");
 
   // The Floor, and its coder.
   await page.getByRole("link", { name: "Floor Settings" }).click();
@@ -115,8 +116,8 @@ test("an Agent's new AI Provider and Model are what its next task uses", async (
     .getByRole("button", { name: `Edit ${coderName}`, exact: true })
     .click();
   const editor = page.getByRole("form", { name: `Edit ${coderName}` });
-  await editor.getByLabel("AI Provider").selectOption("Grok");
-  await editor.getByLabel("Model").selectOption("grok-4-fast");
+  await chooseOption(editor.getByLabel("AI Provider"), "Grok");
+  await chooseOption(editor.getByLabel("Model"), "grok-4-fast");
   await editor.getByRole("button", { name: `Save ${coderName}` }).click();
   await expect(editor.getByRole("status")).toContainText(
     `Saved. ${coderName} uses the changes from`,
@@ -155,9 +156,9 @@ test("an Agent's new AI Provider and Model are what its next task uses", async (
   await page
     .getByRole("button", { name: `Edit ${coderName}`, exact: true })
     .click();
-  await editor.getByLabel("AI Provider").selectOption("Claude");
-  await expect(editor.getByLabel("Model")).toHaveValue("");
-  await editor.getByLabel("Effort").selectOption("high");
+  await chooseOption(editor.getByLabel("AI Provider"), "Claude");
+  await expectChosen(editor.getByLabel("Model"), "");
+  await chooseOption(editor.getByLabel("Effort"), "high");
   await editor.getByRole("button", { name: `Save ${coderName}` }).click();
   await expect(coderRow).toContainText(
     /Claude\s*claude-opus-5-5\s*\(default\)/,

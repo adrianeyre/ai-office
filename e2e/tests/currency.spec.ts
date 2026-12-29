@@ -1,4 +1,5 @@
 import { expect, signIn, test } from "../support/office.ts";
+import { expectChosen } from "../support/select.ts";
 
 // The currency costs are shown in (General Settings), in a real browser
 // against the built app and Postgres: with no day's exchange rate (the
@@ -37,9 +38,7 @@ test("costs show in the office's currency once it has a rate", async ({
   const card = page
     .getByRole("heading", { name: "Currency", exact: true })
     .locator("xpath=ancestor::*[@data-slot='card']");
-  await expect(card.getByRole("combobox", { name: "Currency" })).toHaveValue(
-    "GBP",
-  );
+  await expectChosen(card.getByRole("combobox", { name: "Currency" }), "GBP");
   await card.getByLabel(/Your own rate/).fill("0.8");
   await card.getByRole("button", { name: "Save currency" }).click();
   await expect(

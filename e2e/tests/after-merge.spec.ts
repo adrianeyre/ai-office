@@ -6,6 +6,7 @@ import { devices, type Page } from "@playwright/test";
 
 import { expectAccessible } from "../support/accessibility.ts";
 import { expect, signIn, test, type Office } from "../support/office.ts";
+import { chooseOption } from "../support/select.ts";
 
 // What happens after a merge (Deployments PRD, §5; Production Watch PRD, §5;
 // Staged Rollouts PRD, §5), in a real browser against the built app, the
@@ -101,7 +102,7 @@ test("choose a workflow, deploy to production, and roll a failure back", async (
   test.setTimeout(480_000);
   await openFloor(office, page);
   const card = page.locator("#deployments");
-  await card.getByLabel("Workflow").selectOption("deploy.yml");
+  await chooseOption(card.getByLabel("Workflow"), "deploy.yml");
   await card.getByLabel("Staging").fill("");
   await card.getByRole("button", { name: "Save" }).click();
   await expect(card.getByText("Saved.")).toBeVisible();

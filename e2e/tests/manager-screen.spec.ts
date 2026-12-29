@@ -75,7 +75,7 @@ const smallTargets = (within: Locator) =>
   within.evaluate((root) =>
     [
       ...root.querySelectorAll<HTMLElement>(
-        "button, a, summary, label:has(input), select, textarea",
+        "button, a, summary, label:has(input), textarea",
       ),
     ]
       .filter((element) => {

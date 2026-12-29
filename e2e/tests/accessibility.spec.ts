@@ -12,6 +12,7 @@ import {
   test,
   type Office,
 } from "../support/office.ts";
+import { chooseOption } from "../support/select.ts";
 
 // Every page and panel against axe-core (PRD §7: every page, the policies'
 // dialogs included, meets WCAG 2.2 AA), in a real browser against the built
@@ -543,9 +544,10 @@ for (const colorScheme of colourSchemes) {
     // once.
     await page.goto("/ai-settings");
     const accounts = page.getByRole("form", { name: "Add an AI Account" });
-    await accounts
-      .getByLabel("Account type")
-      .selectOption({ label: "Claude subscription (Pro or Max)" });
+    await chooseOption(
+      accounts.getByLabel("Account type"),
+      "Claude subscription (Pro or Max)",
+    );
     await expect(accounts.getByRole("checkbox")).toBeVisible();
     const keys = page.getByRole("form", { name: "Make a Gateway Key" });
     await keys.getByLabel("Tool").fill("laptop");
