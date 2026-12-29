@@ -164,12 +164,12 @@ export function UnusedAgentsCard() {
         <ul
           aria-label="Unused Agents"
           tabIndex={0}
-          className="max-h-80 divide-y overflow-y-auto text-sm"
+          className="-mx-3 max-h-80 divide-y overflow-y-auto px-3 text-sm"
         >
           {agents.map((agent) => (
             <li
               key={agent.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-2"
+              className="item-row-flush flex flex-wrap items-center justify-between gap-2 py-2"
             >
               <div>
                 <p className="font-medium">

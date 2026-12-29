@@ -103,7 +103,7 @@ function RolloutItem({
       }
     });
   return (
-    <li className="space-y-2 py-3 text-sm">
+    <li className="item-row-flush space-y-2 py-3 text-sm">
       <p className="flex flex-wrap items-center gap-2">
         <code className="font-mono font-medium break-all">{flag}</code>
         <Badge tone={stateTones[state]}>{stateNames[state]}</Badge>

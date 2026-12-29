@@ -38,7 +38,7 @@ const pullRequests = (count: number): string =>
 function Past({ past }: { past: PastRisk }) {
   const { assessment, holds } = past;
   return (
-    <li className="space-y-1 py-2 text-sm">
+    <li className="item-row-flush space-y-1 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={riskTones[assessment.score]}>
           {riskScoreLabels[assessment.score]}

@@ -238,7 +238,7 @@ export function ModelRecommendationsCard({ floor }: { readonly floor: Floor }) {
               return (
                 <li
                   key={`${agentId} ${size}`}
-                  className="space-y-2 rounded-lg border p-3 text-sm"
+                  className="item-row space-y-2 rounded-lg border p-3 text-sm"
                 >
                   <h3 className="font-medium">
                     {agentName}, {issueSizeLabels[size].toLowerCase()} issues

@@ -167,6 +167,60 @@ describe.each(cases)("the $name theme", ({ tokens: theme }) => {
   });
 });
 
+/** `--item-hover` over a surface, as the browser lays it there. */
+function lit(theme: Record<string, string>, surface: string): string {
+  const share =
+    /^color-mix\(in srgb, var\(--focus-ring\) (\d+)%, transparent\)$/.exec(
+      theme["item-hover"] ?? "",
+    )?.[1];
+  const [over, under] = [theme["focus-ring"], theme[surface]];
+  if (share === undefined || over === undefined || under === undefined) {
+    throw new Error("Cannot read --item-hover");
+  }
+  const [top, bottom] = [linearRgb(over), linearRgb(under)];
+  const encoded = (channel: number) =>
+    channel <= 0.0031308
+      ? channel * 12.92
+      : 1.055 * channel ** (1 / 2.4) - 0.055;
+  const part = Number(share) / 100;
+  return `#${top
+    .map((channel, index) =>
+      Math.round(
+        255 *
+          (encoded(channel) * part + encoded(bottom[index] ?? 0) * (1 - part)),
+      )
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+// The list item under the pointer (ITEMS, styles.css) keeps what is written
+// on it readable.
+describe.each(cases)("a lit list item in the $name theme", ({ tokens }) => {
+  it.each([
+    ["foreground", "card"],
+    ["muted-foreground", "card"],
+    ["destructive", "card"],
+    ["mcp-slow", "card"],
+    ["mcp-working", "card"],
+    ["foreground", "background"],
+    ["muted-foreground", "background"],
+    ["destructive", "background"],
+    ["muted-foreground", "muted"],
+  ])("%s on a lit item on %s is at least 4.5:1", (ink, surface) => {
+    expect(
+      contrast(tokens[ink] ?? "", lit(tokens, surface)),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("is seen to be lit", () => {
+    expect(contrast(tokens["card"] ?? "", lit(tokens, "card"))).toBeGreaterThan(
+      1.05,
+    );
+  });
+});
+
 it("checks a known pair right", () => {
   expect(contrast("#000000", "#ffffff")).toBeCloseTo(21);
   expect(contrast("oklch(1 0 0)", "#ffffff")).toBeCloseTo(1);

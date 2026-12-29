@@ -27,6 +27,7 @@ import {
 } from "../testing/fake-mcp-office.ts";
 import { smallMcpOffice } from "../testing/mcp-office-data.ts";
 import { stateLooks } from "./look.tsx";
+import { chooseOption, optionsOf } from "../testing/select.ts";
 
 // The MCP Servers page (MCP Servers PRD, FR-299 to FR-306), against a
 // made-up office that answers as the server does and sends its live stream.
@@ -546,8 +547,8 @@ describe("the MCP Servers page", () => {
     await user.click(form.getByLabelText("query parameter 1 is secret"));
     await press("Remove query parameter 2");
     const format = form.getByLabelText("Body");
-    expect(within(format).getAllByRole("option")).toHaveLength(11);
-    await user.selectOptions(format, "XML");
+    expect(optionsOf(format)).toHaveLength(11);
+    await chooseOption(user, format, "XML");
     const body = form.getByLabelText("XML body");
     expect(body).toHaveProperty("value", "<request>{{message}}</request>");
     await user.clear(body);
@@ -556,7 +557,7 @@ describe("the MCP Servers page", () => {
     expect((await form.findByRole("alert")).textContent).toContain(
       "{{message}}",
     );
-    await user.selectOptions(format, "JSON");
+    await chooseOption(user, format, "JSON");
     const json = form.getByLabelText("JSON body");
     await user.clear(json);
     await user.click(json);

@@ -288,7 +288,10 @@ function IssuePicker({
       `#${String(issue)}`.includes(said),
   );
   const row = ({ issue, title, url, cannot }: StartableIssue) => (
-    <li key={issue} className="flex min-h-11 items-start gap-3 p-2 text-sm">
+    <li
+      key={issue}
+      className="item-row flex min-h-11 items-start gap-3 p-2 text-sm"
+    >
       <input
         type="checkbox"
         id={`${id}-${String(issue)}`}

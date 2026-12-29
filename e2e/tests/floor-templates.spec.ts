@@ -1,4 +1,5 @@
 import { expect, signIn, test } from "../support/office.ts";
+import { chooseOption, expectChosen } from "../support/select.ts";
 
 // The Owner's own Floor Templates (PRD FR-101), in a real browser against
 // the built app, Postgres and the test's fake GitHub: a Floor's set-up
@@ -36,7 +37,7 @@ test("saves a Floor as a template, then adds a new Floor from it", async ({
   await expect(webShopAgents.locator("tbody tr")).toHaveCount(6);
 
   await page.goto("/floor-settings/web-shop");
-  await page.getByLabel("Merge Policy").selectOption("auto_merge");
+  await chooseOption(page.getByLabel("Merge Policy"), "auto_merge");
   await page.getByLabel("Round Cap").fill("4");
   await page.getByLabel("Test command").fill("pnpm test");
   await page.getByRole("button", { name: "Save settings" }).click();
@@ -66,7 +67,7 @@ test("saves a Floor as a template, then adds a new Floor from it", async ({
     /Open\s*Duplicate\s*Export\s*Delete/,
   ]);
   const form = page.getByRole("form", { name: "Edit Web team" });
-  await expect(form.getByLabel("Merge Policy")).toHaveValue("auto_merge");
+  await expectChosen(form.getByLabel("Merge Policy"), "auto_merge");
   await expect(form.getByLabel("Round Cap")).toHaveValue("4");
   await expect(form.getByLabel("Check command")).toHaveValue("pnpm test");
   await expect(form.getByLabel("coder count")).toHaveValue("2");
@@ -92,7 +93,7 @@ test("saves a Floor as a template, then adds a new Floor from it", async ({
   await expect(
     page.getByText("It started from the Web team Floor Template."),
   ).toBeVisible();
-  await expect(page.getByLabel("Merge Policy")).toHaveValue("auto_merge");
+  await expectChosen(page.getByLabel("Merge Policy"), "auto_merge");
   await expect(page.getByLabel("Round Cap")).toHaveValue("4");
   await expect(page.getByLabel("Test command")).toHaveValue("pnpm test");
   await page.goto("/agent-settings?floor=blog");

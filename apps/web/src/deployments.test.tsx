@@ -7,12 +7,20 @@ import {
   type MergedIssues,
 } from "@ai-office/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DeploymentsCard } from "./deployments-card.tsx";
 import { DeploymentsPanel, ReachedEnvironments } from "./deployments.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // What a Floor has deployed, and its settings (Deployments PRD, FR-435 to
 // FR-447).
@@ -327,8 +335,12 @@ describe("the Deployments card", () => {
     const sent = serve({ workflows });
     show(<DeploymentsCard floor={floor} />);
     const select = await screen.findByLabelText("Workflow");
-    await screen.findByRole("option", { name: "Bare (bare.yml)" });
-    await userEvent.selectOptions(select, "bare.yml");
+    await waitFor(() => {
+      expect(optionsOf(select).map(({ text }) => text)).toContain(
+        "Bare (bare.yml)",
+      );
+    });
+    await chooseOption(userEvent, select, "bare.yml");
     expect(
       within(
         screen.getByRole("list", { name: "What the workflow lacks" }),
@@ -339,7 +351,7 @@ describe("the Deployments card", () => {
     });
     expect(save.disabled).toBe(true);
 
-    await userEvent.selectOptions(select, "deploy.yml");
+    await chooseOption(userEvent, select, "deploy.yml");
     await userEvent.clear(screen.getByLabelText("Staging's name (optional)"));
     await userEvent.click(save);
     expect(sent).toEqual([

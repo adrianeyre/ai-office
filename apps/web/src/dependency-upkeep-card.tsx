@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { getJson, readApiError, sendJson } from "./api.ts";
 import { sessionQuery } from "./session.ts";
@@ -151,9 +151,8 @@ function Schedule({
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-day`}>Day</Label>
-          <select
+          <Select
             id={`${id}-day`}
-            className={selectClass}
             value={draft.day}
             disabled={disabled}
             onChange={(event) => {
@@ -165,7 +164,7 @@ function Schedule({
                 {name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-time`}>Time</Label>
@@ -288,7 +287,7 @@ export function DependencyUpkeepCard({ floor }: { readonly floor: Floor }) {
                 {overview.runs.map((run) => {
                   const [name, tone] = statuses[run.status];
                   return (
-                    <li key={run.id} className="space-y-2 p-3 text-sm">
+                    <li key={run.id} className="item-row space-y-2 p-3 text-sm">
                       <p className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">Week of {run.week}</span>
                         <Badge tone={tone}>{name}</Badge>

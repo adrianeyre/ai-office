@@ -29,7 +29,7 @@ const inked = (outcome: McpCall["outcome"]): string =>
 
 function Call({ call, withServer }: { call: McpCall; withServer: boolean }) {
   return (
-    <li className="px-3 py-2 text-sm">
+    <li className="item-row px-3 py-2 text-sm">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-mono text-xs font-medium break-all">
           {visibleText(call.tool)}

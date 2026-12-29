@@ -55,6 +55,28 @@ pnpm --filter server dev   # the API, on PORT (3046)
 pnpm --filter web dev      # the app on :3045, proxying /api and /health to it
 ```
 
+### Dropdowns
+
+Every dropdown is the app's own, so its list follows the theme and dark mode
+on every browser. `Select` (`src/components/ui/select.tsx`) takes the props
+and `<option>`s of a native `<select>`, works with react-hook-form's
+`register`, and is worked by the arrows, Home, End, typing, Enter, Space,
+Tab and Escape. `SuggestInput` (`src/components/ui/suggest-input.tsx`) is a
+text field that offers values as you type and takes any other. ESLint
+refuses a native `<select>` or `<datalist>` in `apps/web`. Tests drive them
+with `chooseOption` and its neighbours: `src/testing/select.ts` in unit
+tests, `e2e/support/select.ts` in end-to-end ones.
+
+### Lists light up under the pointer
+
+The item of a list under the pointer, or holding the keyboard's focus, lights
+up as a whole, to show where it ends and what its buttons act on. Give an
+item `item-row` if it has padding of its own, or `item-row-flush` if its text
+starts at the list's edge; a `TableFrame`'s rows need nothing. The colour is
+`--item-hover`, a trace of the theme's accent, and only the innermost item
+lights up (ITEMS in `src/styles.css`). Navigation, conversations, prose and
+form fields are not lists of items and stay as they are.
+
 ### Waiting on the server: spinners and the Activity indicator
 
 Whenever the Owner is waiting on something they asked for, the app says so,

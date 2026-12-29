@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { expect, makeGatewayKey, signIn, test } from "../support/office.ts";
+import { expectChosen } from "../support/select.ts";
 
 // AI Accounts in AI Settings (PRD FR-35, FR-36), in a real browser
 // against the built app, Postgres and the server's own AI Gateway, which
@@ -69,7 +70,7 @@ test("adds an AI Account, pauses it, then deletes it", async ({
 
   // Add it.
   const form = page.getByRole("form", { name: "Add an AI Account" });
-  await expect(form.getByLabel("Account type")).toHaveValue("0");
+  await expectChosen(form.getByLabel("Account type"), "0");
   await form.getByLabel("Name").fill("Work");
   await form.getByLabel("API key").fill(key);
   await form.getByLabel("Custom endpoint URL").fill(providerURL);

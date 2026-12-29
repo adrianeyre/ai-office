@@ -566,7 +566,7 @@ function SkillRow({
   return (
     <li
       aria-label={skill.name}
-      className="flex flex-wrap items-center justify-between gap-2 py-3"
+      className="item-row-flush flex flex-wrap items-center justify-between gap-2 py-3"
     >
       <div className="min-w-0 flex-1 space-y-0.5 text-sm">
         <p className="flex items-center gap-2">

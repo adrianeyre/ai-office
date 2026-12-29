@@ -173,7 +173,7 @@ export function SecurityAlertsCard({ floor }: { floor: Floor }) {
                 {data.issues.map((issue) => (
                   <li
                     key={issue.issue}
-                    className="flex flex-wrap items-center gap-2 py-2 text-sm"
+                    className="item-row-flush flex flex-wrap items-center gap-2 py-2 text-sm"
                   >
                     <Badge tone={severityTones[issue.severity]}>
                       {issue.severity}

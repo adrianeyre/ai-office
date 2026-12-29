@@ -1,10 +1,9 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { selectClass } from "@/lib/utils.ts";
-
 import { Button } from "./button.tsx";
 import { Input } from "./input.tsx";
+import { Select } from "./select.tsx";
 
 afterEach(cleanup);
 
@@ -47,11 +46,11 @@ describe("every Button", () => {
     ).toHaveLength(1);
   });
 
-  it("is as high as an Input and a select, so a row of them lines up", () => {
+  it("is as high as an Input and a Select, so a row of them lines up", () => {
     render(
       <>
         <Input aria-label="Name" />
-        <select aria-label="Floor" className={selectClass} />
+        <Select aria-label="Floor" />
         <Button>Save</Button>
       </>,
     );

@@ -18,7 +18,7 @@ import { Dialog } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { AddServer } from "./add-server.tsx";
 import { searchCatalogue, type CatalogueSearch } from "./catalogue-search.ts";
@@ -105,9 +105,8 @@ function Filter<Value extends string>({
   return (
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
-      <select
+      <Select
         id={id}
-        className={selectClass}
         value={value ?? ""}
         onChange={(event) => {
           onChange(
@@ -121,7 +120,7 @@ function Filter<Value extends string>({
             {option.name} ({option.count})
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // Gateway Keys in AI Settings (PRD FR-46), against a stubbed server that behaves
 // as the API does: a key is sent once, when it is made, and never listed.
@@ -224,7 +225,7 @@ describe("Gateway Keys in AI Settings", () => {
     const user = userEvent.setup();
     const view = await card();
     await user.type(view.getByLabelText("Tool"), "My laptop");
-    await user.selectOptions(view.getByLabelText("Access"), "proxy_and_ui");
+    await chooseOption(user, view.getByLabelText("Access"), "proxy_and_ui");
     const current = await view.findByLabelText("Your current password");
     expect(current.getAttribute("type")).toBe("password");
     expect(current.getAttribute("autocomplete")).toBe("current-password");
@@ -270,7 +271,7 @@ describe("Gateway Keys in AI Settings", () => {
     const user = userEvent.setup();
     const view = await card();
     await user.type(view.getByLabelText("Tool"), "My laptop");
-    await user.selectOptions(view.getByLabelText("Access"), "proxy_and_ui");
+    await chooseOption(user, view.getByLabelText("Access"), "proxy_and_ui");
     await user.type(
       await view.findByLabelText("Your current password"),
       "not-it",
@@ -292,7 +293,7 @@ describe("Gateway Keys in AI Settings", () => {
     const user = userEvent.setup();
     const view = await card();
     await user.type(view.getByLabelText("Tool"), "Another laptop");
-    await user.selectOptions(view.getByLabelText("Access"), "proxy_and_ui");
+    await chooseOption(user, view.getByLabelText("Access"), "proxy_and_ui");
     expect((await view.findByRole("note")).textContent).toContain(
       "You signed in with an API key, so you cannot do this here",
     );
@@ -302,7 +303,7 @@ describe("Gateway Keys in AI Settings", () => {
     expect(make.disabled).toBe(true);
 
     // A proxy-only key it may still make.
-    await user.selectOptions(view.getByLabelText("Access"), "proxy");
+    await chooseOption(user, view.getByLabelText("Access"), "proxy");
     expect(view.queryByRole("note")).toBeNull();
     await vi.waitFor(() => {
       expect(make.disabled).toBe(false);

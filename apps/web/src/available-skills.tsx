@@ -26,8 +26,9 @@ import {
 import { Dialog } from "@/components/ui/dialog.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { cn } from "@/lib/utils.ts";
 
 import { getJson } from "./api.ts";
 import { floorSkillsQuery } from "./floor-skills-card.tsx";
@@ -320,7 +321,7 @@ export function AvailableSkillList({
             <li
               key={skill.name}
               aria-label={skill.name}
-              className="space-y-1 rounded-lg border p-2"
+              className="item-row space-y-1 rounded-lg border p-2"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -417,9 +418,8 @@ export function AvailableSkillsCard() {
           <>
             <div className="max-w-sm space-y-1">
               <Label htmlFor={selectId}>Floor</Label>
-              <select
+              <Select
                 id={selectId}
-                className={selectClass}
                 value={floorId}
                 onChange={(event) => {
                   setChosen(event.target.value);
@@ -430,7 +430,7 @@ export function AvailableSkillsCard() {
                     {floor.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <AvailableSkillList
               key={floorId}

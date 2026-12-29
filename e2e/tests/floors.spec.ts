@@ -1,4 +1,5 @@
 import { expect, signIn, test } from "../support/office.ts";
+import { chooseOption, expectChosen } from "../support/select.ts";
 
 // Floors from Floor Settings (PRD FR-6, FR-7, FR-9, FR-97), in a real
 // browser against the built app, Postgres and the test's fake GitHub.
@@ -41,7 +42,7 @@ test("adds a Floor from Floor Settings", async ({ page }) => {
     page.getByRole("heading", { level: 1, name: "web-shop" }),
   ).toBeVisible();
   await expect(page.getByLabel("Default branch")).toHaveValue("main");
-  await expect(page.getByLabel("Merge Policy")).toHaveValue("send_to_me");
+  await expectChosen(page.getByLabel("Merge Policy"), "send_to_me");
   await expect(page.getByLabel("Round Cap")).toHaveValue("10");
   await expect(page.getByLabel("Stall detection")).toBeChecked();
   await expect(page.getByLabel("Setup command")).toHaveValue("");
@@ -174,14 +175,14 @@ test("changes a Floor's settings, then archives it", async ({ page }) => {
     .click();
   await page.getByRole("link", { name: "blog", exact: true }).click();
 
-  await page.getByLabel("Merge Policy").selectOption("auto_merge");
+  await chooseOption(page.getByLabel("Merge Policy"), "auto_merge");
   await page.getByLabel("Round Cap").fill("5");
   await page.getByLabel("Test command").fill("pnpm test");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByRole("status").getByText("Saved.")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Default branch")).toHaveValue("trunk");
-  await expect(page.getByLabel("Merge Policy")).toHaveValue("auto_merge");
+  await expectChosen(page.getByLabel("Merge Policy"), "auto_merge");
   await expect(page.getByLabel("Round Cap")).toHaveValue("5");
   await expect(page.getByLabel("Test command")).toHaveValue("pnpm test");
 

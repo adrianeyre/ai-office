@@ -158,7 +158,7 @@ function PullRequests({
 function Environment({ environment }: { environment: EnvironmentStatus }) {
   const { name, kind, live, active, waiting, latest, notLive } = environment;
   return (
-    <li className="space-y-1 rounded-lg border p-3">
+    <li className="item-row space-y-1 rounded-lg border p-3">
       <p className="font-medium">
         {name}
         {name.toLowerCase() !== kind && (

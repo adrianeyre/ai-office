@@ -13,6 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HooksCard } from "./hooks-card.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // A Floor's Hooks in its admin (Guidelines, Specs and Hooks PRD, FR-118 to
 // FR-121; ADR 0016), against a stubbed server: the Owner adds a Hook, edits
@@ -315,11 +316,12 @@ describe("the Hooks card", () => {
     await user.click(await screen.findByRole("button", { name: "Add a Hook" }));
     const form = screen.getByRole("form", { name: "New Hook" });
     await user.type(within(form).getByLabelText("Name"), "Schema watch");
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("When"),
       "An issue moves to a Stage",
     );
-    await user.selectOptions(within(form).getByLabelText("Stage"), "needs-qa");
+    await chooseOption(user, within(form).getByLabelText("Stage"), "needs-qa");
     await user.type(
       within(form).getByLabelText("Only for issues labelled"),
       "database",
@@ -331,12 +333,11 @@ describe("the Hooks card", () => {
     await user.click(within(form).getByLabelText("The Agent"));
     // The Manager does not run Hooks: it is not offered.
     expect(
-      within(within(form).getByLabelText("Agent")).queryByRole("option", {
-        name: "Grace",
-      }),
-    ).toBeNull();
-    await user.selectOptions(within(form).getByLabelText("Agent"), "Ada");
-    await user.selectOptions(
+      optionsOf(within(form).getByLabelText("Agent")).map(({ text }) => text),
+    ).not.toContain("Grace");
+    await chooseOption(user, within(form).getByLabelText("Agent"), "Ada");
+    await chooseOption(
+      user,
       within(form).getByLabelText("Skill it runs"),
       "/migration-check",
     );
@@ -385,7 +386,8 @@ describe("the Hooks card", () => {
     renderCard();
     await user.click(await screen.findByRole("button", { name: "Add a Hook" }));
     const form = screen.getByRole("form", { name: "New Hook" });
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("When"),
       "A push to the default branch touches matching files",
     );
@@ -393,9 +395,10 @@ describe("the Hooks card", () => {
       within(form).queryByLabelText("Only for issues labelled"),
     ).toBeNull();
     expect(within(form).getByLabelText("Files it watches")).toBeDefined();
-    await user.selectOptions(within(form).getByLabelText("When"), "Run now");
+    await chooseOption(user, within(form).getByLabelText("When"), "Run now");
     expect(within(form).queryByLabelText("Files it watches")).toBeNull();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("When"),
       "A push to the default branch touches matching files",
     );

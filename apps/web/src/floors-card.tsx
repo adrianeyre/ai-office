@@ -43,8 +43,8 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
 
 import { postJson, readApiError, sendJson } from "./api.ts";
 import {
@@ -225,7 +225,7 @@ function RepositoryRow({
   };
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 py-2">
+    <li className="item-row-flush flex flex-wrap items-center justify-between gap-2 py-2">
       <span className="flex items-center gap-2 text-sm">
         <a
           href={repository.htmlUrl}
@@ -390,9 +390,9 @@ function Pagination({
           <Label htmlFor={pageSizeId} className="font-normal">
             Per page
           </Label>
-          <select
+          <Select
             id={pageSizeId}
-            className={cn(selectClass, "w-20")}
+            className="w-20"
             value={pageSize}
             onChange={(event) => {
               onPageSize(Number(event.target.value) as PageSize);
@@ -403,7 +403,7 @@ function Pagination({
                 {size}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
     </div>
@@ -567,9 +567,9 @@ function RepositoryBrowser({
         {owners.length > 1 && (
           <div className="space-y-1">
             <Label htmlFor={ownerId}>GitHub organisation</Label>
-            <select
+            <Select
               id={ownerId}
-              className={cn(selectClass, "sm:w-56")}
+              className="sm:w-56"
               value={chosenOwner ?? ""}
               onChange={(event) => {
                 setOwner(
@@ -584,7 +584,7 @@ function RepositoryBrowser({
                   {each} ({count})
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
       </div>
@@ -848,7 +848,7 @@ function FloorRow({ floor }: { floor: Floor }) {
     }
   }, [renaming]);
   return (
-    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm">
+    <li className="item-row-flush flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm">
       {renaming ? (
         <RenameFloor
           floor={floor}

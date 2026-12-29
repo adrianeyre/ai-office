@@ -55,8 +55,9 @@ import {
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { SuggestInput } from "@/components/ui/suggest-input.tsx";
 
 import { aiProvidersQuery } from "./ai-providers-card.tsx";
 import { getJson, readApiError, sendDelete, sendJson } from "./api.ts";
@@ -313,15 +314,14 @@ function CommunicationsAgentCard() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="communications-agent-status">Status</Label>
-                <select
+                <Select
                   id="communications-agent-status"
-                  className={selectClass}
                   aria-describedby="communications-agent-status-hint"
                   {...register("status")}
                 >
                   <option value="enabled">Enabled</option>
                   <option value="paused">Paused</option>
-                </select>
+                </Select>
                 <p
                   id="communications-agent-status-hint"
                   className="text-xs text-muted-foreground"
@@ -334,9 +334,8 @@ function CommunicationsAgentCard() {
                 <Label htmlFor="communications-agent-ai-provider">
                   AI Provider
                 </Label>
-                <select
+                <Select
                   id="communications-agent-ai-provider"
-                  className={selectClass}
                   {...providerField}
                   onChange={(event) => {
                     void providerField.onChange(event);
@@ -348,13 +347,12 @@ function CommunicationsAgentCard() {
                       {name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="communications-agent-model">Model</Label>
-                <select
+                <Select
                   id="communications-agent-model"
-                  className={selectClass}
                   {...register("modelOverride")}
                 >
                   <option value="">
@@ -376,7 +374,7 @@ function CommunicationsAgentCard() {
                       {model}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
             <Problems problems={problems} />
@@ -576,22 +574,16 @@ function TimeZoneInput({
   onChange: (timeZone: string) => void;
 }) {
   return (
-    <>
-      <Input
-        id={id}
-        autoComplete="off"
-        list={`${id}-zones`}
-        value={value}
-        onChange={(event) => {
-          onChange(event.currentTarget.value);
-        }}
-      />
-      <datalist id={`${id}-zones`}>
-        {Intl.supportedValuesOf("timeZone").map((zone) => (
-          <option key={zone} value={zone} />
-        ))}
-      </datalist>
-    </>
+    <SuggestInput
+      id={id}
+      suggestions={Intl.supportedValuesOf("timeZone").map((zone) => ({
+        value: zone,
+      }))}
+      value={value}
+      onChange={(event) => {
+        onChange(event.currentTarget.value);
+      }}
+    />
   );
 }
 
@@ -713,9 +705,8 @@ function DigestFields({
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1">
           <Label htmlFor={`${idPrefix}-digest`}>Send a Digest</Label>
-          <select
+          <Select
             id={`${idPrefix}-digest`}
-            className={selectClass}
             value={digest?.frequency ?? "none"}
             onChange={(event) => {
               const { value } = event.currentTarget;
@@ -737,7 +728,7 @@ function DigestFields({
             <option value="none">Never</option>
             <option value="hourly">Hourly</option>
             <option value="daily">Daily</option>
-          </select>
+          </Select>
         </div>
         {digest?.frequency === "daily" && (
           <>
@@ -790,9 +781,8 @@ function DetailLevelField({
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>Detail</Label>
-      <select
+      <Select
         id={id}
-        className={selectClass}
         aria-describedby={`${id}-hint`}
         value={value}
         onChange={(event) => {
@@ -809,7 +799,7 @@ function DetailLevelField({
             {detailLevelNames[level]}
           </option>
         ))}
-      </select>
+      </Select>
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
         Links only sends kinds, counts and links, never a title. Code, diffs,
         issue bodies and memory are never sent.
@@ -836,7 +826,10 @@ function DeliveryLog({ connectionId }: { connectionId: string }) {
   ) : (
     <ol aria-label="Recent deliveries" className="space-y-1 text-sm">
       {deliveries.data.map((delivery) => (
-        <li key={delivery.id}>
+        <li
+          key={delivery.id}
+          className="item-row-flush [--item-bottom:0.125rem] [--item-top:0.125rem]"
+        >
           <span className="font-medium">{delivery.message.title}</span>
           <span className="block text-muted-foreground">
             {deliveryOutcome(delivery)}
@@ -917,7 +910,7 @@ function ConnectionItem({
     <li
       ref={element}
       aria-label={connection.name}
-      className={`space-y-3 py-4 ${highlighted ? "rounded-md ring-2 ring-primary ring-offset-2" : ""}`}
+      className={`item-row-flush space-y-3 py-4 ${highlighted ? "rounded-md ring-2 ring-primary ring-offset-2" : ""}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-0.5 text-sm">
@@ -1516,9 +1509,8 @@ function AddConnectionForm() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="connection-type">Type</Label>
-          <select
+          <Select
             id="connection-type"
-            className={selectClass}
             {...register("type", {
               // A publishing destination's rules are its own: they start
               // afresh when the kind of Connection changes.
@@ -1534,7 +1526,7 @@ function AddConnectionForm() {
                 {connectionTypeNames[option]}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="space-y-2">
           <Label htmlFor="connection-name">Name</Label>
@@ -1576,14 +1568,10 @@ function AddConnectionForm() {
           <>
             <div className="space-y-2">
               <Label htmlFor="connection-slack-mode">Sends through</Label>
-              <select
-                id="connection-slack-mode"
-                className={selectClass}
-                {...register("slackMode")}
-              >
+              <Select id="connection-slack-mode" {...register("slackMode")}>
                 <option value="webhook">An incoming webhook</option>
                 <option value="bot">A bot token</option>
-              </select>
+              </Select>
             </div>
             {slackMode === "webhook" ? (
               <div className="space-y-2">
@@ -1650,17 +1638,13 @@ function AddConnectionForm() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="connection-smtp-tls">TLS</Label>
-                <select
-                  id="connection-smtp-tls"
-                  className={selectClass}
-                  {...register("tls")}
-                >
+                <Select id="connection-smtp-tls" {...register("tls")}>
                   {emailTlsModes.map((mode) => (
                     <option key={mode} value={mode}>
                       {emailTlsModeNames[mode]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
             <div className="space-y-2">
@@ -1821,9 +1805,8 @@ function AddConnectionForm() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="connection-notion-parent-type">Publish to</Label>
-              <select
+              <Select
                 id="connection-notion-parent-type"
-                className={selectClass}
                 {...register("notionParentType")}
               >
                 {notionParentTypes.map((option) => (
@@ -1831,7 +1814,7 @@ function AddConnectionForm() {
                     {option === "page" ? "A parent page" : "A database"}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label htmlFor="connection-notion-parent">

@@ -30,9 +30,10 @@ import {
   CardTitle,
 } from "@/components/ui/card.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { cn } from "@/lib/utils.ts";
 
 import {
   BarList,
@@ -449,9 +450,9 @@ function Breakdown({
         <h2 id="breakdown-heading" className="text-lg font-semibold">
           Breakdown by
         </h2>
-        <select
+        <Select
           aria-label="Break down by"
-          className={cn(selectClass, "w-auto")}
+          className="w-auto"
           value={by}
           onChange={(event) => {
             onByChange(event.target.value as AnalyticsDimension);
@@ -462,7 +463,7 @@ function Breakdown({
               {analyticsDimensionLabels[dimension]}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <Card className={cn("gap-4", isFetching && "opacity-60")}>
         <CardHeader>
@@ -748,7 +749,7 @@ function TopConsumers({ from, to }: { from: string; to: string }) {
             {data.topConsumers.map((consumer) => (
               <li
                 key={`${consumer.kind}:${consumer.key}`}
-                className="space-y-1"
+                className="item-row-flush space-y-1 [--item-bottom:0.25rem] [--item-top:0.25rem]"
               >
                 <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span>
@@ -809,7 +810,10 @@ function AccountsNearLimits({ from, to }: { from: string; to: string }) {
         ) : (
           <ul className="space-y-3">
             {data.accountsNearLimits.map((account) => (
-              <li key={account.accountId} className="space-y-1 text-sm">
+              <li
+                key={account.accountId}
+                className="item-row-flush space-y-1 text-sm [--item-bottom:0.25rem] [--item-top:0.25rem]"
+              >
                 <p className="font-medium">
                   {account.name}{" "}
                   <span className="font-normal text-muted-foreground">

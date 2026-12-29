@@ -20,6 +20,7 @@ import { App } from "./app.tsx";
 import { eventSources, type EventSourceLike } from "./event-stream.ts";
 import { describeEvent, eventTypeGroups } from "./event-text.ts";
 import { createAppRouter } from "./router.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // The Activity Feed (PRD FR-52) against a stubbed server, with the live
 // event stream driven by the test.
@@ -404,28 +405,32 @@ describe("the Activity Feed", () => {
     const router = renderAt("/activity");
     await screen.findByRole("list", { name: "Activity" });
 
-    await screen.findByRole("option", { name: "blog" });
-    await userEvent.selectOptions(screen.getByLabelText("Floor"), "web-shop");
+    await waitFor(() => {
+      expect(
+        optionsOf(screen.getByLabelText("Floor")).map(({ text }) => text),
+      ).toContain("blog");
+    });
+    await chooseOption(userEvent, screen.getByLabelText("Floor"), "web-shop");
     await waitFor(async () => {
       expect(await texts()).toHaveLength(2);
     });
     expect(router.state.location.search).toEqual({ floorId: "web-shop" });
 
-    await userEvent.selectOptions(screen.getByLabelText("Agent"), "ada");
+    await chooseOption(userEvent, screen.getByLabelText("Agent"), "ada");
     await waitFor(async () => {
       expect(await texts()).toEqual([
         "#4 moved from needs-work to needs-review by Ada.",
       ]);
     });
 
-    await userEvent.selectOptions(screen.getByLabelText("Floor"), "");
-    await userEvent.selectOptions(screen.getByLabelText("Type"), "Signed in");
+    await chooseOption(userEvent, screen.getByLabelText("Floor"), "");
+    await chooseOption(userEvent, screen.getByLabelText("Type"), "Signed in");
     await waitFor(async () => {
       expect(await texts()).toEqual(["The Owner signed in from 203.0.113.7."]);
     });
     expect(router.state.location.search).toEqual({ type: "sign_in.succeeded" });
 
-    await userEvent.selectOptions(screen.getByLabelText("Type"), "");
+    await chooseOption(userEvent, screen.getByLabelText("Type"), "");
     await userEvent.type(screen.getByLabelText("Issue"), "4");
     await waitFor(async () => {
       expect(await texts()).toHaveLength(1);
@@ -529,20 +534,17 @@ describe("the Activity Feed's settings changes", () => {
     const changedBy = screen.getByLabelText("Changed by");
     // The Manager, AI Office, each Owner password and each Owner tool's
     // API key: never an Agent's key.
-    await within(changedBy).findByRole("option", { name: "API key ci-tools" });
-    expect(
-      within(changedBy)
-        .getAllByRole("option")
-        .map(({ textContent }) => textContent),
-    ).toEqual([
-      "Anyone",
-      "the Manager",
-      "AI Office",
-      "Adrian Eyre (Owner password)",
-      "API key ci-tools",
-    ]);
+    await waitFor(() => {
+      expect(optionsOf(changedBy).map(({ text }) => text)).toEqual([
+        "Anyone",
+        "the Manager",
+        "AI Office",
+        "Adrian Eyre (Owner password)",
+        "API key ci-tools",
+      ]);
+    });
 
-    await userEvent.selectOptions(changedBy, "API key ci-tools");
+    await chooseOption(userEvent, changedBy, "API key ci-tools");
     await waitFor(async () => {
       expect(await texts()).toEqual([
         "Floor web-shop: daily Token Cap 2,000,000 → 5,000,000, by API key ci-tools",
@@ -557,12 +559,12 @@ describe("the Activity Feed's settings changes", () => {
     // The live stream is filtered the same way.
     expect(streams.at(-1)?.url).toContain("changedBy=api_key%3Aci-tools");
 
-    await userEvent.selectOptions(changedBy, "the Manager");
+    await chooseOption(userEvent, changedBy, "the Manager");
     await waitFor(async () => {
       expect(await texts()).toEqual([changeTexts[1]]);
     });
 
-    await userEvent.selectOptions(changedBy, "Anyone");
+    await chooseOption(userEvent, changedBy, "Anyone");
     await waitFor(async () => {
       expect(await texts()).toHaveLength(changesLog.length);
     });
@@ -646,7 +648,8 @@ describe("the Activity Feed's settings changes", () => {
     });
 
     // The "Changed by" filter finds them as it finds settings changes.
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       await screen.findByLabelText("Changed by"),
       "API key ci-tools",
     );
@@ -656,7 +659,8 @@ describe("the Activity Feed's settings changes", () => {
         "Floor web-shop: daily Token Cap 2,000,000 → 5,000,000, by API key ci-tools",
       ]);
     });
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       screen.getByLabelText("Changed by"),
       "Adrian Eyre (Owner password)",
     );
@@ -669,14 +673,12 @@ describe("the Activity Feed's settings changes", () => {
     stubServer(50, changesLog);
     renderAt("/activity?changedBy=api_key%3Aold-tool");
     await screen.findByText("Nothing matches these filters.");
-    expect(screen.getByLabelText<HTMLSelectElement>("Changed by").value).toBe(
+    expect(screen.getByLabelText<HTMLButtonElement>("Changed by").value).toBe(
       "api_key:old-tool",
     );
     expect(
-      within(screen.getByLabelText("Changed by")).getByRole("option", {
-        name: "API key old-tool",
-      }),
-    ).toBeDefined();
+      optionsOf(screen.getByLabelText("Changed by")).map(({ text }) => text),
+    ).toContain("API key old-tool");
   });
 });
 

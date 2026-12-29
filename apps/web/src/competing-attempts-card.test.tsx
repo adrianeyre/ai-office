@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CompetingAttemptsCard } from "./competing-attempts-card.tsx";
+import { chooseOption, chosenText, optionsOf } from "./testing/select.ts";
 
 // A Floor's Competing Attempts card (Competing attempts PRD, FR-637,
 // FR-645): the setting, and each issue's attempts with why one was chosen,
@@ -141,22 +142,24 @@ describe("the Competing Attempts card", () => {
     expect(mode).toHaveProperty("value", "off");
     expect(screen.queryByLabelText("Attempts")).toBeNull();
 
-    await user.selectOptions(mode, "large");
+    await chooseOption(user, mode, "large");
     expect(screen.getByLabelText("Attempts")).toHaveProperty("value", "2");
     expect(
       screen.getByText(/no test command, so tests rule no attempt out/),
     ).toBeTruthy();
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("Model 1"),
       "claude-opus-5-6 (Claude)",
     );
     // One Model makes one attempt.
     expect(
-      within(screen.getByLabelText("Model 2")).getByRole("option", {
-        name: "claude-opus-5-6 (Claude)",
-      }),
+      optionsOf(screen.getByLabelText("Model 2")).find(
+        ({ text }) => text === "claude-opus-5-6 (Claude)",
+      ),
     ).toHaveProperty("disabled", true);
-    await user.selectOptions(
+    await chooseOption(
+      user,
       screen.getByLabelText("Model 2"),
       "gpt-5.5 (ChatGPT)",
     );
@@ -193,15 +196,10 @@ describe("the Competing Attempts card", () => {
       "This Floor is archived.",
     );
     const attempts = await screen.findByLabelText("Attempts");
-    expect(
-      within(attempts)
-        .getAllByRole("option")
-        .map(({ textContent }) => textContent),
-    ).toEqual(["2", "3"]);
-    expect(
-      screen.getByLabelText<HTMLSelectElement>("Model 2").selectedOptions[0]
-        ?.textContent,
-    ).toBe("gemini-old (Gemini)");
+    expect(optionsOf(attempts).map(({ text }) => text)).toEqual(["2", "3"]);
+    expect(chosenText(screen.getByLabelText("Model 2"))).toBe(
+      "gemini-old (Gemini)",
+    );
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("alert")).textContent).toBe(
       "This Floor is archived.",

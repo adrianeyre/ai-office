@@ -1,5 +1,6 @@
 import { expect, signIn, test } from "../support/office.ts";
 import { testAction } from "../support/control.ts";
+import { chooseOption } from "../support/select.ts";
 
 // The 2D Notice Board (PRD FR-48, FR-50) in a real browser, against the
 // built app, Postgres and a fake GitHub. Notices are raised in the server
@@ -108,7 +109,7 @@ test("the Notice Board shows one Floor's Notices when asked", async ({
     .getByRole("list", { name: "Notices" })
     .getByRole("heading");
   await expect(headings).toHaveText(["PR #3 opened", "Batch started"]);
-  await page.getByLabel("Floor").selectOption({ label: "blog" });
+  await chooseOption(page.getByLabel("Floor"), "blog");
   await expect(headings).toHaveText(["PR #3 opened"]);
   await expect(page).toHaveURL(/\/notices\?floorId=blog$/);
 });

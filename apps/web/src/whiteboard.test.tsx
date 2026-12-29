@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { eventSources, type EventSourceLike } from "./event-stream.ts";
 import { createAppRouter } from "./router.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // A Floor's whiteboard (PRD FR-25.3, FR-58), against a stubbed server: its
 // Batches' Plans, current and past, each version browsable; the latest
@@ -793,7 +794,7 @@ describe("the whiteboard", () => {
     ]);
 
     // Every version stays browsable.
-    await user.selectOptions(screen.getByLabelText("Version"), "1");
+    await chooseOption(user, screen.getByLabelText("Version"), "1");
     expect(
       screen.getByText("Version 1, drafted, 9 Oct 2026, 10:01."),
     ).toBeTruthy();
@@ -880,7 +881,7 @@ describe("the whiteboard", () => {
     );
 
     // Version 1 answers no note.
-    await user.selectOptions(screen.getByLabelText("Version"), "1");
+    await chooseOption(user, screen.getByLabelText("Version"), "1");
     expect(
       screen.queryByRole("figure", { name: "The changes you asked for" }),
     ).toBeNull();

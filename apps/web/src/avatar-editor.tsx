@@ -35,8 +35,9 @@ import {
 
 import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { cn } from "@/lib/utils.ts";
 
 import { readApiError, sendJson } from "./api.ts";
 import { agentsQuery } from "./floors.ts";
@@ -173,9 +174,8 @@ function Choice<Value extends string>({
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <select
+      <Select
         id={id}
-        className={selectClass}
         value={value}
         onChange={(event) => {
           onChange(event.target.value as Value);
@@ -186,7 +186,7 @@ function Choice<Value extends string>({
             {name(option)}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { agentListSchema } from "@ai-office/shared";
 
 import { expect, signIn, test } from "../support/office.ts";
+import { chooseOption, expectChosen } from "../support/select.ts";
 
 // The Avatar Editor (PRD FR-13; §5 scenario 7), in a real browser against
 // the built app, Postgres and a fake GitHub. From the Floor's settings, the
@@ -66,7 +67,7 @@ test("an Agent's new hair colour and outfit outlast a reload", async ({
     .getByRole("group", { name: "Hair colour" })
     .getByRole("radio", { name: hair })
     .check();
-  await editor.getByLabel("Outfit", { exact: true }).selectOption(outfit);
+  await chooseOption(editor.getByLabel("Outfit", { exact: true }), outfit);
   await editor
     .getByRole("group", { name: "Outfit colour" })
     .getByRole("radio", { name: colour })
@@ -86,9 +87,7 @@ test("an Agent's new hair colour and outfit outlast a reload", async ({
       .getByRole("group", { name: "Hair colour" })
       .getByRole("radio", { name: hair }),
   ).toBeChecked();
-  await expect(editor.getByLabel("Outfit", { exact: true })).toHaveValue(
-    outfitStyle,
-  );
+  await expectChosen(editor.getByLabel("Outfit", { exact: true }), outfitStyle);
   await expect(
     editor
       .getByRole("group", { name: "Outfit colour" })

@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // The Role library page (PRD FR-98, FR-65), against a stubbed server that
 // behaves as the API does: the Roles with their Stage and Agents; making,
@@ -221,12 +222,14 @@ describe("the Role library page", () => {
       "- Write in the brand's voice.",
     );
     await user.click(form.getByLabelText("brand-voice"));
-    await user.selectOptions(form.getByLabelText("Desk dressing"), "books");
-    await user.selectOptions(
+    await chooseOption(user, form.getByLabelText("Desk dressing"), "books");
+    await chooseOption(
+      user,
       form.getByLabelText("Suggested AI Provider"),
       "Claude",
     );
-    await user.selectOptions(
+    await chooseOption(
+      user,
       form.getByLabelText("Suggested Model"),
       "claude-sonnet-5-5",
     );
@@ -272,7 +275,7 @@ describe("the Role library page", () => {
     expect(coder.getByRole("status").textContent).toBe(
       "1 Agent fills this Role. A change reaches it from its next task; its own extra instructions still apply on top.",
     );
-    expect(coder.getByLabelText<HTMLSelectElement>("Stage").disabled).toBe(
+    expect(coder.getByLabelText<HTMLButtonElement>("Stage").disabled).toBe(
       true,
     );
     const save = coder.getByRole("button", { name: "Save coder" });
@@ -310,7 +313,7 @@ describe("the Role library page", () => {
       await screen.findByRole("form", { name: "Edit reviewer copy" }),
     );
     // No Agent fills the copy, so its Stage can change.
-    expect(copy.getByLabelText<HTMLSelectElement>("Stage").disabled).toBe(
+    expect(copy.getByLabelText<HTMLButtonElement>("Stage").disabled).toBe(
       false,
     );
 

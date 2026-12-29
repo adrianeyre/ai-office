@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { LoadingMessage } from "@/components/ui/spinner.tsx";
 
 import { getJson } from "./api.ts";
@@ -139,9 +140,9 @@ export function DeploymentsCard({ floor }: { floor: Floor }) {
             <legend className="sr-only">How this Floor deploys</legend>
             <div className="space-y-1">
               <Label htmlFor={`${id}-workflow`}>Workflow</Label>
-              <select
+              <Select
                 id={`${id}-workflow`}
-                className="h-9 w-full max-w-md rounded-md border bg-background px-3 text-sm"
+                className="max-w-md"
                 value={workflow}
                 onChange={(event) => {
                   setWorkflow(event.target.value);
@@ -157,7 +158,7 @@ export function DeploymentsCard({ floor }: { floor: Floor }) {
                     {name === file ? file : `${name} (${file})`}
                   </option>
                 ))}
-              </select>
+              </Select>
               {data?.workflows.length === 0 && (
                 <p className="text-sm text-muted-foreground">
                   No workflow on {floor.defaultBranch} can be started by hand:

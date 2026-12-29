@@ -1,4 +1,5 @@
 import { expect, signIn, test } from "../support/office.ts";
+import { chooseOption, expectChosen } from "../support/select.ts";
 
 // The Branches page in a real browser against the built app, Postgres and
 // the test's fake GitHub, which the server's GitHub App reads over HTTP: a
@@ -54,7 +55,7 @@ test("opens Branches from the menu, picks a Floor and sees a lane with its ahead
   await expect(page).toHaveURL(/\/branches\?floor=blog$/);
   await expect(page.getByText("blog has no AI Office branches.")).toBeVisible();
 
-  await page.getByLabel("Floor").selectOption("web-shop");
+  await chooseOption(page.getByLabel("Floor"), "web-shop");
   await expect(page).toHaveURL(/\/branches\?floor=web-shop$/);
   const row = page.getByRole("row", { name: new RegExp(branch) });
   await expect(row.getByText("↑3 ↓2")).toBeVisible();
@@ -72,5 +73,5 @@ test("opens Branches from the menu, picks a Floor and sees a lane with its ahead
 
   // A link opens the same Floor.
   await page.goto("/branches?floor=blog");
-  await expect(page.getByLabel("Floor")).toHaveValue("blog");
+  await expectChosen(page.getByLabel("Floor"), "blog");
 });

@@ -407,7 +407,7 @@ function ChangeCampaign({
 
 function Group({ group }: { readonly group: CampaignGroup }) {
   return (
-    <li className="space-y-1 rounded-lg border p-3 text-sm">
+    <li className="item-row space-y-1 rounded-lg border p-3 text-sm">
       <p className="flex flex-wrap items-center gap-2">
         <span className="font-medium">
           {group.sample ? "The sample" : `Group ${String(group.number)}`}
@@ -721,7 +721,7 @@ export function CampaignsPage({
             return (
               <li
                 key={campaign.id}
-                className="flex flex-wrap items-center gap-3 p-3 text-sm"
+                className="item-row flex flex-wrap items-center gap-3 p-3 text-sm"
               >
                 <span className="min-w-0 flex-1 break-words">
                   {campaign.name}

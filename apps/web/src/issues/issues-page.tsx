@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { Dialog } from "@/components/ui/dialog.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { AppLink } from "../app-link.tsx";
 import { useNow } from "../ai-accounts-card.tsx";
@@ -111,9 +111,9 @@ function FloorButtons({
           <label htmlFor={id} className="sr-only">
             More Floors
           </label>
-          <select
+          <Select
             id={id}
-            className={`${selectClass} w-auto max-w-full`}
+            className="w-auto max-w-full"
             value={rest.some((each) => each.id === floorId) ? floorId : ""}
             onChange={(event) => {
               if (event.target.value !== "") {
@@ -127,7 +127,7 @@ function FloorButtons({
                 {each.name}
               </option>
             ))}
-          </select>
+          </Select>
         </>
       )}
     </div>
@@ -173,9 +173,8 @@ function NewMenu({
           {floorId === undefined && (
             <div className="space-y-1">
               <Label htmlFor={id}>On which Floor?</Label>
-              <select
+              <Select
                 id={id}
-                className={selectClass}
                 value={onto ?? ""}
                 onChange={(event) => {
                   setPicked(
@@ -189,7 +188,7 @@ function NewMenu({
                     {floor.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           )}
           {onto === undefined ? (

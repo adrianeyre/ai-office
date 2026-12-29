@@ -35,8 +35,8 @@ import {
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { AgentEditor } from "./agent-editor.tsx";
 import { agentStateText, IssueSummary } from "./agent-status.tsx";
@@ -444,9 +444,8 @@ function AddAgentForm({
     >
       <div className="space-y-2">
         <Label htmlFor="add-agent-role">Role</Label>
-        <select
+        <Select
           id="add-agent-role"
-          className={selectClass}
           value={role}
           onChange={(event) => {
             setRole(event.target.value);
@@ -457,7 +456,7 @@ function AddAgentForm({
               {roleLabel(each.id, library)}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="space-y-2">
         <Label htmlFor="add-agent-name">Name</Label>

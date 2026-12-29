@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ProductionWatchCard } from "./production-watch-card.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // A Floor's Production Watch in its settings (its PRD, FR-449, FR-451,
 // FR-454, FR-459): setting up, Test, the limit, why reading fails, and the
@@ -214,18 +215,18 @@ describe("the Production Watch card", () => {
     expect(list.textContent).toContain("1,234 occurrences, 1 person");
     const cause = within(list).getByLabelText("What caused it");
     await vi.waitFor(() => {
-      expect((cause as HTMLSelectElement).disabled).toBe(false);
+      expect((cause as HTMLButtonElement).disabled).toBe(false);
     });
-    expect(
-      within(list).getByRole("option", { name: "#31 <b>Totals</b>" }),
-    ).toBeDefined();
-    await userEvent.selectOptions(cause, "31");
+    expect(optionsOf(cause).map(({ text }) => text)).toContain(
+      "#31 <b>Totals</b>",
+    );
+    await chooseOption(userEvent, cause, "31");
     expect(sent.at(-1)).toEqual({
       method: "PUT",
       url: "/api/floors/web-shop/production-watch/errors/one/cause",
       body: { pullRequest: 31 },
     });
-    await userEvent.selectOptions(cause, "other");
+    await chooseOption(userEvent, cause, "other");
     await userEvent.type(screen.getByLabelText("Its number"), "44");
     await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
     expect(sent.at(-1)?.body).toEqual({ pullRequest: 44 });

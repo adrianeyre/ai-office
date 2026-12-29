@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // The Owner's passwords in API Key Management, against a stubbed server:
 // one per person who signs in, each with a name, nickname and time zone.
@@ -137,7 +138,7 @@ describe("the Owner's passwords in API Key Management", () => {
     const form = within(
       owner.getByRole("form", { name: "Owner's password settings" }),
     );
-    expect(form.getByLabelText<HTMLSelectElement>("Time zone").value).toBe(
+    expect(form.getByLabelText<HTMLButtonElement>("Time zone").value).toBe(
       "Europe/London",
     );
     await userEvent.clear(form.getByLabelText("Name"));
@@ -178,7 +179,8 @@ describe("the Owner's passwords in API Key Management", () => {
     );
     // Its nickname and time zone, as each password's settings have.
     await userEvent.type(add.getByLabelText("Nickname"), "Sammy");
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       add.getByLabelText("Time zone"),
       "America/New_York",
     );

@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expectAccessible, settled } from "../support/accessibility.ts";
 import { putToWork, send } from "../support/issues.ts";
 import { expect, test, type Office } from "../support/office.ts";
+import { chooseOption } from "../support/select.ts";
 
 // The Issues page (its PRD, FR-788 to FR-815) in a real browser against the
 // built app, Postgres and a fake GitHub: the PRD's eight scenarios with a
@@ -24,7 +25,7 @@ const smallTargets = (within: Locator) =>
   within.evaluate((root) =>
     [
       ...root.querySelectorAll<HTMLElement>(
-        "button, a, summary, label:has(input), select, textarea",
+        "button, a, summary, label:has(input), textarea",
       ),
     ]
       .filter((element) => {
@@ -123,7 +124,7 @@ async function scenarios(
     if (phone) {
       await press(page.getByText(/^Filters and order/));
     }
-    await page.getByLabel("Work State").selectOption("Not started");
+    await chooseOption(page.getByLabel("Work State"), "Not started");
     await expect(page).toHaveURL(
       /\/issues\?floor=web-shop&q=basket&state=not_started$/,
     );

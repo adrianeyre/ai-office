@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { eventSources, type EventSourceLike } from "./event-stream.ts";
 import { createAppRouter } from "./router.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // The Branches page against a stubbed server, with the live event stream
 // driven by the test.
@@ -281,7 +282,7 @@ describe("the Branches page", () => {
     await waitFor(() => {
       expect(router.state.location.search).toEqual({ floor: "web-shop" });
     });
-    expect(screen.getByLabelText<HTMLSelectElement>("Floor").value).toBe(
+    expect(screen.getByLabelText<HTMLButtonElement>("Floor").value).toBe(
       "web-shop",
     );
 
@@ -382,7 +383,7 @@ describe("the Branches page", () => {
     const { gets } = stubServer();
     const router = renderAt("/branches?floor=web-shop");
     await rowOf("ai-office/4-add-a-basket");
-    await userEvent.selectOptions(screen.getByLabelText("Floor"), "blog");
+    await chooseOption(userEvent, screen.getByLabelText("Floor"), "blog");
     await waitFor(() => {
       expect(router.state.location.search).toEqual({ floor: "blog" });
     });
@@ -420,11 +421,11 @@ describe("the Branches page", () => {
     expect(alert.textContent).toContain("API rate limit exceeded");
 
     // The selector still works.
-    await userEvent.selectOptions(screen.getByLabelText("Floor"), "blog");
+    await chooseOption(userEvent, screen.getByLabelText("Floor"), "blog");
     expect(
       await screen.findByText(/Blog has no AI Office branches/),
     ).toBeTruthy();
-    await userEvent.selectOptions(screen.getByLabelText("Floor"), "web-shop");
+    await chooseOption(userEvent, screen.getByLabelText("Floor"), "web-shop");
     state.branches["web-shop"] = branchesOf("web-shop", [basket]);
     await userEvent.click(
       await screen.findByRole("button", { name: "Try again" }),

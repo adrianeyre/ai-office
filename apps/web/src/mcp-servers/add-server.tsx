@@ -18,7 +18,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { browser, sendJson } from "../api.ts";
 import { OwnerProofFields, useOwnerProof } from "../owner-proof.tsx";
@@ -313,9 +313,8 @@ function AddForm({
                 }}
               />
             ) : (
-              <select
+              <Select
                 {...field}
-                className={selectClass}
                 value={values[blank.key] ?? blank.options[0]?.value}
                 onChange={(event) => {
                   fill(event.target.value);
@@ -326,7 +325,7 @@ function AddForm({
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
             <p
               id={field["aria-describedby"]}

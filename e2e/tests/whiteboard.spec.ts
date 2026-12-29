@@ -7,6 +7,7 @@ import {
   startWithoutAiAccounts,
   test,
 } from "../support/office.ts";
+import { chooseOption } from "../support/select.ts";
 
 // Plan approval, editing and replanning on the whiteboard (PRD FR-25.3,
 // FR-49, FR-58; §5 scenario 1), in a real browser against the built app,
@@ -159,7 +160,7 @@ test("edit then approve a Plan on the whiteboard: the Manager replans, and work 
   });
 
   // Earlier versions stay on the whiteboard.
-  await page.getByLabel("Version").selectOption("1");
+  await chooseOption(page.getByLabel("Version"), "1");
   await expect(issues).toHaveCount(3);
   await expect(issues.nth(0)).toContainText("#1 Add a basket");
 

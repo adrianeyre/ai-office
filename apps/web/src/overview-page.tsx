@@ -24,8 +24,9 @@ import { Dialog } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { cn } from "@/lib/utils.ts";
 
 import { track } from "./activity.ts";
 import { getJson, postJson, readApiError } from "./api.ts";
@@ -335,7 +336,7 @@ function ManagersTable({
         </thead>
         <tbody>
           {managers.map((manager) => (
-            <tr key={manager.floorId} className="border-b hover:bg-muted/40">
+            <tr key={manager.floorId} className="border-b">
               <th
                 scope="row"
                 className={cn(td, "font-medium whitespace-nowrap")}
@@ -437,7 +438,7 @@ function WorkTable({
               item.status === "running" &&
               now - Date.parse(since) >= longRunningMs;
             return (
-              <tr key={item.id} className="border-b hover:bg-muted/40">
+              <tr key={item.id} className="border-b">
                 <th
                   scope="row"
                   className={cn(td, "font-medium whitespace-nowrap")}
@@ -855,9 +856,9 @@ export function OverviewPage({
           {floors.size > 1 && (
             <div className="space-y-1">
               <Label htmlFor={floorFilterId}>Floor</Label>
-              <select
+              <Select
                 id={floorFilterId}
-                className={cn(selectClass, "sm:w-48")}
+                className="sm:w-48"
                 value={shownFloor ?? ""}
                 onChange={(event) => {
                   change({
@@ -874,7 +875,7 @@ export function OverviewPage({
                     {name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           )}
         </div>

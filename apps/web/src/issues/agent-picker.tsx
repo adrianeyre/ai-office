@@ -226,7 +226,7 @@ function Choices({
                 return (
                   <li
                     key={agent.id}
-                    className="flex flex-wrap items-center gap-3 p-3"
+                    className="item-row flex flex-wrap items-center gap-3 p-3"
                   >
                     {agent.avatar !== null && (
                       <AvatarBadge avatar={agent.avatar} />

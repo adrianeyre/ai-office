@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { getJson, readApiError, sendJson } from "./api.ts";
 import { agentsQuery, floorQuery, floorsQuery } from "./floors.ts";
@@ -257,9 +257,8 @@ export function TestStrengthCard({ floor }: { floor: Floor }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="floor-test-strength-setting">When it is used</Label>
-          <select
+          <Select
             id="floor-test-strength-setting"
-            className={selectClass}
             aria-describedby="floor-test-strength-setting-hint"
             {...register("testStrength")}
           >
@@ -278,7 +277,7 @@ export function TestStrengthCard({ floor }: { floor: Floor }) {
                 {testStrengthSettingLabels[setting]}
               </option>
             ))}
-          </select>
+          </Select>
           <p
             id="floor-test-strength-setting-hint"
             className="text-xs text-muted-foreground"

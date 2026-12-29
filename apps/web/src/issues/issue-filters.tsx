@@ -23,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { sizeNames } from "./issue-parts.tsx";
 
@@ -83,9 +83,8 @@ function Choice({
       <Label htmlFor={id} className="text-xs">
         {label}
       </Label>
-      <select
+      <Select
         id={id}
-        className={selectClass}
         value={chosen}
         onChange={(event) => {
           onChange(event.target.value);
@@ -101,7 +100,7 @@ function Choice({
         {chosen !== "" && !options.some((each) => each.value === chosen) && (
           <option value={chosen}>{chosen}</option>
         )}
-      </select>
+      </Select>
     </div>
   );
 }

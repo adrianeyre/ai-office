@@ -127,7 +127,7 @@ function IssueRow({
     issue.dependsOn.includes(key),
   );
   return (
-    <li className="space-y-1 rounded-md border p-2 text-sm">
+    <li className="item-row space-y-1 rounded-md border p-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         {showFloor && <Badge tone="indigo">{nameOf(issue.floorId)}</Badge>}
         <span className="min-w-0 break-words font-medium">

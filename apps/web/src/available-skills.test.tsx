@@ -13,6 +13,7 @@ import {
 } from "./available-skills.tsx";
 import { createAppRouter } from "./router.tsx";
 import { SkillMarkdown } from "./skill-markdown.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // The Available Skills list (PRD FR-73), against a stubbed server: each
 // Skill's name, description and source; its modal with the SKILL.md
@@ -340,7 +341,7 @@ describe("Floor Settings' Available Skills", () => {
     const card = within(cardElement);
     expect(await card.findByRole("listitem", { name: "pdf" })).toBeTruthy();
 
-    await user.selectOptions(card.getByLabelText("Floor"), "blog");
+    await chooseOption(user, card.getByLabelText("Floor"), "blog");
     expect(
       await card.findByRole("listitem", { name: "release-notes" }),
     ).toBeTruthy();

@@ -20,6 +20,7 @@ import { App } from "./app.tsx";
 import { eventSources, type EventSourceLike } from "./event-stream.ts";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // Request history in the web app (PRD FR-44): the list, its filters in
 // the address, new requests streaming in, one request's detail, the live
@@ -258,7 +259,8 @@ describe("Gateway requests", () => {
     const router = renderAt("/gateway?status=5xx");
     await screen.findByText("No requests yet.");
     expect(asked).toContain("/api/gateway/requests?status=5xx");
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       screen.getByLabelText("Endpoint"),
       "responses",
     );

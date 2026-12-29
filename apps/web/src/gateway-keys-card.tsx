@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { getJson, postJson, readApiError, sendDelete } from "./api.ts";
 import { useFloorNames } from "./floors.ts";
@@ -105,7 +105,7 @@ function OwnerToolKeyRow({
   return (
     <li
       aria-label={gatewayKey.name}
-      className="flex flex-wrap items-center justify-between gap-2 py-3"
+      className="item-row-flush flex flex-wrap items-center justify-between gap-2 py-3"
     >
       <div className="space-y-0.5 text-sm">
         <p className="font-medium">{gatewayKey.name}</p>
@@ -306,9 +306,8 @@ export function CreateForm({
       </div>
       <div className="space-y-2">
         <Label htmlFor="gateway-key-access">Access</Label>
-        <select
+        <Select
           id="gateway-key-access"
-          className={selectClass}
           aria-describedby="gateway-key-access-hint"
           {...register("access")}
         >
@@ -317,7 +316,7 @@ export function CreateForm({
               {gatewayKeyAccessNames[level]}
             </option>
           ))}
-        </select>
+        </Select>
         <p
           id="gateway-key-access-hint"
           className="text-xs text-muted-foreground"
@@ -428,7 +427,7 @@ export function GatewayKeysCard() {
                 <li
                   key={key.id}
                   aria-label={key.name}
-                  className="flex flex-wrap justify-between gap-2 py-2"
+                  className="item-row-flush flex flex-wrap justify-between gap-2 py-2"
                 >
                   <span>
                     <span className="font-medium">{key.name}</span>{" "}

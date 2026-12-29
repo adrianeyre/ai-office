@@ -22,7 +22,8 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
+import { SuggestInput } from "@/components/ui/suggest-input.tsx";
 
 import { aiProvidersQuery } from "./ai-providers-card.tsx";
 import { getJson, readApiError, sendDelete, sendJson } from "./api.ts";
@@ -195,34 +196,24 @@ function MappingForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor={`${id}-to`}>Sent as</Label>
-          <Input
+          <SuggestInput
             id={`${id}-to`}
-            autoComplete="off"
             spellCheck={false}
-            list={`${id}-models`}
+            suggestions={models.map(({ model }) => ({ value: model }))}
             placeholder="claude-opus-5-5"
             {...register("to")}
           />
-          <datalist id={`${id}-models`}>
-            {models.map((model) => (
-              <option key={model.model} value={model.model} />
-            ))}
-          </datalist>
         </div>
         <div className="space-y-2">
           <Label htmlFor={`${id}-kind`}>Applies to</Label>
-          <select
-            id={`${id}-kind`}
-            className={selectClass}
-            {...register("kind")}
-          >
+          <Select id={`${id}-kind`} {...register("kind")}>
             <option value={everyKind}>Every AI Account (an alias)</option>
             {aiAccountKinds.map((each) => (
               <option key={kindValue(each)} value={kindValue(each)}>
                 {each.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
       <Problems problems={problems} />
@@ -279,7 +270,7 @@ function MappingRow({
   };
 
   return (
-    <li aria-label={label} className="space-y-3 py-3">
+    <li aria-label={label} className="item-row-flush space-y-3 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5 text-sm">
           <p>

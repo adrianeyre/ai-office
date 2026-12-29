@@ -38,6 +38,24 @@ export default defineConfig(
     files: ["apps/web/**/*.{ts,tsx}", "site/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat["recommended-latest"]],
   },
+  {
+    // The browser draws a native dropdown's list in its own style, out of
+    // reach of the app's themes.
+    files: ["apps/web/**/*.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXOpeningElement[name.name='select']",
+          message: "Use Select from @/components/ui/select.tsx.",
+        },
+        {
+          selector: "JSXOpeningElement[name.name='datalist']",
+          message: "Use SuggestInput from @/components/ui/suggest-input.tsx.",
+        },
+      ],
+    },
+  },
   // Formatting is Prettier's job; this turns off every rule that disagrees.
   prettier,
 );

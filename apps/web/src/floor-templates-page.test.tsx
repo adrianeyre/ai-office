@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // The Floor Templates page (PRD FR-101), against a stubbed server that
 // behaves as the API does: the built-in templates (read-only, duplicated
@@ -419,8 +420,8 @@ describe("the Floor Templates page", () => {
     const coders = form.getByLabelText("coder count");
     await user.clear(coders);
     await user.type(coders, "3");
-    await user.selectOptions(form.getByLabelText("3D theme"), "studio");
-    await user.selectOptions(form.getByLabelText("Add a Role"), "designer");
+    await chooseOption(user, form.getByLabelText("3D theme"), "studio");
+    await chooseOption(user, form.getByLabelText("Add a Role"), "designer");
     await user.click(form.getByRole("button", { name: "Add" }));
     await user.click(form.getByRole("button", { name: "Remove QA" }));
     await user.click(save);

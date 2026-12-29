@@ -1,4 +1,5 @@
 import { expect, ownerPassword, signIn, test } from "../support/office.ts";
+import { chooseOption, expectChosen } from "../support/select.ts";
 
 // API Key Management, in a real browser against the built app and
 // Postgres: a key with AI proxy and UI access is made and given a
@@ -15,14 +16,14 @@ test("a key with UI access signs in and is greeted by its nickname; disabled, it
   await page.getByRole("link", { name: "API Key Management" }).click();
   const make = page.getByRole("form", { name: "Make a Gateway Key" });
   await make.getByLabel("Tool").fill("My laptop");
-  await make.getByLabel("Access").selectOption("proxy_and_ui");
+  await chooseOption(make.getByLabel("Access"), "proxy_and_ui");
   await make.getByLabel("Your current password").fill(ownerPassword);
   await make.getByRole("button", { name: "Make Gateway Key" }).click();
   const key = await make.getByLabel("The key for My laptop").inputValue();
   expect(key).toMatch(/^aio_gk_/);
 
   const settings = page.getByRole("form", { name: "My laptop's settings" });
-  await expect(settings.getByLabel("Time zone")).toHaveValue("Europe/London");
+  await expectChosen(settings.getByLabel("Time zone"), "Europe/London");
   await settings.getByLabel("Nickname").fill("Laps");
   await settings.getByRole("button", { name: "Save My laptop" }).click();
   await expect(settings.getByRole("status")).toHaveText("Saved.");
