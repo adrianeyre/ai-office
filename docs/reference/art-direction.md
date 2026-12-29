@@ -344,6 +344,9 @@ is three.js's `MeshStandardMaterial`.
   | Paint, plaster, ceilings | 0 | 0.85 to 0.95 |
   | Wood | 0 | 0.6 to 0.75 |
   | Fabric, carpet | 0 | 0.9 to 1.0 |
+  | Leather, satin | 0 | 0.45 to 0.55 |
+  | Skin | 0 | 0.6 |
+  | Hair | 0 | 0.75 to 0.8 |
   | Plastic, ceramic | 0 | 0.45 to 0.6 |
   | Metal | 1 | 0.35 to 0.5 |
   | Screens | 0 | 0.2, with `emissive` from `screen-off` or `screen-glow` |
@@ -360,6 +363,13 @@ is three.js's `MeshStandardMaterial`.
   per token and surface (`desk-top/wood`, `metal-dark/metal`), so meshes
   batch and instance. An asset never brings its own copy of a material the
   palette already has.
+- **Avatars and Actors** are smooth, sculpted surfaces: a face with
+  eyelids, brows, nose and lips; hands with fingers; hair in locks;
+  garments cut as real ones are, with collars, cuffs, hems and creases.
+  Nothing is a bare ball or tube. Their finest detail (strands of hair,
+  the ribs of a knit, twill, weave, the grain of leather) is drawn by the
+  one shared material from where a surface is, not from a texture, and
+  fades with distance so that it never shimmers.
 - **Textures are optional.** Most assets are flat colours with no texture
   at all; a texture adds detail (grain, weave, a normal map for a chamfer)
   within the 8% rule above. No texture has lighting or shadows painted in.
@@ -377,7 +387,7 @@ asset over its limit is not added until it fits.
 | --- | --- | --- | --- |
 | Triangles in view, per frame | 150,000 | 300,000 | 600,000 |
 | Draw calls, per frame | 100 | 200 | 300 |
-| An Agent's Avatar (body, hair, outfit, accessories) | 3,000 | 6,000 | 10,000 |
+| An Agent's Avatar (body, hair, outfit, accessories), or a seasonal Actor | 7,500 | 17,000 | 34,000 |
 | A desk set (desk, chair, monitor, dressing) | 1,500 | 3,000 | 5,000 |
 | A large prop (whiteboard, coffee machine, lift, sofa) | 2,000 | 4,000 | 6,000 |
 | A small prop (mug, plant, ticket pile) | 300 | 500 | 800 |
@@ -389,6 +399,10 @@ asset over its limit is not added until it fits.
 - **LODs.** An asset over 2,000 triangles ships three meshes: LOD0 (its
   High count), LOD1 (about half) and LOD2 (about a quarter). A quality
   setting never uses a finer one than its column allows.
+- **Avatars take the most.** People are what the Owner looks at, so an
+  Avatar has more triangles than a desk. Thirteen of them at their limit
+  (twelve Agents and a Manager), with the busiest theme round them, still
+  fit in a frame at every quality setting.
 - **Instancing.** Desks, chairs, monitors, ticket piles and plants are
   drawn instanced, one draw call per mesh however many there are.
 - **Avatar rig.** Every Avatar uses the one shared rig (PRD §7): at most 50

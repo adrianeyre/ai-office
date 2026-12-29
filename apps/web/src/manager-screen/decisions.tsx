@@ -169,7 +169,7 @@ function DecisionRow({
   return (
     <li
       data-decision={decision.id}
-      className="flex items-center gap-x-3 gap-y-2 py-0.5 text-sm sm:flex-wrap sm:py-2"
+      className="item-row-flush flex items-center gap-x-3 gap-y-2 py-0.5 text-sm sm:flex-wrap sm:py-2"
     >
       <p className="min-w-0 flex-1 truncate sm:basis-60" title={decision.line}>
         {decision.blocking && (

@@ -28,8 +28,9 @@ export function TableFrame({
         "relative w-full overflow-x-auto rounded-xl border bg-card shadow-xs",
         // The rows' padding against the frame, and no rule under the last row.
         "[&_:is(th,td):first-child]:pl-4 [&_:is(th,td):last-child]:pr-4 [&_tbody>tr:last-child]:border-b-0 [&_thead]:bg-muted/60",
-        // Header cells as quiet labels, and the row under the pointer lit.
-        "[&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:tracking-wide [&_thead_th]:text-muted-foreground [&_thead_th]:uppercase [&_tbody>tr]:transition-colors [&_tbody>tr:hover]:bg-muted/40",
+        // Header cells as quiet labels. The row under the pointer lights up
+        // like any list item (ITEMS, styles.css).
+        "[&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:tracking-wide [&_thead_th]:text-muted-foreground [&_thead_th]:uppercase",
         className,
       )}
     >

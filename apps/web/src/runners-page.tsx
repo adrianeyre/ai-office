@@ -245,7 +245,7 @@ function RunnerRow({ runner }: { runner: Runner }) {
   return (
     <li
       aria-label={runner.name}
-      className="space-y-3 py-4 first:pt-0 last:pb-0"
+      className="item-row-flush space-y-3 py-4 first:pt-0 last:pb-0"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">

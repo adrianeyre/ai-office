@@ -55,6 +55,28 @@ pnpm --filter server dev   # the API, on PORT (3046)
 pnpm --filter web dev      # the app on :3045, proxying /api and /health to it
 ```
 
+### Dropdowns
+
+Every dropdown is the app's own, so its list follows the theme and dark mode
+on every browser. `Select` (`src/components/ui/select.tsx`) takes the props
+and `<option>`s of a native `<select>`, works with react-hook-form's
+`register`, and is worked by the arrows, Home, End, typing, Enter, Space,
+Tab and Escape. `SuggestInput` (`src/components/ui/suggest-input.tsx`) is a
+text field that offers values as you type and takes any other. ESLint
+refuses a native `<select>` or `<datalist>` in `apps/web`. Tests drive them
+with `chooseOption` and its neighbours: `src/testing/select.ts` in unit
+tests, `e2e/support/select.ts` in end-to-end ones.
+
+### Lists light up under the pointer
+
+The item of a list under the pointer, or holding the keyboard's focus, lights
+up as a whole, to show where it ends and what its buttons act on. Give an
+item `item-row` if it has padding of its own, or `item-row-flush` if its text
+starts at the list's edge; a `TableFrame`'s rows need nothing. The colour is
+`--item-hover`, a trace of the theme's accent, and only the innermost item
+lights up (ITEMS in `src/styles.css`). Navigation, conversations, prose and
+form fields are not lists of items and stay as they are.
+
 ### Waiting on the server: spinners and the Activity indicator
 
 Whenever the Owner is waiting on something they asked for, the app says so,
@@ -405,8 +427,8 @@ every other page's tab is simply **AI Office**.
   the lobby's Notice Board does every Floor's (the same cards, on the wall
   board's felt). Its panel has the rest (see [The wall board](notices-and-skills.md#the-wall-board)).
 - **Avatars** (PRD FR-13, §7) are a character kit of our own, built in
-  code from simple rounded shapes at real size, as the rooms are, so it
-  needs no asset pack and every part fits every body:
+  code from sculpted surfaces at real size, so it needs no asset pack and
+  every part fits every body:
   - **The Avatar** is `avatarSchema` in `@ai-office/shared` (also
     `@ai-office/shared/avatar`): presentation, body shape, face, hairstyle
     and colour, skin tone, facial hair, glasses, accessories, outfit style
@@ -421,16 +443,30 @@ every other page's tab is simply **AI Office**.
     every Avatar; only where they sit changes, from 1.55 m to 1.85 m by
     body shape and presentation, about six heads tall.
   - **The parts** (`scene/avatar-parts.ts`): one for every option, each
-    bound to a bone and tinted from the Avatar's skin, hair and outfit
+    bound to its bones and tinted from the Avatar's skin, hair and outfit
     colours (`scene/avatar-geometry.ts`). An Avatar is one skinned mesh in
     one material all Avatars share, so each is one draw call; a texel per
-    surface (skin, hair, fabric, plastic, metal) gives each its roughness
-    and metalness. Every vertex has at most three bone influences; a
+    surface (skin, hair, curls, fabric, knit, denim, leather, plastic,
+    metal) gives each its roughness and metalness, and tells the shader
+    which fine detail to draw on it. Every vertex has at most four bone influences; a
     dress's skirt is shared between the hips and the thighs, so it falls
     over the lap when its Agent sits.
-  - **LODs**: High, Medium and Low draw an Avatar at about 6,700, 3,600 and
-    2,200 triangles at most, within the art direction's 10,000, 6,000 and
-    3,000.
+  - **LODs**: High, Medium and Low draw an Avatar at about 20,000 to 25,000,
+    10,000 to 12,000 and 4,000 to 5,000 triangles, and at most the art
+    direction's 34,000, 17,000 and 7,500 with every accessory on.
+  - **How a part is made**: `scene/avatar-surfaces.ts` has the maths (a
+    body from its cross-sections, a garment wrapped round it, a line swept
+    into a lock of hair or a cord), `scene/avatar-shapes.ts` what a part is
+    written in, and `avatar-head.ts`, `avatar-hair.ts`, `avatar-body.ts`
+    and `avatar-outfits.ts` the parts. An outfit is put together from the
+    `tailor`'s tops, sleeves, collars, lapels, trousers and skirts, cut
+    from the wearer's own body, so a new one fits every body. The seasonal
+    costumes (`scene/seasonal-dress.ts`) use the same tools through
+    `scene/costume-parts.ts`.
+  - **The seventeen outfits** (`outfitStyles`): t-shirt, shirt, hoodie,
+    blazer, sweater, dress, overalls, suit, polo shirt, turtleneck,
+    cardigan, waistcoat, varsity jacket, biker jacket, tracksuit, lab coat,
+    and blouse and skirt.
   - **Animations** (`scene/avatar-animations.ts`): idle, sit, type, walk,
     carry (a ticket), hand over (reaching the ticket out), stand up, sit
     down (standing up, backwards), stretch, sleep, drink (from a mug), work

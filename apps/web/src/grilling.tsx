@@ -53,7 +53,8 @@ import { Button } from "@/components/ui/button.tsx";
 import { Dialog } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
+import { cn } from "@/lib/utils.ts";
 
 import { getJson, readApiError, sendJson } from "./api.ts";
 import { useDictation } from "./dictation/dictation.tsx";
@@ -940,7 +941,7 @@ function IssueDraftsEditor({
             <li
               key={draft.id}
               aria-label={name}
-              className="space-y-2 rounded-md border p-2"
+              className="item-row space-y-2 rounded-md border p-2"
             >
               <div className="flex items-start justify-between gap-2">
                 <p className="font-medium">{name}</p>
@@ -1079,7 +1080,7 @@ function IssueDraftsEditor({
                   <Label htmlFor={`${field}-merge`} className="text-xs">
                     Merge it into
                   </Label>
-                  <select
+                  <Select
                     id={`${field}-merge`}
                     value=""
                     disabled={off}
@@ -1089,7 +1090,7 @@ function IssueDraftsEditor({
                         setDrafts(mergeIssueDrafts(drafts, into, draft.id));
                       }
                     }}
-                    className={cn(selectClass, "w-auto min-w-0 flex-1")}
+                    className="w-auto min-w-0 flex-1"
                   >
                     <option value="">Choose an issue…</option>
                     {others.map((other) => (
@@ -1097,7 +1098,7 @@ function IssueDraftsEditor({
                         {draftName(drafts.indexOf(other), other)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               )}
             </li>
@@ -1385,7 +1386,7 @@ export function GrillingSessionDialog({
                   <li
                     key={fact.number}
                     aria-label={`F${String(fact.number)}. ${fact.question}`}
-                    className="rounded-md border p-2"
+                    className="item-row rounded-md border p-2"
                   >
                     <p className="font-medium">
                       F{fact.number}. {fact.question}
@@ -1556,7 +1557,7 @@ export function GrillingSessionList({
         {data?.sessions.map((session) => (
           <li
             key={session.id}
-            className="space-y-1 rounded-lg border p-2 text-sm"
+            className="item-row space-y-1 rounded-lg border p-2 text-sm"
           >
             <p className="flex items-center gap-2">
               <span className="font-medium">{sessionTitle(session)}</span>

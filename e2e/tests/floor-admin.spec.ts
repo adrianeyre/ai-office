@@ -1,4 +1,5 @@
 import { expect, signIn, test } from "../support/office.ts";
+import { chooseOption, expectChosen } from "../support/select.ts";
 
 // A Floor's full settings (PRD FR-66, FR-7, FR-10, FR-12): every setting,
 // adding and removing Agents with the Manager kept, and each Role's team
@@ -29,7 +30,7 @@ test("edits each of a Floor's settings, and they are kept", async ({
   const agents = page.getByRole("table", { name: "Agents on web-shop" });
   // A second reviewer, to require beside the first.
   const add = page.getByRole("form", { name: "Add an Agent" });
-  await add.getByLabel("Role").selectOption("reviewer");
+  await chooseOption(add.getByLabel("Role"), "reviewer");
   await add.getByLabel("Name").fill("Rex");
   await add.getByRole("button", { name: "Add Agent" }).click();
   await expect(agents.getByRole("row", { name: /Rex/ })).toBeVisible();
@@ -51,7 +52,7 @@ test("edits each of a Floor's settings, and they are kept", async ({
   await settings.getByLabel("Default branch").fill("develop");
   await settings.getByLabel("Setup command").fill("pnpm install");
   await settings.getByLabel("Test command").fill("pnpm test");
-  await settings.getByLabel("Merge Policy").selectOption("auto_merge");
+  await chooseOption(settings.getByLabel("Merge Policy"), "auto_merge");
   await settings.getByLabel("Round Cap").fill("100");
   await settings.getByLabel("Stall detection").uncheck();
   await settings.getByLabel("Daily Token Cap").fill("2000000");
@@ -77,7 +78,7 @@ test("edits each of a Floor's settings, and they are kept", async ({
     "pnpm install",
   );
   await expect(settings.getByLabel("Test command")).toHaveValue("pnpm test");
-  await expect(settings.getByLabel("Merge Policy")).toHaveValue("auto_merge");
+  await expectChosen(settings.getByLabel("Merge Policy"), "auto_merge");
   await expect(settings.getByLabel("Round Cap")).toHaveValue("100");
   await expect(settings.getByLabel("Stall detection")).not.toBeChecked();
   await expect(settings.getByLabel("Daily Token Cap")).toHaveValue("2000000");
@@ -125,7 +126,7 @@ test("adds a second coder; removing the Manager is refused", async ({
   const [first] = await coders.getByRole("rowheader").allTextContents();
 
   const add = page.getByRole("form", { name: "Add an Agent" });
-  await expect(add.getByLabel("Role")).toHaveValue("coder");
+  await expectChosen(add.getByLabel("Role"), "coder");
   await add.getByLabel("Name").fill("Hopper");
   await add.getByRole("button", { name: "Add Agent" }).click();
   await expect(
@@ -136,7 +137,7 @@ test("adds a second coder; removing the Manager is refused", async ({
   // Its editor is open, to make it its own.
   const editor = page.getByRole("form", { name: "Edit Hopper" });
   await expect(editor).toBeVisible();
-  await editor.getByLabel("Effort").selectOption("high");
+  await chooseOption(editor.getByLabel("Effort"), "high");
   await editor.getByRole("button", { name: "Save Hopper" }).click();
   await expect(editor.getByRole("status")).toContainText("Saved.");
 

@@ -18,7 +18,8 @@ import { useId, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
+import { cn } from "@/lib/utils.ts";
 
 import { sendJson } from "../api.ts";
 import { OwnerProofFields, useOwnerProof } from "../owner-proof.tsx";
@@ -344,9 +345,8 @@ export function AdvancedFields({
       />
       <div className="space-y-2">
         <Label htmlFor={`${id}-format`}>Body</Label>
-        <select
+        <Select
           id={`${id}-format`}
-          className={selectClass}
           aria-describedby={`${id}-body-hint`}
           value={format}
           onChange={(event) => {
@@ -378,7 +378,7 @@ export function AdvancedFields({
               {mcpBodyFormatNames[each]}
             </option>
           ))}
-        </select>
+        </Select>
         <p id={`${id}-body-hint`} className="text-xs text-muted-foreground">
           {bodyHint(format)}
         </p>

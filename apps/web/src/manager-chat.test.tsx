@@ -33,6 +33,7 @@ import { withFrame, withToolFrame } from "./manager-chat.tsx";
 import { changeScreen, resetManagerScreen } from "./manager-screen/store.ts";
 import { resetRoundDrafts } from "./grilling-drafts.ts";
 import { createAppRouter } from "./router.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // The Manager chat (PRD FR-24): the conversation so far, commands answered
 // at once with what was understood, and the Manager's replies streaming
@@ -1556,7 +1557,8 @@ describe("Grilling Sessions in the Manager chat", () => {
       { selector: "#issue-1-1-criteria" },
     );
     await userEvent.type(criteria, "{Enter}It is reachable from the keyboard");
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       within(dialog).getByLabelText("Merge it into", {
         selector: "#issue-1-3-merge",
       }),
@@ -2310,20 +2312,16 @@ describe("the Manager chat as an agent session (FR-24, ADR 0004)", () => {
       name: "Mira's Model and effort",
     });
     expect(group.textContent).toContain("changes no Token Cap");
-    const model = within(group).getByLabelText<HTMLSelectElement>("Model");
+    const model = within(group).getByLabelText<HTMLButtonElement>("Model");
     await waitFor(() => {
       expect(model.disabled).toBe(false);
     });
-    expect(
-      within(model)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual([
+    expect(optionsOf(model).map(({ text }) => text)).toEqual([
       "Default (claude-opus-5-5)",
       "claude-opus-5-5 · Claude Opus 5.5 · 200,000 tokens",
       "claude-sonnet-5-5 · Claude Sonnet 5.5 · 200,000 tokens",
     ]);
-    await user.selectOptions(model, "claude-sonnet-5-5");
+    await chooseOption(user, model, "claude-sonnet-5-5");
     expect((await within(group).findByRole("status")).textContent).toBe(
       "Saved. Mira answers with claude-sonnet-5-5 from the next message.",
     );
@@ -2331,13 +2329,16 @@ describe("the Manager chat as an agent session (FR-24, ADR 0004)", () => {
     expect(screen.getByText(/The Manager of/).textContent).toContain(
       "claude-sonnet-5-5",
     );
-    const effort = within(group).getByLabelText<HTMLSelectElement>("Effort");
-    expect(
-      within(effort)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["Default", "low", "medium", "high", "xhigh", "max"]);
-    await user.selectOptions(effort, "high");
+    const effort = within(group).getByLabelText<HTMLButtonElement>("Effort");
+    expect(optionsOf(effort).map(({ text }) => text)).toEqual([
+      "Default",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+    ]);
+    await chooseOption(user, effort, "high");
     await waitFor(() => {
       expect(patches).toEqual([
         { body: { modelOverride: "claude-sonnet-5-5" }, csrf: "csrf" },

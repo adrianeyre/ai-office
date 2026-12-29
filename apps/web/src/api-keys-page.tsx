@@ -35,7 +35,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { getJson, readApiError, sendDelete, sendJson } from "./api.ts";
 import { formatMoney, useMoney } from "./money.ts";
@@ -415,23 +415,18 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
         </div>
         <div className="space-y-2">
           <Label htmlFor={id("time-zone")}>Time zone</Label>
-          <select
-            id={id("time-zone")}
-            className={selectClass}
-            {...register("timeZone")}
-          >
+          <Select id={id("time-zone")} {...register("timeZone")}>
             {zones.map((zone) => (
               <option key={zone} value={zone}>
                 {timeZoneLabel(zone)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="space-y-2">
           <Label htmlFor={id("access")}>Access</Label>
-          <select
+          <Select
             id={id("access")}
-            className={selectClass}
             disabled={!ownerTool}
             aria-describedby={id("access-hint")}
             {...register("access")}
@@ -441,7 +436,7 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
                 {gatewayKeyAccessNames[level]}
               </option>
             ))}
-          </select>
+          </Select>
           <p id={id("access-hint")} className="text-xs text-muted-foreground">
             {ownerTool
               ? "With UI, the key also signs in to AI Office."
@@ -458,9 +453,8 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
                 {periodNames[period]} limit
               </Label>
               <div className="flex gap-2">
-                <select
+                <Select
                   id={id(`${period}-mode`)}
-                  className={selectClass}
                   aria-describedby={id(`${period}-hint`)}
                   {...register(`${period}Mode`)}
                 >
@@ -469,7 +463,7 @@ function KeyForm({ gatewayKey }: { gatewayKey: GatewayKey }) {
                       {capModeNames[mode]}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {capModes[period] === "own" && (
                   <Input
                     id={id(`${period}-cap`)}

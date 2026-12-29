@@ -8,8 +8,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { aiProvidersQuery, optionLabel } from "./ai-providers-card.tsx";
 import { readApiError, sendJson } from "./api.ts";
@@ -122,9 +122,8 @@ export function ManagerModelPicker({
         <Label htmlFor={modelId} className="text-xs">
           Model
         </Label>
-        <select
+        <Select
           id={modelId}
-          className={selectClass}
           value={modelOverride}
           disabled={saving || session === undefined}
           aria-describedby={hintId}
@@ -148,15 +147,14 @@ export function ManagerModelPicker({
               {optionLabel(model)}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="space-y-1">
         <Label htmlFor={effortId} className="text-xs">
           Effort
         </Label>
-        <select
+        <Select
           id={effortId}
-          className={selectClass}
           value={manager.effort ?? ""}
           disabled={saving || session === undefined || efforts.length === 0}
           aria-describedby={hintId}
@@ -171,7 +169,7 @@ export function ManagerModelPicker({
               {effort}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <p id={hintId} className="basis-full text-xs text-muted-foreground">
         {manager.name}&apos;s own setting, as in the Agent editor: it applies

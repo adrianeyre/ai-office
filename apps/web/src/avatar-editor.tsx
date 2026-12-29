@@ -35,8 +35,9 @@ import {
 
 import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { cn } from "@/lib/utils.ts";
 
 import { readApiError, sendJson } from "./api.ts";
 import { agentsQuery } from "./floors.ts";
@@ -102,6 +103,10 @@ export const colourNames: Record<
 const skinToneNames: Partial<Record<string, string>> = { "#c68642": "Tan" };
 
 const optionNames: Partial<Record<string, string>> = {
+  "varsity-jacket": "Varsity jacket",
+  "biker-jacket": "Biker jacket",
+  "lab-coat": "Lab coat",
+  "blouse-and-skirt": "Blouse and skirt",
   "t-shirt": "T-shirt",
   "cat-eye": "Cat-eye",
   "rubber-duck": "Rubber duck",
@@ -169,9 +174,8 @@ function Choice<Value extends string>({
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <select
+      <Select
         id={id}
-        className={selectClass}
         value={value}
         onChange={(event) => {
           onChange(event.target.value as Value);
@@ -182,7 +186,7 @@ function Choice<Value extends string>({
             {name(option)}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }

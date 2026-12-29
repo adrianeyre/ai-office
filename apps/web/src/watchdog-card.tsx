@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { getJson, readApiError, sendJson } from "./api.ts";
 import { sessionQuery } from "./session.ts";
@@ -225,9 +225,8 @@ function WatchdogForm({ settings }: { settings: WatchdogSettings }) {
                   <Label htmlFor={`watchdog-${number}-provider`}>
                     AI Provider {number}
                   </Label>
-                  <select
+                  <Select
                     id={`watchdog-${number}-provider`}
-                    className={selectClass}
                     {...register(overrideField(index, "aiProvider"))}
                   >
                     {aiProviders.map((provider) => (
@@ -235,7 +234,7 @@ function WatchdogForm({ settings }: { settings: WatchdogSettings }) {
                         {provider}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div className="min-w-32 flex-1 space-y-1">
                   <Label htmlFor={`watchdog-${number}-stall`}>

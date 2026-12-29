@@ -112,7 +112,7 @@ function AwaitingSkillReview({
   };
 
   return (
-    <li className="space-y-2 rounded-md border p-3">
+    <li className="item-row space-y-2 rounded-md border p-3">
       <p>
         <span className="font-mono font-medium">{skill.name}</span>{" "}
         <span className="text-muted-foreground">

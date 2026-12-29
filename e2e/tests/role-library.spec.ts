@@ -6,6 +6,7 @@ import {
   startWithoutAiAccounts,
   test,
 } from "../support/office.ts";
+import { chooseOption, expectChosen } from "../support/select.ts";
 
 // The Role library's admin (PRD FR-98, FR-65, FR-10), in a real browser
 // against the built app, Postgres and the test's fake GitHub: a proofreader
@@ -45,7 +46,7 @@ test("makes a proofreader Role, adds a proofreader Agent to a Floor, then edits 
   await page.getByRole("button", { name: "New Role" }).click();
   const made = page.getByRole("form", { name: "New Role" });
   await made.getByLabel("Name").fill("proofreader");
-  await expect(made.getByLabel("Stage")).toHaveValue("work");
+  await expectChosen(made.getByLabel("Stage"), "work");
   await made
     .getByLabel("Routing description")
     .fill("Proofreads the copy: spelling, grammar and house style.");
@@ -54,8 +55,8 @@ test("makes a proofreader Role, adds a proofreader Agent to a Floor, then edits 
     .fill(
       "- Write in British English, in the brand's voice.\n- Commit the copy you change.",
     );
-  await made.getByLabel("Desk dressing").selectOption("books");
-  await made.getByLabel("Suggested AI Provider").selectOption("Claude");
+  await chooseOption(made.getByLabel("Desk dressing"), "books");
+  await chooseOption(made.getByLabel("Suggested AI Provider"), "Claude");
   await made.getByRole("button", { name: "Make Role" }).click();
   await expect(
     page.getByText(
@@ -81,7 +82,7 @@ test("makes a proofreader Role, adds a proofreader Agent to a Floor, then edits 
     .getByRole("link", { name: "Open web-shop's Agent Settings" })
     .click();
   const add = page.getByRole("form", { name: "Add an Agent" });
-  await add.getByLabel("Role").selectOption("proofreader");
+  await chooseOption(add.getByLabel("Role"), "proofreader");
   await add.getByLabel("Name").fill("Cora");
   await add.getByRole("button", { name: "Add Agent" }).click();
   await expect(

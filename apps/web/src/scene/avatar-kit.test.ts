@@ -135,15 +135,23 @@ describe("the shared rig", () => {
 
   it("stands on the floor, facing +z with its left towards +x", () => {
     const rig = avatarRig(base);
-    const shoes = avatarShapes(base, rig).filter(({ name }) =>
-      name.endsWith("shoe"),
+    const { position } = avatarGeometry(base, 0).attributes;
+    let lowest = Infinity;
+    for (let vertex = 0; vertex < (position?.count ?? 0); vertex += 1) {
+      lowest = Math.min(lowest, position?.getY(vertex) ?? 0);
+    }
+    expect(lowest).toBeGreaterThan(-0.002);
+    expect(lowest).toBeLessThan(0.004);
+    // Its shoes and its face point the way it faces.
+    const eyes = avatarShapes(base, rig).filter(({ name }) =>
+      name.endsWith(" eye"),
     );
-    for (const shoe of shoes) {
-      if (shoe.kind !== "ellipsoid") {
-        throw new Error("A shoe is an ellipsoid.");
+    expect(eyes).toHaveLength(2);
+    for (const eye of eyes) {
+      if (eye.kind === "surface") {
+        const [, , z] = eye.point(0.5, 0.5, eye.across, eye.along);
+        expect(z).toBeGreaterThan(rig.head.centre[2]);
       }
-      expect(shoe.at[1] - shoe.radii[1]).toBeCloseTo(0, 5);
-      expect(shoe.at[2]).toBeGreaterThan(rig.joints.leftFoot[2]);
     }
     expect(rig.joints.leftUpperArm[0]).toBeGreaterThan(0);
     expect(rig.joints.rightUpperArm[0]).toBeLessThan(0);
@@ -254,15 +262,16 @@ describe("the character kit", () => {
   });
 
   it("is within each quality setting's triangle budget, with LODs of about a half and a quarter", () => {
-    let most = [0, 0, 0];
-    for (const hairstyle of hairstyles) {
-      for (const style of outfitStyles) {
-        const avatar = heaviest(hairstyle, style);
-        most = [0, 1, 2].map((lod) =>
-          Math.max(most[lod] ?? 0, triangles(avatarGeometry(avatar, lod as 0))),
-        );
-      }
-    }
+    // Hair and clothes add up apart, so the most is the heaviest hair with
+    // the heaviest outfit: no need to build every pair.
+    const most = ([0, 1, 2] as const).map((lod) => {
+      const count = (...look: Parameters<typeof heaviest>) =>
+        triangles(avatarGeometry(heaviest(...look), lod));
+      const hair = hairstyles.reduce((one, other) =>
+        count(other, "suit") > count(one, "suit") ? other : one,
+      );
+      return Math.max(...outfitStyles.map((style) => count(hair, style)));
+    });
     const [lod0 = 0, lod1 = 0, lod2 = 0] = most;
     for (const quality of qualityLevels) {
       expect(most[avatarLods[quality]]).toBeLessThanOrEqual(
@@ -280,6 +289,8 @@ describe("the character kit", () => {
   it("binds every vertex to at most four of the rig's bones, its weights adding to one", () => {
     for (const style of outfitStyles) {
       const geometry = avatarGeometry(heaviest("long", style), 2);
+      // A surface with too few steps for its hems would come out as NaN.
+      expect(positions(geometry).every(Number.isFinite), style).toBe(true);
       const indices = geometry.getAttribute("skinIndex");
       const weights = geometry.getAttribute("skinWeight");
       expect(indices.itemSize).toBeLessThanOrEqual(
@@ -327,13 +338,15 @@ describe("the character kit", () => {
       expect([0, 1]).toContain(metalness);
       expect(roughness).toBeGreaterThanOrEqual(0.3);
     }
-    const geometry = avatarGeometry(heaviest("short", "blazer"), 1);
+    // Between them the outfits wear every cloth, and the accessories the rest.
     const us = new Set(
-      Array.from(geometry.getAttribute("uv").array as Float32Array).filter(
-        (_, index) => index % 2 === 0,
+      outfitStyles.flatMap((style) =>
+        Array.from(
+          avatarGeometry(heaviest("curly", style), 1).getAttribute("uv")
+            .array as Float32Array,
+        ).filter((_, index) => index % 2 === 0),
       ),
     );
-    // Skin, hair, fabric, plastic and metal (the watch's face).
     expect(us).toEqual(
       new Set(
         (Object.keys(avatarFinishes) as (keyof typeof avatarFinishes)[])
@@ -356,7 +369,9 @@ describe("the character kit", () => {
         const top =
           shape.kind === "capsule" || shape.kind === "frustum"
             ? Math.max(shape.from[1], shape.to[1])
-            : shape.at[1];
+            : shape.kind === "surface"
+              ? shape.point(0, 0, shape.across, shape.along)[1]
+              : shape.at[1];
         expect(top).toBeLessThan(0.13);
       }
     }

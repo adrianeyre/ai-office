@@ -24,7 +24,8 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
+import { SuggestInput } from "@/components/ui/suggest-input.tsx";
 
 import { aiAccountsQuery } from "./ai-accounts-card.tsx";
 import { aiProvidersQuery } from "./ai-providers-card.tsx";
@@ -298,9 +299,8 @@ function ComboForm({
                   <Label htmlFor={`${id}-slot-${number}-account`}>
                     AI Account for slot {number}
                   </Label>
-                  <select
+                  <Select
                     id={`${id}-slot-${number}-account`}
-                    className={selectClass}
                     {...register(slotField(index, "aiAccountId"))}
                   >
                     {!accounts.some(
@@ -316,24 +316,18 @@ function ComboForm({
                         {account.paused ? ", paused" : ""})
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div className="min-w-48 flex-1 space-y-1">
                   <Label htmlFor={`${id}-slot-${number}-model`}>
                     Model for slot {number}
                   </Label>
-                  <Input
+                  <SuggestInput
                     id={`${id}-slot-${number}-model`}
-                    autoComplete="off"
-                    list={`${id}-slot-${number}-models`}
+                    suggestions={models.map(({ model }) => ({ value: model }))}
                     placeholder="claude-sonnet-5-5"
                     {...register(slotField(index, "model"))}
                   />
-                  <datalist id={`${id}-slot-${number}-models`}>
-                    {models.map((model) => (
-                      <option key={model.model} value={model.model} />
-                    ))}
-                  </datalist>
                 </div>
                 <div className="flex gap-1">
                   <Button
@@ -449,7 +443,7 @@ function ComboRow({
   };
 
   return (
-    <li aria-label={combo.name} className="space-y-3 py-4">
+    <li aria-label={combo.name} className="item-row-flush space-y-3 py-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1 text-sm">
           <p className="font-medium">

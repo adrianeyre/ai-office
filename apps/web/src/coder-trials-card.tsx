@@ -34,8 +34,8 @@ import {
 import { Dialog } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { getJson, postJson, readApiError, sendDelete } from "./api.ts";
 import { floorQuery } from "./floors.ts";
@@ -198,7 +198,10 @@ function Issues({
           </legend>
           <ul className="max-h-80 divide-y overflow-y-auto rounded-lg border">
             {qualify.map((issue) => (
-              <li key={issue.issue} className="flex items-start gap-3 p-3">
+              <li
+                key={issue.issue}
+                className="item-row flex items-start gap-3 p-3"
+              >
                 <input
                   id={`trial-issue-${String(issue.issue)}`}
                   type="checkbox"
@@ -235,7 +238,7 @@ function Issues({
           </summary>
           <ul className="mt-2 max-h-80 divide-y overflow-y-auto rounded-lg border">
             {others.map((issue) => (
-              <li key={issue.issue} className="space-y-1 p-3 text-sm">
+              <li key={issue.issue} className="item-row space-y-1 p-3 text-sm">
                 <p className="break-words">{link(issue)}</p>
                 <p className="break-words text-muted-foreground">
                   {issue.reason}
@@ -271,9 +274,8 @@ function SetupFields({
       <legend className="px-1 text-sm font-medium">{legend}</legend>
       <div className="space-y-1.5">
         <Label htmlFor={`${id}-model`}>Model</Label>
-        <select
+        <Select
           id={`${id}-model`}
-          className={selectClass}
           required={!optional}
           value={value}
           onChange={(event) => {
@@ -292,7 +294,7 @@ function SetupFields({
                 ))}
             </optgroup>
           ))}
-        </select>
+        </Select>
       </div>
       {setup !== undefined && (
         <>
@@ -420,9 +422,8 @@ function StartTrial({
     >
       <div className="space-y-1.5">
         <Label htmlFor={`${id}-agent`}>Coder</Label>
-        <select
+        <Select
           id={`${id}-agent`}
-          className={selectClass}
           value={agentId}
           onChange={(event) => {
             setAgentId(event.target.value);
@@ -433,7 +434,7 @@ function StartTrial({
               {coder.name}
             </option>
           ))}
-        </select>
+        </Select>
         <p className="text-sm text-muted-foreground">
           Its own Set-up always takes part: {live.model}, with its instructions
           and Skills as they are now, and Brief Output{" "}
@@ -717,7 +718,7 @@ function Attempts({
           return (
             <li
               key={`${String(attempt.issue)}-${String(attempt.setup)}`}
-              className="flex flex-wrap items-center gap-2 p-3"
+              className="item-row flex flex-wrap items-center gap-2 p-3"
             >
               <p className="min-w-40 flex-1 break-words">
                 #{attempt.issue} <bdi>{attempt.title}</bdi>
@@ -819,7 +820,7 @@ function Trial({
     <li>
       <article
         aria-label={`Trial of ${at}`}
-        className="space-y-3 rounded-lg border p-3 text-sm"
+        className="item-row space-y-3 rounded-lg border p-3 text-sm"
       >
         <div className="flex flex-wrap items-center gap-2">
           <h4 className="font-medium">

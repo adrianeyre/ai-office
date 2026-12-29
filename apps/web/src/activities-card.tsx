@@ -15,8 +15,8 @@ import {
   CardTitle,
 } from "@/components/ui/card.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { getJson, readApiError, sendJson } from "./api.ts";
 import { floorsQuery } from "./floors.ts";
@@ -167,9 +167,8 @@ export function ActivitiesCard({
         {fixed === undefined && floors !== undefined && floors.length > 0 && (
           <div className="max-w-sm space-y-2">
             <Label htmlFor="activities-floor">Floor</Label>
-            <select
+            <Select
               id="activities-floor"
-              className={selectClass}
               value={floor?.id ?? ""}
               onChange={(event) => {
                 setFloorId(event.target.value);
@@ -182,7 +181,7 @@ export function ActivitiesCard({
                   {name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
         {fixed === undefined && floors?.length === 0 && (

@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { Dialog } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { cn } from "@/lib/utils.ts";
 
 import { postJson, readApiError } from "./api.ts";
@@ -38,9 +39,6 @@ import { useDebounced } from "./use-debounced.ts";
 // Enter opens it, the box keeping the keyboard throughout; a screen reader
 // is told how many there are and which is chosen. On a phone it fills the
 // screen.
-
-const selectClass =
-  "h-9 w-full rounded-lg border border-input bg-card px-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm pointer-coarse:min-h-11 dark:bg-input/30";
 
 const isExternal = (href: string): boolean => href.startsWith("https://");
 
@@ -217,9 +215,8 @@ function SearchForm({ onClose }: { readonly onClose: () => void }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor={`${id}-kind`}>Kind</Label>
-          <select
+          <Select
             id={`${id}-kind`}
-            className={selectClass}
             value={kind ?? ""}
             onChange={(event) => {
               setKind(searchKinds.find((each) => each === event.target.value));
@@ -232,13 +229,12 @@ function SearchForm({ onClose }: { readonly onClose: () => void }) {
                 {searchKindNames[each].several}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${id}-floor`}>Floor</Label>
-          <select
+          <Select
             id={`${id}-floor`}
-            className={selectClass}
             value={floorId ?? ""}
             onChange={(event) => {
               setFloorId(
@@ -253,7 +249,7 @@ function SearchForm({ onClose }: { readonly onClose: () => void }) {
                 {floor.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
       <label className="flex items-center gap-2">

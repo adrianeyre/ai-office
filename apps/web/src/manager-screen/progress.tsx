@@ -40,7 +40,7 @@ function Item({ item }: { item: ProgressItem }) {
     ...(item.title === null ? [] : [item.title]),
   ].join(" ");
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 text-sm">
+    <li className="item-row-flush flex flex-wrap items-center gap-x-3 gap-y-2 py-2 text-sm">
       <div className="min-w-0 flex-1 basis-60 break-words">
         {name !== "" &&
           (item.url === null ? (

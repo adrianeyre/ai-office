@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import { createSoundPlayer, type SoundPlayer } from "./sound-player.ts";
 import {
@@ -134,9 +134,8 @@ export function SoundControls({
           <label htmlFor={`${id}-ambience`} className="block text-sm">
             This Floor&rsquo;s ambience
           </label>
-          <select
+          <Select
             id={`${id}-ambience`}
-            className={selectClass}
             value={ambience}
             onChange={(event) => {
               settings.setFloorAmbience(
@@ -150,7 +149,7 @@ export function SoundControls({
                 {ambiences[each].label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
     </fieldset>

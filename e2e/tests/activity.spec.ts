@@ -1,4 +1,5 @@
 import { expect, signIn, test } from "../support/office.ts";
+import { chooseOption } from "../support/select.ts";
 
 // The Activity Feed (PRD FR-52) in a real browser, against the built app,
 // Postgres and a fake GitHub: filtering by Floor and by type narrows the
@@ -45,7 +46,7 @@ test("the Activity Feed filters by Floor and type, and new events stream in", as
   );
 
   // One Floor: its creation and its four Agents.
-  await page.getByLabel("Floor").selectOption({ label: "web-shop" });
+  await chooseOption(page.getByLabel("Floor"), "web-shop");
   await expect(page).toHaveURL(/floorId=web-shop/);
   await expect(entries).toHaveCount(5);
   await expect(feed).not.toContainText("adrianeyre/blog");
@@ -54,17 +55,17 @@ test("the Activity Feed filters by Floor and type, and new events stream in", as
   );
 
   // One type, too: only the Floor's creation.
-  await page.getByLabel("Type").selectOption({ label: "Floor added" });
+  await chooseOption(page.getByLabel("Type"), "Floor added");
   await expect(page).toHaveURL(/type=floor\.created/);
   await expect(entries).toHaveCount(1);
 
   // Every Floor's, of that type.
-  await page.getByLabel("Floor").selectOption({ label: "All Floors" });
+  await chooseOption(page.getByLabel("Floor"), "All Floors");
   await expect(entries).toHaveCount(2);
 
   // A Floor's settings change in another tab: it streams in, at the top.
-  await page.getByLabel("Type").selectOption({ label: "All types" });
-  await page.getByLabel("Floor").selectOption({ label: "blog" });
+  await chooseOption(page.getByLabel("Type"), "All types");
+  await chooseOption(page.getByLabel("Floor"), "blog");
   await expect(entries).toHaveCount(5);
   await page.evaluate(() => {
     (window as unknown as { marker: string }).marker = "same page";

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption } from "./testing/select.ts";
 
 // The watchdog's time limits in General Settings (PRD FR-23, FR-22),
 // against a stubbed server.
@@ -105,7 +106,8 @@ describe("the watchdog's time limits in General Settings", () => {
     await userEvent.click(
       watchdog.getByRole("button", { name: "Add an AI Provider's limits" }),
     );
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       watchdog.getByLabelText("AI Provider 1"),
       "Ollama",
     );

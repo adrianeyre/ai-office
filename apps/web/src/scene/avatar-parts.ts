@@ -1,950 +1,144 @@
 import type { Avatar, DeskItemKind } from "@ai-office/shared/avatar";
-import type { PaletteToken } from "@ai-office/shared/palette";
 
+import { bodyOf, hands } from "./avatar-body.ts";
+import { facialHairShapes, hairRadii, hairShapes } from "./avatar-hair.ts";
+import { headOf, headShapes, type Head } from "./avatar-head.ts";
+import { outfitShapes } from "./avatar-outfits.ts";
+import { avatarRig, type Rig } from "./avatar-rig.ts";
+import {
+  add,
+  bothSides,
+  surface,
+  type AvatarFinish,
+  type AvatarShape,
+  type Tint,
+  type UnboundShape,
+} from "./avatar-shapes.ts";
+import {
+  angleAt,
+  bell,
+  mix,
+  noise,
+  smoothstep,
+  sweep,
+  type SurfacePoint,
+} from "./avatar-surfaces.ts";
 import type { Vec3 } from "./camera-rig.ts";
-import { avatarRig, type BoneName, type Rig } from "./avatar-rig.ts";
 
-// The character kit (PRD FR-13, §7): an Avatar as simple, rounded shapes on
-// the shared rig, one part for every option of the Avatar Editor, each
-// tinted from the Avatar's colours. Like the Office's pieces it is our own,
-// built in code from a few shapes at real size, so the kit needs no asset
-// pack and every part fits every body. It is data only, without three.js:
-// avatar-geometry.ts turns the shapes into one skinned mesh.
-//
-// Every shape is in the model's space at rest (avatar-rig.ts), bound to one
-// bone; a skirt is shared between the hips and the thighs, so it follows
-// the legs when the Avatar sits.
+export {
+  avatarFinishes,
+  type AvatarFinish,
+  type AvatarLod,
+  type AvatarShape,
+  type AvatarSlot,
+  type Dress,
+  type ShapeDetail,
+  type Tint,
+  type UnboundShape,
+} from "./avatar-shapes.ts";
 
-/** The Avatar's own colours, which the kit's parts are tinted with. */
-export type AvatarSlot = "skin" | "hair" | "primary" | "secondary";
+// The character kit (PRD FR-13, §7): an Avatar as sculpted surfaces on the
+// shared rig, one part for every option of the Avatar Editor, each tinted
+// from the Avatar's colours. Like the Office's pieces it is our own, built
+// in code at real size, so the kit needs no asset pack and every part fits
+// every body. It is data only, without three.js: avatar-geometry.ts turns
+// the shapes into one skinned mesh. The head is in avatar-head.ts, the
+// hair and beards in avatar-hair.ts, the body in avatar-body.ts and the
+// wardrobe in avatar-outfits.ts; here are the glasses and accessories, the
+// whole Avatar, and what stands on its desk.
 
-/**
- * A shape's colour: one of the Avatar's, a mix of two (stubble is skin
- * and hair), a palette token, or one of the Avatar swatches (shoes, gold).
- */
-export type Tint =
-  | AvatarSlot
-  | PaletteToken
-  | { readonly mix: readonly [AvatarSlot, AvatarSlot]; readonly amount: number }
-  | { readonly swatch: string };
-
-/**
- * How a surface catches the light. Fabric, plastic and metal are the
- * spec's surfaces; skin and hair are the Avatars' own, between them.
- */
-export const avatarFinishes = {
-  skin: { metalness: 0, roughness: 0.6 },
-  hair: { metalness: 0, roughness: 0.75 },
-  fabric: { metalness: 0, roughness: 0.95 },
-  plastic: { metalness: 0, roughness: 0.5 },
-  metal: { metalness: 1, roughness: 0.4 },
-} as const;
-export type AvatarFinish = keyof typeof avatarFinishes;
-
-/**
- * How finely a shape is made: the body's large shapes, small ones (hands,
- * feet, hair masses) and tiny ones (eyes, ears, frames) with fewer sides.
- */
-export type ShapeDetail = "large" | "small" | "tiny";
-
-interface ShapeBase {
-  /** What it is, for tests and for people. */
-  readonly name: string;
-  readonly bone: BoneName;
-  readonly tint: Tint;
-  readonly finish: AvatarFinish;
-  readonly detail: ShapeDetail;
-  /** Shared between the hips and the thigh on its side, by height. */
-  readonly skirt?: boolean;
-}
-
-/** A shape about its centre `at`: scaled, then turned (Euler XYZ, radians). */
-interface Placed {
-  readonly at: Vec3;
-  readonly rotation?: Vec3;
-}
-
-export type AvatarShape = ShapeBase &
-  (
-    | (Placed & {
-        readonly kind: "ellipsoid";
-        /** Half its width, height and depth. */
-        readonly radii: Vec3;
-      })
-    | (Placed & {
-        /**
-         * The top of an ellipsoid, open below: down to `cut` of the way
-         * from its top to its bottom (0.5 is a half), for hair and caps.
-         */
-        readonly kind: "dome";
-        readonly radii: Vec3;
-        readonly cut: number;
-      })
-    | {
-        /** Rounded at both ends, from `from` to `to`, tapering from one radius to the other. */
-        readonly kind: "capsule";
-        readonly from: Vec3;
-        readonly to: Vec3;
-        readonly radii: readonly [number, number];
-        /** Its depth against its width, across it (1: round). */
-        readonly flatten?: number;
-      }
-    | {
-        /** A cone cut flat at both ends, from `from` to `to`: a skirt, a pot, a cuff. */
-        readonly kind: "frustum";
-        readonly from: Vec3;
-        readonly to: Vec3;
-        readonly radii: readonly [number, number];
-        readonly flatten?: number;
-      }
-    | (Placed & { readonly kind: "box"; readonly size: Vec3 })
-    | (Placed & {
-        /**
-         * A ring in the x-y plane: `radius` to the middle of its tube.
-         * `sides` around it makes it square (4) or round (more); `arc` of
-         * a whole turn, from +x anticlockwise. `scale` stretches it.
-         */
-        readonly kind: "torus";
-        readonly radius: number;
-        readonly tube: number;
-        readonly sides?: number;
-        readonly arc?: number;
-        readonly scale?: Vec3;
-      })
-  );
-
-type Shape = AvatarShape;
-
-/** A shape bound to no bone: a prop's, or a desk mascot's. */
-export type UnboundShape = AvatarShape extends infer Each
-  ? Each extends AvatarShape
-    ? Omit<Each, "bone" | "skirt">
-    : never
-  : never;
-
-const add = ([ax, ay, az]: Vec3, [bx, by, bz]: Vec3): Vec3 => [
-  ax + bx,
-  ay + by,
-  az + bz,
-];
-const scaled = ([x, y, z]: Vec3, by: number): Vec3 => [x * by, y * by, z * by];
-
-type LimbPart =
-  "Shoulder" | "UpperArm" | "Forearm" | "Hand" | "Thigh" | "Shin" | "Foot";
-
-/** Each side's limbs' bones. */
-const limbBones: Readonly<
-  Record<"left" | "right", Readonly<Record<LimbPart, BoneName>>>
-> = {
-  left: {
-    Shoulder: "leftShoulder",
-    UpperArm: "leftUpperArm",
-    Forearm: "leftForearm",
-    Hand: "leftHand",
-    Thigh: "leftThigh",
-    Shin: "leftShin",
-    Foot: "leftFoot",
-  },
-  right: {
-    Shoulder: "rightShoulder",
-    UpperArm: "rightUpperArm",
-    Forearm: "rightForearm",
-    Hand: "rightHand",
-    Thigh: "rightThigh",
-    Shin: "rightShin",
-    Foot: "rightFoot",
-  },
-};
-
-/** The two sides, left (+x) first, each with its sign and bone prefix. */
-const sides = [
-  { sign: 1, side: "left" },
-  { sign: -1, side: "right" },
-] as const;
-
-/** Each face's head, against the average: its radii and its jaw. */
-const faceShapes: Readonly<
-  Record<
-    Avatar["face"],
-    {
-      readonly radii: Vec3;
-      /** The lower face: its radii against the head's, and how low it is. */
-      readonly jaw: { readonly radii: Vec3; readonly drop: number };
-    }
-  >
-> = {
-  oval: { radii: [1, 1, 1], jaw: { radii: [0.8, 0.6, 0.85], drop: 0.38 } },
-  round: {
-    radii: [1.08, 0.94, 1.04],
-    jaw: { radii: [0.92, 0.6, 0.9], drop: 0.32 },
-  },
-  square: {
-    radii: [1.04, 0.98, 1],
-    jaw: { radii: [0.97, 0.55, 0.92], drop: 0.36 },
-  },
-  heart: { radii: [1.06, 1, 1], jaw: { radii: [0.62, 0.62, 0.8], drop: 0.42 } },
-  long: {
-    radii: [0.94, 1.08, 0.98],
-    jaw: { radii: [0.8, 0.64, 0.86], drop: 0.42 },
-  },
-};
-
-/** Shoes are the darkest outfit swatch, gold the mustard one. */
-const shoes: Tint = { swatch: "#2b2b2b" };
+/** Gold is the mustard outfit swatch. */
 const gold: Tint = { swatch: "#d98e04" };
 
-/**
- * The depth (z radius) a shell of height `height` (y radius) needs, tilted
- * by `tilt` about x, to cover a head of radii `head` (y, z) by `gap` all
- * round: one convex shape covers another when it reaches further in every
- * direction (its support function is larger). The shell must be at least
- * as tall as the head; it is never deeper than the head is tall.
- */
-export function coveringDepth(
-  head: readonly [number, number],
-  height: number,
-  tilt: number,
-  gap: number,
-): number {
-  let depth = head[1] + gap;
-  for (let step = 0; step < 180; step += 1) {
-    const angle = (step / 180) * Math.PI;
-    const [uy, uz] = [Math.cos(angle), Math.sin(angle)];
-    const reach = Math.hypot(head[0] * uy, head[1] * uz) + gap;
-    // The direction in the shell's own, tilted, axes.
-    const along = uy * Math.cos(tilt) + uz * Math.sin(tilt);
-    const across = -uy * Math.sin(tilt) + uz * Math.cos(tilt);
-    if (across ** 2 > 1e-6) {
-      const needed = (reach ** 2 - (height * along) ** 2) / across ** 2;
-      depth = Math.max(depth, Math.sqrt(Math.max(needed, 0)));
-    }
-  }
-  return Math.min(depth, Math.max(...head) + gap);
-}
-
-/** The head as the parts above it see it: its centre, radii and face's front. */
-interface Head {
-  readonly centre: Vec3;
-  readonly radii: Vec3;
-  /** How far the face's front is ahead of the centre, at eye height. */
-  readonly front: number;
-}
-
-function headOf(avatar: Avatar, rig: Rig): Head {
-  const face = faceShapes[avatar.face];
-  const radii: Vec3 = [
-    rig.head.radii[0] * face.radii[0],
-    rig.head.radii[1] * face.radii[1],
-    rig.head.radii[2] * face.radii[2],
-  ];
-  return { centre: rig.head.centre, radii, front: radii[2] * 0.97 };
-}
-
-/** The body: skin, and the outfit's colours on the parts it covers. */
-function body(avatar: Avatar, rig: Rig, head: Head): Shape[] {
-  const { joints, scale: s, build, limbRadii } = rig;
-  const outfit = avatar.outfit.style;
-  const top: Tint = outfit === "overalls" ? "secondary" : "primary";
-  const legs: Tint =
-    outfit === "dress" || outfit === "overalls" ? "primary" : "secondary";
-  const longSleeves = ["hoodie", "shirt", "blazer", "sweater"].includes(outfit);
-  const shins: Tint = outfit === "dress" ? "skin" : legs;
-  const face = faceShapes[avatar.face];
-  const [hx, hy, hz] = head.radii;
-  const shapes: Shape[] = [
-    {
-      name: "pelvis",
-      kind: "ellipsoid",
-      bone: "hips",
-      tint: legs,
-      finish: "fabric",
-      detail: "large",
-      at: add(joints.hips, [0, -0.03 * s, 0]),
-      radii: [0.15 * s * build.hips, 0.12 * s, 0.105 * s * build.depth],
-    },
-    // The torso is two capsules, flattened front to back, whose sides run
-    // straight into each other rather than bulging like beads.
-    {
-      name: "waist",
-      kind: "capsule",
-      bone: "spine",
-      tint: outfit === "overalls" ? "primary" : top,
-      finish: "fabric",
-      detail: "large",
-      // Its round bottom tucked into the pelvis: the waistband shows.
-      from: add(joints.hips, [0, 0.07 * s, 0]),
-      to: add(joints.chest, [0, -0.02 * s, 0]),
-      radii: [
-        0.135 * s * build.hips,
-        0.13 * s * Math.sqrt(build.hips * build.shoulders),
-      ],
-      flatten: 0.74 * build.depth,
-    },
-    {
-      name: "chest",
-      kind: "capsule",
-      bone: "chest",
-      tint: top,
-      finish: "fabric",
-      detail: "large",
-      from: add(joints.chest, [0, 0.0, -0.005 * s]),
-      // Its rounded top reaches the shoulders, under the neck.
-      to: add(joints.chest, [0, 0.03 * s, -0.005 * s]),
-      radii: [
-        0.135 * s * Math.sqrt(build.hips * build.shoulders),
-        0.15 * s * build.shoulders,
-      ],
-      flatten: 0.72 * build.depth,
-    },
-    {
-      name: "neck",
-      kind: "capsule",
-      bone: "neck",
-      tint: "skin",
-      finish: "skin",
-      detail: "small",
-      from: add(joints.neck, [0, -0.04 * s, 0]),
-      to: add(joints.head, [0, 0.04 * s, 0]),
-      radii: [0.048 * s, 0.044 * s],
-    },
-    {
-      name: "head",
-      kind: "ellipsoid",
-      bone: "head",
-      tint: "skin",
-      finish: "skin",
-      detail: "large",
-      at: head.centre,
-      radii: head.radii,
-    },
-    {
-      name: "jaw",
-      kind: "ellipsoid",
-      bone: "head",
-      tint: "skin",
-      finish: "skin",
-      detail: "small",
-      at: add(head.centre, [0, -hy * face.jaw.drop, hz * 0.1]),
-      radii: [
-        hx * face.jaw.radii[0],
-        hy * face.jaw.radii[1],
-        hz * face.jaw.radii[2],
-      ],
-    },
-    {
-      name: "nose",
-      kind: "ellipsoid",
-      bone: "head",
-      tint: "skin",
-      finish: "skin",
-      detail: "tiny",
-      at: add(head.centre, [0, -0.02 * s, head.front]),
-      radii: scaled([0.014, 0.022, 0.02], s),
-    },
-  ];
-  for (const { sign, side } of sides) {
-    const bone = (part: LimbPart): BoneName => limbBones[side][part];
-    const shoulder = joints[bone("UpperArm")];
-    const elbow = joints[bone("Forearm")];
-    const wrist = joints[bone("Hand")];
-    const hip = joints[bone("Thigh")];
-    const knee = joints[bone("Shin")];
-    const ankle = joints[bone("Foot")];
-    shapes.push(
-      {
-        name: `${side} ear`,
-        kind: "ellipsoid",
-        bone: "head",
-        tint: "skin",
-        finish: "skin",
-        detail: "tiny",
-        at: add(head.centre, [sign * hx * 0.98, -0.01 * s, -0.005 * s]),
-        radii: scaled([0.016, 0.034, 0.026], s),
-      },
-      {
-        name: `${side} eye`,
-        kind: "ellipsoid",
-        bone: "head",
-        tint: "ink",
-        finish: "plastic",
-        detail: "tiny",
-        at: add(head.centre, [sign * 0.038 * s, 0.012 * s, head.front * 0.93]),
-        radii: scaled([0.013, 0.017, 0.01], s),
-      },
-      {
-        name: `${side} brow`,
-        kind: "capsule",
-        bone: "head",
-        tint:
-          avatar.hairstyle === "bald"
-            ? { mix: ["skin", "hair"], amount: 0.6 }
-            : "hair",
-        finish: "hair",
-        detail: "tiny",
-        from: add(head.centre, [sign * 0.02 * s, 0.045 * s, head.front * 0.9]),
-        to: add(head.centre, [sign * 0.058 * s, 0.05 * s, head.front * 0.8]),
-        radii: [0.006 * s, 0.005 * s],
-      },
-      {
-        name: `${side} shoulder`,
-        kind: "ellipsoid",
-        bone: bone("Shoulder"),
-        tint: top,
-        finish: "fabric",
-        detail: "small",
-        at: add(shoulder, [-sign * 0.01 * s, 0.01 * s, 0]),
-        radii: scaled([1.12, 1.05, 1.1], limbRadii.upperArm),
-      },
-      {
-        name: `${side} upper arm`,
-        kind: "capsule",
-        bone: bone("UpperArm"),
-        tint: top,
-        finish: "fabric",
-        detail: "large",
-        from: shoulder,
-        to: elbow,
-        radii: [limbRadii.upperArm, limbRadii.upperArm * 0.88],
-      },
-      {
-        name: `${side} forearm`,
-        kind: "capsule",
-        bone: bone("Forearm"),
-        tint: longSleeves ? top : "skin",
-        finish: longSleeves ? "fabric" : "skin",
-        detail: "large",
-        from: elbow,
-        to: wrist,
-        radii: [limbRadii.forearm, limbRadii.forearm * 0.82],
-      },
-      {
-        name: `${side} hand`,
-        kind: "ellipsoid",
-        bone: bone("Hand"),
-        tint: "skin",
-        finish: "skin",
-        detail: "small",
-        at: add(wrist, [0, -0.045 * s, 0.004 * s]),
-        radii: [0.022 * s * build.limbs, 0.05 * s, 0.04 * s * build.limbs],
-      },
-      {
-        name: `${side} thigh`,
-        kind: "capsule",
-        bone: bone("Thigh"),
-        tint: legs,
-        finish: "fabric",
-        detail: "large",
-        from: hip,
-        to: knee,
-        radii: [limbRadii.thigh, limbRadii.thigh * 0.76],
-      },
-      {
-        name: `${side} shin`,
-        kind: "capsule",
-        bone: bone("Shin"),
-        tint: shins,
-        finish: shins === "skin" ? "skin" : "fabric",
-        detail: "large",
-        from: knee,
-        to: ankle,
-        radii: [limbRadii.shin, limbRadii.shin * 0.72],
-      },
-      {
-        name: `${side} shoe`,
-        kind: "ellipsoid",
-        bone: bone("Foot"),
-        tint: shoes,
-        finish: "plastic",
-        detail: "small",
-        // Its sole on the floor, its toe forwards.
-        at: add(ankle, [0, -ankle[1] + 0.042 * s, 0.045 * s]),
-        radii: scaled([0.045, 0.042, 0.11], s),
-      },
-    );
-  }
-  return shapes;
-}
-
-/** Shapes on both sides: `make` for the left, mirrored for the right. */
-const bothSides = (make: (sign: 1 | -1) => Shape): Shape[] =>
-  sides.map(({ sign }) => make(sign));
-
-/** The outfit's own parts, over the body's tints: collars, hoods, a skirt. */
-function outfitParts(avatar: Avatar, rig: Rig): Shape[] {
-  const { joints, scale: s, build } = rig;
-  const chestFront = 0.11 * s * build.depth;
-  const neckBase = add(joints.neck, [0, -0.03 * s, 0]);
-  const collar = (tint: Tint, tube = 0.016): Shape => ({
-    name: "collar",
-    kind: "torus",
-    bone: "chest",
-    tint,
-    finish: "fabric",
-    detail: "small",
-    at: neckBase,
-    rotation: [Math.PI / 2 - 0.25, 0, 0],
-    radius: 0.06 * s,
-    tube: tube * s,
-  });
-  const cuffs = (tint: Tint): Shape[] =>
-    sides.map(({ sign, side }) => ({
-      name: `${side} cuff`,
-      kind: "torus",
-      bone: sign === 1 ? "leftForearm" : "rightForearm",
-      tint,
-      finish: "fabric",
-      detail: "tiny",
-      at: add(joints[sign === 1 ? "leftHand" : "rightHand"], [0, 0.025 * s, 0]),
-      rotation: [Math.PI / 2, 0, 0],
-      radius: rig.limbRadii.forearm * 0.85,
-      tube: 0.012 * s,
-    }));
-  switch (avatar.outfit.style) {
-    case "t-shirt":
-      return [collar("secondary", 0.01)];
-    case "shirt":
-      return [
-        ...bothSides((sign) => ({
-          name: `${sign === 1 ? "left" : "right"} collar point`,
-          kind: "box",
-          bone: "chest",
-          tint: "secondary",
-          finish: "fabric",
-          detail: "tiny",
-          at: add(neckBase, [sign * 0.035 * s, -0.025 * s, 0.055 * s]),
-          rotation: [-0.3, 0, sign * 0.6],
-          size: scaled([0.05, 0.035, 0.01], s),
-        })),
-        {
-          name: "button placket",
-          kind: "box",
-          bone: "chest",
-          tint: "secondary",
-          finish: "fabric",
-          detail: "tiny",
-          at: add(joints.chest, [0, 0.02 * s, chestFront * 0.97]),
-          rotation: [0.2, 0, 0],
-          size: scaled([0.018, 0.2, 0.01], s),
-        },
-      ];
-    case "blazer":
-      return [
-        {
-          name: "shirt",
-          kind: "box",
-          bone: "chest",
-          tint: "paper",
-          finish: "fabric",
-          detail: "tiny",
-          at: add(joints.chest, [0, 0.08 * s, chestFront * 0.96]),
-          rotation: [0.25, 0, 0],
-          size: scaled([0.07, 0.14, 0.012], s),
-        },
-        ...bothSides((sign) => ({
-          name: `${sign === 1 ? "left" : "right"} lapel`,
-          kind: "box",
-          bone: "chest",
-          tint: "primary",
-          finish: "fabric",
-          detail: "tiny",
-          at: add(joints.chest, [sign * 0.045 * s, 0.07 * s, chestFront * 1.0]),
-          rotation: [0.25, 0, sign * 0.35],
-          size: scaled([0.035, 0.17, 0.014], s),
-        })),
-        ...cuffs("secondary"),
-      ];
-    case "hoodie":
-      return [
-        {
-          name: "hood",
-          kind: "torus",
-          bone: "chest",
-          tint: "primary",
-          finish: "fabric",
-          detail: "small",
-          at: add(neckBase, [0, 0.0, -0.03 * s]),
-          rotation: [Math.PI / 2 - 0.6, 0, 0],
-          radius: 0.075 * s,
-          tube: 0.035 * s,
-        },
-        ...bothSides((sign) => ({
-          name: `${sign === 1 ? "left" : "right"} drawstring`,
-          kind: "capsule",
-          bone: "chest",
-          tint: "secondary",
-          finish: "fabric",
-          detail: "tiny",
-          from: add(neckBase, [sign * 0.025 * s, -0.02 * s, 0.07 * s]),
-          to: add(neckBase, [sign * 0.028 * s, -0.12 * s, 0.1 * s]),
-          radii: [0.005 * s, 0.005 * s],
-        })),
-        {
-          name: "pocket",
-          kind: "box",
-          bone: "spine",
-          tint: "primary",
-          finish: "fabric",
-          detail: "tiny",
-          at: add(joints.spine, [0, 0.0, 0.098 * s * build.depth]),
-          size: scaled([0.17, 0.08, 0.02], s),
-        },
-        ...cuffs("secondary"),
-      ];
-    case "sweater":
-      return [collar("secondary", 0.02), ...cuffs("secondary")];
-    case "dress": {
-      const waist = add(joints.hips, [0, 0.07 * s, 0]);
-      return [
-        {
-          name: "skirt",
-          kind: "frustum",
-          bone: "hips",
-          skirt: true,
-          tint: "primary",
-          finish: "fabric",
-          detail: "large",
-          from: waist,
-          to: add(joints.hips, [0, -0.4 * s, 0.01 * s]),
-          radii: [0.14 * s * build.hips, 0.25 * s * build.hips],
-          flatten: 0.8,
-        },
-        {
-          name: "belt",
-          kind: "torus",
-          bone: "spine",
-          tint: "secondary",
-          finish: "fabric",
-          detail: "small",
-          at: add(waist, [0, 0.02 * s, 0]),
-          rotation: [Math.PI / 2, 0, 0],
-          radius: 0.13 * s * build.hips,
-          tube: 0.016 * s,
-          scale: [1, 0.78 * build.depth, 1],
-        },
-      ];
-    }
-    case "overalls":
-      return [
-        {
-          name: "bib",
-          kind: "box",
-          bone: "chest",
-          tint: "primary",
-          finish: "fabric",
-          detail: "tiny",
-          at: add(joints.chest, [0, 0.0, chestFront * 0.88]),
-          rotation: [0.12, 0, 0],
-          size: scaled([0.19, 0.17, 0.016], s),
-        },
-        ...bothSides((sign) => ({
-          name: `${sign === 1 ? "left" : "right"} strap`,
-          kind: "capsule",
-          bone: "chest",
-          tint: "primary",
-          finish: "fabric",
-          detail: "tiny",
-          from: add(joints.chest, [sign * 0.08 * s, 0.09 * s, chestFront]),
-          to: add(joints.chest, [sign * 0.08 * s, 0.15 * s, -chestFront * 0.9]),
-          radii: [0.012 * s, 0.012 * s],
-          flatten: 0.5,
-        })),
-      ];
-  }
-}
-
-/** The hair: a cap over the crown, and the style's masses. */
-function hair(avatar: Avatar, rig: Rig, head: Head): Shape[] {
-  const s = rig.scale;
-  const [hx, hy, hz] = head.radii;
-  const c = head.centre;
-  const shell = (
-    name: string,
-    grow: number,
-    cut: number,
-    tilt: number,
-    lift = 0,
-    // Deep enough to cover the head, tilted, but no deeper.
-    radii: Vec3 = [
-      hx + grow * s,
-      hy + grow * s,
-      coveringDepth([hy, hz], hy + grow * s, tilt, grow * s),
-    ],
-  ): Shape => ({
-    name,
-    kind: "dome",
-    bone: "head",
-    tint: "hair",
-    finish: "hair",
-    detail: "large",
-    at: add(c, [0, lift * s, -0.004 * s]),
-    rotation: [tilt, 0, 0],
-    radii,
-    cut,
-  });
-  const mass = (
-    name: string,
-    at: Vec3,
-    radii: Vec3,
-    detail: ShapeDetail = "small",
-  ): Shape => ({
-    name,
-    kind: "ellipsoid",
-    bone: "head",
-    tint: "hair",
-    finish: "hair",
-    detail,
-    at: add(c, scaled(at, s)),
-    radii: scaled(radii, s),
-  });
-  const cap = shell("hair", 0.012, 0.5, -0.45);
-  switch (avatar.hairstyle) {
-    case "bald":
-      return [];
-    case "crop":
-      return [shell("hair", 0.006, 0.47, -0.5)];
-    case "short":
-      return [cap];
-    case "bob":
-      return [
-        cap,
-        ...bothSides((sign) =>
-          mass(
-            `${sign === 1 ? "left" : "right"} side`,
-            [sign * 0.085, -0.035, -0.02],
-            [0.04, 0.1, 0.09],
-          ),
-        ),
-        mass("back", [0, -0.03, -0.07], [0.1, 0.1, 0.06]),
-      ];
-    case "long":
-      return [
-        cap,
-        ...bothSides((sign) =>
-          mass(
-            `${sign === 1 ? "left" : "right"} side`,
-            [sign * 0.088, -0.06, -0.025],
-            [0.035, 0.13, 0.08],
-          ),
-        ),
-        mass("back", [0, -0.12, -0.075], [0.1, 0.2, 0.055], "large"),
-      ];
-    case "curly":
-      return [
-        shell("hair", 0.02, 0.5, -0.45),
-        ...Array.from({ length: 8 }, (_, index) => {
-          const angle = (index / 8) * Math.PI * 2;
-          return mass(
-            `curl ${String(index + 1)}`,
-            [
-              Math.sin(angle) * 0.1,
-              0.07 + 0.03 * Math.cos(angle * 2),
-              Math.cos(angle) * 0.1 - 0.02,
-            ],
-            [0.042, 0.042, 0.042],
-            "tiny",
-          );
-        }),
-      ];
-    case "ponytail":
-      return [
-        cap,
-        {
-          name: "ponytail",
-          kind: "capsule",
-          bone: "head",
-          tint: "hair",
-          finish: "hair",
-          detail: "small",
-          from: add(c, [0, 0.03 * s, -hz - 0.02 * s]),
-          to: add(c, [0, -0.17 * s, -hz - 0.07 * s]),
-          radii: [0.038 * s, 0.018 * s],
-        },
-      ];
-    case "bun":
-      return [
-        cap,
-        mass("bun", [0, hy / s + 0.01, -0.06], [0.058, 0.05, 0.058]),
-      ];
-    case "afro":
-      return [
-        shell("hair", 0, 0.56, -0.45, 0.025, [hx * 1.5, hy * 1.32, hz * 1.4]),
-      ];
-    case "braids":
-      return [
-        cap,
-        ...bothSides((sign) => ({
-          name: `${sign === 1 ? "left" : "right"} braid`,
-          kind: "capsule",
-          bone: "head",
-          tint: "hair",
-          finish: "hair",
-          detail: "small",
-          from: add(c, [sign * 0.06 * s, -0.01 * s, -hz * 0.75]),
-          to: add(c, [sign * 0.075 * s, -0.27 * s, -hz * 0.75]),
-          radii: [0.024 * s, 0.016 * s],
-        })),
-      ];
-  }
-}
-
-/** The hair's outer radii about the head's centre, for a cap or headphones over it. */
-function hairRadii(avatar: Avatar, rig: Rig, head: Head): Vec3 {
-  if (avatar.hairstyle === "afro") {
-    return [head.radii[0] * 1.5, head.radii[1] * 1.32, head.radii[2] * 1.4];
-  }
-  const grow =
-    avatar.hairstyle === "bald"
-      ? 0.002
-      : avatar.hairstyle === "crop"
-        ? 0.008
-        : avatar.hairstyle === "curly"
-          ? 0.05
-          : 0.016;
-  return [
-    head.radii[0] + grow * rig.scale,
-    head.radii[1] + grow * rig.scale,
-    head.radii[2] + grow * rig.scale,
-  ];
-}
-
-function facialHair(avatar: Avatar, rig: Rig, head: Head): Shape[] {
-  const s = rig.scale;
-  const [hx, hy, hz] = head.radii;
-  const c = head.centre;
-  const moustache: Shape = {
-    name: "moustache",
-    kind: "capsule",
-    bone: "head",
-    tint: "hair",
-    finish: "hair",
-    detail: "tiny",
-    from: add(c, [-0.03 * s, -0.045 * s, head.front * 0.9]),
-    to: add(c, [0.03 * s, -0.045 * s, head.front * 0.9]),
-    radii: [0.011 * s, 0.011 * s],
-  };
-  const lowerFace = (
-    name: string,
-    tint: Tint,
-    grow: number,
-    cut: number,
-  ): Shape => ({
-    name,
-    kind: "dome",
-    bone: "head",
-    tint,
-    finish: "hair",
-    detail: "small",
-    // Upside down and tipped forwards: over the jaw and chin, open
-    // above, its front edge under the nose.
-    at: add(c, [0, -hy * 0.32, hz * 0.06]),
-    rotation: [Math.PI - 0.35, 0, 0],
-    radii: [hx * 0.9 + grow * s, hy * 0.66 + grow * s, hz * 0.95 + grow * s],
-    cut,
-  });
-  switch (avatar.facialHair) {
-    case "none":
-      return [];
-    case "stubble":
-      return [
-        lowerFace(
-          "stubble",
-          { mix: ["skin", "hair"], amount: 0.45 },
-          0.004,
-          0.36,
-        ),
-      ];
-    case "moustache":
-      return [moustache];
-    case "beard":
-      return [lowerFace("beard", "hair", 0.016, 0.4), moustache];
-    case "goatee":
-      return [
-        {
-          name: "goatee",
-          kind: "ellipsoid",
-          bone: "head",
-          tint: "hair",
-          finish: "hair",
-          detail: "tiny",
-          at: add(c, [0, -hy * 0.8, hz * 0.62]),
-          radii: scaled([0.026, 0.032, 0.02], s),
-        },
-        moustache,
-      ];
-  }
-}
-
-function glasses(avatar: Avatar, rig: Rig, head: Head): Shape[] {
-  if (avatar.glasses === "none") {
+function glasses(avatar: Avatar, rig: Rig, head: Head): AvatarShape[] {
+  const style = avatar.glasses;
+  if (style === "none") {
     return [];
   }
   const s = rig.scale;
-  const c = head.centre;
-  const z = head.front + 0.012 * s;
-  const y = 0.012 * s;
-  const frame = {
-    bone: "head",
-    tint: "ink",
-    finish: "plastic",
-    detail: "tiny",
-  } as const;
-  const rim = (sign: 1 | -1): Shape => {
-    const at = add(c, [sign * 0.04 * s, y, z]);
-    const name = `${sign === 1 ? "left" : "right"} rim`;
-    switch (avatar.glasses) {
-      case "square":
-        return {
-          ...frame,
-          name,
-          kind: "torus",
-          at,
-          rotation: [0, 0, Math.PI / 4],
-          radius: 0.028 * s,
-          tube: 0.004 * s,
-          sides: 4,
-          scale: [1.2, 0.85, 1],
-        };
-      case "cat-eye":
-        return {
-          ...frame,
-          name,
-          kind: "torus",
-          at,
-          rotation: [0, 0, sign * 0.3],
-          radius: 0.024 * s,
-          tube: 0.005 * s,
-          sides: 6,
-          scale: [1.25, 0.8, 1],
-        };
-      default:
-        return {
-          ...frame,
-          name,
-          kind: "torus",
-          at,
-          radius: 0.022 * s,
-          tube: 0.004 * s,
-        };
-    }
+  const frame = { bone: "head", tint: "ink", finish: "plastic" } as const;
+  const [eyeX, eyeY] = head.eye(1);
+  // Just clear of the lashes and the bridge of the nose.
+  const z = head.on(0, 0.012)[2] + 0.0035 * s;
+  const [wide, high] = {
+    round: [0.0245, 0.0235],
+    square: [0.0275, 0.0195],
+    "cat-eye": [0.0275, 0.019],
+  }[style] as [number, number];
+  /** The lens's outline: a superellipse, winged for a cat's eye. */
+  const rimAt = (sign: 1 | -1, turn: number): Vec3 => {
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    const square = style === "round" ? 1 : style === "square" ? 0.5 : 0.72;
+    const x = Math.sign(cos) * Math.abs(cos) ** square * wide;
+    const y = Math.sign(sin) * Math.abs(sin) ** square * high;
+    const wing =
+      style === "cat-eye"
+        ? 0.0095 * smoothstep(0.2, 1, cos) * smoothstep(-0.2, 0.8, sin)
+        : 0;
+    // Wrapped a little round the face.
+    const out = eyeX / s + x + wing * 0.6;
+    return [
+      sign * out * s,
+      eyeY + (y + wing) * s,
+      z - Math.max(out - 0.03, 0) * 0.32 * s,
+    ];
   };
+  const hinge = (sign: 1 | -1) =>
+    add(rimAt(sign, 0.32), [sign * 0.002 * s, 0, 0]);
   return [
-    ...bothSides(rim),
-    {
+    ...bothSides((sign, side) =>
+      surface({
+        ...frame,
+        name: `${side} rim`,
+        across: 5,
+        along: 24,
+        point: sweep(
+          Array.from({ length: 25 }, (_, index) =>
+            rimAt(sign, (index / 24) * Math.PI * 2),
+          ),
+          [(style === "round" ? 0.0017 : 0.0023) * s],
+          { loop: true },
+        ),
+      }),
+    ),
+    surface({
       ...frame,
       name: "bridge",
-      kind: "capsule",
-      from: add(c, [-0.015 * s, y + 0.004 * s, z + 0.002 * s]),
-      to: add(c, [0.015 * s, y + 0.004 * s, z + 0.002 * s]),
-      radii: [0.0035 * s, 0.0035 * s],
-    },
-    ...bothSides((sign) => ({
-      ...frame,
-      name: `${sign === 1 ? "left" : "right"} temple`,
-      kind: "capsule",
-      from: add(c, [sign * 0.068 * s, y + 0.004 * s, z - 0.01 * s]),
-      to: add(c, [sign * head.radii[0] * 1.01, y, -0.01 * s]),
-      radii: [0.003 * s, 0.003 * s],
-    })),
+      across: 6,
+      along: 8,
+      point: sweep(
+        [
+          rimAt(-1, Math.PI * 0.86),
+          [0, eyeY + 0.0075 * s, z + 0.002 * s],
+          rimAt(1, Math.PI * 0.86),
+        ],
+        [0.0018 * s],
+      ),
+    }),
+    ...bothSides((sign, side) => {
+      const ear = head.centre[2] - 0.004 * s;
+      const beside = head.skull.section(eyeY).width + 0.0035 * s;
+      return surface({
+        ...frame,
+        name: `${side} temple`,
+        across: 5,
+        along: 8,
+        point: sweep(
+          [
+            hinge(sign),
+            [
+              sign * (beside - 0.004 * s),
+              eyeY + 0.006 * s,
+              head.centre[2] + 0.05 * s,
+            ],
+            [sign * beside, eyeY + 0.004 * s, ear],
+            [sign * (beside - 0.002 * s), eyeY - 0.014 * s, ear - 0.02 * s],
+          ],
+          [0.0021 * s, 0.0019 * s, 0.0019 * s, 0.0016 * s],
+          { facing: [1, 0, 0], flat: 0.6 },
+        ),
+      });
+    }),
   ];
 }
 
@@ -953,138 +147,361 @@ function accessory(
   avatar: Avatar,
   rig: Rig,
   head: Head,
-): Shape[] {
+): AvatarShape[] {
   const s = rig.scale;
   const c = head.centre;
   const over = hairRadii(avatar, rig, head);
   switch (kind) {
-    case "headphones":
+    case "headphones": {
+      const ear = head.skull.section(c[1]).width;
+      const top = over[1] + 0.006 * s;
+      const cupAt = (sign: 1 | -1, out: number): Vec3 => [
+        sign * (ear + out * s),
+        c[1] - 0.01 * s,
+        c[2] - 0.004 * s,
+      ];
+      const arch = Array.from({ length: 13 }, (_, index): Vec3 => {
+        const turn = ((index / 12) * 2 - 1) * Math.PI * 0.5;
+        const wide = Math.max(over[0] + 0.004 * s, ear + 0.022 * s);
+        return [
+          Math.sin(turn) * wide,
+          c[1] + 0.012 * s + Math.cos(turn) ** 0.85 * (top - 0.012 * s),
+          c[2] - 0.004 * s,
+        ];
+      });
       return [
-        {
+        surface({
           name: "headphone band",
-          kind: "torus",
           bone: "head",
           tint: "ink",
           finish: "plastic",
-          detail: "small",
-          at: c,
-          radius: over[0] + 0.015 * s,
-          tube: 0.011 * s,
-          arc: 0.5,
-          scale: [1, (over[1] + 0.012 * s) / (over[0] + 0.015 * s), 1],
-        },
-        ...bothSides((sign) => ({
-          name: `${sign === 1 ? "left" : "right"} ear cup`,
-          kind: "frustum",
+          across: 8,
+          along: 20,
+          point: sweep(arch, [0.0105 * s], { flat: 0.42, facing: [0, 0, 1] }),
+        }),
+        surface({
+          name: "headphone pad",
           bone: "head",
           tint: "secondary",
-          finish: "plastic",
-          detail: "small",
-          from: add(c, [sign * (over[0] - 0.005 * s), -0.01 * s, 0]),
-          to: add(c, [sign * (over[0] + 0.03 * s), -0.01 * s, 0]),
-          radii: [0.04 * s, 0.036 * s],
-        })),
+          finish: "leather",
+          across: 9,
+          along: 14,
+          point: sweep(
+            arch
+              .slice(4, 9)
+              .map(([x, y, z]) => [x * 0.985, y - 0.005 * s, z] as Vec3),
+            [0.0125 * s],
+            { flat: 0.5, facing: [0, 0, 1] },
+          ),
+        }),
+        ...bothSides((sign, side) => [
+          surface({
+            name: `${side} ear cushion`,
+            bone: "head",
+            tint: "ink",
+            finish: "leather",
+            across: 16,
+            along: 6,
+            point: turned(cupAt(sign, -0.002), sign, s, [
+              [0, 0.001],
+              [0.022, 0.001],
+              [0.034, 0.004],
+              [0.0375, 0.011],
+              [0.034, 0.018],
+              [0.02, 0.019],
+              [0, 0.019],
+            ]),
+          }),
+          surface({
+            name: `${side} ear cup`,
+            bone: "head",
+            tint: "secondary",
+            finish: "plastic",
+            across: 16,
+            along: 6,
+            point: turned(cupAt(sign, 0.014), sign, s, [
+              [0, 0],
+              [0.031, 0],
+              [0.034, 0.004],
+              [0.0325, 0.014],
+              [0.026, 0.0185],
+              [0.0135, 0.0175],
+              [0, 0.0165],
+            ]),
+          }),
+        ]).flat(),
       ];
+    }
     case "earrings":
-      return bothSides((sign) => ({
-        name: `${sign === 1 ? "left" : "right"} earring`,
-        kind: "ellipsoid",
-        bone: "head",
-        tint: gold,
-        finish: "metal",
-        detail: "tiny",
-        at: add(c, [sign * head.radii[0] * 1.02, -0.05 * s, 0]),
-        radii: scaled([0.009, 0.009, 0.009], s),
-      }));
+      return bothSides((sign, side) => {
+        const lobe: Vec3 = [
+          sign * (head.skull.section(c[1] - 0.04 * s).width + 0.0065 * s),
+          c[1] - 0.045 * s,
+          c[2] - 0.003 * s,
+        ];
+        return surface({
+          name: `${side} earring`,
+          bone: "head",
+          tint: gold,
+          finish: "metal",
+          across: 5,
+          along: 14,
+          point: sweep(
+            Array.from({ length: 13 }, (_, index): Vec3 => {
+              const turn = (index / 12) * Math.PI * 2;
+              return add(lobe, [
+                sign * 0.002 * s,
+                (Math.cos(turn) * 0.0105 - 0.009) * s,
+                Math.sin(turn) * 0.0105 * s,
+              ]);
+            }),
+            [0.0018 * s],
+            { loop: true, facing: [1, 0, 0] },
+          ),
+        });
+      });
     case "watch": {
-      const wrist = add(rig.joints.leftHand, [0, 0.03 * s, 0]);
+      const wrist = add(rig.joints.leftHand, [0, 0.026 * s, 0]);
+      const wide = 0.0265 * s * (rig.limbRadii.forearm / (0.04 * s));
+      // Over a sleeve's cuff, if there is one.
+      const out = [
+        "t-shirt",
+        "polo",
+        "dress",
+        "overalls",
+        "waistcoat",
+      ].includes(avatar.outfit.style)
+        ? 0.0015 * s
+        : 0.0125 * s;
+      const face = add(wrist, [wide * 0.86 + out, 0, 0]);
       return [
-        {
+        surface({
           name: "watch strap",
-          kind: "torus",
           bone: "leftForearm",
           tint: "ink",
-          finish: "plastic",
-          detail: "tiny",
-          at: wrist,
-          rotation: [Math.PI / 2, 0, 0],
-          radius: rig.limbRadii.forearm * 0.86,
-          tube: 0.008 * s,
-        },
-        {
-          name: "watch face",
-          kind: "frustum",
+          finish: "leather",
+          across: 6,
+          along: 18,
+          point: sweep(
+            Array.from({ length: 17 }, (_, index): Vec3 => {
+              const turn = (index / 16) * Math.PI * 2;
+              return add(wrist, [
+                Math.cos(turn) * (wide * 0.86 + out),
+                0,
+                Math.sin(turn) * (wide * 1.08 + out),
+              ]);
+            }),
+            [0.0085 * s],
+            { loop: true, facing: [0, 1, 0], flat: 1 },
+          ),
+        }),
+        surface({
+          name: "watch case",
           bone: "leftForearm",
           tint: "metal-light",
           finish: "metal",
-          detail: "tiny",
-          from: add(wrist, [rig.limbRadii.forearm * 0.8, 0, 0]),
-          to: add(wrist, [rig.limbRadii.forearm * 0.8 + 0.012 * s, 0, 0]),
-          radii: [0.017 * s, 0.017 * s],
-        },
+          across: 18,
+          along: 6,
+          point: turned(face, 1, s, [
+            [0, 0],
+            [0.0165, 0],
+            [0.018, 0.004],
+            [0.0165, 0.0095],
+            [0.0145, 0.0098],
+          ]),
+        }),
+        surface({
+          name: "watch face",
+          bone: "leftForearm",
+          tint: "paper",
+          finish: "plastic",
+          across: 16,
+          along: 2,
+          point: turned(face, 1, s, [
+            [0.0145, 0.0092],
+            [0, 0.0098],
+          ]),
+        }),
       ];
     }
     case "scarf": {
-      const neckBase = add(rig.joints.neck, [0, -0.01 * s, 0]);
+      const neck = add(rig.joints.neck, [0, 0.014 * s, -0.002 * s]);
+      const wound = (
+        name: string,
+        out: number,
+        up: number,
+        thick: number,
+        seed: number,
+      ) =>
+        surface({
+          name,
+          bone: "chest",
+          tint: "secondary",
+          finish: "knit",
+          across: 10,
+          along: 24,
+          point: (u, v) => {
+            const angle = angleAt(v);
+            const around = angleAt(u);
+            const ahead = Math.cos(angle);
+            const fat =
+              thick *
+              (1 +
+                0.16 * Math.sin(angle * 3 + seed) +
+                0.1 * noise(angle * 2, around, seed));
+            const reach = (0.063 + out) * s + Math.sin(around) * fat * s;
+            return [
+              neck[0] + Math.sin(angle) * reach,
+              neck[1] +
+                (up -
+                  0.016 * ahead +
+                  Math.cos(around) * fat * 1.15 +
+                  0.004 * Math.sin(angle * 2 + seed)) *
+                  s,
+              neck[2] + ahead * reach * 0.98,
+            ];
+          },
+          shade: (_point, u) =>
+            mix(0.7, 1.02, smoothstep(-1, 0.4, Math.sin(angleAt(u)))),
+        });
+      const end = (x: number, long: number, twist: number, index: number) => {
+        const deep = rig.build.depth;
+        const from = add(neck, [x * 0.55 * s, -0.012 * s, 0.083 * s]);
+        return surface({
+          name: `scarf end ${String(index)}`,
+          bone: "chest",
+          tint: "secondary",
+          finish: "knit",
+          across: 8,
+          along: 10,
+          point: sweep(
+            [
+              from,
+              add(neck, [
+                x * 0.9 * s,
+                -0.08 * s,
+                (0.118 + 0.012 * index) * deep * s,
+              ]),
+              add(neck, [
+                x * s,
+                -long * 0.62 * s,
+                (0.13 + 0.01 * index) * deep * s,
+              ]),
+              add(neck, [
+                (x + twist) * s,
+                -long * s,
+                (0.124 + 0.01 * index) * deep * s,
+              ]),
+            ],
+            [0.024 * s, 0.03 * s, 0.0325 * s, 0.034 * s],
+            { flat: 0.3 },
+          ),
+          shade: (_point, u, v) =>
+            mix(0.86, 1, Math.abs(Math.sin(u * 14))) * (v > 0.86 ? 0.86 : 1),
+        });
+      };
       return [
-        {
-          name: "scarf",
-          kind: "torus",
-          bone: "chest",
-          tint: "secondary",
-          finish: "fabric",
-          detail: "small",
-          at: neckBase,
-          rotation: [Math.PI / 2 - 0.2, 0, 0],
-          radius: 0.065 * s,
-          tube: 0.03 * s,
-        },
-        {
-          name: "scarf end",
-          kind: "capsule",
-          bone: "chest",
-          tint: "secondary",
-          finish: "fabric",
-          detail: "tiny",
-          from: add(neckBase, [0.045 * s, -0.02 * s, 0.08 * s]),
-          to: add(neckBase, [0.06 * s, -0.24 * s, 0.13 * s * rig.build.depth]),
-          radii: [0.03 * s, 0.026 * s],
-          flatten: 0.4,
-        },
+        wound("scarf", 0.008, 0.002, 0.0205, 1),
+        wound("scarf turn", 0.0015, 0.024, 0.0165, 4),
+        end(0.03, 0.29, 0.008, 1),
+        end(0.052, 0.225, 0.014, 0),
       ];
     }
-    case "cap":
+    case "cap": {
+      const base = c[1] + over[1] * 0.3;
+      const capAt = (angle: number, up: number, lift: number): Vec3 => {
+        const round = Math.sqrt(Math.max(1 - up ** 2.3, 0));
+        return [
+          c[0] + Math.sin(angle) * (over[0] * round + lift * s),
+          c[1] + up * over[1] + lift * 0.4 * s,
+          c[2] + Math.cos(angle) * (over[2] * round + lift * s),
+        ];
+      };
+      const seam = (angle: number) => bell(Math.abs(Math.sin(angle * 3)), 0.1);
       return [
-        {
+        surface({
           name: "cap",
-          kind: "dome",
           bone: "head",
           tint: "secondary",
           finish: "fabric",
-          detail: "small",
-          at: add(c, [0, 0.01 * s, 0]),
-          rotation: [-0.15, 0, 0],
-          radii: [
-            over[0] + 0.008 * s,
-            over[1] + 0.006 * s,
-            over[2] + 0.008 * s,
-          ],
-          cut: 0.4,
-        },
+          across: 36,
+          along: 10,
+          // Six panels, seamed, over a band that turns under.
+          point: (u, v, _across, along) => {
+            const angle = angleAt(u);
+            const row = Math.round(v * along);
+            const turn = Math.min(v / 0.94, 1) * Math.acos(0.27);
+            const lift = row === along ? 0.001 : 0.0065 - 0.0014 * seam(angle);
+            return capAt(angle, Math.cos(turn), lift);
+          },
+          shade: (_point, u, v) =>
+            (1 - 0.22 * seam(angleAt(u)) * smoothstep(0.05, 0.2, v)) *
+            (v > 0.8 ? 0.9 : 1),
+        }),
         {
-          name: "cap peak",
+          name: "cap button",
           kind: "ellipsoid",
           bone: "head",
           tint: "secondary",
           finish: "fabric",
-          detail: "small",
-          at: add(c, [0, over[1] * 0.38, over[2] * 0.95]),
-          rotation: [0.2, 0, 0],
-          radii: [over[0] * 0.8, 0.008 * s, 0.065 * s],
+          detail: "tiny",
+          at: [c[0], c[1] + over[1] + 0.005 * s, c[2]],
+          radii: [0.007 * s, 0.0045 * s, 0.007 * s],
         },
+        surface({
+          name: "cap peak",
+          bone: "head",
+          tint: "secondary",
+          finish: "fabric",
+          across: 16,
+          along: 8,
+          // Out from the band and back beneath, curved down at the sides.
+          point: (u, v) => {
+            const angle = (u * 2 - 1) * 1.12;
+            const out = Math.sin(Math.PI * v);
+            const reach =
+              Math.cos((angle / 1.12) * (Math.PI / 2)) ** 0.55 * 0.072 * s;
+            const [x, , z] = capAt(angle, 0.3, 0.004);
+            const far = out * reach;
+            const bend = Math.abs(angle) ** 2 * 0.0125 * s;
+            return [
+              x + Math.sin(angle) * far * 0.35,
+              base -
+                far * 0.2 -
+                bend * (0.4 + out) +
+                (v < 0.5 ? 0.0022 : -0.0022) * s,
+              z + far,
+            ];
+          },
+          awayFrom: [c[0], base - 0.02 * s, c[2]],
+          shade: (_point, _u, v) => (v > 0.5 ? 0.6 : 1),
+        }),
       ];
+    }
   }
 }
+
+/** A turned part facing out from the side of the body: `[radius, out]` pairs, in metres on an average Avatar. */
+const turned =
+  (
+    at: Vec3,
+    sign: 1 | -1,
+    s: number,
+    profile: readonly (readonly [number, number])[],
+  ): SurfacePoint =>
+  (u, v) => {
+    const place = v * (profile.length - 1);
+    const index = Math.min(Math.floor(place), profile.length - 2);
+    const [from = [0, 0], to = [0, 0]] = profile.slice(index, index + 2);
+    const radius = mix(from[0], to[0], place - index) * s;
+    const out = mix(from[1], to[1], place - index) * s;
+    const angle = angleAt(u);
+    return [
+      at[0] + sign * out,
+      at[1] + Math.cos(angle) * radius,
+      at[2] + Math.sin(angle) * radius,
+    ];
+  };
 
 /**
  * Where a hat sits on an Avatar: its head's centre, the radii over its
@@ -1094,6 +511,8 @@ export interface HatFrame {
   readonly centre: Vec3;
   readonly over: Vec3;
   readonly scale: number;
+  /** The head itself, for what is worn on its face. */
+  readonly head: Head;
 }
 
 export function hatFrame(avatar: Avatar, rig: Rig): HatFrame {
@@ -1102,18 +521,9 @@ export function hatFrame(avatar: Avatar, rig: Rig): HatFrame {
     centre: head.centre,
     over: hairRadii(avatar, rig, head),
     scale: rig.scale,
+    head,
   };
 }
-
-/**
- * A change to an Avatar's shapes at render time, never saved: a seasonal
- * costume or hat, or an actor's dress. It may add shapes and drop some.
- */
-export type Dress = (
-  shapes: readonly AvatarShape[],
-  avatar: Avatar,
-  rig: Rig,
-) => AvatarShape[];
 
 /** Every shape of an Avatar, on its rig. */
 export function avatarShapes(
@@ -1122,10 +532,11 @@ export function avatarShapes(
 ): AvatarShape[] {
   const head = headOf(avatar, rig);
   return [
-    ...body(avatar, rig, head),
-    ...outfitParts(avatar, rig),
-    ...hair(avatar, rig, head),
-    ...facialHair(avatar, rig, head),
+    ...headShapes(avatar, rig, head),
+    ...hands(rig),
+    ...outfitShapes(avatar, bodyOf(avatar, rig)),
+    ...hairShapes(avatar, rig, head),
+    ...facialHairShapes(avatar, rig, head),
     ...glasses(avatar, rig, head),
     ...avatar.accessories.flatMap((kind) => accessory(kind, avatar, rig, head)),
   ];

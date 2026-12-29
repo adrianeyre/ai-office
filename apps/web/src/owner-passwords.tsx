@@ -25,7 +25,7 @@ import {
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
-import { selectClass } from "@/lib/utils.ts";
+import { Select } from "@/components/ui/select.tsx";
 
 import {
   getJson,
@@ -139,17 +139,13 @@ function PasswordSettingsForm({ password }: { password: OwnerPasswordInfo }) {
         </div>
         <div className="space-y-2">
           <Label htmlFor={id("time-zone")}>Time zone</Label>
-          <select
-            id={id("time-zone")}
-            className={selectClass}
-            {...register("timeZone")}
-          >
+          <Select id={id("time-zone")} {...register("timeZone")}>
             {zones.map((zone) => (
               <option key={zone} value={zone}>
                 {timeZoneLabel(zone)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
@@ -515,17 +511,13 @@ function AddPasswordForm() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="new-password-time-zone">Time zone</Label>
-          <select
-            id="new-password-time-zone"
-            className={selectClass}
-            {...register("timeZone")}
-          >
+          <Select id="new-password-time-zone" {...register("timeZone")}>
             {timeZones().map((zone) => (
               <option key={zone} value={zone}>
                 {timeZoneLabel(zone)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="space-y-2">
           <Label htmlFor="new-password">Password</Label>

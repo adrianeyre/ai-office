@@ -1,13 +1,20 @@
 import type { AiProviderEntry, CatalogueRefresh } from "@ai-office/shared";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption, chosenText, optionsOf } from "./testing/select.ts";
 
 // The AI Providers in AI Settings (PRD FR-15, FR-41), against a stubbed server
 // that behaves as the API does: the catalogue fills when it is refreshed,
@@ -286,14 +293,12 @@ describe("the AI Providers in AI Settings", () => {
 
     const chatgpt = view.getByRole("form", { name: "ChatGPT" });
     const select = await within(chatgpt).findByLabelText("Default Model");
-    expect(
-      [...(select as HTMLSelectElement).options].map(({ text }) => text),
-    ).toEqual([
+    expect(optionsOf(select).map(({ text }) => text)).toEqual([
       "Choose a Model",
       "gpt-5-codex · 272,000 tokens",
       "Another Model, typed in",
     ]);
-    await user.selectOptions(select, "gpt-5-codex");
+    await chooseOption(user, select, "gpt-5-codex");
     await user.click(
       within(chatgpt).getByRole("button", { name: "Save ChatGPT's default" }),
     );
@@ -309,13 +314,18 @@ describe("the AI Providers in AI Settings", () => {
       ],
     ]);
     const saved = await view.findByRole("form", { name: "ChatGPT" });
-    await within(saved).findByDisplayValue("gpt-5-codex · 272,000 tokens");
+    await waitFor(() => {
+      expect(chosenText(within(saved).getByLabelText("Default Model"))).toBe(
+        "gpt-5-codex · 272,000 tokens",
+      );
+    });
     expect(saved.textContent).not.toContain("No default Model");
 
     // Claude's default, now in the catalogue, is changed the same way.
     const claude = view.getByRole("form", { name: "Claude" });
     expect(claude.textContent).not.toContain("(not in the catalogue)");
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(claude).getByLabelText("Default Model"),
       "claude-sonnet-5-5",
     );

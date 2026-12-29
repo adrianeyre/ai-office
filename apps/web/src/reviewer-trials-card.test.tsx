@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { ReviewerTrialsCard } from "./reviewer-trials-card.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // A Floor's Reviewer trials card (Reviewer trials PRD, FR-370 to FR-372,
 // FR-375, FR-378): adding a Known Bug, starting a trial, and its results,
@@ -249,15 +250,14 @@ it("starts a trial of two Models with a token limit", async () => {
     name: "Start trial",
   });
   expect(start.disabled).toBe(true);
-  await user.selectOptions(form.getByLabelText("Model 1"), "claude-opus-5-6");
+  await chooseOption(user, form.getByLabelText("Model 1"), "claude-opus-5-6");
   // Each Model is chosen once.
   expect(
-    within(form.getByLabelText("Model 2")).getByRole<HTMLOptionElement>(
-      "option",
-      { name: "claude-opus-5-6" },
-    ).disabled,
+    optionsOf(form.getByLabelText("Model 2")).find(
+      ({ text }) => text === "claude-opus-5-6",
+    )?.disabled,
   ).toBe(true);
-  await user.selectOptions(form.getByLabelText("Model 2"), "gpt-5.5-mini");
+  await chooseOption(user, form.getByLabelText("Model 2"), "gpt-5.5-mini");
   const limit = form.getByLabelText<HTMLInputElement>("Token limit");
   expect(limit.value).toBe("500000");
   await user.clear(limit);

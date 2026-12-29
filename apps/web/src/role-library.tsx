@@ -26,8 +26,8 @@ import {
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { aiProvidersQuery, optionLabel } from "./ai-providers-card.tsx";
 import {
@@ -326,9 +326,8 @@ function RoleForm({
               : stageHints[values.stage]
           }
         >
-          <select
+          <Select
             id={id("stage")}
-            className={selectClass}
             disabled={stageLocked}
             aria-describedby={id("stage-hint")}
             value={values.stage}
@@ -341,7 +340,7 @@ function RoleForm({
                 {stageLabels[stage]}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <div className="sm:col-span-2">
           <Field
@@ -419,9 +418,8 @@ function RoleForm({
           label="Desk dressing"
           hint="What sits on its Agents' desks in the Office: decoration only."
         >
-          <select
+          <Select
             id={id("desk")}
-            className={selectClass}
             aria-describedby={id("desk-hint")}
             value={values.deskDressing}
             onChange={(event) => {
@@ -433,7 +431,7 @@ function RoleForm({
                 {deskDressingLabels[dressing]}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <div aria-hidden className="hidden sm:block" />
         <Field
@@ -441,9 +439,8 @@ function RoleForm({
           label="Suggested AI Provider"
           hint="What a new Agent in this Role starts on. Without an AI Account for it, the new Agent gets the office default."
         >
-          <select
+          <Select
             id={id("ai-provider")}
-            className={selectClass}
             aria-describedby={id("ai-provider-hint")}
             value={values.aiProvider}
             onChange={(event) => {
@@ -457,12 +454,11 @@ function RoleForm({
                 {name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field id={id("model")} label="Suggested Model">
-          <select
+          <Select
             id={id("model")}
-            className={selectClass}
             disabled={values.aiProvider === ""}
             value={values.model}
             onChange={(event) => {
@@ -484,7 +480,7 @@ function RoleForm({
                 {optionLabel(model)}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
       </div>
       <Problems problems={problems} />

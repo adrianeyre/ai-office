@@ -48,7 +48,7 @@ function ProposedSkill({
   return (
     <li
       aria-label={`Proposed Skill ${name}`}
-      className="space-y-2 rounded-md border p-3"
+      className="item-row space-y-2 rounded-md border p-3"
     >
       <p className="flex flex-wrap items-center gap-2">
         <span className="font-mono font-medium break-all">{name}</span>

@@ -1,4 +1,5 @@
 import { expect, openConversation, signIn, test } from "../support/office.ts";
+import { expectChosen } from "../support/select.ts";
 
 // The Available Skills list (PRD FR-73), in a real browser against the
 // built app, Postgres and the test's fake GitHub: a Floor's Skills are the
@@ -133,7 +134,7 @@ test("runs a Skill from Floor Settings' Available Skills, which opens the Floor'
   const card = page
     .locator("[data-slot=card]")
     .filter({ has: page.getByRole("heading", { name: "Available Skills" }) });
-  await expect(card.getByLabel("Floor")).toHaveValue("web-shop");
+  await expectChosen(card.getByLabel("Floor"), "web-shop");
   await card.getByRole("button", { name: "Open release-notes" }).click();
   const modal = page.getByRole("dialog", { name: "release-notes" });
   await expect(

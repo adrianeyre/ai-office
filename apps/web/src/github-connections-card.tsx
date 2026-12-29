@@ -99,7 +99,7 @@ function ConnectionRow({
   return (
     <li
       aria-label={connection.name}
-      className="flex flex-wrap items-center justify-between gap-2 py-3"
+      className="item-row-flush flex flex-wrap items-center justify-between gap-2 py-3"
     >
       <div className="space-y-0.5 text-sm">
         <p className="flex flex-wrap items-center gap-2 font-medium">

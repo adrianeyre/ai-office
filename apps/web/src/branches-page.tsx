@@ -21,9 +21,10 @@ import { Badge, type BadgeTone } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { PageHeader } from "@/components/ui/page-header.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
 import { Spinner } from "@/components/ui/spinner.tsx";
-import { cn, selectClass } from "@/lib/utils.ts";
+import { cn } from "@/lib/utils.ts";
 
 import { track } from "./activity.ts";
 import { AgentLink } from "./agent-link.tsx";
@@ -591,9 +592,8 @@ export function BranchesPage({ floorId, onFloorChange }: BranchesPageProps) {
       />
       <div className="space-y-2 sm:max-w-xs">
         <Label htmlFor="branches-floor">Floor</Label>
-        <select
+        <Select
           id="branches-floor"
-          className={selectClass}
           value={chosen ?? ""}
           disabled={floors === undefined || floors.length === 0}
           onChange={(event) => {
@@ -606,7 +606,7 @@ export function BranchesPage({ floorId, onFloorChange }: BranchesPageProps) {
             </option>
           ))}
           {unlisted && <option value={chosen}>{chosen}</option>}
-        </select>
+        </Select>
       </div>
       {floorsFailed && (
         <p role="alert" className="text-sm text-destructive">

@@ -27,8 +27,8 @@ import {
   CardTitle,
 } from "@/components/ui/card.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { getJson, readApiError, sendJson } from "./api.ts";
 import { floorQuery, floorsQuery } from "./floors.ts";
@@ -143,9 +143,8 @@ function Settings({
       >
         <div className="space-y-1">
           <Label htmlFor={`${id}-mode`}>Which issues</Label>
-          <select
+          <Select
             id={`${id}-mode`}
-            className={selectClass}
             value={mode}
             onChange={({ target }) => {
               setMode(
@@ -158,15 +157,14 @@ function Settings({
                 {modeNames[each]}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         {mode !== "off" && (
           <>
             <div className="space-y-1">
               <Label htmlFor={`${id}-attempts`}>Attempts</Label>
-              <select
+              <Select
                 id={`${id}-attempts`}
-                className={selectClass}
                 value={attempts}
                 onChange={({ target }) => {
                   setAttempts(Number(target.value));
@@ -180,16 +178,15 @@ function Settings({
                     {count}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             {picked.map((key, index) => (
               <div key={index} className="space-y-1">
                 <Label htmlFor={`${id}-model-${String(index)}`}>
                   Model {index + 1}
                 </Label>
-                <select
+                <Select
                   id={`${id}-model-${String(index)}`}
-                  className={selectClass}
                   required
                   value={key}
                   onChange={({ target }) => {
@@ -210,7 +207,7 @@ function Settings({
                       {model} ({aiProvider})
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             ))}
             <p className="text-xs text-muted-foreground">
@@ -357,7 +354,7 @@ function Result({
     <li>
       <article
         aria-label={`Attempts at #${String(issue)}`}
-        className="space-y-3 rounded-lg border p-4 text-sm"
+        className="item-row space-y-3 rounded-lg border p-4 text-sm"
       >
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={status.tone}>{status.name}</Badge>

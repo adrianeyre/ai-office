@@ -55,7 +55,7 @@ const open = ({ state }: ManagerChatTask): boolean =>
 
 function Task({ floorId, task }: { floorId: string; task: ManagerChatTask }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1 text-sm">
+    <li className="item-row flex flex-wrap items-center gap-x-2 gap-y-1 py-1 text-sm">
       <Badge tone={stateTones[task.state]}>
         {managerChatTaskStateLabels[task.state]}
       </Badge>

@@ -16,6 +16,7 @@ import {
   test,
   type Office,
 } from "../support/office.ts";
+import { chooseOption } from "../support/select.ts";
 
 // MCP Servers (MCP Servers PRD, §5 and §7), in a real browser against the
 // built app and Postgres, with a fake MCP server here. There is no Docker,
@@ -292,7 +293,7 @@ test("an Agent asks for a server through its Manager, which the Owner accepts, a
   await form.getByLabel("Name of query parameter 1").fill("region");
   await form.getByLabel("Value of query parameter 1").fill("eu");
   await form.getByLabel("query parameter 1 is secret").uncheck();
-  await form.getByLabel("Body", { exact: true }).selectOption("JSON");
+  await chooseOption(form.getByLabel("Body", { exact: true }), "JSON");
   await form.getByLabel("JSON body").fill('{"tenant":"office"}');
   await prove(form);
   await expectAccessible(page, "Advanced Configuration");
@@ -438,7 +439,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByRole("searchbox", { name: "Search" }).fill("datadog");
     await page.getByRole("button", { name: "Datadog" }).press("Enter");
     const datadog = page.getByRole("dialog", { name: "Add Datadog" });
-    await datadog.getByLabel("Region").selectOption("EU1");
+    await chooseOption(datadog.getByLabel("Region"), "EU1");
     await expect(datadog.getByText("mcp.datadoghq.eu")).toBeVisible();
     await expectAccessible(page, `MCP Catalogue, adding (${colorScheme})`);
     await page.keyboard.press("Escape");

@@ -1,6 +1,7 @@
 import { floorThemes, type FloorTheme, type Role } from "@ai-office/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { avatarTriangleBudget } from "./avatar-geometry.ts";
 import type { Rect } from "./desk-set.ts";
 import {
   dartboardRings,
@@ -331,8 +332,11 @@ describe("a theme's cost", () => {
       const layout = floorLayout(team(12), theme);
       const total =
         pieceTriangles(layout.pieces) + modelTriangles(layout.models);
-      // Medium's 300,000 a frame, less 13 Avatars at 6,000 each.
-      expect(total + 13 * 6000, theme).toBeLessThanOrEqual(300_000);
+      // Medium's 300,000 a frame, less 13 Avatars at their most.
+      expect(
+        total + 13 * avatarTriangleBudget.medium,
+        theme,
+      ).toBeLessThanOrEqual(300_000);
       // And the theme itself is no more than a large prop's few thousand
       // triangles for each of its props.
       const own =

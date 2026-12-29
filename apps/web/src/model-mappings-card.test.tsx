@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { createAppRouter } from "./router.tsx";
 import { location } from "./totp-settings.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // Model mappings and aliases in AI Settings (PRD FR-41), against a stubbed
 // server.
@@ -192,7 +193,7 @@ describe("Model mappings in AI Settings", () => {
     await user.type(within(form).getByLabelText("Sent as"), "claude-opus-5-5");
     // An alias unless a kind is chosen.
     expect(
-      within(form).getByLabelText<HTMLSelectElement>("Applies to").value,
+      within(form).getByLabelText<HTMLButtonElement>("Applies to").value,
     ).toBe("");
     await user.click(
       within(form).getByRole("button", { name: "Add the mapping" }),
@@ -206,8 +207,8 @@ describe("Model mappings in AI Settings", () => {
 
     // The Claude catalogue's Models are offered.
     expect(
-      [...form.querySelectorAll("datalist option")].map(
-        (option) => (option as HTMLOptionElement).value,
+      optionsOf(within(form).getByLabelText("Sent as")).map(
+        ({ value }) => value,
       ),
     ).toEqual(["claude-opus-5-5", "claude-sonnet-5-5"]);
     await user.type(
@@ -218,7 +219,8 @@ describe("Model mappings in AI Settings", () => {
       within(form).getByLabelText("Sent as"),
       "claude-sonnet-5-5",
     );
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Applies to"),
       "Claude subscription (Pro or Max)",
     );
@@ -269,7 +271,8 @@ describe("Model mappings in AI Settings", () => {
     const form = view.getByRole("form", { name: "Edit the mapping of opus" });
     await user.clear(within(form).getByLabelText("Sent as"));
     await user.type(within(form).getByLabelText("Sent as"), "claude-opus-4-5");
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Applies to"),
       "Anthropic Console API key",
     );
@@ -321,7 +324,8 @@ describe("Model mappings in AI Settings", () => {
     const form = await view.findByRole("form", { name: "Add a mapping" });
     await user.type(within(form).getByLabelText("Asked for"), "opus");
     await user.type(within(form).getByLabelText("Sent as"), "gpt-5-codex");
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Applies to"),
       "Claude subscription (Pro or Max)",
     );
@@ -333,7 +337,8 @@ describe("Model mappings in AI Settings", () => {
     );
     expect(sent).toEqual([]);
 
-    await user.selectOptions(
+    await chooseOption(
+      user,
       within(form).getByLabelText("Applies to"),
       "Every AI Account (an alias)",
     );

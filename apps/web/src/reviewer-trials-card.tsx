@@ -29,8 +29,8 @@ import {
 } from "@/components/ui/card.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Select } from "@/components/ui/select.tsx";
 import { TableFrame } from "@/components/ui/table-frame.tsx";
-import { selectClass } from "@/lib/utils.ts";
 
 import { getJson, postJson, readApiError, sendDelete } from "./api.ts";
 import { formatTotal, useMoney } from "./money.ts";
@@ -123,7 +123,7 @@ function ConfirmedBreaks({
         {breaks.map((each) => (
           <li
             key={each.pullRequest}
-            className="flex items-start gap-3 p-3 text-sm"
+            className="item-row flex items-start gap-3 p-3 text-sm"
           >
             <div className="min-w-0 flex-1 space-y-1">
               <p className="break-words">
@@ -316,7 +316,10 @@ function KnownBugs({
           className="max-h-96 divide-y overflow-y-auto rounded-lg border"
         >
           {bugs.map((bug) => (
-            <li key={bug.id} className="flex items-start gap-3 p-3 text-sm">
+            <li
+              key={bug.id}
+              className="item-row flex items-start gap-3 p-3 text-sm"
+            >
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="break-words">
                   <bdi>{bug.description}</bdi>
@@ -420,9 +423,8 @@ function StartTrial({
               Model {index + 1}
               {index >= minTrialModels && " (optional)"}
             </Label>
-            <select
+            <Select
               id={`${id}-model-${String(index)}`}
-              className={selectClass}
               required={index < minTrialModels}
               value={model}
               onChange={(event) => {
@@ -449,7 +451,7 @@ function StartTrial({
                     ))}
                 </optgroup>
               ))}
-            </select>
+            </Select>
           </div>
         ))}
       </div>
@@ -541,7 +543,7 @@ function Trial({
     <li>
       <article
         aria-label={`Trial of ${at}`}
-        className="space-y-3 rounded-lg border p-3 text-sm"
+        className="item-row space-y-3 rounded-lg border p-3 text-sm"
       >
         <div className="flex flex-wrap items-center gap-2">
           <h4 className="font-medium">{at}</h4>

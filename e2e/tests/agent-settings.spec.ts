@@ -1,4 +1,5 @@
 import { expect, signIn, test } from "../support/office.ts";
+import { chooseOption, expectChosen, openOptions } from "../support/select.ts";
 
 // Agent Settings, the Owner's profile and the lobby's receptionist (the
 // Communications Agent, at the reception desk), in a real browser against
@@ -56,7 +57,7 @@ test("removing a Floor deletes its Agents, and Agent Settings deletes unused one
   await expect(
     page.getByRole("heading", { name: "Unused Agents" }),
   ).toHaveCount(0);
-  await expect(page.getByLabel("Floor").getByRole("option")).toHaveText([
+  await expect(await openOptions(page.getByLabel("Floor"))).toHaveText([
     "Lobby",
     "web-shop",
   ]);
@@ -76,7 +77,7 @@ test("the receptionist greets the Owner by nickname, and Agent Settings edits th
   const profile = page.getByRole("form", {
     name: "Owner's password settings",
   });
-  await expect(profile.getByLabel("Time zone")).toHaveValue("Europe/London");
+  await expectChosen(profile.getByLabel("Time zone"), "Europe/London");
   await profile.getByLabel("Name", { exact: true }).fill("Adrian");
   await profile.getByLabel("Nickname").fill("Ade");
   await profile.getByRole("button", { name: "Save Owner" }).click();
@@ -110,7 +111,7 @@ test("the receptionist greets the Owner by nickname, and Agent Settings edits th
 
   // Agent Settings shows the lobby, where the lift is.
   await page.getByRole("link", { name: "Agent Settings" }).click();
-  await expect(page.getByLabel("Floor")).toHaveValue("lobby");
+  await expectChosen(page.getByLabel("Floor"), "lobby");
   const name = page.getByRole("form", {
     name: "The Communications Agent's name",
   });
@@ -121,7 +122,7 @@ test("the receptionist greets the Owner by nickname, and Agent Settings edits th
   ).toBeVisible();
 
   // A Floor's Agents, a tab each, with tabs for its settings and Avatar.
-  await page.getByLabel("Floor").selectOption({ label: "web-shop" });
+  await chooseOption(page.getByLabel("Floor"), "web-shop");
   const agents = page.getByRole("tablist", { name: /^Agents on / });
   await expect(agents.getByRole("tab")).not.toHaveCount(0);
   await agents.getByRole("tab").nth(1).click();

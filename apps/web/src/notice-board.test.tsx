@@ -21,6 +21,7 @@ import { App } from "./app.tsx";
 import { eventSources, type EventSourceLike } from "./event-stream.ts";
 import { phoneQuery } from "./phone-view.ts";
 import { createAppRouter } from "./router.tsx";
+import { chooseOption, optionsOf } from "./testing/select.ts";
 
 // The 2D Notice Board (PRD FR-48, FR-50) against a stubbed server, with
 // the live event stream driven by the test.
@@ -480,8 +481,10 @@ describe("the Notice Board", () => {
     const router = renderAt("/notices");
     await board();
     const select = screen.getByLabelText("Floor");
-    await screen.findByRole("option", { name: "Blog" });
-    await userEvent.selectOptions(select, "blog");
+    await waitFor(() => {
+      expect(optionsOf(select).map(({ text }) => text)).toContain("Blog");
+    });
+    await chooseOption(userEvent, select, "blog");
     await waitFor(() => {
       expect(
         screen.queryByRole("heading", {
@@ -493,7 +496,7 @@ describe("the Notice Board", () => {
     expect(router.state.location.search).toEqual({ floorId: "blog" });
     expect(gets).toContain("/api/notices?floorId=blog");
 
-    await userEvent.selectOptions(select, "");
+    await chooseOption(userEvent, select, "");
     expect(
       await screen.findByRole("heading", {
         name: "PR #14 awaiting your approval",
