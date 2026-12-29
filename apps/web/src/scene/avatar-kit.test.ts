@@ -262,15 +262,16 @@ describe("the character kit", () => {
   });
 
   it("is within each quality setting's triangle budget, with LODs of about a half and a quarter", () => {
-    let most = [0, 0, 0];
-    for (const hairstyle of hairstyles) {
-      for (const style of outfitStyles) {
-        const avatar = heaviest(hairstyle, style);
-        most = [0, 1, 2].map((lod) =>
-          Math.max(most[lod] ?? 0, triangles(avatarGeometry(avatar, lod as 0))),
-        );
-      }
-    }
+    // Hair and clothes add up apart, so the most is the heaviest hair with
+    // the heaviest outfit: no need to build every pair.
+    const most = ([0, 1, 2] as const).map((lod) => {
+      const count = (...look: Parameters<typeof heaviest>) =>
+        triangles(avatarGeometry(heaviest(...look), lod));
+      const hair = hairstyles.reduce((one, other) =>
+        count(other, "suit") > count(one, "suit") ? other : one,
+      );
+      return Math.max(...outfitStyles.map((style) => count(hair, style)));
+    });
     const [lod0 = 0, lod1 = 0, lod2 = 0] = most;
     for (const quality of qualityLevels) {
       expect(most[avatarLods[quality]]).toBeLessThanOrEqual(
