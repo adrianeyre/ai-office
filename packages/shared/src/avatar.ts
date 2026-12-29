@@ -46,6 +46,16 @@ export const outfitStyles = [
   "sweater",
   "dress",
   "overalls",
+  "suit",
+  "polo",
+  "turtleneck",
+  "cardigan",
+  "waistcoat",
+  "varsity-jacket",
+  "biker-jacket",
+  "tracksuit",
+  "lab-coat",
+  "blouse-and-skirt",
 ] as const;
 export const deskMascots = [
   "cactus",

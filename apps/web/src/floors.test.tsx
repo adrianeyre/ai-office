@@ -2775,6 +2775,16 @@ describe("a Floor's own settings page", () => {
       "Sweater",
       "Dress",
       "Overalls",
+      "Suit",
+      "Polo",
+      "Turtleneck",
+      "Cardigan",
+      "Waistcoat",
+      "Varsity jacket",
+      "Biker jacket",
+      "Tracksuit",
+      "Lab coat",
+      "Blouse and skirt",
     ]);
     expect(options("Desk mascot")).toEqual([
       "Cactus",

@@ -11,6 +11,7 @@ import {
   BufferGeometry,
   Color,
   DataTexture,
+  DoubleSide,
   Euler,
   Float32BufferAttribute,
   Matrix4,
@@ -23,6 +24,7 @@ import {
   Uint16BufferAttribute,
   Vector3,
   VectorKeyframeTrack,
+  type WebGLProgramParametersWithUniforms,
 } from "three";
 
 import type { Vec3 } from "./camera-rig.ts";
@@ -40,6 +42,7 @@ import {
   deskItemShapes,
   mascotShapes,
   type AvatarFinish,
+  type AvatarLod,
   type AvatarShape,
   type AvatarSlot,
   type Dress,
@@ -64,12 +67,9 @@ import type { QualityLevel } from "./quality.ts";
 // (avatar-animations.ts) become clips, and its props (a mug, a ticket) and
 // desk mascot meshes of their own.
 
-/**
- * How finely an Avatar is made (the spec's LODs): LOD0 at High's count,
- * LOD1 about half, LOD2 about a quarter. Each quality setting uses the
- * finest its column allows.
- */
-export type AvatarLod = 0 | 1 | 2;
+export type { AvatarLod };
+
+/** The LOD each quality setting draws. */
 export const avatarLods: Readonly<Record<QualityLevel, AvatarLod>> = {
   high: 0,
   medium: 1,
@@ -78,19 +78,22 @@ export const avatarLods: Readonly<Record<QualityLevel, AvatarLod>> = {
 
 /** The spec's triangle budget for an Avatar at each quality setting. */
 export const avatarTriangleBudget: Readonly<Record<QualityLevel, number>> = {
-  low: 3000,
-  medium: 6000,
-  high: 10_000,
+  low: 7500,
+  medium: 17_000,
+  high: 34_000,
 };
 
 /** Sides around and rings along a large shape, at each LOD. */
 const lodSegments: Readonly<
   Record<AvatarLod, { readonly around: number; readonly along: number }>
 > = {
-  0: { around: 16, along: 10 },
+  0: { around: 22, along: 14 },
   1: { around: 11, along: 7 },
   2: { around: 8, along: 5 },
 };
+
+/** How many of a sculpted surface's steps each LOD keeps. */
+const lodSteps: Readonly<Record<AvatarLod, number>> = { 0: 1, 1: 0.7, 2: 0.45 };
 
 const detailScale: Readonly<Record<ShapeDetail, number>> = {
   large: 1,
@@ -110,6 +113,10 @@ const segmentsFor = (detail: ShapeDetail, lod: AvatarLod) => ({
 interface Mesh {
   readonly positions: number[];
   readonly indices: number[];
+  /** Each vertex's place on a sculpted surface, `u` then `v`. */
+  readonly places?: number[];
+  /** Vertices in the same place, whose normals are one (a seam, a pole). */
+  readonly seams?: readonly (readonly number[])[];
 }
 
 /**
@@ -241,10 +248,142 @@ function torusMesh(
   return { positions, indices };
 }
 
+/**
+ * A sculpted surface as a grid of its points, facing outwards: away from
+ * `awayFrom` for a patch, out of itself for a body.
+ */
+function surfaceMesh(
+  shape: Extract<UnboundShape, { kind: "surface" }>,
+  lod: AvatarLod,
+): Mesh {
+  const steps = (count: number, least: number) =>
+    Math.max(Math.min(count, least), Math.round(count * lodSteps[lod]));
+  const across = steps(shape.across, 4);
+  const along = steps(shape.along, 2);
+  const row = across + 1;
+  const positions: number[] = [];
+  const places: number[] = [];
+  for (let j = 0; j <= along; j += 1) {
+    for (let i = 0; i <= across; i += 1) {
+      positions.push(...shape.point(i / across, j / along, across, along));
+      places.push(i / across, j / along);
+    }
+  }
+  const same = (one: number, other: number) =>
+    Math.abs((positions[one * 3] ?? 0) - (positions[other * 3] ?? 0)) +
+      Math.abs(
+        (positions[one * 3 + 1] ?? 0) - (positions[other * 3 + 1] ?? 0),
+      ) +
+      Math.abs(
+        (positions[one * 3 + 2] ?? 0) - (positions[other * 3 + 2] ?? 0),
+      ) <
+    1e-7;
+  const triangles: (readonly [number, number, number])[] = [];
+  for (let j = 0; j < along; j += 1) {
+    for (let i = 0; i < across; i += 1) {
+      const a = j * row + i;
+      const [b, c, d] = [a + 1, a + row, a + row + 1];
+      // A pole's or a pinched edge's triangles without area are left out.
+      if (!same(a, c) && !same(c, d) && !same(a, d)) {
+        triangles.push([a, c, d]);
+      }
+      if (!same(a, d) && !same(d, b) && !same(a, b)) {
+        triangles.push([a, d, b]);
+      }
+    }
+  }
+  // Which way it faces: the sign of the volume it sweeps from a point
+  // inside it. Mirrored parts come out inside out, and are turned back.
+  const inside = new Vector3();
+  if (shape.awayFrom === undefined) {
+    for (let index = 0; index < positions.length; index += 3) {
+      inside.x += positions[index] ?? 0;
+      inside.y += positions[index + 1] ?? 0;
+      inside.z += positions[index + 2] ?? 0;
+    }
+    inside.divideScalar(positions.length / 3);
+  } else {
+    inside.set(...shape.awayFrom);
+  }
+  const [p, q, r] = [new Vector3(), new Vector3(), new Vector3()];
+  let volume = 0;
+  for (const [a, b, c] of triangles) {
+    p.fromArray(positions, a * 3).sub(inside);
+    q.fromArray(positions, b * 3).sub(inside);
+    r.fromArray(positions, c * 3).sub(inside);
+    volume += p.dot(q.cross(r));
+  }
+  const seams: number[][] = [];
+  for (let j = 0; j <= along; j += 1) {
+    if (same(j * row, j * row + across)) {
+      seams.push([j * row, j * row + across]);
+    }
+  }
+  const lastRow = along * row;
+  for (const start of [0, lastRow]) {
+    if (same(start, start + Math.floor(across / 2))) {
+      seams.push(Array.from({ length: row }, (_, i) => start + i));
+    }
+  }
+  // A path that joins up with itself.
+  if (same(1, lastRow + 1) && same(2, lastRow + 2)) {
+    for (let i = 0; i <= across; i += 1) {
+      seams.push([i, lastRow + i]);
+    }
+  }
+  return {
+    positions,
+    indices: triangles.flatMap(([a, b, c]) =>
+      volume < 0 !== (shape.lining === true) ? [a, c, b] : [a, b, c],
+    ),
+    places,
+    seams,
+  };
+}
+
+/** Each vertex's normal: its triangles', by their area, one across a seam. */
+function meshNormals({ positions, indices, seams = [] }: Mesh): number[] {
+  const normals = new Array<number>(positions.length).fill(0);
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  for (let index = 0; index < indices.length; index += 3) {
+    const corners = indices.slice(index, index + 3);
+    const [one = 0, two = 0, three = 0] = corners;
+    a.fromArray(positions, one * 3);
+    b.fromArray(positions, two * 3).sub(a);
+    c.fromArray(positions, three * 3).sub(a);
+    b.cross(c);
+    for (const corner of corners) {
+      normals[corner * 3] = (normals[corner * 3] ?? 0) + b.x;
+      normals[corner * 3 + 1] = (normals[corner * 3 + 1] ?? 0) + b.y;
+      normals[corner * 3 + 2] = (normals[corner * 3 + 2] ?? 0) + b.z;
+    }
+  }
+  for (const seam of seams) {
+    a.set(0, 0, 0);
+    for (const vertex of seam) {
+      a.add(b.fromArray(normals, vertex * 3));
+    }
+    for (const vertex of seam) {
+      a.toArray(normals, vertex * 3);
+    }
+  }
+  for (let index = 0; index < normals.length; index += 3) {
+    a.fromArray(normals, index);
+    if (a.lengthSq() < 1e-24) {
+      a.set(0, 1, 0);
+    }
+    a.normalize().toArray(normals, index);
+  }
+  return normals;
+}
+
 const up = new Vector3(0, 1, 0);
 
 /** A shape's triangles, in place in the model. */
 function shapeMesh(shape: UnboundShape, lod: AvatarLod): Mesh {
+  if (shape.kind === "surface") {
+    return surfaceMesh(shape, lod);
+  }
   const { around, along } = segmentsFor(shape.detail, lod);
   const matrix = new Matrix4();
   let mesh: Mesh;
@@ -349,6 +488,12 @@ export function tintColour(avatar: Avatar, tint: Tint): Color {
   if ("swatch" in tint) {
     return new Color(tint.swatch);
   }
+  if ("blend" in tint) {
+    return new Color(slotColour(avatar, tint.blend)).lerp(
+      new Color(tint.towards),
+      tint.amount,
+    );
+  }
   const [from, to] = tint.mix;
   return new Color(slotColour(avatar, from)).lerp(
     new Color(slotColour(avatar, to)),
@@ -358,7 +503,7 @@ export function tintColour(avatar: Avatar, tint: Tint): Color {
 
 const finishOrder = Object.keys(avatarFinishes) as AvatarFinish[];
 /** The finish map's width, in texels: one per finish, and room to spare. */
-const finishTexels = 8;
+const finishTexels = 16;
 
 /** Where a finish's texel is, across the map. */
 export const finishU = (finish: AvatarFinish) =>
@@ -383,6 +528,117 @@ function finishMap(): DataTexture {
 
 let sharedMaterial: MeshStandardMaterial | undefined;
 
+/**
+ * What each finish shows close up, drawn in the shader so it is sharp at
+ * any distance and needs no texture: hair's strands, a knit's ribs, twill
+ * and weave, a hide's grain. Each fades out as it nears a pixel in size,
+ * so nothing shimmers from the Office's high view. Skin takes a little
+ * warmth at its edges, as light passes through it, and cloth a soft sheen.
+ */
+function drawFinishes(shader: WebGLProgramParametersWithUniforms): void {
+  const isFinish = (...finishes: AvatarFinish[]) =>
+    finishes
+      .map((finish) => `finish == ${String(finishOrder.indexOf(finish))}`)
+      .join(" || ");
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+attribute vec2 grain;
+varying vec2 vGrain;
+varying float vFinish;`,
+    )
+    .replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+vGrain = grain;
+vFinish = uv.x * ${String(finishTexels)}.0 - 0.5;`,
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+varying vec2 vGrain;
+varying float vFinish;
+float grainHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float grainNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(grainHash(i), grainHash(i + vec2(1.0, 0.0)), f.x),
+             mix(grainHash(i + vec2(0.0, 1.0)), grainHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// How much of a pattern repeating each size metres a pixel still shows.
+float grainFade(float size) {
+  vec2 w = fwidth(vGrain);
+  return 1.0 - smoothstep(0.25, 0.7, max(w.x, w.y) / size);
+}
+// The finish's relief here, about -1 to 1.
+float grainAt(int finish) {
+  if (${isFinish("hair")}) {
+    float fine = grainNoise(vec2(vGrain.x * 900.0, vGrain.y * 14.0));
+    float broad = grainNoise(vec2(vGrain.x * 260.0, vGrain.y * 9.0));
+    return ((fine - 0.5) * grainFade(0.0016) + (broad - 0.5) * 1.1 * grainFade(0.005)) * 1.2;
+  }
+  if (${isFinish("curls")}) {
+    return (grainNoise(vGrain * 420.0) - 0.5) * 1.3 * grainFade(0.0030);
+  }
+  if (${isFinish("knit")}) {
+    float rib = sin(vGrain.x * 1150.0);
+    float stitch = sin(vGrain.y * 1500.0 + abs(rib) * 2.2);
+    return (rib * 0.75 + stitch * 0.35) * grainFade(0.0050);
+  }
+  if (${isFinish("denim")}) {
+    float twill = sin((vGrain.x + vGrain.y) * 2600.0);
+    float slub = grainNoise(vec2(vGrain.x * 700.0, vGrain.y * 60.0)) - 0.5;
+    return twill * 0.5 * grainFade(0.0024) + slub * 0.9 * grainFade(0.0030);
+  }
+  if (${isFinish("fabric")}) {
+    return sin(vGrain.x * 2900.0) * sin(vGrain.y * 2900.0) * 0.55 * grainFade(0.0022);
+  }
+  if (${isFinish("leather")}) {
+    return (grainNoise(vGrain * 420.0) - 0.5) * 1.1 * grainFade(0.0036);
+  }
+  return 0.0;
+}`,
+    )
+    .replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+int finish = int(floor(vFinish + 0.5));
+float relief = grainAt(finish);
+diffuseColor.rgb *= 1.0 + relief * ((${isFinish("hair", "curls")}) ? 0.34 : 0.13);`,
+    )
+    .replace(
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
+{
+  // The relief turns the normal, from how it changes across the screen.
+  vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
+  float height = relief * ((${isFinish("hair", "curls", "knit")}) ? 0.00022 : 0.00008);
+  vec3 r1 = cross(py, normal), r2 = cross(normal, px);
+  float det = dot(px, r1);
+  vec3 slope = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
+  normal = normalize(max(abs(det), 1e-12) * normal - slope);
+}`,
+    )
+    .replace(
+      "#include <lights_fragment_end>",
+      `#include <lights_fragment_end>
+{
+  float rim = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
+  if (${isFinish("skin")}) {
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.22, 0.09, 0.06) * (0.18 + rim * rim * 0.8);
+  } else if (${isFinish("fabric", "knit", "denim")}) {
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.28 * rim * rim * rim;
+  } else if (${isFinish("hair")}) {
+    // A soft band of light round the head, broken up by the strands.
+    float band = pow(saturate(dot(normal, normalize((viewMatrix * vec4(0.2, 0.9, 0.35, 0.0)).xyz))), 14.0);
+    reflectedLight.indirectSpecular += (diffuseColor.rgb * 0.5 + 0.035) * band * (0.75 + relief);
+  }
+}`,
+    );
+}
+
 /** The one material every Avatar, prop and desk mascot shares. */
 export function avatarMaterial(): MeshStandardMaterial {
   if (sharedMaterial === undefined) {
@@ -395,7 +651,12 @@ export function avatarMaterial(): MeshStandardMaterial {
       metalness: 1,
       roughnessMap: finishes,
       metalnessMap: finishes,
+      // Skirts, robes and coats are open below: light from above would leave
+      // through the hem without meeting a back face, and cast no shadow.
+      shadowSide: DoubleSide,
     });
+    sharedMaterial.onBeforeCompile = drawFinishes;
+    sharedMaterial.customProgramCacheKey = () => "avatar/finishes";
   }
   return sharedMaterial;
 }
@@ -408,40 +669,70 @@ function buildGeometry(
   skin?: { readonly rig: Rig; readonly shapes: readonly AvatarShape[] },
 ): BufferGeometry {
   const positions: number[] = [];
+  const normals: number[] = [];
   const colours: number[] = [];
   const uvs: number[] = [];
+  const grains: number[] = [];
   const indices: number[] = [];
   const skinIndices: number[] = [];
   const skinWeights: number[] = [];
+  const bones = new Map<string, number>(
+    boneNames.map((name, index) => [name, index]),
+  );
   shapes.forEach((shape, at) => {
+    if (shape.until !== undefined && lod > shape.until) {
+      return;
+    }
     const mesh = shapeMesh(shape, lod);
     const first = positions.length / 3;
     const colour = tintColour(avatar, shape.tint);
-    const u = finishU(shape.finish);
+    const finish = finishU(shape.finish);
     const bound = skin?.shapes[at];
-    for (let index = 0; index < mesh.positions.length; index += 3) {
-      const [x = 0, y = 0] = mesh.positions.slice(index, index + 2);
-      positions.push(...mesh.positions.slice(index, index + 3));
-      colours.push(colour.r, colour.g, colour.b);
-      uvs.push(u, 0.5);
+    const [wide, long] = extent(mesh);
+    const count = mesh.positions.length / 3;
+    for (let vertex = 0; vertex < count; vertex += 1) {
+      const [x = 0, y = 0, z = 0] = mesh.positions.slice(
+        vertex * 3,
+        vertex * 3 + 3,
+      );
+      const point: Vec3 = [x, y, z];
+      const u = mesh.places?.[vertex * 2] ?? 0;
+      const v = mesh.places?.[vertex * 2 + 1] ?? 0;
+      positions.push(x, y, z);
+      const light = shape.shade?.(point, u, v) ?? 1;
+      colours.push(colour.r * light, colour.g * light, colour.b * light);
+      uvs.push(finish, 0.5);
+      if (mesh.places === undefined) {
+        grains.push(x + z, y);
+      } else {
+        grains.push(u * wide, v * long);
+      }
       if (skin !== undefined && bound !== undefined) {
         const weights =
-          bound.skirt === true
+          bound.weights?.(point) ??
+          (bound.skirt === true
             ? skirtWeights(skin.rig, x, y)
-            : [[bound.bone, 1] as const];
+            : [[bound.bone, 1] as const]);
         for (let slot = 0; slot < 4; slot += 1) {
           const [bone, weight] = weights[slot] ?? ["hips", 0];
-          skinIndices.push(boneNames.indexOf(bone));
+          skinIndices.push(bones.get(bone) ?? 0);
           skinWeights.push(weight);
         }
       }
     }
-    indices.push(...mesh.indices.map((index) => index + first));
+    for (const normal of meshNormals(mesh)) {
+      normals.push(normal);
+    }
+    for (const index of mesh.indices) {
+      indices.push(index + first);
+    }
   });
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new Float32BufferAttribute(normals, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(colours, 3));
   geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute("grain", new Float32BufferAttribute(grains, 2));
   if (skin !== undefined) {
     geometry.setAttribute(
       "skinIndex",
@@ -453,8 +744,33 @@ function buildGeometry(
     );
   }
   geometry.setIndex(indices);
-  geometry.computeVertexNormals();
   return geometry;
+}
+
+/**
+ * How far a sculpted surface goes across and along, in metres, so the
+ * strands and weave drawn on it are the same size on every part.
+ */
+function extent({ positions, places }: Mesh): readonly [number, number] {
+  if (places === undefined) {
+    return [1, 1];
+  }
+  const row = places.findIndex((place, index) => index % 2 === 1 && place > 0);
+  const across = (row - 1) / 2;
+  const rows = positions.length / 3 / across;
+  const from = new Vector3();
+  const to = new Vector3();
+  const length = (vertices: readonly number[]) =>
+    vertices.slice(1).reduce((sum, vertex, index) => {
+      from.fromArray(positions, (vertices[index] ?? 0) * 3);
+      return sum + from.distanceTo(to.fromArray(positions, vertex * 3));
+    }, 0);
+  const middle = Math.floor(rows / 2) * across;
+  const column = Math.floor(across / 2);
+  return [
+    length(Array.from({ length: across }, (_, i) => middle + i)),
+    length(Array.from({ length: rows }, (_, j) => j * across + column)),
+  ];
 }
 
 /**

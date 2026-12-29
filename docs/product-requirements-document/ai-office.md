@@ -130,7 +130,7 @@ AI Office makes the whole system visible, bounded and controllable, and makes it
 - **FR-13 (Avatar Editor):**
   - **Opening it:** from Floor Settings or by clicking an Agent in the office.
   - **Preview:** a live, rotatable 3D preview.
-  - **What you can edit:** presentation (male, female or androgynous), body shape, face, hairstyle and hair colour, skin tone, facial hair, glasses and accessories, outfit style and colours, and a desk mascot.
+  - **What you can edit:** presentation (male, female or androgynous), body shape, face, hairstyle and hair colour, skin tone, facial hair, glasses and accessories, outfit style (seventeen: casual, formal and work clothes) and colours, and a desk mascot.
   - **Buttons:** randomise, reset and save.
   - **New Agents:** each one gets a random Avatar distinct from the others on its Floor.
   - **Effect on work:** none. The Avatar never reaches a model's prompt.

@@ -102,6 +102,10 @@ export const colourNames: Record<
 const skinToneNames: Partial<Record<string, string>> = { "#c68642": "Tan" };
 
 const optionNames: Partial<Record<string, string>> = {
+  "varsity-jacket": "Varsity jacket",
+  "biker-jacket": "Biker jacket",
+  "lab-coat": "Lab coat",
+  "blouse-and-skirt": "Blouse and skirt",
   "t-shirt": "T-shirt",
   "cat-eye": "Cat-eye",
   "rubber-duck": "Rubber duck",
